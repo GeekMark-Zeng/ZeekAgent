@@ -192,21 +192,22 @@
 @media (prefers-reduced-motion: reduce) {
   .hyper-spinning { animation: none; }
 }
-.hyper-plan:has(.hyper-assignment) {
+.hyper-plan[data-proposal="true"] {
   border: 1px solid var(--line);
   border-radius: 9px;
   overflow: clip;
   padding: 0;
 }
-.hyper-plan:has(.hyper-assignment) > header {
+.hyper-plan[data-proposal="true"] > header {
   background: color-mix(in srgb, var(--blue) 5%, var(--surface));
   margin: 0;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
-.hyper-plan:has(.hyper-assignment) > header > span { margin-inline-start: auto; }
-.hyper-plan:has(.hyper-assignment) > p { margin: 0; padding: 10px 14px; }
-.hyper-plan:has(.hyper-assignment) > :not(header, p, .hyper-targets) { margin-inline: 14px; }
+.hyper-plan[data-proposal="true"] > header > span,
+.hyper-plan[data-proposal="true"] > header > strong + button { margin-inline-start: auto; }
+.hyper-plan[data-proposal="true"] > p { margin: 0; padding: 10px 14px; }
+.hyper-plan[data-proposal="true"] > :not(header, p, .hyper-targets) { margin-inline: 14px; }
 .hyper-targets .hyper-assignment { margin: 0; }
 .hyper-assignment {
   padding: 0;

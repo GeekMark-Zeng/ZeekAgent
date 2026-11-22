@@ -52,7 +52,7 @@ export function useCoordinationPage(
 export function Pager({
   page,
 }: {
-  page: ReturnType<typeof useCoordinationPage>;
+  page: Pick<ReturnType<typeof useCoordinationPage>, "number" | "previous" | "next">;
 }) {
   if (!page.previous && !page.next) return null;
   return (

@@ -23,6 +23,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_purpose import HyperPurposeDecision, HyperWorkspaceProfileReview
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_restore import HyperRestoreReview
@@ -165,14 +166,19 @@ class ObjectiveJournalPort(Protocol):
         self, identity: str, rule_id: str, body: HyperEpochRequest, key: str, version: int
     ) -> MutationResult: ...
     async def epoch(self) -> str: ...
-    async def get(self, identity: str) -> HyperObjectiveDetail: ...
+    async def get(self, identity: str, plan_view: PlanView = "full") -> HyperObjectiveDetail: ...
     async def progress(self, identity: str) -> HyperProgressSnapshot: ...
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage: ...
     async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage: ...
     async def history(
-        self, identity: str, limit: int, cursor: str | None, revision: int | None = None
+        self,
+        identity: str,
+        limit: int,
+        cursor: str | None,
+        revision: int | None = None,
+        plan_view: PlanView = "full",
     ) -> HyperInputPage: ...
     async def submit(
         self, identity: str | None, body: HyperInputSubmit, key: str
@@ -184,4 +190,5 @@ class ObjectiveJournalPort(Protocol):
         body: HyperEpochRequest,
         key: str,
         version: int,
+        plan_view: PlanView = "full",
     ) -> MutationResult: ...

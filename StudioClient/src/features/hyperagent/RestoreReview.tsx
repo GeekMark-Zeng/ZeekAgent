@@ -172,6 +172,7 @@ function RestoreInstruction({
     try {
       await api.mutate("resumeHyperObjective", {
         path: { objective_id: text(goal.id) },
+        query: { plan_view: "summary" },
         body,
         headers: { ...versionHeaders(goal), "Idempotency-Key": request.current.key },
       });

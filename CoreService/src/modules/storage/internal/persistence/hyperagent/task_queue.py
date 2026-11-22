@@ -1,9 +1,10 @@
 """Indexed, read-only task queue with control, workspace and planning revision fences."""
 
+from functools import lru_cache
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, false, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -33,6 +34,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidat
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
     activity,
+    dispatch_lease,
     with_execution,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
@@ -98,17 +100,13 @@ def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404)
 
 
-async def has_ready_dependents(connection: AsyncConnection, *filters: ColumnElement[bool]) -> bool:
-    linked = (
-        select(dependencies.c.id).where(dependencies.c.downstream_id == work_items.c.id).exists()
-    )
-    return bool(
-        await connection.scalar(
-            select(work_items.c.id)
-            .where(work_items.c.dispatch_state == "ready", linked, *filters)
-            .limit(1)
-        )
-    )
+def has_prerequisites(objective_id: str | None) -> ColumnElement[bool]:
+    # A negative probe must not walk a large ready queue. The plan also includes edges
+    # whose producer has not yet been bound to a workspace or materialized as a dependency.
+    query = select(plan_edges.c.id)
+    if objective_id is not None:
+        query = query.where(plan_edges.c.objective_id == objective_id)
+    return query.exists()
 
 
 def task_state(check_files: bool = False) -> ColumnElement[str]:
@@ -139,13 +137,19 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
     )
 
 
+@lru_cache(maxsize=64)
 def task_rows(
     *,
     details: bool = False,
     check_files: bool = False,
     full: bool = False,
-    candidate: ColumnElement[bool] | None = None,
+    dispatch_enabled: bool = False,
+    recovering: bool = False,
+    unbound_ready: bool = False,
 ) -> Select[tuple[Any, ...]]:
+    # Only immutable SQL shapes are shared. IDs, cursor positions, permissions and rows
+    # are resolved by the caller in its current database snapshot.
+    candidate = ready_candidate(recovering=recovering) if full and dispatch_enabled else None
     node = and_(
         plan_outcomes.c.objective_id == work_items.c.objective_id,
         plan_outcomes.c.input_revision == work_items.c.input_revision,
@@ -179,11 +183,18 @@ def task_rows(
         requirements.c.expected_outcome.label("outcome"),
         work_items.c.input_revision,
         state.label("state"),
-        activity(state, full=full, candidate=candidate).label("activity"),
+        (
+            literal("ready") if unbound_ready else activity(state, full=full, candidate=candidate)
+        ).label("activity"),
         case((state == "ready", work_items.c.ready_since)).label("ready_since"),
         count.label("dependency_count"),
         work_items.c.version,
     )
+    if unbound_ready:
+        # Before session binding, the only overrides of ready activity are workspace
+        # preparation and waiting for a slot. Use the same lease and capacity gates.
+        ready = statement.select_from(sources).where(state == "ready", ~dispatch_lease())
+        return ready.where(~candidate) if candidate is not None else ready
     if details:
         targets = target_resolutions
         sources = sources.outerjoin(
@@ -300,7 +311,12 @@ class WorkItemQueue:
         self.database, self.shared_limit = database, shared_limit
 
     async def visible_rows(
-        self, conn: AsyncConnection, *, details: bool, check_files: bool
+        self,
+        conn: AsyncConnection,
+        *,
+        details: bool,
+        check_files: bool,
+        unbound_ready: bool = False,
     ) -> Select[tuple[Any, ...]]:
         settings, _ = await selection(conn)
         managed, foreground = await seats(conn)
@@ -308,12 +324,14 @@ class WorkItemQueue:
             managed >= settings.max_active_work_items or managed + foreground >= self.shared_limit
         )
         progress = self.database.startup_recovery
-        candidate = (
-            ready_candidate(recovering=bool(progress and progress.remaining))
-            if full and settings.dispatch_enabled
-            else None
+        return task_rows(
+            details=details,
+            check_files=check_files,
+            full=full,
+            dispatch_enabled=settings.dispatch_enabled,
+            recovering=bool(progress and progress.remaining),
+            unbound_ready=unbound_ready,
         )
-        return task_rows(details=details, check_files=check_files, full=full, candidate=candidate)
 
     async def control(
         self,
@@ -353,20 +371,31 @@ class WorkItemQueue:
                 criteria.append(work_items.c.objective_id == objective_id)
             if workspace_id is not None:
                 criteria.append(work_items.c.workspace_id == workspace_id)
-            # Only a projected ready item with an upstream edge can have lost a
-            # previously granted file. Use the same snapshot for the probe and page.
-            check_files = await has_ready_dependents(connection, *criteria)
-            visible = await self.visible_rows(connection, details=False, check_files=check_files)
+            unbound = (
+                ~select(work_items.c.session_id)
+                .where(
+                    work_items.c.objective_id == objective_id, work_items.c.session_id.is_not(None)
+                )
+                .exists()
+                if objective_id is not None and activity_filter == "ready"
+                else false()
+            )
+            check_files, unbound_ready = (
+                await connection.execute(select(has_prerequisites(objective_id), unbound))
+            ).one()
+            visible = await self.visible_rows(
+                connection, details=False, check_files=check_files, unbound_ready=unbound_ready
+            )
             statement = visible.where(*criteria)
+            if state == "ready" or activity_filter == "ready":
+                statement = statement.where(work_items.c.dispatch_state == "ready")
+            elif state == "waiting_dependency" or activity_filter == "waiting_dependency":
+                statement = statement.where(
+                    work_items.c.dispatch_state.in_(("ready", "waiting_dependency"))
+                )
             if state is not None:
-                if state == "ready":
-                    statement = statement.where(work_items.c.dispatch_state == state)
-                elif state == "waiting_dependency":
-                    statement = statement.where(
-                        work_items.c.dispatch_state.in_(("ready", "waiting_dependency"))
-                    )
-                statement = statement.where(task_state(check_files) == state)
-            if activity_filter is not None:
+                statement = statement.where(visible.selected_columns.state == state)
+            if activity_filter is not None and not unbound_ready:
                 if activity_filter == "waiting_capacity":
                     statement = statement.where(
                         or_(work_items.c.dispatch_state == "ready", runs.c.status == "queued")
@@ -395,7 +424,9 @@ class WorkItemQueue:
             criteria = [work_items.c.id == task_id]
             if objective_id is not None:
                 criteria.append(work_items.c.objective_id == objective_id)
-            check_files = await has_ready_dependents(connection, *criteria)
+            check_files = (
+                await connection.execute(select(has_prerequisites(objective_id)))
+            ).scalar_one()
             visible = await self.visible_rows(connection, details=True, check_files=check_files)
             stmt = visible.where(*criteria)
             row = (await connection.execute(stmt)).mappings().one_or_none()

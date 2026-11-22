@@ -10,10 +10,11 @@ from typing import Any
 from weakref import WeakValueDictionary
 
 from pydantic import JsonValue
-from sqlalchemy import Table, insert, select, update
+from sqlalchemy import String, Table, cast, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, StoredEvent
@@ -99,9 +100,10 @@ class Transaction:
 
 Mutation = Callable[[Transaction], Awaitable[MutationResult]]
 Preparation = Callable[[], Awaitable[None]]
+ResponseProjection = Callable[[MutationResult], ColumnElement[str] | None]
 
 
-def _replay_result(existing: RowMapping | None, request_hash: str) -> MutationResult | None:
+def _saved_response(existing: RowMapping | None, request_hash: str) -> str | None:
     if existing is None:
         return None
     if existing["request_hash"] != request_hash:
@@ -110,13 +112,22 @@ def _replay_result(existing: RowMapping | None, request_hash: str) -> MutationRe
             "This idempotency key was already used for a different request.",
             409,
         )
-    if existing["response_json"].get("body", {}).get("deleted_resource"):
+    return str(existing["response_json"])
+
+
+def _decode_response(encoded: str) -> MutationResult:
+    result = MutationResult.model_validate_json(encoded)
+    if result.body.get("deleted_resource"):
         raise ServiceError(
             ErrorCode.RESOURCE_NOT_FOUND,
             "The resource for this idempotent request was deleted.",
             410,
         )
-    return MutationResult.model_validate(existing["response_json"])
+    return result
+
+
+_RESPONSE_TEXT = cast(tables.idempotency.c.response_json, String)
+_SAVED_MUTATION = select(tables.idempotency.c.request_hash, _RESPONSE_TEXT.label("response_json"))
 
 
 def request_fingerprint(
@@ -265,6 +276,7 @@ class Database:
         semantic_headers: dict[str, str] | None = None,
         prepare: Preparation | None = None,
         expected_database_epoch: str | None = None,
+        response_projection: ResponseProjection | None = None,
     ) -> MutationResult:
         if key is None or not key.strip() or len(key) > 200:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
@@ -279,44 +291,52 @@ class Database:
         if prepare is not None:
             async with self.engine.connect() as connection:
                 await _require_epoch(connection, expected_database_epoch)
-                cached = _replay_result(
-                    (await connection.execute(select(tables.idempotency).where(identity)))
+                cached = _saved_response(
+                    (await connection.execute(_SAVED_MUTATION.where(identity)))
                     .mappings()
                     .one_or_none(),
                     request_hash,
                 )
                 if cached is not None:
-                    return cached
+                    return _decode_response(cached)
             # Preparation is read-only and must never perform an external side effect.
             await prepare()
         async with self.transaction() as transaction:
             await _require_epoch(transaction.connection, expected_database_epoch)
-            existing = (
-                (await transaction.connection.execute(select(tables.idempotency).where(identity)))
+            encoded = _saved_response(
+                (await transaction.connection.execute(_SAVED_MUTATION.where(identity)))
                 .mappings()
-                .one_or_none()
+                .one_or_none(),
+                request_hash,
             )
-            if existing is not None:
-                cached = _replay_result(existing, request_hash)
-                assert cached is not None
-                return cached
-            from zeekagent.modules.storage.internal.persistence.resource_visibility import (
-                guard_mutation,
-            )
+            if encoded is None:
+                from zeekagent.modules.storage.internal.persistence.resource_visibility import (
+                    guard_mutation,
+                )
 
-            await guard_mutation(transaction.connection, method, path, request)
-            result = await handler(transaction)
-            await transaction.connection.execute(
-                insert(tables.idempotency).values(
+                await guard_mutation(transaction.connection, method, path, request)
+                result = await handler(transaction)
+                save = insert(tables.idempotency).values(
                     method=method,
                     normalized_path=path,
                     key=key,
                     request_hash=request_hash,
-                    response_json=result.model_dump(mode="json"),
                     created_at=utc_now().isoformat(),
                 )
-            )
-            return result
+                projection = response_projection(result) if response_projection else None
+                if projection is None:
+                    await transaction.connection.execute(
+                        save.values(response_json=result.model_dump(mode="json"))
+                    )
+                    return result
+                # Capture the exact stored bytes in the same transaction. Hydrate them only
+                # after commit so a large historical receipt cannot hold up another writer.
+                encoded = (
+                    await transaction.connection.execute(
+                        save.values(response_json=projection).returning(_RESPONSE_TEXT)
+                    )
+                ).scalar_one()
+        return _decode_response(encoded)
 
     async def replay(
         self,
@@ -333,7 +353,7 @@ class Database:
             row = (
                 (
                     await connection.execute(
-                        select(tables.idempotency).where(
+                        _SAVED_MUTATION.where(
                             tables.idempotency.c.method == method.upper(),
                             tables.idempotency.c.normalized_path == path.rstrip("/"),
                             tables.idempotency.c.key == key,
@@ -343,4 +363,5 @@ class Database:
                 .mappings()
                 .one_or_none()
             )
-            return _replay_result(row, request_fingerprint(request, semantic_headers))
+            encoded = _saved_response(row, request_fingerprint(request, semantic_headers))
+            return _decode_response(encoded) if encoded is not None else None

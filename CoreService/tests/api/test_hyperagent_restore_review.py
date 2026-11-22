@@ -219,6 +219,10 @@ async def test_only_reviewed_remaining_work_can_restart_in_the_same_objective(
             return
         assert reply.status_code == 202, reply.text
         assert not reply.json()["review_required"] and reply.json()["id"] == goal
+        changed_view = await client.post(
+            path + "/resume", headers=headers, json=valid, params={"plan_view": "summary"}
+        )
+        assert changed_view.status_code == 409
         assert (
             await client.post(path + "/resume", headers=headers, json=valid)
         ).json() == reply.json()

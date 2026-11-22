@@ -106,11 +106,13 @@ function objectiveStatus(detail: RecordValue): { label: string; tone: string; ic
 
 function ObjectiveStatus({
   detail,
+  loading,
   epoch,
   dispatchEnabled,
   capacity,
 }: {
   detail: RecordValue;
+  loading: boolean;
   epoch: string;
   dispatchEnabled: boolean;
   capacity: unknown;
@@ -143,6 +145,7 @@ function ObjectiveStatus({
     try {
       await api.mutate(operation, {
         path: { objective_id: text(detail.id) },
+        query: { plan_view: "summary" },
         body: { database_epoch: epoch },
         headers: {
           ...versionHeaders(detail),
@@ -164,7 +167,12 @@ function ObjectiveStatus({
           <Glyph name="goal" size={17} />
           <h2>Objective status</h2>
         </header>
-        {!detail.id ? (
+        {loading ? (
+          <p className="hyper-objective-loading" role="status">
+            <Glyph name="refresh" className="hyper-spinning" size={15} />
+            {t("Loading objective…")}
+          </p>
+        ) : !detail.id ? (
           <p className="hyper-muted">Submit an objective to see its status.</p>
         ) : (
           <>
@@ -292,13 +300,13 @@ function Coordination({
   useEffect(() => {
     if (!compact || view !== "conversation") setDrawer(false);
   }, [compact, view]);
-  const options = { path: { objective_id: id } };
+  const options = { path: { objective_id: id }, query: { plan_view: "summary" } };
   const visible = !!id && view === "conversation";
   const detail = useQuery("getHyperObjective", options, visible);
   useEffect(() => {
     if (visible)
       return () =>
-        api.evict("getHyperObjective", { path: { objective_id: id } });
+        api.evict("getHyperObjective", options);
   }, [api, id, visible]);
   function select(value: string, destination?: NoticeFocus) {
     setFocus(destination);
@@ -321,6 +329,7 @@ function Coordination({
         key={"status:" + id}
         epoch={epoch}
         detail={detail.row}
+        loading={!!id && !detail.loaded}
         dispatchEnabled={dispatchEnabled}
         capacity={capacity}
       />

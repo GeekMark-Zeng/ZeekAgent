@@ -66,16 +66,22 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
     grant_readers,
     source_dependents,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import (
+    install_item_totals,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     assignment_history,
+    bound_objectives,
     execution_scope_index,
     input_recipients,
     notification_indexes,
+    objective_state_page,
     pending_workspace_choices,
     source_progress,
     source_work,
     superseded_handoffs,
+    workspace_state_page,
 )
 from zeekagent.modules.storage.internal.persistence.memory_tables import memory_scope_index
 from zeekagent.modules.storage.internal.persistence.tables import metadata
@@ -219,6 +225,9 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             # Existing databases get them once; subsequent starts only inspect index metadata.
             for index in (
                 execution_scope_index,
+                bound_objectives,
+                objective_state_page,
+                workspace_state_page,
                 input_recipients,
                 memory_scope_index,
                 *notification_indexes,
@@ -229,6 +238,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 artifact_tables.snapshot_lookup_index,
                 job_tables.queued_jobs_index,
                 job_tables.job_state_kind_index,
+                job_tables.plan_summary_index,
                 continuation_tables.queued_continuations_index,
                 conversation_tables.live_workspace_sessions_index,
                 conversation_tables.live_workspace_name_index,
@@ -242,6 +252,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 source_progress,
             ):
                 await connection.execute(CreateIndex(index, if_not_exists=True))
+            await install_item_totals(connection)
             return
         await connection.run_sync(metadata.create_all)
         await connection.exec_driver_sql(
@@ -254,3 +265,4 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             "memory_id UNINDEXED, tokens, tokenize='unicode61 remove_diacritics 2')"
         )
         await connection.execute(insert(schema_version).values(version_num=SCHEMA_REVISION))
+        await install_item_totals(connection)

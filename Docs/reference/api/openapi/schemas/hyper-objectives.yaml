@@ -805,6 +805,12 @@ HyperPlanningReceipt:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/HyperPlan
       - type: 'null'
+    summary:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      title: Summary
   additionalProperties: false
   type: object
   required:

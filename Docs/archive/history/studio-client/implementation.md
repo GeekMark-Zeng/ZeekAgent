@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 万项工单的首屏与原始分工建议
+
+原生目标对话先显示计划摘要。建议标题栏提供「原始分工建议」，可以查看当时的成果、工作区原文和连续行号，收起即可返回当前分配。取回 10,000 项建议后，桌面每次只渲染当前 20 项。1280 × 860 的深色窗口和 660 × 800 的浅色窗口都通过实机检查。浅色窄屏上，正文宽 559 像素，长路径折行，第二页从第 21 项开始。原图保存在本机 `.dev/studio-client/screenshots/hscale-20261122/`，以 `final-` 开头。
+
+每档 21 轮，桌面从历史选中万项目标到显示首批 50 项的 p95 从 629 ms 降到 156 ms。点击「待派工」后显示首批 50 项和翻到第二页的 p95 均约为 98 ms，选中已有目标后有明确的加载反馈。[当前交互](../../../design/studio-client/hyperagent-ui.md#协调对话与工作区定位) · [测量方法与控制耗时](../../../verification/concurrency.md#hyperagent-大队列冷读与停止)
+
 ## 2026-11-22 查看共享执行名额和工单排队原因
 
 用正式 Electron 客户端连接隔离的本地服务，向十个工作区提交一次文件验收委托。1250 × 860 的深色窗口显示 5 项运行、5 项等待名额。放行其中一项后，新的工单开始准备，等待数降为 4。通过派工设置把上限从 5 调到 2，编辑时显示将释放的 3 个名额，保存后能在 620 × 800 的状态抽屉看到真实占用仍为 5。窄屏没有横向溢出，切换到浅色主题后，点击等待数量能直接筛选剩余 4 项。检查器与派工设置共用同一份占用数据。桌面原图位于本地 `.dev/studio-client/screenshots/hcap-visual-20261122/`，最终截图以 `verified-` 开头。[布局与交互](../../../design/studio-client/hyperagent-ui.md#页面布局与视觉规范)

@@ -1,9 +1,9 @@
 """Atomic global model selection, coordination admission and publication fences."""
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import JSON, String, case, func, insert, null, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Join
@@ -13,7 +13,7 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
-from zeekagent.domain.hyper_planning import HyperPlanningReceipt
+from zeekagent.domain.hyper_planning import HyperPlanningReceipt, PlanView
 from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.providers import ModelBinding
@@ -57,7 +57,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import TargetJournal
-from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.job_tables import jobs, plan_headings
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
@@ -147,17 +147,45 @@ def input_decisions() -> Join:
     )
 
 
-PLANNING_FIELDS = (
-    transitions.c.input_revision.label("planning_revision"),
-    transitions.c.status,
-    transitions.c.reason,
-    transitions.c.job_id,
-    transitions.c.coordinator_binding_snapshot["model_ref"].as_string().label("planning_model"),
-    transitions.c.coordinator_binding_snapshot["provider_name"].as_string().label("provider_name"),
-    jobs.c.status.label("job_status"),
-    jobs.c.snapshot_json["result"]["plan"].label("plan"),
-    jobs.c.snapshot_json["diagnostics"][0]["code"].as_string().label("failure"),
-)
+def planning_fields(view: PlanView) -> tuple[ColumnElement[Any], ...]:
+    proposed = transitions.c.status == "proposed"
+    snapshot = jobs.c.snapshot_json
+    return (
+        transitions.c.input_revision.label("planning_revision"),
+        transitions.c.status,
+        transitions.c.reason,
+        transitions.c.job_id,
+        transitions.c.coordinator_binding_snapshot["model_ref"].as_string().label("planning_model"),
+        transitions.c.coordinator_binding_snapshot["provider_name"]
+        .as_string()
+        .label("provider_name"),
+        jobs.c.status.label("job_status"),
+        (
+            case((proposed, func.json_extract(snapshot, "$.result.plan", type_=JSON)))
+            if view == "full"
+            else null()
+        ).label("plan"),
+        (
+            case(
+                (
+                    proposed,
+                    select(plan_headings.c.summary)
+                    .where(plan_headings.c.id == transitions.c.job_id)
+                    .correlate(transitions)
+                    .scalar_subquery(),
+                )
+            )
+            if view == "summary"
+            else null()
+        ).label("plan_summary"),
+        case(
+            (
+                (transitions.c.status == "pending")
+                & jobs.c.status.in_(("failed", "recovery_required", "cancelled")),
+                func.json_extract(snapshot, "$.diagnostics[0].code", type_=String),
+            )
+        ).label("failure"),
+    )
 
 
 def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
@@ -177,6 +205,25 @@ def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
         model_ref=row["planning_model"],
         provider_name=row["provider_name"],
         plan=row["plan"] if status == "proposed" else None,
+        summary=row["plan_summary"] if status == "proposed" else None,
+    )
+
+
+def include_saved_plan(result: MutationResult) -> ColumnElement[str] | None:
+    """Store the complete accepted receipt using the plan already validated by the job writer."""
+    receipt = result.body.get("planning")
+    if not isinstance(receipt, dict) or receipt.get("status") != "proposed":
+        return None
+    job = receipt.get("job_id")
+    if not isinstance(job, str):
+        return None
+    original = (
+        select(func.json_extract(jobs.c.snapshot_json, "$.result.plan"))
+        .where(jobs.c.id == job, jobs.c.kind == "hyper_coordination")
+        .scalar_subquery()
+    )
+    return func.json_set(
+        result.model_dump_json(), "$.body.planning.plan", func.json(original), type_=String
     )
 
 

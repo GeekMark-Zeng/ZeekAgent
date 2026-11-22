@@ -114,7 +114,7 @@ export function InputHistory({
   const { api, selectWorkspace, selectSession } = useClient();
   const options = {
     path: { objective_id: id },
-    query: { limit: 30, ...(cursor && { cursor }),
+    query: { limit: 30, plan_view: "summary", ...(cursor && { cursor }),
       ...(focus?.kind === "delivery" && { input_revision: focus.revision }),
       ...(focus?.kind === "target" && revision && { input_revision: revision }) },
   };
@@ -198,7 +198,8 @@ export function InputHistory({
               </ul>
             )}
             <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
-            <PlanReceipt receipt={record(row.planning)}>
+            <PlanReceipt receipt={record(row.planning)} goal={id}
+              input={text(row.id)} revision={number(row.input_revision)}>
               {revision && row.input_revision === revision
                 ? children
                 : undefined}
@@ -595,6 +596,8 @@ export function ObjectiveConversation({
                     ) : null}
                   </>
                 )
+              ) : hasPlan && !targetPage.loaded ? (
+                <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
           ) : (

@@ -81,6 +81,12 @@ execution_scope_index = Index(
     work_items.c.development_id,
     sqlite_where=work_items.c.session_id.is_not(None),
 )
+bound_objectives = Index(
+    "ix_hyper_items_bound_objective_session",
+    work_items.c.objective_id,
+    work_items.c.session_id,
+    sqlite_where=work_items.c.session_id.is_not(None),
+)
 Index(
     "ix_hyper_items_objective",
     work_items.c.objective_id,
@@ -481,6 +487,18 @@ Index(
 )
 work_item_workspace_page = Index(
     "ix_hyper_items_workspace_page", work_items.c.workspace_id, work_items.c.id
+)
+objective_state_page = Index(
+    "ix_hyper_items_objective_state_page",
+    work_items.c.objective_id,
+    work_items.c.dispatch_state,
+    work_items.c.id,
+)
+workspace_state_page = Index(
+    "ix_hyper_items_workspace_state_page",
+    work_items.c.workspace_id,
+    work_items.c.dispatch_state,
+    work_items.c.id,
 )
 
 INITIAL_COORDINATION_TABLES = (

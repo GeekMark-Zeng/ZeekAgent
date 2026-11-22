@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
-from zeekagent.domain.hyper_objectives import HyperObjectiveDetail
+from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_restore import HyperRestoreDecision
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.mutations import MutationResult
@@ -18,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs i
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal,
     frozen_model,
+    include_saved_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     ReviewedRoot,
@@ -55,12 +56,13 @@ async def continue_task(
     database: Database,
     planning: PlanningJournal | None,
     verify: VerifyRoot | None,
-    get_detail: Callable[[AsyncConnection, str], Awaitable[HyperObjectiveDetail]],
+    get_receipt: Callable[[AsyncConnection, str], Awaitable[MutationResult]],
     goal: str,
     epoch: str,
     decision: HyperRestoreDecision,
     key: str,
     version: int,
+    plan_view: PlanView = "full",
 ) -> MutationResult:
     task = decision.task_id
     assert task is not None
@@ -241,20 +243,20 @@ async def continue_task(
             )
         )
         tx.may_unblock_runs = tx.may_enable_managed_work = True
-        detail = await get_detail(conn, goal)
-        return MutationResult(
-            status_code=202,
-            body=detail.model_dump(mode="json"),
-            headers={"ETag": f'"{new_version}"'},
-        )
+        return await get_receipt(conn, goal)
 
     return await database.mutate(
         "POST",
         f"/api/v1/hyperagent/objectives/{goal}/resume",
         key,
-        {"database_epoch": epoch, "restore_review": decision.model_dump(mode="json")},
+        {
+            "database_epoch": epoch,
+            "restore_review": decision.model_dump(mode="json"),
+            **({"plan_view": plan_view} if plan_view != "full" else {}),
+        },
         admit,
         semantic_headers={"If-Match": f'"{version}"'},
         expected_database_epoch=epoch,
         prepare=prepare,
+        response_projection=include_saved_plan if plan_view == "full" else None,
     )

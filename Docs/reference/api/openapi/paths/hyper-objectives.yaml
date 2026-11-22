@@ -256,6 +256,17 @@
     summary: Read the objective and outstanding work
     operationId: getHyperObjective
     parameters:
+    - name: plan_view
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - full
+        - summary
+        default: full
+        title: Plan View
+      description: Use summary for lists and controls. Use full to read the original proposal.
     - name: objective_id
       in: path
       required: true
@@ -312,6 +323,17 @@
     summary: Read original user messages
     operationId: listHyperObjectiveInputs
     parameters:
+    - name: plan_view
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - full
+        - summary
+        default: full
+        title: Plan View
+      description: Use summary for lists and controls. Use full to read the original proposal.
     - name: objective_id
       in: path
       required: true
@@ -465,6 +487,17 @@
     summary: Pause pending coordination
     operationId: pauseHyperObjective
     parameters:
+    - name: plan_view
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - full
+        - summary
+        default: full
+        title: Plan View
+      description: Use summary for lists and controls. Use full to read the original proposal.
     - name: objective_id
       in: path
       required: true
@@ -542,6 +575,17 @@
     summary: Resume paused coordination
     operationId: resumeHyperObjective
     parameters:
+    - name: plan_view
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - full
+        - summary
+        default: full
+        title: Plan View
+      description: Use summary for lists and controls. Use full to read the original proposal.
     - name: objective_id
       in: path
       required: true
@@ -619,6 +663,17 @@
     summary: Stop pending coordination
     operationId: stopHyperObjective
     parameters:
+    - name: plan_view
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - full
+        - summary
+        default: full
+        title: Plan View
+      description: Use summary for lists and controls. Use full to read the original proposal.
     - name: objective_id
       in: path
       required: true

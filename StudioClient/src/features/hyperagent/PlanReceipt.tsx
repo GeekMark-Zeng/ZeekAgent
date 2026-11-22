@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
-import { record, records, text, type RecordValue } from "../../state/records";
-import { Glyph } from "../../ui";
+import { useQuery } from "../../state/queries";
+import { record, text, type RecordValue } from "../../state/records";
+import { Button, Glyph } from "../../ui";
+import { Pager } from "./CoordinationPage";
 
 const planningReasons: Record<string, string> = {
   required_source_route_denied:
@@ -25,49 +27,105 @@ export function planStatus(value: string) {
   return "";
 }
 
+function ProposalList({ proposals }: { proposals: unknown[] }) {
+  const [page, setPage] = useState(0);
+  const size = 20;
+  const last = Math.max(0, Math.ceil(proposals.length / size) - 1);
+  const visible = Math.min(page, last);
+  const start = visible * size;
+  return <div className="hyper-original-items">
+    <ol start={start + 1}>
+      {proposals.slice(start, start + size).map((value, offset) => {
+        const row = record(value);
+        return <li key={start + offset}>
+          <span data-no-i18n>{text(row.outcome)}</span>
+          {!!row.workspace_reference && <small>
+            <Glyph name="folder" size={13} /><span data-no-i18n>{text(row.workspace_reference)}</span>
+          </small>}
+        </li>;
+      })}
+    </ol>
+    {last > 0 && <div className="hyper-original-footer">
+      <span data-no-i18n>{start + 1}–{Math.min(start + size, proposals.length)} / {proposals.length}</span>
+      <Pager page={{
+        number: visible + 1,
+        previous: visible > 0 ? () => setPage(visible - 1) : undefined,
+        next: visible < last ? () => setPage(visible + 1) : undefined,
+      }} />
+    </div>}
+  </div>;
+}
+
+function OriginalPlan({ goal, input, revision, job }: {
+  goal: string; input: string; revision: number; job: string;
+}) {
+  const t = useTranslation();
+  const page = useQuery("listHyperObjectiveInputs", {
+    path: { objective_id: goal }, query: { input_revision: revision, limit: 1, plan_view: "full" },
+  });
+  if (page.error) return <div role="alert">
+    <p>{page.error.message}</p><Button icon="refresh" onClick={() => void page.reload().catch(() => {})}>Retry</Button>
+  </div>;
+  if (!page.loaded) return <p role="status">{t("Loading…")}</p>;
+  const row = page.rows.find(item => item.id === input && item.input_revision === revision);
+  const receipt = record(row?.planning);
+  const proposals = record(receipt.plan).proposals;
+  return receipt.job_id === job && Array.isArray(proposals) && proposals.length
+    ? <ProposalList proposals={proposals} /> : <p>{t("Source unavailable")}</p>;
+}
+
 export function PlanReceipt({
   receipt,
+  goal,
+  input,
+  revision,
   children,
 }: {
   receipt: RecordValue;
+  goal: string;
+  input: string;
+  revision: number;
   children?: ReactNode;
 }) {
   const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const panel = useId();
   const plan = record(receipt.plan);
+  const summary = text(receipt.summary) || text(plan.summary);
   const reason = text(receipt.reason);
-  if (!plan.summary && receipt.status !== "blocked") return children ?? null;
+  if (!summary && receipt.status !== "blocked") return children ?? null;
   const heading = t(
-    plan.summary ? "Proposed work" : "Coordination needs attention",
+    summary ? "Proposed work" : "Coordination needs attention",
   );
   const model = text(receipt.model_ref);
   const provider = text(receipt.provider_name);
   const modelName = model.slice(model.indexOf("/") + 1);
   return (
-    <section className="hyper-plan" aria-label={heading}>
+    <section className="hyper-plan" data-proposal={!!summary} aria-label={heading}>
       <header>
-        <Glyph name={plan.summary ? "tower" : "warning"} size={16} />
+        <Glyph name={summary ? "tower" : "warning"} size={16} />
         <strong>{heading}</strong>
         {model && (
           <span data-no-i18n title={model}>
             {provider ? `${modelName} · ${provider}` : modelName}
           </span>
         )}
+        {!!summary && !Array.isArray(plan.proposals) && (
+          <button type="button" className="hyper-original-toggle" aria-expanded={open}
+            aria-controls={panel} onClick={() => setOpen(!open)}>
+            <Glyph name="history" size={14} />{t("Original proposal")}
+            <Glyph name={open ? "down" : "right"} size={12} />
+          </button>
+        )}
       </header>
-      {plan.summary ? (
+      {summary ? (
         <>
-          <p data-no-i18n>{text(plan.summary)}</p>
-          {children ?? (
-            <ul>
-              {records(plan.proposals).map((proposal, index) => (
-                <li key={index} data-no-i18n>
-                  {text(proposal.outcome)}
-                  {!!text(proposal.workspace_reference) && (
-                    <small>{text(proposal.workspace_reference)}</small>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <p data-no-i18n>{summary}</p>
+          {!open && children}
+          {Array.isArray(plan.proposals) ? (
+            children == null && <ProposalList proposals={plan.proposals} />
+          ) : <div id={panel} hidden={!open}>{open && <OriginalPlan
+            goal={goal} input={input} revision={revision} job={text(receipt.job_id)} />}</div>}
         </>
       ) : (
         <p>

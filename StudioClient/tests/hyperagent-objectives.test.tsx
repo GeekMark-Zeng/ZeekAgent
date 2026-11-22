@@ -41,6 +41,71 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("shows loading feedback for a selected objective while its details are in flight", async () => {
+  const goal = { id: "release", title: "Release readiness", intent: "active", version: 3 };
+  let complete!: (response: ReturnType<typeof reply>) => void;
+  const pending = new Promise<ReturnType<typeof reply>>(resolve => { complete = resolve; });
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return pending;
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  expect(screen.getByText("Loading objective…").closest('[role="status"]')).toBeTruthy();
+  expect(screen.queryByText("Submit an objective to see its status.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop objective" })).toBeNull();
+  await act(async () => complete(reply(goal)));
+  expect(await screen.findByRole("button", { name: "Stop objective" })).toBeTruthy();
+  expect(screen.queryByText("Loading objective…")).toBeNull();
+});
+
+it("opens a summary first and loads only the selected original proposal on request", async () => {
+  const goal = { id: "ledger", title: "Review releases", intent: "active", input_revision: 2, version: 2 };
+  const proposals = Array.from({ length: 21 }, (_, index) => ({
+    outcome: `Archived release ${index + 1}`, workspace_reference: "Harbor",
+  }));
+  const archived = { id: "old", input_revision: 1, text: "First pass", planning: {
+    input_revision: 1, status: "proposed", summary: "Original release plan", job_id: "job-1",
+  } };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs" && options.query?.input_revision === 1) {
+      return reply({ items: [{ ...archived, planning: { ...archived.planning,
+        plan: { summary: archived.planning.summary, proposals } } }] });
+    }
+    if (op === "listHyperObjectiveInputs") return reply({ items: [archived] });
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  await screen.findByText("First pass");
+  const initial = bridge.request.mock.calls.filter(([op]) =>
+    op === "getHyperObjective" || op === "listHyperObjectiveInputs");
+  expect(initial.map(([, options]) => options.query?.plan_view)).toEqual(["summary", "summary"]);
+  expect(screen.getByText("Original release plan")).toBeTruthy();
+  const disclosure = screen.getByRole("button", { name: "Original proposal" });
+  expect(disclosure.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(disclosure);
+  expect(await screen.findByText("Archived release 1")).toBeTruthy();
+  expect(screen.queryByText("Archived release 21")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(screen.getByText("Archived release 21")).toBeTruthy();
+  expect(screen.queryByText("Archived release 1")).toBeNull();
+  expect(bridge.request.mock.calls.filter(([op, options]) =>
+    op === "listHyperObjectiveInputs" && options.query?.input_revision === 1)).toEqual([
+    ["listHyperObjectiveInputs", { path: { objective_id: "ledger" },
+      query: { input_revision: 1, limit: 1, plan_view: "full" } }],
+  ]);
+  fireEvent.click(disclosure);
+  expect(screen.queryByText("Archived release 21")).toBeNull();
+});
+
 it("inspects the sources of the selected decision and clears only the confirmed context version", async () => {
   const goal = { id: "ledger", title: "Plan the monthly audit", intent: "paused", input_revision: 2,
     context_epoch: 3, version: 19 };
@@ -83,8 +148,9 @@ it("inspects the sources of the selected decision and clears only the confirmed 
   fireEvent.click(await screen.findByRole("button", { name: /Original instruction/ }));
   expect(await screen.findByText("Count the green invoices.")).toBeTruthy();
   const inputKey = context.api.key("listHyperObjectiveInputs", {
-    path: { objective_id: "ledger" }, query: { input_revision: 1 },
+    path: { objective_id: "ledger" }, query: { input_revision: 1, plan_view: "summary" },
   });
+  expect(context.api.snapshot(inputKey).data).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: /Original instruction/ }));
   await waitFor(() => expect(context.api.snapshot(inputKey).data).toBeUndefined());
   fireEvent.click(screen.getByRole("button", { name: "Clear coordination context" }));

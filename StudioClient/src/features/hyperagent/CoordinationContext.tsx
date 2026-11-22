@@ -25,7 +25,7 @@ function OriginalInput({ goal, source }: { goal: string; source: RecordValue }) 
   const t = useTranslation();
   const revision = number(source.input_revision);
   const page = useQuery("listHyperObjectiveInputs", {
-    path: { objective_id: goal }, query: { input_revision: revision },
+    path: { objective_id: goal }, query: { input_revision: revision, plan_view: "summary" },
   });
   if (page.error) return <p role="alert">{page.error.message}</p>;
   if (!page.loaded) return <p role="status">{t("Loading…")}</p>;

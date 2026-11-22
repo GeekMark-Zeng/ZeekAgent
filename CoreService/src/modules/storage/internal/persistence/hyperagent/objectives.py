@@ -1,9 +1,11 @@
 """Atomic intake, query and control of user-owned coordination objectives."""
 
+from functools import partial
 from typing import Literal
 
 from sqlalchemy import case, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.coordination_memories import explicit_preference
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -28,6 +30,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperObjectiveSummary,
 )
+from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_restore import (
@@ -90,14 +93,16 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import 
     record_local_input,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
-    PLANNING_FIELDS,
     PlanningJournal,
     frozen_model,
+    include_saved_plan,
     input_decisions,
     latest_decision,
+    planning_fields,
     planning_receipt,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
+from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import work_item_count
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     ReviewedRoot,
     VerifyRoot,
@@ -129,7 +134,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
     transitions,
-    work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
     current_alias_cutoff,
@@ -155,22 +159,22 @@ def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
 
 
-async def objective_detail(connection: AsyncConnection, identity: str) -> HyperObjectiveDetail:
-    count = (
-        select(func.count())
-        .select_from(work_items)
-        .where(work_items.c.objective_id == identity)
-        .scalar_subquery()
+def has_reviewed_tasks(identity: str) -> ColumnElement[bool]:
+    return case((objectives.c.review_required, reviewed_tasks(identity)), else_=False).label(
+        "has_reviewed_tasks"
     )
+
+
+async def objective_detail(
+    connection: AsyncConnection, identity: str, *, plan_view: PlanView = "full"
+) -> HyperObjectiveDetail:
     detail = select(
         *OBJECTIVE_FIELDS,
         unassigned_required(identity).label("unassigned_required"),
-        count.label("work_item_count"),
+        work_item_count(identity).label("work_item_count"),
         restore_for(identity).scalar_subquery().label("restore_id"),
-        case((objectives.c.review_required, reviewed_tasks(identity)), else_=False).label(
-            "has_reviewed_tasks"
-        ),
-        *PLANNING_FIELDS,
+        has_reviewed_tasks(identity),
+        *planning_fields(plan_view),
     ).select_from(latest_decision())
     row = (
         (await connection.execute(detail.where(objectives.c.id == identity)))
@@ -204,6 +208,19 @@ def receipt(objective_id: str, input_id: str, revision: int, version: int) -> Mu
         status_code=202,
         body=value.model_dump(mode="json"),
         headers={"Location": f"{ROOT}/{objective_id}", "ETag": f'"{version}"'},
+    )
+
+
+async def control_receipt(
+    conn: AsyncConnection, identity: str, plan_view: PlanView
+) -> MutationResult:
+    detail = await objective_detail(conn, identity, plan_view="summary")
+    if plan_view == "full" and detail.planning is not None:
+        detail.planning.summary = None
+    return MutationResult(
+        status_code=202,
+        body=detail.model_dump(mode="json"),
+        headers={"ETag": f'"{detail.version}"'},
     )
 
 
@@ -254,10 +271,10 @@ class ObjectiveJournal:
     ) -> MutationResult:
         return await clear_context(self.database, identity, body, key, version)
 
-    async def get(self, identity: str) -> HyperObjectiveDetail:
+    async def get(self, identity: str, plan_view: PlanView = "full") -> HyperObjectiveDetail:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
-            return await objective_detail(connection, identity)
+            return await objective_detail(connection, identity, plan_view=plan_view)
 
     async def progress(self, identity: str) -> HyperProgressSnapshot:
         async with self.database.engine.connect() as connection:
@@ -315,7 +332,12 @@ class ObjectiveJournal:
             return result
 
     async def history(
-        self, identity: str, limit: int, cursor: str | None, revision: int | None = None
+        self,
+        identity: str,
+        limit: int,
+        cursor: str | None,
+        revision: int | None = None,
+        plan_view: PlanView = "full",
     ) -> HyperInputPage:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
@@ -334,7 +356,7 @@ class ObjectiveJournal:
                 if name not in {"planning", "file_handoffs", "completions", "deliveries", "inquiry"}
             ]
             statement = (
-                select(*(inputs.c[name] for name in fields), *PLANNING_FIELDS)
+                select(*(inputs.c[name] for name in fields), *planning_fields(plan_view))
                 .select_from(input_decisions())
                 .where(
                     inputs.c.objective_id == identity,
@@ -393,6 +415,7 @@ class ObjectiveJournal:
         key: str,
         *,
         reviewed: tuple[HyperRestoreDecision, int] | None = None,
+        plan_view: PlanView = "full",
     ) -> MutationResult:
         digest = content_digest(body.text)
         settings = (
@@ -859,12 +882,7 @@ class ObjectiveJournal:
                 )
             )
             if reviewed:
-                detail = await objective_detail(connection, objective_id)
-                return MutationResult(
-                    status_code=202,
-                    body=detail.model_dump(mode="json"),
-                    headers={"ETag": f'"{detail.version}"'},
-                )
+                return await control_receipt(connection, objective_id, plan_view)
             return receipt(objective_id, input_id, revision, version)
 
         result = await self.database.mutate(
@@ -875,6 +893,7 @@ class ObjectiveJournal:
                 "database_epoch": body.database_epoch,
                 "content_digest": digest,
                 "execution_settings": settings,
+                **({"plan_view": plan_view} if reviewed and plan_view != "full" else {}),
                 **(
                     {
                         "restore_review": reviewed[0].model_dump(
@@ -899,6 +918,7 @@ class ObjectiveJournal:
             expected_database_epoch=body.database_epoch,
             semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
             prepare=prepare if self.planning or kind else None,
+            response_projection=include_saved_plan if reviewed and plan_view == "full" else None,
         )
         if span and self.preferences:
             await self.preferences.settle()
@@ -993,6 +1013,7 @@ class ObjectiveJournal:
         body: HyperEpochRequest,
         key: str,
         version: int,
+        plan_view: PlanView = "full",
     ) -> MutationResult:
         if action == "resume" and isinstance(body, HyperResumeRequest) and body.restore_review:
             if body.restore_review.task_id:
@@ -1004,17 +1025,20 @@ class ObjectiveJournal:
                     self.database,
                     self.planning,
                     self.verify_root,
-                    objective_detail,
+                    partial(control_receipt, plan_view=plan_view),
                     identity,
                     body.database_epoch,
                     body.restore_review,
                     key,
                     version,
+                    plan_view,
                 )
             fresh = HyperInputSubmit(
                 database_epoch=body.database_epoch, text=body.restore_review.remaining_instruction
             )
-            return await self.submit(identity, fresh, key, reviewed=(body.restore_review, version))
+            return await self.submit(
+                identity, fresh, key, reviewed=(body.restore_review, version), plan_view=plan_view
+            )
         lookup: ModelLookup | None = None
 
         async def prepare_resume() -> None:
@@ -1029,7 +1053,19 @@ class ObjectiveJournal:
 
         async def change(tx: Transaction) -> MutationResult:
             connection = tx.connection
-            detail = await objective_detail(connection, identity)
+            detail = (
+                await connection.execute(
+                    select(
+                        objectives.c.version,
+                        objectives.c.intent,
+                        objectives.c.control_epoch,
+                        objectives.c.review_required,
+                        has_reviewed_tasks(identity),
+                    ).where(objectives.c.id == identity)
+                )
+            ).one_or_none()
+            if detail is None:
+                raise missing()
             if detail.version != version:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT,
@@ -1079,12 +1115,7 @@ class ObjectiveJournal:
                             },
                         )
                     )
-                    detail = await objective_detail(connection, identity)
-                    return MutationResult(
-                        status_code=202,
-                        body=detail.model_dump(mode="json"),
-                        headers={"ETag": f'"{detail.version}"'},
-                    )
+                    return await control_receipt(connection, identity, plan_view)
                 if self.planning and action in {"pause", "stop"}:
                     await self.planning.cancel_pending(tx, identity)
                 await control_deliveries(connection, identity, action, now)
@@ -1157,20 +1188,19 @@ class ObjectiveJournal:
                         },
                     )
                 )
-                detail = await objective_detail(connection, identity)
-            return MutationResult(
-                status_code=202,
-                body=detail.model_dump(mode="json"),
-                headers={"ETag": f'"{detail.version}"'},
-            )
+            return await control_receipt(connection, identity, plan_view)
 
         return await self.database.mutate(
             "POST",
             f"{ROOT}/{identity}/{action}",
             key,
-            body.model_dump(mode="json"),
+            {
+                **body.model_dump(mode="json"),
+                **({"plan_view": plan_view} if plan_view != "full" else {}),
+            },
             change,
             semantic_headers={"If-Match": f'"{version}"'},
             expected_database_epoch=body.database_epoch,
             prepare=prepare_resume if self.planning and action == "resume" else None,
+            response_projection=include_saved_plan if plan_view == "full" else None,
         )

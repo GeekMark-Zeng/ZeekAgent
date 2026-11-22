@@ -110,15 +110,8 @@ def with_execution(source: FromClause) -> FromClause:
     )
 
 
-def activity(
-    dispatch_state: ColumnElement[str],
-    *,
-    full: bool = False,
-    candidate: ColumnElement[bool] | None = None,
-) -> ColumnElement[str]:
-    status = runs.c.status
-    stop = or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped")
-    leased = (
+def dispatch_lease() -> ColumnElement[bool]:
+    return (
         select(transitions.c.id)
         .where(
             transitions.c.scope_id == work_items.c.id,
@@ -127,6 +120,17 @@ def activity(
         )
         .exists()
     )
+
+
+def activity(
+    dispatch_state: ColumnElement[str],
+    *,
+    full: bool = False,
+    candidate: ColumnElement[bool] | None = None,
+) -> ColumnElement[str]:
+    status = runs.c.status
+    stop = or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped")
+    leased = dispatch_lease()
     continuation = select(run_continuations.c.run_id).where(
         run_continuations.c.run_id == runs.c.id,
         run_continuations.c.status == "queued",

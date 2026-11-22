@@ -43,6 +43,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperState,
 )
+from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_purpose import (
     HyperPurposeDecision,
     HyperPurposeDecisionReceipt,
@@ -640,9 +641,9 @@ async def list_requirements(
     summary="Read the objective and outstanding work",
 )
 async def get_objective(
-    objective_id: str, coordinator: Coordinator, response: Response
+    objective_id: str, coordinator: Coordinator, response: Response, plan_view: PlanView = "full"
 ) -> HyperObjectiveDetail:
-    detail = await coordinator.objectives.get(objective_id)
+    detail = await coordinator.objectives.get(objective_id, plan_view)
     response.headers["ETag"] = f'"{detail.version}"'
     return detail
 
@@ -674,8 +675,11 @@ async def list_inputs(
     limit: PageSize = 50,
     cursor: Cursor = None,
     input_revision: Annotated[int | None, Query(ge=1)] = None,
+    plan_view: PlanView = "full",
 ) -> HyperInputPage:
-    return await coordinator.objectives.history(objective_id, limit, cursor, input_revision)
+    return await coordinator.objectives.history(
+        objective_id, limit, cursor, input_revision, plan_view
+    )
 
 
 @router.post(
@@ -798,9 +802,10 @@ async def pause(
     coordinator: Coordinator,
     key: IdempotencyKey,
     version: ResourceVersion,
+    plan_view: PlanView = "full",
 ) -> JSONResponse:
     return mutation_response(
-        await coordinator.objectives.control(objective_id, "pause", body, key, version)
+        await coordinator.objectives.control(objective_id, "pause", body, key, version, plan_view)
     )
 
 
@@ -818,9 +823,10 @@ async def resume(
     coordinator: Coordinator,
     key: IdempotencyKey,
     version: ResourceVersion,
+    plan_view: PlanView = "full",
 ) -> JSONResponse:
     return mutation_response(
-        await coordinator.objectives.control(objective_id, "resume", body, key, version)
+        await coordinator.objectives.control(objective_id, "resume", body, key, version, plan_view)
     )
 
 
@@ -838,9 +844,10 @@ async def stop(
     coordinator: Coordinator,
     key: IdempotencyKey,
     version: ResourceVersion,
+    plan_view: PlanView = "full",
 ) -> JSONResponse:
     return mutation_response(
-        await coordinator.objectives.control(objective_id, "stop", body, key, version)
+        await coordinator.objectives.control(objective_id, "stop", body, key, version, plan_view)
     )
 
 

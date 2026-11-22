@@ -8,7 +8,8 @@ import { OriginalReport } from "./WorkspaceReports";
 export function CoordinationInstruction({ basis }: { basis: RecordValue }) {
   const t = useTranslation();
   const page = useQuery("listHyperObjectiveInputs", {
-    path: { objective_id: text(basis.objective_id) }, query: { input_revision: number(basis.input_revision) },
+    path: { objective_id: text(basis.objective_id) },
+    query: { input_revision: number(basis.input_revision), plan_view: "summary" },
   });
   if (page.error) return <p role="alert">{page.error.message}</p>;
   if (!page.loaded) return <p role="status">{t("Loading…")}</p>;

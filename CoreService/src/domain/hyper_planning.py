@@ -7,6 +7,8 @@ from pydantic import Field
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 
+PlanView = Literal["full", "summary"]
+
 
 class HyperProposal(StrictModel):
     outcome: NonemptyString
@@ -54,3 +56,4 @@ class HyperPlanningReceipt(StrictModel):
     provider_name: str | None = None
     reason: str | None = None
     plan: HyperPlan | None = None
+    summary: NonemptyString | None = Field(default=None, exclude_if=lambda value: value is None)

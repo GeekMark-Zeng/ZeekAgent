@@ -239,6 +239,12 @@ async def test_stop_during_workspace_preparation_leaves_no_project_resources(tmp
             assert registered["state"] == "registered" and not registered.get(
                 "instruction_received"
             )
+            ready = await client.get(
+                ROOT + "/tasks", params={"objective_id": goal, "activity": "ready"}
+            )
+            assert ready.status_code == 200 and ready.json()["items"] == []
+            (preparing,) = await task_rows(client, goal)
+            assert preparing["activity"] == "preparing_workspace" and preparing["state"] == "ready"
             await control(client, goal, epoch, "stop")
         finally:
             proceed.set()
@@ -373,6 +379,19 @@ async def test_foreground_runs_and_managed_reservations_share_the_worker_window(
         assert summary.json()["activities"] == report["inquiry"]["snapshot"]["activities"]
         assert summary.json()["captured_at"] and summary.json()["plan_revision"] == 1
         assert (await client.get(f"{ROOT}/objectives/missing/progress")).status_code == 404
+        waiting = await accepted(
+            client, epoch, f'Check the other releases in "{directory}".', "other-goal"
+        )
+        await wait_plan(client, waiting, "proposed")
+        ready = await client.get(
+            ROOT + "/tasks", params={"objective_id": waiting, "activity": "ready"}
+        )
+        assert ready.status_code == 200 and ready.json()["items"] == []
+        waiting_items = await task_rows(client, waiting)
+        assert len(waiting_items) == 5 and all(
+            row["activity"] == "waiting_capacity" for row in waiting_items
+        )
+        await control(client, waiting, epoch, "stop")
         async with app.state.connections.business.engine.connect() as connection:
             assert await connection.scalar(select(func.count()).select_from(runs)) == 3
             assert await connection.scalar(select(func.count()).select_from(working_copies)) == 1

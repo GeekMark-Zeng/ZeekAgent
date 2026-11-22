@@ -179,8 +179,18 @@ async def test_independent_restored_tasks_keep_separate_instructions_grants_and_
         a = await bound(client, ids["Audit"])
         second = scoped(review, ids["Archive"], commands["Archive"], "workspace_full")
         next_headers = {**key("select-b"), "If-Match": (await client.get(path)).headers["etag"]}
-        accepted_b = await client.post(path + "/resume", headers=next_headers, json=second)
+        params = {"plan_view": "summary"}
+        accepted_b = await client.post(
+            path + "/resume", headers=next_headers, json=second, params=params
+        )
         assert accepted_b.status_code == 202, accepted_b.text
+        replay_b = await client.post(
+            path + "/resume", headers=next_headers, json=second, params=params
+        )
+        assert replay_b.json() == accepted_b.json()
+        assert (
+            await client.post(path + "/resume", headers=next_headers, json=second)
+        ).status_code == 409
         b = await bound(client, ids["Archive"])
         for item, level in ((a, "workspace_readonly"), (b, "workspace_full")):
             await wait_status(client, item["run_id"], "succeeded")

@@ -133,16 +133,12 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
         .correlate(objectives)
         .scalar_subquery()
     )
-    proposed = (
-        select(func.count())
-        .select_from(
-            plan_outcomes.join(requirements, requirements.c.id == plan_outcomes.c.requirement_id)
-        )
+    current_outcome = (
+        select(plan_outcomes.c.proposal_index)
         .where(
-            plan_outcomes.c.objective_id == objective,
+            plan_outcomes.c.objective_id == requirements.c.objective_id,
             plan_outcomes.c.input_revision == objectives.c.input_revision,
-            requirements.c.required.is_(True),
-            requirements.c.owner_item_id.is_(None),
+            plan_outcomes.c.requirement_id == requirements.c.id,
             ~select(spans.source_input_id)
             .where(
                 spans.objective_id == plan_outcomes.c.objective_id,
@@ -151,6 +147,18 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
             )
             .correlate(plan_outcomes)
             .exists(),
+        )
+        .correlate(requirements, objectives)
+        .exists()
+    )
+    proposed = (
+        select(func.count())
+        .select_from(requirements)
+        .where(
+            requirements.c.objective_id == objective,
+            requirements.c.required.is_(True),
+            requirements.c.owner_item_id.is_(None),
+            current_outcome,
         )
         .correlate(objectives)
         .scalar_subquery()

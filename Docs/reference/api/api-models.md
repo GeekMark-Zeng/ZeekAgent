@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.140; 492 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.141; 492 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -420,6 +420,7 @@ Additional properties: false. Conditional definitions: none.
 | provider_name | no | `(string \| null)` |  |
 | reason | no | `(string \| null)` |  |
 | plan | no | `(Schemas["HyperPlan"] \| null)` |  |
+| summary | no | `(string \| null)` |  |
 
 ## ApprovalContinuationJobResult
 
