@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-11-21
+reviewed: 2026-11-22
 ---
 
 # HyperAgent 核心服务设计与实施方案
@@ -871,7 +871,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 
 ### 10.6 普通重启时，控制入口先于完整对账开放
 
-当前 [RunDispatcher.start](../../../CoreService/src/modules/service/internal/runtime/dispatcher.py) 会收集等待输入／审批的 Run，逐项尝试恢复；[服务启动入口](../../../CoreService/src/modules/service/bootstrap.py) 等待该步骤完成。受管任务多时，不应让最后一个慢检查点决定用户何时能查看列表或停止第一个任务。拟将普通启动分成以下两个可观察阶段：
+普通重启先核对数据库代次、收束上一次服务遗留的执行、建立待核对 Run 的领取保护，随后开放查询和持久控制。后台按批检查原生等待和检查点。服务分别报告本次核对总数、剩余项和仍需人工处理的项。用户可以在最后一个检查点读完之前停止对应任务。[启动入口](../../../CoreService/src/modules/service/internal/runtime/dispatcher.py) · [后台核对](../../../CoreService/src/modules/service/internal/runtime/startup_reconciliation.py)
 
 | 阶段 | 允许用户或调度器做什么 |
 |---|---|

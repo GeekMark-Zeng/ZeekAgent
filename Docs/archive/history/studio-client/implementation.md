@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在协调台查看分工并停止启动核对中的任务
+
+在同一个四工作区目标上对照真实 Electron 客户端改动前后的界面。1280 × 860 的首屏能完整看到四项成果、承接工作区和接收状态，展开一行才显示完整路径与接续操作。深浅主题均核对了文字、分隔线和图标。640 × 810 的窄屏抽屉列出四项工单，实测无横向溢出，最小行高约 59 像素。用空格键能打开和收起分工详情；按 Esc 关闭抽屉，焦点回到「打开目标状态」。界面原图保存在本机 `.dev/studio-client/screenshots/hboot-visual-20261122/`。[布局与交互](../../../design/studio-client/hyperagent-ui.md#页面布局与视觉规范)
+
+另用两组各 1,000 项的等待记录启动隔离服务，通过桌面客户端展开「启动核对中」的工单并确认停止。原生检查点在意图落库后才解除人工阻塞。延迟一个检查点时，剩余和人工核对数量均为 0。延迟四个时，其余三个检查点最终报告不可读，桌面显示「本轮有 3 项转入人工核对」。两轮的工单均为已停止，原 Run 均为已取消。任务使用本地模拟模型传输。进程内 API 的同起点分段计时和负载组成见[普通重启验收](../../../implementation/core-service/hyperagent.md#普通重启期间查看和停止工单)。
+
 ## 2026-11-22 在还原报告中继续一个独立工单
 
 真实桌面构建连接隔离的本地服务，在 1200 像素侧栏和 640 像素抽屉中核对了同一组工单。已写入文件的工单和依赖其交付结果的工单均显示核对原因。展开独立工单 Audit，在中文权限菜单确认「工作区只读」后提交新指令，界面显示已登记。服务只为 Audit 创建了一个 Run。真实文件读取及正式验收回执将其标记为已验证，原目标仍在核对。模型响应使用本地测试传输。原图保存在本机 `.dev/studio-client/screenshots/hpartial-ui-20261122/`。[还原操作说明](../../../implementation/core-service/hyperagent.md#核对从旧备份还原的目标)

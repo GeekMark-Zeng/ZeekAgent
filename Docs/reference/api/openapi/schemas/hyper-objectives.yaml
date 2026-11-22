@@ -467,6 +467,11 @@ HyperState:
       const: next_accepted_coordination_job
       title: Effective From
       default: next_accepted_coordination_job
+    startup_recovery:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/StartupRecoveryProgress'
+      - type: 'null'
+      default: null
   additionalProperties: false
   type: object
   required:
@@ -478,6 +483,23 @@ HyperState:
   - model_source
   - model_status
   title: HyperState
+StartupRecoveryProgress:
+  type: object
+  additionalProperties: false
+  properties:
+    phase:
+      type: string
+      enum: [checking, completed]
+    total:
+      type: integer
+      minimum: 0
+    remaining:
+      type: integer
+      minimum: 0
+    needs_review:
+      type: integer
+      minimum: 0
+  required: [phase, total, remaining, needs_review]
 HyperObjectiveEventPayload:
   type: object
   properties:

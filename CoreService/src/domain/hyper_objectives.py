@@ -17,6 +17,13 @@ from zeekagent.modules.contracts.api.permissions import PermissionLevel
 HyperIntent = Literal["active", "paused", "stopped"]
 
 
+class StartupRecoveryProgress(StrictModel):
+    phase: Literal["checking", "completed"]
+    total: int = Field(ge=0)
+    remaining: int = Field(ge=0)
+    needs_review: int = Field(ge=0)
+
+
 class HyperState(StrictModel):
     coordinator_id: Literal["hyperagent"] = "hyperagent"
     database_epoch: str
@@ -29,6 +36,9 @@ class HyperState(StrictModel):
     model_status: Literal["ready", "unconfigured", "unavailable"]
     model_reason: str | None = None
     effective_from: Literal["next_accepted_coordination_job"] = "next_accepted_coordination_job"
+    startup_recovery: StartupRecoveryProgress | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 class HyperExecutionPreferences(StrictModel):

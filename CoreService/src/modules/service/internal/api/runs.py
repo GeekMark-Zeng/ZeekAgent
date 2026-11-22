@@ -251,8 +251,14 @@ async def submit_run_input(
 
 
 @router.get("/runs/{run_id}", operation_id="getRun")
-async def get_run(run_id: str, service: Runs, response: Response) -> Run:
+async def get_run(run_id: str, service: Runs, response: Response, request: Request) -> Run:
     run = await service.get(run_id)
+    if (
+        service.database.startup_recovery
+        and service.database.startup_recovery.remaining
+        and request.app.state.dispatcher
+    ):
+        request.app.state.dispatcher.recovery.prioritize(run_id)
     response.headers["ETag"] = f'"{run.version}"'
     return await enrich_run(ArtifactService(service.database, service.settings), run)
 

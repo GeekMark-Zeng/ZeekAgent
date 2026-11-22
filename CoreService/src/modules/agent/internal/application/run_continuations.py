@@ -33,6 +33,7 @@ from zeekagent.modules.storage.api.run_repository import (
     save_run,
 )
 from zeekagent.modules.storage.api.run_tables import run_inputs
+from zeekagent.modules.storage.api.startup_recovery import startup_claim_permission
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
 
 
@@ -362,8 +363,8 @@ async def claim_continuation(
     service: RunService, owner: str, excluded: tuple[str, ...], *, kind: ClaimClass = "any"
 ) -> Run | None:
     async with service.database.transaction() as transaction:
-        allowed = (
-            await service.claim_gate(transaction.connection, kind) if service.claim_gate else None
+        allowed = await startup_claim_permission(
+            service.database, service.claim_gate, transaction.connection, kind
         )
         query = NEXT_CONTINUATIONS if allowed is None else NEXT_CONTINUATIONS.where(allowed)
         rows = (

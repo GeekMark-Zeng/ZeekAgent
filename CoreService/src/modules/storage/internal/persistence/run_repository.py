@@ -3,7 +3,7 @@
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import select, update
+from sqlalchemy import bindparam, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -45,19 +45,32 @@ TRANSITIONS: dict[RunStatus, frozenset[str]] = {
 }
 
 
+_visible_run = (
+    select(tables.runs)
+    .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
+    .outerjoin(history.workspaces, history.workspaces.c.id == history.sessions.c.workspace_id)
+    .where(
+        tables.runs.c.id == bindparam("run_id"),
+        history.sessions.c.deleted_at.is_(None),
+        or_(history.sessions.c.workspace_id.is_(None), history.workspaces.c.id.is_not(None)),
+        history.workspaces.c.deleted_at.is_(None),
+    )
+)
+
+
 async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:
     from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
 
+    row = (await connection.execute(_visible_run, {"run_id": run_id})).mappings().one_or_none()
+    if row is not None:
+        return row
+    # Preserve the owner-specific not-found response when a retained run is already hidden.
     owner = await connection.scalar(
         select(tables.runs.c.session_id).where(tables.runs.c.id == run_id)
     )
     if owner is not None:
         await require_session(connection, owner)
-    row = await connection.execute(select(tables.runs).where(tables.runs.c.id == run_id))
-    value = row.mappings().one_or_none()
-    if value is None:
-        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
-    return value
+    raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
 
 
 def run_record(row: RowMapping) -> Run:

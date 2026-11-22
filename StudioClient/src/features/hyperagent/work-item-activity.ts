@@ -1,3 +1,5 @@
+import type { IconName } from "../../ui";
+
 export const activityLabels: Record<string, string> = {
   ready: "Ready for dispatch",
   dispatched: "Dispatched to workspace",
@@ -17,9 +19,52 @@ export const activityLabels: Record<string, string> = {
   waiting_input: "Waiting for input",
   waiting_approval: "Waiting for approval",
   verifying_checkpoint: "Waiting for checkpoint verification",
+  checking_startup: "Checking after restart",
   resume_queued: "Waiting to resume",
   run_paused: "Execution paused",
   stopping: "Stopping",
   execution_finished: "Execution finished",
   execution_failed: "Execution failed",
 };
+
+export function activityAppearance(state: string): {
+  icon: IconName;
+  tone: string;
+  busy?: boolean;
+} {
+  switch (state) {
+    case "running":
+    case "checking_startup":
+    case "verifying_checkpoint":
+      return { icon: "sync", tone: "active", busy: true };
+    case "waiting_input":
+    case "waiting_approval":
+      return {
+        icon: state === "waiting_input" ? "chat" : "shield",
+        tone: "attention",
+      };
+    case "dispatch_blocked":
+    case "review_required":
+    case "workspace_unavailable":
+    case "session_unavailable":
+      return { icon: "warning", tone: "attention" };
+    case "execution_failed":
+      return { icon: "warning", tone: "error" };
+    case "execution_finished":
+      return { icon: "success", tone: "success" };
+    case "waiting_dependency":
+    case "awaiting_revalidation":
+      return { icon: "branch", tone: "waiting" };
+    case "paused":
+    case "run_paused":
+      return { icon: "pause", tone: "muted" };
+    case "stopped":
+    case "stopping":
+      return { icon: "stop", tone: "muted" };
+    case "ready":
+    case "dispatched":
+      return { icon: "play", tone: "active" };
+    default:
+      return { icon: "clock", tone: "muted" };
+  }
+}

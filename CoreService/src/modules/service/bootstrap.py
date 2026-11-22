@@ -597,7 +597,6 @@ def create_app(
                         ),
                     },
                 )
-                await job_dispatcher.start()
                 app.state.index_rebuild.cancel_running = job_dispatcher.cancel_index
                 driver = RunDriver(
                     app.state.runs,
@@ -634,6 +633,7 @@ def create_app(
                     ),
                 )
                 await dispatcher.start()
+                await job_dispatcher.start()
             app.state.dispatcher = dispatcher
             app.state.task_scheduler = driver.task_scheduler if driver is not None else None
             app.state.job_dispatcher = job_dispatcher

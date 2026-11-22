@@ -195,7 +195,9 @@ class PlanningJournal:
         async with self.database.engine.connect() as connection:
             config, revision = await selection(connection)
             epoch = await database_epoch(connection)
-        return state_for(epoch, config, revision, lookup)
+        state = state_for(epoch, config, revision, lookup)
+        state.startup_recovery = self.database.startup_recovery
+        return state
 
     async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult:
         lookup: ModelLookup

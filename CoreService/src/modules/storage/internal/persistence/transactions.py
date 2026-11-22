@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, StoredEvent
+from zeekagent.domain.hyper_objectives import StartupRecoveryProgress
 from zeekagent.domain.mutations import MutationResult as MutationResult
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.modules.storage.internal.persistence import tables as tables
@@ -163,6 +164,7 @@ class Database:
         self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._writer_token: object | None = None
         self.may_have_managed_work = True
+        self.startup_recovery: StartupRecoveryProgress | None = None
 
     @asynccontextmanager
     async def native_checkpoint_write(self) -> AsyncIterator[None]:

@@ -336,6 +336,16 @@ class DispatchJournal:
 
     async def reserve(self, shared_limit: int) -> DispatchReservation | None:
         from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
+        from zeekagent.modules.storage.internal.persistence.startup_recovery import (
+            workspace_reconciled,
+        )
+
+        progress = self.database.startup_recovery
+        eligible = _eligible
+        candidates = _next
+        if progress and progress.remaining:
+            check = workspace_reconciled(work_items.c.workspace_id)
+            eligible, candidates = _eligible.where(check), _next.where(check)
 
         async with self.database.engine.connect() as connection:
             config, _ = await selection(connection)
@@ -350,7 +360,7 @@ class DispatchJournal:
             occupied, foreground = await seats(connection)
             if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
                 return None
-            candidate = await connection.scalar(_next.with_only_columns(work_items.c.id))
+            candidate = await connection.scalar(candidates.with_only_columns(work_items.c.id))
             if candidate is None:
                 return None
         async with self.database.transaction() as tx:
@@ -363,7 +373,7 @@ class DispatchJournal:
             row = (
                 (
                     await tx.connection.execute(
-                        _eligible.where(
+                        eligible.where(
                             work_items.c.id == candidate,
                             ~_reserved,
                             _target.c.basis.is_distinct_from("native_run"),

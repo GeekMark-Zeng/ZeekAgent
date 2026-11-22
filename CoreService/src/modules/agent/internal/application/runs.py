@@ -58,6 +58,7 @@ from zeekagent.modules.storage.api.run_repository import (
     save_run,
     transition,
 )
+from zeekagent.modules.storage.api.startup_recovery import startup_claim_permission
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
 
 if TYPE_CHECKING:
@@ -225,11 +226,17 @@ class RunService:
         return await workflow_in_progress(self.database, run)
 
     async def confirm_checkpoint(
-        self, run_id: str, generation: int, reference: CheckpointRef, superstep: int
+        self,
+        run_id: str,
+        generation: int,
+        reference: CheckpointRef,
+        superstep: int,
+        *,
+        expected_version: int | None = None,
     ) -> Run:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
-            check_identity(run, generation=generation)
+            check_identity(run, generation=generation, version=expected_version)
             if (reference.thread_id, reference.graph_version, reference.config_digest) != (
                 run.thread_id,
                 run.graph_version,
@@ -637,7 +644,9 @@ class RunService:
 
         # Idle scans share a read connection. Only the transaction below can grant a lease.
         async with self.database.engine.connect() as connection:
-            allowed = await self.claim_gate(connection, kind) if self.claim_gate else None
+            allowed = await startup_claim_permission(
+                self.database, self.claim_gate, connection, kind
+            )
             has_run, has_resume = await pending_run_queues(connection, excluded_run_ids, allowed)
         if has_resume:
             resumed = await claim_continuation(self, worker_owner, excluded_run_ids, kind=kind)
@@ -646,8 +655,8 @@ class RunService:
         if not has_run:
             return None
         async with self.database.transaction() as transaction:
-            allowed = (
-                await self.claim_gate(transaction.connection, kind) if self.claim_gate else None
+            allowed = await startup_claim_permission(
+                self.database, self.claim_gate, transaction.connection, kind
             )
             query = NEXT_RUN if allowed is None else NEXT_RUN.where(allowed)
             row = (

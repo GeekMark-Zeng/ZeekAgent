@@ -10,12 +10,13 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
-import { Button, Glyph, IconButton } from "../../ui";
+import { Button, Glyph, IconButton, type IconName } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
 import { CoordinationBasis } from "./CoordinationContext";
 import { RestoreReview } from "./RestoreReview";
+import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
@@ -26,6 +27,7 @@ import { planStatus } from "./PlanReceipt";
 import { WorkItemQueue } from "./WorkItemQueue";
 import { NotificationInbox, useNoticeCount, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
+import "./coordination-console.css";
 
 function History({
   select,
@@ -85,6 +87,22 @@ function History({
   );
 }
 
+function objectiveStatus(detail: RecordValue): { label: string; tone: string; icon: IconName } {
+  if (detail.intent === "stopped") return { label: "Stopped", tone: "muted", icon: "stop" };
+  if (detail.intent === "paused") return { label: "Paused", tone: "muted", icon: "pause" };
+  if (detail.review_required)
+    return { label: "Recovery review required", tone: "attention", icon: "history" };
+  if (detail.closure === "completed")
+    return { label: "Objective delivered", tone: "success", icon: "success" };
+  const planning = text(record(detail.planning).status);
+  const blocked = planning === "blocked";
+  return {
+    label: planStatus(planning) || "Awaiting coordination",
+    tone: blocked ? "attention" : "active",
+    icon: blocked ? "warning" : "activity",
+  };
+}
+
 function ObjectiveStatus({
   detail,
   epoch,
@@ -100,6 +118,7 @@ function ObjectiveStatus({
   const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState("");
   const intent = text(detail.intent);
+  const status = objectiveStatus(detail);
   const canControl = !detail.review_required || detail.has_reviewed_tasks === true;
   type Control =
     "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
@@ -138,27 +157,17 @@ function ObjectiveStatus({
   return (
     <Localized>
       <div className="hyper-inspector">
-        <header>
-          <Glyph name="checklist" />
+        <header className="hyper-inspector-heading">
+          <Glyph name="goal" size={17} />
           <h2>Objective status</h2>
         </header>
         {!detail.id ? (
           <p className="hyper-muted">Submit an objective to see its status.</p>
         ) : (
           <>
-            <h3 data-no-i18n>{text(detail.title)}</h3>
-            <p className="hyper-state">
-              <span />
-              {detail.review_required
-                ? "Recovery review required"
-                : intent === "stopped"
-                  ? "Stopped"
-                  : detail.closure === "completed"
-                    ? "Objective delivered"
-                    : intent === "paused"
-                    ? "Paused"
-                    : planStatus(text(record(detail.planning).status)) ||
-                      "Awaiting coordination"}
+            <h3 className="hyper-goal-name" data-no-i18n>{text(detail.title)}</h3>
+            <p className="hyper-state" data-tone={status.tone}>
+              <Glyph size={14} name={status.icon} /> {t(status.label)}
             </p>
             {intent !== "stopped" && (
               <div className="hyper-controls">
@@ -201,7 +210,7 @@ function ObjectiveStatus({
                 )}
               </div>
             )}
-            <dl>
+            <dl className="hyper-goal-metrics">
               <div>
                 <dt>Work items</dt>
                 <dd>{number(detail.work_item_count)}</dd>
@@ -247,10 +256,12 @@ function Coordination({
   scope,
   epoch,
   dispatchEnabled,
+  startup,
 }: {
   scope: string;
   epoch: string;
   dispatchEnabled: boolean;
+  startup: RecordValue;
 }) {
   const t = useTranslation();
   const { api } = useClient();
@@ -373,6 +384,7 @@ function Coordination({
             />
           </div>
         </div>
+        <StartupRecoveryNotice progress={startup} />
         {history && <History select={select} close={() => setHistory(false)} />}
         {view === "notifications" ? (
           <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
@@ -436,6 +448,7 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
       scope={scope}
       epoch={epoch}
       dispatchEnabled={state.row.dispatch_enabled === true}
+      startup={record(state.row.startup_recovery)}
     />
   );
 }

@@ -488,4 +488,5 @@ export interface Schemas {
   HyperRestoreFile: import("./models/HyperRestoreFile").HyperRestoreFile;
   HyperRestoreFileVersion: import("./models/HyperRestoreFileVersion").HyperRestoreFileVersion;
   HyperRestoreFilePage: import("./models/HyperRestoreFilePage").HyperRestoreFilePage;
+  StartupRecoveryProgress: import("./models/StartupRecoveryProgress").StartupRecoveryProgress;
 }

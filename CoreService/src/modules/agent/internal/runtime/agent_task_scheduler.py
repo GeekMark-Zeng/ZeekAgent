@@ -147,11 +147,17 @@ class AgentTaskScheduler:
                 )
             )
         for identifier in identifiers:
-            try:
-                if await restore_internal_wait(self.driver.runs, saver, identifier):
-                    await queue_task_wakeup(self.driver.runs, saver, identifier, recovering=True)
-            except ServiceError:
-                logger.info("An interrupted coordinator needs effect reconciliation.")
+            await self.recover_run(identifier)
+
+    async def recover_run(self, identifier: str) -> None:
+        saver = self.driver.connections.saver
+        if saver is None:
+            return
+        try:
+            if await restore_internal_wait(self.driver.runs, saver, identifier):
+                await queue_task_wakeup(self.driver.runs, saver, identifier, recovering=True)
+        except ServiceError:
+            logger.info("An interrupted coordinator needs effect reconciliation.")
 
     async def tick(self) -> None:
         for run_id, controller in list(self.controllers.items()):

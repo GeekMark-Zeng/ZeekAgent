@@ -64,6 +64,7 @@ HyperTaskActivity = Literal[
     "waiting_input",
     "waiting_approval",
     "verifying_checkpoint",
+    "checking_startup",
     "resume_queued",
     "run_paused",
     "stopping",

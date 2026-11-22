@@ -6,14 +6,12 @@ from contextlib import AsyncExitStack
 
 from sqlalchemy import select
 
-from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id
 from zeekagent.modules.agent.api.driver import RunDriver
-from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.agent.api.runs import RunService
-from zeekagent.modules.service.internal.application.execution_recovery import ExecutionRecovery
 from zeekagent.modules.service.internal.application.hyper_dispatch import WorkspaceDispatch
+from zeekagent.modules.service.internal.runtime.startup_reconciliation import StartupReconciliation
 from zeekagent.modules.storage.api import run_tables as run_tables
 
 logger = logging.getLogger(__name__)
@@ -40,6 +38,7 @@ class RunDispatcher:
         self.stopping = False
         self.loop_task: asyncio.Task[None] | None = None
         self.workers: dict[str, asyncio.Task[None]] = {}
+        self.recovery = StartupReconciliation(runs, driver)
 
     async def start(self) -> None:
         if self.loop_task is not None:
@@ -47,28 +46,7 @@ class RunDispatcher:
         await self.runs.recover_interrupted()
         if self.managed is not None:
             await self.managed.journal.recover()
-        await ExecutionRecovery(self.runs, self.driver.connections.saver).reconcile()
-        await self.driver.task_scheduler.recover()
-        if self.driver.connections.saver is not None:
-            async with self.runs.database.engine.connect() as connection:
-                waiting = list(
-                    (
-                        await connection.execute(
-                            select(run_tables.runs.c.id).where(
-                                run_tables.runs.c.status.in_(["waiting_input", "waiting_approval"])
-                            )
-                        )
-                    ).scalars()
-                )
-            continuation = RunContinuationService(self.runs, self.driver.connections.saver)
-            for run_id in waiting:
-                try:
-                    await continuation.queue_answered(run_id)
-                except ServiceError as error:
-                    run = await self.runs.get(run_id)
-                    await self.runs.finish(
-                        run_id, run.generation, "recovery_required", error.message
-                    )
+        await self.recovery.start()
         self.loop_task = asyncio.create_task(self._loop())
 
     def notify(self) -> None:
@@ -155,6 +133,7 @@ class RunDispatcher:
         self.stopping = True
         self.driver.stopping = True
         self.notify()
+        await self.recovery.close()
         if self.loop_task is not None:
             await self.loop_task
         if self.managed is not None:

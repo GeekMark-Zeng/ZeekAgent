@@ -20,6 +20,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
+from zeekagent.modules.storage.internal.persistence.startup_recovery import pending_startup
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
@@ -164,6 +165,15 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
             "awaiting_revalidation",
         ),
         (and_(assignments.c.id.is_not(None), runs.c.id.is_(None)), "review_required"),
+        (
+            and_(
+                ~stop,
+                status.in_(("waiting_input", "waiting_approval", "recovery_required", "paused")),
+                pending_startup(runs.c.id),
+            ),
+            "checking_startup",
+        ),
+        (and_(stop, status == "recovery_required"), "stopping"),
         (status == "recovery_required", "review_required"),
         (and_(stop, or_(status.not_in(TERMINAL_STATUSES), unsettled_work, leased)), "stopping"),
         (stop, "stopped"),

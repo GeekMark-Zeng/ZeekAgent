@@ -386,9 +386,15 @@ async def list_tasks(
     "/tasks/{task_id}", operation_id="getHyperTask", summary="Read one coordination work item"
 )
 async def get_task(
-    task_id: str, coordinator: Coordinator, response: Response, objective_id: str | None = None
+    task_id: str,
+    coordinator: Coordinator,
+    response: Response,
+    request: Request,
+    objective_id: str | None = None,
 ) -> HyperTaskDetail:
     detail = await coordinator.tasks.get(task_id, objective_id)
+    if detail.activity == "checking_startup" and detail.run_id and request.app.state.dispatcher:
+        request.app.state.dispatcher.recovery.prioritize(detail.run_id)
     response.headers["ETag"] = f'"{detail.version}"'
     return detail
 

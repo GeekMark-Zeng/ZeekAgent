@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.138; 488 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.139; 489 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -467,6 +467,7 @@ Additional properties: false. Conditional definitions: none.
 | model_status | yes | `"ready" \| "unconfigured" \| "unavailable"` |  |
 | model_reason | no | `(string \| null)` |  |
 | effective_from | no | `"next_accepted_coordination_job"` | default: "next_accepted_coordination_job" |
+| startup_recovery | no | `(Schemas["StartupRecoveryProgress"] \| null)` | default: null |
 
 ## HyperObjectiveEventPayload
 
@@ -913,7 +914,7 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
 | intent | yes | `"active" \| "paused" \| "stopped"` |  |
 | objective_intent | yes | `"active" \| "paused" \| "stopped"` |  |
@@ -954,7 +955,7 @@ Additional properties: false. Conditional definitions: none.
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
 ## HyperWorkspaceSummary
 
@@ -6453,3 +6454,14 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperRestoreFile"]>` |  |
 | next_cursor | no | `(string \| null)` | default: null |
+
+## StartupRecoveryProgress
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| phase | yes | `"checking" \| "completed"` |  |
+| total | yes | `number` | minimum: 0 |
+| remaining | yes | `number` | minimum: 0 |
+| needs_review | yes | `number` | minimum: 0 |

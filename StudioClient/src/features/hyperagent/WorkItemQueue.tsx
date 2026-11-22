@@ -12,7 +12,7 @@ import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";
 import { ReceivedInstructions } from "./ReceivedInstructions";
 
-import { activityLabels as labels } from "./work-item-activity";
+import { activityAppearance, activityLabels as labels } from "./work-item-activity";
 import { TaskReports } from "./WorkspaceReports";
 
 const dispatchReasons: Record<string, string> = {
@@ -169,26 +169,35 @@ function Items({ goal, state }: { goal: string; state: string }) {
         const id = text(row.id),
           open = id === expanded,
           state = text(row.activity) || text(row.state);
+        const appearance = activityAppearance(state);
         return (
           <section key={id}>
             <button
               type="button"
               className="hyper-task-row"
+              data-tone={appearance.tone}
               aria-expanded={open}
-              aria-controls={prefix + id}
+              aria-controls={open ? prefix + id : undefined}
               onClick={() => setExpanded(open ? "" : id)}
             >
-              <Glyph name={open ? "caret" : "chevron"} size={13} />
-              <span>
+              <span className="hyper-task-symbol" aria-hidden="true">
+                <Glyph
+                  name={appearance.icon}
+                  size={16}
+                  className={appearance.busy ? "hyper-spinning" : undefined}
+                />
+              </span>
+              <span className="hyper-task-copy">
                 <strong data-no-i18n>{text(row.outcome)}</strong>
                 <small>
                   <span data-no-i18n>{text(row.workspace_name)}</span>
                   {" · "}
-                  <span className={"hyper-queue-" + state}>
+                  <span className="hyper-task-status">
                     {t(labels[state] || state)}
                   </span>
                 </small>
               </span>
+              <Glyph name={open ? "caret" : "chevron"} size={13} className="hyper-row-chevron" />
             </button>
             {open && (
               <div id={prefix + id}>
