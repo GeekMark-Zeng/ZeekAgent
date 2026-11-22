@@ -163,4 +163,8 @@ it("hides native preview while docking or showing a modal and restores only the 
       }),
     ),
   );
+  const bounds = display.mock.lastCall?.[0];
+  display.mockClear();
+  fireEvent(window, new Event("resize"));
+  await waitFor(() => expect(display).toHaveBeenCalledWith(bounds));
 });

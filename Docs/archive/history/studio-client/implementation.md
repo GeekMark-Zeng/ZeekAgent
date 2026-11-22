@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 手动验证页面切换与主窗口恢复
+
+实际接管 Chromium 页面后，旧构建在隐藏面板时留下了键盘焦点，重新加载 Studio 时旧页面仍在最上层。两类浏览器现在使用相同的窗口生命周期，旧几何失效后重新定位。真实窗口验证了隐藏、回焦、重载和重新展示。原工作区的页面身份和手动状态得以保留，正式验收仍需独立的自动验证。[浏览器面板交互](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 ## 2026-11-22 按日期与状态辨认协调目标
 
 目标历史采用按天分组的单列列表，同一行展示目标标题、真实状态和创建时刻。菜单从分页摘要直接读取这些字段。键盘可定位首尾、选择目标并返回原控件；用户已移出菜单时，慢请求返回会保留当前焦点。

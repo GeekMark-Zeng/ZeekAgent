@@ -8,6 +8,7 @@ import { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
 import { denyNetwork } from "./network";
 import { snapshotSite } from "./snapshot-site";
+import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecycle";
 import { BrowserPreparationError, prepareVerificationSurface, type VerificationSurface } from "./verification-surface";
 import type { DiagnosticLog } from "../main/diagnostics";
 
@@ -62,7 +63,12 @@ export class BrowserHost {
     private root: string,
     private scratch: string,
     private diagnostics?: DiagnosticLog,
-  ) {}
+  ) {
+    onBrowserLayoutInvalidated(window, () => {
+      const foreground = this.selected && this.executions.get(this.selected);
+      if (foreground && !window.isDestroyed()) this.display(foreground.owner.session_id, foreground.id);
+    });
+  }
 
   private notify() {
     if (!this.window.studioContents.isDestroyed())
@@ -478,6 +484,7 @@ export class BrowserHost {
     if (execution.closed) return;
     execution.closed = true;
     if (this.selected === execution.id) {
+      returnBrowserFocus(this.window, execution.view, execution.shield);
       this.selected = undefined;
       this.rectangle = undefined;
     }
@@ -517,6 +524,9 @@ export class BrowserHost {
       )
         throw new Error("Browser preview exceeds its owning window.");
     }
+    const previous = this.selected && this.executions.get(this.selected);
+    if (previous && previous.id !== id)
+      returnBrowserFocus(this.window, previous.view, previous.shield);
     this.selected = id || undefined;
     this.rectangle = rectangle;
     this.offset = offset;

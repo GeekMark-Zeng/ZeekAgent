@@ -285,7 +285,7 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       delete env.ELECTRON_RUN_AS_NODE;
       browser = spawn(
         resolve("node_modules/electron/dist/electron.exe"),
-        [app, root, sdk, secret],
+        [app, root, sdk, secret, "--check-preview-lifecycle"],
         { windowsHide: true, env, stdio: ["ignore", "ignore", "pipe"] },
       );
       browser.stderr?.on("data", (chunk) => {
@@ -324,6 +324,10 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
         ),
       ).toEqual([9, 1, 0]);
       expect(networkAccesses).toBe(0);
+      expect(JSON.parse(await readFile(join(root, "manual-preview.json"), "utf8"))).toEqual({
+        focused: true, hidden: true, returnedFocus: true, restored: true,
+        hiddenOnReload: true, manual: true, pagePreserved: true,
+      });
       expect(reports[2]._process_exit_code).toBe(1);
       expect(reports[2].error).toContain("fresh automatic verification");
       expect(reports[2].steps).toHaveLength(2);

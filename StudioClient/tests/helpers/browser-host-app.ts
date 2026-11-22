@@ -1,5 +1,6 @@
 import { app, BaseWindow, webContents, WebContentsView } from "electron";
 import { existsSync } from "node:fs";
+import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { queryObjects } from "node:v8";
@@ -98,6 +99,33 @@ void app
       }
       if (active?.control === "manual" && !inspectionEnded) {
         inspectionEnded = true;
+        if (process.argv.includes("--check-preview-lifecycle")) {
+          const page = webContents.getAllWebContents().find(item => item.getURL() === active.url);
+          const clip = window.contentView.children.find(member =>
+            member.children.some(child => child instanceof WebContentsView && child.webContents === page));
+          if (!page || !clip) throw new Error("The inspected workspace page was not found.");
+          const bounds = clip.getBounds();
+          const displayed = () =>
+            window.contentView.children.indexOf(clip) > window.contentView.children.indexOf(studio);
+          const original = page.id;
+          window.focus();
+          page.focus();
+          const focused = page.isFocused();
+          host.display(active.session_id, active.id);
+          const hidden = !displayed();
+          const returnedFocus = studio.webContents.isFocused();
+          host.display(active.session_id, active.id, bounds);
+          const restored = displayed() && !page.isDestroyed() && page.id === original;
+          const loaded = once(studio.webContents, "did-finish-load");
+          studio.webContents.reload();
+          await loaded;
+          const hiddenOnReload = !displayed();
+          host.display(active.session_id, active.id, bounds);
+          const manual = host.state().executions.find(item => item.id === active.id)?.control === "manual";
+          await writeFile(join(root, "manual-preview.json"), JSON.stringify({
+            focused, hidden, returnedFocus, restored, hiddenOnReload, manual, pagePreserved: !page.isDestroyed(),
+          }));
+        }
         host.control(active.session_id, active.id, true);
       }
       if (active && !shown) {

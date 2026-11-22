@@ -60,7 +60,12 @@ export function useBrowserSurface(
       dragging = false;
       update();
     };
-    window.addEventListener("resize", update);
+    const resized = () => {
+      // The native host has hidden the old surface, even when this panel kept the same bounds.
+      previous = "";
+      update();
+    };
+    window.addEventListener("resize", resized);
     window.addEventListener("pointerdown", dragStart, true);
     window.addEventListener("pointerup", dragEnd);
     window.addEventListener("pointercancel", dragEnd);
@@ -70,7 +75,7 @@ export function useBrowserSurface(
       cancelAnimationFrame(frame);
       observer.disconnect();
       mutations.disconnect();
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", resized);
       window.removeEventListener("pointerdown", dragStart, true);
       window.removeEventListener("pointerup", dragEnd);
       window.removeEventListener("pointercancel", dragEnd);

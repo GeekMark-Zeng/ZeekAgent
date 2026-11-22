@@ -1,6 +1,7 @@
 import { session, WebContentsView, type Session } from "electron";
 import { randomUUID } from "node:crypto";
 import type { StudioWindow } from "../main/window";
+import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecycle";
 import {
   browserAddress,
   BrowserNavigationPolicy,
@@ -38,18 +39,14 @@ export class BrowserTabs {
     this.session.webRequest.onBeforeRequest((details, callback) => {
       callback({ cancel: !this.policy.permits(details.url, true) });
     });
-    this.window.on("resize", () => this.hide());
-    this.window.studioContents.on(
-      "did-start-navigation",
-      (_event, _url, sameDocument, mainFrame) => {
-        if (mainFrame && !sameDocument) this.hide();
-      },
-    );
-    this.window.studioContents.on("render-process-gone", () => this.hide());
-    this.window.studioContents.on("destroyed", () => this.hide());
+    onBrowserLayoutInvalidated(window, () => this.hide());
   }
   private hide() {
-    for (const tab of this.tabs.values()) tab.view.setVisible(false);
+    if (this.window.isDestroyed()) return;
+    for (const tab of this.tabs.values()) {
+      returnBrowserFocus(this.window, tab.view);
+      tab.view.setVisible(false);
+    }
   }
   protectService(endpoint: string) {
     this.policy.protectService(endpoint);
@@ -207,9 +204,8 @@ export class BrowserTabs {
       tab.view.setBounds(rectangle);
       this.window.contentView.addChildView(tab.view);
     }
+    if (!rectangle) returnBrowserFocus(this.window, tab.view);
     tab.view.setVisible(!!rectangle);
-    if (!rectangle && tab.view.webContents.isFocused())
-      this.window.studioContents.focus();
   }
   private close(id: BrowserTabId) {
     const tab = this.tabs.get(id);
