@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { StudioWindow } from "../main/window";
-import { ControlledDownloads } from "./downloads";
+import { ControlledDownloads, denyDownload } from "./downloads";
 
 export class BrowserPreparationError extends Error {}
 
@@ -23,6 +23,13 @@ function rejectRetiredRequest(
 const shieldUrl =
   "data:text/html,<html style='background:transparent'>" +
   "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none';style-src 'unsafe-inline'\"></html>";
+
+// Electron keeps named sessions alive. Their permanent denial handlers must not capture a verification.
+const denyPermission: NonNullable<Parameters<Session["setPermissionRequestHandler"]>[0]> =
+  (_contents, _permission, reply) => reply(false);
+const checkPermission = () => false;
+const restrictShield: Parameters<Electron.WebRequest["onBeforeRequest"]>[0] = (details, reply) =>
+  reply({ cancel: details.url !== shieldUrl });
 
 export async function prepareVerificationSurface(
   window: StudioWindow,
@@ -42,7 +49,6 @@ export async function prepareVerificationSurface(
   let closed = false;
   const pages: WebContents[] = [];
   const cleanupErrors: unknown[] = [];
-  const denyDownload = (event: Electron.Event) => event.preventDefault();
 
   function releaseNative(action: () => void) {
     try {
@@ -84,7 +90,6 @@ export async function prepareVerificationSurface(
     for (const release of [
       closePage,
       () => downloads?.dispose(),
-      () => context?.removeListener("will-download", denyDownload),
       () => context?.closeAllConnections(),
       () => context?.clearStorageData(),
       () => context?.clearCache(),
@@ -124,8 +129,8 @@ export async function prepareVerificationSurface(
       proxyBypassRules: "<-loopback>",
     });
     signal.throwIfAborted();
-    context.setPermissionRequestHandler((_w, _p, reply) => reply(false));
-    context.setPermissionCheckHandler(() => false);
+    context.setPermissionRequestHandler(denyPermission);
+    context.setPermissionCheckHandler(checkPermission);
     context.on("will-download", denyDownload);
     context.webRequest.onBeforeRequest((details, reply) =>
       reply({ cancel: closed || !allows(details.url) }),
@@ -157,11 +162,9 @@ export async function prepareVerificationSurface(
       "zeek-browser-input-shield-v1",
       { cache: false },
     );
-    shieldSession.setPermissionRequestHandler((_w, _p, reply) => reply(false));
-    shieldSession.setPermissionCheckHandler(() => false);
-    shieldSession.webRequest.onBeforeRequest((details, reply) =>
-      reply({ cancel: details.url !== shieldUrl }),
-    );
+    shieldSession.setPermissionRequestHandler(denyPermission);
+    shieldSession.setPermissionCheckHandler(checkPermission);
+    shieldSession.webRequest.onBeforeRequest(restrictShield);
     shield = new WebContentsView({
       webPreferences: {
         session: shieldSession,

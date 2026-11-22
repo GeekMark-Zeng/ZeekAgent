@@ -11,6 +11,12 @@ import { basename, join } from "node:path";
 import { deriveJsonFixture } from "./json-fixture";
 
 const maximumBytes = 16 * 1024 * 1024;
+
+// Retired sessions keep this listener. It must not keep the download controller or its page.
+export function denyDownload(event: Event) {
+  event.preventDefault();
+}
+
 interface DownloadResult {
   value: {
     suggested_filename: string;
@@ -200,8 +206,7 @@ export class ControlledDownloads {
     this.closed = true;
     this.retained.clear();
     this.session.removeListener("will-download", this.onDownload);
-    // Retain a deny handler until the owned session is discarded.
-    this.session.on("will-download", (event) => event.preventDefault());
+    this.session.on("will-download", denyDownload);
     this.contents.removeListener("destroyed", this.dispose);
     const pending = this.pending;
     if (pending?.item && !pending.done) pending.item.cancel();

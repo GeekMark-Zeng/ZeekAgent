@@ -96,6 +96,19 @@ reviewed: 2026-11-22
 
 实际产品继续给每次验证独立分区。Electron 45 将命名分区的原生浏览器上下文存入进程映射。上表解释了即使活动页面数归零，分区本身仍有累计开销。应用层已修复快照关闭后仍保留协议回调的问题；分区的原生内存需要单独核算。原始空白页采样保存在本机 `.dev/studio-client/reports/hyperagent-browser-memory-20261122/`。[Electron 45 分区实现](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L906) · [分区与 Session](https://www.electronjs.org/docs/latest/api/session#sessionfrompartitionpartition-options)
 
+### 浏览器页面关闭后的内存归属
+
+在同一 Electron 进程内完成两个工作区的真实页面验证。Chromium 已关闭两个页面和两个输入保护层。等各自的临时目录释放并触发 V8 回收，修复前四个页面对象仍可达。临时堆快照将引用定位到已结束会话的下载拒绝回调，它仍持有下载控制器、页面以及输入保护层。下载和权限拒绝回调现在独立于执行对象。相同测试中可达页面对象降为零，宿主继续在线。另在准备期间关闭保护层和占用临时目录，两种情况下随后的工作区均成功验收，最后也没有可达页面对象。[原生页面回收回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [下载回收](../../StudioClient/desktop/browser/downloads.ts)
+
+另在两套新建的服务与 Electron 进程中各运行十批，每批十个工作区、五个名额，其中一个工作区实际打开网页。每批排空后先释放测试模型记录、回收 Python 对象，再分别读取服务与浏览器主进程的 Windows 私有内存。下表选取预热后的第 2 批和最后的第 10 批。两组各有 100 个正式完成的 Run。
+
+| 构建 | 服务私有内存 | 浏览器宿主私有内存 | 浏览器宿主句柄 |
+|---|---:|---:|---:|
+| 修复前 | 351.0 → 365.4 MiB | 111.5 → 118.8 MiB | 1,005 → 1,076 |
+| 修复后 | 353.1 → 374.2 MiB | 111.4 → 120.7 MiB | 1,007 → 1,079 |
+
+这组测试确认应用可以释放验证页面对象；宿主进程总内存尚未显示下降，每个新建的独立分区仍约增加九个句柄，与前面的原生空白页基准一致。服务的私有内存也应单独观察。逐批汇总保存在本机 `.dev/core-service/reports/hyperagent-page-retention-20261122/`，用于查找引用的临时堆快照已清除。[Electron 45 分区生命周期](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L922)
+
 ### 浏览器准备失败与迟到的领取回执
 
 在 Windows 上让本机真实 Electron 宿主分别遇到临时目录被文件占用、输入保护页在加载中关闭。旧构建两次都等满 10 秒才向工作区返回超时，第二种故障还残留一个原生页面。修复后这两个失败在一轮回放中分别用 15 ms、47 ms 到达调用方，原有 10 秒截止不变。工作区收到退出码 1、零个页面动作和零个断言；随后另一个工作区使用同一宿主通过 Chromium 断言。关闭宿主前额外页面和活动验证数量均为零。[真实 Chromium 回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)

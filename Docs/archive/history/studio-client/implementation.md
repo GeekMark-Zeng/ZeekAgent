@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 释放已关闭的浏览器验证页面
+
+工作区浏览器结束后，独立分区继续拒绝下载和权限请求。将长期保留的拒绝回调移出执行对象后，两个工作区的四个页面对象全部从 V8 堆释放。另用真实 Chromium 复核了准备失败、迟到回执、下载、手动接管和截图。[进程内存与回收实测](../../../verification/concurrency.md#浏览器页面关闭后的内存归属)
+
 ## 2026-11-22 在工作区执行过程和轨迹中显示浏览器失败原因
 
 工作区会话的浏览器检查失败时，展开该项即可阅读失败原因。技术信息保留原始调用、进程编号和回执，按需加载。使用正式 Electron 从 HyperAgent 工单跳回工作区，核对了深色、浅色、窄屏以及同一运行中先失败后成功的两条轨迹。[界面行为](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)

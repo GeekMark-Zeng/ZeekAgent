@@ -1,7 +1,8 @@
 import { app, BaseWindow, webContents, WebContentsView } from "electron";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { queryObjects } from "node:v8";
 import { BrowserHost } from "../../desktop/browser/host";
 import { CoreClient } from "../../desktop/transport/http";
 
@@ -33,10 +34,12 @@ void app
     });
     const host = new BrowserHost(owner as never, sdk, join(root, "scratch"));
     let openedPages = 0;
+    class VerificationPageOwner {}
     if (process.argv.includes("--observe-resources")) {
       let interrupted = false;
       app.on("web-contents-created", (_event, page) => {
         openedPages++;
+        Object.defineProperty(page, Symbol("verification-page-owner"), { value: new VerificationPageOwner() });
         page.once("did-start-loading", () => {
           if (!interrupted && existsSync(join(root, "interrupt-first-load"))) {
             interrupted = true;
@@ -126,9 +129,18 @@ void app
         const deadline = Date.now() + 1500;
         while (extraPages() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
         const state = host.state();
+        // A terminal receipt may precede the release of the owned scratch directory.
+        while ((await readdir(join(root, "scratch"))).length && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        let retainedOwners = queryObjects(VerificationPageOwner);
+        while (retainedOwners && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 40));
+          retainedOwners = queryObjects(VerificationPageOwner);
+        }
         await writeFile(join(root, "before-shutdown.json"), JSON.stringify({
           available: state.available, error: state.error, executions: state.executions.length,
-          extraPages: extraPages(), openedPages,
+          extraPages: extraPages(), openedPages, retainedOwners,
         }));
       }
       await host.shutdown();

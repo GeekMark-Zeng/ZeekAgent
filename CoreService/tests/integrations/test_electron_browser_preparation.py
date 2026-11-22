@@ -132,6 +132,7 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
         "executions": 0,
         "extraPages": 0,
         "openedPages": 2 if obstacle == "scratch" else 4,
+        "retainedOwners": 0,
     }
     assert list(scratch.iterdir()) == []
 
@@ -163,3 +164,4 @@ async def test_close_before_claim_reply_prevents_late_chromium_page_creation(tmp
     # Each successful workspace opens one page and one input shield.
     assert snapshot["openedPages"] == 4, snapshot
     assert snapshot["extraPages"] == 0 and not snapshot["error"]
+    assert snapshot["retainedOwners"] == 0, snapshot
