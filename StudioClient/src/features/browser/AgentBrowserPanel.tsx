@@ -10,11 +10,13 @@ import "./browser-panel.css";
 export function AgentBrowserPanel({
   sessionId,
   executionId,
+  expectedOwner,
   onTitle,
   onNewTab,
 }: {
   sessionId: string;
   executionId: string;
+  expectedOwner?: { runId: string; generation: number };
   onTitle(title: string, url: string): void;
   onNewTab(): void;
 }) {
@@ -26,7 +28,8 @@ export function AgentBrowserPanel({
   const [error, setError] = useState("");
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const execution = state?.executions.find(
-    (item) => item.id === executionId && item.session_id === sessionId,
+    (item) => item.id === executionId && item.session_id === sessionId &&
+      (!expectedOwner || (item.run_id === expectedOwner.runId && item.generation === expectedOwner.generation)),
   );
   const lastAddress = useRef("");
   if (execution)

@@ -158,6 +158,7 @@ void app
           host.display(active.session_id, active.id, bounds);
           const manual = host.state().executions.find(item => item.id === active.id)?.control === "manual";
           await writeFile(join(root, "manual-preview.json"), JSON.stringify({
+            owner: { session: active.session_id, run: active.run_id, generation: active.generation },
             focused, hidden, returnedFocus, restored, hiddenOnReload, manual, pagePreserved: !page.isDestroyed(),
             stayedInOtherWindow, returnedAfterActivation, keptRedisplayedPage,
           }));

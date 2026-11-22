@@ -5,6 +5,10 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 从工单查看正在执行的浏览器验证
+
+工单的「实时浏览器」入口使用会话、Run、代次和桌面执行 ID 定位标签。同会话的另一次执行可在后台建立标签，保留用户正在查看的页面。回归覆盖同 Run 的旧代次、其他会话、并发页面启动以及原页面结束。独立 Electron 进程也核实了测试会话的第 3 代身份和前台焦点恢复。[Studio 使用指南](../../../guides/studio-client.md#检查器)
+
 ## 2026-11-23 从接收方工单打开交付文件
 
 在独立 Windows 客户端中，从接收方 `consumer` 的「前置交付」点击 `service.txt v2`，进入生产方 `service` 的原会话。「变更」页选中该文件，第 1 行显示 `stable bytes`，同时标明「已复验，内容未变」。本次复验另写入的 `check.txt` 仍单独列在会话的修改产物里。服务端另用启动新 Run 的生产方复核旧版定位，并验证撤回授权后入口失效。[Studio 使用指南](../../../guides/studio-client.md#检查器)

@@ -7,7 +7,7 @@ import { MessageView } from "./MessageView";
 
 export type TranscriptSource = Exclude<
   ConversationSource,
-  { kind: "checkpoint" | "delivery_file" }
+  { kind: "checkpoint" | "delivery_file" | "browser_execution" }
 > & { sessionId: string };
 type MessageSource = Extract<TranscriptSource, { kind: "message" }>;
 

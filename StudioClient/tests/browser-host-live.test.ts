@@ -325,6 +325,7 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       ).toEqual([9, 1, 0]);
       expect(networkAccesses).toBe(0);
       expect(JSON.parse(await readFile(join(root, "manual-preview.json"), "utf8"))).toEqual({
+        owner: { session: "test-session", run: "test-run", generation: 3 },
         focused: true, hidden: true, returnedFocus: true, restored: true,
         hiddenOnReload: true, manual: true, pagePreserved: true,
         stayedInOtherWindow: true, returnedAfterActivation: true, keptRedisplayedPage: true,

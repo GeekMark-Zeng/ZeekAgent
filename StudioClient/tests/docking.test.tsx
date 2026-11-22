@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRef, useState } from "react";
+import { createRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   act,
@@ -137,12 +137,13 @@ function Draft() {
     />
   );
 }
-function mount() {
+function mount(panelRequest?: ComponentProps<typeof DockLayout>["panelRequest"]) {
   const controller = createRef<DockviewApi>();
   const result = render(
     <PreferencesProvider>
       <DockLayout
         sessionId="session-a"
+        panelRequest={panelRequest}
         controller={controller}
         toolbar={<span>Tools</span>}
         panels={{
@@ -472,6 +473,28 @@ it("omits verification pages from saved layouts without losing user tabs or othe
   const decoded = decodeLayout(saved)!;
   expect(Object.keys(decoded.panels).sort()).toEqual([...panelIds].sort());
   expect(decoded.panels.browser).toBeTruthy();
+});
+
+it("keeps an explicitly opened verification page selected when a sibling starts and the original finishes", async () => {
+  const execution = (letter: string) => ({
+    id: letter.repeat(48), session_id: "session-a", run_id: "run-a", generation: 2,
+    step: "browser_click", control: "automatic", viewport: { width: 800, height: 600 },
+  });
+  const target = execution("a"), other = execution("b");
+  const state = { available: true, error: "", executions: [target] };
+  let changed: (value: typeof state) => void = () => {};
+  window.zeekDesktop = { browser: { state: async () => state, onChanged: (fn: typeof changed) => {
+    changed = fn;
+    return () => {};
+  } } } as never;
+  const id = `agent-browser:${target.id}` as const;
+  const { api } = mount({ id });
+  await waitFor(() => expect(api.activePanel?.id).toBe(id));
+  act(() => changed({ ...state, executions: [target, other] }));
+  await waitFor(() => expect(api.getPanel(`agent-browser:${other.id}`)).toBeTruthy());
+  expect(api.activePanel?.id).toBe(id);
+  act(() => changed({ ...state, executions: [other] }));
+  expect(api.activePanel?.id).toBe(id);
 });
 
 it("opens concurrent owned pages separately and excludes other sessions", async () => {

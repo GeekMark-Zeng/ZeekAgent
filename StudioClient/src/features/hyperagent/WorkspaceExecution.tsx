@@ -8,6 +8,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Glyph } from "../../ui";
+import { useVerificationBrowserState } from "../browser/use-verification-browser-state";
 
 const checkLabels: Record<string, string> = {
   passed: "Passed",
@@ -34,6 +35,8 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
   const execution = record(task.execution);
   const runId = text(task.run_id),
     generation = number(execution.generation);
+  const sessionId = text(task.session_id);
+  const browser = useVerificationBrowserState(runId && generation ? sessionId : "");
   if (!runId || !generation) return null;
   const delivery = record(execution.delivery);
   const checks = records(execution.checks);
@@ -102,6 +105,15 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
         ));
       })}
       <div className="hyper-evidence-links">
+        {browser?.executions.filter(page => page.session_id === sessionId &&
+          page.run_id === runId && page.generation === generation).map(page => (
+          <button key={page.id} type="button" className="text-button hyper-browser-link"
+            onClick={() => open({ kind: "browser_execution", id: page.id, runId, generation })}>
+            <Glyph name="globe" size={14} />
+            <span>{t("Live browser")}</span>
+            {!!(page.title || page.entry_path) && <span data-no-i18n>{page.title || page.entry_path}</span>}
+          </button>
+        ))}
         {!!delivery.message_id && (
           <button
             type="button"

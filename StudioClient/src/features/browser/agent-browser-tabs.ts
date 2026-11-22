@@ -10,6 +10,7 @@ export function useAgentBrowserTabs(
   api: DockviewApi | null,
   sessionId: string,
   translate: (value: string) => string,
+  requestedPanel?: string,
 ) {
   const state = useVerificationBrowserState(sessionId);
   const seen = useRef(new Set<string>());
@@ -33,6 +34,7 @@ export function useAgentBrowserTabs(
       (item) => item.session_id === sessionId,
     );
     const active = new Set(owned.map((item) => `agent-browser:${item.id}`));
+    const viewingSource = isAgentBrowserTabId(requestedPanel) && api.activePanel?.id === requestedPanel;
     for (const execution of owned) {
       if (seen.current.has(execution.id)) continue;
       seen.current.add(execution.id);
@@ -46,14 +48,14 @@ export function useAgentBrowserTabs(
       panel.api.updateParameters({
         browserUrl: execution.url || execution.entry_path || "",
       });
-      showPanel(api, id, translator.current);
+      if (!viewingSource) showPanel(api, id, translator.current);
     }
     const shot = state.screenshots
       ?.filter((item) => item.session_id === sessionId)
       .at(-1);
     const artifact = shot?.artifact_id || "";
     if (
-      artifact &&
+      !viewingSource && artifact &&
       lastShot.current !== null &&
       artifact !== lastShot.current
     ) {
@@ -75,7 +77,8 @@ export function useAgentBrowserTabs(
     }
     lastShot.current = artifact;
     for (const panel of [...api.panels]) {
-      if (!isAgentBrowserTabId(panel.id) || active.has(panel.id)) continue;
+      if (!isAgentBrowserTabId(panel.id) || active.has(panel.id) ||
+        (viewingSource && panel.id === requestedPanel)) continue;
       if (
         panel.api.isActive &&
         shot?.execution_id &&
@@ -84,7 +87,7 @@ export function useAgentBrowserTabs(
         showPanel(api, "verification", translator.current);
       panel.api.close();
     }
-  }, [api, sessionId, state]);
+  }, [api, sessionId, state, requestedPanel]);
   return () => {
     const execution = state?.executions.find(
       (item) => item.session_id === sessionId,

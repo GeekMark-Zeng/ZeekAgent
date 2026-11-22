@@ -12,6 +12,7 @@ import {
   WorkspaceCoordination,
 } from "../src/features/hyperagent/TaskControls";
 import { TaskDetail } from "../src/features/hyperagent/WorkItemQueue";
+import { WorkspaceExecution } from "../src/features/hyperagent/WorkspaceExecution";
 import { ReceivedInstructions } from "../src/features/hyperagent/ReceivedInstructions";
 import { PreferencesProvider } from "../src/preferences";
 import { translate } from "../src/i18n";
@@ -22,6 +23,7 @@ const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => {
   cleanup();
+  delete window.zeekDesktop;
   localStorage.clear();
   vi.resetAllMocks();
 });
@@ -69,6 +71,30 @@ const run = {
     permission_level: "workspace_readonly",
   },
 };
+
+it("opens only the active browser belonging to the work item's run and generation", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext();
+  const target = { id: "a".repeat(48), run_id: "run", session_id: "session", generation: 2,
+    entry_path: "ledger.html", title: "Ledger", control: "automatic", viewport: { width: 800, height: 600 } };
+  window.zeekDesktop = { browser: {
+    state: async () => ({ executions: [target,
+      { ...target, id: "b".repeat(48), generation: 1, title: "Previous generation" },
+      { ...target, id: "c".repeat(48), run_id: "elsewhere", title: "Other task" },
+      { ...target, id: "d".repeat(48), session_id: "private", title: "Other session" },
+    ] }),
+    onChanged: () => () => {},
+  } } as never;
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <WorkspaceExecution task={{ ...task, execution: { generation: 2 } }} />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: /Live browser.*Ledger/i }));
+  expect(screen.getAllByRole("button", { name: /Live browser/i })).toHaveLength(1);
+  expect(client.selectWorkspace).toHaveBeenCalledWith("space");
+  expect(client.selectSession).toHaveBeenCalledWith("session", {
+    kind: "browser_execution", id: target.id, runId: "run", generation: 2,
+  });
+});
 
 it.each(["available", "withdrawn"])("resolves a received file against its %s grant on click", async state => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));

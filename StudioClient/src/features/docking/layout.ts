@@ -104,6 +104,7 @@ export function addPanel(
     component: "studio",
     title: panelTitle(id, t),
     renderer: "always",
+    inactive: isAgentBrowserTabId(id),
     minimumWidth: id === "conversation" ? 440 : 0,
     minimumHeight: 0,
     position:

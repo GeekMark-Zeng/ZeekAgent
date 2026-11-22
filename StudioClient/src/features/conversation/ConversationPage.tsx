@@ -187,18 +187,15 @@ function SessionConversation({
     conversationSource?.sessionId === selectedSessionId
       ? conversationSource
       : undefined;
-  const panelRequest = useMemo(
-    () =>
-      source && {
-        id:
-          source.kind === "checkpoint"
-            ? ("checkpoints" as const)
-            : source.kind === "delivery_file"
-              ? ("changes" as const)
-              : ("conversation" as const),
-      },
-    [source],
-  );
+  const panelRequest = useMemo(() => {
+    if (!source) return;
+    switch (source.kind) {
+      case "checkpoint": return { id: "checkpoints" as const };
+      case "delivery_file": return { id: "changes" as const };
+      case "browser_execution": return { id: `agent-browser:${source.id}` as const };
+      default: return { id: "conversation" as const };
+    }
+  }, [source]);
   useEffect(() => {
     if (source?.kind === "checkpoint") {
       setCheckpointReveal({
@@ -441,7 +438,8 @@ function SessionConversation({
                   )}
                   <ConversationViewport
                     messages={history}
-                    source={source?.kind === "checkpoint" || source?.kind === "delivery_file" ? undefined : source}
+                    source={source?.kind === "message" || source?.kind === "question" ||
+                      source?.kind === "approval" ? source : undefined}
                     sourceReady={
                       !!session.id && !historyLoading && !viewingAgent
                     }
@@ -613,6 +611,8 @@ function SessionConversation({
                 <AgentBrowserPanel
                   sessionId={selectedSessionId}
                   executionId={api.id.slice("agent-browser:".length)}
+                  expectedOwner={source?.kind === "browser_execution" && api.id === panelRequest?.id
+                    ? source : undefined}
                   onTitle={(title, url) => {
                     if (api.title !== title) api.setTitle(title);
                     if (api.getParameters().browserUrl !== url)

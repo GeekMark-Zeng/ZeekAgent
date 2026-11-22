@@ -12,7 +12,7 @@ import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecyc
 
 interface Execution extends VerificationSurface {
   id: string;
-  owner: { session_id: string; run_id: string };
+  owner: ClaimedVerification["owner"];
   entry: string;
   step: string;
   closed: boolean;
@@ -58,6 +58,7 @@ export class NativeBrowserExecutions {
           id: e.id,
           session_id: e.owner.session_id,
           run_id: e.owner.run_id,
+          generation: e.owner.generation,
           step: e.step,
           control: e.control,
           viewport: e.viewport,

@@ -11,6 +11,7 @@ export interface BrowserState {
     id: string;
     session_id: string;
     run_id: string;
+    generation: number;
     step: string;
     control: "automatic" | "requested" | "manual";
     viewport: { width: number; height: number };

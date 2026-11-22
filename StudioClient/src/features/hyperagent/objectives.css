@@ -628,6 +628,15 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
+.hyper-browser-link {
+  min-width: 0;
+  max-width: 100%;
+}
+.hyper-browser-link > [data-no-i18n] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hyper-state span {
   display: inline-block;
   width: 7px;

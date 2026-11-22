@@ -59,7 +59,9 @@ async def main():
             try:
                 result = await DesktopBrowserExecutor(
                     root / "snapshot", host,
-                    lambda: dict(operation_id="test-operation", session_id="test-session", run_id="test-run"),
+                    lambda: dict(
+                        operation_id="test-operation", session_id="test-session", run_id="test-run", generation=3
+                    ),
                     publish,
                 ).run([json.dumps(scenario)], root / "snapshot", sink,
                       timeout_seconds=30, max_output_bytes=4 * 1024 * 1024, stop=stop)

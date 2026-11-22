@@ -329,7 +329,7 @@ export function DockLayout({
   const root = useRef<HTMLDivElement>(null);
   useOverflowMenuSurface(root);
   const [api, setApi] = useState<DockviewApi | null>(null);
-  const showBrowser = useAgentBrowserTabs(api, sessionId, t);
+  const showBrowser = useAgentBrowserTabs(api, sessionId, t, panelRequest?.id);
   const responsive = useRef<ResponsiveInspector | null>(null);
   const translator = useRef(t);
   translator.current = t;
