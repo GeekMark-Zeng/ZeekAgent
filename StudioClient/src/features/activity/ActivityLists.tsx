@@ -160,7 +160,8 @@ export function JobList({
                 setSelected(selected === job.id ? "" : text(job.id))
               }
             >
-              <strong>{text(job.kind, "Background job")}</strong>
+              <strong>{job.kind === "hyper_experience" ? "Coordination experience extraction" :
+                text(job.kind, "Background job")}</strong>
               <span data-no-i18n>{text(job.id)}</span>
               <Badge>{text(job.status)}</Badge>
             </button>

@@ -25,6 +25,7 @@ JobKind = Literal[
     "approval_continuation",
     "hyper_coordination",
     "hyper_review",
+    "hyper_experience",
     "session_delete",
     "session_title",
     "provider_test",
@@ -111,6 +112,14 @@ class HyperReviewJobResult(StrictModel):
     _dependency_members: dict[str, str] = PrivateAttr(default_factory=dict)
     _dependency_revision: int | None = PrivateAttr(default=None)
     _checked_routes: dict[str, str] = PrivateAttr(default_factory=dict)
+
+
+class HyperExperienceJobResult(StrictModel):
+    kind: Literal["hyper_experience"] = "hyper_experience"
+    report_id: NonemptyString
+    proposed: NonnegativeInt = 0
+    reason: str | None = None
+    usage: Usage = Field(default_factory=Usage)
 
 
 class SessionTitleJobResult(StrictModel):
@@ -246,6 +255,7 @@ JobResult = Annotated[
     | ApprovalContinuationJobResult
     | HyperCoordinationJobResult
     | HyperReviewJobResult
+    | HyperExperienceJobResult
     | SessionDeleteJobResult
     | ProviderTestJobResult
     | ModelDiscoveryJobResult

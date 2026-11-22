@@ -5,9 +5,11 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.memories import Memory
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
+from zeekagent.domain.runs import Usage
 
 
 class CoordinationMemoryBasis(StrictModel):
@@ -17,8 +19,29 @@ class CoordinationMemoryBasis(StrictModel):
     input_digest: NonemptyString
     start_offset: int = Field(ge=0)
     end_offset: PositiveInt
-    strength: Literal["user_statement", "user_correction"]
+    strength: Literal[
+        "user_statement", "user_correction", "inferred_experience", "confirmed_experience"
+    ]
     policy_revision: PositiveInt | None = None
+    report: HyperReportReference | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
+class InferredLesson(StrictModel):
+    content: NonemptyString
+    quote: NonemptyString
+
+
+class ReportLessons(StrictModel):
+    lessons: list[InferredLesson]
+
+
+class PreparedReportLessons(ReportLessons):
+    source_key: NonemptyString
+    offset: int = Field(ge=0)
+    routes: dict[str, str] = Field(default_factory=dict)
+    usage: Usage = Field(default_factory=Usage)
 
 
 class CoordinationMemory(Memory):

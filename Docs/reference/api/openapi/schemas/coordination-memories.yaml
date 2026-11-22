@@ -119,6 +119,8 @@ CoordinationMemoryBasis:
       enum:
       - user_statement
       - user_correction
+      - inferred_experience
+      - confirmed_experience
       title: Strength
     policy_revision:
       anyOf:
@@ -126,6 +128,10 @@ CoordinationMemoryBasis:
         minimum: 1.0
       - type: 'null'
       title: Policy Revision
+    report:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperReportReference'
+      - type: 'null'
   additionalProperties: false
   type: object
   required:
@@ -196,3 +202,32 @@ CoordinationMemoryRevision:
   - database_epoch
   - content
   title: CoordinationMemoryRevision
+HyperExperienceJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: hyper_experience
+      default: hyper_experience
+      title: Kind
+      type: string
+    report_id:
+      minLength: 1
+      title: Report Id
+      type: string
+    proposed:
+      default: 0
+      minimum: 0
+      title: Proposed
+      type: integer
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Reason
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+  required:
+  - report_id
+  title: HyperExperienceJobResult
+  type: object

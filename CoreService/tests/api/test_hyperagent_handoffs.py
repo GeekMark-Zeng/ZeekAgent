@@ -20,6 +20,7 @@ from tests.api.test_session_starts import wait_job
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.hyper_handoffs import ReadHandoffInput
 from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
@@ -32,7 +33,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import han
 from zeekagent.modules.storage.internal.persistence.tables import idempotency
 
 
-@pytest.mark.parametrize("scenario", ["delivered", "incomplete", "withdrawn", "retired"])
+@pytest.mark.parametrize(
+    "scenario", ["delivered", "incomplete", "withdrawn", "retired", "reported"]
+)
 async def test_only_the_authorized_file_reaches_the_dependent_workspace(
     tmp_path, monkeypatch, scenario
 ):
@@ -60,6 +63,15 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
 
     async def reply(body):
         nonlocal writes
+        if "Analyze the workspace reports" in str(body["messages"]):
+            data = json.loads("{" + body["messages"][-1]["content"].split("\n{", 1)[1])
+            return json_stream(
+                {
+                    "summary": "Check the ledger format.",
+                    "next_steps": [],
+                    "source_numbers": data["required_sources"],
+                }
+            )
         if "Consume the published format" not in json.dumps(body["messages"]):
             writes += 1
             if writes == 1:
@@ -98,6 +110,19 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
             received.set()
             await finish.wait()
             return chat_stream().replace('"Hello"', json.dumps(source_text))
+        if scenario == "reported" and len(incoming) == 3:
+            assert source_text in str(body["messages"][-1])
+            return tool_stream(
+                [
+                    (
+                        "report_to_coordinator",
+                        {
+                            "kind": "needs_decision",
+                            "summary": "Check the received format " + source_text,
+                        },
+                    )
+                ]
+            )
         return chat_stream()
 
     root = tmp_path / "service"
@@ -107,7 +132,7 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
         proposals,
         dependencies=[link(0, 1, "Ledger format")],
         main_reply=reply,
-        memory=scenario == "delivered",
+        memory=scenario in {"delivered", "reported"},
     ) as (app, client, _, _, model_requests):
         first = await register(client, producer, "API")
         second = await register(client, recipient, "App")
@@ -204,6 +229,26 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
             finally:
                 release.set()
         await wait_status(client, detail["run_id"], "succeeded")
+        if scenario == "reported":
+            async with asyncio.timeout(8):
+                while True:
+                    changed = app.state.connections.business.events_committed
+                    items = (await client.get("/api/v1/memory-extraction-jobs")).json()["items"]
+                    results = [
+                        j["result"]
+                        for j in items
+                        if j["kind"] == "hyper_experience" and j["status"] == "succeeded"
+                    ]
+                    if results:
+                        break
+                    await changed.wait()
+            assert len(results) == 1 and results[0]["reason"] == "experience_source_changed"
+            assert not results[0]["proposed"] and len(incoming) == 4
+            assert not any(
+                "Infer reusable coordination lessons" in prompt for prompt in model_requests
+            )
+            assert not (await client.get(ROOT + "/memories")).json()["items"]
+            return
         assert len(incoming) == 3
         if scenario == "withdrawn":
             assert source_text not in json.dumps(incoming)

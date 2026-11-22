@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.134; 478 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.135; 479 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1961,7 +1961,7 @@ Additional properties: true. Conditional definitions: allOf.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "hyper_review" \| "session_title" \| "session_delete"` |  |
+| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "hyper_review" \| "hyper_experience" \| "session_title" \| "session_delete"` |  |
 | status | yes | `Schemas["JobStatus"]` |  |
 | run_id | no | `(Schemas["Id"] \| null)` |  |
 | attempts | yes | `number` | minimum: 0 |
@@ -4818,7 +4818,7 @@ Additional properties: false. Conditional definitions: none.
 
 ## JobResult
 
-Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["HyperReviewJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
+Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["HyperReviewJobResult"] \| Schemas["HyperExperienceJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
 
 ## RunQuestion
 
@@ -6257,8 +6257,9 @@ Additional properties: false. Conditional definitions: none.
 | input_digest | yes | `string` | minLength: 1 |
 | start_offset | yes | `number` | minimum: 0 |
 | end_offset | yes | `number` | minimum: 1 |
-| strength | yes | `"user_statement" \| "user_correction"` |  |
+| strength | yes | `"user_statement" \| "user_correction" \| "inferred_experience" \| "confirmed_experience"` |  |
 | policy_revision | no | `(number \| null)` |  |
+| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
 
 ## CoordinationMemoryPage
 
@@ -6304,3 +6305,15 @@ Additional properties: false. Conditional definitions: none.
 | previous_edge_id | no | `(string \| null)` |  |
 | source_report_id | yes | `string` |  |
 | source_report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+
+## HyperExperienceJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"hyper_experience"` | default: "hyper_experience" |
+| report_id | yes | `string` | minLength: 1 |
+| proposed | no | `number` | default: 0; minimum: 0 |
+| reason | no | `(string \| null)` | default: null |
+| usage | no | `Schemas["Usage"]` |  |

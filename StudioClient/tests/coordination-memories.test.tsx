@@ -9,6 +9,40 @@ const bridge = vi.hoisted(() => ({ request: vi.fn(), downloadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
 
+it("shows the actual report passage before a proposed lesson can be confirmed", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const report = { id: "report", kind: "result", task_id: "ferry", workspace_name: "Harbor",
+    version: 1, digest: "digest", run_id: "run", generation: 1 };
+  const row = { id: "lesson", content: "Check the ferry manifest.", version: 1, status: "active",
+    basis: { strength: "inferred_experience", objective_id: "cargo", report, start_offset: 2, end_offset: 17 } };
+  bridge.request.mockImplementation(async (op, options) => {
+    let data: unknown = { items: [] };
+    if (op === "listHyperMemories") data = { database_epoch: "epoch", items: [row] };
+    if (op === "listHyperTaskReports")
+      data = { items: [{ ...report, summary: "\u{1f6a2} Signed manifest verified." }] };
+    if (op === "confirmHyperMemory") {
+      expect(options.path).toEqual({ memory_id: "lesson" });
+      expect(options.headers["If-Match"]).toBe('"1"');
+      expect(options.body).toEqual({ database_epoch: "epoch" });
+      row.basis.strength = "confirmed_experience";
+      row.version++;
+      data = { id: "lesson", version: 2 };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <SettingsPage category="Memory" theme="dark" setTheme={() => {}} />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Coordination memory" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Check the ferry manifest.*Awaiting confirmation/ }));
+  expect(screen.queryByRole("button", { name: "Correct preference" })).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskReports")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Source report" }));
+  expect((await screen.findByText("Signed manifest")).tagName).toBe("MARK");
+  fireEvent.click(screen.getByRole("button", { name: "Use in future coordination" }));
+  await screen.findByRole("button", { name: /Check the ferry manifest.*Confirmed experience/ });
+});
+
 it("reads the original instruction on demand and confirms a versioned correction or forget", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({language:"en"}));
   const original = "Remember for future coordination: Name the dock owner.";

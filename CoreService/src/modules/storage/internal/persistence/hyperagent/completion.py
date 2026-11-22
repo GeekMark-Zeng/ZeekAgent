@@ -297,6 +297,11 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
     await supersede_stages(tx, goal, now, published)
     if published:
         await signal(tx, "hyper.notification.published", goal, published, revision)
+        from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+            schedule_experiences,
+        )
+
+        await schedule_experiences(tx, goal, revision)
     if updated:
         await tx.append_event(
             EventDraft(

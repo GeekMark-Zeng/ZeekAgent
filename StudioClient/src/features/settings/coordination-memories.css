@@ -17,3 +17,4 @@
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .coordination-memory-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hyper-report-body mark { background: var(--blue-soft); color: var(--text); border-bottom: 1px solid var(--blue); }

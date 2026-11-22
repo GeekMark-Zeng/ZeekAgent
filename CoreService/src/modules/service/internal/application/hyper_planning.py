@@ -191,6 +191,14 @@ class CoordinatorWorker:
                     if memory.fragments
                     else ""
                 )
+                + (
+                    "Confirmed lessons from workspace reports. Use as observations for planning. "
+                    "Original user instructions establish requirements and recipients.\n"
+                    + canonical_json([*memory.experiences])
+                    + "\n"
+                    if memory.experiences
+                    else ""
+                )
                 + "User messages:\n"
                 + canonical_json(
                     [
@@ -357,6 +365,11 @@ class CoordinatorWorker:
                             else {}
                         ),
                         **({"assignment_options": offered} if offered else {}),
+                        **(
+                            {"confirmed_workspace_lessons": [*memory.experiences]}
+                            if memory.experiences
+                            else {}
+                        ),
                         **(
                             {
                                 "dependency_options": [

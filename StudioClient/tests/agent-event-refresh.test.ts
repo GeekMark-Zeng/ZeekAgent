@@ -157,6 +157,30 @@ it("refreshes only the coordination memory and decision sources that refer to th
   queue.dispose();
 });
 
+it("rechecks open lessons when their reporting task changes without refreshing unrelated memories", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const lesson = { id: "lesson", basis: { objective_id: "cargo", report: { id: "one", task_id: "ferry" } } };
+  const other = { id: "another", basis: { objective_id: "cargo", report: { id: "two", task_id: "supply" } } };
+  for (const row of [lesson, other]) {
+    const options = { path: { memory_id: row.id } };
+    api.watch("getHyperMemory", options);
+    api.set("getHyperMemory", options, row);
+  }
+  for (const [cursor, row] of [["first", lesson], ["next", other]] as const) {
+    const options = { query: { cursor } };
+    api.watch("listHyperMemories", options);
+    api.set("listHyperMemories", options, { items: [row] });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.task.changed", { objective_id: "cargo", task_id: "ferry", version: 2 }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, opts]) => [op, opts?.path?.memory_id ?? opts?.query?.cursor]).sort())
+    .toEqual([["getHyperMemory", "lesson"], ["listHyperMemories", "first"]]);
+  queue.dispose();
+});
+
 it("refreshes the current decision list and only the newly recorded decision histories once", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

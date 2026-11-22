@@ -81,6 +81,12 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         await planning_progress(transaction, job)
     if job.kind == "hyper_review" and job.status != "queued":
         await review_progress(transaction, job)
+    if job.kind == "hyper_experience" and job.status in {"succeeded", "failed", "cancelled"}:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+            finish_experience,
+        )
+
+        await finish_experience(transaction, job)
     await sync_installation_job(transaction, job)
     from zeekagent.modules.storage.internal.persistence.git_jobs import sync_git_job
 
@@ -322,8 +328,8 @@ class JobService:
 
         return await self.database.mutate("POST", path, key, request, create)
 
+    @staticmethod
     async def enqueue_in_transaction(
-        self,
         transaction: Transaction,
         kind: JobKind,
         payload: dict[str, JsonValue],

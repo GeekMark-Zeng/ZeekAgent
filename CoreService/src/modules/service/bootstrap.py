@@ -122,6 +122,7 @@ from zeekagent.modules.service.internal.application.commands import CommandServi
 from zeekagent.modules.service.internal.application.exports import ExportService
 from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
 from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.service.internal.application.hyper_experience import extract_experience
 from zeekagent.modules.service.internal.application.hyper_planning import (
     CoordinatorWorker,
 )
@@ -508,6 +509,13 @@ def create_app(
                             coordinator_worker.review,
                             settings.limits.tool_timeout_seconds,
                             partial(publish_review, jobs=app.state.jobs),
+                        ),
+                        "hyper_experience": JobHandler(
+                            partial(
+                                extract_experience, coordinator_worker, app.state.settings_service
+                            ),
+                            settings.limits.tool_timeout_seconds,
+                            max_attempts=3,
                         ),
                         "session_title": JobHandler(titles.execute, 60, titles.publish),
                         "session_delete": JobHandler(

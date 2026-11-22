@@ -3,6 +3,7 @@ import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
+import { OriginalReport } from "./WorkspaceReports";
 
 export function CoordinationInstruction({ basis }: { basis: RecordValue }) {
   const t = useTranslation();
@@ -15,10 +16,22 @@ export function CoordinationInstruction({ basis }: { basis: RecordValue }) {
   return source ? <blockquote data-no-i18n>{text(source.text)}</blockquote> : <p>{t("Source unavailable")}</p>;
 }
 
+export function MemoryBasis({ basis }: { basis: RecordValue }) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const report = record(basis.report);
+  return <>
+    <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Glyph name={open ? "caret" : "chevron"} size={12} />{t(report.id ? "Source report" : "Original instruction")}
+    </button>
+    {open && (report.id ? <OriginalReport goal={text(basis.objective_id)} source={report}
+      passage={[number(basis.start_offset), number(basis.end_offset)]} /> : <CoordinationInstruction basis={basis} />)}
+  </>;
+}
+
 export function CoordinationMemorySource({ source }: { source: RecordValue }) {
   const t = useTranslation();
   const memory = useQuery("getHyperMemory", { path: { memory_id: text(source.resource_id) } });
-  const [original, setOriginal] = useState(false);
   if (memory.error) return <p role="alert">{memory.error.message}</p>;
   if (!memory.loaded) return <p role="status">{t("Loading…")}</p>;
   const row = memory.row;
@@ -26,9 +39,6 @@ export function CoordinationMemorySource({ source }: { source: RecordValue }) {
     row.source_available === false) return <p>{t("Source unavailable")}</p>;
   return <div className="hyper-basis-quote">
     <p data-no-i18n>{text(row.content)}</p>
-    <button type="button" className="text-button" aria-expanded={original} onClick={() => setOriginal(!original)}>
-      <Glyph name={original ? "caret" : "chevron"} size={12} />{t("Original instruction")}
-    </button>
-    {original && <CoordinationInstruction basis={record(row.basis)} />}
+    <MemoryBasis basis={record(row.basis)} />
   </div>;
 }

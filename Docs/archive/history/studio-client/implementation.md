@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在用户设置确认汇报经验
+
+用户设置的「协调记忆」区分待确认的经验、已确认的经验和用户明确表达的偏好。展开候选时可以回看原报告，高亮的位置使用服务返回的 Unicode 字符偏移。用户确认后，客户端按回执刷新条目。中文 Electron 客户端连接隔离的真实服务，在 1200 和 780 像素宽度展开依据，并通过桌面操作将候选改为已确认。模型响应使用本地测试传输。[当前行为与验收](../../../implementation/core-service/hyperagent.md#从工作区汇报确认协调经验)
+
 ## 2026-11-22 查看跨工单的前置交付调整
 
 协调台在待决汇报下展示实际登记的依赖变化。用户可以展开原交付方、当前交付方或接收方，查看原工单，也可以打开这项决定引用的原汇报。接收方的前置交付列表随调整刷新，原分页游标只对原依赖关系有效。最终 Electron 构建连接隔离的真实服务和三个工作区，在 1200 和 640 像素宽的中文窗口打开了同一笔调整，核对了指定文件、依据汇报和页面宽度。模型响应由本地测试传输提供。[当前行为与验收](../../../implementation/core-service/hyperagent.md#工作区汇报后的前置交付调整)

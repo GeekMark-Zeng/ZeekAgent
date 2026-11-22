@@ -478,4 +478,5 @@ export interface Schemas {
   CoordinationMemoryReceipt: import("./models/CoordinationMemoryReceipt").CoordinationMemoryReceipt;
   CoordinationMemoryRevision: import("./models/CoordinationMemoryRevision").CoordinationMemoryRevision;
   HyperDependencyChange: import("./models/HyperDependencyChange").HyperDependencyChange;
+  HyperExperienceJobResult: import("./models/HyperExperienceJobResult").HyperExperienceJobResult;
 }

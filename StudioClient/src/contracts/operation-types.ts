@@ -218,5 +218,6 @@ export interface Operations {
   getHyperMemory: { path: { "memory_id": string }; query: {  }; body: never; response: Schemas["CoordinationMemory"] };
   reviseHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["CoordinationMemoryRevision"]; response: Schemas["CoordinationMemoryReceipt"] };
   forgetHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
+  confirmHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
 }
 export type OperationId = keyof Operations;

@@ -7,6 +7,7 @@ const operations: Record<string, OperationId[]> = {
   "hyper.notification.published": ["listHyperNotifications"],
   "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
   "hyper.objective.changed": [
+    "listHyperMemories", "getHyperMemory",
     "getHyperObjectiveContext", "listHyperContextSources",
     "listHyperObjectives",
     "getHyperObjective",
@@ -26,6 +27,7 @@ const operations: Record<string, OperationId[]> = {
   ],
   "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
+    "listHyperMemories", "getHyperMemory",
     "listHyperContextSources",
     "listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperJointAttempts", "listHyperTaskInstructions",
     "listHyperTaskReports", "getHyperReportReview", "listHyperObjectiveInputs",
@@ -179,7 +181,8 @@ export class EventRefresh {
           const task_id =
             (operation === "getHyperTask" || operation === "listHyperJointAttempts" ||
               operation === "listHyperTaskInstructions" || operation === "listHyperTaskReports" ||
-              operation === "listHyperObjectiveInputs" || operation === "getHyperReportReview") &&
+              operation === "listHyperObjectiveInputs" || operation === "getHyperReportReview" ||
+              operation === "listHyperMemories" || operation === "getHyperMemory") &&
             typeof event.payload.task_id === "string"
               ? event.payload.task_id
               : undefined;

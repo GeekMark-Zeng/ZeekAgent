@@ -125,7 +125,13 @@ class JobDispatcher:
             provider_diagnostic = (
                 provider_failure_diagnostic(error)
                 if lease.job.kind
-                in {"provider_test", "model_discovery", "session_title", "memory_extraction"}
+                in {
+                    "provider_test",
+                    "model_discovery",
+                    "session_title",
+                    "memory_extraction",
+                    "hyper_experience",
+                }
                 else None
             )
             diagnostic = (
@@ -209,13 +215,14 @@ class JobDispatcher:
                         if foreground < self.max_workers
                         else set()
                     )
-                    # Slow titles must leave a worker for interactive and prerequisite jobs.
-                    if self.max_workers > 1 and kinds - {"session_title"}:
-                        active_titles = sum(
-                            kind == "session_title" for kind in self.worker_kinds.values()
+                    # Leave a worker for interactive and prerequisite jobs.
+                    background = {"session_title", "hyper_experience"}
+                    if self.max_workers > 1 and kinds - background:
+                        active_background = sum(
+                            kind in background for kind in self.worker_kinds.values()
                         )
-                        if active_titles >= self.max_workers - 1:
-                            kinds.discard("session_title")
+                        if active_background >= self.max_workers - 1:
+                            kinds = {kind for kind in kinds if kind not in background}
                     # Reclamation has one bounded background slot. Waiting for idle must not
                     # consume every slot needed by the foreground work it is waiting on.
                     if "session_delete" in self.handlers and not cleanup_active:

@@ -66,17 +66,25 @@ function ReportBody({
   goal,
   row,
   analysis,
+  passage,
 }: {
   goal: string;
   row: RecordValue;
   analysis: "open" | "toggle" | "omit";
+  passage?: readonly [number, number];
 }) {
   const t = useTranslation();
   const client = useClient();
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  const summary = text(row.summary);
+  const points = passage && Array.from(summary);
   return (
     <div className="hyper-report-body">
-      <p data-no-i18n>{text(row.summary)}</p>
+      <p data-no-i18n>{passage && points && passage[0] >= 0 &&
+        passage[0] < passage[1] && passage[1] <= points.length ? <>
+          {points.slice(0, passage[0]).join("")}<mark>{points.slice(...passage).join("")}</mark>
+          {points.slice(passage[1]).join("")}
+        </> : summary}</p>
       {!!row.workspace_purpose && <p><strong>{t("Reported workspace purpose")}</strong>{" · "}
         <span data-no-i18n>{text(row.workspace_purpose)}</span></p>}
       <button
@@ -112,11 +120,13 @@ export function OriginalReport({
   source,
   showReview = false,
   goalTitle,
+  passage,
 }: {
   goal: string;
   source: RecordValue;
   showReview?: boolean;
   goalTitle?: string;
+  passage?: readonly [number, number];
 }) {
   const t = useTranslation();
   const query = useQuery("listHyperTaskReports", {
@@ -139,7 +149,7 @@ export function OriginalReport({
         <h3 data-no-i18n>{text(row.workspace_name)}</h3>
         <p data-no-i18n>{goalTitle}</p>
       </header>}
-      <ReportBody goal={goal} row={row} analysis={showReview ? "open" : "omit"} />
+      <ReportBody goal={goal} row={row} analysis={showReview ? "open" : "omit"} passage={passage} />
     </>
   ) : (
     <p>{t("Source unavailable")}</p>

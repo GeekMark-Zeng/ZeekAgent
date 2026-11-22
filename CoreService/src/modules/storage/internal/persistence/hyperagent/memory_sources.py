@@ -1,18 +1,24 @@
 """Validate recalled memory against the original instruction, current catalog and route."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from sqlalchemy import Select, and_, exists, func, or_, select
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    eligible_reports,
+    report_routes,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
     transitions,
+    workspace_reports,
 )
 from zeekagent.modules.storage.internal.persistence.memory_tables import (
     memory_catalog,
@@ -39,6 +45,8 @@ def memory_origins(*, include_superseded: bool = False) -> Select[Any]:
         .where(service_meta.c.key == "event_epoch")
         .scalar_subquery()
     )
+    report = t.coordinator_binding_snapshot["report"]
+    report_id = report["id"].as_string()
     return (
         select(
             m.id,
@@ -73,14 +81,72 @@ def memory_origins(*, include_superseded: bool = False) -> Select[Any]:
             m.scope_id == user_identity(),
             ~m.deleted,
             ~pending,
-            t.status.in_(("active", "superseded")) if include_superseded else t.status == "active",
+            t.status.in_(("active", "superseded", "proposed"))
+            if include_superseded
+            else t.status == "active",
             ~g.review_required,
             t.database_epoch == epoch,
             u.issuer_kind == "user",
             u.issuer_ref == "local_user",
-            u.delivery_state == "coordination_preference",
+            or_(
+                and_(report_id.is_(None), u.delivery_state == "coordination_preference"),
+                report_id.is_not(None),
+            ),
         )
     )
+
+
+async def unavailable_experiences(
+    conn: AsyncConnection,
+    origins: Iterable[Row[Any]],
+    routes: Sequence[CoordinationRoute],
+    *,
+    workspace_names: dict[str, str] | None = None,
+) -> set[str]:
+    proposed = [row for row in origins if row.policy.get("report")]
+    if not proposed:
+        return set()
+    p = workspace_reports.c
+    reports = {
+        row.id: row
+        for row in await conn.execute(
+            eligible_reports()
+            .add_columns(p.id, p.version, p.content_digest, p.allowed_model_routes)
+            .where(p.id.in_({origin.policy["report"]["id"] for origin in proposed}))
+        )
+    }
+    live_by_run: dict[str, dict[str, str]] = {}
+    unavailable = set()
+    for origin in proposed:
+        ref = origin.policy["report"]
+        source = reports.get(ref["id"])
+        if (
+            not source
+            or source.objective_id != origin.objective_id
+            or source.version != ref["version"]
+            or source.content_digest != ref["digest"]
+            or source.run_id != ref["run_id"]
+            or source.generation != ref["generation"]
+            or source.task_id != ref["task_id"]
+            or source.session_id != ref["session_id"]
+            or source.workspace_id != ref["workspace_id"]
+        ):
+            unavailable.add(origin.id)
+            continue
+        if source.run_id not in live_by_run:
+            live_by_run[source.run_id] = await report_routes(conn, source.session_id, source.run_id)
+        permitted = (
+            origin.policy["routes"].items()
+            & source.allowed_model_routes.items()
+            & live_by_run[source.run_id].items()
+        )
+        if not permitted or any(
+            (route.provider_id, route.endpoint_ref) not in permitted for route in routes
+        ):
+            unavailable.add(origin.id)
+        elif workspace_names is not None:
+            workspace_names[origin.id] = source.workspace_name
+    return unavailable
 
 
 async def available_memories(
@@ -108,7 +174,8 @@ async def available_memories(
             )
             .exists()
         )
-    rows = await conn.execute(query)
+    rows = (await conn.execute(query)).all()
+    denied = await unavailable_experiences(conn, rows, [route])
     live = set()
     for row in rows:
         source = expected[row.id]
@@ -119,6 +186,7 @@ async def available_memories(
             and row.content_digest == source.input_digest
             and (row.policy or {}).get("config_revision") == source.policy_revision
             and (row.policy or {}).get("routes", {}).get(route.provider_id) == route.endpoint_ref
+            and row.id not in denied
         ):
             live.add(row.id)
     return live

@@ -1,7 +1,7 @@
 """Retrieve user-approved coordination preferences without a project Run or project memory view."""
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import HyperContextSource
@@ -15,6 +15,7 @@ from zeekagent.modules.storage.api.coordination_memories import CoordinationMemo
 class RecalledPreferences:
     fragments: list[str]
     sources: tuple[HyperContextSource, ...]
+    experiences: list[str] = field(default_factory=list)
 
 
 async def recall_preferences(
@@ -35,12 +36,16 @@ async def recall_preferences(
             raise
         return RecalledPreferences([], ())
     fragments: list[str] = []
+    experiences: list[str] = []
     sources = []
     for row in rows:
         policy_revision = row.basis.policy_revision
         if policy_revision is None:
             continue
-        fragments.append(row.content)
+        if row.basis.report is None:
+            fragments.append(row.content)
+        else:
+            experiences.append(row.content)
         sources.append(
             HyperContextSource(
                 kind="memory",
@@ -54,4 +59,4 @@ async def recall_preferences(
                 input_digest=row.basis.input_digest,
             )
         )
-    return RecalledPreferences(fragments, tuple(sources))
+    return RecalledPreferences(fragments, tuple(sources), experiences)

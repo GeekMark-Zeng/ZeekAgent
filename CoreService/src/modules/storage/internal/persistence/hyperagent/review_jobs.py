@@ -33,6 +33,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dependency_option
     dependency_options,
     require_dependency_scope,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    schedule_experiences,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     require_memories,
 )
@@ -501,6 +504,13 @@ async def publish_review(
                 )
             if result._assignments or result._dependency_changes:
                 assigned, changed = await apply_review_changes(tx, lease, current, result, plan)
+            if current.input_id is None:
+                await schedule_experiences(
+                    tx,
+                    current.objective_id,
+                    plan,
+                    [result._references[n - 1].id for n in result._analysis.source_numbers],
+                )
     except ServiceError as error:
         result.reason = str(error.details.get("reason") or error.code.value)
         result._analysis = None

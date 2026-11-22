@@ -3,3 +3,18 @@
 from zeekagent.modules.storage.internal.application.coordination_memories import (
     CoordinationMemoryJournal as CoordinationMemoryJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    ExperienceSource as ExperienceSource,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    extraction_settings_current as extraction_settings_current,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    extraction_source as extraction_source,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    prepared_lessons as prepared_lessons,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
+    save_lessons as save_lessons,
+)

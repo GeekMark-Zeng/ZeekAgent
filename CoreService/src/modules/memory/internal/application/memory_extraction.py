@@ -338,7 +338,10 @@ class MemoryExtractionService:
                 is None
             ):
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
-            statement = select(jobs.c.snapshot_json).where(jobs.c.kind == "memory_extraction")
+            kinds = (
+                ("memory_extraction",) if session_id else ("memory_extraction", "hyper_experience")
+            )
+            statement = select(jobs.c.snapshot_json).where(jobs.c.kind.in_(kinds))
             if session_id is not None:
                 statement = statement.where(
                     jobs.c.payload_json["session_id"].as_string() == session_id

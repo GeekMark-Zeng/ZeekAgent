@@ -251,6 +251,28 @@ async def revise_preference(
 
 
 @router.post(
+    "/memories/{memory_id}/confirm",
+    operation_id="confirmHyperMemory",
+    responses={200: {"headers": MEMORY_VERSION_HEADERS}},
+    summary="Confirm a proposed workspace experience for future coordination",
+    openapi_extra=VERSIONED_IDEMPOTENT,
+    response_model=CoordinationMemoryReceipt,
+)
+async def confirm_experience(
+    memory_id: str,
+    body: HyperEpochRequest,
+    memories: Memories,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await memories.coordination.change(
+            memory_id, version, body.database_epoch, key, None, confirm=True
+        )
+    )
+
+
+@router.post(
     "/memories/{memory_id}/forget",
     operation_id="forgetHyperMemory",
     responses={200: {"headers": MEMORY_VERSION_HEADERS}},

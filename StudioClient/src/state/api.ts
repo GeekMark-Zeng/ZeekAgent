@@ -51,6 +51,17 @@ function profileCitesObjective(state: QueryState | undefined, goal: string) {
     records(profile.suggestions).some(row => record(row.source).objective_id === goal);
 }
 
+function memoryCitesReport(state: QueryState | undefined, goal: string, task?: string) {
+  if (state?.loading) return true;
+  const data = record(state?.data);
+  const rows = Array.isArray(data.items) ? records(data.items) : [data];
+  return rows.some(row => {
+    const basis = record(row.basis);
+    const report = record(basis.report);
+    return basis.objective_id === goal && !!report.id && (!task || report.task_id === task);
+  });
+}
+
 export class CoreApi {
   readonly jobs = new JobRegistry();
   readonly sessionActivity = new SessionActivityRegistry();
@@ -308,6 +319,8 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
+        (!scope?.objective_id || (query.operation !== "getHyperMemory" && query.operation !== "listHyperMemories") ||
+          memoryCitesReport(this.cache.get(key), scope.objective_id, scope.task_id)) &&
         (!scope?.memory_id || (
           (query.operation !== "getHyperMemory" || query.options.path?.memory_id === scope.memory_id) &&
           (query.operation !== "listHyperContextSources" || this.cache.get(key)?.loading ||
@@ -350,7 +363,7 @@ export class CoreApi {
         this.publish(key, empty);
       }
     }
-    if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory") {
+    if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory" || operation === "confirmHyperMemory") {
       const memory_id = options.path?.memory_id;
       this.refresh("listHyperMemories");
       this.refresh("getHyperMemory", { memory_id });
@@ -397,6 +410,8 @@ export class CoreApi {
       const objective_id = text(record(response.data).objective_id);
       const task_id = options.path?.task_id;
       this.refresh("getHyperTask", { objective_id, task_id });
+      this.refresh("listHyperMemories", { objective_id, task_id });
+      this.refresh("getHyperMemory", { objective_id, task_id });
       this.refresh("listHyperContextSources", { objective_id });
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("listHyperRequirements", { objective_id });

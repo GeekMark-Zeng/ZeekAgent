@@ -82,6 +82,18 @@ class MemoryJournal:
                 idempotency_key=key,
             )
         )
+        withdrawn = memory if deleting else superseded
+        if isinstance(withdrawn, CoordinationMemory) and withdrawn.basis.report is not None:
+            previous = fingerprint(withdrawn.content)
+            await transaction.connection.execute(
+                insert(memory_suppressions).values(
+                    id=new_id("suppression"),
+                    scope=scope,
+                    scope_id=memory.scope_id,
+                    source_digest=content_digest({"forgotten_lesson": previous}),
+                    content_fingerprint=previous,
+                )
+            )
         if deleting:
             await transaction.connection.execute(
                 insert(memory_suppressions).values(

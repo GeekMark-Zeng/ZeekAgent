@@ -184,6 +184,7 @@ export const operationIconPlans = {
   getHyperMemory: ["memories", "read"],
   reviseHyperMemory: ["memories", "edit"],
   forgetHyperMemory: ["memories", "delete"],
+  confirmHyperMemory: ["memories", "edit"],
   listMemories: ["memories", "list"],
   createMemory: ["memories", "create"],
   getMemory: ["memories", "read"],
