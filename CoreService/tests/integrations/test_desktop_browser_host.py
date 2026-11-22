@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -13,6 +14,7 @@ from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
 )
 from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
 from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
+from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 
 
 def paired():
@@ -33,6 +35,159 @@ def paired():
 def test_unpaired_provider_cannot_authenticate():
     with pytest.raises(PermissionError):
         DesktopBrowserHost().authenticate("private")
+
+
+@pytest.mark.parametrize("retirement", ["close", "disconnect"])
+async def test_a_finished_snapshot_read_rechecks_its_execution_before_releasing_bytes(
+    tmp_path, monkeypatch, retirement
+):
+    host, epoch = paired()
+    (tmp_path / "index.html").write_text("Owned snapshot.", encoding="utf-8")
+    application = Mock(entry_digest=None)
+    job = host.submit(tmp_path, {"entry_path": "index.html"}, {"run_id": "owned"}, application)
+    host.claim(job.id, epoch)
+    reading, release = threading.Event(), threading.Event()
+    original = ReadOnlyFiles.bytes
+
+    def read(self, path, control):
+        contents = original(self, path, control)
+        reading.set()
+        if not release.wait(5):
+            raise TimeoutError("The fixture did not release its read.")
+        return contents
+
+    monkeypatch.setattr(ReadOnlyFiles, "bytes", read)
+    pending = asyncio.create_task(host.resource(job.id, epoch, "index.html"))
+    try:
+        assert await asyncio.to_thread(reading.wait, 3)
+        if retirement == "close":
+            host.close(job)
+        else:
+            host.disconnected(epoch)
+    finally:
+        release.set()
+    with pytest.raises(PermissionError):
+        await pending
+    assert application.entry_digest is None
+
+
+@pytest.mark.parametrize("revocation", ["stop", "disconnect"])
+async def test_revoked_ready_report_cannot_start_the_workspace_application(tmp_path, revocation):
+    host, epoch = paired()
+    stopped = asyncio.Event()
+    application = Mock(open=AsyncMock(), close=AsyncMock())
+    scenario = {
+        "engine": "chromium",
+        "entry_mode": "http",
+        "entry_path": "index.html",
+        "input_paths": ["index.html", "service.py"],
+        "service": {"entry_path": "service.py", "mount": "/api", "handoff_id": "delivery"},
+    }
+    journal = AsyncMock()
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None, application).run(
+            [json.dumps(scenario)],
+            tmp_path,
+            journal,
+            timeout_seconds=3,
+            max_output_bytes=100000,
+            stop=stopped,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    ready = {
+        "sequence": 1,
+        "kind": "ready",
+        "payload": {
+            "security": dict(
+                renderer_sandbox=True, node_integration_disabled=True, isolated_session=True
+            )
+        },
+    }
+    pending = asyncio.create_task(host.report(identifier, epoch, ready))
+    loop = asyncio.get_running_loop()
+    if revocation == "stop":
+        loop.call_soon(stopped.set)
+    else:
+        loop.call_soon(host.disconnected, epoch)
+    acknowledgement = await pending
+    with pytest.raises(OSError, match="cancelled" if revocation == "stop" else "disconnected"):
+        await running
+    application.open.assert_not_awaited()
+    application.close.assert_not_awaited()
+    journal.assert_not_awaited()
+    assert acknowledgement == {"continue": False}
+    assert not host.jobs
+
+
+async def test_disconnect_during_checkpoint_commit_keeps_the_record_and_withholds_next_action(
+    tmp_path,
+):
+    host, epoch = paired()
+    committing, release = asyncio.Event(), asyncio.Event()
+    retained = []
+
+    async def journal(stream, data):
+        record = json.loads(data)
+        if record["kind"] == "intent":
+            committing.set()
+            await release.wait()
+        retained.append(record["kind"])
+
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [
+                json.dumps(
+                    dict(
+                        engine="chromium",
+                        entry_path="index.html",
+                        input_paths=["index.html"],
+                        calls=[],
+                    )
+                )
+            ],
+            tmp_path,
+            journal,
+            timeout_seconds=3,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    await host.report(
+        identifier,
+        epoch,
+        {
+            "sequence": 1,
+            "kind": "ready",
+            "payload": {
+                "security": dict(
+                    renderer_sandbox=True, node_integration_disabled=True, isolated_session=True
+                )
+            },
+        },
+    )
+    pending = asyncio.create_task(
+        host.report(
+            identifier,
+            epoch,
+            {
+                "sequence": 2,
+                "kind": "intent",
+                "payload": {"index": 0, "tool": "browser_navigate"},
+            },
+        )
+    )
+    await asyncio.wait_for(committing.wait(), 2)
+    host.disconnected(epoch)
+    release.set()
+    acknowledgement = await pending
+    with pytest.raises(OSError, match="disconnected"):
+        await running
+    assert retained == ["ready", "intent"]
+    assert acknowledgement == {"continue": False}
+    assert not host.jobs
 
 
 async def test_early_failure_acknowledges_once_without_starting_the_adopted_service(tmp_path):

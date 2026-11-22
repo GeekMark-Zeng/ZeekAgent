@@ -109,6 +109,19 @@ reviewed: 2026-11-22
 
 这组测试确认应用可以释放验证页面对象；宿主进程总内存尚未显示下降，每个新建的独立分区仍约增加九个句柄，与前面的原生空白页基准一致。服务的私有内存也应单独观察。逐批汇总保存在本机 `.dev/core-service/reports/hyperagent-page-retention-20261122/`，用于查找引用的临时堆快照已清除。[Electron 45 分区生命周期](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L922)
 
+### 浏览器等待回执期间的停止与断线
+
+将工作区的浏览器就绪报告与停止、断线安排在同一次队列唤醒中。旧构建仍会启动已挂载的应用。另将断线安排在记录动作意图的持久写入期间，旧宿主仍收到一次继续许可。现在服务在取到报告后及完成写入后核对当前执行，已落账的意图可以恢复核对，失效的就绪报告不能启动应用。同样，在快照读取期间结束验证或断开宿主，旧请求无法取得迟到的字节，入口摘要也不会被改写。[服务端回归](../../CoreService/tests/integrations/test_desktop_browser_host.py)
+
+在同一台 Windows 设备上，用真实服务端执行器与本地配对协议固定五个已就绪、正在等报告的场景。每组等待约 2.23–2.26 秒后同时发出停止，重复七组。以下用高精度时钟计量本地停止信号生效至执行器向调用方返回的耗时，各有 35 个样本。实验不含桌面点击、HTTP 往返和真实页面动作。
+
+| 服务端实现 | 等待期间新建的 100 ms 定时器 | 停止 p50 | 停止 p95 | 最慢一次 |
+|---|---:|---:|---:|---:|
+| `9eb33fb` | 700 | 46.66 ms | 62.83 ms | 62.85 ms |
+| 按停止事件唤醒 | 0 | 0.30 ms | 0.48 ms | 0.50 ms |
+
+场景截止时间和并发数相同。另以真实 Electron 验证准备失败和后续工作区恢复，并运行四种工作区应用与页面联合验收。逐组汇总保存在本机 `.dev/core-service/reports/hyperagent-browser-stop-20261122/`。[原生页面准备回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [联合验收](../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
+
 ### 浏览器准备失败与迟到的领取回执
 
 在 Windows 上让本机真实 Electron 宿主分别遇到临时目录被文件占用、输入保护页在加载中关闭。旧构建两次都等满 10 秒才向工作区返回超时，第二种故障还残留一个原生页面。修复后这两个失败在一轮回放中分别用 15 ms、47 ms 到达调用方，原有 10 秒截止不变。工作区收到退出码 1、零个页面动作和零个断言；随后另一个工作区使用同一宿主通过 Chromium 断言。关闭宿主前额外页面和活动验证数量均为零。[真实 Chromium 回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)

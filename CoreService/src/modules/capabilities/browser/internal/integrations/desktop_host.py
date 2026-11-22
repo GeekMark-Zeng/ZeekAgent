@@ -35,6 +35,15 @@ class HostExecution:
     last_kind: str = ""
     application: MountedApplication | None = None
 
+    def wake_reader(self) -> None:
+        # A full queue already wakes the executor. Authority is checked after every receive.
+        if not self.reports.full():
+            self.reports.put_nowait(None)
+
+    async def wake_on_stop(self, stop: asyncio.Event) -> None:
+        await stop.wait()
+        self.wake_reader()
+
 
 class DesktopBrowserHost:
     """Transport state is ephemeral; durable effects remain in ProcessService's journal."""
@@ -127,6 +136,7 @@ class DesktopBrowserHost:
             raise PermissionError("Claim the browser execution before reading its resources.")
         files = await asyncio.to_thread(ReadOnlyFiles, job.root, max_file_bytes=16 * 1024 * 1024)
         data = await asyncio.to_thread(files.bytes, path, CaptureControl(5))
+        self.get(identifier, epoch)
         if job.application and path == job.scenario["entry_path"]:
             job.application.entry_digest = digest(data)
         return data
@@ -188,7 +198,4 @@ class DesktopBrowserHost:
         if epoch == self.epoch:
             self.epoch = ""
             for job in tuple(self.jobs.values()):
-                try:
-                    job.reports.put_nowait(None)
-                except asyncio.QueueFull:
-                    pass
+                job.wake_reader()

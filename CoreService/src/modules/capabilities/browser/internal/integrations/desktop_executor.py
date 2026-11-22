@@ -67,30 +67,27 @@ class DesktopBrowserExecutor:
         manual = False
         preparing_failed = False
         opening_application = False
+        stop_watcher = asyncio.create_task(job.wake_on_stop(stop)) if stop is not None else None
+
+        def require_current_execution(interrupted: bool = False) -> None:
+            if stop is not None and stop.is_set():
+                raise OSError(
+                    "Browser cancelled before confirmed completion; "
+                    "reconcile the retained progress."
+                )
+            if interrupted or job.epoch != self.host.epoch:
+                raise OSError(
+                    "Browser host disconnected; in-flight effects require reconciliation."
+                )
+
         try:
             if started:
                 # ProcessService records logical execution start; this is not a browser PID claim.
                 await started(0)
             async with asyncio.timeout(timeout_seconds):
                 while True:
-                    if stop is not None and stop.is_set():
-                        raise OSError(
-                            "Browser cancelled before confirmed completion; "
-                            "reconcile the retained progress."
-                        )
-                    try:
-                        item = await asyncio.wait_for(job.reports.get(), 0.1)
-                    except TimeoutError:
-                        if job.epoch != self.host.epoch:
-                            raise OSError(
-                                "Browser host disconnected; "
-                                "in-flight effects require reconciliation."
-                            ) from None
-                        continue
-                    if item is None:
-                        raise OSError(
-                            "Browser host disconnected; in-flight effects require reconciliation."
-                        )
+                    item = await job.reports.get()
+                    require_current_execution(interrupted=item is None)
                     report, reply = item
                     kind, data = report["kind"], report["payload"]
                     assertion_error = None
@@ -281,10 +278,12 @@ class DesktopBrowserExecutor:
                             + "\n"
                         ).encode(),
                     )
+                    # A stop or disconnect can arrive during the durable write.
+                    require_current_execution()
                     if not reply.done():
                         reply.set_result(
                             {
-                                "continue": stop is None or not stop.is_set(),
+                                "continue": True,
                                 **({"assertion_error": assertion_error} if assertion_error else {}),
                                 **({"artifact": artifact} if kind == "artifact" else {}),
                             }
@@ -296,9 +295,15 @@ class DesktopBrowserExecutor:
                 "Browser deadline exceeded; reconcile retained progress before retrying."
             ) from failure
         finally:
+            if stop_watcher:
+                stop_watcher.cancel()
             self.host.close(job)
-            if opening_application and self.application:
-                await self.application.close()
+            try:
+                if opening_application and self.application:
+                    await self.application.close()
+            finally:
+                if stop_watcher:
+                    await asyncio.gather(stop_watcher, return_exceptions=True)
         passed = not error and bool(steps) and all(s["status"] == "success" for s in steps)
         if not passed and steps and not error:
             failed = next(step for step in steps if step["status"] == "error")
