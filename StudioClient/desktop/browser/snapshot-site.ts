@@ -69,19 +69,37 @@ export async function snapshotSite(
   let server: Server | undefined;
   let base = previewOrigin;
   const key = randomBytes(32).toString("hex");
-  const close = async () => {
-    if (!server?.listening) return;
-    const stopped = new Promise<void>((resolve, reject) =>
-      server!.close((error) => (error ? reject(error) : resolve())),
-    );
-    server.closeAllConnections();
-    await stopped;
+  const lease = new AbortController();
+  const installed: string[] = [];
+  let closing: Promise<void> | undefined;
+  async function dispose() {
+    lease.abort();
+    const errors: unknown[] = [];
+    for (const scheme of installed.splice(0)) {
+      try {
+        ses.protocol.unhandle(scheme);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (server?.listening) {
+      const stopped = new Promise<void>((resolve, reject) =>
+        server!.close((error) => (error ? reject(error) : resolve())),
+      );
+      server.closeAllConnections();
+      await stopped;
+    }
+    if (errors.length) throw new AggregateError(errors, "Could not release snapshot protocols.");
+  }
+  const close = () => {
+    closing ??= dispose();
+    return closing;
   };
   try {
     if (mode === "file") base = pathToFileURL(join(scratch, "site") + "/").href;
     if (mode === "http") {
       server = createServer(async (request, response) => {
-        if (request.headers["x-zeek-snapshot"] !== key) {
+        if (lease.signal.aborted || request.headers["x-zeek-snapshot"] !== key) {
           response.writeHead(403).end("Snapshot lease required");
           return;
         }
@@ -101,14 +119,19 @@ export async function snapshotSite(
             response.writeHead(403).end("Method outside the owned snapshot");
             return;
           }
-          const result = service
+          const body = service ? await requestBody(request) : undefined;
+          if (lease.signal.aborted) {
+            response.writeHead(410).end("Snapshot closed");
+            return;
+          }
+          const result = service && body
             ? await service.exchange({
                 id: randomUUID(),
                 method,
                 path: url.pathname + url.search,
                 port: Number(url.port),
                 contentType: request.headers["content-type"] || "",
-                body: await requestBody(request),
+                body,
               })
             : await resource(
                 previewOrigin + url.pathname.slice(1) + url.search,
@@ -128,10 +151,10 @@ export async function snapshotSite(
       });
       base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     }
-    const allows = (url: string) =>
-      url === "about:blank" || url.startsWith(base);
+    const allows = (url: string) => !lease.signal.aborted && (url === "about:blank" || url.startsWith(base));
     for (const scheme of ["https", "http", "file"]) {
       ses.protocol.handle(scheme, async (request) => {
+        if (lease.signal.aborted) return new Response("Snapshot closed", { status: 410 });
         if (
           !request.url.startsWith(base) ||
           !(mounted(new URL(request.url))
@@ -150,7 +173,7 @@ export async function snapshotSite(
               }),
             },
             redirect: "error",
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.any([lease.signal, AbortSignal.timeout(10000)]),
           };
           if (request.body) {
             options.body = request.body;
@@ -162,11 +185,13 @@ export async function snapshotSite(
           previewOrigin + request.url.slice(base.length),
           request.method,
         );
+        if (lease.signal.aborted) return new Response("Snapshot closed", { status: 410 });
         return new Response(new Uint8Array(result.body), {
           status: result.status,
           headers: result.headers,
         });
       });
+      installed.push(scheme);
     }
     return {
       allows,

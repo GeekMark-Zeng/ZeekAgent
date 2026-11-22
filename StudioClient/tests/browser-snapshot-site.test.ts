@@ -10,10 +10,38 @@ function sessionFixture() {
         scheme: string,
         handler: (request: Request) => Promise<Response>,
       ) => handlers.set(scheme, handler),
+      unhandle: (scheme: string) => handlers.delete(scheme),
     },
   } as unknown as Session;
   return { ses, handlers };
 }
+
+it("retires all of the snapshot's protocol registrations when the site closes", async () => {
+  const { ses, handlers } = sessionFixture();
+  const site = await snapshotSite(ses, "preview", "C:/owned/scratch", "index.html", async () => ({
+    status: 200, body: new Uint8Array(),
+  }));
+  expect(site.allows(site.entryUrl)).toBe(true);
+  expect([...handlers.keys()].sort()).toEqual(["file", "http", "https"]);
+  await Promise.all([site.close(), site.close()]);
+  expect([...handlers.keys()]).toEqual([]);
+  expect(site.allows(site.entryUrl)).toBe(false);
+});
+
+it("retires only the protocols this site installed when another registration fails", async () => {
+  const { ses, handlers } = sessionFixture();
+  const existing = async () => new Response(null, { status: 409 });
+  handlers.set("http", existing);
+  const listen = ses.protocol.handle.bind(ses.protocol);
+  ses.protocol.handle = (scheme, handler) => {
+    if (handlers.has(scheme)) throw new Error("Already registered");
+    listen(scheme, handler);
+  };
+  await expect(snapshotSite(ses, "preview", "C:/owned/scratch", "index.html", async () => ({
+    status: 200, body: new Uint8Array(),
+  }))).rejects.toThrow("Already registered");
+  expect([...handlers.entries()]).toEqual([["http", existing]]);
+});
 
 it("requires a private lease at the loopback server and closes its listener", async () => {
   const { ses, handlers } = sessionFixture();

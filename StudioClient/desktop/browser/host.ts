@@ -525,18 +525,30 @@ export class BrowserHost {
         }).catch(() => {});
       throw error;
     } finally {
+      ses.webRequest.onBeforeRequest((_details, reply) => reply({ cancel: true }));
       downloads.dispose();
       await connection?.close().catch(() => {});
       this.close(execution);
-      await site?.close();
       this.executions.delete(id);
-      await ses.clearStorageData();
-      await ses.clearCache();
+      this.notify();
+      const cleanupErrors: unknown[] = [];
+      for (const release of [
+        () => site?.close(),
+        () => ses.closeAllConnections(),
+        () => ses.clearStorageData(),
+        () => ses.clearCache(),
+      ]) {
+        try {
+          await release();
+        } catch (error) {
+          cleanupErrors.push(error);
+        }
+      }
       const owned = relative(resolve(this.scratch), resolve(output));
       if (!owned || owned.startsWith("..") || isAbsolute(owned))
         throw new Error("Browser scratch ownership changed.");
       await rm(output, { recursive: true, force: true });
-      this.notify();
+      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "Browser cleanup was incomplete.");
     }
   }
   private close(execution: Execution) {

@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 浏览器验证结束时释放快照入口
+
+长时间回放的前几批结束后，浏览器宿主句柄数仍然增长。单独复现了正常关闭后残留三个快照协议处理器，以及部分初始化失败后留下已注册的处理器。宿主现在释放这些注册、取消过期转发，并保持每次执行独立的分区与网络限制。实际 Chromium 的双工作区联调用例验证了错误记录使验收失败，修复页面并重新打开对应记录后才允许交付。空白页对照量出的 Electron 原生分区开销另列于[持续运行实测](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)。
+
 ## 2026-11-22 从目标标题切换会话，在原要求下查看协调回复
 
 正式 Electron 客户端连接隔离服务，在 1280 × 859 深色窗口和 640 × 799 浅色窗口展示同一份季度发布委托。用户气泡、发送时间与复制入口靠右，模型回复、两项工作区分工和当轮模型署名靠左。提交时间与答复时间分别对应两份持久记录，普通会话和协调对话的时间都按界面语言显示。两种窗口中，原要求和完整分工同时可见，页面与对话均无横向溢出。原图保存于本机 `.dev/studio-client/screenshots/hconversation-20261122/`。[当前设计](../../../design/studio-client/hyperagent-ui.md#协调对话与工作区定位)
