@@ -1,6 +1,8 @@
 """Paired browser providers cannot replay or cross execution boundaries."""
 
 import asyncio
+import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -9,6 +11,7 @@ from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
     SDK_VERSION,
     shared_assets_digest,
 )
+from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
 from zeekagent.modules.capabilities.browser.api.desktop_host import DesktopBrowserHost
 
 
@@ -30,6 +33,91 @@ def paired():
 def test_unpaired_provider_cannot_authenticate():
     with pytest.raises(PermissionError):
         DesktopBrowserHost().authenticate("private")
+
+
+async def test_early_failure_acknowledges_once_without_starting_the_adopted_service(tmp_path):
+    host, epoch = paired()
+    application = Mock(open=AsyncMock(), close=AsyncMock())
+    scenario = {
+        "engine": "chromium",
+        "entry_mode": "http",
+        "entry_path": "index.html",
+        "input_paths": ["index.html", "service.py"],
+        "service": {"entry_path": "service.py", "mount": "/api", "handoff_id": "delivery"},
+    }
+    sink = AsyncMock()
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None, application).run(
+            [json.dumps(scenario)],
+            tmp_path,
+            sink,
+            timeout_seconds=3,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    failure = {
+        "sequence": 1,
+        "kind": "fatal",
+        "payload": {"phase": "preparation", "error": "Preparing the page failed."},
+    }
+    ack = await host.report(identifier, epoch, failure)
+    result = await running
+    application.open.assert_not_awaited()
+    assert result.exit_code == 1 and json.loads(result.stdout)["failure_phase"] == "preparation"
+    assert ack == {"continue": True} and await host.report(identifier, epoch, failure) == ack
+    events = [json.loads(call.args[1]) for call in sink.await_args_list if call.args[0] == "stderr"]
+    assert events == [
+        {"browser_checkpoint": 1, "kind": "fatal", "index": None, "phase": "preparation"}
+    ]
+    with pytest.raises(PermissionError):
+        await host.report(identifier, epoch, {**failure, "payload": {"error": "Different report"}})
+
+
+@pytest.mark.parametrize("prior", ["untagged", "ready", "intent"])
+async def test_unconfirmed_or_post_action_failure_keeps_the_recovery_boundary(tmp_path, prior):
+    host, epoch = paired()
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [json.dumps({"entry_path": "index.html", "input_paths": ["index.html"]})],
+            tmp_path,
+            AsyncMock(),
+            timeout_seconds=3,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    host.claim(identifier, epoch)
+    previous = []
+    if prior != "untagged":
+        previous.append(
+            (
+                "ready",
+                {
+                    "security": {
+                        "renderer_sandbox": True,
+                        "node_integration_disabled": True,
+                        "isolated_session": True,
+                    }
+                },
+            )
+        )
+    if prior == "intent":
+        previous.append(("intent", {"index": 0, "tool": "browser_navigate"}))
+    for sequence, (kind, payload) in enumerate(previous, 1):
+        await host.report(
+            identifier, epoch, {"sequence": sequence, "kind": kind, "payload": payload}
+        )
+    payload = {"error": "Page lost"}
+    if previous:
+        payload["phase"] = "preparation"
+    report = {"sequence": len(previous) + 1, "kind": "fatal", "payload": payload}
+    assert await host.report(identifier, epoch, report) == {"continue": False}
+    with pytest.raises(OSError, match="Page lost"):
+        await running
+    with pytest.raises(PermissionError):
+        await host.report(identifier, epoch, report)
 
 
 def test_wrong_pairing_secret_is_rejected():

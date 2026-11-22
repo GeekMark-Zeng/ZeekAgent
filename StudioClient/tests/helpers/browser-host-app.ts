@@ -1,4 +1,5 @@
-import { app, BaseWindow, WebContentsView } from "electron";
+import { app, BaseWindow, webContents, WebContentsView } from "electron";
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BrowserHost } from "../../desktop/browser/host";
@@ -31,6 +32,21 @@ void app
       studioView: studio,
     });
     const host = new BrowserHost(owner as never, sdk, join(root, "scratch"));
+    let openedPages = 0;
+    if (process.argv.includes("--observe-resources")) {
+      let interrupted = false;
+      app.on("web-contents-created", (_event, page) => {
+        openedPages++;
+        page.once("did-start-loading", () => {
+          if (!interrupted && existsSync(join(root, "interrupt-first-load"))) {
+            interrupted = true;
+            setImmediate(() => {
+              if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false });
+            });
+          }
+        });
+      });
+    }
     const port = JSON.parse(
       await readFile(join(root, "endpoint.json"), "utf8"),
     );
@@ -104,6 +120,17 @@ void app
       );
       if (!complete && !failed) return;
       clearInterval(ticker);
+      if (process.argv.includes("--observe-resources")) {
+        const extraPages = () => webContents.getAllWebContents().filter(page => page !== studio.webContents).length;
+        // Closing a native contents may deliver its destroyed event on the next turn.
+        const deadline = Date.now() + 1500;
+        while (extraPages() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+        const state = host.state();
+        await writeFile(join(root, "before-shutdown.json"), JSON.stringify({
+          available: state.available, error: state.error, executions: state.executions.length,
+          extraPages: extraPages(), openedPages,
+        }));
+      }
       await host.shutdown();
       const remaining = host.state().executions.length;
       const studioAlive = !studio.webContents.isDestroyed();

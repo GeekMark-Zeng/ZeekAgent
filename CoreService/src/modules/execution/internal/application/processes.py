@@ -519,6 +519,7 @@ class ProcessService:
             if (
                 isinstance(executor, DesktopBrowserExecutor)
                 and executor.application
+                and executor.application.entry_digest is not None
                 and run.execution_limit
             ):
                 observation = HyperBrowserObservation.model_validate(executor.application.receipt())

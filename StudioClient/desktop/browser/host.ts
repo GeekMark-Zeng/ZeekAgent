@@ -1,14 +1,15 @@
-import { app, View, WebContentsView, session } from "electron";
+import { app, session } from "electron";
 import { createRequire } from "node:module";
-import { createHash, randomUUID } from "node:crypto";
-import { readFile, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { join, basename, resolve, relative, isAbsolute } from "node:path";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join, basename } from "node:path";
 import type { StudioWindow } from "../main/window";
 import { CoreClient } from "../transport/http";
 import { SseDecoder } from "../transport/sse";
 import { denyNetwork } from "./network";
 import { snapshotSite } from "./snapshot-site";
-import { ControlledDownloads } from "./downloads";
+import { BrowserPreparationError, prepareVerificationSurface, type VerificationSurface } from "./verification-surface";
+import type { DiagnosticLog } from "../main/diagnostics";
 
 const assets = [
   "actions.cjs",
@@ -23,22 +24,14 @@ const assets = [
   "dialogs.cjs",
   "file-selection.cjs",
 ];
-const shieldUrl =
-  "data:text/html,<html style='background:transparent'>" +
-  "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none';style-src 'unsafe-inline'\"></html>";
-interface Execution {
+interface Execution extends VerificationSurface {
   id: string;
   owner: { session_id: string; run_id: string };
   entry: string;
-  view: WebContentsView;
-  shield: WebContentsView;
-  clip: View;
   step: string;
-  sequence: number;
   closed: boolean;
   control: "automatic" | "requested" | "manual";
   finishInspection?: () => void;
-  viewport: { width: number; height: number };
 }
 
 class ManualInspectionEnded extends Error {}
@@ -49,7 +42,7 @@ export class BrowserHost {
   private epoch = "";
   private stop = new AbortController();
   private executions = new Map<string, Execution>();
-  private tasks = new Set<Promise<void>>();
+  private tasks = new Map<string, { controller: AbortController; done: Promise<void> }>();
   private selected?: string;
   private rectangle?: { x: number; y: number; width: number; height: number };
   private offset = { x: 0, y: 0 };
@@ -68,6 +61,7 @@ export class BrowserHost {
     private window: StudioWindow,
     private root: string,
     private scratch: string,
+    private diagnostics?: DiagnosticLog,
   ) {}
 
   private notify() {
@@ -121,14 +115,14 @@ export class BrowserHost {
     });
     this.epoch = registered.epoch;
     this.notify();
-    void this.listen().catch((error) => {
-      if (!this.stop.signal.aborted) {
-        this.error = String(error.message);
-        this.epoch = "";
-        this.stop.abort();
-        this.notify();
-      }
-      for (const execution of this.executions.values()) this.close(execution);
+    const scope = this.stop;
+    void this.listen(scope.signal).catch((error) => {
+      if (scope !== this.stop || scope.signal.aborted) return;
+      this.error = String(error.message);
+      this.epoch = "";
+      scope.abort();
+      this.cancelExecutions();
+      this.notify();
     });
   }
   async unavailable(error: unknown) {
@@ -179,14 +173,14 @@ export class BrowserHost {
   private async post(path: string, body: unknown): Promise<any> {
     return JSON.parse((await this.bytes(path, body)).toString());
   }
-  private async listen() {
+  private async listen(signal: AbortSignal) {
     const response = await this.client!.open(
       new URL(
         `/api/v1/browser-hosts/${this.epoch}/events`,
         this.client!.endpoint,
       ),
       {
-        signal: this.stop.signal,
+        signal,
         readTimeout: 15000,
         lane: "stream",
         headers: {
@@ -200,23 +194,23 @@ export class BrowserHost {
     const decoder = new SseDecoder();
     for await (const chunk of response)
       for (const frame of decoder.push(chunk)) {
+        if (signal.aborted) return;
         const event = JSON.parse(frame.data);
+        const id: string = event.execution_id;
         if (event.kind === "close") {
-          const execution = this.executions.get(event.execution_id);
-          if (execution) this.close(execution);
-        } else if (event.kind === "available") {
-          const task = this.execute(event.execution_id).catch((error) => {
-            this.error = error.message;
-            this.notify();
+          this.cancelExecution(id);
+        } else if (event.kind === "available" && !this.tasks.has(id)) {
+          const controller = new AbortController();
+          const done = this.execute(id, controller.signal).catch(() => {
+            if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable");
           });
-          this.tasks.add(task);
-          void task.finally(() => this.tasks.delete(task));
+          this.tasks.set(id, { controller, done });
+          void done.finally(() => this.tasks.delete(id));
         }
       }
-    if (!this.stop.signal.aborted)
-      throw new Error("Browser host control connection ended.");
+    if (!signal.aborted) throw new Error("Browser host control connection ended.");
   }
-  private async execute(id: string) {
+  private async execute(id: string, signal: AbortSignal) {
     const claimed = await this.post(`/browser-hosts/${this.epoch}/claims`, {
       execution_id: id,
     });
@@ -224,110 +218,17 @@ export class BrowserHost {
       this.bytes(
         `/browser-executions/${id}/resources?path=${encodeURIComponent(path)}`,
       );
-    const require = createRequire(join(this.root, "package.json"));
-    const preview = require("./preview.cjs");
-    let allows: (url: string) => boolean = (url) => url === "about:blank";
-    const ses = session.fromPartition("browser-" + randomUUID());
-    await ses.setProxy({
-      mode: "fixed_servers",
-      proxyRules: this.network!.rules,
-      proxyBypassRules: "<-loopback>",
-    });
-    ses.setPermissionRequestHandler((_w, _p, callback) => callback(false));
-    ses.setPermissionCheckHandler(() => false);
-    const denyDownload = (event: Electron.Event) => event.preventDefault();
-    ses.on("will-download", denyDownload);
-    ses.webRequest.onBeforeRequest((details, callback) =>
-      callback({
-        cancel: !allows(details.url),
-      }),
-    );
-    const view = new WebContentsView({
-      webPreferences: {
-        session: ses,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        nodeIntegrationInSubFrames: false,
-        nodeIntegrationInWorker: false,
-        webviewTag: false,
-        webSecurity: true,
-        allowRunningInsecureContent: false,
-        backgroundThrottling: false,
-        devTools: false,
-      },
-    });
-    view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    view.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
-    view.webContents.on("will-navigate", (event, url) => {
-      if (!allows(url)) event.preventDefault();
-    });
-    // A separate transparent native view owns physical input while CDP controls the tested page beneath it.
-    const shieldSession = session.fromPartition(
-      "zeek-browser-input-shield-v1",
-      { cache: false },
-    );
-    shieldSession.setPermissionRequestHandler((_w, _p, callback) =>
-      callback(false),
-    );
-    shieldSession.setPermissionCheckHandler(() => false);
-    shieldSession.webRequest.onBeforeRequest((details, callback) =>
-      callback({ cancel: details.url !== shieldUrl }),
-    );
-    const shield = new WebContentsView({
-      webPreferences: {
-        session: shieldSession,
-        sandbox: true,
-        nodeIntegration: false,
-        contextIsolation: true,
-        devTools: false,
-      },
-    });
-    shield.setBackgroundColor("#00000000");
-    await shield.webContents.loadURL(shieldUrl);
-    shield.webContents.on("before-input-event", (event) =>
-      event.preventDefault(),
-    );
-    shield.webContents.on("before-mouse-event", (event) =>
-      event.preventDefault(),
-    );
-    const execution: Execution = {
-      id,
-      owner: claimed.owner,
-      entry: claimed.scenario.entry_path,
-      view,
-      shield,
-      clip: new View(),
-      step: "",
-      sequence: 0,
-      closed: false,
-      control: "automatic",
-      viewport: { width: 1280, height: 720 },
-    };
-    this.executions.set(id, execution);
-    execution.clip.setBorderRadius(8);
-    execution.clip.addChildView(view);
-    execution.clip.addChildView(shield);
-    this.window.contentView.addChildView(execution.clip, 0);
-    execution.clip.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
-    // Keep the live surface beneath Studio in background mode. A never-shown
-    // hidden view has no frames for Playwright's normal stability checks.
-    view.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
-    shield.setVisible(false);
-    await mkdir(this.scratch, { recursive: true });
-    const output = await mkdtemp(join(this.scratch, "execution-"));
-    ses.removeListener("will-download", denyDownload);
-    const downloads = new ControlledDownloads(ses, view.webContents, output);
-    let connection: any;
-    let site: Awaited<ReturnType<typeof snapshotSite>> | undefined;
+    if (signal.aborted) return;
+    let sequence = 0;
     const report = async (kind: string, payload: unknown) => {
       const envelope = {
-        sequence: ++execution.sequence,
+        sequence: ++sequence,
         kind,
         payload,
       };
       // Only re-send the identical result identity. Never retry a page action or claim.
       for (let attempt = 0; ; attempt++) {
+        signal.throwIfAborted();
         try {
           const result = await this.post(
             `/browser-executions/${id}/reports`,
@@ -343,7 +244,7 @@ export class BrowserHost {
           const status = (error as { status?: number }).status || 0;
           if (
             attempt >= 2 ||
-            this.stop.signal.aborted ||
+            signal.aborted ||
             (status >= 400 && status < 500)
           )
             throw error;
@@ -353,6 +254,41 @@ export class BrowserHost {
         }
       }
     };
+    const fail = async (error: unknown) => {
+      if (signal.aborted || error instanceof ManualInspectionEnded) return;
+      try {
+        await report("fatal", {
+          error: error instanceof Error ? error.message : String(error),
+          ...(error instanceof BrowserPreparationError && { phase: "preparation" }),
+        });
+      } catch (failure) {
+        // Closing a claimed job may acknowledge its terminal report by withdrawing the lease.
+        if (!signal.aborted && (failure as { status?: number }).status !== 409)
+          this.diagnostics?.record("browser_failure_receipt_unavailable");
+      }
+    };
+    let allows: (url: string) => boolean = url => url === "about:blank";
+    let surface: VerificationSurface;
+    try {
+      surface = await prepareVerificationSurface(
+        this.window, this.scratch, this.network!.rules, url => allows(url), signal,
+      );
+    } catch (error) {
+      await fail(error);
+      return;
+    }
+    if (signal.aborted) {
+      await surface.dispose();
+      return;
+    }
+    const execution: Execution = {
+      ...surface, id, owner: claimed.owner, entry: claimed.scenario.entry_path,
+      step: "", closed: false, control: "automatic",
+    };
+    this.executions.set(id, execution);
+    const { session: ses, view, downloads, output } = surface;
+    let connection: any;
+    let site: Awaited<ReturnType<typeof snapshotSite>> | undefined;
     const uploadFile = async (file: {
       filename: string;
       kind: string;
@@ -394,6 +330,8 @@ export class BrowserHost {
       }
     };
     try {
+      const require = createRequire(join(this.root, "package.json"));
+      const preview = require("./preview.cjs");
       site = await snapshotSite(
         ses,
         claimed.scenario.entry_mode || "preview",
@@ -426,6 +364,7 @@ export class BrowserHost {
             }
           : undefined,
       );
+      signal.throwIfAborted();
       allows = site.allows;
       connection = await require("./electron.cjs").connect({
         chromium: require("playwright-core").chromium,
@@ -497,6 +436,8 @@ export class BrowserHost {
           if (acknowledged.assertion_error) return acknowledged;
           if (kind === "step" && execution.control === "requested") {
             await report("takeover", { index: payload.index });
+            signal.throwIfAborted();
+            if (execution.closed) throw new ManualInspectionEnded();
             execution.control = "manual";
             execution.shield.setVisible(false);
             this.notify();
@@ -518,37 +459,19 @@ export class BrowserHost {
       this.close(execution);
       await report("done", {});
     } catch (error) {
-      if (error instanceof ManualInspectionEnded) return;
-      if (!this.stop.signal.aborted)
-        await report("fatal", {
-          error: error instanceof Error ? error.message : String(error),
-        }).catch(() => {});
-      throw error;
+      await fail(error);
     } finally {
-      ses.webRequest.onBeforeRequest((_details, reply) => reply({ cancel: true }));
-      downloads.dispose();
-      await connection?.close().catch(() => {});
+      // Retire access before waiting for asynchronous CDP and snapshot cleanup.
+      allows = () => false;
       this.close(execution);
       this.executions.delete(id);
       this.notify();
-      const cleanupErrors: unknown[] = [];
-      for (const release of [
-        () => site?.close(),
-        () => ses.closeAllConnections(),
-        () => ses.clearStorageData(),
-        () => ses.clearCache(),
-      ]) {
-        try {
-          await release();
-        } catch (error) {
-          cleanupErrors.push(error);
-        }
+      try {
+        await connection?.close().catch(() => {});
+        await site?.close();
+      } finally {
+        await surface.dispose();
       }
-      const owned = relative(resolve(this.scratch), resolve(output));
-      if (!owned || owned.startsWith("..") || isAbsolute(owned))
-        throw new Error("Browser scratch ownership changed.");
-      await rm(output, { recursive: true, force: true });
-      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "Browser cleanup was incomplete.");
     }
   }
   private close(execution: Execution) {
@@ -559,13 +482,7 @@ export class BrowserHost {
       this.rectangle = undefined;
     }
     execution.finishInspection?.();
-    for (const view of [execution.shield, execution.view]) {
-      execution.clip.removeChildView(view);
-      if (!view.webContents.isDestroyed())
-        view.webContents.close({ waitForBeforeUnload: false });
-    }
-    if (!this.window.isDestroyed())
-      this.window.contentView.removeChildView(execution.clip);
+    execution.closePage();
     this.notify();
   }
   display(
@@ -658,11 +575,19 @@ export class BrowserHost {
       this.notify();
     }
   }
+  private cancelExecutions() {
+    for (const id of this.tasks.keys()) this.cancelExecution(id);
+  }
+  private cancelExecution(id: string) {
+    const execution = this.executions.get(id);
+    if (execution) this.close(execution);
+    this.tasks.get(id)?.controller.abort();
+  }
   async shutdown() {
     this.stop.abort();
     this.epoch = "";
-    for (const execution of this.executions.values()) this.close(execution);
-    await Promise.allSettled([...this.tasks]);
+    this.cancelExecutions();
+    await Promise.allSettled(Array.from(this.tasks.values(), task => task.done));
     this.executions.clear();
     this.screenshots.clear();
     await this.network?.close();

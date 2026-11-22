@@ -78,6 +78,7 @@ export class DesktopHost {
         "Lib/site-packages/zeekagent/builtin/browser_sdk",
       ),
       join(manager.paths.dataDir, "browser-previews"),
+      this.log,
     );
   }
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {

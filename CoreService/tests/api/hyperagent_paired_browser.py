@@ -28,7 +28,9 @@ def browser_listener():
 
 
 @asynccontextmanager
-async def paired_browser(app, root, secret, listener, *, background=False, compiled_host=None):
+async def paired_browser(
+    app, root, secret, listener, *, background=False, compiled_host=None, observe_resources=False
+):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
     helper = compiled_host or (root / "browser.cjs")
@@ -58,6 +60,7 @@ async def paired_browser(app, root, secret, listener, *, background=False, compi
         str(REPOSITORY / "CoreService/src/builtin/browser_sdk"),
         secret,
         *(["--background-replay"] if background else []),
+        *(["--observe-resources"] if observe_resources else []),
         env=environment,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,

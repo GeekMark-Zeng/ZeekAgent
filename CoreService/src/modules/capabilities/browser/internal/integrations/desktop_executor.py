@@ -65,13 +65,13 @@ class DesktopBrowserExecutor:
         logs: list[dict[str, Any]] = []
         expected_index, pending = 0, False
         manual = False
+        preparing_failed = False
+        opening_application = False
         try:
             if started:
                 # ProcessService records logical execution start; this is not a browser PID claim.
                 await started(0)
             async with asyncio.timeout(timeout_seconds):
-                if self.application:
-                    await self.application.open(scenario)
                 while True:
                     if stop is not None and stop.is_set():
                         raise OSError(
@@ -111,6 +111,9 @@ class DesktopBrowserExecutor:
                             raise ValueError(
                                 "The real browser page does not meet its admitted security profile."
                             )
+                        if self.application:
+                            opening_application = True
+                            await self.application.open(scenario)
                     elif kind == "artifact":
                         is_log = data.get("kind") == "log" and data.get("name") in {
                             "console-messages.jsonl",
@@ -249,7 +252,17 @@ class DesktopBrowserExecutor:
                         ):
                             raise ValueError("Browser execution ended before its declared steps.")
                     elif kind == "fatal":
-                        raise OSError(str(data.get("error", "Browser host failed."))[:2000])
+                        error = str(data.get("error", "Browser host failed."))[:2000]
+                        # A paired first report can settle preparation only before this broker
+                        # has admitted any action or started an adopted workspace application.
+                        if (
+                            data.get("phase") != "preparation"
+                            or report["sequence"] != 1
+                            or security
+                        ):
+                            raise OSError(error)
+                        preparing_failed = True
+                        reason = "error"
                     else:
                         raise ValueError("Unsupported browser execution report.")
                     # Commit the journal before granting another action.
@@ -261,6 +274,7 @@ class DesktopBrowserExecutor:
                                     "browser_checkpoint": report["sequence"],
                                     "kind": kind,
                                     "index": data.get("index"),
+                                    **({"phase": "preparation"} if preparing_failed else {}),
                                     **({"step": steps[-1]} if kind == "step" else {}),
                                 }
                             )
@@ -275,7 +289,7 @@ class DesktopBrowserExecutor:
                                 **({"artifact": artifact} if kind == "artifact" else {}),
                             }
                         )
-                    if kind in {"done", "intervened"}:
+                    if kind in {"done", "intervened"} or preparing_failed:
                         break
         except TimeoutError as failure:
             raise OSError(
@@ -283,7 +297,7 @@ class DesktopBrowserExecutor:
             ) from failure
         finally:
             self.host.close(job)
-            if self.application:
+            if opening_application and self.application:
                 await self.application.close()
         passed = not error and bool(steps) and all(s["status"] == "success" for s in steps)
         if not passed and steps and not error:
@@ -297,30 +311,30 @@ class DesktopBrowserExecutor:
             "host": dict(self.host.capability),
             "version": self.host.capability.get("chromium"),
             "error": error,
-            "security_profile": "electron_sandboxed_snapshot_v1",
-            "security": {**security, "outer_appcontainer": False, "manual_intervention": manual},
-            "context_lifecycle": {
-                "before_entry": "fresh_browser_with_empty_storage",
-                "within_scenario": "reload_retains_storage",
-                "between_calls": "no_page_or_storage_carryover",
-            },
             "assertions": sum(
                 s["tool"] in ASSERTION_TOOLS and s["status"] == "success" for s in steps
             ),
             "completed_calls": len(steps),
             "steps": steps,
             "logs": logs,
-            **(
-                {
-                    "snapshot_application": {
-                        **self.application.receipt(),
-                        "exchanges": self.application.exchanges,
-                    }
-                }
-                if self.application
-                else {}
-            ),
         }
+        if preparing_failed:
+            report["failure_phase"] = "preparation"
+        else:
+            report.update(
+                security_profile="electron_sandboxed_snapshot_v1",
+                security={**security, "outer_appcontainer": False, "manual_intervention": manual},
+                context_lifecycle={
+                    "before_entry": "fresh_browser_with_empty_storage",
+                    "within_scenario": "reload_retains_storage",
+                    "between_calls": "no_page_or_storage_carryover",
+                },
+            )
+        if opening_application and self.application:
+            report["snapshot_application"] = {
+                **self.application.receipt(),
+                "exchanges": self.application.exchanges,
+            }
         output = json.dumps(report).encode()
         if len(output) > max_output_bytes:
             raise OSError(

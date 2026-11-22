@@ -167,10 +167,15 @@ class DesktopBrowserHost:
         for _, reply in job.replies.values():
             if not reply.done():
                 reply.set_result({"continue": False})
-        if job.last_kind in {"done", "intervened"} and job.sequence in job.replies:
-            digest, reply = job.replies[job.sequence]
-            if not reply.cancelled():
-                self.completed[job.id] = job.sequence, digest, reply.result()
+        last = job.replies.get(job.sequence)
+        if last and not last[1].cancelled():
+            digest, reply = last
+            ack = reply.result()
+            settled_failure = (
+                job.last_kind == "fatal" and job.sequence == 1 and ack.get("continue") is True
+            )
+            if job.last_kind in {"done", "intervened"} or settled_failure:
+                self.completed[job.id] = job.sequence, digest, ack
                 if len(self.completed) > 128:
                     self.completed.pop(next(iter(self.completed)))
         try:

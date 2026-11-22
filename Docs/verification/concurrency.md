@@ -96,6 +96,14 @@ reviewed: 2026-11-22
 
 实际产品继续给每次验证独立分区。Electron 45 将命名分区的原生浏览器上下文存入进程映射。上表解释了即使活动页面数归零，分区本身仍有累计开销。应用层已修复快照关闭后仍保留协议回调的问题；分区的原生内存需要单独核算。原始空白页采样保存在本机 `.dev/studio-client/reports/hyperagent-browser-memory-20261122/`。[Electron 45 分区实现](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L906) · [分区与 Session](https://www.electronjs.org/docs/latest/api/session#sessionfrompartitionpartition-options)
 
+### 浏览器准备失败与迟到的领取回执
+
+在 Windows 上让本机真实 Electron 宿主分别遇到临时目录被文件占用、输入保护页在加载中关闭。旧构建两次都等满 10 秒才向工作区返回超时，第二种故障还残留一个原生页面。修复后这两个失败在一轮回放中分别用 15 ms、47 ms 到达调用方，原有 10 秒截止不变。工作区收到退出码 1、零个页面动作和零个断言；随后另一个工作区使用同一宿主通过 Chromium 断言。关闭宿主前额外页面和活动验证数量均为零。[真实 Chromium 回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)
+
+另将首次领取的 HTTP 回执延迟到任务已取消、第二个工作区已经完成之后。再放行旧回执，并让第三个工作区检查页面。旧构建创建了 6 个页面及输入保护视图；修复后只创建两个有效工作区所需的 4 个视图。普通断线和已有动作后的失败仍要求核对既有记录。[配对回执与恢复条件](../../CoreService/tests/integrations/test_desktop_browser_host.py)
+
+原生 HyperAgent 工单也走过这条故障路径。第一次浏览器检查的进程正常结算为失败，目标保持开放。恢复临时目录后，同一 Run 的第二次检查得到独立进程和有效断言，正式验收才关闭目标。[工单与交付回归](../../CoreService/tests/api/test_hyperagent_browser_preparation.py)
+
 ### 共享名额释放至下一项工单领取
 
 在同一台 Windows 设备上使用 AMD Ryzen AI 9 HX 470、12 核 24 线程、约 61.7 GiB 内存，登记 100 个独立工作区。一次原生协调计划生成 1,030 项工单。测试从同一 SQLite 副本起跑，先暂停部分工单，再由实际工作区执行占满五个名额。每次只放行一个模型响应，下一项开始后再恢复一个排队项，将三个场景的就绪数量分别保持在 10、100、1,000。模型路由为 `first/test-model`，传输使用本地替身。工作副本、会话、Run、名额、控制和恢复均走服务实现。此场景没有浏览器任务。
