@@ -158,6 +158,18 @@ reviewed: 2026-11-23
 
 另一轮中，Studio 立即隐藏裁切窗口，源进程恢复响应后主动交还焦点。Studio 核对自己仍在前台、原焦点已让出，再恢复自己的编辑位置。源线程忙了 863 ms，Studio 隐藏调用耗时 2 ms，62 ms 时确认已不可见，主线程定时器最长间隔为 30 ms。Computer Use 随即在原编辑位置直接输入 `Back in Studio`，两个输入框分别保留了自己的文字。62 ms 仅覆盖隐藏与命中检查，键盘交还仍需源进程恢复。尚待验证永久无响应、交还前的输入、输入法组合及不同显示缩放下的表现。正式客户端继续使用同进程原生预览。汇总和原始截图分别保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/` 和 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/`。
 
+#### 原网页隐藏后的键盘归属
+
+在同一台 Windows 设备上，用一个带草稿框的 Win32 测试窗口挂载本次启动的 Electron 45 沙箱页面。先核对源窗口的进程身份和 DPI 感知上下文，再用 Computer Use 点击原网页，使其持有键盘焦点并暂停源进程的界面线程。三种实验都先收起工作台自己的裁切窗口。方向键只由两个测试控件识别，观测值记录按键到达哪一侧及发生时序。
+
+| 交还方式 | 源线程等待期间 | 实际输入结果 |
+|---|---|---|
+| 隐藏并禁用裁切窗口 | 125 ms 时原网页已不可见，Windows 仍报告焦点在原网页 | 此时按下右方向键，恢复后原网页收到了该键，工作台草稿没有收到 |
+| 在单独的界面线程请求交还 | 125 ms 时 Windows 已报告草稿取得焦点，工作台定时器持续运行 | 右方向键一直等到放行源进程时才送达草稿，距隐藏 32.52 秒，原网页未收到 |
+| 单独请求交还，超时回收测试子进程 | 在 1.22 秒时仅终止本次启动且仍未响应的源进程，1.25 秒时确认退出并恢复工作台焦点 | Computer Use 点击草稿并输入 `Harbor 24`，可见控件收到完整的九个字符 |
+
+隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。正式客户端继续使用同进程原生预览。启用跨进程回收前，还要验证原页面的输入法组合、不同显示缩放以及在途动作的恢复和核对。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
+
 ### 浏览器等待回执期间的停止与断线
 
 在同一 Electron 进程和同一 HTTP 服务中，暂缓第一个工作区的动作意图写入，单独切断承载浏览器事件流的 TCP 连接。修复前四秒内没有任何恢复请求。修复后额外让首次续接的成功回执丢失，第二次请求取得同一新凭据。该次从切断到新事件流建立为 778.6 ms。第二个工作区已核对页面文字时，旧检查点仍在写入。放行后旧执行只有就绪和意图记录。另在续接等待期间退出桌面，以及让另一个真实桌面接替，分别验证了正常退出和停止重试。原始计量位于本机 `.dev/core-service/tmp/hyper-stream-recovery-final/test_live_electron_repairs_onl0/recovery.json`。[真实断流与交接回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)

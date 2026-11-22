@@ -5,6 +5,10 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 隔离预览的键盘交还实测
+
+在专用 Win32 工作台和 Electron 原网页之间用 Computer Use 验证焦点交还。仅隐藏并禁用预览时，交还期间按下的方向键被原网页收到。独立线程能先改变系统焦点，按键仍等到源线程恢复才送达工作台。仅回收本次启动的失响应进程后，工作台草稿能接收完整输入。正式桌面继续保留同进程预览。[原始条件与三组结果](../../../verification/concurrency.md#原网页隐藏后的键盘归属)
+
 ## 2026-11-23 浏览器事件流自动续接
 
 实际切断 Electron 浏览器的事件连接并丢弃首次续接回执，运行中的 Studio 在同一服务上恢复验收。旧工单保留已落账的意图，新工作区得到自己的正式页面断言。在续接请求尚未返回时退出应用，桌面正常结束。另一宿主接替后，原宿主收到拒绝并结束重试。[实测时序](../../../verification/concurrency.md#浏览器等待回执期间的停止与断线)
