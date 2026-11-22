@@ -10,7 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
-import { Button, Glyph, IconButton, type IconName } from "../../ui";
+import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
@@ -24,74 +24,12 @@ import {
   ObjectiveStatusDrawer,
   useObjectiveLayout,
 } from "./ObjectiveStatusDrawer";
-import { planStatus } from "./PlanReceipt";
+import { ObjectiveHistory } from "./ObjectiveHistory";
+import { objectiveStatus } from "./objective-status";
 import { WorkItemQueue } from "./WorkItemQueue";
 import { NotificationInbox, useNoticeCount, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 import "./coordination-console.css";
-
-function History({
-  panelId,
-  selected,
-  select,
-  close,
-}: {
-  panelId: string;
-  selected: string;
-  select: (id: string, title: string) => void;
-  close: () => void;
-}) {
-  const t = useTranslation();
-  const { api } = useClient();
-  const [trail, setTrail] = useState<string[]>([]);
-  const cursor = trail.at(-1);
-  const options = { query: { limit: 30, ...(cursor && { cursor }) } };
-  const key = api.key("listHyperObjectives", options);
-  const page = useQuery("listHyperObjectives", options);
-  useEffect(() => () => api.evict("listHyperObjectives", options), [api, key]);
-  const next = text(page.row.next_cursor);
-  return (
-    <Localized>
-      <section id={panelId} className="hyper-history" aria-label={t("Objective history")}>
-        <header>
-          <h2>Objective history</h2>
-          <IconButton icon="close" label="Close history" onClick={close} />
-        </header>
-        {page.error ? (
-          <QueryError message={page.error.message} retry={page.reload} />
-        ) : !page.loaded ? (
-          <p className="hyper-muted">Loading…</p>
-        ) : (
-          !page.rows.length && <p className="hyper-muted">No objectives yet.</p>
-        )}
-        {page.rows.map((row) => (
-          <button
-            className="hyper-history-row"
-            key={text(row.id)}
-            aria-current={row.id === selected || undefined}
-            onClick={() => select(text(row.id), text(row.title))}
-          >
-            <Glyph name="chat" size={17} />
-            <strong data-no-i18n>{text(row.title)}</strong>
-            <Glyph name={row.id === selected ? "check" : "chevron"} size={14} />
-          </button>
-        ))}
-        <div className="hyper-page-links">
-          {!!trail.length && (
-            <Button icon="back" onClick={() => setTrail(trail.slice(0, -1))}>
-              Previous page
-            </Button>
-          )}
-          {next && (
-            <Button icon="right" onClick={() => setTrail([...trail, next])}>
-              Next page
-            </Button>
-          )}
-        </div>
-      </section>
-    </Localized>
-  );
-}
 
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
   return <div className="page-breadcrumb hyper-objective-heading">
@@ -101,22 +39,6 @@ function CoordinatorHeading({ children }: { children?: ReactNode }) {
       {children}
     </div>
   </div>;
-}
-
-function objectiveStatus(detail: RecordValue): { label: string; tone: string; icon: IconName } {
-  if (detail.intent === "stopped") return { label: "Stopped", tone: "muted", icon: "stop" };
-  if (detail.intent === "paused") return { label: "Paused", tone: "muted", icon: "pause" };
-  if (detail.review_required)
-    return { label: "Recovery review required", tone: "attention", icon: "history" };
-  if (detail.closure === "completed")
-    return { label: "Objective delivered", tone: "success", icon: "success" };
-  const planning = text(record(detail.planning).status);
-  const blocked = planning === "blocked";
-  return {
-    label: planStatus(planning) || "Awaiting coordination",
-    tone: blocked ? "attention" : "active",
-    icon: blocked ? "warning" : "activity",
-  };
 }
 
 function ObjectiveStatus({
@@ -138,7 +60,7 @@ function ObjectiveStatus({
   const [confirmStop, setConfirmStop] = useState(false);
   const [error, setError] = useState("");
   const intent = text(detail.intent);
-  const status = objectiveStatus(detail);
+  const status = objectiveStatus(detail, "detail");
   const canControl = !detail.review_required || detail.has_reviewed_tasks === true;
   type Control =
     "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
@@ -385,14 +307,17 @@ function Coordination({
       <div ref={ref} className="hyper-console">
         <CoordinatorHeading>
           <span aria-hidden="true" className="hyper-heading-slash">/</span>
-          <div ref={historyAnchor} className="hyper-objective-picker">
+          <div ref={historyAnchor} className="hyper-objective-picker" onBlur={event => {
+            if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
+              setHistory(false);
+          }}>
             <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
               <span data-no-i18n>{selectedTitle || t(id ? "Objective history" : "New objective")}</span>
               <Glyph name="down" size={13} />
             </button>
-            {history && <History panelId={historyId} selected={id} select={(value, title) => {
+            {history && <ObjectiveHistory panelId={historyId} selected={id} select={(value, title) => {
               setKnownHeading({ id: value, title });
               select(value);
               historyTrigger.current?.focus();

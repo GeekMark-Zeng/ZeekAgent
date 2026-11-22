@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,63 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.resetAllMocks();
+});
+
+it("keeps keyboard focus outside history when the user tabs away before objectives load", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  let finish!: (value: unknown) => void;
+  const pending = new Promise(resolve => { finish = resolve; });
+  bridge.request.mockImplementation(async op => {
+    if (op === "listHyperObjectives") return pending;
+    return { status: 200, headers: {}, data: op === "getHyperAgent" ? { database_epoch: "focus" } : { items: [] } };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  const trigger = await screen.findByRole("button", { name: "Objective history" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  screen.getByRole("button", { name: "Close history" }).focus();
+  const outside = screen.getByRole("button", { name: "Workspace directory" });
+  await act(async () => {
+    outside.focus();
+    finish({ status: 200, headers: {}, data: { items: [{ id: "later", title: "Late objective" }] } });
+  });
+  expect(document.activeElement).toBe(outside);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("distinguishes same-title objectives by their recorded state and creation date before opening one", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const items = [
+    { id: "paused", title: "Release check", intent: "paused", closure: "open", created_at: "2026-06-12T12:00:00Z" },
+    { id: "done", title: "Release check", intent: "active", closure: "completed", created_at: "2026-06-10T12:00:00Z" },
+  ];
+  bridge.request.mockImplementation(async (op, options) => {
+    let data: unknown = { items: [] };
+    if (op === "getHyperAgent") data = { database_epoch: "history-states" };
+    if (op === "listHyperObjectives") data = { items };
+    if (op === "getHyperObjective") data = items.find(item => item.id === options.path.objective_id);
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  const trigger = await screen.findByRole("button", { name: "Objective history" });
+  fireEvent.click(trigger);
+  const history = await screen.findByRole("region", { name: "Objective history" });
+  const paused = await within(history).findByRole("button", { name: "Release check", description: /Paused.*Jun.*12/ });
+  const delivered = within(history).getByRole("button", { name: "Release check", description: /delivered.*Jun.*10/i });
+  expect(within(paused).getByText("Paused")).toBeTruthy();
+  expect(within(delivered).getByText("Objective delivered")).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperObjective")).toBe(false);
+  await waitFor(() => expect(document.activeElement).toBe(paused));
+  fireEvent.keyDown(paused, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(delivered);
+  fireEvent.click(delivered);
+  await waitFor(() => expect(bridge.request.mock.calls.some(([op, args]) =>
+    op === "getHyperObjective" && args.path.objective_id === "done")).toBe(true));
+  expect(document.activeElement).toBe(trigger);
 });
 
 it("keeps the registered recipient visible and discloses its path and original assignment actions", async () => {

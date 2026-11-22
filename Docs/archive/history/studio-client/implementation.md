@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 按日期与状态辨认协调目标
+
+目标历史采用按天分组的单列列表，同一行展示目标标题、真实状态和创建时刻。菜单从分页摘要直接读取这些字段。键盘可定位首尾、选择目标并返回原控件；用户已移出菜单时，慢请求返回会保留当前焦点。
+
+正式 Electron 以独立测试配置展示 35 条目标记录。深色中文窗口宽 1,260 像素，浅色英文窗口宽 600 像素。两端都完成了第一页 30 项至末页 5 项的往返。列表滚动 1,220 像素后标题位移为零，当前目标和 Esc 回焦正确。截图及几何记录保存在本机 `.dev/studio-client/screenshots/hhistory-20261122/`。[目标历史交互](../../../design/studio-client/hyperagent-ui.md#页面布局与视觉规范)
+
 ## 2026-11-22 释放已关闭的浏览器验证页面
 
 工作区浏览器结束后，独立分区继续拒绝下载和权限请求。将长期保留的拒绝回调移出执行对象后，两个工作区的四个页面对象全部从 V8 堆释放。另用真实 Chromium 复核了准备失败、迟到回执、下载、手动接管和截图。[进程内存与回收实测](../../../verification/concurrency.md#浏览器页面关闭后的内存归属)

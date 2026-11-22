@@ -1,0 +1,23 @@
+import { record, text, type RecordValue } from "../../state/records";
+import type { IconName } from "../../ui";
+import { planStatus } from "./PlanReceipt";
+
+export function objectiveStatus(
+  objective: RecordValue, view: "history" | "detail",
+): { label: string; tone: string; icon: IconName } {
+  if (objective.intent === "stopped") return { label: "Stopped", tone: "muted", icon: "stop" };
+  if (objective.intent === "paused") return { label: "Paused", tone: "waiting", icon: "pause" };
+  if (objective.review_required)
+    return { label: "Recovery review required", tone: "attention", icon: "history" };
+  if (objective.closure === "completed")
+    return { label: "Objective delivered", tone: "success", icon: "success" };
+  if (view === "history")
+    return { label: objective.closure === "open" ? "Awaiting delivery" : "", tone: "muted", icon: "chat" };
+  const planning = text(record(objective.planning).status);
+  const blocked = planning === "blocked";
+  return {
+    label: planStatus(planning) || "Awaiting coordination",
+    tone: blocked ? "attention" : "active",
+    icon: blocked ? "warning" : "activity",
+  };
+}
