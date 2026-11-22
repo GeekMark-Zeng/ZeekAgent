@@ -61,6 +61,38 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it.each([[false, 1], [true, 0]] as const)(
+    "keeps the request preview without a confirmed native failure (%s, %s)", (native, exit) => {
+      const receipt = {
+        type: "tool_result", tool_name: "run_browser", tool_call_id: "check",
+        data: { status: exit ? "error" : "success", native_tool_result: native },
+        text: JSON.stringify({ status: "exited", exit_code: exit, browser_error: "Provisional text" }),
+      };
+      const rows = buildTrace({
+        messages: [message("request", [{ type: "tool_call", tool_name: "run_browser", tool_call_id: "check",
+          data: { path: "index.html" } }]), message("reply", [receipt])],
+        invocations, run: { id: "run" }, events: [],
+      });
+      expect(rows[0]).toMatchObject({ preview: "index.html", result: receipt });
+    },
+  );
+  it.each([true, false])("previews the recorded browser error with or without its request (%s)", hasRequest => {
+    const reason = "Could not prepare the isolated browser verification page.";
+    const receipt = {
+      type: "tool_result", tool_name: "run_browser", tool_call_id: "browser",
+      data: { status: "error", native_tool_result: true },
+      text: JSON.stringify({ status: "exited", exit_code: 1, browser_error: reason }),
+    };
+    const request = {
+      type: "tool_call", tool_name: "run_browser", tool_call_id: "browser", data: { path: "index.html" },
+    };
+    const rows = buildTrace({
+      messages: [...(hasRequest ? [message("initial", [request])] : []), message("result", [receipt])],
+      invocations, run: { id: "run" }, events: [],
+    }, key => key === reason ? "Localized failure" : key);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "Failed", preview: "Localized failure", result: receipt });
+  });
   it("marks reasoning interrupted when its own model response reached the output limit", () => {
     const rows = buildTrace({
       messages: [

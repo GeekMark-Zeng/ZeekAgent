@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -115,6 +116,33 @@ it("shows one tool directly and opens its details without an extra group", () =>
   expect(screen.getByText("Output for a")).toBeTruthy();
   expect(screen.getByText(/private-file.ts/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Read file" })).toBeNull();
+});
+
+it("opens a failed native browser check on its reason and retains the original receipt", async () => {
+  const reason = "Could not prepare browser verification files. Check space and access to the temporary directory.";
+  const block = {
+    type: "tool_result", tool_call_id: "browser", tool_name: "run_browser",
+    data: { status: "error", native_tool_result: true },
+    text: JSON.stringify({ status: "exited", exit_code: 1, browser_error: reason, process_id: "packing-browser" }),
+  };
+  const request = message("browser", [{
+    type: "tool_call", tool_call_id: "browser", tool_name: "run_browser",
+    data: { entry_path: "index.html", input_paths: ["index.html"] },
+  }]);
+  render(transcript([request, message("failed-check", [block], { role: "tool" })]));
+  expect(screen.queryByText(reason)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tool activity: Verify in browser" }));
+  const note = screen.getByRole("note", { name: "Failure reason" });
+  expect(within(note).getByText(reason)).toBeTruthy();
+  expect(screen.queryByText("Tool call")).toBeNull();
+  const disclosure = screen.getByText("Technical details").closest("details")!;
+  expect(disclosure.open).toBe(false);
+  expect(disclosure.textContent).not.toContain("packing-browser");
+  fireEvent.click(disclosure.querySelector("summary")!);
+  expect(disclosure.open).toBe(true);
+  await waitFor(() => expect(disclosure.textContent).toContain("packing-browser"));
+  expect(disclosure.textContent).toContain("index.html");
+  expect(within(disclosure).getByText("Tool call")).toBeTruthy();
 });
 
 it("updates a single group title from thinking to the currently running tool", () => {

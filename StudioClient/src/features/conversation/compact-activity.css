@@ -73,6 +73,15 @@
   max-height: 320px;
   overflow: auto;
 }
+.compact-browser-failure {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--red);
+  overflow-wrap: anywhere;
+}
+.compact-browser-failure strong { color: var(--red); font-weight: 600; }
+.compact-browser-failure p { margin: 2px 0 0; color: var(--text); line-height: 1.55; }
+.compact-browser-receipt { margin-block-start: 8px; }
+.compact-browser-receipt > summary { cursor: pointer; width: fit-content; max-width: 100%; }
 .reasoning-activity-body {
   margin: 4px 0 0 13px;
   padding: 10px 14px;

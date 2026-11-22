@@ -5,7 +5,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
 
 import { commandPresentation, toolPresentation } from "./tool-presentation";
-import { toolResultStatus } from "./tool-result-status";
+import { toolResultPresentation } from "./tool-result-status";
 
 export const ToolCallCard = memo(function ToolCallCard({
   block,
@@ -23,7 +23,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   const name = text(block.tool_name) || text(block.type);
   const [label, icon] = toolPresentation(name);
   const active = (running || streaming) && !result;
-  const resultStatus = toolResultStatus(block);
+  const { status: resultStatus, reason } = toolResultPresentation(block);
   const failed = ["error", "failed"].includes(resultStatus);
   const succeeded = ["success", "succeeded", "completed"].includes(
     resultStatus,
@@ -42,7 +42,7 @@ export const ToolCallCard = memo(function ToolCallCard({
   const detail = result
     ? text(block.text)
     : commandPresentation(data)?.preview || text(data.path) || text(data.query);
-  const preview = detail.trim().split("\n")[0]?.slice(0, 180);
+  const preview = reason ? t(reason) : detail.trim().split("\n")[0]?.slice(0, 180);
   return (
     <Localized>
       <div
@@ -52,6 +52,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           type="button"
           className="tool-card-toggle"
           aria-label={`${t(label)} · ${t(status)}`}
+          aria-description={reason ? t(reason) : undefined}
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
@@ -77,7 +78,7 @@ export const ToolCallCard = memo(function ToolCallCard({
           </span>
           <Glyph name={expanded ? "caret" : "chevron"} size={14} />
           {preview && (
-            <span className="tool-card-preview" data-no-i18n>
+            <span className="tool-card-preview" data-readable={reason ? true : undefined} data-no-i18n>
               {preview}
             </span>
           )}

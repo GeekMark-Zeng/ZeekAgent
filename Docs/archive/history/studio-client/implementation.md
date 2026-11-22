@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在工作区执行过程和轨迹中显示浏览器失败原因
+
+工作区会话的浏览器检查失败时，展开该项即可阅读失败原因。技术信息保留原始调用、进程编号和回执，按需加载。使用正式 Electron 从 HyperAgent 工单跳回工作区，核对了深色、浅色、窄屏以及同一运行中先失败后成功的两条轨迹。[界面行为](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 ## 2026-11-22 浏览器初始化失败时向所属工作区回报
 
 真实 Electron 验证复现了临时目录冲突、输入保护页过早关闭和撤销后的旧领取回执。桌面宿主现在在创建原生视图前准备临时目录，单独持有每个已创建页面的关闭句柄，从领取开始跟踪停止意图。三个场景中，正常工作区均可继续在独立分区内执行。原生工单的首次检查保留失败原因，后续有效的正式验收完成了目标。[故障记录](../../../verification/concurrency.md#浏览器准备失败与迟到的领取回执)

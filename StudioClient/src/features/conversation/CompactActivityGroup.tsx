@@ -11,6 +11,7 @@ import type {
 } from "./conversation-activity";
 import { ReasoningActivity, ReasoningDetails } from "./ReasoningActivity";
 import { toolPresentation } from "./tool-presentation";
+import { toolResultPresentation } from "./tool-result-status";
 import { retryLabel, retryNotice } from "./retry-activity";
 import "./compact-activity.css";
 
@@ -80,20 +81,29 @@ function OperationDetails({
   operation: ToolActivity;
   activeTools: ServiceEvent[];
 }) {
+  const t = useTranslation();
+  const [showTechnical, setShowTechnical] = useState(false);
+  const reason = operation.result ? toolResultPresentation(operation.result.block).reason : "";
+  const details = (!reason || showTechnical) && [operation.call, operation.result].map(item => (
+    item && <MessageView
+      key={text(item.message.id) + ":" + text(item.block.type)}
+      message={{ ...item.message, content_blocks: [item.block] }}
+      activeTools={activeTools}
+      toolDetails
+    />
+  ));
   return (
     <div className="compact-operation-detail">
-      {[operation.call, operation.result].flatMap((item, index) =>
-        item
-          ? [
-              <MessageView
-                key={`${text(item.message.id)}:${index}`}
-                message={{ ...item.message, content_blocks: [item.block] }}
-                activeTools={activeTools}
-                toolDetails
-              />,
-            ]
-          : [],
-      )}
+      {reason ? <>
+        <div className="compact-browser-failure" role="note" aria-label={t("Failure reason")}>
+          <strong>{t("Failure reason")}</strong>
+          <p>{t(reason)}</p>
+        </div>
+        <details className="compact-browser-receipt" onToggle={event => setShowTechnical(event.currentTarget.open)}>
+          <summary>{t("Technical details")}</summary>
+          {details}
+        </details>
+      </> : details}
     </div>
   );
 }

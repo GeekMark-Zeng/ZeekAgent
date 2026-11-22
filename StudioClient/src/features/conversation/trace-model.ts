@@ -14,7 +14,7 @@ import {
   toolPresentation,
 } from "./tool-presentation";
 import { retryLabel, retryNotice } from "./retry-activity";
-import { toolResultStatus } from "./tool-result-status";
+import { toolResultPresentation } from "./tool-result-status";
 
 export type TraceCategory =
   "input" | "context" | "reasoning" | "tool" | "response" | "retry";
@@ -235,6 +235,8 @@ export function buildTrace(
       const callId = text(block.tool_call_id);
       const key = callId ? toolKey(invocationId, callId) : "";
       const candidates = tools.get(key) || [];
+      const presentation = type === "tool_result" ? toolResultPresentation(block) : undefined;
+      const reason = presentation?.reason;
       const previous =
         type === "tool_result" && key
           ? lastMatch(candidates, (row) => !!row.request && !row.result)
@@ -242,8 +244,9 @@ export function buildTrace(
       if (previous) {
         previous.result = block;
         previous.resultMessageId = text(message.id);
+        if (reason) previous.preview = concise(translate(reason));
         previous.status =
-          traceStatus(toolResultStatus(block)) || "Result received";
+          traceStatus(presentation?.status) || "Result received";
         return;
       }
       const category: TraceCategory = isTool
@@ -266,7 +269,7 @@ export function buildTrace(
               : type === "artifact"
                 ? "Artifact"
                 : traceCategories[category],
-        preview: blockPreview(block),
+        preview: reason ? concise(translate(reason)) : blockPreview(block),
         agent: agentName(invocationId),
         invocationId,
         timestamp: text(message.created_at),
@@ -281,7 +284,7 @@ export function buildTrace(
                 index === blocks.length - 1,
               )
             : type === "tool_result"
-              ? traceStatus(toolResultStatus(block)) || "Result received"
+              ? traceStatus(presentation?.status) || "Result received"
               : type === "tool_call"
                 ? message.status === "failed"
                   ? "Failed"

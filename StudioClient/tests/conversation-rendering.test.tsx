@@ -13,6 +13,7 @@ import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RecordValue } from "../src/state/records";
 import { ToolCallCard } from "../src/features/conversation/ToolCallCard";
+import { translate } from "../src/i18n";
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -103,6 +104,19 @@ it("shows a running tool until its execution ends", () => {
   ).toBeTruthy();
   rerender(view(false));
   expect(screen.queryByText("Running")).toBeNull();
+});
+
+it("shows the localized native browser error on the workspace result card", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const reason = "Could not prepare the isolated browser verification page.";
+  const block = {
+    type: "tool_result", tool_name: "run_browser", data: { status: "error", native_tool_result: true },
+    text: JSON.stringify({ status: "exited", exit_code: 1, browser_error: reason }),
+  };
+  render(<PreferencesProvider><ToolCallCard block={block} streaming={false} /></PreferencesProvider>);
+  const translated = translate(reason, "zh-CN");
+  expect(screen.getByText(translated)).toBeTruthy();
+  expect(translated).not.toBe(reason);
 });
 it("retains a code block's copy state as more streamed prose arrives", async () => {
   localStorage.setItem(

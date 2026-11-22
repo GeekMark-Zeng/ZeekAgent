@@ -87,6 +87,13 @@
 .tool-card.failed .tool-card-preview {
   color: var(--red);
 }
+.tool-card-preview[data-readable] { font-family: inherit; }
+.tool-card-toggle[aria-expanded="false"] .tool-card-preview[data-readable] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .tool-card-body {
   border-top: 1px solid var(--line-soft);
   padding: 12px;
