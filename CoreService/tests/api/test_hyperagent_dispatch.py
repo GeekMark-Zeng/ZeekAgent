@@ -121,6 +121,8 @@ async def dispatch_service(
             if hold_execution:
                 await release.wait()
             data = await main_reply(body) if main_reply else chat_stream()
+        if isinstance(data, httpx2.Response):
+            return data
         return httpx2.Response(
             200, content=data.encode(), headers={"content-type": "text/event-stream"}
         )

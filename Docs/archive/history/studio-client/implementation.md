@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 后台浏览器参与持续运行验收
+
+长期回放可以在独立 profile 中隐藏浏览器测试窗口，同时使用原 Electron 宿主打开项目页、点击按钮及检验延迟到达的正文。两轮短回放之间重启服务并重新配对，二十项工作区执行均结算，每个目标只产生一个浏览器执行和一份最终通知。宿主关闭后活动浏览器执行数为零。首轮全天回放另已实测十分钟空闲期间的模型请求增量为零。[范围与复现步骤](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)
+
 ## 2026-11-22 在协调台调整排队工单的优先级
 
 工单检查器显示就绪时间。当天的记录只占用一处时分，悬停或使用屏幕阅读器可以查看完整日期。用户可在工单详情中切换「优先处理」，队列在该项标题旁显示金色小旗。取消后小旗消失。运行中、已经取得名额或等待还原核对的工单由服务核验其状态。

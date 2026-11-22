@@ -28,7 +28,7 @@ def browser_listener():
 
 
 @asynccontextmanager
-async def paired_browser(app, root, secret, listener):
+async def paired_browser(app, root, secret, listener, *, background=False):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
     helper = root / "browser.cjs"
@@ -56,6 +56,7 @@ async def paired_browser(app, root, secret, listener):
         str(root),
         str(REPOSITORY / "CoreService/src/builtin/browser_sdk"),
         secret,
+        *(["--background-replay"] if background else []),
         env=environment,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
@@ -65,7 +66,7 @@ async def paired_browser(app, root, secret, listener):
             while not app.state.browser_host.epoch:
                 assert browser.returncode is None, (root / "app-error.txt").read_text()
                 await asyncio.sleep(0.05)
-        yield
+        yield browser.pid
     finally:
         (root / "result.json").write_text("[]")
         try:

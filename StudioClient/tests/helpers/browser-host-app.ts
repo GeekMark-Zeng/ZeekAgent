@@ -13,7 +13,11 @@ process.on("uncaughtException", async (error) => {
 void app
   .whenReady()
   .then(async () => {
-    const window = new BaseWindow({ width: 1000, height: 800, show: true });
+    const window = new BaseWindow({
+      width: 1000,
+      height: 800,
+      show: !process.argv.includes("--background-replay"),
+    });
     const studio = new WebContentsView({
       webPreferences: { sandbox: true, nodeIntegration: false },
     });
