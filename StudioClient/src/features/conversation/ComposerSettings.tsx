@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
+import { permissionOptions } from "../shared/permission-options";
 import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 import { SessionReasoningControl } from "./SessionReasoningControl";
@@ -154,28 +155,7 @@ export function ComposerSettings({
         ...(!onDraftChange && !session.permission_level
           ? [{ value: "", label: t("Choose permissions"), disabled: true }]
           : []),
-        {
-          value: "workspace_readonly",
-          label: t("Read only"),
-          description: t("Read workspace files without changing them"),
-          icon: "book",
-        },
-        {
-          value: "workspace_full",
-          label: t("Workspace access"),
-          description: t(
-            "Edit files and run commands in the workspace. Outside or network access needs approval.",
-          ),
-          icon: "shield",
-        },
-        {
-          value: "full",
-          label: t("Full access"),
-          description: t(
-            "Allow local file changes and native shell commands for this session",
-          ),
-          icon: "key",
-        },
+        ...permissionOptions("full", t, "Read only"),
       ]}
       onChange={(value) => void change({ permission_level: value })}
     />

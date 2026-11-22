@@ -302,7 +302,9 @@ async def test_scope_is_lost_if_the_goal_stops_or_the_directory_is_replaced(tmp_
 
 async def test_whole_readmission_closes_from_the_fresh_scope_alone(tmp_path, monkeypatch):
     project = tmp_path / "project"
-    maintenance, backup, goal, _, _ = await queued_backup(tmp_path, project, monkeypatch)
+    maintenance, backup, goal, _, _ = await queued_backup(
+        tmp_path, project, monkeypatch, strategy="goal"
+    )
     await restore(maintenance, backup)
     (project / "entry.txt").write_text("fresh ledger", encoding="utf-8")
     command = f'Inspect the receipt in "{project}".'
@@ -345,6 +347,8 @@ async def test_whole_readmission_closes_from_the_fresh_scope_alone(tmp_path, mon
                 await asyncio.sleep(0.04)
         reopened = await bound(client, current["id"])
         await wait_status(client, reopened["run_id"], "succeeded")
+        fresh = (await client.get(f"{ROOT}/tasks/{reopened['id']}")).json()
+        assert fresh["execution"]["verification_strategy"] == "standard"
         (entry,) = (await client.get(path + "/requirements")).json()["items"]
         assert entry["text"] == command and entry["state"] == "local_verified", entry
         final = (await client.get(path)).json()

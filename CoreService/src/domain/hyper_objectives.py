@@ -12,6 +12,7 @@ from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
+from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 HyperIntent = Literal["active", "paused", "stopped"]
@@ -57,6 +58,9 @@ class HyperExecutionPreferences(StrictModel):
     model_ref: Annotated[str, Field(min_length=1)] | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel | None = None
+    verification_strategy: VerificationStrategy | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
 
 class HyperEpochRequest(StrictModel):

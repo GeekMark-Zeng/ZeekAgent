@@ -33,6 +33,13 @@ HyperExecutionPreferences:
         - full
       - type: 'null'
       title: Permission Level
+    verification_strategy:
+      anyOf:
+      - type: string
+        enum: [standard, goal]
+      - type: 'null'
+      default: null
+      title: Verification Strategy
   additionalProperties: false
   type: object
   title: HyperExecutionPreferences

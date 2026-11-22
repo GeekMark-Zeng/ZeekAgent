@@ -25,7 +25,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-11-07 | 423c1fe684c3 |
-| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-22 | 6d800ae59cc3 |
+| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-22 | 9cd4765e35c7 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-11-07 | 09ba433dd2b3 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-11-06 | a63407c48874 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-22 | 947566948f9b |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-22 | 48d892052d3d |
 
 ## guides
 
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-22 | 70bc09224cab |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-22 | 1c440a1d83f2 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -115,17 +115,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | 9a05d6a7d48c |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 816e6aebe088 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 10131caf0a4f |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | c8c0894a3532 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 3f438f7ea5b4 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-22 | fc93d67c3117 |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-22 | e0b252750650 |
 
 ## verification
 

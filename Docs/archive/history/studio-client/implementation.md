@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 在协调输入框选择工作区权限和验收策略
+
+在新目标的输入栏选择工作区权限和 Goal 后，正文、权限和策略随同一条请求提交。仅输入 `/goal` 会切换草稿状态。展开工单可以查看工作区实际采用的策略。派工、接管、备份还原和草稿重试的回归记录见[协调台设计](../../../design/studio-client/hyperagent-ui.md)与[原生工单策略](../../../implementation/core-service/hyperagent.md)。
+
+正式 Electron 客户端在 1280 × 859 深色窗口和 600 × 779 浅色窗口均可选择工单权限和 Goal。输入栏各控件保持一行，均无重叠和横向溢出。窄窗口贴近显示器底边时，权限菜单向上打开，所有选项均在屏幕可用区域内。
+
 ## 2026-11-22 浏览器验证结束时释放快照入口
 
 长时间回放的前几批结束后，浏览器宿主句柄数仍然增长。单独复现了正常关闭后残留三个快照协议处理器，以及部分初始化失败后留下已注册的处理器。宿主现在释放这些注册、取消过期转发，并保持每次执行独立的分区与网络限制。实际 Chromium 的双工作区联调用例验证了错误记录使验收失败，修复页面并重新打开对应记录后才允许交付。空白页对照量出的 Electron 原生分区开销另列于[持续运行实测](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)。

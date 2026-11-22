@@ -7,7 +7,7 @@ import { Button, Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { Pager, useCoordinationPage } from "./CoordinationPage";
 import { RestoreFiles } from "./RestoreFiles";
-import { permissionOptions } from "./work-item-permissions";
+import { permissionOptions } from "../shared/permission-options";
 import "./restore-review.css";
 
 const reasons: Record<string, string> = {

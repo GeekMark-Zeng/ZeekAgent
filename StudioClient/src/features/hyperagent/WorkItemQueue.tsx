@@ -104,6 +104,12 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
           <span>Source revision</span>
           <b>{number(info.row.input_revision)}</b>
         </div>
+        {record(info.row.execution).verification_strategy ? (
+          <div>
+            <span>Verification strategy</span>
+            <b>{record(info.row.execution).verification_strategy === "goal" ? "Goal" : "Standard"}</b>
+          </div>
+        ) : null}
         {!info.row.settings_revision && preferences.model_ref ? (
           <div>
             <span>Requested model</span>

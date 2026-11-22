@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.143; 494 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.144; 494 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -30,6 +30,7 @@ Additional properties: false. Conditional definitions: none.
 | model_ref | no | `(string \| null)` |  |
 | reasoning_effort | no | `(string \| null)` |  |
 | permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | default: null |
 
 ## HyperInputDelivery
 
@@ -666,6 +667,7 @@ Additional properties: false. Conditional definitions: none.
 | delivery_gap | no | `("missing_receipt" \| "unverified_answer" \| null)` | default: null |
 | questions | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | approvals | no | `Array<Schemas["HyperPendingSubject"]>` |  |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | default: null |
 
 ## HyperNotification
 

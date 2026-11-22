@@ -539,6 +539,13 @@ HyperTaskExecution:
       - recovery_required
       title: Run Status
       type: string
+    verification_strategy:
+      anyOf:
+      - type: string
+        enum: [standard, goal]
+      - type: 'null'
+      default: null
+      title: Verification Strategy
     reason:
       anyOf:
       - type: string

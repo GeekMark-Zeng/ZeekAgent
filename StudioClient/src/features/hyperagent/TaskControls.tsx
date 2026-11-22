@@ -12,7 +12,7 @@ import {
 } from "../../state/records";
 import { Glyph } from "../../ui";
 import { WorkItemExecutionSettings } from "./WorkItemExecutionSettings";
-import { permissionLabels as permissions } from "./work-item-permissions";
+import { permissionLabels as permissions } from "../shared/permission-options";
 
 type Action =
   "pauseHyperTask" | "resumeHyperTask" | "stopHyperTask" | "detachHyperTask" | "setHyperTaskPriority";

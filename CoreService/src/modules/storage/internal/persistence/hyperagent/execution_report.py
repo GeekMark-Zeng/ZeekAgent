@@ -182,6 +182,9 @@ async def execution_report(
                     runs.c.status,
                     runs.c.snapshot_json["reason"].as_string().label("reason"),
                     developments.c.status.label("development_status"),
+                    developments.c.snapshot_json["verification_policy"]["strategy"]
+                    .as_string()
+                    .label("verification_strategy"),
                     runs.c.snapshot_json["checkpoint_ref"]["checkpoint_id"]
                     .as_string()
                     .label("checkpoint"),
@@ -207,6 +210,7 @@ async def execution_report(
         run_status=run.status,
         reason=run.reason,
         development_status=run.development_status,
+        verification_strategy=run.verification_strategy,
         checkpoint_id=run.checkpoint if run.sync == "confirmed" else None,
     )
     pending = union_all(

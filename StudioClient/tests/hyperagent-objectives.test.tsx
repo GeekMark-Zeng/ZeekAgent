@@ -42,6 +42,68 @@ function setup() {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("requires an explicit workspace write choice and clears the grant from the next objective", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "write-choice" });
+    if (op === "createHyperObjective") {
+      bodies.push(options.body);
+      return reply({ objective_id: "saved", input_id: "source", input_revision: 1 });
+    }
+    return reply({ items: [] });
+  });
+  setup();
+  const permissions = await screen.findByRole("button", { name: "Workspace task permissions" });
+  expect(permissions.textContent).toContain("Workspace read-only");
+  fireEvent.click(permissions);
+  const writeChoice = await screen.findByRole("option", { name: "Workspace access" });
+  expect(writeChoice.textContent).toContain("Edit files and run commands in the workspace");
+  fireEvent.click(writeChoice);
+  const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "Fix Harbor stock." } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(bodies).toEqual([{
+    database_epoch: "write-choice", text: "Fix Harbor stock.", execution_settings: { permission_level: "workspace_full" },
+  }]));
+  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  expect((await screen.findByRole("button", { name: "Workspace task permissions" })).textContent)
+    .toContain("Workspace read-only");
+});
+
+it("saves Goal with the new objective draft and retries the unchanged instruction once", async () => {
+  const prompt = "Verify the Harbor release.";
+  const submissions: { body: unknown; headers: Record<string, string> }[] = [];
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "goal-choice" });
+    if (op === "createHyperObjective") {
+      submissions.push(options);
+      if (submissions.length === 1) throw Error("Response lost");
+      return reply({ objective_id: "selected", input_id: "original", input_revision: 1 });
+    }
+    return reply({ items: [] });
+  });
+  const { view } = setup();
+  const editor = await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "/goal" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await screen.findByRole("button", { name: "Turn off Goal" });
+  expect(submissions).toEqual([]);
+  cleanup();
+  render(view());
+  fireEvent.click(await screen.findByRole("button", { name: "Turn off Goal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use Goal for new workspace tasks" }));
+  const restored = screen.getByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(restored, { target: { value: prompt } });
+  fireEvent.keyDown(restored, { key: "Enter" });
+  await screen.findByText("Response lost");
+  fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
+  await waitFor(() => expect(submissions).toHaveLength(2));
+  expect(submissions[0].body).toEqual({
+    database_epoch: "goal-choice", text: prompt, execution_settings: { verification_strategy: "goal" },
+  });
+  expect(submissions[1]).toEqual(submissions[0]);
+});
+
 it("opens objective history from the current title and returns focus after Escape", async () => {
   const goal = { id: "ledger", title: "Review the on-call handoff", intent: "active" };
   bridge.request.mockImplementation(async op => {

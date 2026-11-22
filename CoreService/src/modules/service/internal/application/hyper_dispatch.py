@@ -340,6 +340,7 @@ class WorkspaceDispatch:
                 "model_ref": reserved.preferences.model_ref or effective.get("model_ref"),
                 "reasoning_effort": reserved.preferences.reasoning_effort,
                 "permission_level": reserved.limit.permission_level,
+                "verification_strategy": reserved.verification_strategy,
                 "input": user_input,
             }
         )

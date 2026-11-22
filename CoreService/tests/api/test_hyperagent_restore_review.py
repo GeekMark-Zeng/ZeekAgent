@@ -32,7 +32,7 @@ OLD = "ORIGINAL_UNSENT_INSTRUCTION_741"
 REMAINING = "Inspect the final receipt."
 
 
-async def queued_backup(root, project, monkeypatch, *, can_write=False):
+async def queued_backup(root, project, monkeypatch, *, can_write=False, strategy=None):
     proposals = [{"outcome": "Inspect the receipt.", "workspace_reference": str(project)}]
     async with dispatch_service(root, proposals) as (app, client, *_):
         await register(client, project)
@@ -43,6 +43,8 @@ async def queued_backup(root, project, monkeypatch, *, can_write=False):
         body = {"database_epoch": epoch, "text": f'{OLD} in "{project}".'}
         if can_write:
             body["execution_settings"] = {"permission_level": "workspace_full"}
+        if strategy is not None:
+            body.setdefault("execution_settings", {})["verification_strategy"] = strategy
         response = await client.post(ROOT + "/objectives", json=body, headers=key("original"))
         assert response.status_code == 202, response.text
         goal = response.json()["objective_id"]

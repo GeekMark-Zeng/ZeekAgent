@@ -5,12 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
+from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    input_verification_strategy,
     inputs,
     mandates,
     transitions,
@@ -27,6 +29,7 @@ async def issue_source_mandate(
     control_epoch: int,
     now: str,
     task: str | None = None,
+    strategy: VerificationStrategy | None = None,
 ) -> None:
     await conn.execute(
         insert(mandates).values(
@@ -37,12 +40,32 @@ async def issue_source_mandate(
             scope_refs=[source, task] if task is not None else [source],
             allowed_model_routes=routes,
             permission_ceiling=permission,
-            verification_strategy="inherit",
+            verification_strategy=strategy or "inherit",
             revocation_epoch=control_epoch,
             status="active",
             created_at=now,
             updated_at=now,
         )
+    )
+
+
+async def latest_verification_choice(
+    conn: AsyncConnection, objective: str, epoch: str, revision: int
+) -> VerificationStrategy | None:
+    """Only explicit user choices in the current planning history apply to future new tasks."""
+    return await conn.scalar(
+        select(input_verification_strategy)
+        .where(
+            inputs.c.objective_id == objective,
+            inputs.c.request_epoch == epoch,
+            inputs.c.issuer_kind == "user",
+            inputs.c.work_item_id.is_(None),
+            inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
+            inputs.c.input_revision.between(restore_input_floor(objective), revision),
+            input_verification_strategy.is_not(None),
+        )
+        .order_by(inputs.c.input_revision.desc())
+        .limit(1)
     )
 
 

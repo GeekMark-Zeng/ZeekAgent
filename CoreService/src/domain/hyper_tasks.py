@@ -15,6 +15,7 @@ from zeekagent.domain.hyper_objectives import (
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.domain.runs import RunStatus
+from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 TaskControl = Literal["pause", "resume", "stop", "detach"]
@@ -115,6 +116,9 @@ class HyperDeliveryReference(StrictModel):
 class HyperTaskExecution(StrictModel):
     generation: PositiveInt
     run_status: RunStatus
+    verification_strategy: VerificationStrategy | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     reason: str | None = None
     development_status: DevelopmentStatus | None = None
     checkpoint_id: str | None = None

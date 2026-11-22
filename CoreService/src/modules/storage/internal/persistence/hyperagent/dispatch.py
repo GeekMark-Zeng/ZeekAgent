@@ -13,6 +13,7 @@ from zeekagent.domain.hyper_targets import HyperAdoptionCandidate
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
+from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.coordination import (
     CoordinationInput,
     DelegatedInstruction,
@@ -116,6 +117,7 @@ class DispatchReservation:
     context_epoch: int
     outcome: str
     preferences: HyperExecutionPreferences
+    verification_strategy: VerificationStrategy | None
     limit: RunExecutionLimit
     routes: dict[str, str]
     file_instructions: str
@@ -395,6 +397,9 @@ class DispatchJournal:
             context_epoch=row["context_epoch"],
             outcome=row["outcome"],
             preferences=preferences,
+            verification_strategy=None
+            if row["verification_strategy"] == "inherit"
+            else row["verification_strategy"],
             limit=limit,
             routes=routes,
             file_instructions=notes,

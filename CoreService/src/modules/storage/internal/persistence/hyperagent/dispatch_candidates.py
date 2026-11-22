@@ -52,6 +52,7 @@ eligible = (
         mandates.c.id.label("mandate"),
         mandates.c.version.label("mandate_version"),
         mandates.c.permission_ceiling,
+        mandates.c.verification_strategy,
     )
     .select_from(
         work_items.join(objectives, objectives.c.id == work_items.c.objective_id)

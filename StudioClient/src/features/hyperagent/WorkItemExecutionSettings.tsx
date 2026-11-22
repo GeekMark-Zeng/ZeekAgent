@@ -12,7 +12,7 @@ import { Glyph } from "../../ui";
 import { SessionReasoningControl } from "../conversation/SessionReasoningControl";
 import { configuredModels } from "../providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
-import { permissionOptions } from "./work-item-permissions";
+import { permissionOptions } from "../shared/permission-options";
 
 function catalogRef(providers: RecordValue[], reference: string) {
   const split = reference.indexOf("/");

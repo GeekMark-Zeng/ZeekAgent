@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    func,
     literal_column,
 )
 
@@ -162,6 +163,16 @@ input_recipients = Index(
     inputs.c.objective_id,
     inputs.c.parent_input_id,
     sqlite_where=inputs.c.parent_input_id.is_not(None),
+)
+input_verification_strategy = func.json_extract(
+    inputs.c.execution_settings, literal_column("'$.verification_strategy'")
+)
+input_strategy_history = Index(
+    "ix_hyper_input_strategy_epoch",
+    inputs.c.objective_id,
+    inputs.c.request_epoch,
+    inputs.c.input_revision,
+    sqlite_where=input_verification_strategy.is_not(None),
 )
 Index(
     "uq_hyper_user_input_revision",

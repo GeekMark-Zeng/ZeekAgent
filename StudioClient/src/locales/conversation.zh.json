@@ -1,4 +1,10 @@
 {
+  "Workspace task permissions": "\u5de5\u4f5c\u533a\u5de5\u5355\u6743\u9650",
+  "Use Goal for new workspace tasks": "\u65b0\u5efa\u5de5\u4f5c\u533a\u4efb\u52a1\u4f7f\u7528 Goal",
+  "New workspace tasks will use Goal.": "\u65b0\u5efa\u7684\u5de5\u4f5c\u533a\u4efb\u52a1\u5c06\u4f7f\u7528 Goal \u9a8c\u6536\u3002",
+  "New workspace tasks will use Standard.": "\u65b0\u5efa\u7684\u5de5\u4f5c\u533a\u4efb\u52a1\u5c06\u4f7f\u7528\u666e\u901a\u9a8c\u6536\u3002",
+  "Change an existing task's verification strategy in its workspace conversation.": "\u8981\u4fee\u6539\u5df2\u6709\u4efb\u52a1\u7684\u9a8c\u6536\u7b56\u7565\uff0c\u8bf7\u6253\u5f00\u5b83\u7684\u5de5\u4f5c\u533a\u4f1a\u8bdd\u3002",
+  "Verification strategy": "\u9a8c\u6536\u7b56\u7565",
   "Ready since": "\u5c31\u7eea\u65f6\u95f4",
   "Queue priority": "\u6392\u961f\u4f18\u5148\u7ea7",
   "Prioritize": "\u4f18\u5148\u5904\u7406",

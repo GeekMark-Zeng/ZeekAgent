@@ -1,6 +1,6 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
 import { MessageFooter, MessageTime } from "../conversation/MessageFooter";
 import { MessageNavigation } from "../conversation/MessageNavigation";
@@ -38,6 +38,11 @@ export function UserInstruction({
         {text(row.text)}
       </div>
       <div className="hyper-input-meta">
+        {record(row.execution_settings).verification_strategy === "goal" && (
+          <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
+            <Glyph name="goal" size={12} />Goal
+          </small>
+        )}
         {status && <small>{t(status)}</small>}
         {!pending && <MessageFooter message={asUserMessage(row)} />}
       </div>

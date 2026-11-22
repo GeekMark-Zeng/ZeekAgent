@@ -46,6 +46,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     issue_source_mandate,
+    latest_verification_choice,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     assign_sources,
@@ -406,12 +407,21 @@ class PlanningJournal:
                 )
             ).one()
             preferences = source.execution_settings or {}
+            strategy = preferences.get("verification_strategy")
+            if strategy is None and decision["input_revision"] > 1:
+                strategy = await latest_verification_choice(
+                    tx.connection,
+                    decision["objective_id"],
+                    decision["database_epoch"],
+                    decision["input_revision"],
+                )
             await issue_source_mandate(
                 tx.connection,
                 decision["objective_id"],
                 decision["cause_ref"],
                 routes=frozen.routes,
                 permission=preferences.get("permission_level") or "workspace_readonly",
+                strategy=strategy,
                 control_epoch=source.control_epoch,
                 now=utc_now().isoformat(),
             )

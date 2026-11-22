@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from tests.api.test_hyperagent_dispatch import (
     ROOT,
     accepted,
@@ -17,7 +19,7 @@ from tests.api.test_hyperagent_targets import edit, placements
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
-async def ordinary(client, workspace, title):
+async def ordinary(client, workspace, title, *, strategy=None):
     response = await client.post(
         "/api/v1/sessions",
         headers=key(title),
@@ -26,6 +28,7 @@ async def ordinary(client, workspace, title):
             "input": {"content_blocks": [{"type": "text", "text": title}]},
             "execution_mode": "trusted_local",
             "permission_level": "workspace_readonly",
+            **({"verification_strategy": strategy} if strategy else {}),
         },
     )
     assert response.status_code == 201, response.text
@@ -38,11 +41,14 @@ async def candidates(client, workspace):
     return response.json()["items"]
 
 
-async def test_adoption_continues_the_selected_native_development_once(tmp_path):
+@pytest.mark.parametrize("original_policy", ["standard", "goal"])
+async def test_adoption_continues_the_selected_native_development_once(tmp_path, original_policy):
     plan = [{"outcome": "Review the amber report", "workspace_reference": None}]
     async with dispatch_service(tmp_path, plan) as (_, client, *_):
         workspace = await register(client, tmp_path / "amber")
-        private = await ordinary(client, workspace, "Analyze existing project notes")
+        private = await ordinary(
+            client, workspace, "Analyze existing project notes", strategy=original_policy
+        )
         epoch = await allow_dispatch(client)
         created = await client.post(
             ROOT + "/objectives",
@@ -50,7 +56,10 @@ async def test_adoption_continues_the_selected_native_development_once(tmp_path)
             json={
                 "database_epoch": epoch,
                 "text": "Review the amber report.",
-                "execution_settings": {"permission_level": "full"},
+                "execution_settings": {
+                    "permission_level": "full",
+                    "verification_strategy": "standard" if original_policy == "goal" else "goal",
+                },
             },
         )
         assert created.status_code == 202, created.text
@@ -75,6 +84,7 @@ async def test_adoption_continues_the_selected_native_development_once(tmp_path)
         (item,) = await dispatched(client, goal, 1)
         assert item["session_id"] == private["session_id"]
         assert item["development_id"] == private["development_id"]
+        assert item["execution"]["verification_strategy"] == original_policy
         assert item["run_id"] != private["id"]
         managed = await wait_status(client, item["run_id"], "succeeded")
         assert managed["execution_limit"]["work_item_id"] == item["id"]

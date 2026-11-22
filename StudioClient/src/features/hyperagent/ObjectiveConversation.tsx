@@ -5,6 +5,9 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
+import { GoalControl } from "../conversation/GoalControl";
+import { goalCommand } from "../conversation/goal-command";
+import { MenuSelect } from "../shared/MenuSelect";
 import { CoordinatorModel } from "./CoordinatorModel";
 import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
 import { CoordinationBasis } from "./CoordinationContext";
@@ -18,6 +21,7 @@ import {
   type FileDraft,
 } from "./FileHandoffs";
 import { PlanReceipt, planStatus } from "./PlanReceipt";
+import { permissionOptions } from "../shared/permission-options";
 import {
   WorkspaceTargets,
   isOfferedAnswer,
@@ -32,6 +36,8 @@ type Draft = {
   recipient?: WorkspaceReply;
   files?: FileDraft[];
   fromResult?: RecordValue;
+  goal?: true;
+  permission?: "workspace_full" | "full";
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
@@ -68,6 +74,8 @@ function readDraft(slot: string): Draft {
           question: text(value.question) || undefined,
           recipient,
           files: fileDrafts(value.files),
+          goal: value.goal === true ? true : undefined,
+          permission: value.permission === "workspace_full" || value.permission === "full" ? value.permission : undefined,
           fromResult: value.fromResult ? resultReference(record(value.fromResult)) : undefined,
         }
       : fallback;
@@ -77,7 +85,7 @@ function readDraft(slot: string): Draft {
 }
 
 function saveDraft(slot: string, value: Draft, persist = true) {
-  const hasContent = Boolean(value.text || value.files?.length || value.fromResult);
+  const hasContent = Boolean(value.text || value.files?.length || value.fromResult || value.goal || value.permission);
   if (hasContent) volatileDrafts.set(slot, value);
   else volatileDrafts.delete(slot);
   if (!persist) return;
@@ -365,7 +373,7 @@ export function ObjectiveConversation({
   focus?: NoticeFocus;
   clearFocus: () => void;
 }) {
-  const { api } = useClient();
+  const { api, notice } = useClient();
   const t = useTranslation();
   const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
   const [reply, setReply] = useState<WorkspaceReply | null>(null);
@@ -468,6 +476,11 @@ export function ObjectiveConversation({
     update({ ...draft, fromResult: resultReference(source), recipient: undefined, question: undefined, key: "" }, true);
     textarea.current?.focus();
   }
+  function chooseGoal(enabled: boolean, text = draft.text) {
+    update({ ...draft, text, key: "", goal: enabled || undefined }, true);
+    setError("");
+    textarea.current?.focus();
+  }
   async function submit() {
     if (
       busy.current ||
@@ -477,6 +490,20 @@ export function ObjectiveConversation({
       !completeFiles(draft.files || [])
     )
       return;
+    const command = goalCommand(draft.text);
+    if (command && !reply && !draft.fromResult) {
+      if (command === "invalid") {
+        notice(t("Use /goal, /goal on, /goal off or /goal status."));
+      } else if (id) {
+        notice(t("Change an existing task's verification strategy in its workspace conversation."));
+      } else if (command === "status") {
+        notice(t(draft.goal ? "New workspace tasks will use Goal." : "New workspace tasks will use Standard."));
+        update({ ...draft, text: "", key: "" }, true);
+      } else {
+        chooseGoal(command === "on", "");
+      }
+      return;
+    }
     const canAnswer = !draft.fromResult && !draft.files?.length;
     const automaticReply = canAnswer && single && question === draft.question && isOfferedAnswer(draft.text, single)
       ? workspaceReply(single, "answer")
@@ -497,6 +524,8 @@ export function ObjectiveConversation({
       recipient,
       files: draft.files,
       fromResult: draft.fromResult,
+      goal: draft.goal,
+      permission: draft.permission,
     };
     busy.current = true;
     update(submission, true);
@@ -549,6 +578,12 @@ export function ObjectiveConversation({
           body: {
             database_epoch: epoch,
             text: submission.text,
+            ...(!id && (submission.goal || submission.permission) && {
+              execution_settings: {
+                ...(submission.goal && { verification_strategy: "goal" }),
+                ...(submission.permission && { permission_level: submission.permission }),
+              },
+            }),
             ...(submission.fromResult && { continue_from: submission.fromResult }),
             ...(submission.files?.length && {
               file_handoffs: submission.files.map((file) => ({
@@ -734,6 +769,8 @@ export function ObjectiveConversation({
               const frozenQuestion = draft.text ? draft.question : question;
               update({
                 files: draft.files,
+                goal: draft.goal,
+                permission: draft.permission,
                 fromResult: draft.fromResult,
                 text: value,
                 key: "",
@@ -772,6 +809,21 @@ export function ObjectiveConversation({
               <Glyph name="tower" size={15} />
               HyperAgent
             </span>
+            {!id && !reply && !draft.fromResult && (
+              <MenuSelect label="Workspace task permissions" icon="shield" className="permission-picker"
+                value={draft.permission ?? "workspace_readonly"} disabled={sending || !canSend}
+                options={permissionOptions("full", t)} panelWidth={290}
+                onChange={value => update({
+                  ...draft, key: "", permission: value === "workspace_full" || value === "full" ? value : undefined,
+                }, true)} />
+            )}
+            {!id && !reply && !draft.fromResult && (draft.goal ? (
+              <GoalControl enabled pending={false} disabled={sending || !canSend}
+                hint={t("New workspace tasks will use Goal.")} onClose={() => chooseGoal(false)} />
+            ) : (
+              <IconButton type="button" icon="goal" label="Use Goal for new workspace tasks"
+                disabled={sending || !canSend} onClick={() => chooseGoal(true)} />
+            ))}
             {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
               <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
                 onClick={() => {

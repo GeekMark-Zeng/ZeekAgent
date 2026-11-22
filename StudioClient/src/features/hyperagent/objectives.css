@@ -111,6 +111,8 @@
 }
 .hyper-input-meta { justify-content: flex-end; min-height: 24px; }
 .hyper-input-meta small { font-size: calc(10rem / 14); }
+.hyper-goal-source { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
+.hyper-composer footer .goal-control-icon { display: grid; }
 .hyper-signature { margin-block-start: 9px; font-size: calc(11rem / 14); }
 .hyper-signature svg { flex-shrink: 0; }
 .hyper-author-model { border-inline-start: 1px solid var(--line); padding-inline-start: 7px; overflow-wrap: anywhere; }
@@ -163,6 +165,7 @@
   flex-basis: 100%;
 }
 .hyper-composer {
+  container: hyper-composer / inline-size;
   margin: 10px clamp(14px, 2.3vw, 30px) 16px;
   padding: 10px 12px 8px;
   background: var(--surface);
@@ -263,6 +266,12 @@
   display: block;
   color: var(--red);
   overflow-wrap: anywhere;
+}
+@container hyper-composer (max-width: 430px) {
+  .hyper-composer .permission-picker .menu-select-value,
+  .hyper-composer .permission-picker > svg:last-child {
+    display: none;
+  }
 }
 .hyper-plan {
   margin: 14px 0 2px;
