@@ -20,6 +20,7 @@ from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, task_rows
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
+from tools.assess_hyperagent_replay import assess_replay
 
 
 def sample(root, event, **values):
@@ -267,3 +268,7 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
     assert cycle >= (240 if long else 2)
     assert not long or monotonic() - started >= 24 * 3600
     sample(tmp_path, "complete", boards=cycle, seconds=round(monotonic() - started, 2))
+    resources = assess_replay(tmp_path / "replay.jsonl")
+    sample(tmp_path, "resource_assessment", **resources)
+    if long:
+        assert resources["status"] == "passed", resources
