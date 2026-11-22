@@ -4,7 +4,10 @@ import hashlib
 import os
 import stat
 import tempfile
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import yaml
@@ -85,6 +88,24 @@ def checked_root(root: Path) -> None:
         )
 
 
+def _retry_file_sharing(operation: Callable[[], None]) -> None:
+    for delay in (0, 0.01, 0.02, 0.04, 0.08, 0.16):
+        if delay:
+            time.sleep(delay)
+        try:
+            operation()
+            return
+        except OSError as error:
+            if getattr(error, "winerror", None) not in (32, 33):
+                raise
+    raise ServiceError(
+        ErrorCode.DEPENDENCY_UNAVAILABLE,
+        "The configuration file is in use. Retry the same save.",
+        503,
+        retryable=True,
+    )
+
+
 def replace_configuration(
     root: Path,
     *,
@@ -114,18 +135,25 @@ def replace_configuration(
             path.parent.mkdir(exist_ok=True)
             configuration_path(root, workspace=workspace)
             descriptor, name = tempfile.mkstemp(prefix=".config-", suffix=".tmp", dir=path.parent)
-            temporary = Path(name)
+            stage = temporary = Path(name)
             with os.fdopen(descriptor, "wb") as stream:
                 stream.write(content)
                 stream.flush()
                 os.fsync(stream.fileno())
-            # Preserve a pre-existing owner's access mode; new files remain private.
-            if path.exists():
-                os.chmod(temporary, stat.S_IMODE(path.stat().st_mode))
-            if bytes_digest(read_bytes(configuration_path(root, workspace=workspace))) != current:
-                raise conflict()
-            checked_root(root)
-            os.replace(temporary, path)
+
+            # Short-lived Windows readers can hold the staging file across the rename.
+            # Revalidate scope, contents and access mode on every attempt under the writer lock.
+            def publish() -> None:
+                checked_root(root)
+                destination = configuration_path(root, workspace=workspace)
+                if bytes_digest(read_bytes(destination)) != current:
+                    raise conflict()
+                if destination.exists():
+                    os.chmod(stage, stat.S_IMODE(destination.stat().st_mode))
+                checked_root(root)
+                os.replace(stage, destination)
+
+            _retry_file_sharing(publish)
             temporary = None
             if os.name != "nt":
                 directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
@@ -139,4 +167,4 @@ def replace_configuration(
         ) from None
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            _retry_file_sharing(partial(temporary.unlink, missing_ok=True))

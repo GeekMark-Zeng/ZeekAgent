@@ -1,6 +1,7 @@
 """Coordinated file writes survive interruptions without replacing external edits."""
 
 import asyncio
+import os
 import threading
 from pathlib import Path
 
@@ -141,6 +142,68 @@ async def test_recovery_preserves_conflicting_external_edits(journal, tmp_path):
     assert await journal.pending() == []
     await prepare(journal, tmp_path, "new-change", "second")
     assert (await journal.apply("new-change", finalize)).body == {"value": "second"}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Requires Windows file sharing semantics.")
+@pytest.mark.parametrize("reader", ["released", "edited", "held"])
+async def test_configuration_replacement_with_a_concurrent_windows_reader(
+    journal, tmp_path, monkeypatch, reader
+):
+    target = tmp_path / "config.yaml"
+    before = b"settings: {default_model_ref: original}\n"
+    external = b"settings: {default_model_ref: external}\n"
+    target.write_bytes(before)
+    await prepare(journal, tmp_path)
+    replace = os.replace
+    unlink = Path.unlink
+    observed = False
+    held = None
+
+    def reading(src, dst):
+        nonlocal observed, held
+        if dst != target or (observed and reader != "held"):
+            return replace(src, dst)
+        observed = True
+        if reader == "held":
+            if held is None:
+                held = Path(src).open("rb")
+            return replace(src, dst)
+        try:
+            with Path(src).open("rb"):
+                return replace(src, dst)
+        except PermissionError as error:
+            assert error.winerror == 32
+            if reader == "edited":
+                target.write_bytes(external)
+            raise
+
+    def release_on_cleanup(path, *args, **kwargs):
+        if held is not None and path == Path(held.name):
+            try:
+                return unlink(path, *args, **kwargs)
+            finally:
+                held.close()
+        return unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", reading)
+        patch.setattr(Path, "unlink", release_on_cleanup)
+        if reader == "released":
+            result = await journal.apply("change", finalize)
+            assert result.status_code == 201
+        else:
+            with pytest.raises(ServiceError) as failure:
+                await journal.apply("change", finalize)
+            if reader == "edited":
+                assert failure.value.code == ErrorCode.DEPENDENCY_CONFLICT
+                assert target.read_bytes() == external and await journal.pending() == []
+            else:
+                assert failure.value.status_code == 503 and failure.value.retryable
+                assert target.read_bytes() == before and await journal.pending() == ["change"]
+    assert observed and not list(tmp_path.glob(".config-*.tmp"))
+    if reader != "edited":
+        assert (await journal.apply("change", finalize)).body == {"value": "first"}
+        assert read_document(target).settings == {"default_model_ref": "first"}
 
 
 async def test_only_one_pending_intent_can_target_a_configuration_file(journal, tmp_path):

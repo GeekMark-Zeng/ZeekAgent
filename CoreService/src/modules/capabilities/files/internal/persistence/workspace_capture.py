@@ -20,6 +20,7 @@ from zeekagent.modules.capabilities.files.internal.persistence.workspace_git imp
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 
 DEFAULT_EXCLUDE = (
+    "/.zeek/.config-*.tmp",
     "node_modules/",
     ".venv/",
     "venv/",

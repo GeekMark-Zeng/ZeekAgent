@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-21
+reviewed: 2026-11-22
 ---
 
 # 设置分层、作用域与恢复
@@ -37,6 +37,8 @@ reviewed: 2026-11-21
 写入仍要求 `If-Match` 和幂等键，通过 `ConfigurationMutations` 的原子源文件写入及业务结算流程完成。外部编辑改变摘要时拒绝旧版本；中断后续办原操作，已落盘文件不会重复写。重置只处理 settings 中经过准入的指定项，其他权限、服务商、凭据引用及项目配置保持原样。
 
 一次保存使用同一份源文件快照校验 ETag、合并修改和准备原子替换。快照中的文档与摘要取自同一批字节。若编辑器在版本检查后保存了同一文件，服务返回冲突，编辑器保存的内容仍在磁盘上。重新读取即可获得新值及其版本。
+
+Windows 读者短暂占用待发布文件时，服务在同一写锁内重新尝试原子替换，替换阶段的累计退避最多 310 毫秒。每次尝试都会重新核对路径、现有内容摘要及访问模式。遇到期间提交的外部编辑会返回版本冲突。持续被占用时，原保存操作维持可重试状态，清理临时文件使用同样的退避上限。工作副本默认跳过根目录 `.zeek/` 中的临时配置文件，正常的 `config.yaml` 仍参与捕获。此处理针对系统报告的共享冲突和锁冲突。[Windows 错误码](https://learn.microsoft.com/windows/win32/debug/system-error-codes--0-499-) · [配置写入回归](../../../CoreService/tests/persistence/test_configuration_mutations.py) · [快照回归](../../../CoreService/tests/persistence/test_workspace_capture.py)
 
 反复打开未变更的设置时，服务核对源文件与已发布的数据库记录，通过只读连接返回原 ETag。首次读取或源文件发生变化才进入写事务发布版本。旧 `SettingsRecord` 缺少继承信息时，服务在响应中补齐这些字段。当前数据库格式见[存储与恢复](storage-and-recovery.md)。
 

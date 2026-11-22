@@ -67,6 +67,9 @@ def test_snapshot_respects_nested_ignores_defaults_and_exact_includes(tmp_path: 
     (root / "node_modules").mkdir()
     (root / "node_modules/chosen").write_text("chosen")
     (root / "node_modules/other").write_text("other")
+    (root / ".zeek").mkdir()
+    (root / ".zeek/config.yaml").write_text("settings: {}")
+    (root / ".zeek/.config-mu8lndwp.tmp").write_text("unpublished settings")
     tree = capture(root, engine)
     paths = {entry.path for entry in store.verify(tree.manifest).files}
     assert paths == {
@@ -75,6 +78,7 @@ def test_snapshot_respects_nested_ignores_defaults_and_exact_includes(tmp_path: 
         "nested/keep.log",
         ".env",
         ".env.example",
+        ".zeek/config.yaml",
         "node_modules/chosen",
     }
 
