@@ -12,6 +12,7 @@ import { MessageFooter } from "./MessageFooter";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
 import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
+import { CoordinationAttribution } from "./CoordinationAttribution";
 import { isCoordinationExcerpt } from "./steering-messages";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
@@ -93,7 +94,7 @@ export const MessageView = memo(function MessageView({
       >
         <div className="message-content">
           {message.role === "coordinator" && (
-            <header className="muted small">Assigned by HyperAgent</header>
+            <CoordinationAttribution message={message} />
           )}
           {!toolDetails &&
             message.role !== "user" &&

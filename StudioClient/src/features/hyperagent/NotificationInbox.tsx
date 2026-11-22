@@ -15,6 +15,7 @@ import { OriginalReport } from "./WorkspaceReports";
 
 export type NoticeFocus =
   | { kind: "target"; id: string }
+  | { kind: "input"; id: string; revision: number }
   | { kind: "delivery"; id: string; revision: number };
 
 export function useNoticeCount(enabled = true) {

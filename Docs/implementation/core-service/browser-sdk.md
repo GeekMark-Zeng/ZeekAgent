@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-22
+reviewed: 2026-11-23
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK

@@ -107,6 +107,29 @@ it("shows a delegated workspace instruction with its coordinator attribution", (
   ).toBeTruthy();
 });
 
+it("opens the recorded objective input from its owning workspace instruction", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext({ selectedSessionId: "session" });
+  const digest = "sha256:" + "a".repeat(64);
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: {
+    database_epoch: "db", objective_id: "stock", input_id: "follow", input_revision: 2,
+  } });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <MessageView message={message("issued", [{ type: "text", text: "Count stock." }], {
+      role: "coordinator", agent_name: "HyperAgent", content_digest: digest, version: 3,
+      source_ids: ["follow", "command"],
+    })} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Assigned by HyperAgent.*Open original coordination request/ }));
+  await waitFor(() => expect(context.navigate).toHaveBeenCalledWith("hyperagent", {
+    databaseEpoch: "db", objectiveId: "stock", inputId: "follow", revision: 2,
+  }));
+  expect(bridge.request.mock.calls[0].slice(0, 2)).toEqual(["getHyperInstructionSource", {
+    path: { session_id: "session", message_id: "issued" }, query: { message_version: 3, message_digest: digest },
+  }]);
+});
+
 it("shows one tool directly and opens its details without an extra group", () => {
   render(transcript([call("a"), result("a")]));
   expect(screen.queryByText("Output for a")).toBeNull();

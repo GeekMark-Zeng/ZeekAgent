@@ -65,6 +65,7 @@ from zeekagent.domain.hyper_targets import (
 )
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
+    HyperInstructionSource,
     HyperPrerequisitePage,
     HyperTaskActivity,
     HyperTaskControlReceipt,
@@ -513,6 +514,23 @@ async def detach_task(
     version: ResourceVersion,
 ) -> JSONResponse:
     return mutation_response(await coordinator.tasks.control(task_id, "detach", body, key, version))
+
+
+@router.get(
+    "/sessions/{session_id}/instructions/{message_id}/source",
+    operation_id="getHyperInstructionSource",
+    summary="Locate the original request for a received workspace instruction",
+)
+async def received_instruction_source(
+    session_id: str,
+    message_id: str,
+    message_version: Annotated[int, Query(ge=1)],
+    message_digest: Annotated[str, Query(pattern=r"^sha256:[0-9a-f]{64}$")],
+    coordinator: Coordinator,
+) -> HyperInstructionSource:
+    return await coordinator.tasks.instruction_source(
+        session_id, message_id, message_version, message_digest
+    )
 
 
 @router.get(

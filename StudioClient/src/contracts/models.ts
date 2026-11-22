@@ -498,4 +498,5 @@ export interface Schemas {
   BrowserScreenshot: import("./models/BrowserScreenshot").BrowserScreenshot;
   BrowserScreenshots: import("./models/BrowserScreenshots").BrowserScreenshots;
   BrowserReportReference: import("./models/BrowserReportReference").BrowserReportReference;
+  HyperInstructionSource: import("./models/HyperInstructionSource").HyperInstructionSource;
 }

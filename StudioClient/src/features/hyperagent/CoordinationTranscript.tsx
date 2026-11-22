@@ -1,4 +1,4 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
@@ -32,6 +32,7 @@ export function UserInstruction({
       className="message user hyper-input-message"
       data-message-id={pending ? undefined : text(row.id)}
       aria-label={t("You")}
+      tabIndex={-1}
       aria-busy={pending || undefined}
     >
       <div className="message-content hyper-user-bubble" data-no-i18n>
@@ -80,6 +81,7 @@ export function CoordinationViewport({
   sent,
   pending,
   earlier,
+  sourceId,
   showLatest,
   children,
 }: {
@@ -88,12 +90,26 @@ export function CoordinationViewport({
   sent: number;
   pending: boolean;
   earlier: boolean;
+  sourceId?: string;
   showLatest: () => void;
   children: ReactNode;
 }) {
   const t = useTranslation();
   const scroll = useConversationScroll(sent, data);
   const byId = new Map(rows.map((row) => [text(row.id), row]));
+  const focused = useRef("");
+  const source = sourceId && byId.has(sourceId) ? sourceId : "";
+  useLayoutEffect(() => {
+    if (!source) { focused.current = ""; return; }
+    if (!scroll.area || focused.current === source) return;
+    const target = Array.from(scroll.area.querySelectorAll<HTMLElement>(".hyper-input-message[data-message-id]"))
+      .find(element => element.dataset.messageId === source);
+    if (target) {
+      scroll.jumpToMessage(source);
+      target.focus({ preventScroll: true });
+      focused.current = source;
+    }
+  }, [source, scroll.area, scroll.jumpToMessage]);
   const users = scroll.userIds.flatMap((id) => {
     const row = byId.get(id);
     return row ? [asUserMessage(row)] : [];

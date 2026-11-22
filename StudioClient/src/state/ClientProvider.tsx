@@ -19,6 +19,7 @@ import {
   type Page,
   type ActionDialog,
   type ConversationSource,
+  type ObjectiveInputLocation,
 } from "./client-context";
 import { ToastRegion } from "../features/notifications/ToastRegion";
 import { useNotifications } from "../features/notifications/use-notifications";
@@ -28,6 +29,9 @@ import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 export function ClientProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => new CoreApi(), []);
   const [page, setPage] = useState<Page>("sessions");
+  const [objectiveLocation, setObjectiveLocation] = useState<{
+    source: ObjectiveInputLocation; generation: number; scope: string;
+  }>();
   const [conversationSource, setConversationSource] = useState<
     ConversationSource & { sessionId: string }
   >();
@@ -201,12 +205,16 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       activeConnection.current = null;
     };
   }, [connect]);
-  const navigate = (target: Page) => {
+  const scope = serviceScope({ endpoint, serviceConnection });
+  const navigate = (target: Page, source?: ObjectiveInputLocation) => {
     setConversationSource(undefined);
+    setObjectiveLocation(target === "hyperagent" && source
+      ? { source, scope, generation: api.connectionGeneration } : undefined);
     setPage(target);
     openAction(null);
   };
   const startSessionDraft = (id: string) => {
+    setObjectiveLocation(undefined);
     setConversationSource(undefined);
     selectWorkspace(id);
     selectSession("");
@@ -220,9 +228,12 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         api,
         page,
         navigate,
+        objectiveSource: objectiveLocation?.scope === scope && objectiveLocation.generation === api.connectionGeneration
+          ? objectiveLocation.source : undefined,
         selectedSessionId,
         conversationSource,
         selectSession: (id, source) => {
+          setObjectiveLocation(undefined);
           setConversationSource(source && { ...source, sessionId: id });
           selectSession(id);
           setPage("sessions");

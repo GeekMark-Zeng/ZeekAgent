@@ -1,16 +1,38 @@
 """Page the receiving session's committed messages and match their host-issued work item."""
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_tasks import HyperInstructionPage, HyperInstructionReceipt
+from zeekagent.domain.hyper_tasks import (
+    HyperInstructionPage,
+    HyperInstructionReceipt,
+    HyperInstructionSource,
+)
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
     session_messages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, work_items
+from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
+from zeekagent.modules.storage.internal.persistence.transactions import database_epoch
+
+# Both directions of navigation use the same host-issued delivery and owning transcript.
+m, s, i = messages.c, session_messages.c, inputs.c
+delivered_instructions = session_messages.join(
+    messages, and_(m.id == s.message_id, m.owner_session_id == s.session_id)
+).join(
+    inputs,
+    and_(
+        i.id == m.source_ids[1].as_string(),
+        i.parent_input_id == m.source_ids[0].as_string(),
+        m.role == "coordinator",
+        m.agent_name == "HyperAgent",
+        i.issuer_kind == "coordinator",
+        i.delivery_state == "delivered",
+    ),
+)
 
 
 async def instruction_page(
@@ -30,7 +52,6 @@ async def instruction_page(
     before = int(scope.after(cursor)) if cursor else None
     if not target.session_id:
         return HyperInstructionPage(items=[])
-    m, s, i = messages.c, session_messages.c, inputs.c
     # Seek within this session, then look up each instruction and its recorded source by ID.
     query_rows = (
         select(
@@ -45,21 +66,11 @@ async def instruction_page(
             m.content_json[0]["text"].as_string().label("text"),
             m.created_at.label("delivered_at"),
         )
-        .select_from(
-            session_messages.join(messages, m.id == s.message_id).join(
-                inputs, i.id == m.source_ids[1].as_string()
-            )
-        )
+        .select_from(delivered_instructions)
         .where(
             s.session_id == target.session_id,
-            m.owner_session_id == target.session_id,
-            m.role == "coordinator",
-            m.agent_name == "HyperAgent",
             i.objective_id == target.objective_id,
             i.work_item_id == task,
-            i.issuer_kind == "coordinator",
-            i.delivery_state == "delivered",
-            i.parent_input_id == m.source_ids[0].as_string(),
         )
     )
     if before is not None:
@@ -76,4 +87,40 @@ async def instruction_page(
     return HyperInstructionPage(
         items=results,
         next_cursor=scope.encode(str(rows[limit - 1].ordinal)) if len(rows) > limit else None,
+    )
+
+
+async def instruction_source(
+    conn: AsyncConnection, session: str, message: str, version: int, digest: str
+) -> HyperInstructionSource:
+    receiver = await require_session(conn, session)
+    original = inputs.alias("original_input")
+    query = (
+        select(original.c.objective_id, original.c.id, original.c.input_revision)
+        .select_from(
+            delivered_instructions.join(work_items, work_items.c.id == i.work_item_id).join(
+                original, original.c.id == i.parent_input_id
+            )
+        )
+        .where(
+            s.session_id == session,
+            m.id == message,
+            m.version == version,
+            m.content_digest == digest,
+            work_items.c.workspace_id == receiver["workspace_id"],
+            work_items.c.objective_id == i.objective_id,
+            original.c.objective_id == i.objective_id,
+            original.c.issuer_kind == "user",
+        )
+    )
+    row = (await conn.execute(query)).one_or_none()
+    if row is None:
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND, "Original coordination request unavailable.", 404
+        )
+    return HyperInstructionSource(
+        objective_id=row.objective_id,
+        input_id=row.id,
+        input_revision=row.input_revision,
+        database_epoch=await database_epoch(conn),
     )

@@ -216,9 +216,11 @@ function Coordination({
   startup: RecordValue;
 }) {
   const t = useTranslation();
-  const { api } = useClient();
+  const { api, objectiveSource } = useClient();
+  const origin = objectiveSource?.databaseEpoch === epoch ? objectiveSource : undefined;
   const selectionKey = JSON.stringify(["zeek-hyper-selection", scope, epoch]);
   const [id, setId] = useState(() => {
+    if (origin) return origin.objectiveId;
     try {
       return localStorage.getItem(selectionKey) || "";
     } catch {
@@ -255,7 +257,14 @@ function Coordination({
       document.removeEventListener("keydown", escape);
     };
   }, [history]);
-  const [focus, setFocus] = useState<NoticeFocus>();
+  const [focus, setFocus] = useState<NoticeFocus | undefined>(() => origin && ({
+    kind: "input", id: origin.inputId, revision: origin.revision,
+  }));
+  useEffect(() => {
+    if (origin) {
+      try { localStorage.setItem(selectionKey, origin.objectiveId); } catch { /* Window-local selection still works. */ }
+    }
+  }, [selectionKey, origin]);
   const unread = useNoticeCount();
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
@@ -390,7 +399,7 @@ function Coordination({
         ) : (
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={JSON.stringify([id, focus])}
+              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus])}
               id={id}
               scope={scope}
               epoch={epoch}
@@ -427,7 +436,7 @@ function Coordination({
 }
 
 function ConnectedCoordinator({ scope }: { scope: string }) {
-  const { api } = useClient();
+  const { api, navigate, objectiveSource } = useClient();
   const state = useQuery("getHyperAgent");
   const epoch = text(state.row.database_epoch);
   const capacity = record(state.row.capacity);
@@ -453,6 +462,10 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
         </p>
       </Localized>
     );
+  if (objectiveSource && objectiveSource.databaseEpoch !== epoch)
+    return <Localized><CoordinatorHeading /><p className="hyper-empty" role="status">
+      This request belongs to a different database version.
+    </p><Button onClick={() => navigate("hyperagent")}>Show full conversation</Button></Localized>;
   return (
     <Coordination
       key={epoch}

@@ -5,6 +5,12 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 从工作区派工指令返回原要求
+
+真实桌面验收发现，原会话里的「由 HyperAgent 分派」只有署名。现在可用 Tab 和 Enter 打开这条指令对应的总体目标和原始消息。消息取得焦点后，Shift+Tab 可选择「查看完整目标对话」。来源服务根据已投递的指令核对接收会话、版本和摘要。重启后分别核对首条指令和追加指令，错误会话、版本或摘要均无法得到位置。[Studio 使用指南](../../../guides/studio-client.md#检查器) · [来源回归](../../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)
+
+在独立 Windows 桌面构建中，从 Web 会话的指令打开原话，可以一起看到 API、Web 和联合验收三项要求。用键盘返回完整对话后直接按 K、空格，Windows 输入法把「看」提交到当前目标草稿。切回工作区再次打开来源，草稿仍在。原始画面保存在本机 `.dev/studio-client/screenshots/hyperagent-original-instruction-20261123/`。
+
 ## 2026-11-23 重启后复查浏览器原始截图
 
 用真实 Chromium 执行网页保存记录并重新打开的验收，随后启动独立 Windows 客户端读取已经落盘的报告。通过 Tab 和 Enter 从 Web 工单打开「验证预览」，面板显示报告第 6 步记录的 `image-6-reopened.png`。再次启动最终构建，用鼠标切到 1:1 后可读出 `Dock ledger 73`；Tab 聚焦图片后，左右方向键可以平移并返回原处。回归还核对了新截图同时出现、资料属于其他会话、图片暂时不可读和重试原图的情形。[浏览器面板](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)

@@ -1,4 +1,7 @@
 {
+  "Open original coordination request": "\u6253\u5f00\u539f\u59cb\u534f\u8c03\u8981\u6c42",
+  "Original coordination request unavailable.": "\u539f\u59cb\u534f\u8c03\u8981\u6c42\u5df2\u4e0d\u53ef\u7528\u3002",
+  "This request belongs to a different database version.": "\u8fd9\u6761\u8981\u6c42\u6765\u81ea\u53e6\u4e00\u6570\u636e\u5e93\u7248\u672c\u3002",
   "Actual size": "\u539f\u59cb\u5927\u5c0f",
   "Screenshot contents": "\u622a\u56fe\u5185\u5bb9",
   "Fit screenshot to panel": "\u9002\u5e94\u9762\u677f\u5927\u5c0f",

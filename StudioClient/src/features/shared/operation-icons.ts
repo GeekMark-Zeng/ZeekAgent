@@ -43,6 +43,7 @@ export const operationIconPlans = {
   updateHyperTaskExecutionSettings: ["coordinationTasks", "edit"],
   listHyperTaskDependencies: ["coordinationTasks", "plan"],
   getHyperHandoffFileSource: ["changeFiles", "read"],
+  getHyperInstructionSource: ["coordinationInputs", "read"],
   listHyperJointAttempts: ["coordinationTasks", "validate"],
   listHyperTaskInstructions: ["coordinationInputs", "content"],
   listHyperTaskReports: ["coordinationReports", "list"],

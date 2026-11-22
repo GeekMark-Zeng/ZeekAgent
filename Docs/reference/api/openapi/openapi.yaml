@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.144
+  version: 1.0.0-rc.145
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -130,6 +130,8 @@ paths:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}
   /api/v1/hyperagent/tasks/{task_id}/instructions:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1instructions
+  /api/v1/hyperagent/sessions/{session_id}/instructions/{message_id}/source:
+    $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1sessions~1{session_id}~1instructions~1{message_id}~1source
   /api/v1/hyperagent/tasks/{task_id}/joint-attempts:
     $ref: ./paths/hyper-tasks.yaml#/~1api~1v1~1hyperagent~1tasks~1{task_id}~1joint-attempts
   /api/v1/hyperagent/tasks/{task_id}/pause:
@@ -476,16 +478,11 @@ components:
     HyperModelPatch: {$ref: './schemas/hyper-objectives.yaml#/HyperModelPatch'}
     HyperSourceAssignment: {$ref: './schemas/hyper-objectives.yaml#/HyperSourceAssignment'}
     HyperRequirementParticipant: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementParticipant'}
-    HyperServiceVersion:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperServiceVersion
-    HyperServiceExchange:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperServiceExchange
-    HyperJointCheck:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperJointCheck
-    HyperBrowserObservation:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperBrowserObservation
-    HyperJointAttempt:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperJointAttempt
+    HyperServiceVersion: {$ref: './schemas/hyper-objectives.yaml#/HyperServiceVersion'}
+    HyperServiceExchange: {$ref: './schemas/hyper-objectives.yaml#/HyperServiceExchange'}
+    HyperJointCheck: {$ref: './schemas/hyper-objectives.yaml#/HyperJointCheck'}
+    HyperBrowserObservation: {$ref: './schemas/hyper-objectives.yaml#/HyperBrowserObservation'}
+    HyperJointAttempt: {$ref: './schemas/hyper-objectives.yaml#/HyperJointAttempt'}
     HyperJointAttemptPage: {$ref: './schemas/hyper-objectives.yaml#/HyperJointAttemptPage'}
     HyperFinalReport: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalReport'}
     HyperFinalNotice: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalNotice'}
@@ -493,12 +490,9 @@ components:
     HyperRequirement: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirement'}
     HyperRequirementPage: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementPage'}
     HyperRequirementEvidence: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementEvidence'}
-    HyperPlan:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperPlan
-    HyperProposal:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperProposal
-    HyperPlanningReceipt:
-      $ref: ./schemas/hyper-objectives.yaml#/HyperPlanningReceipt
+    HyperPlan: {$ref: './schemas/hyper-objectives.yaml#/HyperPlan'}
+    HyperProposal: {$ref: './schemas/hyper-objectives.yaml#/HyperProposal'}
+    HyperPlanningReceipt: {$ref: './schemas/hyper-objectives.yaml#/HyperPlanningReceipt'}
     ApprovalContinuationJobResult:
       $ref: ./schemas/jobs.yaml#/ApprovalContinuationJobResult
     HyperCoordinationJobResult: {$ref: './schemas/hyper-objectives.yaml#/HyperCoordinationJobResult'}
@@ -525,20 +519,13 @@ components:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetPage
     HyperTargetResolution:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetResolution
-    HyperPlanDependency:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperPlanDependency
-    HyperPrerequisite:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperPrerequisite
-    HyperPrerequisitePage:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperPrerequisitePage
-    HyperPendingSubject:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperPendingSubject
-    HyperCheckSummary:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperCheckSummary
-    HyperDeliveryReference:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperDeliveryReference
-    HyperTaskExecution:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskExecution
+    HyperPlanDependency: {$ref: './schemas/hyper-tasks.yaml#/HyperPlanDependency'}
+    HyperPrerequisite: {$ref: './schemas/hyper-tasks.yaml#/HyperPrerequisite'}
+    HyperPrerequisitePage: {$ref: './schemas/hyper-tasks.yaml#/HyperPrerequisitePage'}
+    HyperPendingSubject: {$ref: './schemas/hyper-tasks.yaml#/HyperPendingSubject'}
+    HyperCheckSummary: {$ref: './schemas/hyper-tasks.yaml#/HyperCheckSummary'}
+    HyperDeliveryReference: {$ref: './schemas/hyper-tasks.yaml#/HyperDeliveryReference'}
+    HyperTaskExecution: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskExecution'}
     HyperNotification:
       $ref: ./schemas/hyper-notifications.yaml#/HyperNotification
     HyperNotificationMember:
@@ -557,32 +544,20 @@ components:
       $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationEventPayload
     HyperNotificationEvent:
       $ref: ./schemas/hyper-notifications.yaml#/HyperNotificationEvent
-    HyperTaskEventPayload:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskEventPayload
-    HyperTaskEvent:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskEvent
-    HyperTaskControlRequest:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskControlRequest
-    HyperTaskControlReceipt:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskControlReceipt
-    HyperTaskPriorityPatch:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskPriorityPatch
-    HyperTaskPriorityReceipt:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskPriorityReceipt
-    HyperTaskSettingsPatch:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskSettingsPatch
-    HyperTaskSettingsReceipt:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskSettingsReceipt
-    HyperInstructionReceipt:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperInstructionReceipt
-    HyperInstructionPage:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperInstructionPage
-    HyperTaskDetail:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskDetail
-    HyperTaskPage:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskPage
-    HyperTaskSummary:
-      $ref: ./schemas/hyper-tasks.yaml#/HyperTaskSummary
+    HyperTaskEventPayload: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskEventPayload'}
+    HyperTaskEvent: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskEvent'}
+    HyperTaskControlRequest: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskControlRequest'}
+    HyperTaskControlReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskControlReceipt'}
+    HyperTaskPriorityPatch: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskPriorityPatch'}
+    HyperTaskPriorityReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskPriorityReceipt'}
+    HyperTaskSettingsPatch: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskSettingsPatch'}
+    HyperTaskSettingsReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskSettingsReceipt'}
+    HyperInstructionReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionReceipt'}
+    HyperInstructionSource: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionSource'}
+    HyperInstructionPage: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionPage'}
+    HyperTaskDetail: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskDetail'}
+    HyperTaskPage: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskPage'}
+    HyperTaskSummary: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskSummary'}
     HyperProfileEdit:
       $ref: ./schemas/hyperagent.yaml#/HyperProfileEdit
     HyperWorkspaceActivityRef:

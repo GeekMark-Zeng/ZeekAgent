@@ -59,6 +59,31 @@
 .message.user .markdown-body > :last-child {
   margin-bottom: 0;
 }
+.coordination-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.coordination-attribution button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: .86rem;
+  cursor: pointer;
+}
+.coordination-attribution button:hover,
+.coordination-attribution button:focus-visible { color: var(--blue); }
+.coordination-attribution button:focus-visible { outline-offset: -1px; }
+.coordination-attribution [role="alert"] { color: var(--red); }
+.hyper-input-message:focus-visible { outline: none; }
+.hyper-input-message:focus-visible .hyper-user-bubble { outline: 2px solid var(--blue); outline-offset: -2px; }
 .message-source-excerpt {
   margin: 0;
   white-space: pre-wrap;

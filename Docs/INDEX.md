@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-22 | 4a4cbef3bc15 |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-23 | 963ea4b57d0d |
 
 ## guides
 
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | cfd31549a6e8 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-08 | bf0466ce983c |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-23 | c6dfb8222720 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-23 | a0d1eac704fb |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
@@ -54,7 +54,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-11-07 | e197774caaf8 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-22 | 26872e8f6754 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-22 | 06f2d4d3e9c3 |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-11-23 | 6fbd97675f1f |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-11-07 | 087efdb93034 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-18 | c2dcdecb23be |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
@@ -115,23 +115,23 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | 9a05d6a7d48c |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | d2490cc8846d |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 16eaf3519e95 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-10-28 | ffb45dbf05fe |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | cf658f5af6b8 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | bd96e98a45b6 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-22 | e0b252750650 |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-23 | 3c32759b5095 |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | 7f51c8b9a8f2 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | 778baae327cb |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

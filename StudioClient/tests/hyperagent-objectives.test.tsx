@@ -14,6 +14,7 @@ import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { InquiryResponse } from "../src/features/hyperagent/WorkspaceReports";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
+import type { ClientContext } from "../src/state/client-context";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn(), downloadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
@@ -24,12 +25,12 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function setup() {
+function setup(overrides: Partial<ClientContext> = {}) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
-  const context = clientContext({ workspaceId: "an-unrelated-workspace" });
+  const context = clientContext({ workspaceId: "an-unrelated-workspace", ...overrides });
   const view = () => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -41,6 +42,36 @@ function setup() {
   return { context, view };
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("focuses the exact original request even when another objective was last open", async () => {
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "db"]), "other");
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "db" });
+    if (op === "getHyperObjective") return reply({ id: "stock", title: "Stock", input_revision: 8 });
+    if (op === "listHyperObjectiveInputs") return reply({ items: [
+      { id: "follow", issuer_kind: "user", input_revision: 2, text: "Count the original stock." },
+      { id: "other-input", issuer_kind: "user", input_revision: 8, text: "Later unrelated request." },
+    ] });
+    return reply({ items: [] });
+  });
+  setup({ objectiveSource: { databaseEpoch: "db", objectiveId: "stock", inputId: "follow", revision: 2 } });
+  const source = (await screen.findByText("Count the original stock.")).closest("[data-message-id]")!;
+  await waitFor(() => expect(document.activeElement).toBe(source));
+  expect(screen.queryByText("Later unrelated request.")).toBeNull();
+  expect(bridge.request.mock.calls.filter(([op]) => op === "listHyperObjectiveInputs").every(
+    ([, options]) => options.path.objective_id === "stock" && options.query.input_revision === 2,
+  )).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Show full conversation" }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message HyperAgent" })));
+});
+
+it("keeps a link from a restored database away from a different objective", async () => {
+  bridge.request.mockImplementation(async op => reply(op === "getHyperAgent" ? { database_epoch: "restored" } : {}));
+  setup({ objectiveSource: { databaseEpoch: "original", objectiveId: "stock", inputId: "follow", revision: 2 } });
+  expect(await screen.findByText("This request belongs to a different database version.")).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperObjective" || op === "listHyperObjectiveInputs"))
+    .toBe(false);
+});
 
 it("requires an explicit workspace write choice and clears the grant from the next objective", async () => {
   const bodies: Record<string, unknown>[] = [];

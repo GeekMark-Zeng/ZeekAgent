@@ -225,5 +225,6 @@ export interface Operations {
   setHyperTaskPriority: { path: { "task_id": string }; query: {  }; body: Schemas["HyperTaskPriorityPatch"]; response: Schemas["HyperTaskPriorityReceipt"] };
   getHyperHandoffFileSource: { path: { "task_id": string; "handoff_id": string }; query: { "objective_id": string }; body: never; response: Schemas["HyperHandoffFileSource"] };
   listProcessBrowserScreenshots: { path: { "process_id": string }; query: { "run_id": string; "session_id": string; "generation": number; "report_id": string }; body: never; response: Schemas["BrowserScreenshots"] };
+  getHyperInstructionSource: { path: { "session_id": string; "message_id": string }; query: { "message_version": number; "message_digest": string }; body: never; response: Schemas["HyperInstructionSource"] };
 }
 export type OperationId = keyof Operations;

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.144; 498 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.145; 499 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -6586,3 +6586,14 @@ Additional properties: false. Conditional definitions: none.
 | generation | yes | `number` | minimum: 1 |
 | process_id | yes | `string` | minLength: 1 |
 | report_artifact_id | yes | `string` | minLength: 1 |
+
+## HyperInstructionSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| database_epoch | yes | `string` |  |

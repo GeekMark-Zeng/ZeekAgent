@@ -853,6 +853,27 @@
         $ref: ../openapi.yaml#/components/responses/Error500
       '503':
         $ref: ../openapi.yaml#/components/responses/Error503
+/api/v1/hyperagent/sessions/{session_id}/instructions/{message_id}/source:
+  get:
+    tags: [HyperAgent]
+    summary: Locate the original request for a received workspace instruction
+    operationId: getHyperInstructionSource
+    security: []
+    parameters:
+    - {name: session_id, in: path, required: true, schema: {type: string}}
+    - {name: message_id, in: path, required: true, schema: {type: string}}
+    - {name: message_version, in: query, required: true, schema: {type: integer, minimum: 1}}
+    - {name: message_digest, in: query, required: true, schema: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}}
+    responses:
+      '200':
+        description: Original objective input located from the received message version.
+        content:
+          application/json:
+            schema: {$ref: '../openapi.yaml#/components/schemas/HyperInstructionSource'}
+      '403': {$ref: '../openapi.yaml#/components/responses/Error403'}
+      '404': {$ref: '../openapi.yaml#/components/responses/Error404'}
+      '422': {$ref: '../openapi.yaml#/components/responses/Error422'}
+      '503': {$ref: '../openapi.yaml#/components/responses/Error503'}
 /api/v1/hyperagent/tasks/{task_id}/instructions:
   get:
     tags:

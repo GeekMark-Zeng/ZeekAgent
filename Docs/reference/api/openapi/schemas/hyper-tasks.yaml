@@ -925,6 +925,15 @@ HyperTaskSettingsReceipt:
   - model_effect
   - permission_effect
   title: HyperTaskSettingsReceipt
+HyperInstructionSource:
+  type: object
+  additionalProperties: false
+  required: [objective_id, input_id, input_revision, database_epoch]
+  properties:
+    objective_id: {type: string}
+    input_id: {type: string}
+    input_revision: {type: integer, minimum: 1}
+    database_epoch: {type: string}
 HyperInstructionReceipt:
   properties:
     id:

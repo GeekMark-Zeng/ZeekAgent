@@ -201,6 +201,13 @@ class HyperInstructionPage(StrictModel):
     next_cursor: str | None = None
 
 
+class HyperInstructionSource(StrictModel):
+    objective_id: str
+    input_id: str
+    input_revision: PositiveInt
+    database_epoch: str
+
+
 class HyperPrerequisite(StrictModel):
     id: str
     upstream_outcome: str

@@ -166,6 +166,18 @@ async def test_each_work_item_receives_its_own_verbatim_passages_and_shared_work
             )
             assert delivered["source_input_id"] == item["source_input_id"]
             assert delivered["text"] == instructions[0]["content_blocks"][0]["text"]
+            other = next(task for task in assigned if task["id"] != item["id"])
+            foreign_session = f"{ROOT}/sessions/{other['session_id']}"
+            origin = f"{foreign_session}/instructions/{delivered['message_id']}/source"
+            assert (
+                await client.get(
+                    origin,
+                    params={
+                        "message_version": delivered["message_version"],
+                        "message_digest": delivered["message_digest"],
+                    },
+                )
+            ).status_code == 404
         workspace_requests = [call for call in model_calls if "Propose the outcomes" not in call]
         assert workspace_requests and all(
             "GLOBAL_ONLY_918" not in call for call in workspace_requests

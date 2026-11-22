@@ -195,7 +195,7 @@ export function InputHistory({
   const options = {
     path: { objective_id: id },
     query: { limit: 30, plan_view: "summary", ...(cursor && { cursor }),
-      ...(focus?.kind === "delivery" && { input_revision: focus.revision }),
+      ...((focus?.kind === "delivery" || focus?.kind === "input") && { input_revision: focus.revision }),
       ...(focus?.kind === "target" && revision && { input_revision: revision }) },
   };
   const page = useQuery("listHyperObjectiveInputs", options, !!id);
@@ -215,12 +215,18 @@ export function InputHistory({
     setPrevious([]);
   }, [onLatest]);
   const next = page.error ? "" : text(page.row.next_cursor);
-  const rows = page.error ? [] : [...page.rows].reverse();
+  const visible = focus?.kind === "input"
+    ? page.rows.filter(row => row.id === focus.id && row.input_revision === focus.revision && row.issuer_kind !== "coordinator")
+    : page.rows;
+  const rows = page.error ? [] : [...visible].reverse();
   return (
     <CoordinationViewport key={cursor || "latest"} rows={rows} data={page.data} sent={onLatest}
-      pending={!!pending} earlier={!!cursor} showLatest={() => setPrevious([])}>
+      pending={!!pending} earlier={!!cursor} showLatest={() => setPrevious([])}
+      sourceId={focus?.kind === "input" ? focus.id : undefined}>
       <Localized>
         {leading}
+        {focus?.kind === "input" && page.loaded && !page.error && !rows.length &&
+          <p role="status">Original coordination request unavailable.</p>}
         {page.error && <QueryError message={page.error.message} retry={page.reload} />}
         {(next || previous.length > 0) && (
           <div className="hyper-page-links">
@@ -674,7 +680,10 @@ export function ObjectiveConversation({
       if (alive.current) {
         setDraft({ text: "", key: "" });
         if (!id) select(identity);
-        else setLatest((value) => value + 1);
+        else {
+          clearFocus();
+          setLatest((value) => value + 1);
+        }
       }
     } catch (failure) {
       if (alive.current)
@@ -700,7 +709,13 @@ export function ObjectiveConversation({
               focus={focus}
               pending={sending ? draft.text : undefined}
               leading={<>
-                {focus && <button type="button" className="text-button hyper-notice-back" onClick={clearFocus}>
+                {focus && <button type="button" className="text-button hyper-notice-back" onClick={event => {
+                  if (focus.kind === "input") {
+                    const target = textarea.current || event.currentTarget.closest<HTMLElement>('[role="log"]');
+                    target?.focus({ preventScroll: true });
+                  }
+                  clearFocus();
+                }}>
                   <Glyph name="back" size={14} />{t("Show full conversation")}
                 </button>}
                 {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&

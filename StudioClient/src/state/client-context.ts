@@ -42,10 +42,17 @@ export type ConversationSource =
       | { kind: "browser_report"; id: string; reportId: string }
       | { kind: "delivery_file"; id: string; path: string; digest: string; revalidated: boolean }
     ));
+export interface ObjectiveInputLocation {
+  objectiveId: string;
+  inputId: string;
+  revision: number;
+  databaseEpoch: string;
+}
 export interface ClientContext {
   api: CoreApi;
   page: Page;
-  navigate: (page: Page) => void;
+  navigate: (page: Page, source?: ObjectiveInputLocation) => void;
+  objectiveSource?: ObjectiveInputLocation;
   selectedSessionId: string;
   selectSession: (id: string, source?: ConversationSource) => void;
   conversationSource?: ConversationSource & { sessionId: string };

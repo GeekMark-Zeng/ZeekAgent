@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_inquiries import HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
+    HyperInstructionSource,
     HyperPrerequisite,
     HyperPrerequisitePage,
     HyperTaskActivity,
@@ -50,6 +51,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_history import (
     instruction_page,
+    instruction_source,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import attempts_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
@@ -437,6 +439,13 @@ class WorkItemQueue:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await instruction_page(connection, task_id, objective_id, limit, cursor)
+
+    async def instruction_source(
+        self, session: str, message: str, version: int, digest: str
+    ) -> HyperInstructionSource:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await instruction_source(connection, session, message, version, digest)
 
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail:
         async with self.database.engine.connect() as connection:

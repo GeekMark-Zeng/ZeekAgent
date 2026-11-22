@@ -37,6 +37,7 @@ from zeekagent.domain.hyper_targets import (
 )
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
+    HyperInstructionSource,
     HyperPrerequisitePage,
     HyperTaskActivity,
     HyperTaskControlRequest,
@@ -127,6 +128,9 @@ class WorkItemQueuePort(Protocol):
     async def instructions(
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
     ) -> HyperInstructionPage: ...
+    async def instruction_source(
+        self, session: str, message: str, version: int, digest: str
+    ) -> HyperInstructionSource: ...
     async def joint_attempts(
         self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
     ) -> HyperJointAttemptPage: ...

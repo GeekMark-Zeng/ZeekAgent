@@ -394,6 +394,29 @@ async def test_restart_preserves_an_undelivered_input_and_its_idempotency_key(tm
         )
         page = (await client.get(f"{ROOT}/tasks/{original['id']}/instructions")).json()["items"]
         assert [row["source_input_id"] for row in page].count(receipt["input_id"]) == 1
+        assert {row["input_revision"] for row in page} == {1, 2}
+        for instruction in page:
+            base = f"{ROOT}/sessions/{original['session_id']}/instructions"
+            path = f"{base}/{instruction['message_id']}/source"
+            params = {
+                "message_version": instruction["message_version"],
+                "message_digest": instruction["message_digest"],
+            }
+            origin = await client.get(path, params=params)
+            assert origin.status_code == 200, origin.text
+            assert origin.json() == {
+                "objective_id": goal,
+                "input_id": instruction["source_input_id"],
+                "input_revision": instruction["input_revision"],
+                "database_epoch": epoch,
+            }
+            assert (
+                await client.get(path, params={**params, "message_version": 91})
+            ).status_code == 404
+            wrong = path.replace(original["session_id"], "another-session")
+            assert (await client.get(wrong, params=params)).status_code == 404
+            stale = {**params, "message_digest": "sha256:" + "0" * 64}
+            assert (await client.get(path, params=stale)).status_code == 404
 
 
 async def test_a_native_turn_winning_admission_receives_the_queued_followup_once(
