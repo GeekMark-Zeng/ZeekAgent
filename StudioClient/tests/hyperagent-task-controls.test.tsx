@@ -14,6 +14,7 @@ import {
 import { TaskDetail } from "../src/features/hyperagent/WorkItemQueue";
 import { ReceivedInstructions } from "../src/features/hyperagent/ReceivedInstructions";
 import { PreferencesProvider } from "../src/preferences";
+import { translate } from "../src/i18n";
 import { useQuery } from "../src/state/queries";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -68,6 +69,48 @@ const run = {
     permission_level: "workspace_readonly",
   },
 };
+
+it("shows the localized provider failure and its original checkpoint after a global stop", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const reason = "The provider rejected the request parameters. Check the protocol and model capabilities or limits.";
+  const detail = {
+    ...task, state: "stopped", objective_intent: "stopped", activity: "execution_failed",
+    execution: { generation: 2, reason, checkpoint_id: "packing-checkpoint" },
+  };
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: op === "getHyperTask" ? detail : { items: [] },
+  }));
+  const client = clientContext();
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <TaskDetail row={detail} goal={task.objective_id} />
+  </ClientTestContext></PreferencesProvider>);
+  const translated = translate(reason, "zh-CN");
+  expect(translated).not.toBe(reason);
+  await screen.findByText(translated);
+  fireEvent.click(screen.getByRole("button", { name: translate("Open checkpoint", "zh-CN") }));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("space");
+  expect(client.selectSession).toHaveBeenCalledWith("session", {
+    kind: "checkpoint", id: "packing-checkpoint", runId: "run", generation: 2,
+  });
+});
+
+it("shows the recorded model without a future run or a permission warning for settled stopped work", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const detail = {
+    ...task, objective_intent: "stopped", state: "stopped", activity: "execution_finished", run_permission: null,
+    settings_revision: 2, current_model_ref: "local/recorded", requested_settings: { model_ref: "local/next" },
+  };
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: op === "getHyperTask" ? detail : { items: [] },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <TaskDetail row={detail} goal={task.objective_id} />
+  </ClientTestContext></PreferencesProvider>);
+  await screen.findByText("local/recorded");
+  expect(screen.queryByText("Permission needs review")).toBeNull();
+  expect(screen.queryByText("Next Run model")).toBeNull();
+  expect(screen.queryByText("local/next")).toBeNull();
+});
 
 it("shows when an item became ready and changes its queue priority without starting it", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));

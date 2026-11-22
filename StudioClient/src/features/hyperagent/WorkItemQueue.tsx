@@ -99,6 +99,7 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
   return (
     <Localized>
       <div className="hyper-task-detail">
+        {info.row.session_id && info.row.workspace_id ? <WorkspaceExecution task={info.row} /> : null}
         {!!info.row.management_state && <TaskControls key={id} task={info.row} />}
         <div>
           <span>Source revision</span>
@@ -130,12 +131,9 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
           <>
-              <ReceivedInstructions task={info.row} />
-              <TaskReports task={info.row} />
-            </>
-        ) : null}
-        {info.row.session_id && info.row.workspace_id ? (
-          <WorkspaceExecution task={info.row} />
+            <ReceivedInstructions task={info.row} />
+            <TaskReports task={info.row} />
+          </>
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
           <button

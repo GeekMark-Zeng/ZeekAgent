@@ -130,6 +130,11 @@ def activity(
 ) -> ColumnElement[str]:
     status = runs.c.status
     stop = or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped")
+    settled_activity = case(
+        {"succeeded": "execution_finished", "failed": "execution_failed"},
+        value=status,
+        else_="stopped",
+    )
     leased = dispatch_lease()
     continuation = select(run_continuations.c.run_id).where(
         run_continuations.c.run_id == runs.c.id,
@@ -220,7 +225,7 @@ def activity(
         (and_(stop, status == "recovery_required"), "stopping"),
         (status == "recovery_required", "review_required"),
         (and_(stop, or_(status.not_in(TERMINAL_STATUSES), unsettled_work, leased)), "stopping"),
-        (stop, "stopped"),
+        (stop, settled_activity),
         (
             and_(
                 status.in_(("failed", "cancelled", "paused")),
@@ -251,9 +256,7 @@ def activity(
         ),
         (status == "cancelling", "stopping"),
         (and_(status.in_(TERMINAL_STATUSES), unsettled_work), "review_required"),
-        (status == "succeeded", "execution_finished"),
-        (status == "failed", "execution_failed"),
-        (status == "cancelled", "stopped"),
+        (status.in_(TERMINAL_STATUSES), settled_activity),
         (
             and_(dispatch_state == "ready", status.is_(None), leased),
             "preparing_workspace",

@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 停止目标后查看各工作区结果
+
+协调台保留每个工作区在总目标停止前完成的交付和执行失败。展开失败工单时，原因和原检查点排在设置之前。已结算的工单显示已使用的模型，隐藏失效的实时权限提示和下一轮模型。正式 Electron 客户端用三个原生 Run 的记录验收了深色侧栏与浅色窄屏抽屉。[三工作区回放](../../verification/core-service/hyperagent-three-workspace-stop-2026-11-22.md)
+
 ## 2026-11-22 在协调输入框选择工作区权限和验收策略
 
 在新目标的输入栏选择工作区权限和 Goal 后，正文、权限和策略随同一条请求提交。仅输入 `/goal` 会切换草稿状态。展开工单可以查看工作区实际采用的策略。派工、接管、备份还原和草稿重试的回归记录见[协调台设计](../../../design/studio-client/hyperagent-ui.md)与[原生工单策略](../../../implementation/core-service/hyperagent.md)。

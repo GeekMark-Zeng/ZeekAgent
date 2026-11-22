@@ -22,6 +22,11 @@ const verificationLabels: Record<string, string> = {
   incomplete: "Verification incomplete",
   not_applicable: "No applicable project checks",
 };
+const reasonLabels: Record<string, string> = {
+  execution_failed: "Failure reason",
+  run_paused: "Reason for pause",
+  review_required: "Reason for review",
+};
 
 export function WorkspaceExecution({ task }: { task: RecordValue }) {
   const t = useTranslation();
@@ -37,8 +42,18 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
     client.selectSession(text(task.session_id), source);
   };
   const verification = text(delivery.verification_status);
+  const activity = text(task.activity);
+  const reason = text(execution.reason);
+  const reasonLabel = reasonLabels[activity];
   return (
     <section className="hyper-execution" aria-label={t("Workspace execution")}>
+      {reason && reasonLabel && (
+        <aside className="hyper-execution-reason" data-tone={activity === "execution_failed" ? "error" : "attention"}
+          role="note" aria-label={t(reasonLabel)}>
+          <strong>{t(reasonLabel)}</strong>
+          <p>{t(reason)}</p>
+        </aside>
+      )}
       {verification && (
         <p>{t(verificationLabels[verification] || verification)}</p>
       )}
@@ -46,12 +61,6 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
       {!!execution.delivery_gap && (
         <p>{t("The published reply could not be verified.")}</p>
       )}
-      {execution.reason &&
-      ["execution_failed", "run_paused", "review_required"].includes(
-        text(task.activity),
-      ) ? (
-        <p data-no-i18n>{text(execution.reason)}</p>
-      ) : null}
       {checks.length > 0 && (
         <ul className="hyper-checks">
           {checks.map((check) => (

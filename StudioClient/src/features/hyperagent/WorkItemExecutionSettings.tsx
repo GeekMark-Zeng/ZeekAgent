@@ -248,23 +248,26 @@ export function WorkItemExecutionSettings({
     task.objective_control_epoch,
   ]);
   const next = record(task.requested_settings);
+  const objectiveStopped = task.objective_intent === "stopped";
   if (!number(task.settings_revision)) return null;
   return (
     <Localized>
       <section className="hyper-execution-settings">
         <dl>
-          <dt>Current Run model</dt>
-          <dd data-no-i18n title={text(task.current_model_ref)}>
-            {visibleRef(task.current_model_ref) || t("Awaiting first Run")}
-            {task.current_reasoning_effort
-              ? " · " + text(task.current_reasoning_effort)
-              : ""}
-          </dd>
-          <dt>Next Run model</dt>
-          <dd data-no-i18n title={text(next.model_ref)}>
-            {visibleRef(next.model_ref) || t("Inherit model selection")}
-            {next.reasoning_effort ? " · " + text(next.reasoning_effort) : ""}
-          </dd>
+          {(!objectiveStopped || !!task.current_model_ref) && <>
+            <dt>{objectiveStopped ? "Execution model" : "Current Run model"}</dt>
+            <dd data-no-i18n title={text(task.current_model_ref)}>
+              {visibleRef(task.current_model_ref) || t("Awaiting first Run")}
+              {task.current_reasoning_effort ? " · " + text(task.current_reasoning_effort) : ""}
+            </dd>
+          </>}
+          {!objectiveStopped && <>
+            <dt>Next Run model</dt>
+            <dd data-no-i18n title={text(next.model_ref)}>
+              {visibleRef(next.model_ref) || t("Inherit model selection")}
+              {next.reasoning_effort ? " · " + text(next.reasoning_effort) : ""}
+            </dd>
+          </>}
           <dt>Settings source</dt>
           <dd>
             {task.settings_source === "work_item"
@@ -272,15 +275,15 @@ export function WorkItemExecutionSettings({
               : "Original instruction"}
           </dd>
         </dl>
-        {task.model_change_status === "pending" && (
+        {!objectiveStopped && task.model_change_status === "pending" && (
           <p role="status">Waiting for the previous execution to settle</p>
         )}
-        {task.model_change_status === "held" && (
+        {!objectiveStopped && task.model_change_status === "held" && (
           <p role="status">Model change needs review</p>
         )}
         {task.management_state === "managed" &&
           task.intent !== "stopped" &&
-          task.objective_intent !== "stopped" &&
+          !objectiveStopped &&
           task.state !== "review_required" &&
           (editing === scope ? (
             <Editor

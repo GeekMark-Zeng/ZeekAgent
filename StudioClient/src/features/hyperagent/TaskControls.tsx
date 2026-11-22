@@ -70,8 +70,10 @@ export function TaskControls({
     confirmation?.subject === subject ? confirmation.action : null;
   const canControl = managed && epoch && number(task.version) > 0;
   const stopped = task.intent === "stopped";
-  const locked =
-    task.objective_intent === "stopped" || task.state === "review_required";
+  const objectiveStopped = task.objective_intent === "stopped";
+  const settledAfterStop = objectiveStopped &&
+    ["execution_finished", "execution_failed", "stopped"].includes(text(task.activity));
+  const locked = objectiveStopped || task.state === "review_required";
 
   async function send(action: Action) {
     if (!canControl || pending) return;
@@ -134,7 +136,7 @@ export function TaskControls({
         {!workspaceRun && task.management_state === "detached" && (
           <strong>Detached from HyperAgent</strong>
         )}
-        {!workspaceRun && !!task.run_id && (
+        {!workspaceRun && !!task.run_id && !settledAfterStop && (
           <p>
             <span>{t("Run permission")}</span> ·{" "}
             <b>
