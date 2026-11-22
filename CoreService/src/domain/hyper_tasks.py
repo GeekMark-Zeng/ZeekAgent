@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
+from zeekagent.domain.browser_screenshots import BrowserReportReference
 from zeekagent.domain.developments import DevelopmentStatus
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
 from zeekagent.domain.hyper_objectives import (
@@ -146,6 +147,9 @@ class HyperTaskSummary(StrictModel):
 
 
 class HyperTaskDetail(HyperTaskSummary):
+    browser_report: BrowserReportReference | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     dependency_revision: PositiveInt | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

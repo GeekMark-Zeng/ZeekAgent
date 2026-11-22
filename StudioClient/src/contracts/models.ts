@@ -495,4 +495,7 @@ export interface Schemas {
   HyperTaskPriorityPatch: import("./models/HyperTaskPriorityPatch").HyperTaskPriorityPatch;
   HyperTaskPriorityReceipt: import("./models/HyperTaskPriorityReceipt").HyperTaskPriorityReceipt;
   HyperHandoffFileSource: import("./models/HyperHandoffFileSource").HyperHandoffFileSource;
+  BrowserScreenshot: import("./models/BrowserScreenshot").BrowserScreenshot;
+  BrowserScreenshots: import("./models/BrowserScreenshots").BrowserScreenshots;
+  BrowserReportReference: import("./models/BrowserReportReference").BrowserReportReference;
 }

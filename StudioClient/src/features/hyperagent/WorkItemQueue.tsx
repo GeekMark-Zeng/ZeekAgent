@@ -151,7 +151,7 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             key={String(info.row.input_revision) + ":" + number(info.row.dependency_revision)}
             id={id}
             goal={goal}
-          /><JointHistory goal={goal} task={id} /></>
+          /><JointHistory goal={goal} task={info.row} /></>
         )}
       </div>
     </Localized>

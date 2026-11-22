@@ -2,11 +2,12 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from zeekagent.domain.browser_screenshots import BrowserScreenshots
 from zeekagent.domain.processes import Process, ProcessPage, ProcessStop
-from zeekagent.modules.execution.api.processes import ProcessService
+from zeekagent.modules.execution.api.processes import ProcessService, browser_screenshots
 from zeekagent.modules.service.internal.api.dependencies import (
     VERSIONED_IDEMPOTENT,
     IdempotencyKey,
@@ -24,6 +25,26 @@ def process_service(request: Request) -> ProcessService:
 
 
 Processes = Annotated[ProcessService, Depends(process_service)]
+
+
+@router.get(
+    "/processes/{process_id}/browser-screenshots",
+    operation_id="listProcessBrowserScreenshots",
+    summary="List original screenshots from a completed browser report",
+)
+async def process_screenshots(
+    process_id: str,
+    run_id: str,
+    session_id: str,
+    generation: Annotated[int, Query(ge=1)],
+    report_id: str,
+    service: Processes,
+    response: Response,
+) -> BrowserScreenshots:
+    response.headers["Cache-Control"] = "no-store"
+    return await browser_screenshots(
+        service.artifacts, process_id, run_id, session_id, generation, report_id
+    )
 
 
 @router.get("/runs/{run_id}/processes", operation_id="listRunProcesses")

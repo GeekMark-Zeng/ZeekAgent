@@ -28,6 +28,7 @@ from zeekagent.domain.hyper_tasks import (
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import narrower_permission
+from zeekagent.modules.storage.internal.persistence.browser_reports import latest_screenshot_report
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
@@ -479,6 +480,10 @@ class WorkItemQueue:
                     if error.code != ErrorCode.PERMISSION_DENIED:
                         raise
                 detail.execution = await execution_report(connection, detail)
+                if detail.execution:
+                    detail.browser_report = await latest_screenshot_report(
+                        connection, detail.session_id, detail.run_id, detail.execution.generation
+                    )
             return detail
 
     async def joint_attempts(

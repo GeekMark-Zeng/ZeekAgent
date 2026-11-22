@@ -9,6 +9,7 @@ import {
 } from "../../state/records";
 import { Glyph } from "../../ui";
 import { useVerificationBrowserState } from "../browser/use-verification-browser-state";
+import { BrowserReportLink } from "./BrowserReportLink";
 
 const checkLabels: Record<string, string> = {
   passed: "Passed",
@@ -105,6 +106,7 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
         ));
       })}
       <div className="hyper-evidence-links">
+        <BrowserReportLink task={task} report={record(task.browser_report)} />
         {browser?.executions.filter(page => page.session_id === sessionId &&
           page.run_id === runId && page.generation === generation).map(page => (
           <button key={page.id} type="button" className="text-button hyper-browser-link"

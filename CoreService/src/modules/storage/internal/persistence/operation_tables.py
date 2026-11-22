@@ -1,6 +1,16 @@
 """Side-effect state, stable action keys, and protected reconciliation evidence."""
 
-from sqlalchemy import JSON, Column, ForeignKey, Integer, String, Table, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    UniqueConstraint,
+    and_,
+)
 
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
@@ -35,4 +45,14 @@ retention_pins = Table(
     Column("owner_kind", String, primary_key=True),
     Column("owner_id", String, primary_key=True),
     Column("reason", String, nullable=False),
+)
+browser_evidence_by_operation = Index(
+    "ix_zeek_browser_evidence_by_operation",
+    retention_pins.c.owner_id,
+    retention_pins.c.target_id,
+    sqlite_where=and_(
+        retention_pins.c.target_kind == "artifact",
+        retention_pins.c.owner_kind == "operation",
+        retention_pins.c.reason == "Fixed browser SDK evidence",
+    ),
 )

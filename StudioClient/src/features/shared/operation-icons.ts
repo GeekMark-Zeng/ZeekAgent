@@ -115,6 +115,7 @@ export const operationIconPlans = {
   listJobOperations: ["jobOperations", "list"],
   listRunProcesses: ["processes", "list"],
   getProcess: ["processes", "read"],
+  listProcessBrowserScreenshots: ["processes", "list"],
   stopProcess: ["processes", "stop"],
   getRunSnapshot: ["snapshots", "read"],
   streamEvents: ["events", "list"],

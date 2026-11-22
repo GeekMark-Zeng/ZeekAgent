@@ -193,6 +193,7 @@ function SessionConversation({
       case "checkpoint": return { id: "checkpoints" as const };
       case "delivery_file": return { id: "changes" as const };
       case "browser_execution": return { id: `agent-browser:${source.id}` as const };
+      case "browser_report": return { id: "verification" as const };
       default: return { id: "conversation" as const };
     }
   }, [source]);
@@ -637,7 +638,8 @@ function SessionConversation({
                   />
                 )
               ),
-            verification: <VerificationPreview sessionId={selectedSessionId} />,
+            verification: <VerificationPreview sessionId={selectedSessionId}
+              report={source?.kind === "browser_report" ? source : undefined} />,
             files: (
               <WorkspaceFilePreview
                 workspaceId={

@@ -1,15 +1,16 @@
 import { useId, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { number, record, records, text } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { ReportDownload } from "./DeliveryReceipt";
+import { BrowserReportLink } from "./BrowserReportLink";
 
-function Attempts({ goal, task }: { goal: string; task: string }) {
+function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
   const page = useCoordinationPage(
     "listHyperJointAttempts",
     { objective_id: goal },
-    { task_id: task },
+    { task_id: text(task.id) },
   );
   const t = useTranslation();
   return (
@@ -73,6 +74,7 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
                 artifact={text(row.report_artifact_id)}
                 process={text(row.process_id)}
               />
+              <BrowserReportLink task={task} report={row} />
             </li>
           );
         })}
@@ -82,7 +84,7 @@ function Attempts({ goal, task }: { goal: string; task: string }) {
   );
 }
 
-export function JointHistory({ goal, task }: { goal: string; task: string }) {
+export function JointHistory({ goal, task }: { goal: string; task: RecordValue }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (

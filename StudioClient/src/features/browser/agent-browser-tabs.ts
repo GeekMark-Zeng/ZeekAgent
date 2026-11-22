@@ -34,7 +34,8 @@ export function useAgentBrowserTabs(
       (item) => item.session_id === sessionId,
     );
     const active = new Set(owned.map((item) => `agent-browser:${item.id}`));
-    const viewingSource = isAgentBrowserTabId(requestedPanel) && api.activePanel?.id === requestedPanel;
+    const viewingSource = (isAgentBrowserTabId(requestedPanel) || requestedPanel === "verification") &&
+      api.activePanel?.id === requestedPanel;
     for (const execution of owned) {
       if (seen.current.has(execution.id)) continue;
       seen.current.add(execution.id);
@@ -61,7 +62,7 @@ export function useAgentBrowserTabs(
     ) {
       showPanel(api, "verification", translator.current);
       followingShot.current = shot?.execution_id || "";
-    } else if (followingShot.current) {
+    } else if (!viewingSource && followingShot.current) {
       const next = owned.find((item) => item.id === followingShot.current);
       if (
         next?.step.startsWith("browser_") &&

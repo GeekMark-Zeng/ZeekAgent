@@ -1,10 +1,20 @@
 import { useTranslation } from "../../i18n";
+import type { ConversationSource } from "../../state/client-context";
 import { Glyph } from "../../ui";
 import { ArtifactPreview } from "../conversation/ArtifactPreview";
 import { usePanelVisible } from "../docking/panel-visibility";
 import { useVerificationBrowserState } from "./use-verification-browser-state";
+import { RecordedScreenshots } from "./RecordedScreenshots";
 
-export function VerificationPreview({ sessionId }: { sessionId: string }) {
+export function VerificationPreview({ sessionId, report }: {
+  sessionId: string;
+  report?: Extract<ConversationSource, { kind: "browser_report" }>;
+}) {
+  if (report) return <RecordedScreenshots key={report.reportId} sessionId={sessionId} report={report} />;
+  return <LatestScreenshot sessionId={sessionId} />;
+}
+
+function LatestScreenshot({ sessionId }: { sessionId: string }) {
   const t = useTranslation();
   const visible = usePanelVisible();
   const state = useVerificationBrowserState(sessionId);

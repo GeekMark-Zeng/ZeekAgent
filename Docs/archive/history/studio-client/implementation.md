@@ -5,6 +5,10 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 重启后复查浏览器原始截图
+
+用真实 Chromium 执行网页保存记录并重新打开的验收，随后启动独立 Windows 客户端读取已经落盘的报告。通过 Tab 和 Enter 从 Web 工单打开「验证预览」，面板显示报告第 6 步记录的 `image-6-reopened.png`。再次启动最终构建，用鼠标切到 1:1 后可读出 `Dock ledger 73`；Tab 聚焦图片后，左右方向键可以平移并返回原处。回归还核对了新截图同时出现、资料属于其他会话、图片暂时不可读和重试原图的情形。[浏览器面板](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 ## 2026-11-23 从工单查看正在执行的浏览器验证
 
 工单的「实时浏览器」入口使用会话、Run、代次和桌面执行 ID 定位标签。同会话的另一次执行可在后台建立标签，保留用户正在查看的页面。回归覆盖同 Run 的旧代次、其他会话、并发页面启动以及原页面结束。独立 Electron 进程也核实了测试会话的第 3 代身份和前台焦点恢复。[Studio 使用指南](../../../guides/studio-client.md#检查器)

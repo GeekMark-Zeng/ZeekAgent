@@ -39,6 +39,7 @@ export type ConversationSource =
       | { kind: "question" | "approval"; id: string; version: number }
       | { kind: "checkpoint"; id: string }
       | { kind: "browser_execution"; id: string }
+      | { kind: "browser_report"; id: string; reportId: string }
       | { kind: "delivery_file"; id: string; path: string; digest: string; revalidated: boolean }
     ));
 export interface ClientContext {

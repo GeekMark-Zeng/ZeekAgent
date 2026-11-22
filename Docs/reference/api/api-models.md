@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.144; 495 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.144; 498 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -935,6 +935,7 @@ Additional properties: false. Conditional definitions: none.
 | permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | dependency_revision | no | `(number \| null)` |  |
 | priority | no | `"normal" \| "urgent"` | default: "normal" |
+| browser_report | no | `(Schemas["BrowserReportReference"] \| null)` |  |
 
 ## HyperTaskPage
 
@@ -6554,3 +6555,34 @@ Additional properties: false. Conditional definitions: none.
 | path | yes | `string` | minLength: 1 |
 | digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
 | revalidated | yes | `boolean` |  |
+
+## BrowserScreenshot
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| step | yes | `number` | minimum: 0 |
+| artifact_id | yes | `string` | minLength: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| filename | yes | `string` | minLength: 1 |
+| media_type | yes | `"image/png" \| "image/jpeg"` |  |
+
+## BrowserScreenshots
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["BrowserScreenshot"]>` |  |
+
+## BrowserReportReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` | minLength: 1 |
+| generation | yes | `number` | minimum: 1 |
+| process_id | yes | `string` | minLength: 1 |
+| report_artifact_id | yes | `string` | minLength: 1 |

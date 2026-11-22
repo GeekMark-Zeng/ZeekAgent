@@ -254,6 +254,8 @@ paths:
     $ref: ./paths/processes.yaml#/~1api~1v1~1runs~1{run_id}~1processes
   /api/v1/processes/{process_id}:
     $ref: ./paths/processes.yaml#/~1api~1v1~1processes~1{process_id}
+  /api/v1/processes/{process_id}/browser-screenshots:
+    $ref: ./paths/processes.yaml#/~1api~1v1~1processes~1{process_id}~1browser-screenshots
   /api/v1/processes/{process_id}/stop:
     $ref: ./paths/processes.yaml#/~1api~1v1~1processes~1{process_id}~1stop
   /api/v1/runs/{run_id}/snapshot:
@@ -847,6 +849,9 @@ components:
       $ref: ./schemas/execution.yaml#/GrantPage
     ProcessPage:
       $ref: ./schemas/execution.yaml#/ProcessPage
+    BrowserScreenshot: {$ref: './schemas/execution.yaml#/BrowserScreenshot'}
+    BrowserReportReference: {$ref: './schemas/execution.yaml#/BrowserReportReference'}
+    BrowserScreenshots: {$ref: './schemas/execution.yaml#/BrowserScreenshots'}
     ChangeSetPage:
       $ref: ./schemas/execution.yaml#/ChangeSetPage
     ChangeFilePage:

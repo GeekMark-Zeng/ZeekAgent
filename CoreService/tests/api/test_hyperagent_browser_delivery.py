@@ -445,6 +445,38 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             assert [r["id"] for r in history["items"]] == [earlier[0]["evidence"]["run_id"]]
         joint = checklist[2]["evidence"]["joint"]
         assert joint["process_id"] == results["repaired"]["process_id"]
+        owner = (await client.get(f"{ROOT}/tasks/{checklist[2]['owner_task_id']}")).json()
+        assert owner.get("browser_report") == {
+            "process_id": joint["process_id"],
+            "report_artifact_id": joint["report_artifact_id"],
+            "run_id": joint["run_id"],
+            "generation": joint["generation"],
+        }
+        screenshot_url = f"/api/v1/processes/{joint['process_id']}/browser-screenshots"
+        scope = dict(
+            session_id=owner["session_id"],
+            run_id=joint["run_id"],
+            generation=joint["generation"],
+            report_id=joint["report_artifact_id"],
+        )
+        screenshots = await client.get(screenshot_url, params=scope)
+        assert screenshots.status_code == 200, screenshots.text
+        steps = results["repaired"]["browser"]["steps"]
+        index = next(i for i, step in enumerate(steps) if step["tool"] == "browser_take_screenshot")
+        (capture,) = screenshots.json()["items"]
+        (original_image,) = [a for a in steps[index]["artifacts"] if a["media_type"] == "image/png"]
+        assert capture["step"] == index and capture["artifact_id"] == original_image["artifact_id"]
+        assert capture["digest"] == original_image["digest"] and capture["filename"].endswith(
+            "reopened.png"
+        )
+        raw = await client.get(f"/api/v1/artifacts/{capture['artifact_id']}/content")
+        assert raw.status_code == 200 and raw.content.startswith(b"\x89PNG\r\n\x1a\n")
+        for wrong in (
+            {"session_id": "other-session"},
+            {"generation": scope["generation"] + 1},
+            {"report_id": results["broken"]["stdout_artifact_id"]},
+        ):
+            assert (await client.get(screenshot_url, params={**scope, **wrong})).status_code == 404
         assert joint["source"]["receipt_id"] == results["adopted"]["receipt_id"]
         history_url = ROOT + "/tasks/" + checklist[2]["owner_task_id"] + "/joint-attempts"
         page = (await client.get(history_url, params={"limit": 1, "objective_id": goal})).json()

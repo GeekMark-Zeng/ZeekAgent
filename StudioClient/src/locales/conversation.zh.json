@@ -1,4 +1,13 @@
 {
+  "Actual size": "\u539f\u59cb\u5927\u5c0f",
+  "Screenshot contents": "\u622a\u56fe\u5185\u5bb9",
+  "Fit screenshot to panel": "\u9002\u5e94\u9762\u677f\u5927\u5c0f",
+  "View verification screenshots": "\u67e5\u770b\u9a8c\u6536\u622a\u56fe",
+  "Recorded screenshots": "\u539f\u59cb\u9a8c\u6536\u622a\u56fe",
+  "Follow latest preview": "\u8ddf\u968f\u6700\u65b0\u9884\u89c8",
+  "This report contains no screenshots.": "\u8fd9\u6b21\u9a8c\u6536\u6ca1\u6709\u8bb0\u5f55\u622a\u56fe\u3002",
+  "Browser verification report not found.": "\u627e\u4e0d\u5230\u8fd9\u6b21\u6d4f\u89c8\u5668\u9a8c\u6536\u7684\u539f\u59cb\u62a5\u544a\u3002",
+  "The recorded browser evidence is unavailable.": "\u65e0\u6cd5\u8bfb\u53d6\u8fd9\u6b21\u9a8c\u6536\u7684\u539f\u59cb\u8bc1\u636e\u3002",
   "Live browser": "\u5b9e\u65f6\u6d4f\u89c8\u5668",
   "Open delivered file in Changes": "\u5728\u53d8\u66f4\u9875\u6253\u5f00\u539f\u4ea4\u4ed8\u6587\u4ef6",
   "Reverified without changes": "\u5df2\u590d\u9a8c\uff0c\u5185\u5bb9\u672a\u53d8",

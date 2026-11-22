@@ -1,30 +1,48 @@
 import { useEffect, useState } from "react";
 import { request, downloadFile } from "../../bridge/channel-client";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { record, text } from "../../state/records";
+import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import { useClient } from "../../state/client-context";
 export function ArtifactPreview({
   id,
   image = false,
+  expected,
+  actualSize,
 }: {
   id: string;
   image?: boolean;
+  expected?: { sessionId: string; digest: string };
+  actualSize?: boolean;
 }) {
-  return id ? <ArtifactContent id={id} image={image} /> : null;
+  return id ? <ArtifactContent key={id} id={id} image={image} expected={expected} actualSize={actualSize} /> : null;
 }
 
-function ArtifactContent({ id, image }: { id: string; image: boolean }) {
+function ArtifactContent({ id, image, expected, actualSize }: {
+  id: string; image: boolean; expected?: { sessionId: string; digest: string }; actualSize?: boolean;
+}) {
+  const t = useTranslation();
   const metadata = useQuery("getArtifact", { path: { artifact_id: id } }, !!id);
   const [url, setUrl] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const { notice } = useClient();
+  const recorded = !!expected;
+  const origin = record(metadata.row.origin);
+  const verified = !expected || (metadata.row.id === id && metadata.row.status === "ready" &&
+    metadata.row.digest === expected.digest && origin.session_id === expected.sessionId && origin.purpose === "evidence");
   useEffect(() => {
-    if (!image || !text(metadata.row.media_type).startsWith("image/")) return;
+    if (!verified || !image || !text(metadata.row.media_type).startsWith("image/")) return;
     let disposed = false;
     let objectUrl = "";
     void request("getArtifactContent", { path: { artifact_id: id } })
       .then((response) => {
-        if (disposed || !response.body_base64) return;
+        if (disposed) return;
+        if (!response.body_base64) {
+          if (recorded) setLoadError("The recorded browser evidence is unavailable.");
+          return;
+        }
         const bytes = Uint8Array.from(atob(response.body_base64), (character) =>
           character.charCodeAt(0),
         );
@@ -33,17 +51,36 @@ function ArtifactContent({ id, image }: { id: string; image: boolean }) {
         );
         setUrl(objectUrl);
       })
-      .catch((error) => notice(error.message));
+      .catch((error) => {
+        if (disposed) return;
+        const message = error instanceof Error ? error.message : String(error);
+        if (recorded) setLoadError(message);
+        else notice(message);
+      });
     return () => {
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, image, metadata.row.media_type]);
+  }, [id, image, metadata.row.media_type, verified, attempt, recorded]);
+  if (expected && !verified) {
+    return metadata.error || metadata.loaded
+      ? <p role="alert">{t(metadata.error?.message || "The recorded browser evidence is unavailable.")}</p>
+      : <p role="status">{t("Loading…")}</p>;
+  }
+  if (recorded && loadError) return <div className="browser-panel-empty" role="alert">
+    <p>{t(loadError)}</p>
+    <Button onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>{t("Retry")}</Button>
+  </div>;
+  if (recorded && !url) return <p className="browser-panel-empty" role="status">{t("Loading…")}</p>;
+  const picture = url && <img src={url} alt={text(metadata.row.filename, "Attached image")} />;
   return (
     <div className="message-artifact">
-      {url && (
-        <img src={url} alt={text(metadata.row.filename, "Attached image")} />
-      )}
+      {picture && actualSize !== undefined ? (
+        <div className="browser-capture-frame" data-actual-size={actualSize} tabIndex={actualSize ? 0 : undefined}
+          role="region" aria-label={t("Screenshot contents")}>
+          {picture}
+        </div>
+      ) : picture}
       <Button
         icon="download"
         onClick={() =>

@@ -106,6 +106,10 @@ HyperPrerequisitePage:
   title: HyperPrerequisitePage
 HyperTaskDetail:
   properties:
+    browser_report:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/BrowserReportReference'}
+      - {type: 'null'}
     priority: {type: string, enum: [normal, urgent], default: normal}
     dependency_revision:
       anyOf:
