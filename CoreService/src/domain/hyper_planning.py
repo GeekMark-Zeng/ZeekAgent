@@ -1,5 +1,6 @@
 """Model proposals and host-owned receipts for a global coordination decision."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -54,6 +55,7 @@ class HyperPlanningReceipt(StrictModel):
     job_id: str | None
     model_ref: str | None
     provider_name: str | None = None
+    responded_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)
     reason: str | None = None
     plan: HyperPlan | None = None
     summary: NonemptyString | None = Field(default=None, exclude_if=lambda value: value is None)

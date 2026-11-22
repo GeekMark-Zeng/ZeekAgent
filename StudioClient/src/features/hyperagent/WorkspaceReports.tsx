@@ -218,10 +218,12 @@ export function InquiryResponse({
   goal,
   inquiry,
   onContinue,
+  conversation = false,
 }: {
   goal: string;
   inquiry: RecordValue;
   onContinue?: (source: RecordValue) => void;
+  conversation?: boolean;
 }) {
   const t = useTranslation();
   const snapshot = record(inquiry.snapshot);
@@ -243,11 +245,11 @@ export function InquiryResponse({
       <header>
         <Glyph name="tower" size={16} />
         <strong>{title}</strong>
-        {progress ? (
+        {!conversation && (progress ? (
           <ReportTime instant={text(snapshot.captured_at)} />
         ) : (
           <span data-no-i18n>{text(inquiry.model_ref)}</span>
-        )}
+        ))}
       </header>
       {progress ? (
         <>

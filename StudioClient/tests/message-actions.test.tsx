@@ -21,10 +21,11 @@ function mount(
   role = "user",
   blocks = [{ type: "text", text: "Build **a game**" }],
   status = "completed",
+  language = "en",
 ) {
   localStorage.setItem(
     "zeek-studio-appearance",
-    JSON.stringify({ language: "en" }),
+    JSON.stringify({ language }),
   );
   const context = clientContext({ connected: false });
   const openAction = vi.fn();
@@ -48,6 +49,15 @@ function mount(
   );
   return { ...view, openAction, read };
 }
+
+it("formats message time and its full date using the selected interface language", () => {
+  const language = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("zh") ? "en" : "zh-CN";
+  const { container } = mount("user", undefined, "completed", language);
+  const time = container.querySelector("footer time")!;
+  const date = new Date(time.getAttribute("datetime")!);
+  expect(time.textContent).toBe(date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" }));
+  expect(time.getAttribute("data-tooltip")).toBe(date.toLocaleString(language));
+});
 
 it("places only time and copy below the user bubble without pin queries", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);

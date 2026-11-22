@@ -190,6 +190,8 @@ async def test_report_review_uses_the_published_workspace_summary_and_returns_a_
             and shared not in listed.text
         )
         lease, arguments, committed = await asyncio.wait_for(finished, 8)
+        job = (await client.get(f"/api/v1/jobs/{lease.job.id}")).json()
+        assert inquiry["responded_at"] == job["updated_at"]
         replayed = await finish(lease, "succeeded", **arguments)
         assert replayed.model_dump(mode="json") == committed.model_dump(mode="json")
         assert (

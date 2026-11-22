@@ -314,15 +314,10 @@ export default function App() {
           )}
           <main className="main-shell">
             <div className="page-content">
-              {page !== "sessions" && (
+              {page !== "sessions" && !coordinationActive && (
                 <div className="page-breadcrumb">
                   {page === "settings" ? (
                     <SettingsScopeHeading target={settingsTarget} />
-                  ) : coordinationActive ? (
-                    <div className="breadcrumb hyper-breadcrumb">
-                      <Glyph name="tower" />
-                      <strong>HyperAgent</strong>
-                    </div>
                   ) : (
                     heading
                   )}

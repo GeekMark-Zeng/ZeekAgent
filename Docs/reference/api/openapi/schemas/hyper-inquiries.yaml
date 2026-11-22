@@ -215,6 +215,12 @@ HyperWorkspaceReportPage:
   title: HyperWorkspaceReportPage
 HyperInquiryReceipt:
   properties:
+    responded_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      title: Responded At
     dependency_changes:
       items:
         $ref: ../openapi.yaml#/components/schemas/HyperDependencyChange

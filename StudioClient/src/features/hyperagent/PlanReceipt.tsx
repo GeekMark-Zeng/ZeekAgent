@@ -94,48 +94,52 @@ export function PlanReceipt({
   const summary = text(receipt.summary) || text(plan.summary);
   const reason = text(receipt.reason);
   if (!summary && receipt.status !== "blocked") return children ?? null;
-  const heading = t(
-    summary ? "Proposed work" : "Coordination needs attention",
-  );
-  const model = text(receipt.model_ref);
-  const provider = text(receipt.provider_name);
-  const modelName = model.slice(model.indexOf("/") + 1);
+  const heading = t(summary ? "Proposed work" : "Coordination needs attention");
   return (
     <section className="hyper-plan" data-proposal={!!summary} aria-label={heading}>
-      <header>
-        <Glyph name={summary ? "tower" : "warning"} size={16} />
-        <strong>{heading}</strong>
-        {model && (
-          <span data-no-i18n title={model}>
-            {provider ? `${modelName} · ${provider}` : modelName}
-          </span>
-        )}
-        {!!summary && !Array.isArray(plan.proposals) && (
-          <button type="button" className="hyper-original-toggle" aria-expanded={open}
-            aria-controls={panel} onClick={() => setOpen(!open)}>
-            <Glyph name="history" size={14} />{t("Original proposal")}
-            <Glyph name={open ? "down" : "right"} size={12} />
-          </button>
-        )}
-      </header>
-      {summary ? (
-        <>
-          <p data-no-i18n>{summary}</p>
-          {!open && children}
-          {Array.isArray(plan.proposals) ? (
-            children == null && <ProposalList proposals={plan.proposals} />
-          ) : <div id={panel} hidden={!open}>{open && <OriginalPlan
-            goal={goal} input={input} revision={revision} job={text(receipt.job_id)} />}</div>}
-        </>
-      ) : (
-        <p>
-          {t(
-            planningReasons[reason] ||
-              "Check the coordination model and its provider.",
-          )}
-          {reason && <small data-no-i18n>{reason}</small>}
+      {summary && (
+        <p className="hyper-plan-summary" data-no-i18n>
+          {summary}
         </p>
       )}
+      <div className={summary ? "hyper-plan-panel" : undefined}>
+        <header>
+          <Glyph name={summary ? "tower" : "warning"} size={16} />
+          <strong>{heading}</strong>
+          {!!summary && !Array.isArray(plan.proposals) && (
+            <button
+              type="button"
+              className="hyper-original-toggle"
+              aria-expanded={open}
+              aria-controls={panel}
+              onClick={() => setOpen(!open)}
+            >
+              <Glyph name="history" size={14} />
+              {t("Original proposal")}
+              <Glyph name={open ? "down" : "right"} size={12} />
+            </button>
+          )}
+        </header>
+        {summary ? (
+          <>
+            {!open && children}
+            {Array.isArray(plan.proposals) ? (
+              children == null && <ProposalList proposals={plan.proposals} />
+            ) : (
+              <div id={panel} hidden={!open}>
+                {open && (
+                  <OriginalPlan goal={goal} input={input} revision={revision} job={text(receipt.job_id)} />
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <p>
+            {t(planningReasons[reason] || "Check the coordination model and its provider.")}
+            {reason && <small data-no-i18n>{reason}</small>}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

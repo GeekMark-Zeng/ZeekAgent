@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
@@ -40,6 +41,95 @@ function setup() {
   return { context, view };
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("opens objective history from the current title and returns focus after Escape", async () => {
+  const goal = { id: "ledger", title: "Review the on-call handoff", intent: "active" };
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    return reply({ items: [] });
+  });
+  setup();
+  const picker = await screen.findByRole("button", { name: "Objective history" });
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  await waitFor(() => expect(picker.textContent).toContain(goal.title));
+  fireEvent.click(picker);
+  const current = await screen.findByRole("button", { name: goal.title });
+  expect(current.getAttribute("aria-current")).toBe("true");
+  current.focus();
+  fireEvent.keyDown(current, { key: "Escape" });
+  expect(picker.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(picker);
+  fireEvent.click(screen.getByRole("button", { name: "Workspace directory" }));
+  expect(picker.textContent).toContain(goal.title);
+});
+
+it("copies only the original request and attributes the plan to its recorded model and time", async () => {
+  const goal = { id: "ledger", title: "Quarterly ledger", intent: "active", version: 3, input_revision: 1 };
+  const instruction = "Check the first total.\nKeep the second total unchanged.";
+  const submitted = "2026-11-17T07:15:00Z", answered = "2026-11-17T07:17:00Z";
+  const row = {
+    id: "source", issuer_kind: "user", text: instruction, created_at: submitted, input_revision: 1,
+    planning: { status: "proposed", summary: "Inspect both totals", job_id: "first-job",
+      model_ref: "local/reviewer", provider_name: "Local", responded_at: answered },
+  };
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs") return reply({ items: [row] });
+    return reply({ items: [] });
+  });
+  const copied = vi.fn().mockResolvedValue(undefined);
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copied } });
+  try {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+    fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+    const user = await screen.findByRole("group", { name: "You" });
+    expect(user.querySelector("time")?.dateTime).toBe(submitted);
+    fireEvent.click(within(user).getByRole("button", { name: "Copy message" }));
+    await waitFor(() => expect(copied).toHaveBeenCalledWith(instruction));
+    const agent = within(screen.getByRole("log")).getByRole("group", { name: "HyperAgent" });
+    expect(within(agent).getByText("Inspect both totals")).toBeTruthy();
+    expect(agent.querySelector("footer time")?.getAttribute("datetime")).toBe(answered);
+    expect(within(agent.querySelector("footer")!).getByText("reviewer")).toBeTruthy();
+  } finally {
+    if (original) Object.defineProperty(navigator, "clipboard", original);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
+it("returns from an earlier history page directly to the latest requests in the same objective", async () => {
+  const goal = { id: "ledger", title: "Monthly statements", intent: "paused", input_revision: 4 };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "database" });
+    if (op === "listHyperObjectives") return reply({ items: [goal] });
+    if (op === "getHyperObjective") return reply(goal);
+    if (op === "listHyperObjectiveInputs") {
+      expect(options.path).toEqual({ objective_id: goal.id });
+      return options.query?.cursor === "previous"
+        ? reply({ items: [{ id: "old", text: "Original instruction", input_revision: 1 }] })
+        : reply({
+            items: [{ id: "latest", text: "Most recent instruction", input_revision: 4 }],
+            next_cursor: "previous",
+          });
+    }
+    return reply({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  fireEvent.click(await screen.findByRole("button", { name: "Older messages" }));
+  await screen.findByText("Original instruction");
+  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
+  await screen.findByText("Most recent instruction");
+  expect(screen.queryByText("Original instruction")).toBeNull();
+  expect(bridge.request.mock.calls.filter(([op]) => op === "submitHyperObjectiveInput")).toHaveLength(0);
+});
 
 it("shows loading feedback for a selected objective while its details are in flight", async () => {
   const goal = { id: "release", title: "Release readiness", intent: "active", version: 3 };
@@ -424,6 +514,8 @@ it("keeps a previous delivery with its original input and downloads that revisio
   fireEvent.click(await screen.findByText(goal.title));
   const previous = (await screen.findByText("Previously delivered")).closest("article")!;
   expect(previous.textContent).toContain("Ledger request 1");
+  const delivery = within(previous).getByText("Previously delivered").closest("section")!;
+  expect(delivery.querySelector("footer time")?.getAttribute("datetime")).toBe(completed(1).published_at);
   expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
   fireEvent.click(previous.querySelector("button[aria-label='Download verification report']")!);
   expect(bridge.downloadFile).toHaveBeenCalledWith("report-1", "verification-process-1.json");

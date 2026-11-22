@@ -167,6 +167,7 @@ async def inquiry_receipts(
                 select(
                     inquiries,
                     jobs.c.status.label("job_status"),
+                    jobs.c.updated_at.label("job_updated_at"),
                     objectives.c.review_required,
                     objectives.c.input_revision.label("plan_revision"),
                 )
@@ -269,6 +270,9 @@ async def inquiry_receipts(
             snapshot=r.snapshot,
             reason=reason,
             model_ref=(r.model_snapshot or {}).get("model_ref"),
+            responded_at=r.job_updated_at
+            if state == "answered" and r.job_status == "succeeded"
+            else None,
             analysis=HyperReviewAdvice.model_validate(
                 {k: saved[k] for k in HyperReviewAdvice.model_fields}
             )

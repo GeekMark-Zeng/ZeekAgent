@@ -766,6 +766,12 @@ HyperProposal:
   title: HyperProposal
 HyperPlanningReceipt:
   properties:
+    responded_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      title: Responded At
     input_revision:
       type: integer
       minimum: 1.0

@@ -160,6 +160,7 @@ def planning_fields(view: PlanView) -> tuple[ColumnElement[Any], ...]:
         .as_string()
         .label("provider_name"),
         jobs.c.status.label("job_status"),
+        jobs.c.updated_at.label("job_updated_at"),
         (
             case((proposed, func.json_extract(snapshot, "$.result.plan", type_=JSON)))
             if view == "full"
@@ -204,6 +205,11 @@ def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
         job_id=row["job_id"],
         model_ref=row["planning_model"],
         provider_name=row["provider_name"],
+        responded_at=(
+            row["job_updated_at"]
+            if status == "proposed" and row["job_status"] == "succeeded"
+            else None
+        ),
         plan=row["plan"] if status == "proposed" else None,
         summary=row["plan_summary"] if status == "proposed" else None,
     )

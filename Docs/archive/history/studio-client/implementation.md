@@ -5,6 +5,12 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 从目标标题切换会话，在原要求下查看协调回复
+
+正式 Electron 客户端连接隔离服务，在 1280 × 859 深色窗口和 640 × 799 浅色窗口展示同一份季度发布委托。用户气泡、发送时间与复制入口靠右，模型回复、两项工作区分工和当轮模型署名靠左。提交时间与答复时间分别对应两份持久记录，普通会话和协调对话的时间都按界面语言显示。两种窗口中，原要求和完整分工同时可见，页面与对话均无横向溢出。原图保存于本机 `.dev/studio-client/screenshots/hconversation-20261122/`。[当前设计](../../../design/studio-client/hyperagent-ui.md#协调对话与工作区定位)
+
+在标题中切换到有 35 条真实输入的另一目标，首页有 30 条，翻到较早的一页有 5 条。Home 可以定位本页首条要求，「跳到最新」能从较早页直接返回首页。标题上的历史选择器在两种宽度内均完整可见，Esc 关闭后焦点返回标题。切换到工作区目录仍能看到当前目标名称。宽屏交替选择两个目标 21 次，点击到检测到正确标题与消息内容为 54–66 毫秒，p95 为 65 毫秒，包含约 45 毫秒间隔的客户端观测等待。浅色窄屏另做 5 次，范围为 56–110 毫秒。分工内容使用受控本地模型，服务、工作区登记、消息和桌面交互均来自实际运行。[交互回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)
+
 ## 2026-11-22 后台浏览器参与持续运行验收
 
 长期回放可以在独立 profile 中隐藏浏览器测试窗口，同时使用原 Electron 宿主打开项目页、点击按钮及检验延迟到达的正文。两轮短回放之间重启服务并重新配对，二十项工作区执行均结算，每个目标只产生一个浏览器执行和一份最终通知。宿主关闭后活动浏览器执行数为零。首轮全天回放另已实测十分钟空闲期间的模型请求增量为零。[范围与复现步骤](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)

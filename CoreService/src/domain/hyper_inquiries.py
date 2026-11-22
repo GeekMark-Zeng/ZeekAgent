@@ -119,6 +119,7 @@ class HyperInquiryReceipt(StrictModel):
     snapshot: HyperProgressSnapshot
     status: Literal["recorded", "queued", "running", "answered", "blocked", "superseded"]
     model_ref: str | None = None
+    responded_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)
     reason: str | None = None
     analysis: HyperReviewAdvice | None = None
     sources: list[HyperReportReference] = Field(default_factory=list)

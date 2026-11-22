@@ -150,6 +150,8 @@ async def test_native_plan_keeps_its_accepted_model_and_creates_no_project_run(t
         original = "Review the local report together."
         first = await accepted(client, state["database_epoch"], original, "first")
         await asyncio.wait_for(entered.wait(), 8)
+        in_flight = (await client.get(f"{ROOT}/objectives/{first}")).json()["planning"]
+        assert "responded_at" not in in_flight
         switched = await choose(client, state, "second/test-model", "switch")
         assert switched.status_code == 200
         second = await accepted(client, state["database_epoch"], "A separate objective.", "second")
@@ -163,6 +165,12 @@ async def test_native_plan_keeps_its_accepted_model_and_creates_no_project_run(t
             (second_detail, "second/test-model"),
         ]:
             assert detail["planning"]["model_ref"] == model
+            job = (await client.get(f"/api/v1/jobs/{detail['planning']['job_id']}")).json()
+            assert detail["planning"]["responded_at"] == job["updated_at"]
+            history = await client.get(
+                f"{ROOT}/objectives/{detail['id']}/inputs", params={"plan_view": "summary"}
+            )
+            assert history.json()["items"][0]["planning"]["responded_at"] == job["updated_at"]
             assert (
                 detail["planning"]["plan"]["proposals"][0]["outcome"] == "Verify the local report"
             )

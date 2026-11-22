@@ -1,5 +1,5 @@
 .hyper-console:has(> .hyper-startup) {
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 .hyper-toolbar {
   background: var(--surface);
@@ -220,21 +220,26 @@
   .hyper-spinning { animation: none; }
 }
 .hyper-plan[data-proposal="true"] {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  overflow: clip;
+  border: 0;
   padding: 0;
 }
-.hyper-plan[data-proposal="true"] > header {
+.hyper-message .hyper-plan-summary {
+  margin: 0 0 12px;
+  line-height: 1.7;
+}
+.hyper-plan-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  overflow: clip;
+}
+.hyper-plan-panel > header {
   background: color-mix(in srgb, var(--blue) 5%, var(--surface));
   margin: 0;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: 6px 12px;
+  min-height: 36px;
 }
-.hyper-plan[data-proposal="true"] > header > span,
-.hyper-plan[data-proposal="true"] > header > strong + button { margin-inline-start: auto; }
-.hyper-plan[data-proposal="true"] > p { margin: 0; padding: 10px 14px; }
-.hyper-plan[data-proposal="true"] > :not(header, p, .hyper-targets) { margin-inline: 14px; }
+.hyper-plan-panel > header > button { margin-inline-start: auto; }
+.hyper-plan-panel > :not(header, .hyper-targets) { margin-inline: 12px; }
 .hyper-targets .hyper-assignment { margin: 0; }
 .hyper-assignment {
   padding: 0;

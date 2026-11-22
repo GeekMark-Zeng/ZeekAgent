@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -31,10 +31,14 @@ import "./objectives.css";
 import "./coordination-console.css";
 
 function History({
+  panelId,
+  selected,
   select,
   close,
 }: {
-  select: (id: string) => void;
+  panelId: string;
+  selected: string;
+  select: (id: string, title: string) => void;
   close: () => void;
 }) {
   const t = useTranslation();
@@ -48,7 +52,7 @@ function History({
   const next = text(page.row.next_cursor);
   return (
     <Localized>
-      <section className="hyper-history" aria-label={t("Objective history")}>
+      <section id={panelId} className="hyper-history" aria-label={t("Objective history")}>
         <header>
           <h2>Objective history</h2>
           <IconButton icon="close" label="Close history" onClick={close} />
@@ -64,11 +68,12 @@ function History({
           <button
             className="hyper-history-row"
             key={text(row.id)}
-            onClick={() => select(text(row.id))}
+            aria-current={row.id === selected || undefined}
+            onClick={() => select(text(row.id), text(row.title))}
           >
             <Glyph name="chat" size={17} />
             <strong data-no-i18n>{text(row.title)}</strong>
-            <Glyph name="chevron" size={14} />
+            <Glyph name={row.id === selected ? "check" : "chevron"} size={14} />
           </button>
         ))}
         <div className="hyper-page-links">
@@ -86,6 +91,16 @@ function History({
       </section>
     </Localized>
   );
+}
+
+function CoordinatorHeading({ children }: { children?: ReactNode }) {
+  return <div className="page-breadcrumb hyper-objective-heading">
+    <div className="breadcrumb hyper-breadcrumb">
+      <Glyph name="tower" />
+      <strong>HyperAgent</strong>
+      {children}
+    </div>
+  </div>;
 }
 
 function objectiveStatus(detail: RecordValue): { label: string; tone: string; icon: IconName } {
@@ -292,6 +307,32 @@ function Coordination({
     "conversation",
   );
   const [history, setHistory] = useState(false);
+  const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
+  const historyId = useId();
+  const historyTrigger = useRef<HTMLButtonElement>(null);
+  const historyAnchor = useRef<HTMLDivElement>(null);
+  function closeHistory() {
+    setHistory(false);
+    historyTrigger.current?.focus();
+  }
+  useEffect(() => {
+    if (!history) return;
+    const outside = (event: PointerEvent) => {
+      if (!historyAnchor.current?.contains(event.target as Node)) setHistory(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeHistory();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [history]);
   const [focus, setFocus] = useState<NoticeFocus>();
   const unread = useNoticeCount();
   const [dispatchSettings, setDispatchSettings] = useState(false);
@@ -303,6 +344,11 @@ function Coordination({
   const options = { path: { objective_id: id }, query: { plan_view: "summary" } };
   const visible = !!id && view === "conversation";
   const detail = useQuery("getHyperObjective", options, visible);
+  const currentTitle = detail.row.id === id ? text(detail.row.title) : "";
+  useEffect(() => {
+    if (currentTitle) setKnownHeading({ id, title: currentTitle });
+  }, [id, currentTitle]);
+  const selectedTitle = currentTitle || (knownHeading.id === id ? knownHeading.title : "");
   useEffect(() => {
     if (visible)
       return () =>
@@ -337,6 +383,22 @@ function Coordination({
   return (
     <Localized>
       <div ref={ref} className="hyper-console">
+        <CoordinatorHeading>
+          <span aria-hidden="true" className="hyper-heading-slash">/</span>
+          <div ref={historyAnchor} className="hyper-objective-picker">
+            <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
+              aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
+              className="hyper-objective-title" onClick={() => setHistory(!history)}>
+              <span data-no-i18n>{selectedTitle || t(id ? "Objective history" : "New objective")}</span>
+              <Glyph name="down" size={13} />
+            </button>
+            {history && <History panelId={historyId} selected={id} select={(value, title) => {
+              setKnownHeading({ id: value, title });
+              select(value);
+              historyTrigger.current?.focus();
+            }} close={closeHistory} />}
+          </div>
+        </CoordinatorHeading>
         <div className="hyper-toolbar">
           <div
             className="hyper-views"
@@ -389,12 +451,6 @@ function Coordination({
               />
             )}
             <IconButton
-              icon="history"
-              label="Objective history"
-              aria-expanded={history}
-              onClick={() => setHistory(!history)}
-            />
-            <IconButton
               icon="plus"
               label="New objective"
               onClick={() => select("")}
@@ -402,7 +458,6 @@ function Coordination({
           </div>
         </div>
         <StartupRecoveryNotice progress={startup} />
-        {history && <History select={select} close={() => setHistory(false)} />}
         {view === "notifications" ? (
           <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
         ) : view === "directory" ? (
@@ -464,10 +519,10 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
     }
   }, [api, epoch, capacity.service_limit, full, dispatch]);
   if (state.error)
-    return <QueryError message={state.error.message} retry={state.reload} />;
+    return <><CoordinatorHeading /><QueryError message={state.error.message} retry={state.reload} /></>;
   if (!epoch)
     return (
-      <Localized>
+      <Localized><CoordinatorHeading />
         <p role="status" className="hyper-empty">
           Loading…
         </p>
@@ -493,7 +548,7 @@ export function HyperAgentPage() {
   );
   if (!client.connected)
     return (
-      <Localized>
+      <Localized><CoordinatorHeading />
         <p className="hyper-empty">Connect to open HyperAgent.</p>
       </Localized>
     );

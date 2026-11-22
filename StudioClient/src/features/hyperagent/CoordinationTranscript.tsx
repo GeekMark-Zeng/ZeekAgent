@@ -1,0 +1,135 @@
+import { useLayoutEffect, type ReactNode } from "react";
+import { useTranslation } from "../../i18n";
+import { text, type RecordValue } from "../../state/records";
+import { Glyph, IconButton } from "../../ui";
+import { MessageFooter, MessageTime } from "../conversation/MessageFooter";
+import { MessageNavigation } from "../conversation/MessageNavigation";
+import { useConversationScroll } from "../conversation/use-conversation-scroll";
+import "../conversation/conversation-navigation.css";
+
+function asUserMessage(row: RecordValue): RecordValue {
+  return {
+    id: row.id,
+    role: "user",
+    created_at: row.created_at,
+    content_blocks: [{ type: "text", text: text(row.text) }],
+  };
+}
+
+export function UserInstruction({
+  row,
+  status,
+  pending = false,
+}: {
+  row: RecordValue;
+  status: string;
+  pending?: boolean;
+}) {
+  const t = useTranslation();
+  return (
+    <div
+      role="group"
+      className="message user hyper-input-message"
+      data-message-id={pending ? undefined : text(row.id)}
+      aria-label={t("You")}
+      aria-busy={pending || undefined}
+    >
+      <div className="message-content hyper-user-bubble" data-no-i18n>
+        {text(row.text)}
+      </div>
+      <div className="hyper-input-meta">
+        {status && <small>{t(status)}</small>}
+        {!pending && <MessageFooter message={asUserMessage(row)} />}
+      </div>
+    </div>
+  );
+}
+
+export function CoordinatorSignature({
+  model,
+  provider,
+  instant,
+}: {
+  model?: string;
+  provider?: string;
+  instant?: string;
+}) {
+  return (
+    <footer className="hyper-signature" data-no-i18n>
+      <Glyph name="tower" size={14} />
+      <span>HyperAgent</span>
+      {model && (
+        <span className="hyper-author-model" title={model}>
+          <span>{model.slice(model.indexOf("/") + 1)}</span>
+          {provider && <> · {provider}</>}
+        </span>
+      )}
+      <MessageTime instant={instant} />
+    </footer>
+  );
+}
+
+export function CoordinationViewport({
+  rows,
+  data,
+  sent,
+  pending,
+  earlier,
+  showLatest,
+  children,
+}: {
+  rows: RecordValue[];
+  data: unknown;
+  sent: number;
+  pending: boolean;
+  earlier: boolean;
+  showLatest: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslation();
+  const scroll = useConversationScroll(sent, data);
+  const byId = new Map(rows.map((row) => [text(row.id), row]));
+  const users = scroll.userIds.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [asUserMessage(row)] : [];
+  });
+  useLayoutEffect(() => {
+    if (pending || sent) scroll.jumpToLatest();
+  }, [pending, sent, scroll.jumpToLatest]);
+  return (
+    <div className={`message-viewport hyper-transcript${users.length > 1 ? " has-message-navigation" : ""}`}>
+      <div
+        ref={scroll.scrollRef}
+        onScroll={scroll.onScroll}
+        className="message-scroll hyper-message-scroll"
+        role="log"
+        aria-label={t("Message history")}
+        aria-live="polite"
+        tabIndex={0}
+      >
+        <div ref={scroll.contentRef} className="message-scroll-content">
+          {children}
+        </div>
+      </div>
+      {users.length > 1 && scroll.area && (
+        <MessageNavigation
+          messages={users}
+          viewport={scroll.area}
+          activeId={scroll.activeId}
+          onJump={scroll.jumpToMessage}
+        />
+      )}
+      {(scroll.away || earlier) && (
+        <IconButton
+          icon="down"
+          label="Jump to latest"
+          className="icon-button jump-latest"
+          onClick={() => {
+            if (earlier) showLatest();
+            else scroll.jumpToLatest();
+          }}
+        />
+      )}
+    </div>
+  );
+}

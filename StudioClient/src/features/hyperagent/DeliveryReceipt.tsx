@@ -3,6 +3,7 @@ import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { number, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
+import { CoordinatorSignature } from "./CoordinationTranscript";
 
 export function ReportDownload({
   artifact,
@@ -46,7 +47,6 @@ export function DeliveryReceipt({
         <strong>
           {t(current ? "Objective delivered" : "Previously delivered")}
         </strong>
-        <time dateTime={published}>{new Date(published).toLocaleString()}</time>
       </header>
       <p>
         {t("{count} verified outcomes").replace(
@@ -61,6 +61,7 @@ export function DeliveryReceipt({
           process={text(report.process_id)}
         />
       ))}
+      <CoordinatorSignature instant={published} />
     </section>
   );
 }

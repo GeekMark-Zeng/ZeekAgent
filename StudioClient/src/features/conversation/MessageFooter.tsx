@@ -1,6 +1,19 @@
+import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { number, records, text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
+
+export function MessageTime({ instant }: { instant?: string }) {
+  const { preferences } = usePreferences();
+  const date = instant ? new Date(instant) : null;
+  if (!date || !Number.isFinite(date.getTime())) return null;
+  const full = date.toLocaleString(preferences.language);
+  return (
+    <time dateTime={instant} data-no-i18n aria-label={full} data-tooltip={full}>
+      {date.toLocaleTimeString(preferences.language, { hour: "2-digit", minute: "2-digit" })}
+    </time>
+  );
+}
 
 export function MessageFooter({ message }: { message: RecordValue }) {
   const { openAction, notice } = useClient();
@@ -19,9 +32,6 @@ export function MessageFooter({ message }: { message: RecordValue }) {
     ) &&
     !!content.trim();
   if (!user && !canFork) return null;
-  const createdAt = text(message.created_at);
-  const date = createdAt ? new Date(createdAt) : null;
-  const validDate = date && !Number.isNaN(date.getTime());
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(content);
@@ -32,15 +42,7 @@ export function MessageFooter({ message }: { message: RecordValue }) {
   };
   return (
     <footer className="message-footer">
-      {user && validDate && (
-        <time
-          dateTime={createdAt}
-          data-no-i18n
-          data-tooltip={date.toLocaleString()}
-        >
-          {date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-        </time>
-      )}
+      {user && <MessageTime instant={text(message.created_at)} />}
       {user && (
         <IconButton
           icon="copy"

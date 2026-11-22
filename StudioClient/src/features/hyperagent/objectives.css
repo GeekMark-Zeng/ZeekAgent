@@ -1,7 +1,7 @@
 .hyper-console {
   position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   container-type: inline-size;
   height: 100%;
   min-height: 0;
@@ -71,8 +71,9 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px clamp(16px, 3vw, 40px);
+  padding: 16px clamp(16px, 3vw, 40px);
 }
+.hyper-transcript .message-scroll-content:has(.hyper-intro) { height: 100%; }
 .hyper-intro {
   height: 100%;
   display: grid;
@@ -97,10 +98,23 @@
   margin: 0;
   color: var(--muted);
 }
-.hyper-message {
-  border-bottom: 1px solid var(--line);
-  padding: 15px 0;
+.hyper-turn + .hyper-turn { margin-block-start: 26px; }
+.hyper-turn .hyper-input-message { margin-block: 8px 18px; min-width: 0; }
+.hyper-user-bubble { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.hyper-input-meta, .hyper-signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
+.hyper-input-meta { justify-content: flex-end; min-height: 24px; }
+.hyper-input-meta small { font-size: calc(10rem / 14); }
+.hyper-signature { margin-block-start: 9px; font-size: calc(11rem / 14); }
+.hyper-signature svg { flex-shrink: 0; }
+.hyper-author-model { border-inline-start: 1px solid var(--line); padding-inline-start: 7px; overflow-wrap: anywhere; }
+.hyper-response { padding-block: 0 8px; }
 .hyper-message header {
   gap: 12px;
 }
@@ -114,9 +128,7 @@
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
-.hyper-pending {
-  opacity: 0.8;
-}
+.hyper-input-message[aria-busy="true"] .hyper-input-meta { color: var(--blue); }
 .hyper-objective-loading {
   display: flex;
   align-items: center;
@@ -232,7 +244,7 @@
   padding: 1px 2px;
 }
 .hyper-composer footer {
-  justify-content: space-between;
+  justify-content: flex-start;
   color: var(--muted);
 }
 .hyper-composer footer .icon-button:not(:disabled) {
@@ -603,11 +615,11 @@
 }
 .hyper-history {
   position: absolute;
-  top: 42px;
-  inset-inline-end: 8px;
-  z-index: 2;
-  width: min(345px, 96%);
-  max-height: 75%;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  z-index: 8;
+  width: min(345px, calc(100cqw - 145px));
+  max-height: min(440px, 65vh);
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -615,6 +627,28 @@
   background: var(--surface);
   box-shadow: 0 8px 24px #0003;
 }
+.hyper-objective-heading { position: relative; z-index: 3; }
+.hyper-objective-heading .breadcrumb { min-width: 0; overflow: visible; }
+.hyper-heading-slash { color: var(--faint); }
+.hyper-objective-picker { position: relative; min-width: 0; }
+.hyper-objective-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.hyper-objective-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hyper-objective-title > svg { flex-shrink: 0; color: var(--muted); }
+.hyper-objective-title:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
+.hyper-history-row[aria-current="true"] { color: var(--blue); }
 .hyper-history header {
   justify-content: space-between;
   padding: 0 6px 5px;

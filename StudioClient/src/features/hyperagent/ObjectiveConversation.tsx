@@ -6,6 +6,7 @@ import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { CoordinatorModel } from "./CoordinatorModel";
+import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
@@ -98,6 +99,8 @@ export function InputHistory({
   currentCompletion,
   focus,
   onContinue,
+  leading,
+  pending,
 }: {
   id: string;
   epoch: string;
@@ -108,17 +111,19 @@ export function InputHistory({
   currentCompletion?: string;
   focus?: NoticeFocus;
   onContinue?: (source: RecordValue) => void;
+  leading?: ReactNode;
+  pending?: string;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
-  const { api, selectWorkspace, selectSession } = useClient();
+  const { api } = useClient();
   const options = {
     path: { objective_id: id },
     query: { limit: 30, plan_view: "summary", ...(cursor && { cursor }),
       ...(focus?.kind === "delivery" && { input_revision: focus.revision }),
       ...(focus?.kind === "target" && revision && { input_revision: revision }) },
   };
-  const page = useQuery("listHyperObjectiveInputs", options);
+  const page = useQuery("listHyperObjectiveInputs", options, !!id);
   const queryKey = api.key("listHyperObjectiveInputs", options);
   const containsCurrent =
     page.loaded &&
@@ -134,12 +139,14 @@ export function InputHistory({
   useEffect(() => {
     setPrevious([]);
   }, [onLatest]);
-  if (page.error)
-    return <QueryError message={page.error.message} retry={page.reload} />;
-  const next = text(page.row.next_cursor);
+  const next = page.error ? "" : text(page.row.next_cursor);
+  const rows = page.error ? [] : [...page.rows].reverse();
   return (
-    <Localized>
-      <>
+    <CoordinationViewport key={cursor || "latest"} rows={rows} data={page.data} sent={onLatest}
+      pending={!!pending} earlier={!!cursor} showLatest={() => setPrevious([])}>
+      <Localized>
+        {leading}
+        {page.error && <QueryError message={page.error.message} retry={page.reload} />}
         {(next || previous.length > 0) && (
           <div className="hyper-page-links">
             {next && (
@@ -160,58 +167,121 @@ export function InputHistory({
             )}
           </div>
         )}
-        {!page.loaded && (
+        {id && !page.loaded && !page.error && (
           <p className="hyper-muted" role="status">
             Loading…
           </p>
         )}
-        {[...page.rows].reverse().map((row) => (
-          <article key={text(row.id)} className="hyper-message">
-            <header>
-              <strong>You</strong>
-              <span>{deliveryLabel(text(row.delivery_state))}</span>
-            </header>
-            <p data-no-i18n>{text(row.text)}</p>
-            {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
-            {!!row.inquiry && <InquiryResponse goal={id} inquiry={record(row.inquiry)} onContinue={onContinue} />}
-            {records(row.deliveries).length > 0 && (
-              <ul className="hyper-input-deliveries">
-                {records(row.deliveries).map((delivery) => (
-                  <li key={text(delivery.work_item_id)}>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={!delivery.session_id}
-                      onClick={() => {
-                        selectWorkspace(text(delivery.workspace_id));
-                        selectSession(text(delivery.session_id));
-                      }}
-                    >
-                      <Glyph name="chat" size={13} />
-                      <span data-no-i18n>{text(delivery.workspace_name)}</span>
-                      <span data-no-i18n>{text(delivery.outcome)}</span>
-                    </button>
-                    <small>{recipientStatus(delivery)}</small>
-                    {!!delivery.continue_from && <ResultSourceLink goal={id} source={record(delivery.continue_from)} />}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
-            <PlanReceipt receipt={record(row.planning)} goal={id}
-              input={text(row.id)} revision={number(row.input_revision)}>
-              {revision && row.input_revision === revision
-                ? children
-                : undefined}
-            </PlanReceipt>
-            {!!record(row.planning).job_id && <CoordinationBasis goal={id} decision={text(row.id)} />}
-            {records(row.completions).filter(receipt => focus?.kind !== "delivery" || receipt.id === focus.id).map((receipt) =>
-              <DeliveryReceipt key={text(receipt.id)} receipt={receipt} current={receipt.id === currentCompletion} />
-            )}
-          </article>
-        ))}
-      </>
-    </Localized>
+        {rows.map(row => <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
+          currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
+          {revision === row.input_revision ? children : undefined}
+        </ObjectiveTurn>)}
+        {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending />}
+      </Localized>
+    </CoordinationViewport>
+  );
+}
+
+function ObjectiveTurn({
+  row,
+  id,
+  epoch,
+  currentCompletion,
+  focus,
+  onContinue,
+  children,
+}: {
+  row: RecordValue;
+  id: string;
+  epoch: string;
+  currentCompletion?: string;
+  focus?: NoticeFocus;
+  onContinue?: (source: RecordValue) => void;
+  children?: ReactNode;
+}) {
+  const { selectWorkspace, selectSession } = useClient();
+  const t = useTranslation();
+  const plan = record(row.planning);
+  const inquiry = record(row.inquiry);
+  const hasPlan = !!text(plan.summary) || !!text(record(plan.plan).summary);
+  const deliveries = records(row.deliveries);
+  const completions = records(row.completions).filter(
+    (receipt) => focus?.kind !== "delivery" || receipt.id === focus.id,
+  );
+  const issuedByAgent = row.issuer_kind === "coordinator";
+  const hasResponse =
+    issuedByAgent ||
+    hasPlan ||
+    plan.status === "blocked" ||
+    !!row.profile_edit ||
+    !!row.inquiry ||
+    !!deliveries.length ||
+    !!records(row.file_handoffs).length ||
+    !!children;
+  let model = "";
+  let instant = issuedByAgent ? text(row.created_at) : "";
+  if (hasPlan) {
+    model = text(plan.model_ref);
+    instant = text(plan.responded_at);
+  } else if (inquiry.kind === "status") {
+    instant = text(record(inquiry.snapshot).captured_at);
+  } else if (inquiry.status === "answered") {
+    model = text(inquiry.model_ref);
+    instant = text(inquiry.responded_at);
+  }
+  const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} /> : null;
+  return (
+    <article className="hyper-turn">
+      {!issuedByAgent && <UserInstruction row={row} status={deliveryLabel(text(row.delivery_state))} />}
+      {hasResponse && (
+        <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
+          {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
+          {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
+          {!!row.inquiry && (
+            <InquiryResponse goal={id} inquiry={inquiry} onContinue={onContinue} conversation />
+          )}
+          {deliveries.length > 0 && (
+            <ul className="hyper-input-deliveries">
+              {deliveries.map((delivery) => (
+                <li key={text(delivery.work_item_id)}>
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={!delivery.session_id}
+                    onClick={() => {
+                      selectWorkspace(text(delivery.workspace_id));
+                      selectSession(text(delivery.session_id));
+                    }}
+                  >
+                    <Glyph name="chat" size={13} />
+                    <span data-no-i18n>{text(delivery.workspace_name)}</span>
+                    <span data-no-i18n>{text(delivery.outcome)}</span>
+                  </button>
+                  <small>{t(recipientStatus(delivery))}</small>
+                  {!!delivery.continue_from && (
+                    <ResultSourceLink goal={id} source={record(delivery.continue_from)} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
+          <PlanReceipt receipt={plan} goal={id} input={text(row.id)} revision={number(row.input_revision)}>
+            {children}
+          </PlanReceipt>
+          {basis}
+          <CoordinatorSignature model={model} provider={text(plan.provider_name)} instant={instant} />
+        </div>
+      )}
+      {!hasResponse && basis}
+      {completions.map((receipt) => (
+        <DeliveryReceipt
+          key={text(receipt.id)}
+          receipt={receipt}
+          current={receipt.id === currentCompletion}
+        />
+      ))}
+    </article>
   );
 }
 
@@ -313,7 +383,6 @@ export function ObjectiveConversation({
   const [latest, setLatest] = useState(0);
   const alive = useRef(true),
     busy = useRef(false);
-  const log = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const revision = Number(record(detail.planning).input_revision) || Number(detail.input_revision) || 0;
   const hasPlan = Boolean(
@@ -389,10 +458,6 @@ export function ObjectiveConversation({
       flush();
     };
   }, [slot]);
-  useEffect(() => {
-    if (log.current && (sending || latest))
-      log.current.scrollTop = log.current.scrollHeight;
-  }, [sending, latest]);
   function update(value: Draft, persist = false) {
     setDraft(value);
     saveDraft(slot, value, persist || !value.text);
@@ -523,18 +588,6 @@ export function ObjectiveConversation({
         className="hyper-dialogue"
         aria-label={t("Objective conversation")}
       >
-        <div
-          ref={log}
-          className="hyper-message-scroll"
-          role="log"
-          aria-live="polite"
-        >
-          {focus && <button type="button" className="text-button hyper-notice-back" onClick={clearFocus}>
-            <Glyph name="back" size={14} />{t("Show full conversation")}
-          </button>}
-          {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&
-            <p role="status">{t("This workspace choice is no longer available.")}</p>}
-          {id ? (
             <InputHistory
               id={id}
               epoch={epoch}
@@ -543,6 +596,19 @@ export function ObjectiveConversation({
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
               focus={focus}
+              pending={sending ? draft.text : undefined}
+              leading={<>
+                {focus && <button type="button" className="text-button hyper-notice-back" onClick={clearFocus}>
+                  <Glyph name="back" size={14} />{t("Show full conversation")}
+                </button>}
+                {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&
+                  <p role="status">{t("This workspace choice is no longer available.")}</p>}
+                {!id && !sending && <div className="hyper-intro">
+                  <Glyph name="tower" size={34} />
+                  <h2>New objective</h2>
+                  <p>What should the workspace agents work on together?</p>
+                </div>}
+              </>}
               onContinue={canSend && !sending && !reply && !draft.files?.length ? continueResult : undefined}
             >
               {hasPlan && (targetPage.error || targetPage.rows.length > 0) ? (
@@ -600,25 +666,6 @@ export function ObjectiveConversation({
                 <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
-          ) : (
-            !sending && (
-              <div className="hyper-intro">
-                <Glyph name="tower" size={34} />
-                <h2>New objective</h2>
-                <p>What should the workspace agents work on together?</p>
-              </div>
-            )
-          )}
-          {sending && (
-            <article className="hyper-message hyper-pending">
-              <header>
-                <strong>You</strong>
-                <span>Submitting…</span>
-              </header>
-              <p data-no-i18n>{draft.text}</p>
-            </article>
-          )}
-        </div>
         <form
           className="hyper-composer"
           onSubmit={(e) => {
