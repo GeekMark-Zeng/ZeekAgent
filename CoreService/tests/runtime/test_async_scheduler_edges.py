@@ -1,9 +1,11 @@
 """Slow coordination in one conversation must not block coordination in another."""
 
 import asyncio
+import gc
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from weakref import ref
 
 import pytest
 
@@ -14,11 +16,149 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.domain.agent_tasks import AgentTaskMessageCreate
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic
 from zeekagent.modules.agent.internal.application.agent_tasks import AgentTaskService
 from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
 from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
+
+
+async def test_quickly_finished_runs_can_be_collected_while_the_scheduler_remains_online():
+    class RunId(str):
+        pass
+
+    async def finish(**_):
+        pass
+
+    scheduler = AgentTaskScheduler(SimpleNamespace(runs=SimpleNamespace(database=object())))
+
+    async def finish_before_first_tick(identifier):
+        scheduler.attach(
+            SimpleNamespace(
+                parent=SimpleNamespace(run=SimpleNamespace(id=identifier)),
+                coordinator=SimpleNamespace(close=finish),
+                child_scope=SimpleNamespace(cancel=finish),
+            )
+        )
+        await scheduler.release(identifier, cancelled=False)
+        await scheduler.release(identifier, cancelled=True)
+        return ref(identifier)
+
+    try:
+        completed = [await finish_before_first_tick(RunId(f"round-{i}")) for i in range(64)]
+        await scheduler.tick()
+        gc.collect()
+        assert sum(reference() is not None for reference in completed) == 0
+    finally:
+        await scheduler.close()
+
+
+async def test_overlapping_releases_close_the_child_scope_once():
+    entered, allow_close = asyncio.Event(), asyncio.Event()
+
+    async def close(**_):
+        entered.set()
+        await allow_close.wait()
+
+    coordinator = SimpleNamespace(close=AsyncMock(side_effect=close))
+    child = SimpleNamespace(cancel=AsyncMock())
+    runs = SimpleNamespace(
+        database=object(), get=AsyncMock(return_value=SimpleNamespace(status="completed"))
+    )
+    scheduler = AgentTaskScheduler(SimpleNamespace(runs=runs))
+    scheduler.attach(
+        SimpleNamespace(
+            parent=SimpleNamespace(run=SimpleNamespace(id="run")),
+            coordinator=coordinator,
+            child_scope=child,
+        )
+    )
+    first = asyncio.create_task(scheduler.release("run", cancelled=False))
+    second = asyncio.create_task(scheduler.release("run", cancelled=True))
+    try:
+        await asyncio.wait_for(entered.wait(), 1)
+        assert not first.done() and not second.done()
+    finally:
+        allow_close.set()
+        await asyncio.gather(first, second)
+        await scheduler.close()
+    coordinator.close.assert_awaited_once()
+    child.cancel.assert_awaited_once()
+
+
+@pytest.mark.parametrize("signal", ["notification", "external_failure"])
+async def test_a_late_task_signal_does_not_retain_an_unattached_run(signal):
+    class RunId(str):
+        pass
+
+    scheduler = AgentTaskScheduler(SimpleNamespace(runs=SimpleNamespace(database=object())))
+
+    async def deliver():
+        identifier = RunId("released")
+        if signal == "notification":
+            await scheduler.notify(identifier)
+        else:
+            await scheduler.external_failure(
+                identifier,
+                Diagnostic(
+                    code="provider_unavailable", severity="error", message="Provider unavailable."
+                ),
+            )
+        return ref(identifier)
+
+    reference = await deliver()
+    await scheduler.tick()
+    gc.collect()
+    assert reference() is None
+
+
+async def test_external_failure_still_pauses_the_attached_run(monkeypatch):
+    monkeypatch.setattr(
+        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        AsyncMock(return_value=None),
+    )
+    paused = asyncio.Event()
+    run = SimpleNamespace(id="active", generation=2, status="running", phases=[])
+
+    async def set_waiting(identifier, generation, status, reason):
+        assert (identifier, generation, status, reason) == (
+            "active",
+            2,
+            "paused",
+            "Provider unavailable.",
+        )
+        run.status = status
+        paused.set()
+
+    driver = SimpleNamespace(
+        runs=SimpleNamespace(
+            database=object(), get=AsyncMock(return_value=run), set_waiting=set_waiting
+        ),
+        controls={},
+        processes=SimpleNamespace(stop_run=AsyncMock()),
+        journal=SimpleNamespace(phase=AsyncMock()),
+    )
+    scheduler = AgentTaskScheduler(driver)
+    scheduler.attach(
+        SimpleNamespace(
+            parent=SimpleNamespace(run=run),
+            coordinator=SimpleNamespace(close=AsyncMock()),
+            child_scope=SimpleNamespace(cancel=AsyncMock()),
+            repository=SimpleNamespace(list=AsyncMock(return_value=[])),
+        )
+    )
+    try:
+        await scheduler.external_failure(
+            run.id,
+            Diagnostic(
+                code="provider_unavailable", severity="error", message="Provider unavailable."
+            ),
+        )
+        await asyncio.wait_for(paused.wait(), 1)
+        driver.processes.stop_run.assert_awaited_once_with("active")
+    finally:
+        await scheduler.close()
 
 
 async def test_unchanged_runs_skip_expensive_reconciliation_but_notifications_are_immediate(

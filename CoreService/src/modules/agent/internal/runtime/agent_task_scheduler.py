@@ -4,6 +4,7 @@ import asyncio
 import logging
 from contextvars import Context
 from typing import TYPE_CHECKING
+from weakref import WeakValueDictionary
 
 from sqlalchemy import select
 
@@ -39,7 +40,8 @@ class AgentTaskScheduler:
         self.wake = asyncio.Event()
         self.worker: asyncio.Task[None] | None = None
         self.stopping = False
-        self.locks: dict[str, asyncio.Lock] = {}
+        # Holders and waiters keep the same release lock alive until they finish.
+        self.locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self.controllers: dict[str, asyncio.Task[None]] = {}
         self.last_accounted: dict[str, float] = {}
         self.coordination_failures: dict[str, int] = {}
@@ -86,13 +88,16 @@ class AgentTaskScheduler:
         )
 
     async def notify(self, run_id: str) -> None:
-        self.dirty.add(run_id)
-        self.wake.set()
+        # An attachment always requests its own reconciliation.
+        if run_id in self.entries:
+            self.dirty.add(run_id)
+            self.wake.set()
 
     async def external_failure(self, run_id: str, diagnostic: Diagnostic) -> None:
         # Only a new failure notifies this boundary; historical failed reports cannot retrigger it.
-        self.external_failures.setdefault(run_id, diagnostic)
-        await self.notify(run_id)
+        if run_id in self.entries:
+            self.external_failures.setdefault(run_id, diagnostic)
+            await self.notify(run_id)
 
     async def notify_task(self, task_id: str) -> None:
         async with self.driver.runs.database.engine.connect() as connection:
@@ -118,6 +123,8 @@ class AgentTaskScheduler:
         )
 
     async def release(self, run_id: str, *, cancelled: bool) -> None:
+        if run_id not in self.entries:
+            return
         async with self.locks.setdefault(run_id, asyncio.Lock()):
             entry = self.entries.get(run_id)
             if entry is None:
@@ -163,7 +170,6 @@ class AgentTaskScheduler:
         for run_id, controller in list(self.controllers.items()):
             if controller.done() and run_id not in self.entries:
                 self.controllers.pop(run_id)
-                self.locks.pop(run_id, None)
         for run_id, entry in list(self.entries.items()):
             previous = self.controllers.get(run_id)
             if previous is not None and not previous.done():
