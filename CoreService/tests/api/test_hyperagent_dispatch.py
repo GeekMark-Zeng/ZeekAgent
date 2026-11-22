@@ -147,9 +147,10 @@ async def wait_task(app, client, goal, state):
             await changed.wait()
 
 
-async def wait_status(client, run_id, status):
+async def wait_status(client, run_id, status, *, database=None):
     async with asyncio.timeout(10):
         while True:
+            changed = database.events_committed if database is not None else None
             actual = (await client.get(f"/api/v1/runs/{run_id}")).json()
             if actual["status"] == status:
                 return actual
@@ -157,7 +158,10 @@ async def wait_status(client, run_id, status):
                 pytest.fail(
                     f"Expected {status}, received {actual['status']}: {actual.get('reason')}"
                 )
-            await asyncio.sleep(0.03)
+            if changed is None:
+                await asyncio.sleep(0.03)
+            else:
+                await changed.wait()
 
 
 async def control(client, goal, epoch, action):

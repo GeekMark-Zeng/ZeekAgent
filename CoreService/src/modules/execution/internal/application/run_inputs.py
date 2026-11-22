@@ -1,5 +1,6 @@
 """Persist steering and answers, then apply them at an explicit execution boundary."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from jsonschema import Draft202012Validator
@@ -238,9 +239,12 @@ class RunInputService:
         *,
         request_key: str | None = None,
         recovery: bool = False,
+        within: Transaction | None = None,
     ) -> str:
         Draft202012Validator.check_schema(input_schema)
-        async with self.database.transaction() as transaction:
+        async with (
+            nullcontext(within) if within is not None else self.database.transaction()
+        ) as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             check_identity(run, generation=generation)
             if run.status != ("recovery_required" if recovery else "running"):

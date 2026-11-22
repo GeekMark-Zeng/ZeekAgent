@@ -111,7 +111,11 @@ class StartupReconciliation:
                     "paused",
                 }:
                     return
-                reference = await self.queue.queued_checkpoint(run)
+                queued = await self.queue.queued_checkpoint(run)
+                waiting = run.status in {"waiting_input", "waiting_approval"}
+                reference = queued or (run.checkpoint_ref if waiting else None)
+                if waiting and (reference is None or run.checkpoint_sync != "confirmed"):
+                    raise ValueError("Waiting input or approval has no confirmed checkpoint.")
                 if reference:
                     if identity in restored:
                         # Only an explicit native resume can release an offline restoration hold.
@@ -128,10 +132,7 @@ class StartupReconciliation:
                         or saved.checkpoint["channel_values"].get("generation") != run.generation
                     ):
                         raise ValueError("The retained checkpoint belongs to another execution.")
-                elif identity not in restored and run.status in {
-                    "waiting_input",
-                    "waiting_approval",
-                }:
+                if queued is None and waiting and identity not in restored:
                     await RunContinuationService(self.runs, saver).queue_answered(identity)
             except ServiceError as error:
                 if error.code == ErrorCode.RESOURCE_NOT_FOUND:

@@ -164,6 +164,7 @@ from zeekagent.modules.storage.api.hyperagent import (
 )
 from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
+from zeekagent.modules.storage.api.startup_recovery import StartupReviewQueue
 from zeekagent.modules.storage.api.transactions import Transaction
 
 
@@ -196,6 +197,9 @@ def create_app(
         native_imports = NativeAdapterImports()
         try:
             assert connections.business is not None
+            if start_executor:
+                for binding in await StartupReviewQueue(connections.business).interrupted_models():
+                    native_imports.prepare(binding)
             app.state.settings_service = SettingsService(
                 connections.business, baseline_settings, settings
             )

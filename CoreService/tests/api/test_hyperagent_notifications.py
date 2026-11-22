@@ -158,7 +158,11 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         release.set()
 
 
-async def test_nearby_workspace_replies_share_one_stage_with_both_original_messages(tmp_path):
+async def test_nearby_workspace_replies_share_one_stage_with_both_original_messages(
+    tmp_path, monkeypatch
+):
+    instant = utc_now()
+    monkeypatch.setattr(notice_batches, "utc_now", lambda: instant)
     roots = [tmp_path / name / "project" for name in ("ledger", "payments")]
     proposals = [
         {"outcome": f"Review {p.parent.name}", "workspace_reference": str(p)} for p in roots
@@ -184,6 +188,9 @@ async def test_nearby_workspace_replies_share_one_stage_with_both_original_messa
         release.set()
         await asyncio.gather(*(wait_status(client, t["run_id"], "succeeded") for t in tasks))
         calls_after = len(calls)
+        assert not (await page(client, objective_id=goal))["items"]
+        instant += notice_batches.WINDOW
+        app.state.connections.business.notification_queue_changed.set()
         async with asyncio.timeout(4):
             while True:
                 committed = app.state.connections.business.events_committed

@@ -218,10 +218,12 @@ async def test_revalidation_can_forward_an_unchanged_designated_path_only_if_it_
                 while True:
                     event = app.state.connections.business.events_committed
                     final = await work_item(client, page)
-                    if final["run_id"] != before[1]["run_id"]:
+                    if final["run_id"] and final["run_id"] != before[1]["run_id"]:
                         break
                     await event.wait()
-            await wait_status(client, final["run_id"], "succeeded")
+            await wait_status(
+                client, final["run_id"], "succeeded", database=app.state.connections.business
+            )
             assert final["session_id"] == before[1]["session_id"]
             assert [r[1] for r in observed if r[0] == 2] == [1, 2]
             assert (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"] == "completed"

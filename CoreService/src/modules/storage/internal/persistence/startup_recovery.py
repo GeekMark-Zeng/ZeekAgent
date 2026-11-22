@@ -2,19 +2,26 @@
 
 from collections.abc import Collection, Sequence
 
-from sqlalchemy import and_, delete, func, literal, or_, select, update
+from pydantic import ValidationError
+from sqlalchemy import String, and_, column, delete, func, literal, or_, select, table, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_objectives import StartupRecoveryProgress
+from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import CheckpointRef, Run
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.restore_guard import pending_restored_runs
 from zeekagent.modules.storage.internal.persistence.run_queue import ClaimClass, ClaimGate
 from zeekagent.modules.storage.internal.persistence.run_repository import run_row, transition
-from zeekagent.modules.storage.internal.persistence.run_tables import run_questions, runs
+from zeekagent.modules.storage.internal.persistence.run_tables import (
+    config_snapshots,
+    run_questions,
+    runs,
+)
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
@@ -79,8 +86,32 @@ _open_question = (
     .correlate(runs)
     .exists()
 )
+_native = table(
+    "checkpoints",
+    column("thread_id", String),
+    column("checkpoint_ns", String),
+    column("checkpoint_id", String),
+)
+_ref = runs.c.snapshot_json["checkpoint_ref"]
+_retained_wait = (
+    select(_native.c.checkpoint_id)
+    .where(
+        _native.c.thread_id == runs.c.thread_id,
+        _native.c.checkpoint_ns == "",
+        _native.c.checkpoint_id
+        == func.json_extract(runs.c.snapshot_json, "$.checkpoint_ref.checkpoint_id"),
+    )
+    .correlate(runs)
+    .exists()
+)
 _human_wait = and_(
     ~_queued,
+    func.json_extract(runs.c.snapshot_json, "$.checkpoint_sync") == "confirmed",
+    _ref["thread_id"].as_string() == runs.c.thread_id,
+    _ref["checkpoint_ns"].as_string() == "",
+    _ref["graph_version"].as_string() == runs.c.snapshot_json["graph_version"].as_string(),
+    _ref["config_digest"].as_string() == runs.c.snapshot_json["config_digest"].as_string(),
+    _retained_wait,
     or_(
         (runs.c.status == "waiting_input") & _open_question,
         (runs.c.status == "waiting_approval")
@@ -93,6 +124,38 @@ class StartupReviewQueue:
     def __init__(self, database: Database):
         self.database = database
         self.interrupted = False
+
+    async def interrupted_models(self) -> list[ModelBinding]:
+        """Read frozen bindings for bounded local preloading during recovery."""
+        async with self.database.engine.connect() as conn:
+            candidates = (
+                await conn.execute(
+                    select(runs.c.id, config_snapshots.c.snapshot_json["model_binding"])
+                    .select_from(
+                        runs.join(
+                            config_snapshots, config_snapshots.c.id == runs.c.config_snapshot_id
+                        )
+                    )
+                    .where(runs.c.status.in_(("running", "recovery_required")))
+                    .limit(4)
+                )
+            ).all()
+            if not candidates:
+                return []
+            try:
+                held = await pending_restored_runs(conn)
+            except ValueError:
+                # The recovery sweep keeps its tickets until the review list can be verified.
+                return []
+        bindings = []
+        for identity, value in candidates:
+            if value is not None and identity not in held:
+                try:
+                    bindings.append(ModelBinding.model_validate(value))
+                except ValidationError:
+                    # Admission diagnoses an invalid binding. Import preparation has no authority.
+                    continue
+        return bindings
 
     async def queued_checkpoint(self, run: Run) -> CheckpointRef | None:
         async with self.database.engine.connect() as conn:

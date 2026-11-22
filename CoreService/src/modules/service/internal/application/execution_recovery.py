@@ -199,45 +199,15 @@ class ExecutionRecovery:
             step,
             expected_version=current.version,
         )
-        async with self.database.engine.connect() as connection:
-            unknown_effect = await connection.scalar(
-                select(operations.c.id)
-                .where(
-                    operations.c.run_id == current.id,
-                    operations.c.status.in_(["running", "unknown"]),
-                )
-                .limit(1)
-            )
-        if unknown_effect is not None:
-            return
-        try:
-            await publish_questions(
-                RunInputService(self.database),
-                current,
-                (
-                    item
-                    for _, channel, payload in saved.pending_writes or []
-                    if channel == "__interrupt__"
-                    for item in payload
-                    if isinstance(item, Interrupt)
-                ),
-                recovery=True,
-            )
-            await workflow_questions.publish_questions(
-                RunInputService(self.database),
-                current,
-                (
-                    item
-                    for _, channel, payload in saved.pending_writes or []
-                    if channel == "__interrupt__"
-                    for item in payload
-                    if isinstance(item, Interrupt)
-                ),
-                recovery=True,
-            )
-        except (ServiceError, ValueError, TypeError, KeyError, RecursionError):
-            return
         async with self.database.transaction() as transaction:
+            row = await run_row(transaction.connection, current.id)
+            if (
+                current.id in restored_ids
+                or row["status"] != "recovery_required"
+                or row["generation"] != current.generation
+                or row["version"] != current.version
+            ):
+                return
             unknown = await transaction.connection.scalar(
                 select(operations.c.id)
                 .where(
@@ -248,11 +218,29 @@ class ExecutionRecovery:
             )
             if unknown is not None:
                 return
+            groups = [
+                payload
+                for _, channel, payload in saved.pending_writes or []
+                if channel == "__interrupt__"
+            ]
+            if any(not isinstance(group, (tuple, list)) for group in groups):
+                return
+            interrupts = [item for group in groups for item in group if isinstance(item, Interrupt)]
+            if interrupts:
+                inputs = RunInputService(self.database)
+                try:
+                    async with transaction.connection.begin_nested():
+                        await publish_questions(
+                            inputs, current, interrupts, recovery=True, within=transaction
+                        )
+                        await workflow_questions.publish_questions(
+                            inputs, current, interrupts, recovery=True, within=transaction
+                        )
+                except (ServiceError, ValueError, TypeError, KeyError, RecursionError):
+                    return
             waiting: Literal["paused", "waiting_input", "waiting_approval"] = "paused"
             valid = True
-            for _, channel, payload in saved.pending_writes or []:
-                if channel != "__interrupt__":
-                    continue
+            for payload in groups:
                 for item in payload:
                     if not isinstance(item, Interrupt) or not isinstance(item.value, dict):
                         valid = False
@@ -292,14 +280,9 @@ class ExecutionRecovery:
                     else:
                         exists = None
                     valid = valid and exists is not None
-            row = await run_row(transaction.connection, current.id)
-            if (
-                valid
-                and current.id not in restored_ids
-                and row["status"] == "recovery_required"
-                and row["generation"] == current.generation
-                and row["version"] == current.version
-            ):
+            if valid:
+                # This transaction may have advanced the Run version when publishing a question.
+                row = await run_row(transaction.connection, current.id)
                 await transition(
                     transaction,
                     row,

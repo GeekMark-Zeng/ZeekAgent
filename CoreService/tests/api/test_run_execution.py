@@ -141,14 +141,19 @@ async def create_turn(client, session_id, key, text="Hello", **options):
     )
 
 
-async def wait_status(client, run_id, statuses, *, timeout_seconds=8):
+async def wait_status(client, run_id, statuses, *, timeout_seconds=8, database=None):
     async with asyncio.timeout(timeout_seconds):
         while True:
+            changed = database.events_committed if database is not None else None
             response = await client.get(f"/api/v1/runs/{run_id}")
             assert response.status_code == 200
-            if response.json()["status"] in statuses:
-                return response.json()
-            await asyncio.sleep(0.01)
+            snapshot = response.json()
+            if snapshot["status"] in statuses:
+                return snapshot
+            if changed is None:
+                await asyncio.sleep(0.01)
+            else:
+                await changed.wait()
 
 
 async def wait_settled_snapshot(client, run_id):

@@ -16,6 +16,7 @@ from zeekagent.modules.capabilities.web.api.web_content import response_value
 
 if TYPE_CHECKING:
     from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+    from zeekagent.modules.storage.api.transactions import Transaction
 
 KINDS = frozenset({"workflow_approval", "workflow_node_pause", "workflow_loop_limit"})
 
@@ -91,7 +92,12 @@ def answer(schema: dict[str, Any], value: UserInput) -> JsonValue:
 
 
 async def publish_questions(
-    inputs: "RunInputService", run: Run, interrupts: Iterable[Interrupt], *, recovery: bool = False
+    inputs: "RunInputService",
+    run: Run,
+    interrupts: Iterable[Interrupt],
+    *,
+    recovery: bool = False,
+    within: "Transaction | None" = None,
 ) -> None:
     for item in interrupts:
         if not isinstance(item.value, dict) or item.value.get("type") not in KINDS:
@@ -106,4 +112,5 @@ async def publish_questions(
             "workflow",
             request_key="workflow:" + item.id,
             recovery=recovery,
+            within=within,
         )

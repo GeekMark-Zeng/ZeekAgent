@@ -16,6 +16,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 
 if TYPE_CHECKING:
     from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+    from zeekagent.modules.storage.api.transactions import Transaction
 
 
 async def publish_questions(
@@ -24,6 +25,7 @@ async def publish_questions(
     interrupts: Iterable[Interrupt],
     *,
     recovery: bool = False,
+    within: "Transaction | None" = None,
 ) -> None:
     for item in interrupts:
         if not isinstance(item.value, dict) or item.value.get("type") != "mcp_elicitation":
@@ -38,6 +40,7 @@ async def publish_questions(
             "mcp_elicitation",
             request_key=question_key(item.id),
             recovery=recovery,
+            within=within,
         )
 
 

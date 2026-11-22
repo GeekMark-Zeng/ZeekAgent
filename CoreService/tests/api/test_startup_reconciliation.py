@@ -8,6 +8,9 @@ from time import perf_counter
 from unittest.mock import AsyncMock
 
 import pytest
+from langgraph.checkpoint.base import WRITES_IDX_MAP, empty_checkpoint
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.types import Interrupt
 
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
@@ -22,6 +25,7 @@ from tests.api.test_hyperagent_task_controls import change
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.config import AppSettings
+from zeekagent.modules.capabilities.models.api.models import NativeAdapterImports
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.connections import ManagedSqliteSaver
 
@@ -78,6 +82,8 @@ def add_waiting_sessions(root, run, count, *, interrupted=0):
         ]
         saved_run = json.loads(templates[3]["snapshot_json"])
         rows = [[] for _ in templates]
+        checkpoints, writes = [], []
+        serde = JsonPlusSerializer()
         for index in range(count):
             sid, tid, thread, rid, qid = (
                 f"{p}-waiting-{index:05}" for p in ("s", "t", "thread", "zrun", "q")
@@ -94,6 +100,27 @@ def add_waiting_sessions(root, run, count, *, interrupted=0):
             ):
                 original.pop(field, None)
             original["checkpoint_ref"] = dict(original["checkpoint_ref"], thread_id=thread)
+            checkpoint = empty_checkpoint()
+            checkpoint["id"] = original["checkpoint_ref"]["checkpoint_id"]
+            checkpoint["channel_values"].update(
+                run_id=rid,
+                generation=original["generation"],
+                config_digest=original["config_digest"],
+            )
+            native = (thread, "", checkpoint["id"])
+            checkpoints.append(
+                (*native, *serde.dumps_typed(checkpoint), b'{"step":1,"source":"loop"}')
+            )
+            question = Interrupt(value={"kind": "question", "question_id": qid}, id=qid)
+            writes.append(
+                (
+                    *native,
+                    rid,
+                    WRITES_IDX_MAP["__interrupt__"],
+                    "__interrupt__",
+                    *serde.dumps_typed((question,)),
+                )
+            )
             overrides = [
                 dict(id=sid, workspace_id=None, working_copy_id=None, active_run_id=rid),
                 dict(id=tid, session_id=sid, effective_run_id=rid),
@@ -118,6 +145,18 @@ def add_waiting_sessions(root, run, count, *, interrupted=0):
                 f"INSERT INTO {name} ({columns}) VALUES ({placeholders})",
                 batch,
             )
+        db.executemany(
+            "INSERT INTO checkpoints(thread_id,checkpoint_ns,checkpoint_id,"
+            "type,checkpoint,metadata) "
+            "VALUES (?,?,?,?,?,?)",
+            checkpoints,
+        )
+        db.executemany(
+            "INSERT INTO writes(thread_id,checkpoint_ns,checkpoint_id,"
+            "task_id,idx,channel,type,value) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            writes,
+        )
         db.commit()
 
 
@@ -255,6 +294,12 @@ async def test_interrupted_startup_resumes_the_unchecked_run_on_the_next_boot(
     entered = asyncio.Event()
     cancelled = asyncio.Event()
     read = ManagedSqliteSaver.aget_tuple
+    prepared = []
+    prepare = NativeAdapterImports.prepare
+
+    def observe_import(self, binding):
+        prepared.append(binding.model_ref)
+        prepare(self, binding)
 
     async def blocked(self, config, *args, **kwargs):
         if config["configurable"]["thread_id"] == run["thread_id"]:
@@ -267,9 +312,11 @@ async def test_interrupted_startup_resumes_the_unchecked_run_on_the_next_boot(
 
     with monkeypatch.context() as patch:
         patch.setattr(ManagedSqliteSaver, "aget_tuple", blocked)
+        patch.setattr(NativeAdapterImports, "prepare", observe_import)
         app = create_app(AppSettings(data_dir=tmp_path))
         async with app.router.lifespan_context(app), open_local(app) as client:
             await asyncio.wait_for(entered.wait(), 8)
+            assert prepared == ["first/test-model"]
             assert (await client.get(f"{ROOT}/tasks/{task}")).json()[
                 "activity"
             ] == "checking_startup"
@@ -286,3 +333,27 @@ async def test_interrupted_startup_resumes_the_unchecked_run_on_the_next_boot(
         reviewed = (await client.get(f"/api/v1/runs/{run['id']}")).json()
         assert reviewed["status"] == "waiting_input" and reviewed["generation"] == run["generation"]
         assert not invoked.is_set()
+
+
+@pytest.mark.parametrize("corrupt", [False, True], ids=["held", "unreadable"])
+async def test_restore_review_keeps_interrupted_model_idle_and_controls_available(
+    tmp_path, monkeypatch, corrupt
+):
+    _, _, run, _ = await waiting_project(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as db:
+        review = {"invalid": True} if corrupt else [run["id"]]
+        db.execute(
+            "INSERT OR REPLACE INTO zeek_service_meta(key,value_json) VALUES (?,?)",
+            ("restore_pending_run_ids", json.dumps(review)),
+        )
+        db.commit()
+    prepared = []
+    monkeypatch.setattr(
+        NativeAdapterImports, "prepare", lambda _, binding: prepared.append(binding)
+    )
+    app = create_app(AppSettings(data_dir=tmp_path))
+    async with app.router.lifespan_context(app), open_local(app) as client:
+        response = await client.get(f"/api/v1/runs/{run['id']}")
+        assert response.status_code == 200 and response.json()["status"] == "recovery_required"
+        assert response.json()["generation"] == run["generation"]
+        assert not prepared

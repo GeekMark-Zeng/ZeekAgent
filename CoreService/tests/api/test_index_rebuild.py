@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import pytest
+from langgraph.store.base import PutOp
 from langgraph.store.sqlite import AsyncSqliteStore
 
 from tests.api.contracts import assert_design_schema
@@ -193,21 +194,24 @@ async def test_partial_native_put_cannot_be_mistaken_for_a_completed_rebuild(
     app, client, _, *_ = semantic
     memory = (await remember(client, content="Prefer cats")).json()
     await create(client)
-    original = AsyncSqliteStore.aput
+    original = AsyncSqliteStore.abatch
     interrupted = False
 
-    async def partial(store, namespace, key, value, **kwargs):
+    async def partial(store, operations):
         nonlocal interrupted
-        if namespace[0] == "zeek_memory_index" and not interrupted:
-            interrupted = True
-            await original(store, namespace, key, value, index=False)
-            raise OSError("The vector write failed after committing item metadata")
-        return await original(store, namespace, key, value, **kwargs)
+        batch = list(operations)
+        for op in batch:
+            if isinstance(op, PutOp) and op.namespace[0] == "zeek_memory_index" and not interrupted:
+                interrupted = True
+                await original(store, [PutOp(op.namespace, op.key, op.value, index=False)])
+                raise OSError("The vector write failed after committing item metadata")
+        return await original(store, batch)
 
-    monkeypatch.setattr(AsyncSqliteStore, "aput", partial)
+    monkeypatch.setattr(AsyncSqliteStore, "abatch", partial)
     lease = await app.state.jobs.claim_next({"index_rebuild"})
     with pytest.raises(OSError):
         await app.state.index_rebuild.execute(lease)
+    assert interrupted
     job = await app.state.jobs.finish(lease, "failed")
     if cleanup:
         await app.state.memories.prune_semantic_projections()

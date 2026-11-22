@@ -253,6 +253,14 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
+            # The HTTP service is available during reconciliation. Verify the settled
+            # recovery outcome explicitly without forcing unrelated checkpoint reads at startup.
+            async with asyncio.timeout(8):
+                while True:
+                    state = (await client.get("/api/v1/hyperagent")).json()
+                    if not (state.get("startup_recovery") or {}).get("remaining"):
+                        break
+                    await asyncio.sleep(0.02)
             run = (await client.get(f"/api/v1/runs/{identity['run_id']}")).json()
             if mode == "expired":
                 assert run["status"] == "recovery_required"
@@ -304,7 +312,10 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
                 )
             assert response.status_code == 202, response.text
             final = await wait_status(
-                client, run["id"], {"succeeded", "failed", "recovery_required"}
+                client,
+                run["id"],
+                {"succeeded", "failed", "recovery_required"},
+                database=app.state.connections.business,
             )
             assert final["status"] == "succeeded", final
             assert final["generation"] == run["generation"]
