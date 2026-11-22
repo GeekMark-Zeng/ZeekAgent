@@ -30,6 +30,8 @@ class HostExecution:
     host_capability: dict[str, Any]
     reports: asyncio.Queue[Any] = field(default_factory=lambda: asyncio.Queue(2))
     replies: dict[int, tuple[str, asyncio.Future[Any]]] = field(default_factory=dict)
+    admission: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    report_space: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     claimed: bool = False
     closed: bool = False
     sequence: int = 0
@@ -44,6 +46,47 @@ class HostExecution:
     async def wake_on_stop(self, stop: asyncio.Event) -> None:
         await stop.wait()
         self.wake_reader()
+
+    async def next_report(self) -> Any:
+        item = await self.reports.get()
+        self.report_space.set()
+        return item
+
+    def _receipt(self, sequence: int, digest: str) -> asyncio.Future[Any]:
+        previous = self.replies.get(sequence)
+        if previous is not None:
+            if previous[0] != digest:
+                raise ValueError("A browser report identity cannot contain different data.")
+            return previous[1]
+        if sequence != self.sequence + 1 or sequence > 8192:
+            raise ValueError("Browser reports must remain ordered and bounded.")
+        reply: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+        self.replies[sequence] = digest, reply
+        return reply
+
+    async def admit_report(
+        self, sequence: int, digest: str, report: dict[str, Any]
+    ) -> asyncio.Future[Any] | None:
+        if not self.closed and sequence <= self.sequence:
+            return self._receipt(sequence, digest)
+        # Serialize only admission to this execution's two slots. The acknowledgement
+        # and its durable checkpoint are awaited outside the lock.
+        async with self.admission:
+            if self.closed:
+                return None
+            reply = self._receipt(sequence, digest)
+            if sequence <= self.sequence:
+                return reply
+            # A disconnected HTTP waiter can leave a digest reservation, never a
+            # consumed sequence without its frame. An identical retry can deliver it.
+            while self.reports.full():
+                self.report_space.clear()
+                await self.report_space.wait()
+                if self.closed:
+                    return None
+            self.reports.put_nowait((report, reply))
+            self.sequence, self.last_kind = sequence, report["kind"]
+            return reply
 
 
 class DesktopBrowserHost:
@@ -164,27 +207,25 @@ class DesktopBrowserHost:
         sequence = report["sequence"]
         if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence < 1:
             raise ValueError("Invalid browser report sequence.")
-        previous = job.replies.get(sequence)
-        if previous:
-            if previous[0] != digest:
-                raise ValueError("A browser report identity cannot contain different data.")
-            return await asyncio.shield(previous[1])
-        if sequence != job.sequence + 1 or sequence > 8192:
-            raise ValueError("Browser reports must remain ordered and bounded.")
-        reply: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
-        job.replies[sequence] = digest, reply
-        job.sequence = sequence
-        job.last_kind = report["kind"]
-        await job.reports.put((report, reply))
-        return await asyncio.shield(reply)
+        reply = await job.admit_report(sequence, digest, report)
+        return await asyncio.shield(reply) if reply is not None else {"continue": False}
 
     def close(self, job: HostExecution) -> None:
+        if job.closed:
+            return
         job.closed = True
         self.jobs.pop(job.id, None)
+        while not job.reports.empty():
+            job.reports.get_nowait()
+        job.report_space.set()
         for _, reply in job.replies.values():
             if not reply.done():
                 reply.set_result({"continue": False})
         last = job.replies.get(job.sequence)
+        job.replies.clear()
+        if job.epoch != self.epoch:
+            job.wake_reader()
+            return
         if last and not last[1].cancelled():
             digest, reply = last
             ack = reply.result()
@@ -204,5 +245,6 @@ class DesktopBrowserHost:
     def disconnected(self, epoch: str) -> None:
         if epoch == self.epoch:
             self.epoch = ""
+            self.completed.clear()
             for job in tuple(self.jobs.values()):
-                job.wake_reader()
+                self.close(job)

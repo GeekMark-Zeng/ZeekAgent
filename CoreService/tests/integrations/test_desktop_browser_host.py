@@ -180,14 +180,79 @@ async def test_disconnect_during_checkpoint_commit_keeps_the_record_and_withhold
         )
     )
     await asyncio.wait_for(committing.wait(), 2)
-    host.disconnected(epoch)
-    release.set()
-    acknowledgement = await pending
-    with pytest.raises(OSError, match="disconnected"):
-        await running
+    try:
+        with pytest.raises(ValueError, match="active"):
+            host.register(dict(host.capability))
+        host.disconnected(epoch)
+        replacement = host.register(dict(host.capability))
+        sibling = host.submit(tmp_path, {}, {"operation_id": "new-workspace"})
+        assert (await host.events.get())["execution_id"] == sibling.id
+        assert host.claim(sibling.id, replacement)["owner"]["operation_id"] == "new-workspace"
+        assert not running.done()
+    finally:
+        release.set()
+        acknowledgement = await pending
+        with pytest.raises(OSError, match="disconnected"):
+            await running
     assert retained == ["ready", "intent"]
     assert acknowledgement == {"continue": False}
+    assert host.events.empty() and host.get(sibling.id, replacement) is sibling
+    host.close(sibling)
     assert not host.jobs
+
+
+@pytest.mark.parametrize("ending", ["retry", "close", "disconnect"])
+async def test_backpressured_browser_receipts_settle_once_after_transport_changes(tmp_path, ending):
+    host, epoch = paired()
+    job = host.submit(tmp_path, {}, {"operation_id": "inventory"})
+    host.claim(job.id, epoch)
+    frames = [{"sequence": i, "kind": "artifact", "payload": {"chunk": i}} for i in range(1, 4)]
+    waiting = [asyncio.create_task(host.report(job.id, epoch, frame)) for frame in frames]
+    await asyncio.sleep(0)
+    try:
+        if ending == "retry":
+            waiting[-1].cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting[-1]
+            with pytest.raises(ValueError, match="different data"):
+                await host.report(job.id, epoch, {**frames[-1], "payload": {"chunk": "changed"}})
+            waiting[-1] = asyncio.create_task(host.report(job.id, epoch, frames[-1]))
+            accepted = []
+            for _ in frames:
+                frame, reply = await asyncio.wait_for(job.next_report(), 1)
+                accepted.append(frame)
+                reply.set_result({"continue": True})
+            assert accepted == frames
+        elif ending == "close":
+            host.close(job)
+        else:
+            host.disconnected(epoch)
+        responses = await asyncio.wait_for(asyncio.gather(*waiting), 1)
+        assert responses == [{"continue": ending == "retry"}] * len(frames)
+    finally:
+        host.close(job)
+        for waiter in waiting:
+            waiter.cancel()
+        await asyncio.gather(*waiting, return_exceptions=True)
+
+
+async def test_committed_browser_receipt_replays_while_new_reports_wait_for_capacity(tmp_path):
+    host, epoch = paired()
+    job = host.submit(tmp_path, {}, {"operation_id": "ledger"})
+    host.claim(job.id, epoch)
+    frames = [{"sequence": i, "kind": "artifact", "payload": {"chunk": i}} for i in range(1, 5)]
+    first = asyncio.create_task(host.report(job.id, epoch, frames[0]))
+    _, confirmation = await job.next_report()
+    confirmation.set_result({"continue": True, "artifact": {"artifact_id": "retained"}})
+    original = await first
+    pending = [asyncio.create_task(host.report(job.id, epoch, frame)) for frame in frames[1:]]
+    await asyncio.sleep(0)
+    try:
+        assert await asyncio.wait_for(host.report(job.id, epoch, frames[0]), 1) == original
+        assert not any(request.done() for request in pending)
+    finally:
+        host.close(job)
+        await asyncio.gather(*pending)
 
 
 async def test_early_failure_acknowledges_once_without_starting_the_adopted_service(tmp_path):
@@ -357,7 +422,7 @@ async def test_duplicate_report_returns_saved_acknowledgement_without_executing_
     host.claim(job.id, epoch)
     report = {"sequence": 1, "kind": "intent", "payload": {"index": 0}}
     first = asyncio.create_task(host.report(job.id, epoch, report))
-    received, reply = await asyncio.wait_for(job.reports.get(), 2)
+    received, reply = await asyncio.wait_for(job.next_report(), 2)
     assert received == report
     reply.set_result({"continue": True})
     assert await first == await host.report(job.id, epoch, report) == {"continue": True}
@@ -366,7 +431,7 @@ async def test_duplicate_report_returns_saved_acknowledgement_without_executing_
         await host.report(job.id, epoch, {**report, "kind": "done"})
     terminal = {"sequence": 2, "kind": "done", "payload": {}}
     finishing = asyncio.create_task(host.report(job.id, epoch, terminal))
-    _, saved = await job.reports.get()
+    _, saved = await job.next_report()
     saved.set_result({"continue": True})
     await finishing
     host.close(job)

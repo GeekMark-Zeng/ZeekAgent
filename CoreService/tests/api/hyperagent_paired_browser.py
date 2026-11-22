@@ -28,8 +28,23 @@ def browser_listener():
 
 
 @asynccontextmanager
-async def paired_browser(
-    app, root, secret, listener, *, background=False, compiled_host=None, observe_resources=False
+async def browser_server(app, listener):
+    port = listener.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(app, lifespan="off", access_log=False, timeout_graceful_shutdown=2)
+    )
+    serving = asyncio.create_task(server.serve(sockets=[listener]))
+    try:
+        yield port
+    finally:
+        server.should_exit = True
+        await serving
+        listener.close()
+
+
+@asynccontextmanager
+async def browser_process(
+    app, root, secret, port, *, background=False, compiled_host=None, observe_resources=False
 ):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
@@ -46,11 +61,8 @@ async def paired_browser(
             cwd=studio,
         )
         assert await build.wait() == 0
-    (root / "endpoint.json").write_text(json.dumps(listener.getsockname()[1]))
-    server = uvicorn.Server(
-        uvicorn.Config(app, lifespan="off", access_log=False, timeout_graceful_shutdown=2)
-    )
-    serving = asyncio.create_task(server.serve(sockets=[listener]))
+    (root / "endpoint.json").write_text(json.dumps(port))
+    original_epoch = app.state.browser_host.epoch
     environment = dict(os.environ)
     environment.pop("ELECTRON_RUN_AS_NODE", None)
     browser = await asyncio.create_subprocess_exec(
@@ -67,10 +79,12 @@ async def paired_browser(
     )
     try:
         async with asyncio.timeout(15):
-            while not app.state.browser_host.epoch:
+            while (
+                not app.state.browser_host.epoch or app.state.browser_host.epoch == original_epoch
+            ):
                 assert browser.returncode is None, (root / "app-error.txt").read_text()
                 await asyncio.sleep(0.05)
-        yield browser.pid
+        yield browser
     finally:
         (root / "result.json").write_text("[]")
         try:
@@ -78,7 +92,22 @@ async def paired_browser(
         except TimeoutError:
             browser.terminate()
             await browser.wait()
-        finally:
-            server.should_exit = True
-            await serving
-            listener.close()
+
+
+@asynccontextmanager
+async def paired_browser(
+    app, root, secret, listener, *, background=False, compiled_host=None, observe_resources=False
+):
+    async with (
+        browser_server(app, listener) as port,
+        browser_process(
+            app,
+            root,
+            secret,
+            port,
+            background=background,
+            compiled_host=compiled_host,
+            observe_resources=observe_resources,
+        ) as process,
+    ):
+        yield process.pid

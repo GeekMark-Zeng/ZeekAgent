@@ -10,7 +10,12 @@ from time import monotonic, perf_counter
 
 import pytest
 
-from tests.api.hyperagent_paired_browser import loopback_listener, paired_browser
+from tests.api.hyperagent_paired_browser import (
+    browser_process,
+    browser_server,
+    loopback_listener,
+    paired_browser,
+)
 from zeekagent.config import AppSettings
 from zeekagent.modules.capabilities.browser.api.desktop_executor import DesktopBrowserExecutor
 from zeekagent.modules.service.bootstrap import create_app
@@ -19,6 +24,85 @@ pytestmark = pytest.mark.skipif(
     sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
     reason="Requires the installed desktop Chromium host",
 )
+
+
+async def test_restarted_electron_verifies_a_new_workspace_while_old_checkpoint_is_settling(
+    tmp_path,
+):
+    checkpoint, release = asyncio.Event(), asyncio.Event()
+    secret = secrets.token_hex(32)
+    first, second = tmp_path / "catalog", tmp_path / "packing"
+    for root in (first, second):
+        root.mkdir()
+        (root / "index.html").write_text(f"<p>{root.name} verified</p>", encoding="utf-8")
+    journal, replacement_journal = [], []
+
+    async def persist(stream, data):
+        entry = json.loads(data)
+        if entry["kind"] == "intent":
+            checkpoint.set()
+            await release.wait()
+        journal.append(entry["kind"])
+
+    async def accept(stream, data):
+        if stream == "stderr":
+            replacement_journal.append(json.loads(data)["kind"])
+
+    async def verify(host, root, sink):
+        scenario = dict(
+            engine="chromium",
+            entry_path="index.html",
+            input_paths=["index.html"],
+            calls=[
+                dict(
+                    tool="browser_verify_text_visible", arguments={"text": f"{root.name} verified"}
+                )
+            ],
+        )
+        owner = dict(session_id=root.name, run_id=root.name, generation=1, operation_id=root.name)
+        return await DesktopBrowserExecutor(root, host, lambda: owner, None).run(
+            [json.dumps(scenario)], root, sink, timeout_seconds=15, max_output_bytes=100000
+        )
+
+    with loopback_listener() as listener:
+        app = create_app(
+            AppSettings(data_dir=tmp_path / "service", port=listener.getsockname()[1]),
+            browser_host_secret=secret,
+        )
+        host_dir = tmp_path / "original-host"
+        async with (
+            app.router.lifespan_context(app),
+            browser_server(app, listener) as port,
+            browser_process(app, host_dir, secret, port, background=True) as original,
+        ):
+            host = app.state.browser_host
+            old_epoch = host.epoch
+            old = asyncio.create_task(verify(host, first, persist))
+            try:
+                await asyncio.wait_for(checkpoint.wait(), 5)
+                (host_dir / "result.json").write_text("[]")
+                await asyncio.wait_for(original.wait(), 5)
+                assert original.returncode == 0 and not old.done()
+                async with browser_process(
+                    app,
+                    tmp_path / "replacement-host",
+                    secret,
+                    port,
+                    background=True,
+                    compiled_host=host_dir / "browser.cjs",
+                ):
+                    assert host.epoch and host.epoch != old_epoch
+                    result = await verify(host, second, accept)
+                    report = json.loads(result.stdout)
+                    assert result.exit_code == 0 and report["assertions"] == 1
+                    assert report["security"]["isolated_session"] and not old.done()
+                    assert [s["status"] for s in report["steps"]] == ["success", "success"]
+            finally:
+                release.set()
+                outcome = (await asyncio.gather(old, return_exceptions=True))[0]
+            assert isinstance(outcome, OSError) and "disconnected" in str(outcome)
+            assert journal == ["ready", "intent"] and not host.jobs
+            assert replacement_journal[0] == "ready" and replacement_journal[-1] == "done"
 
 
 @asynccontextmanager

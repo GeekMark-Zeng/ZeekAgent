@@ -86,7 +86,7 @@ class DesktopBrowserExecutor:
                 await started(0)
             async with asyncio.timeout(timeout_seconds):
                 while True:
-                    item = await job.reports.get()
+                    item = await job.next_report()
                     require_current_execution(interrupted=item is None)
                     report, reply = item
                     kind, data = report["kind"], report["payload"]
