@@ -64,6 +64,8 @@ reviewed: 2026-11-22
 | 代码 | 职责 |
 |---|---|
 | `StudioClient/desktop/browser/tabs.ts` | 用户页面、独立 Session、网络准入、导航、弹窗归属及退出清理 |
+| `StudioClient/desktop/browser/host.ts`、`execution-channel.ts` | 宿主配对、事件订阅、验证领取，以及绑定到单次执行的资源、应用和回执请求 |
+| `StudioClient/desktop/browser/native-executions.ts` | 运行已领取的验证，在同一原生页面上处理预览、输入接管、截图及页面释放 |
 | `StudioClient/desktop/browser/tab-contract.ts` | 标签身份、地址、矩形和具名请求的共享纯合同，拒绝额外参数 |
 | `StudioClient/desktop/shared/bridge.ts`、`preload/index.ts` | 可选 `browsing` 接口和状态／新标签事件，不暴露原始 IPC |
 | `StudioClient/desktop/ipc/host.ts`、`validation.ts` | 固定 Studio 主 frame 鉴权、请求校验和服务地址保护 |

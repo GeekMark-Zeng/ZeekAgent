@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 浏览器领取和原生页面执行各自持有什么
+
+主进程的连接模块持有配对密钥，接收通知并领取验证。页面执行模块在领取后取得场景、本次执行的取消信号，以及三个限定用途的请求接口，分别用于读取快照、访问已挂载的应用和提交回执。预览与 SDK 继续操作同一张沙箱页面。两项并行验证中取消一项，另一项仍能得到正式回执。[桌面浏览器实现入口](../../../implementation/studio-client/browser-tabs.md)
+
 ## 2026-11-22 从其他窗口返回时恢复预览焦点
 
 用两扇真实 Electron 窗口复现了后台收起手动预览后，返回 Studio 时隐藏网页仍持有键盘焦点。宿主现在等 Studio 重新激活，再按可见页面的实际层级交还焦点。在同一回归中，收起预览期间另一扇窗口保持前台，重新展示并已获得焦点的网页继续接收输入。[浏览器面板生命周期](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)

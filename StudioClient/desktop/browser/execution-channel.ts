@@ -7,7 +7,7 @@ export interface BrowserPairing {
   readonly epoch: string;
 }
 
-interface ClaimedVerification {
+export interface ClaimedVerification {
   owner: { session_id: string; run_id: string };
   scenario: {
     entry_path: string;
@@ -99,3 +99,7 @@ export function browserExecutionChannel(pair: BrowserPairing, id: string, signal
     },
   };
 }
+
+export type BrowserVerificationIO = Pick<
+  ReturnType<typeof browserExecutionChannel>, "resource" | "application" | "report"
+>;
