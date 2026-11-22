@@ -208,4 +208,6 @@ class SessionStartService:
                     headers={"Location": f"/api/v1/sessions/{saved.id}", "ETag": '"1"'},
                 )
 
-            return await self.database.mutate("POST", PATH, key, semantics, save)
+            accepted = await self.database.mutate("POST", PATH, key, semantics, save)
+            self.runs.prepare_accepted_model(prepared.configuration)
+            return accepted

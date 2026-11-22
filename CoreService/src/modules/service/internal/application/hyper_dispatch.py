@@ -384,6 +384,7 @@ class WorkspaceDispatch:
                         )
                     await self.admission.deliver(tx, reserved, session.id, run.run_id, run.turn_id)
                 outcome = "accepted"
+                self.starts.runs.prepare_accepted_model(configuration)
             except ServiceError as error:
                 if error.retryable:
                     reason = "temporary_preparation_failure"

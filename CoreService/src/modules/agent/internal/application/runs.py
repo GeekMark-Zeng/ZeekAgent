@@ -347,9 +347,12 @@ class RunService:
             create,
             prepare=prepare if preparer is not None or self.prepare_workspace is not None else None,
         )
-        if self.prepare_model_import and prepared and prepared.model_binding:
-            self.prepare_model_import(prepared.model_binding)
+        self.prepare_accepted_model(prepared)
         return accepted
+
+    def prepare_accepted_model(self, configuration: RunConfiguration | None) -> None:
+        if self.prepare_model_import and configuration and configuration.model_binding:
+            self.prepare_model_import(configuration.model_binding)
 
     async def admit_turn(
         self,
