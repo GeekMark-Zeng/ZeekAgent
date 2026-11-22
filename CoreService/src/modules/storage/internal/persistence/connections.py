@@ -90,6 +90,8 @@ class Connections:
                 poolclass=ServiceConnectionPool,
                 pool_size=16,
                 max_overflow=0,
+                # Keep recent SQLite page and statement caches useful after a burst.
+                pool_use_lifo=True,
                 pool_timeout=15,
                 pool_reset_on_return="rollback",
             )
