@@ -95,6 +95,11 @@ async def delivery_receipt(
                 )
     if artifact_service is not None:
         files = await enrich_files(artifact_service, files)
+    refreshed = []
+    if run.execution_limit and artifact_service and verification_status == "completed":
+        from zeekagent.modules.storage.api.hyperagent import retained_file_receipts
+
+        refreshed = await retained_file_receipts(artifact_service, run, {f["path"] for f in files})
     return {
         "final_message_id": answer.id,
         "final_message_version": answer.version,
@@ -102,4 +107,5 @@ async def delivery_receipt(
         "user_ended": bool(state.get("zeek_finish_input_id")),
         "verification_status": verification_status,
         "files": files,
+        **({"revalidated_handoffs": refreshed} if refreshed else {}),
     }

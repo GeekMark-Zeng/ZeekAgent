@@ -20,9 +20,23 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
     objectives,
+    transitions,
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
+
+superseded_publication = (
+    select(transitions.c.id)
+    .where(
+        transitions.c.scope_kind == "publication",
+        transitions.c.scope_id == publications.c.id,
+        transitions.c.action == "supersede_publication",
+        transitions.c.expected_version == publications.c.version,
+    )
+    .correlate(publications)
+    .exists()
+)
+
 
 producer = work_items.alias("handoff_producer")
 recipient = work_items.alias("handoff_recipient")

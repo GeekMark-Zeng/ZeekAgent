@@ -3,7 +3,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { records, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { AcceptanceOwner } from "./AcceptanceOwner";
+import { WorkItemLink } from "./WorkItemLink";
 
 const labels: Record<string, string> = {
   unassigned: "No acceptance owner",
@@ -34,7 +34,7 @@ function Outcomes({ goal }: { goal: string }) {
               if (!id) return <span key={key} data-no-i18n>{label}</span>;
               const open = key === expanded;
               return (
-                <AcceptanceOwner key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
+                <WorkItemLink key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
                   role={id === item.owner_task_id ? "Acceptance owner" : undefined}
                   open={open} onToggle={() => setExpanded(open ? "" : key)} />
               );

@@ -93,6 +93,12 @@ HyperPrerequisitePage:
   title: HyperPrerequisitePage
 HyperTaskDetail:
   properties:
+    dependency_revision:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      title: Dependency Revision
     id:
       type: string
       title: Id

@@ -253,6 +253,14 @@ class CoordinatorWorker:
             if options:
                 result._assignment_source = options.source
             offered = options.prompt() if options else None
+            dependencies = request.dependencies
+            if dependencies and dependencies.routes.get(route.provider_id) != route.endpoint_ref:
+                dependencies = None
+            if dependencies:
+                result._assignment_source = dependencies.source
+                result._dependency_rules = dependencies.rule_versions
+                result._dependency_members = dependencies.member_versions
+                result._dependency_revision = dependencies.manifest_revision
             memory = await recall_preferences(
                 self.preferences,
                 request.materials.goal.text + "\n" + (request.question or ""),
@@ -263,12 +271,19 @@ class CoordinatorWorker:
             basis = [*review_sources(context, refs, request.question_reference), *memory.sources]
             if options and offered:
                 basis.extend(options.context_sources(offered))
+            if dependencies:
+                recorded = {(source.kind, source.resource_id) for source in basis}
+                basis.extend(
+                    source
+                    for source in dependencies.context_sources()
+                    if (source.kind, source.resource_id) not in recorded
+                )
             recorder = ContextRecorder(
                 self.journal.database,
                 lease,
                 result.review_id,
                 basis,
-                options.manifest_revision if options else None,
+                options.manifest_revision if options else result._dependency_revision,
             )
             checked: dict[tuple[str, str], ModelBinding] = {}
 
@@ -291,6 +306,7 @@ class CoordinatorWorker:
                     actual_route,
                     result._assignment_source,
                     memories=memory.sources,
+                    dependencies=dependencies,
                 )
                 checked[(actual_route.provider_id, actual.profile.name)] = actual
                 result._checked_routes[actual_route.provider_id] = actual_route.endpoint_ref
@@ -321,6 +337,15 @@ class CoordinatorWorker:
                     if options
                     else ""
                 )
+                + (
+                    " A decision report may justify a dependency change. Select its exact "
+                    "option ID and cite the reporter in source_number. previous_supplier "
+                    "identifies a pending prerequisite to replace. Other options add an input. "
+                    "Preserve required results and use only changes supported by the report "
+                    "and the original file designation."
+                    if dependencies
+                    else ""
+                )
                 + "\n"
                 + canonical_json(
                     {
@@ -332,6 +357,15 @@ class CoordinatorWorker:
                             else {}
                         ),
                         **({"assignment_options": offered} if offered else {}),
+                        **(
+                            {
+                                "dependency_options": [
+                                    c.prompt() for c in dependencies.offered.values()
+                                ]
+                            }
+                            if dependencies
+                            else {}
+                        ),
                         "required_sources": [
                             index
                             for index, ref in enumerate(refs, 1)
@@ -354,7 +388,7 @@ class CoordinatorWorker:
                 self.capacity,
             )
             analysis, result.usage = await native.generate(
-                HyperDecisionReview if options else HyperReviewAdvice,
+                HyperDecisionReview if options or dependencies else HyperReviewAdvice,
                 self.configuration(binding, identity.context_epoch),
                 prompt,
             )
@@ -386,6 +420,18 @@ class CoordinatorWorker:
                     analysis.assignments, refs, request.required_sources
                 )
                 result._assignments = analysis.assignments
+            if isinstance(analysis, HyperDecisionReview) and analysis.dependency_changes:
+                if not dependencies:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST,
+                        "No dependency change was offered.",
+                        422,
+                        details={"reason": "invalid_dependency_change"},
+                    )
+                result._dependency_fence = dependencies.fence(
+                    analysis.dependency_changes, refs, request.required_sources
+                )
+                result._dependency_changes = analysis.dependency_changes
             result._analysis, result._references, result._source_signature = (
                 HyperReviewAdvice.model_validate(
                     analysis.model_dump(include=set(HyperReviewAdvice.model_fields))

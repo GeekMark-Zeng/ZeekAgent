@@ -137,6 +137,37 @@ it("identifies both sides of an acceptance transfer and opens the selected origi
   expect(context.selectSession).toHaveBeenCalledWith("ledger-chat");
 });
 
+it("opens the receiving work item from a recorded dependency change after its reports change", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const source = { id: "report-1", kind: "needs_decision", task_id: "archive", workspace_name: "Archive",
+    run_id: "report-run", generation: 1, version: 2, digest: "original-digest" };
+  bridge.request.mockImplementation(async (op, params) => {
+    if (op === "getHyperTask") return reply({ id: params.path.task_id, session_id: "dashboard-chat", workspace_id: "dashboard" });
+    if (op === "listHyperTaskReports" && params.query?.report_id === source.id)
+      return reply({ items: [{ ...source, summary: "Ledger supplied the format." }] });
+    return reply({ items: [] });
+  });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <InquiryResponse goal="orders" inquiry={{ kind: "review", status: "superseded", reason: "report_sources_changed",
+      dependency_changes: [{ edge_id: "edge-format", required_result: "Ledger format", source_report_id: "report-1",
+        source_report: source,
+        previous_supplier: { task_id: "archive", workspace_name: "Archive", outcome: "Check inventory" },
+        supplier: { task_id: "ledger", workspace_name: "Ledger", outcome: "Publish format" },
+        recipient: { task_id: "page", workspace_name: "Dashboard", outcome: "Read format" } }] }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText("Ledger format")).toBeTruthy();
+  expect(screen.getByRole("button", {name: /Archive.*Previous supplier/})).toBeTruthy();
+  expect(screen.getByRole("button", {name: /Ledger.*File supplier/})).toBeTruthy();
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name: /Dashboard.*File recipient/}));
+  fireEvent.click(await screen.findByRole("button", {name: "Open workspace conversation"}));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("dashboard");
+  expect(context.selectSession).toHaveBeenCalledWith("dashboard-chat");
+  fireEvent.click(screen.getByRole("button", { name: /Source report.*Archive/ }));
+  expect(await screen.findByText("Ledger supplied the format.")).toBeTruthy();
+});
+
 it("opens the native task picker on demand and adopts only the confirmed execution", async () => {
   const choice = {
     id: "choice", version: 4, input_revision: 1, source_input_id: "source", outcome: "Verify totals",

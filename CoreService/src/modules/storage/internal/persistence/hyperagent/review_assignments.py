@@ -4,7 +4,6 @@ from collections import defaultdict
 
 from sqlalchemy import select, update
 
-from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_inquiries import (
     HyperAcceptanceAssignment,
     HyperReportReference,
@@ -35,7 +34,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
-    objectives,
     source_spans,
 )
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
@@ -52,6 +50,7 @@ async def apply_assignments(
     options: AssignmentOptions,
     choices: list[ProposedAcceptanceOwner],
     refs: list[HyperReportReference],
+    version: int,
 ) -> list[HyperAcceptanceAssignment]:
     conn, now = tx.connection, utc_now().isoformat()
     origin = (
@@ -133,17 +132,6 @@ async def apply_assignments(
         for member in members:
             recipients[member].add((gap.source_input_id, gap.start_offset, gap.end_offset))
 
-    version = await conn.scalar(
-        update(objectives)
-        .where(objectives.c.id == goal)
-        .values(
-            requirements_revision=objectives.c.requirements_revision + 1,
-            version=objectives.c.version + 1,
-            updated_at=now,
-        )
-        .returning(objectives.c.version)
-    )
-    assert version is not None
     for member, ranges in recipients.items():
         settings = await read_settings(conn, member, routes=True)
         if not settings.active or not settings.routes:
@@ -216,10 +204,4 @@ async def apply_assignments(
                 request_key=f"{purpose}:{review}:{member}:{identity}",
                 routes=settings.routes,
             )
-    await tx.append_event(
-        EventDraft(
-            type="hyper.objective.changed", payload={"objective_id": goal, "version": version}
-        )
-    )
-    tx.may_unblock_runs = True
     return receipts

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_inquiries import (
+    HyperDependencyChange,
     HyperInquiryReceipt,
     HyperProgressSnapshot,
     HyperReportReference,
@@ -20,6 +21,7 @@ from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
 )
@@ -191,6 +193,24 @@ async def inquiry_receipts(
                 ref.id: (ref, (*current.goal.sources, *fact.sources))
                 for ref, fact in current.reports
             }
+    rule_ids = {
+        key
+        for row in rows
+        if not row.review_required
+        for key in (row.analysis or {}).get("dependency_rules", {})
+    }
+    active_rules = {}
+    if rule_ids:
+        current_rules = await conn.execute(
+            select(file_rules.c.input_id, file_rules.c.id, file_rules.c.version).where(
+                file_rules.c.objective_id == goal,
+                file_rules.c.status == "active",
+                file_rules.c.id.in_(rule_ids),
+            )
+        )
+        active_rules = {
+            (source_id, rule_id): version for source_id, rule_id, version in current_rules
+        }
     receipts = {}
     assignment_routes: dict[str, dict[str, str]] = {}
     for r in rows:
@@ -205,31 +225,36 @@ async def inquiry_receipts(
                 r.processed_routes
                 and r.processed_routes.items() <= assignment_routes[source].items()
             )
+        if assignments_visible and saved.get("dependency_rules"):
+            assignments_visible = all(
+                active_rules.get((source, rule_id)) == version
+                for rule_id, version in saved["dependency_rules"].items()
+            )
         if r.kind == "review" and r.review_required:
             state, reason = "blocked", "recovery_review_required"
         elif state == "queued" and r.job_status == "running":
             state = "running"
         elif state == "queued" and r.job_status in ("failed", "cancelled", "recovery_required"):
             state, reason = "blocked", "coordination_interrupted"
-        if state == "answered":
-            routes = [CoordinationRoute(k, v) for k, v in (r.processed_routes or {}).items()]
-            if (
-                not routes
-                or not assignments_visible
-                or not r.source_manifest
-                or r.snapshot["plan_revision"] != r.plan_revision
-                or any(
-                    item["id"] not in visible
-                    or visible[item["id"]][0].model_dump(mode="json") != item
-                    or any(
-                        not source.policy.permits(route, "coordinate")
-                        for source in visible[item["id"]][1]
-                        for route in routes
-                    )
-                    for item in (r.source_manifest or [])
-                )
-            ):
-                state, reason = "superseded", "report_sources_changed"
+        routes = [CoordinationRoute(k, v) for k, v in (r.processed_routes or {}).items()]
+        current_refs = {
+            ref["id"]: visible[ref["id"]][0]
+            for ref in (r.source_manifest or [])
+            if routes
+            and assignments_visible
+            and r.snapshot["plan_revision"] == r.plan_revision
+            and ref["id"] in visible
+            and visible[ref["id"]][0].model_dump(mode="json") == ref
+            and all(
+                src.policy.permits(route, "coordinate")
+                for src in visible[ref["id"]][1]
+                for route in routes
+            )
+        }
+        if state == "answered" and (
+            not current_refs or len(current_refs) != len(r.source_manifest or [])
+        ):
+            state, reason = "superseded", "report_sources_changed"
         receipts[r.id] = HyperInquiryReceipt(
             id=r.id,
             kind=r.kind,
@@ -244,5 +269,13 @@ async def inquiry_receipts(
             else None,
             sources=(r.source_manifest or []) if state == "answered" else [],
             assignments=saved.get("assignments", []) if assignments_visible else [],
+            dependency_changes=[
+                HyperDependencyChange.model_validate(
+                    {**change, "source_report": current_refs.get(change["source_report_id"])}
+                )
+                for change in saved.get("dependency_changes", [])
+            ]
+            if assignments_visible
+            else [],
         )
     return receipts

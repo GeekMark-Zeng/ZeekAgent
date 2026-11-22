@@ -3,12 +3,13 @@ import { useTranslation } from "../../i18n";
 import { Glyph } from "../../ui";
 import { TaskDetail } from "./WorkItemQueue";
 
-export function AcceptanceOwner({ goal, task, label, title, role, open, onToggle }: {
+export function WorkItemLink({ goal, task, label, title, role, open, onToggle }: {
   goal: string;
   task: string;
   label: string;
   title?: string;
-  role?: "Acceptance owner" | "Previous owner" | "Receiving owner";
+  role?: "Acceptance owner" | "Previous owner" | "Receiving owner"
+    | "Previous supplier" | "File supplier" | "File recipient";
   open: boolean;
   onToggle: () => void;
 }) {

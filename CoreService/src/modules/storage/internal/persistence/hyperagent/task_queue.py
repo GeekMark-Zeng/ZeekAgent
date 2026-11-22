@@ -68,6 +68,21 @@ from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
+def dependency_revision() -> ColumnElement[Any]:
+    return (
+        select(func.max(transitions.c.expected_version))
+        .where(
+            transitions.c.scope_kind == "work_item",
+            transitions.c.scope_id == work_items.c.id,
+            transitions.c.input_revision == work_items.c.input_revision,
+            transitions.c.action == "revise_dependencies",
+            transitions.c.status == "accepted",
+        )
+        .correlate(work_items)
+        .scalar_subquery()
+    )
+
+
 def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination work item not found.", 404)
 
@@ -193,6 +208,7 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
             .scalar_subquery()
         )
         statement = statement.add_columns(
+            dependency_revision().label("dependency_revision"),
             select(mandates.c.permission_ceiling)
             .where(
                 mandates.c.id == "mandate:" + source_id,
@@ -394,13 +410,17 @@ class WorkItemQueue:
                         work_items.c.objective_id,
                         work_items.c.input_revision,
                         work_items.c.goal_ref,
+                        dependency_revision().label("graph_revision"),
                     ).where(work_items.c.id == task_id)
                 )
             ).one_or_none()
             if task is None or (objective_id is not None and task.objective_id != objective_id):
                 raise missing()
+            revisions: list[JsonValue] = [task_id, task.input_revision]
+            if task.graph_revision:
+                revisions.append(task.graph_revision)
             scope = await DirectoryCursor.for_query(
-                connection, "hyper_prerequisites", canonical_json([task_id, task.input_revision])
+                connection, "hyper_prerequisites", canonical_json(revisions)
             )
             upstream = target_resolutions.alias("producer")
             rows = (

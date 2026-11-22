@@ -144,7 +144,7 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
         ) : null}
         {number(info.row.dependency_count ?? row.dependency_count) > 0 && (
           <><Dependencies
-            key={String(info.row.input_revision)}
+            key={String(info.row.input_revision) + ":" + number(info.row.dependency_revision)}
             id={id}
             goal={goal}
           /><JointHistory goal={goal} task={id} /></>

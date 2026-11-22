@@ -15,12 +15,10 @@ from zeekagent.domain.hyper_inquiries import HyperReportReference, ProposedAccep
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_source_text import source_passages, unquoted_ranges
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.planning import input_decision
-from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
-    registered_location,
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_scope import (
+    registered_tasks,
+    review_origin,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
     current_evidence,
 )
@@ -30,16 +28,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
-    assignments,
     inputs,
     mandates,
-    objectives,
     source_spans,
     target_resolutions,
-    transitions,
     work_items,
 )
-from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 
 
 def invalid(reason: str = "invalid_acceptance_assignment") -> ServiceError:
@@ -298,35 +292,8 @@ async def assignment_options(
     reporting_tasks: set[str],
     choices: list[ProposedAcceptanceOwner] | None = None,
 ) -> AssignmentOptions | None:
-    g, u, t, w, a = objectives.c, inputs.c, target_resolutions.c, work_items.c, assignments.c
-    config, _ = await selection(conn)
-    if not config.dispatch_enabled:
-        return None
-    origin = (
-        await conn.execute(
-            select(
-                u.id,
-                g.requirements_revision,
-                jobs.c.snapshot_json["result"]["plan"]["source_assignments"].label("claims"),
-            )
-            .select_from(
-                objectives.join(inputs, u.objective_id == g.id)
-                .join(transitions, input_decision())
-                .join(jobs, jobs.c.id == transitions.c.job_id)
-            )
-            .where(
-                g.id == goal,
-                g.intent == "active",
-                ~g.review_required,
-                g.closure == "open",
-                g.input_revision == revision,
-                u.input_revision == revision,
-                u.issuer_kind == "user",
-                u.delivery_state == "proposed",
-                jobs.c.status == "succeeded",
-            )
-        )
-    ).first()
+    t, w = target_resolutions.c, work_items.c
+    origin = await review_origin(conn, goal, revision, include_claims=True)
     if not origin:
         return None
     gaps = await eligible_gaps(conn, goal, revision, origin.claims or [], choices, reporting_tasks)
@@ -335,39 +302,7 @@ async def assignment_options(
     allowed = await source_model_routes(conn, "mandate:" + origin.id)
     if not allowed:
         return None
-    registered = (
-        select(
-            w.id,
-            w.version,
-            w.control_epoch,
-            w.settings_revision,
-            w.workspace_id,
-            w.session_id,
-            w.development_id,
-            workspaces.c.location_epoch,
-            workspaces.c.display_name.label("workspace_name"),
-            t.id.label("target"),
-            t.version.label("target_version"),
-            t.outcome,
-            t.proposal_index,
-            a.run_id,
-            a.generation,
-        )
-        .select_from(
-            work_items.join(workspaces, workspaces.c.id == w.workspace_id)
-            .join(target_resolutions, registered_location())
-            .outerjoin(assignments, (a.work_item_id == w.id) & (a.status == "active"))
-        )
-        .where(
-            w.objective_id == goal,
-            w.input_revision == revision,
-            w.intent == "active",
-            w.management_state == "managed",
-            t.state == "registered",
-            workspaces.c.deleted_at.is_(None),
-            workspaces.c.archived_at.is_(None),
-        )
-    )
+    registered = registered_tasks(goal, revision)
     if choices is not None:
         registered = registered.where(
             w.id.in_({member for choice in choices for member in choice.participant_task_ids})

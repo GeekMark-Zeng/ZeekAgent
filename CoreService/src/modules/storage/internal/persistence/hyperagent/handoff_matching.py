@@ -8,6 +8,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
     file_rules,
     publications,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+    superseded_publication,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
@@ -37,7 +40,11 @@ async def matching_publications(
                 assignments, assignments.c.id == publications.c.assignment_id
             )
         )
-        .where(work_items.c.objective_id == objective, publications.c.input_revision == revision)
+        .where(
+            work_items.c.objective_id == objective,
+            publications.c.input_revision == revision,
+            ~superseded_publication,
+        )
     )
     rules = (
         select(

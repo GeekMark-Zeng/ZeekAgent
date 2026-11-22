@@ -8,6 +8,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     completion,
     handoff_publication,
     notice_batches,
+    routing_delivery,
     source_evidence,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -27,10 +28,13 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_reply: bool) -> None:
     if not run.execution_limit or run.status != "succeeded":
         return
-    await handoff_publication.publish_outputs(tx, run)
-    await source_evidence.publish_evidence(tx, run)
+    current = await routing_delivery.settle_routing(tx, run)
+    if current:
+        await handoff_publication.publish_outputs(tx, run)
+        await source_evidence.publish_evidence(tx, run)
     await notice_batches.record_workspace_reply(tx, run, announce=announce_reply)
-    await completion.publish_completion(tx, run.execution_limit.work_item_id)
+    if current:
+        await completion.publish_completion(tx, run.execution_limit.work_item_id)
 
 
 async def settle_resumed_delivery(database: Database) -> bool:

@@ -11,6 +11,7 @@ from zeekagent.domain.hyper_inquiries import (
     HyperReportReference,
     HyperReviewAdvice,
     ProposedAcceptanceOwner,
+    ProposedDependencyChange,
 )
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
@@ -104,6 +105,11 @@ class HyperReviewJobResult(StrictModel):
     _assignments: list[ProposedAcceptanceOwner] = PrivateAttr(default_factory=list)
     _assignment_fence: str | None = PrivateAttr(default=None)
     _assignment_source: str | None = PrivateAttr(default=None)
+    _dependency_changes: list[ProposedDependencyChange] = PrivateAttr(default_factory=list)
+    _dependency_fence: str | None = PrivateAttr(default=None)
+    _dependency_rules: dict[str, int] = PrivateAttr(default_factory=dict)
+    _dependency_members: dict[str, str] = PrivateAttr(default_factory=dict)
+    _dependency_revision: int | None = PrivateAttr(default=None)
     _checked_routes: dict[str, str] = PrivateAttr(default_factory=dict)
 
 

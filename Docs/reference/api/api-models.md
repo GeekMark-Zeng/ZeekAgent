@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.133; 477 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.134; 478 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -924,6 +924,7 @@ Additional properties: false. Conditional definitions: none.
 | settings_source | no | `"original_instruction" \| "work_item"` | default: "original_instruction" |
 | model_change_status | no | `("pending" \| "held" \| null)` |  |
 | permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
+| dependency_revision | no | `(number \| null)` |  |
 
 ## HyperTaskPage
 
@@ -5929,6 +5930,7 @@ Additional properties: false. Conditional definitions: none.
 | analysis | no | `(Schemas["HyperReviewAdvice"] \| null)` |  |
 | sources | no | `Array<Schemas["HyperReportReference"]>` |  |
 | assignments | no | `Array<Schemas["HyperAcceptanceAssignment"]>` |  |
+| dependency_changes | no | `Array<Schemas["HyperDependencyChange"]>` |  |
 
 ## HyperReviewJobResult
 
@@ -6286,3 +6288,19 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | database_epoch | yes | `string` | minLength: 1 |
 | content | yes | `string` | minLength: 1 |
+
+## HyperDependencyChange
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| edge_id | yes | `string` |  |
+| rule_id | yes | `string` |  |
+| required_result | yes | `string` |  |
+| supplier | yes | `Schemas["HyperRequirementParticipant"]` |  |
+| recipient | yes | `Schemas["HyperRequirementParticipant"]` |  |
+| previous_supplier | no | `(Schemas["HyperRequirementParticipant"] \| null)` |  |
+| previous_edge_id | no | `(string \| null)` |  |
+| source_report_id | yes | `string` |  |
+| source_report | no | `(Schemas["HyperReportReference"] \| null)` |  |

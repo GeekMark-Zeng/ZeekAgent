@@ -9,10 +9,16 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_context import HyperContextSource
-from zeekagent.domain.hyper_inquiries import HyperProgressSnapshot, HyperReportReference
+from zeekagent.domain.hyper_inquiries import (
+    HyperAcceptanceAssignment,
+    HyperDependencyChange,
+    HyperProgressSnapshot,
+    HyperReportReference,
+)
 from zeekagent.domain.jobs import HyperReviewJobResult, JobResult
-from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel, ModelLookup
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
@@ -21,12 +27,21 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_option
     assignment_options,
     invalid,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.dependency_options import (
+    DependencyOptions,
+    conflict,
+    dependency_options,
+    require_dependency_scope,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     require_memories,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_assignments import (
     apply_assignments,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_dependencies import (
+    apply_dependencies,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     ReviewMaterials,
@@ -242,6 +257,7 @@ class ReviewRequest:
     materials: ReviewMaterials
     required_sources: set[str]
     options: AssignmentOptions | None
+    dependencies: DependencyOptions | None
     question_reference: HyperContextSource | None
 
 
@@ -283,6 +299,8 @@ class ReviewJournal:
                     input_id=row.input_id,
                     input_revision=row.question_revision,
                 )
+            reporters = {ref.task_id for ref, _ in data.reports if ref.id in required}
+            automatic = bool(reporters) and row.input_id is None
             return ReviewRequest(
                 frozen,
                 row.text,
@@ -292,9 +310,14 @@ class ReviewJournal:
                     conn,
                     row.objective_id,
                     data.goal.sources[0].version,
-                    {ref.task_id for ref, _ in data.reports if ref.id in required},
+                    reporters,
                 )
-                if required and row.input_id is None
+                if automatic
+                else None,
+                await dependency_options(
+                    conn, row.objective_id, data.goal.sources[0].version, reporters
+                )
+                if automatic
                 else None,
                 question,
             )
@@ -308,6 +331,7 @@ class ReviewJournal:
         assignment_source: str | None = None,
         *,
         memories: Sequence[HyperContextSource] = (),
+        dependencies: DependencyOptions | None = None,
     ) -> None:
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
@@ -316,7 +340,114 @@ class ReviewJournal:
                 routes = await source_model_routes(conn, "mandate:" + assignment_source)
                 if routes.get(route.provider_id) != route.endpoint_ref:
                     raise invalid("required_source_route_denied")
+            if dependencies:
+                await require_dependency_scope(
+                    conn,
+                    str(lease.payload["objective_id"]),
+                    dependencies.revision,
+                    dependencies.source,
+                    dependencies.manifest_revision,
+                    dependencies.rule_versions,
+                    dependencies.member_versions,
+                )
             await require_memories(conn, memories, route)
+
+
+async def apply_review_changes(
+    tx: Transaction, lease: JobLease, current: RowMapping, result: HyperReviewJobResult, plan: int
+) -> tuple[list[HyperAcceptanceAssignment], list[HyperDependencyChange]]:
+    conn = tx.connection
+    assigned: list[HyperAcceptanceAssignment] = []
+    changed: list[HyperDependencyChange] = []
+    if current.input_id is not None:
+        raise invalid()
+    required = set(
+        await conn.scalars(
+            select(workspace_reports.c.id).where(workspace_reports.c.review_id == current.id)
+        )
+    )
+    reporters = {ref.task_id for ref in result._references if ref.id in required}
+    options = None
+    if result._assignments:
+        options = await assignment_options(
+            conn, current.objective_id, plan, reporters, result._assignments
+        )
+        if (
+            not options
+            or options.source != result._assignment_source
+            or options.fence(result._assignments, result._references, required, rechecking=True)
+            != result._assignment_fence
+        ):
+            raise invalid("assignment_scope_changed")
+    routing = None
+    if result._dependency_changes:
+        routing = await dependency_options(conn, current.objective_id, plan, reporters)
+        if (
+            not routing
+            or routing.source != result._assignment_source
+            or routing.fence(result._dependency_changes, result._references, required)
+            != result._dependency_fence
+        ):
+            raise conflict()
+    # A rejected recipient or withdrawn permission rolls back the entire batch.
+    async with conn.begin_nested():
+        version = await conn.scalar(
+            update(objectives)
+            .where(objectives.c.id == current.objective_id)
+            .values(
+                closure="open",
+                requirements_revision=objectives.c.requirements_revision + 1,
+                version=objectives.c.version + 1,
+                updated_at=utc_now().isoformat(),
+            )
+            .returning(objectives.c.version)
+        )
+        assert version is not None
+        epoch = str(lease.payload["database_epoch"])
+        if routing:
+            changed = await apply_dependencies(
+                tx,
+                current.objective_id,
+                plan,
+                epoch,
+                current.id,
+                routing,
+                result._dependency_changes,
+                result._references,
+            )
+        if options:
+            assigned = await apply_assignments(
+                tx,
+                current.objective_id,
+                plan,
+                epoch,
+                current.id,
+                options,
+                result._assignments,
+                result._references,
+                version,
+            )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.objective.changed",
+                payload={"objective_id": current.objective_id, "version": version},
+            )
+        )
+        if routing and any(
+            routing.offered[c.option_id].retained_edge for c in result._dependency_changes
+        ):
+            from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
+                publish_completion,
+            )
+
+            await publish_completion(
+                tx,
+                routing.offered[result._dependency_changes[0].option_id].recipient.id,
+            )
+    if routing:
+        tx.may_enable_managed_work = True
+    tx.may_unblock_runs = True
+    return assigned, changed
 
 
 async def publish_review(
@@ -324,7 +455,8 @@ async def publish_review(
 ) -> None:
     assert isinstance(result, HyperReviewJobResult)
     q, conn = inquiries.c, tx.connection
-    assigned = []
+    assigned: list[HyperAcceptanceAssignment] = []
+    changed: list[HyperDependencyChange] = []
     state = (
         "answered"
         if result._analysis
@@ -356,45 +488,19 @@ async def publish_review(
                 routes = await source_model_routes(conn, "mandate:" + result._assignment_source)
                 if not result._checked_routes.items() <= routes.items():
                     raise invalid("required_source_route_denied")
-            if result._assignments:
-                if current.input_id is not None:
-                    raise invalid()
-                plan = int(str(lease.payload["input_revision"]))
-                required = set(
-                    await conn.scalars(
-                        select(workspace_reports.c.id).where(
-                            workspace_reports.c.review_id == current.id
-                        )
-                    )
-                )
-                options = await assignment_options(
+            plan = int(str(lease.payload["input_revision"]))
+            if result._dependency_rules:
+                await require_dependency_scope(
                     conn,
                     current.objective_id,
                     plan,
-                    {ref.task_id for ref in result._references if ref.id in required},
-                    result._assignments,
+                    result._assignment_source or "",
+                    result._dependency_revision,
+                    result._dependency_rules,
+                    result._dependency_members,
                 )
-                if not options or options.source != result._assignment_source:
-                    raise invalid("assignment_scope_changed")
-                if (
-                    options.fence(
-                        result._assignments, result._references, required, rechecking=True
-                    )
-                    != result._assignment_fence
-                ):
-                    raise invalid("assignment_scope_changed")
-                # A rejected recipient or withdrawn permission rolls back the entire batch.
-                async with conn.begin_nested():
-                    assigned = await apply_assignments(
-                        tx,
-                        current.objective_id,
-                        plan,
-                        str(lease.payload["database_epoch"]),
-                        current.id,
-                        options,
-                        result._assignments,
-                        result._references,
-                    )
+            if result._assignments or result._dependency_changes:
+                assigned, changed = await apply_review_changes(tx, lease, current, result, plan)
     except ServiceError as error:
         result.reason = str(error.details.get("reason") or error.code.value)
         result._analysis = None
@@ -425,6 +531,16 @@ async def publish_review(
                 **(
                     {"assignments": [a.model_dump(mode="json") for a in assigned]}
                     if assigned
+                    else {}
+                ),
+                **(
+                    {"dependency_changes": [c.model_dump(mode="json") for c in changed]}
+                    if changed
+                    else {}
+                ),
+                **(
+                    {"dependency_rules": result._dependency_rules}
+                    if result._dependency_rules
                     else {}
                 ),
             }

@@ -477,4 +477,5 @@ export interface Schemas {
   CoordinationMemoryPage: import("./models/CoordinationMemoryPage").CoordinationMemoryPage;
   CoordinationMemoryReceipt: import("./models/CoordinationMemoryReceipt").CoordinationMemoryReceipt;
   CoordinationMemoryRevision: import("./models/CoordinationMemoryRevision").CoordinationMemoryRevision;
+  HyperDependencyChange: import("./models/HyperDependencyChange").HyperDependencyChange;
 }

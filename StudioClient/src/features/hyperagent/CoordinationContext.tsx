@@ -5,7 +5,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
-import { AcceptanceOwner } from "./AcceptanceOwner";
+import { WorkItemLink } from "./WorkItemLink";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { CoordinationMemorySource } from "./CoordinationMemorySource";
 import { ResultSourceLink } from "./WorkspaceReports";
@@ -68,7 +68,7 @@ function Sources({ goal, receipt }: { goal: string; receipt: string }) {
             <span>{title}</span>
             <ResultSourceLink goal={goal} source={record(source.report)} />
           </> : source.kind === "work_item" ? (
-            <AcceptanceOwner goal={goal} task={text(source.resource_id)} label={text(source.label) || label}
+            <WorkItemLink goal={goal} task={text(source.resource_id)} label={text(source.label) || label}
               open={open} onToggle={toggle} />
           ) : <>
             <button type="button" className="text-button" aria-expanded={open} onClick={toggle}>

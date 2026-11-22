@@ -158,6 +158,22 @@ _current = (
         ),
         ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
         ~stale_execution_input(),
+        ~and_(
+            work_items.c.dispatch_state == "awaiting_revalidation",
+            runs.c.status == "queued",
+            runs.c.snapshot_json["retry_of_run_id"].as_string().is_not(None),
+            select(transitions.c.id)
+            .where(
+                transitions.c.scope_kind == "work_item",
+                transitions.c.scope_id == work_items.c.id,
+                transitions.c.action == "revalidate_delivery",
+                transitions.c.input_revision == work_items.c.input_revision,
+                transitions.c.status.in_(("held", "pending")),
+                transitions.c.cause_ref.startswith("dependency-review:"),
+            )
+            .correlate(work_items)
+            .exists(),
+        ),
     )
     .correlate(runs)
     .exists()

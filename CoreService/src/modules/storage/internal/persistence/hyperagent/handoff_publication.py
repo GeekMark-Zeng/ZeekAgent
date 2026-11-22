@@ -15,12 +15,16 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
     matching_publications,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import restrict_routes
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
     file_rules,
     granted_outputs,
     publication_sources,
     publications,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.publication_refresh import (
+    refresh_authority,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import (
     record_replacement,
@@ -275,6 +279,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
         return
     now = utc_now().isoformat()
     changed = False
+    confirmed: list[tuple[dict[str, Any], list[str], dict[str, str]]] = []
     for file in files:
         if (
             not isinstance(file, dict)
@@ -289,8 +294,47 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
             or not await confirmed_file(connection, run, task, file)
         ):
             continue
+        confirmed.append((file, lineage, routes))
+    refreshed = receipt.get("revalidated_handoffs", []) if isinstance(receipt, dict) else []
+    if isinstance(refreshed, list) and refreshed:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
+            stale_execution_input,
+            unmet_prerequisite,
+        )
+        from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
+            unread_inputs,
+        )
+        from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+            plan_edges,
+            plan_outcomes,
+        )
+
+        adopted = await connection.scalar(
+            select(work_items.c.id)
+            .join(runs, runs.c.session_id == work_items.c.session_id)
+            .where(
+                work_items.c.id == task.id,
+                runs.c.id == run.id,
+                runs.c.generation == run.generation,
+                ~unread_inputs(),
+                ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
+                ~stale_execution_input(),
+            )
+        )
+        if adopted:
+            for proof in refreshed:
+                if not isinstance(proof, dict) or proof.get("path") not in designated:
+                    continue
+                prior = await refresh_authority(
+                    connection, run, proof, report.verification_snapshot_id
+                )
+                if prior:
+                    allowed = restrict_routes(routes, prior[0])
+                    if allowed:
+                        confirmed.append((proof, sorted(set(lineage) | prior[1]), allowed))
+    for file, sources, allowed in confirmed:
         signature = content_digest(
-            [run.id, run.generation, report.delivery.model_dump(mode="json"), file, lineage]
+            [run.id, run.generation, report.delivery.model_dump(mode="json"), file, [*sources]]
         )
         value = dict(
             work_item_id=task.id,
@@ -303,7 +347,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
             digest=file["after_hash"],
             snapshot_id=file["after_snapshot_id"],
             receipt_digest=signature,
-            allowed_model_routes=routes,
+            allowed_model_routes=allowed,
             updated_at=now,
         )
         published = (
@@ -321,7 +365,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
         if not published:
             continue
         changed = True
-        if lineage:
+        if sources:
             await connection.execute(
                 insert(publication_sources),
                 [
@@ -330,7 +374,7 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
                         publication_version=published.version,
                         handoff_id=reference,
                     )
-                    for reference in lineage
+                    for reference in sources
                 ],
             )
         await connection.execute(

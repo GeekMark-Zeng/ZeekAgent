@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 查看跨工单的前置交付调整
+
+协调台在待决汇报下展示实际登记的依赖变化。用户可以展开原交付方、当前交付方或接收方，查看原工单，也可以打开这项决定引用的原汇报。接收方的前置交付列表随调整刷新，原分页游标只对原依赖关系有效。最终 Electron 构建连接隔离的真实服务和三个工作区，在 1200 和 640 像素宽的中文窗口打开了同一笔调整，核对了指定文件、依据汇报和页面宽度。模型响应由本地测试传输提供。[当前行为与验收](../../../implementation/core-service/hyperagent.md#工作区汇报后的前置交付调整)
+
 ## 2026-11-22 查看共同验收责任的移交
 
 工作区待决汇报促成改派时，协调通知保留原文、原负责人和接手方。打开任意一方时才读取其工单，用户可以从展开的详情回到对应原会话。后续资料变化时，界面说明这笔分工已经登记。初次补派仍只展示承接方。同一份真实服务回执在最终构建的中文界面以 1200 和 640 像素宽度打开，双方工单均可展开，页面没有横向溢出。还补齐了协调记忆和决策上下文七个操作名的中文翻译。[已实现的改派规则](../../../implementation/core-service/hyperagent.md#改派共同验收的负责人)

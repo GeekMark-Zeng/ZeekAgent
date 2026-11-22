@@ -123,6 +123,9 @@ class HyperTaskSummary(StrictModel):
 
 
 class HyperTaskDetail(HyperTaskSummary):
+    dependency_revision: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     settings_revision: PositiveInt
     objective_control_epoch: PositiveInt
     current_model_ref: str | None = None

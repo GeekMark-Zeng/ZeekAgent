@@ -12,7 +12,7 @@ import {
 } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CoordinationBasis } from "./CoordinationContext";
-import { AcceptanceOwner } from "./AcceptanceOwner";
+import { WorkItemLink } from "./WorkItemLink";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { activityLabels } from "./work-item-activity";
 
@@ -31,6 +31,10 @@ const reasons: Record<string, string> = {
   report_sources_changed: "The underlying reports have changed.",
   invalid_acceptance_assignment: "The proposed owner does not match the original outcome or its participants.",
   assignment_scope_changed: "The work item or its responsibilities changed during the review.",
+  dependency_scope_changed: "The file designation or work item changed during the review.",
+  invalid_dependency_change: "The report does not support this dependency change.",
+  dependency_cycle: "The proposed dependencies would make work items wait for each other.",
+  duplicate_dependency: "This dependency already exists.",
   source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",
 };
 
@@ -147,11 +151,13 @@ export function ResultSourceLink({
   source,
   index,
   onContinue,
+  originalReport = false,
 }: {
   goal: string;
   source: RecordValue;
   index?: number;
   onContinue?: (source: RecordValue) => void;
+  originalReport?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const client = useClient();
@@ -180,9 +186,10 @@ export function ResultSourceLink({
           name={delivery ? "chat" : open ? "caret" : "chevron"}
           size={13}
         />
-        {index === undefined ? t(open ? "Close referenced result" : "Open referenced result") : (
+        {originalReport && t("Source report")}
+        {index === undefined && !originalReport ? t(open ? "Close referenced result" : "Open referenced result") : (
           <>
-            <span data-no-i18n>[{index}] {text(source.workspace_name)}</span>
+            <span data-no-i18n>{index !== undefined ? `[${index}] ` : ""}{text(source.workspace_name)}</span>
             {delivery && t("Open final reply")}
           </>
         )}
@@ -211,6 +218,11 @@ export function InquiryResponse({
   const analysis = record(inquiry.analysis);
   const refs = records(inquiry.sources);
   const assignments = records(inquiry.assignments);
+  const dependencies = records(inquiry.dependency_changes);
+  const changeSources = new Set(dependencies.map((change) => change.source_report_id));
+  const citations = Array.isArray(analysis.source_numbers)
+    ? analysis.source_numbers.map((value) => number(value)).filter((n) => refs[n - 1] && !changeSources.has(refs[n - 1].id))
+    : [];
   const historicalAssignment = assignments.length > 0 && inquiry.reason === "report_sources_changed";
   const [expandedOwner, setExpandedOwner] = useState("");
   const status = text(inquiry.status);
@@ -275,17 +287,16 @@ export function InquiryResponse({
                 </ul>
               </>
             )}
-          <ul className="hyper-report-sources">
-            {Array.isArray(analysis.source_numbers) &&
-              analysis.source_numbers.map((n) => {
-                const source = refs[number(n) - 1];
-                return source ? (
+          {citations.length > 0 && <ul className="hyper-report-sources">
+            {citations.map((n) => {
+                const source = refs[n - 1];
+                return (
                   <li key={text(source.id)}>
-                    <ResultSourceLink goal={goal} index={number(n)} source={source} onContinue={onContinue} />
+                    <ResultSourceLink goal={goal} index={n} source={source} onContinue={onContinue} />
                   </li>
-                ) : null;
+                );
               })}
-          </ul>
+          </ul>}
         </>
       ) : (
         <p role="status">
@@ -296,11 +307,45 @@ export function InquiryResponse({
                 ? "Analyzing workspace reports"
                 : historicalAssignment
                   ? "The responsibility change below was recorded before the analysis sources changed."
+                  : dependencies.length && inquiry.reason === "report_sources_changed"
+                    ? "These dependencies changed before the underlying reports were updated."
                   : reasons[text(inquiry.reason)] || "Report analysis unavailable",
           )}
         </p>
       )}
       {!progress && !!inquiry.id && <CoordinationBasis goal={goal} decision={text(inquiry.id)} />}
+      {dependencies.length > 0 && (
+        <section className="hyper-assigned-outcomes">
+          <strong>{t("Updated dependencies")}</strong>
+          <ul className="hyper-requirement-list">
+            {dependencies.map((item) => {
+              const edge = text(item.edge_id);
+              const source = refs.findIndex((ref) => ref.id === item.source_report_id);
+              const report = source >= 0 ? refs[source] : record(item.source_report);
+              return (
+                <li key={edge}>
+                  <p data-no-i18n>{text(item.required_result)}</p>
+                  {([
+                    ["previous_supplier", "Previous supplier"],
+                    ["supplier", "File supplier"],
+                    ["recipient", "File recipient"],
+                  ] as const).map(([field, role]) => {
+                    const task = record(item[field]);
+                    if (!task.task_id) return null;
+                    const key = edge + field;
+                    return <WorkItemLink key={key} goal={goal} task={text(task.task_id)} role={role}
+                      label={[text(task.workspace_name), text(task.outcome)].filter(Boolean).join(" · ")}
+                      open={expandedOwner === key}
+                      onToggle={() => setExpandedOwner(expandedOwner === key ? "" : key)} />;
+                  })}
+                  {!!report.id && <ResultSourceLink goal={goal} index={source >= 0 ? source + 1 : undefined}
+                    source={report} originalReport onContinue={onContinue} />}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {assignments.length > 0 && (
         <section className="hyper-assigned-outcomes">
           <strong>
@@ -315,12 +360,12 @@ export function InquiryResponse({
                 <li key={id}>
                   <p data-no-i18n>{text(item.text)}</p>
                   {!!previous.task_id && (
-                    <AcceptanceOwner goal={goal} task={text(previous.task_id)} role="Previous owner"
+                    <WorkItemLink goal={goal} task={text(previous.task_id)} role="Previous owner"
                       label={[text(previous.workspace_name), text(previous.outcome)].filter(Boolean).join(" · ")}
                       open={expandedOwner === formerKey}
                       onToggle={() => setExpandedOwner(expandedOwner === formerKey ? "" : formerKey)} />
                   )}
-                  <AcceptanceOwner goal={goal} task={text(item.owner_task_id)}
+                  <WorkItemLink goal={goal} task={text(item.owner_task_id)}
                     role={previous.task_id ? "Receiving owner" : undefined}
                     open={expandedOwner === id}
                     onToggle={() => setExpandedOwner(expandedOwner === id ? "" : id)}

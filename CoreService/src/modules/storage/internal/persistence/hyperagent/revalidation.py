@@ -160,7 +160,7 @@ _eligible = (
         mandates.c.version == a.mandate_revision,
         mandates.c.revocation_epoch == inputs.c.control_epoch,
         ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
-        stale_execution_input(),
+        t.cause_ref.startswith("dependency-review:") | stale_execution_input(),
     )
     .order_by(t.created_at, t.id)
     .limit(1)

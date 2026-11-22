@@ -12,7 +12,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
     plan_edges,
+    plan_outcomes,
+    work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 
@@ -89,5 +92,26 @@ def incomplete_handoffs(objective: str, revision: int) -> ColumnElement[bool]:
                 forwarded_without_input,
             ),
         )
+        .exists()
+    )
+
+
+def unread_inputs() -> ColumnElement[bool]:
+    w = work_items.c
+    node = plan_outcomes.alias("revised_recipient")
+    return (
+        select(plan_edges.c.id)
+        .select_from(
+            node.join(plan_edges, node_at(node, "downstream_index")).outerjoin(
+                dependencies, dependencies.c.id == plan_edges.c.dependency_id
+            )
+        )
+        .where(
+            node.c.objective_id == w.objective_id,
+            node.c.input_revision == w.input_revision,
+            node.c.requirement_id == w.goal_ref,
+            ~recipient_has_read(w.id, dependencies.c.result_ref),
+        )
+        .correlate(work_items)
         .exists()
     )

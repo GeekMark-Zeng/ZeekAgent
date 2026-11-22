@@ -48,6 +48,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     maintain_profiles as maintain_profiles,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.publication_refresh import (
+    retained_file_receipts as retained_file_receipts,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation as SourceRevalidation,
 )

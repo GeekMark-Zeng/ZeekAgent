@@ -49,8 +49,14 @@ class ProposedAcceptanceOwner(StrictModel):
     source_number: PositiveInt
 
 
+class ProposedDependencyChange(StrictModel):
+    option_id: ReportText
+    source_number: PositiveInt
+
+
 class HyperDecisionReview(HyperReviewAdvice):
     assignments: list[ProposedAcceptanceOwner] = Field(default_factory=list)
+    dependency_changes: list[ProposedDependencyChange] = Field(default_factory=list)
 
 
 class HyperAcceptanceAssignment(StrictModel):
@@ -79,6 +85,22 @@ class HyperReportReference(StrictModel):
     generation: PositiveInt
 
 
+class HyperDependencyChange(StrictModel):
+    edge_id: str
+    rule_id: str
+    required_result: str
+    supplier: HyperRequirementParticipant
+    recipient: HyperRequirementParticipant
+    previous_supplier: HyperRequirementParticipant | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    previous_edge_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_report_id: str
+    source_report: HyperReportReference | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
 class HyperWorkspaceReport(HyperReportReference):
     summary: str
     workspace_purpose: str | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -101,6 +123,9 @@ class HyperInquiryReceipt(StrictModel):
     analysis: HyperReviewAdvice | None = None
     sources: list[HyperReportReference] = Field(default_factory=list)
     assignments: list[HyperAcceptanceAssignment] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
+    dependency_changes: list[HyperDependencyChange] = Field(
         default_factory=list, exclude_if=lambda v: not v
     )
 
