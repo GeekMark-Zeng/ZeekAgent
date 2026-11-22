@@ -1,4 +1,4 @@
-import { app, BaseWindow, webContents, WebContentsView, type WebContents } from "electron";
+import { app, BaseWindow, session, webContents, WebContentsView, type WebContents } from "electron";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -51,8 +51,9 @@ void app
     });
     const host = new BrowserHost(owner as never, sdk, join(root, "scratch"));
     let openedPages = 0;
+    const observeResources = process.argv.includes("--observe-resources");
     class VerificationPageOwner {}
-    if (process.argv.includes("--observe-resources")) {
+    if (observeResources) {
       let interrupted = false;
       app.on("web-contents-created", (_event, page) => {
         openedPages++;
@@ -75,6 +76,7 @@ void app
     let inspecting = false;
     let inspectionEnded = false;
     let ownershipChecked = false;
+    let interruptedShield = false;
     let previousExecution = "";
     let retiredExecution = "";
     const ticker = setInterval(async () => {
@@ -97,6 +99,23 @@ void app
           rejected = true;
         }
         if (!rejected) throw new Error("Cross-session preview was admitted.");
+      }
+      if (observeResources && active && !interruptedShield && existsSync(join(root, "interrupt-displayed-shield"))) {
+        interruptedShield = true;
+        const fault = JSON.parse(await readFile(join(root, "interrupt-displayed-shield"), "utf8"));
+        if (active.session_id !== fault.session) throw new Error("Wrong workspace for shield fault.");
+        host.display(active.session_id, active.id, { x: 10, y: 40, width: 640, height: 480 });
+        const shieldSession = session.fromPartition("zeek-browser-input-shield-v1", { cache: false });
+        const clip = window.contentView.children.at(-1);
+        const shield = clip?.children.find((child): child is WebContentsView =>
+          child instanceof WebContentsView && child.webContents.session === shieldSession);
+        if (!shield?.getVisible()) throw new Error("The owned automatic preview has no visible input shield.");
+        const contents = shield.webContents;
+        const lost = once(contents, fault.kind === "crash" ? "render-process-gone" : "destroyed");
+        if (fault.kind === "crash") contents.forcefullyCrashRenderer();
+        else contents.close({ waitForBeforeUnload: false });
+        await lost;
+        await writeFile(join(root, "displayed-shield-lost"), active.id);
       }
       if (active?.step === "browser_evaluate" && !inspecting) {
         const [width, height] = window.getContentSize();
@@ -188,7 +207,7 @@ void app
       );
       if (!complete && !failed) return;
       clearInterval(ticker);
-      if (process.argv.includes("--observe-resources")) {
+      if (observeResources) {
         const extraPages = () => webContents.getAllWebContents().filter(page => page !== studio.webContents).length;
         // Closing a native contents may deliver its destroyed event on the next turn.
         const deadline = Date.now() + 1500;

@@ -285,7 +285,7 @@ async def test_a_retiring_desktop_stops_renewing_its_browser_registration(tmp_pa
 
 
 @asynccontextmanager
-async def browser_workspace(tmp_path, *, held_claim=None, configure=None):
+async def browser_workspace(tmp_path, *, held_claim=None, configure=None, checkpoint=None):
     site = tmp_path / "snapshot"
     site.mkdir()
     (site / "index.html").write_text("<h1>Packing verified</h1>", encoding="utf-8")
@@ -296,6 +296,8 @@ async def browser_workspace(tmp_path, *, held_claim=None, configure=None):
     async def sink(stream, data):
         if stream == "stderr":
             journal.append(json.loads(data))
+            if checkpoint:
+                await checkpoint(journal[-1])
 
     with loopback_listener() as listener:
         app = create_app(
@@ -349,6 +351,40 @@ async def browser_workspace(tmp_path, *, held_claim=None, configure=None):
             finally:
                 if held_claim:
                     release.set()
+
+
+@pytest.mark.parametrize("fault", ["close", "crash"])
+async def test_lost_visible_input_shield_retires_only_its_automatic_verification(tmp_path, fault):
+    admitted, release = asyncio.Event(), asyncio.Event()
+
+    async def hold_intent(entry):
+        if entry["kind"] == "intent" and not admitted.is_set():
+            admitted.set()
+            await release.wait()
+
+    async with browser_workspace(tmp_path, checkpoint=hold_intent) as (host, verify, root, journal):
+        first = asyncio.create_task(verify("catalog"))
+        try:
+            await asyncio.wait_for(admitted.wait(), 5)
+            (root / "interrupt-displayed-shield").write_text(
+                json.dumps({"session": "catalog", "kind": fault})
+            )
+            async with asyncio.timeout(4):
+                # The loss is acknowledged by a separate Electron process.
+                while not (root / "displayed-shield-lost").exists():  # noqa: ASYNC110
+                    await asyncio.sleep(0.02)
+            release.set()
+            with pytest.raises(OSError, match="input shield"):
+                await first
+            assert [entry["kind"] for entry in journal] == ["ready", "intent"]
+            assert host.listening and not host.jobs
+            result = await verify("packing")
+            settled = json.loads(result.stdout)
+            assert result.exit_code == 0 and settled["assertions"] == 1
+            assert settled["security"]["isolated_session"]
+        finally:
+            release.set()
+            await asyncio.gather(first, return_exceptions=True)
 
 
 @pytest.mark.parametrize("obstacle", ["scratch", "closed-page"])

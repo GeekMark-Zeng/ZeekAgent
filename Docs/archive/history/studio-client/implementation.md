@@ -5,6 +5,10 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 自动验证失去输入保护时停止
+
+同一工作区的自动验证在输入保护层关闭和崩溃两种故障下都曾提交成功。现在这两种情况会收起该执行的预览，迟到的动作许可也不能再推进页面。下一工作区能在同一宿主中完成正式断言。[两个构建的回执对照](../../../verification/concurrency.md#自动验证期间失去输入保护)
+
 ## 2026-11-23 隔离预览的键盘交还实测
 
 在专用 Win32 工作台和 Electron 原网页之间用 Computer Use 验证焦点交还。仅隐藏并禁用预览时，交还期间按下的方向键被原网页收到。独立线程能先改变系统焦点，按键仍等到源线程恢复才送达工作台。仅回收本次启动的失响应进程后，工作台草稿能接收完整输入。正式桌面继续保留同进程预览。[原始条件与三组结果](../../../verification/concurrency.md#原网页隐藏后的键盘归属)

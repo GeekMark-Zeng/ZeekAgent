@@ -76,11 +76,10 @@ export class NativeBrowserExecutions {
     proxyRules: string,
   ) {
     if (signal.aborted) return;
-    const { report } = channel;
     const fail = async (error: unknown) => {
       if (signal.aborted || error instanceof ManualInspectionEnded) return;
       try {
-        await report("fatal", {
+        await channel.report("fatal", {
           error: error instanceof Error ? error.message : String(error),
           ...(error instanceof BrowserPreparationError && { phase: "preparation" }),
         });
@@ -110,6 +109,25 @@ export class NativeBrowserExecutions {
     };
     this.executions.set(id, execution);
     const { session: ses, view, downloads, output } = surface;
+    let lostSurface: Error | undefined;
+    let lossReceipt: Promise<void> | undefined;
+    const retireSurface = (reason: string) => {
+      if (execution.closed || signal.aborted) return;
+      lostSurface = new Error(reason);
+      this.close(execution);
+      lossReceipt = fail(lostSurface);
+    };
+    const requireSurface = () => {
+      signal.throwIfAborted();
+      if (lostSurface) throw lostSurface;
+    };
+    const report: BrowserVerificationIO["report"] = async (kind, payload) => {
+      requireSurface();
+      const receipt = await channel.report(kind, payload);
+      // A durable receipt can return after either native view has disappeared.
+      requireSurface();
+      return receipt;
+    };
     let connection: any;
     let site: Awaited<ReturnType<typeof snapshotSite>> | undefined;
     const uploadFile = async (file: {
@@ -153,6 +171,17 @@ export class NativeBrowserExecutions {
       }
     };
     try {
+      for (const [member, name] of [[view, "page"], [surface.shield, "input shield"]] as const) {
+        const page = member.webContents;
+        if (!page || page.isDestroyed() || page.isCrashed()) {
+          retireSurface(`Chromium ${name} is unavailable; reconcile saved progress.`);
+          break;
+        }
+        page.once("destroyed", () => retireSurface(`Chromium ${name} closed; reconcile saved progress.`));
+        page.once("render-process-gone", (_event, details) =>
+          retireSurface(`Chromium ${name} exited (${details.reason}); reconcile saved progress.`));
+      }
+      requireSurface();
       const require = createRequire(join(this.root, "package.json"));
       const preview = require("./preview.cjs");
       site = await snapshotSite(
@@ -187,7 +216,7 @@ export class NativeBrowserExecutions {
             }
           : undefined,
       );
-      signal.throwIfAborted();
+      requireSurface();
       allows = site.allows;
       connection = await require("./electron.cjs").connect({
         chromium: require("playwright-core").chromium,
@@ -197,13 +226,7 @@ export class NativeBrowserExecutions {
           this.notify();
         },
       });
-      view.webContents.once("render-process-gone", (_event, details) => {
-        if (execution.closed) return;
-        void report("fatal", {
-          error: `Chromium renderer exited (${details.reason}); reconcile saved progress.`,
-        }).catch(() => {});
-        this.close(execution);
-      });
+      requireSurface();
       const renderer = app
         .getAppMetrics()
         .find((metric) => metric.pid === view.webContents.getOSProcessId());
@@ -282,7 +305,8 @@ export class NativeBrowserExecutions {
       this.close(execution);
       await report("done", {});
     } catch (error) {
-      await fail(error);
+      if (lossReceipt) await lossReceipt;
+      else await fail(error);
     } finally {
       // Retire access before waiting for asynchronous CDP and snapshot cleanup.
       allows = () => false;

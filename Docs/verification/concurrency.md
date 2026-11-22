@@ -174,6 +174,10 @@ reviewed: 2026-11-23
 
 隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。正式客户端继续使用同进程原生预览。启用跨进程回收前，还要验证原页面的输入法组合、不同显示缩放以及在途动作的恢复和核对。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
 
+### 自动验证期间失去输入保护
+
+在两个实际的桌面宿主构建上运行同一份工作区场景。等服务写入首个动作意图时暂缓许可，显示该执行的受控网页，分别关闭透明输入保护层、令保护层的渲染器退出。确认保护层已失效后放行服务端回执。修复前，两种情况下工作区都继续执行，登记一项断言并提交成功。修复后，两种情况都立即收起原预览，原执行器返回需要核对的错误，日志只留下就绪和意图记录。同一服务与桌面宿主随后为另一个工作区执行页面断言并通过验收。另用正常的前台接管流程确认原网页、用户输入、焦点返回和后台隔离场景继续工作。对照摘要保存在本机 `.dev/core-service/reports/hyperagent-shield-ownership-20261123/results.json`。[故障回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [前台原生预览验收](../../StudioClient/tests/browser-host-live.test.ts)
+
 ### 浏览器等待回执期间的停止与断线
 
 在同一 Electron 进程和同一 HTTP 服务中，暂缓第一个工作区的动作意图写入，单独切断承载浏览器事件流的 TCP 连接。修复前四秒内没有任何恢复请求。修复后额外让首次续接的成功回执丢失，第二次请求取得同一新凭据。该次从切断到新事件流建立为 778.6 ms。第二个工作区已核对页面文字时，旧检查点仍在写入。放行后旧执行只有就绪和意图记录。另在续接等待期间退出桌面，以及让另一个真实桌面接替，分别验证了正常退出和停止重试。原始计量位于本机 `.dev/core-service/tmp/hyper-stream-recovery-final/test_live_electron_repairs_onl0/recovery.json`。[真实断流与交接回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)
