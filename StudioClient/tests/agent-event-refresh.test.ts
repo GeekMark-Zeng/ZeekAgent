@@ -4,6 +4,28 @@ import { EventRefresh } from "../src/state/event-refresh";
 import { CoreApi } from "../src/state/api";
 import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => vi.useRealTimers());
+
+it("refreshes shared slots once for a burst and updates the preparing workspace queue", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("getHyperAgent");
+  for (const objective_id of ["cargo", "unrelated"])
+    api.watch("listHyperTasks", { query: { objective_id } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("run.status", { status: "running" }));
+  queue.accept({ ...event("run.status", { status: "waiting_input" }), run_id: "other" });
+  queue.accept(event("hyper.dispatch.changed", { objective_id: "cargo", task_id: "ship", state: "leased" }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, opts]) => [op, opts?.query?.objective_id]).sort())
+    .toEqual([["getHyperAgent", undefined], ["listHyperTasks", "cargo"]]);
+  read.mockClear();
+  for (const type of ["token.usage", "message.delta", "process.output"])
+    queue.accept(event(type, {}));
+  vi.advanceTimersByTime(250);
+  expect(read).not.toHaveBeenCalled();
+  queue.dispose();
+});
 function event(type: string, payload: Record<string, unknown>): ServiceEvent {
   return {
     type,

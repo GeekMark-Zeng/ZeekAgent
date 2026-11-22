@@ -226,19 +226,22 @@ def create_app(
                 app.state.jobs,
                 user_models.load,
                 targets,
+                settings.limits.concurrent_runs,
             )
+            task_queue = WorkItemQueue(connections.business, settings.limits.concurrent_runs)
             app.state.hyperagent = HyperAgent(
                 WorkspaceDirectory(connections.business),
                 ObjectiveJournal(
                     connections.business,
                     targets.policy,
+                    task_queue,
                     planning if start_executor else None,
                     app.state.memories.coordination,
                     verify_workspace_identity,
                 ),
                 planning,
                 targets,
-                WorkItemQueue(connections.business),
+                task_queue,
                 NotificationJournal(connections.business),
             )
             assert connections.saver is not None

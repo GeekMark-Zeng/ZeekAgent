@@ -11,6 +11,7 @@ import { WorkspaceExecution } from "./WorkspaceExecution";
 import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";
 import { ReceivedInstructions } from "./ReceivedInstructions";
+import { QueueCounts } from "./QueueCounts";
 
 import { activityAppearance, activityLabels as labels } from "./work-item-activity";
 import { TaskReports } from "./WorkspaceReports";
@@ -154,7 +155,9 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
   );
 }
 
-function Items({ goal, state }: { goal: string; state: string }) {
+function Items({ goal, state, total, filter }: {
+  goal: string; state: string; total: number; filter: (value: string) => void;
+}) {
   const page = useCoordinationPage("listHyperTasks", {
     objective_id: goal,
     ...(state && { activity: state }),
@@ -162,9 +165,12 @@ function Items({ goal, state }: { goal: string; state: string }) {
   const [expanded, setExpanded] = useState("");
   const prefix = useId();
   const t = useTranslation();
+  const complete = !page.previous && !page.next && total === page.rows.length;
   return (
     <div className="hyper-task-list">
       <PageMessage page={page} empty="No work items match this view." />
+      {!state && !page.error && page.loaded && (page.rows.length > 0 || total > 0) &&
+        <QueueCounts rows={page.rows} complete={complete} goal={goal} filter={filter} />}
       {page.rows.map((row) => {
         const id = text(row.id),
           open = id === expanded,
@@ -215,9 +221,11 @@ function Items({ goal, state }: { goal: string; state: string }) {
 export function WorkItemQueue({
   goal,
   revision,
+  total,
 }: {
   goal: string;
   revision: number;
+  total: number;
 }) {
   const t = useTranslation();
   const [state, setState] = useState("");
@@ -244,6 +252,8 @@ export function WorkItemQueue({
         key={JSON.stringify([goal, state, revision])}
         goal={goal}
         state={state}
+        total={total}
+        filter={setState}
       />
     </section>
   );

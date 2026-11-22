@@ -5,6 +5,16 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 查看共享执行名额和工单排队原因
+
+用正式 Electron 客户端连接隔离的本地服务，向十个工作区提交一次文件验收委托。1250 × 860 的深色窗口显示 5 项运行、5 项等待名额。放行其中一项后，新的工单开始准备，等待数降为 4。通过派工设置把上限从 5 调到 2，编辑时显示将释放的 3 个名额，保存后能在 620 × 800 的状态抽屉看到真实占用仍为 5。窄屏没有横向溢出，切换到浅色主题后，点击等待数量能直接筛选剩余 4 项。检查器与派工设置共用同一份占用数据。桌面原图位于本地 `.dev/studio-client/screenshots/hcap-visual-20261122/`，最终截图以 `verified-` 开头。[布局与交互](../../../design/studio-client/hyperagent-ui.md#页面布局与视觉规范)
+
+同一后端集成用例验证了第六项在前四项仍运行时补位、十份局部文件验收回执及一次总体交付。另用 3 个服务名额核对了 2 个普通会话与 1 个受管执行并行时其余工单的等待原因，单独复验了批准后等待普通会话让位再续办。模型响应使用受控传输，工作副本、文件工具、审批、运行队列和正式交付均走原生服务。六进程并行的工作副本就绪唤醒与模型设置冻结回归沿用原 8 秒时限，两轮均通过 12/12。按每个进程数据库中的首个工作副本作业成功事件及其后的首个 Run 运行事件计，两轮间隔分别为 82.90–87.10 毫秒和 85.50–93.03 毫秒。[派工与验收回归](../../../../CoreService/tests/api/test_hyperagent_capacity.py) · [六进程回归用例](../../../../CoreService/tests/api/test_copy_dispatch.py)
+
+另在一个已登记 80 项工单的目标上验证分页。客户端首页显示「本页 50 待派工」，点击「统计整个目标」显示 80 和实际统计时间，返回后翻到下一页显示「本页 30 待派工」。完整统计走只读请求，首次打开和翻页均无需拉取其他页。原图以 `large-` 开头。[工单队列说明](../../../implementation/core-service/hyperagent.md#查看工单在等什么)
+
+操作菜单原先会隐藏相同的资源与动作图形。此次为协调通知、上下文、汇报、记忆和目标统计补全了独立图标。回归逐项渲染全部 221 个 API 操作及固定菜单控件，核对实际图形没有重复。[菜单图标验收](../../../../StudioClient/tests/menu-icons.test.tsx)
+
 ## 2026-11-22 在协调台查看分工并停止启动核对中的任务
 
 在同一个四工作区目标上对照真实 Electron 客户端改动前后的界面。1280 × 860 的首屏能完整看到四项成果、承接工作区和接收状态，展开一行才显示完整路径与接续操作。深浅主题均核对了文字、分隔线和图标。640 × 810 的窄屏抽屉列出四项工单，实测无横向溢出，最小行高约 59 像素。用空格键能打开和收起分工详情；按 Esc 关闭抽屉，焦点回到「打开目标状态」。界面原图保存在本机 `.dev/studio-client/screenshots/hboot-visual-20261122/`。[布局与交互](../../../design/studio-client/hyperagent-ui.md#页面布局与视觉规范)

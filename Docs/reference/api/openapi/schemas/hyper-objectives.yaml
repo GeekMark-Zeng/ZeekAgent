@@ -413,6 +413,18 @@ HyperObjectiveSummary:
   - created_at
   - updated_at
   title: HyperObjectiveSummary
+HyperExecutionCapacity:
+  type: object
+  additionalProperties: false
+  description: All objectives and ordinary sessions share these service slots. Queued managed reservations count once.
+  properties:
+    service_limit: {type: integer, minimum: 1}
+    managed_limit: {type: integer, minimum: 1, description: Effective managed limit after applying the service limit.}
+    foreground_active: {type: integer, minimum: 0}
+    managed_executing: {type: integer, minimum: 0, description: Includes unsettled work that still holds a slot.}
+    managed_reserved: {type: integer, minimum: 0}
+    available: {type: integer, minimum: 0, description: Capacity for additional managed admissions under both limits.}
+  required: [service_limit, managed_limit, foreground_active, managed_executing, managed_reserved, available]
 HyperState:
   properties:
     coordinator_id:
@@ -472,6 +484,11 @@ HyperState:
       - $ref: '../openapi.yaml#/components/schemas/StartupRecoveryProgress'
       - type: 'null'
       default: null
+    capacity:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperExecutionCapacity'
+      - type: 'null'
+      description: Live on GET. Mutation replay can return a historical snapshot.
   additionalProperties: false
   type: object
   required:
@@ -500,6 +517,14 @@ StartupRecoveryProgress:
       type: integer
       minimum: 0
   required: [phase, total, remaining, needs_review]
+HyperDispatchEventPayload:
+  type: object
+  properties:
+    objective_id: {type: string, minLength: 1}
+    task_id: {type: string, minLength: 1}
+    state: {type: string, enum: [leased, released]}
+  required: [objective_id, task_id, state]
+  additionalProperties: false
 HyperObjectiveEventPayload:
   type: object
   properties:
@@ -1396,3 +1421,66 @@ HyperSourceVersion:
   - digest
   - path
   title: HyperSourceVersion
+HyperDispatchEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.dispatch.changed
+      type: string
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/HyperDispatchEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

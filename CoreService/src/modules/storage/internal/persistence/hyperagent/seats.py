@@ -6,6 +6,7 @@ from sqlalchemy import and_, false, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
+from zeekagent.domain.hyper_objectives import HyperExecutionCapacity
 from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
@@ -76,15 +77,15 @@ _initial_reservation = (
 )
 # Initial dispatch already reserved a place. A user retry enters the native queue without
 # a reservation and competes for a place when claimed. Both still block final delivery.
+_executing = or_(runs.c.status.in_(("running", "cancelling")), unsettled_work)
 _holds_place = or_(
-    runs.c.status.in_(("running", "cancelling")),
+    _executing,
     and_(
         runs.c.status == "queued",
         runs.c.snapshot_json["retry_of_run_id"].as_string().is_(None),
         runs.c.snapshot_json["origin_run_id"].as_string().is_(None),
         _initial_reservation,
     ),
-    unsettled_work,
 )
 has_assignment = (
     select(assignments.c.id)
@@ -104,7 +105,7 @@ _reserved = (
     )
     .scalar_subquery()
 )
-_managed = (
+_managed_places = (
     select(func.count())
     .select_from(assignments.join(runs, runs.c.id == assignments.c.run_id))
     .where(
@@ -112,8 +113,8 @@ _managed = (
         assignments.c.generation == runs.c.generation,
         _holds_place,
     )
-    .scalar_subquery()
 )
+_managed = _managed_places.scalar_subquery()
 _foreground = (
     select(func.count())
     .select_from(runs)
@@ -122,14 +123,37 @@ _foreground = (
         runs.c.worker_owner.is_not(None),
         ~has_assignment,
     )
+    .correlate(None)
     .scalar_subquery()
 )
 _count = select(_reserved + _managed, _foreground)
+_breakdown = _managed_places.with_only_columns(
+    func.count().label("bound"),
+    func.count().filter(_executing).label("executing"),
+    _reserved.label("preparing"),
+    _foreground.label("ordinary"),
+)
 
 
 async def seats(connection: AsyncConnection) -> tuple[int, int]:
     managed, foreground = (await connection.execute(_count)).one()
     return managed, foreground
+
+
+async def execution_capacity(
+    connection: AsyncConnection, service_limit: int, configured: int
+) -> HyperExecutionCapacity:
+    bound, executing, preparing, ordinary = (await connection.execute(_breakdown)).one()
+    managed = preparing + bound
+    limit = min(configured, service_limit)
+    return HyperExecutionCapacity(
+        service_limit=service_limit,
+        managed_limit=limit,
+        foreground_active=ordinary,
+        managed_executing=executing,
+        managed_reserved=managed - executing,
+        available=max(0, min(limit - managed, service_limit - ordinary - managed)),
+    )
 
 
 _linked = (
@@ -186,6 +210,7 @@ _window = (
     .where(service_meta.c.key == MODEL_SETTING)
     .scalar_subquery()
 )
+needs_resume_slot = and_(_current, ~_holds_place)
 _policy = select(
     _window,
     select(assignments.c.id)

@@ -37,12 +37,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     work_items,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import WorkItemQueue
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
 
-async def progress_snapshot(conn: AsyncConnection, goal: str) -> HyperProgressSnapshot:
+async def progress_snapshot(
+    conn: AsyncConnection, goal: str, queue: WorkItemQueue
+) -> HyperProgressSnapshot:
     g = objectives.c
     row = (
         await conn.execute(
@@ -57,7 +59,12 @@ async def progress_snapshot(conn: AsyncConnection, goal: str) -> HyperProgressSn
     ).one_or_none()
     if row is None:
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
-    tasks = task_rows(check_files=True).where(work_items.c.objective_id == goal).subquery()
+    visible = await queue.visible_rows(conn, details=False, check_files=True)
+    tasks = (
+        visible.with_only_columns(visible.selected_columns.activity)
+        .where(work_items.c.objective_id == goal)
+        .subquery()
+    )
     states = await conn.execute(select(tasks.c.activity, func.count()).group_by(tasks.c.activity))
     completed = row.closure == "completed" and await current_completion(conn, goal) is not None
     return HyperProgressSnapshot(

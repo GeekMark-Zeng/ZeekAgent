@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.139; 489 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.140; 492 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -468,6 +468,7 @@ Additional properties: false. Conditional definitions: none.
 | model_reason | no | `(string \| null)` |  |
 | effective_from | no | `"next_accepted_coordination_job"` | default: "next_accepted_coordination_job" |
 | startup_recovery | no | `(Schemas["StartupRecoveryProgress"] \| null)` | default: null |
+| capacity | no | `(Schemas["HyperExecutionCapacity"] \| null)` | Live on GET. Mutation replay can return a historical snapshot. |
 
 ## HyperObjectiveEventPayload
 
@@ -914,7 +915,7 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
 | intent | yes | `"active" \| "paused" \| "stopped"` |  |
 | objective_intent | yes | `"active" \| "paused" \| "stopped"` |  |
@@ -955,7 +956,7 @@ Additional properties: false. Conditional definitions: none.
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 
 ## HyperWorkspaceSummary
 
@@ -4641,7 +4642,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["HyperContextEvent"] \| Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
+Type: `(Schemas["HyperContextEvent"] \| Schemas["HyperDispatchEvent"] \| Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 
@@ -6465,3 +6466,48 @@ Additional properties: false. Conditional definitions: none.
 | total | yes | `number` | minimum: 0 |
 | remaining | yes | `number` | minimum: 0 |
 | needs_review | yes | `number` | minimum: 0 |
+
+## HyperExecutionCapacity
+
+All objectives and ordinary sessions share these service slots. Queued managed reservations count once.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| service_limit | yes | `number` | minimum: 1 |
+| managed_limit | yes | `number` | Effective managed limit after applying the service limit.; minimum: 1 |
+| foreground_active | yes | `number` | minimum: 0 |
+| managed_executing | yes | `number` | Includes unsettled work that still holds a slot.; minimum: 0 |
+| managed_reserved | yes | `number` | minimum: 0 |
+| available | yes | `number` | Capacity for additional managed admissions under both limits.; minimum: 0 |
+
+## HyperDispatchEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| task_id | yes | `string` | minLength: 1 |
+| state | yes | `"leased" \| "released"` |  |
+
+## HyperDispatchEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.dispatch.changed"` |  |
+| payload | yes | `Schemas["HyperDispatchEventPayload"]` |  |

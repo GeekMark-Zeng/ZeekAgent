@@ -38,6 +38,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources im
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import execution_capacity
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
     CoordinationSettings,
@@ -186,16 +187,23 @@ class PlanningJournal:
         jobs: JobService,
         load_models: LoadUserModels,
         targets: TargetJournal,
+        shared_limit: int,
     ) -> None:
         self.database, self.jobs, self.load_models = database, jobs, load_models
         self.targets = targets
+        self.shared_limit = shared_limit
 
     async def state(self) -> HyperState:
         lookup = await self.load_models()
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             config, revision = await selection(connection)
             epoch = await database_epoch(connection)
+            capacity = await execution_capacity(
+                connection, self.shared_limit, config.max_active_work_items
+            )
         state = state_for(epoch, config, revision, lookup)
+        state.capacity = capacity
         state.startup_recovery = self.database.startup_recovery
         return state
 
@@ -253,6 +261,9 @@ class PlanningJournal:
                 tx.may_unblock_runs = True
                 tx.may_enable_managed_work = changed.dispatch_enabled
             state = state_for(body.database_epoch, changed, current, lookup)
+            state.capacity = await execution_capacity(
+                tx.connection, self.shared_limit, changed.max_active_work_items
+            )
             return MutationResult(
                 status_code=200,
                 body=state.model_dump(mode="json"),

@@ -15,6 +15,10 @@ export const activityLabels: Record<string, string> = {
   workspace_unavailable: "Workspace unavailable",
   session_unavailable: "Session unavailable",
   queued: "Queued in workspace",
+  preparing_workspace: "Preparing workspace",
+  waiting_capacity: "Waiting for an execution slot",
+  resume_waiting_capacity: "Waiting for a slot to resume",
+  approved_waiting_capacity: "Approved · waiting for a slot",
   running: "Running",
   waiting_input: "Waiting for input",
   waiting_approval: "Waiting for approval",
@@ -34,6 +38,7 @@ export function activityAppearance(state: string): {
 } {
   switch (state) {
     case "running":
+    case "preparing_workspace":
     case "checking_startup":
     case "verifying_checkpoint":
       return { icon: "sync", tone: "active", busy: true };
@@ -55,6 +60,10 @@ export function activityAppearance(state: string): {
     case "waiting_dependency":
     case "awaiting_revalidation":
       return { icon: "branch", tone: "waiting" };
+    case "waiting_capacity":
+    case "resume_waiting_capacity":
+    case "approved_waiting_capacity":
+      return { icon: "clock", tone: "waiting" };
     case "paused":
     case "run_paused":
       return { icon: "pause", tone: "muted" };

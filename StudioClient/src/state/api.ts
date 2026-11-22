@@ -316,6 +316,7 @@ export class CoreApi {
             "getSessionFileChanges",
             "getRunChanges",
             "getRunChangeDiff",
+            "getHyperObjectiveProgress",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&

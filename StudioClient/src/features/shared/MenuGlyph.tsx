@@ -3,6 +3,7 @@ import {
   Bell,
   BookBookmark,
   BookOpenText,
+  ChartBar,
   FileText,
   FlagPennant,
   ChatDots,
@@ -179,6 +180,7 @@ export const resourceGlyphs = {
 } as const;
 
 export const actionGlyphs = {
+  count: ChartBar,
   read: Eye,
   list: ListBullets,
   create: Plus,

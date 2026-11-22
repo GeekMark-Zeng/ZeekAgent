@@ -22,22 +22,24 @@ from zeekagent.modules.contracts.api.coordination import (
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_binding_revision,
-    workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
     sync_copy_blocker,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
-    unmet_prerequisite,
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
+    eligible as _eligible,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
+    new_dispatch,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
+    reserved as _reserved,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
     receiver_passages,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
-    current_task_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.revalidation import (
     SourceRevalidation,
@@ -53,8 +55,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
     objectives,
-    plan_edges,
-    plan_outcomes,
     target_resolutions,
     transitions,
     work_items,
@@ -83,94 +83,6 @@ def stale() -> ServiceError:
     )
 
 
-_target = target_resolutions
-_eligible = (
-    select(
-        work_items.c.id.label("item"),
-        work_items.c.version,
-        work_items.c.workspace_id,
-        work_items.c.settings_revision,
-        work_items.c.execution_settings,
-        work_items.c.control_epoch.label("item_epoch"),
-        objectives.c.id.label("objective"),
-        objectives.c.control_epoch,
-        work_items.c.input_revision,
-        objectives.c.requirements_revision,
-        objectives.c.context_epoch,
-        workspace_binding_revision().label("workspace_version"),
-        func.coalesce(
-            _target.c.workspace["binding_revision"].as_integer(),
-            _target.c.workspace["version"].as_integer(),
-        ).label("chosen_version"),
-        _target.c.outcome,
-        _target.c.basis,
-        inputs.c.id.label("source_id"),
-        inputs.c.text,
-        inputs.c.content_digest,
-        mandates.c.id.label("mandate"),
-        mandates.c.version.label("mandate_version"),
-        mandates.c.permission_ceiling,
-    )
-    .select_from(
-        work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
-        .join(workspaces, workspaces.c.id == work_items.c.workspace_id)
-        .join(
-            plan_outcomes,
-            and_(
-                plan_outcomes.c.objective_id == work_items.c.objective_id,
-                plan_outcomes.c.input_revision == work_items.c.input_revision,
-                plan_outcomes.c.requirement_id == work_items.c.goal_ref,
-            ),
-        )
-        .join(
-            _target,
-            and_(
-                _target.c.objective_id == plan_outcomes.c.objective_id,
-                _target.c.input_revision == plan_outcomes.c.input_revision,
-                _target.c.proposal_index == plan_outcomes.c.proposal_index,
-                _target.c.work_item_id == work_items.c.id,
-            ),
-        )
-        .join(inputs, inputs.c.id == _target.c.source_input_id)
-        .join(mandates, mandates.c.id == "mandate:" + inputs.c.id)
-    )
-    .where(
-        work_items.c.dispatch_state == "ready",
-        ~unmet_prerequisite(plan_outcomes.alias(), plan_edges, work_items),
-        work_items.c.session_id.is_(None),
-        work_items.c.intent == "active",
-        work_items.c.management_state == "managed",
-        work_items.c.closure == "open",
-        objectives.c.intent == "active",
-        current_task_plan(),
-        workspaces.c.deleted_at.is_(None),
-        workspaces.c.archived_at.is_(None),
-        _target.c.state == "registered",
-        inputs.c.issuer_kind == "user",
-        inputs.c.objective_id == objectives.c.id,
-        inputs.c.input_revision == work_items.c.input_revision,
-        mandates.c.objective_id == objectives.c.id,
-        mandates.c.issuer_ref == inputs.c.id,
-        mandates.c.status == "active",
-        mandates.c.revocation_epoch == inputs.c.control_epoch,
-    )
-)
-_reserved = (
-    select(transitions.c.id)
-    .where(
-        transitions.c.action == "dispatch",
-        transitions.c.scope_id == work_items.c.id,
-        transitions.c.input_revision == work_items.c.input_revision,
-        or_(
-            transitions.c.status != "released",
-            and_(
-                transitions.c.reason == "temporary_preparation_failure",
-                func.julianday(transitions.c.updated_at) > func.julianday("now", "-1 second"),
-            ),
-        ),
-    )
-    .exists()
-)
 _last = work_items.alias("previous")
 _served = assignments.join(_last, _last.c.id == assignments.c.work_item_id)
 _by_goal = (
@@ -186,9 +98,8 @@ _by_workspace = (
     .subquery()
 )
 _next = (
-    _eligible.outerjoin(_by_goal, _by_goal.c.objective_id == objectives.c.id)
+    new_dispatch.outerjoin(_by_goal, _by_goal.c.objective_id == objectives.c.id)
     .outerjoin(_by_workspace, _by_workspace.c.workspace_id == work_items.c.workspace_id)
-    .where(~_reserved, _target.c.basis.is_distinct_from("native_run"))
     .order_by(
         work_items.c.priority.desc(),
         _by_goal.c.last_served,
@@ -376,7 +287,7 @@ class DispatchJournal:
                         eligible.where(
                             work_items.c.id == candidate,
                             ~_reserved,
-                            _target.c.basis.is_distinct_from("native_run"),
+                            target_resolutions.c.basis.is_distinct_from("native_run"),
                         )
                     )
                 )
@@ -489,6 +400,16 @@ class DispatchJournal:
             source_passages_verified=True,
             allowed_model_routes=routes,
         )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.dispatch.changed",
+                payload={
+                    "objective_id": row["objective"],
+                    "task_id": row["item"],
+                    "state": "leased",
+                },
+            )
+        )
         return DispatchReservation(
             transition=receipt,
             token=token,
@@ -523,7 +444,7 @@ class DispatchJournal:
                 await conn.execute(
                     _eligible.where(
                         work_items.c.id == run.pending_hyper_adoption,
-                        _target.c.basis == "native_run",
+                        target_resolutions.c.basis == "native_run",
                         ~_reserved,
                         select(transitions.c.id)
                         .where(
@@ -686,6 +607,17 @@ class DispatchJournal:
                     .values(status=state, reason="work_item_changed")
                 )
         tx.may_unblock_runs = True
+        if state == "released":
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.dispatch.changed",
+                    payload={
+                        "objective_id": row.objective_id,
+                        "task_id": row.scope_id,
+                        "state": state,
+                    },
+                )
+            )
         if state in {"blocked", "accepted"}:
             version = await tx.connection.scalar(
                 update(objectives)

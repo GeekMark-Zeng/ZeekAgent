@@ -30,6 +30,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     work_items,
     workspace_reports,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import WorkItemQueue
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_model_routes
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database
@@ -42,6 +43,8 @@ async def publish_workspace_report(
     logical_key: str,
     report: HyperWorkspaceReportInput,
     lookup: ModelLookup | None = None,
+    *,
+    shared_limit: int,
 ) -> dict[str, Any]:
     limit = run.execution_limit
     if not limit:
@@ -56,7 +59,9 @@ async def publish_workspace_report(
                 select(work_items.c.objective_id).where(work_items.c.id == limit.work_item_id)
             )
             if parent:
-                snapshot = await progress_snapshot(conn, parent)
+                snapshot = await progress_snapshot(
+                    conn, parent, WorkItemQueue(database, shared_limit)
+                )
     async with database.transaction() as tx:
         owned = (
             (

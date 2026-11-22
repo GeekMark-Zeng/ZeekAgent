@@ -6,6 +6,7 @@ import { useQuery } from "../../state/queries";
 import { number, text } from "../../state/records";
 import { Button, IconButton, Toggle } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
+import { ExecutionCapacity } from "./ExecutionCapacity";
 
 export function DispatchSettings({ close }: { close: () => void }) {
   const { api } = useClient();
@@ -104,6 +105,7 @@ export function DispatchSettings({ close }: { close: () => void }) {
                 onChange={(event) => setWindowSize(event.target.value)}
               />
             </label>
+            <ExecutionCapacity snapshot={state.row.capacity} proposedLimit={valid ? count : undefined} />
             {error && <p role="alert">{error}</p>}
             {number(state.row.config_revision) !== version && (
               <Button

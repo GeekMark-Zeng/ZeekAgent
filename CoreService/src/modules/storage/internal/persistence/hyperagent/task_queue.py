@@ -3,7 +3,7 @@
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -28,6 +28,9 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
+    ready_candidate,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
     activity,
     with_execution,
@@ -52,7 +55,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     current_task_plan,
     task_requires_review,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    MODEL_SETTING,
+    selection,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     mandates,
@@ -132,7 +139,13 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
     )
 
 
-def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tuple[Any, ...]]:
+def task_rows(
+    *,
+    details: bool = False,
+    check_files: bool = False,
+    full: bool = False,
+    candidate: ColumnElement[bool] | None = None,
+) -> Select[tuple[Any, ...]]:
     node = and_(
         plan_outcomes.c.objective_id == work_items.c.objective_id,
         plan_outcomes.c.input_revision == work_items.c.input_revision,
@@ -166,7 +179,7 @@ def task_rows(*, details: bool = False, check_files: bool = False) -> Select[tup
         requirements.c.expected_outcome.label("outcome"),
         work_items.c.input_revision,
         state.label("state"),
-        activity(state).label("activity"),
+        activity(state, full=full, candidate=candidate).label("activity"),
         case((state == "ready", work_items.c.ready_since)).label("ready_since"),
         count.label("dependency_count"),
         work_items.c.version,
@@ -283,8 +296,24 @@ class WorkItemQueue:
             await connection.exec_driver_sql("BEGIN")
             return await task_reports(connection, task_id, limit, cursor, objective_id, report_id)
 
-    def __init__(self, database: Database) -> None:
-        self.database = database
+    def __init__(self, database: Database, shared_limit: int) -> None:
+        self.database, self.shared_limit = database, shared_limit
+
+    async def visible_rows(
+        self, conn: AsyncConnection, *, details: bool, check_files: bool
+    ) -> Select[tuple[Any, ...]]:
+        settings, _ = await selection(conn)
+        managed, foreground = await seats(conn)
+        full = (
+            managed >= settings.max_active_work_items or managed + foreground >= self.shared_limit
+        )
+        progress = self.database.startup_recovery
+        candidate = (
+            ready_candidate(recovering=bool(progress and progress.remaining))
+            if full and settings.dispatch_enabled
+            else None
+        )
+        return task_rows(details=details, check_files=check_files, full=full, candidate=candidate)
 
     async def control(
         self,
@@ -327,7 +356,8 @@ class WorkItemQueue:
             # Only a projected ready item with an upstream edge can have lost a
             # previously granted file. Use the same snapshot for the probe and page.
             check_files = await has_ready_dependents(connection, *criteria)
-            statement = task_rows(check_files=check_files).where(*criteria)
+            visible = await self.visible_rows(connection, details=False, check_files=check_files)
+            statement = visible.where(*criteria)
             if state is not None:
                 if state == "ready":
                     statement = statement.where(work_items.c.dispatch_state == state)
@@ -337,7 +367,11 @@ class WorkItemQueue:
                     )
                 statement = statement.where(task_state(check_files) == state)
             if activity_filter is not None:
-                statement = statement.where(activity(task_state(check_files)) == activity_filter)
+                if activity_filter == "waiting_capacity":
+                    statement = statement.where(
+                        or_(work_items.c.dispatch_state == "ready", runs.c.status == "queued")
+                    )
+                statement = statement.where(visible.selected_columns.activity == activity_filter)
             rows = (
                 (await connection.execute(statement.order_by(work_items.c.id).limit(limit + 1)))
                 .mappings()
@@ -362,7 +396,8 @@ class WorkItemQueue:
             if objective_id is not None:
                 criteria.append(work_items.c.objective_id == objective_id)
             check_files = await has_ready_dependents(connection, *criteria)
-            stmt = task_rows(details=True, check_files=check_files).where(*criteria)
+            visible = await self.visible_rows(connection, details=True, check_files=check_files)
+            stmt = visible.where(*criteria)
             row = (await connection.execute(stmt)).mappings().one_or_none()
             if row is None:
                 raise missing()

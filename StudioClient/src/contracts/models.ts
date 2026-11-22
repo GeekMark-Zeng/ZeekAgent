@@ -489,4 +489,7 @@ export interface Schemas {
   HyperRestoreFileVersion: import("./models/HyperRestoreFileVersion").HyperRestoreFileVersion;
   HyperRestoreFilePage: import("./models/HyperRestoreFilePage").HyperRestoreFilePage;
   StartupRecoveryProgress: import("./models/StartupRecoveryProgress").StartupRecoveryProgress;
+  HyperExecutionCapacity: import("./models/HyperExecutionCapacity").HyperExecutionCapacity;
+  HyperDispatchEventPayload: import("./models/HyperDispatchEventPayload").HyperDispatchEventPayload;
+  HyperDispatchEvent: import("./models/HyperDispatchEvent").HyperDispatchEvent;
 }

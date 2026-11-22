@@ -3,6 +3,7 @@ import type { ServiceEvent } from "../bridge/protocol";
 import type { CoreApi, RefreshScope } from "./api";
 
 const operations: Record<string, OperationId[]> = {
+  "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask"],
   "hyper.context.recorded": ["getHyperObjectiveContext"],
   "hyper.notification.published": ["listHyperNotifications"],
   "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
@@ -104,7 +105,7 @@ const operations: Record<string, OperationId[]> = {
 export class EventRefresh {
   private changedSessions = new Set<string>();
   private changedRuns = new Set<string>();
-  private states = new Map<string, unknown>();
+  private states = new Map<string, string>();
   private pending = new Map<
     string,
     { operation?: OperationId; scope?: RefreshScope }
@@ -129,6 +130,13 @@ export class EventRefresh {
       this.states.delete(event.run_id);
     if (this.states.size > 500)
       this.states.delete(this.states.keys().next().value!);
+    if (
+      event.type === "run.status" || event.type === "run.created" || event.type === "run.finished" ||
+      event.type === "hyper.dispatch.changed" || event.type === "hyper.objective.changed" ||
+      event.type === "process.status" || event.type === "recovery.required" ||
+      (event.type === "subagent.event" && event.payload.action !== "message_delivered") ||
+      (event.type === "tool.execution" && event.run_id && !this.states.get(event.run_id)?.startsWith("running:"))
+    ) this.pending.set("getHyperAgent", { operation: "getHyperAgent" });
     const resultWorkspace =
       event.type === "hyper.task.changed" && typeof event.payload.workspace_id === "string"
         ? event.payload.workspace_id : undefined;
@@ -169,7 +177,7 @@ export class EventRefresh {
         }
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.
         if (
-          operation === "listSessions" ||
+          operation === "getHyperAgent" || operation === "listSessions" ||
           operation === "listHyperAgents" ||
           operation === "listHyperObjectives"
         ) {

@@ -280,7 +280,11 @@ async def test_stop_after_admission_cancels_the_bound_run_before_another_task_st
 async def test_enabling_dispatch_does_not_retroactively_grant_old_sources(tmp_path):
     directory = tmp_path / "old-plan"
     proposals = [{"outcome": "Count entries", "workspace_reference": str(directory)}]
-    async with dispatch_service(tmp_path, proposals) as (app, client, *_):
+    async with dispatch_service(tmp_path, proposals, hold_execution=True) as (
+        app,
+        client,
+        *_,
+    ):
         await register(client, directory)
         epoch = (await client.get(ROOT)).json()["database_epoch"]
         goal = await accepted(client, epoch, f'Inspect "{directory}".', "plan-only")
@@ -293,9 +297,29 @@ async def test_enabling_dispatch_does_not_retroactively_grant_old_sources(tmp_pa
         assert detail["dispatch_reason"] == "source_dispatch_not_authorized"
         async with app.state.connections.business.engine.connect() as connection:
             assert await connection.scalar(select(func.count()).select_from(runs)) == 0
+        for index in range(5):
+            ordinary = await client.post(
+                "/api/v1/sessions",
+                headers=key(f"ordinary-{index}"),
+                json={
+                    "workspace_id": None,
+                    "execution_mode": "trusted_local",
+                    "input": {"content_blocks": [{"type": "text", "text": "Review this message."}]},
+                },
+            )
+            assert ordinary.status_code == 201, ordinary.text
+            await wait_status(client, ordinary.json()["run"]["run_id"], "running")
+        assert (await client.get(ROOT)).json()["capacity"]["available"] == 0
+        detail = (await client.get(f"{ROOT}/tasks/{item['id']}")).json()
+        assert (
+            detail["activity"] == "ready"
+            and detail["dispatch_reason"] == "source_dispatch_not_authorized"
+        )
 
 
 async def test_foreground_runs_and_managed_reservations_share_the_worker_window(tmp_path):
+    from tests.api.test_hyperagent_directed_inputs import send, source_record
+
     directory = tmp_path / "capacity"
     proposals = [
         {"outcome": f"Review item {i}", "workspace_reference": str(directory)} for i in range(5)
@@ -324,9 +348,31 @@ async def test_foreground_runs_and_managed_reservations_share_the_worker_window(
             await wait_status(client, run, "running")
         epoch = await allow_dispatch(client)
         goal = await accepted(client, epoch, f'Review "{directory}".', "capacity")
-        await wait_task(app, client, goal, "dispatched")
+        item = await wait_task(app, client, goal, "dispatched")
+        detail = (await client.get(f"{ROOT}/tasks/{item['id']}")).json()
+        await wait_status(client, detail["run_id"], "running")
+        assert (await client.get(ROOT)).json()["capacity"] == {
+            "service_limit": 3,
+            "managed_limit": 3,
+            "foreground_active": 2,
+            "managed_executing": 1,
+            "managed_reserved": 0,
+            "available": 0,
+        }
+        assert (
+            sum(row["activity"] == "waiting_capacity" for row in await task_rows(client, goal)) == 4
+        )
         async with occupied_writer(app), asyncio.timeout(2):
             assert await app.state.dispatcher.managed.journal.reserve(3) is None
+        asked = await send(client, goal, epoch, "How is it going?", "shared-progress")
+        report = await source_record(client, goal, asked)
+        assert report["inquiry"]["snapshot"]["activities"] == {"running": 1, "waiting_capacity": 4}
+        progress_url = f"{ROOT}/objectives/{goal}/progress"
+        summary = await client.get(progress_url)
+        assert summary.status_code == 200, summary.text
+        assert summary.json()["activities"] == report["inquiry"]["snapshot"]["activities"]
+        assert summary.json()["captured_at"] and summary.json()["plan_revision"] == 1
+        assert (await client.get(f"{ROOT}/objectives/missing/progress")).status_code == 404
         async with app.state.connections.business.engine.connect() as connection:
             assert await connection.scalar(select(func.count()).select_from(runs)) == 3
             assert await connection.scalar(select(func.count()).select_from(working_copies)) == 1
@@ -567,6 +613,9 @@ async def test_answered_checkpoint_waits_for_a_new_managed_seat_and_reuses_its_r
             await asyncio.wait_for(occupied.wait(), 8)
             receipt = await answer(client, run["id"], question, "November")
             assert receipt["question_id"] == question["id"]
+            assert (await client.get(f"{ROOT}/tasks/{item['id']}")).json()[
+                "activity"
+            ] == "resume_waiting_capacity"
             async with app.state.connections.business.engine.connect() as connection:
                 assert (
                     await connection.scalar(

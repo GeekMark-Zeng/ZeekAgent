@@ -85,6 +85,13 @@ _HAS_WORK = select(
 )
 
 
+def native_claim_candidate(kind: Literal["queued", "continuation"]) -> ColumnElement[bool]:
+    """Check one displayed Run against the same copy, session and turn gates used for pickup."""
+    queue = _queued if kind == "queued" else _resumable
+    candidates = queue.with_only_columns(runs.c.id).params(excluded=()).correlate(None).subquery()
+    return select(candidates.c.id).where(candidates.c.id == runs.c.id).correlate(runs).exists()
+
+
 async def pending_run_queues(
     connection: AsyncConnection,
     excluded: tuple[str, ...],

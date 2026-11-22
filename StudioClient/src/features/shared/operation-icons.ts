@@ -50,6 +50,7 @@ export const operationIconPlans = {
   getHyperReportReview: ["coordinationReports", "validate"],
   getHyperRestoreReview: ["checkpoints", "validate"],
   listHyperRestoreFiles: ["checkpoints", "content"],
+  getHyperObjectiveProgress: ["coordinationObjectives", "count"],
   createWorkspace: ["workspaces", "create"],
   getWorkspace: ["workspaces", "read"],
   getWorkspaceAvailability: ["workspaces", "test"],

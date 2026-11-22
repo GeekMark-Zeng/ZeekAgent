@@ -24,11 +24,21 @@ class StartupRecoveryProgress(StrictModel):
     needs_review: int = Field(ge=0)
 
 
+class HyperExecutionCapacity(StrictModel):
+    service_limit: PositiveInt
+    managed_limit: PositiveInt
+    foreground_active: int = Field(ge=0)
+    managed_executing: int = Field(ge=0)
+    managed_reserved: int = Field(ge=0)
+    available: int = Field(ge=0)
+
+
 class HyperState(StrictModel):
     coordinator_id: Literal["hyperagent"] = "hyperagent"
     database_epoch: str
     dispatch_enabled: bool
     max_active_work_items: PositiveInt = 5
+    capacity: HyperExecutionCapacity | None = Field(default=None, exclude_if=lambda v: v is None)
     config_revision: PositiveInt
     coordinator_model_ref: str | None
     effective_model_ref: str | None

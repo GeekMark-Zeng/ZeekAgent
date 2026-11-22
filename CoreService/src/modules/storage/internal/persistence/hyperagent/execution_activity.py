@@ -1,6 +1,6 @@
 """Project the actual bound run separately from the user's intent and dispatch receipt."""
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.runs import TERMINAL_STATUSES
@@ -10,7 +10,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     task_requires_review,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (
+    needs_resume_slot,
+    unsettled_work,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -19,9 +22,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import CONTINUE
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.run_queue import native_claim_candidate
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.startup_recovery import pending_startup
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
+
+_queued_needs_slot = and_(needs_resume_slot, native_claim_candidate("queued"))
+_continuation_needs_slot = and_(needs_resume_slot, native_claim_candidate("continuation"))
 
 
 def with_execution(source: FromClause) -> FromClause:
@@ -103,7 +110,12 @@ def with_execution(source: FromClause) -> FromClause:
     )
 
 
-def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
+def activity(
+    dispatch_state: ColumnElement[str],
+    *,
+    full: bool = False,
+    candidate: ColumnElement[bool] | None = None,
+) -> ColumnElement[str]:
     status = runs.c.status
     stop = or_(objectives.c.intent == "stopped", work_items.c.intent == "stopped")
     leased = (
@@ -115,14 +127,42 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         )
         .exists()
     )
-    resume = (
-        select(run_continuations.c.run_id)
-        .where(
-            run_continuations.c.run_id == runs.c.id,
-            run_continuations.c.status == "queued",
-        )
-        .exists()
+    continuation = select(run_continuations.c.run_id).where(
+        run_continuations.c.run_id == runs.c.id,
+        run_continuations.c.status == "queued",
     )
+    resume = continuation.exists()
+    slot_waits: list[tuple[ColumnElement[bool], str]] = []
+    queued: ColumnElement[str] = literal("queued")
+    if full:
+        queued = case((_queued_needs_slot, "waiting_capacity"), else_="queued")
+        # The admission job replaces its pending marker with the native checkpoint signals.
+        # A question can carry plain text, so extract fields only from an object signal.
+        signals = func.json_each(run_continuations.c.payload, "$.resume_values").table_valued(
+            "type", "value"
+        )
+        signal = case((signals.c.type == "object", signals.c.value), else_="{}")
+        approved = continuation.where(
+            select(1)
+            .select_from(signals)
+            .where(
+                func.json_extract(signal, "$.approval_id").is_not(None),
+                func.json_extract(signal, "$.status") == "approved",
+            )
+            .correlate(run_continuations)
+            .exists()
+        )
+        slot_waits.extend(
+            [
+                (
+                    and_(status == "waiting_approval", _continuation_needs_slot, approved.exists()),
+                    "approved_waiting_capacity",
+                ),
+                (and_(resume, _continuation_needs_slot), "resume_waiting_capacity"),
+            ]
+        )
+    if candidate is not None:
+        slot_waits.append((and_(dispatch_state == "ready", candidate), "waiting_capacity"))
     review_activity = (
         select(
             case(
@@ -210,21 +250,28 @@ def activity(dispatch_state: ColumnElement[str]) -> ColumnElement[str]:
         (status == "succeeded", "execution_finished"),
         (status == "failed", "execution_failed"),
         (status == "cancelled", "stopped"),
+        (
+            and_(dispatch_state == "ready", status.is_(None), leased),
+            "preparing_workspace",
+        ),
+        *slot_waits,
         (resume, "resume_queued"),
         (status == "waiting_approval", func.coalesce(review_activity, status)),
         (status == "paused", "run_paused"),
         (
-            and_(
-                status == "queued",
-                select(working_copies.c.id)
-                .where(
-                    working_copies.c.id == sessions.c.working_copy_id,
-                    working_copies.c.status.in_(FAILED_COPY),
+            status == "queued",
+            func.coalesce(
+                select(
+                    case(
+                        (working_copies.c.status.in_(FAILED_COPY), "dispatch_blocked"),
+                        (working_copies.c.status == "preparing", "preparing_workspace"),
+                    )
                 )
+                .where(working_copies.c.id == sessions.c.working_copy_id)
                 .correlate(sessions)
-                .exists(),
+                .scalar_subquery(),
+                queued,
             ),
-            "dispatch_blocked",
         ),
         (status.is_not(None), status),
         else_=dispatch_state,

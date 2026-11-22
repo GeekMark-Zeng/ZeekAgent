@@ -15,7 +15,9 @@ from tests.api.test_hyperagent_receiver_instructions import dispatched
 from zeekagent.domain.jobs import JobResume
 
 
-async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queued_run(tmp_path):
+async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queued_run(
+    tmp_path, monkeypatch
+):
     bad, good = [tmp_path / name / "project" for name in ("billing", "shipping")]
     proposals = [{"outcome": "Review billing", "workspace_reference": str(bad)}]
     async with dispatch_service(tmp_path, proposals, hold_execution=True) as (
@@ -29,8 +31,26 @@ async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queu
         app.state.settings.working_copies.max_file_bytes = 2
         (bad / "report.txt").write_text("oversized fixture", encoding="utf-8")
         epoch = await allow_dispatch(client, window=1)
-        goal = await accepted(client, epoch, f'Review "{bad}".', "blocked")
-        (item,) = await dispatched(client, goal, 1)
+        prepared, publish = asyncio.Event(), asyncio.Event()
+        finish = app.state.jobs.finish
+
+        async def hold_copy_result(lease, status, **kwargs):
+            if lease.job.kind == "working_copy" and not publish.is_set():
+                prepared.set()
+                await publish.wait()
+            return await finish(lease, status, **kwargs)
+
+        monkeypatch.setattr(app.state.jobs, "finish", hold_copy_result)
+        try:
+            goal = await accepted(client, epoch, f'Review "{bad}".', "blocked")
+            (item,) = await dispatched(client, goal, 1)
+            await asyncio.wait_for(prepared.wait(), 8)
+            detail = (await client.get(f"{ROOT}/tasks/{item['id']}")).json()
+            assert (
+                detail["activity"] == "preparing_workspace" and detail["run_id"] == item["run_id"]
+            )
+        finally:
+            publish.set()
         session = (await client.get("/api/v1/sessions/" + item["session_id"])).json()
 
         async def copy_status(expected):
@@ -63,6 +83,13 @@ async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queu
         assert resumed.status_code == 202
         await copy_status("ready")
         assert (await client.get("/api/v1/runs/" + item["run_id"])).json()["status"] == "queued"
+        assert (await client.get(f"{ROOT}/tasks/{item['id']}")).json()[
+            "activity"
+        ] == "waiting_capacity"
+        waiting = await client.get(
+            ROOT + "/tasks", params={"objective_id": goal, "activity": "waiting_capacity"}
+        )
+        assert [row["id"] for row in waiting.json()["items"]] == [item["id"]]
         (history,) = (await page(client, objective_id=goal))["items"]
         assert (
             history["id"] == notice["id"]

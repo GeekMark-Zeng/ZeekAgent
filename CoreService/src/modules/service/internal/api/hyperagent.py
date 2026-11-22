@@ -21,7 +21,11 @@ from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsReceipt,
 )
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
-from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperWorkspaceReportPage
+from zeekagent.domain.hyper_inquiries import (
+    HyperInquiryReceipt,
+    HyperProgressSnapshot,
+    HyperWorkspaceReportPage,
+)
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
@@ -608,6 +612,15 @@ async def list_restore_files(
     file_id: Annotated[str | None, Query(pattern=r"^hfile_[0-9a-f]{64}$")] = None,
 ) -> HyperRestoreFilePage:
     return await restore_files(database(request), objective_id, task_id, limit, cursor, file_id)
+
+
+@router.get(
+    "/objectives/{objective_id}/progress",
+    operation_id="getHyperObjectiveProgress",
+    summary="Count work items in each activity for one objective",
+)
+async def objective_progress(objective_id: str, coordinator: Coordinator) -> HyperProgressSnapshot:
+    return await coordinator.objectives.progress(objective_id)
 
 
 @router.get(

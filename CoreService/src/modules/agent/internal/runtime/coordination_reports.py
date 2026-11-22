@@ -34,6 +34,7 @@ def register_report_tool(host: "FileToolMiddleware") -> None:
             call.logical_key,
             body,
             lookup,
+            shared_limit=host.settings.limits.concurrent_runs,
         )
 
     host.external[name] = report

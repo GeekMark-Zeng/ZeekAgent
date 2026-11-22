@@ -14,6 +14,7 @@ import { Button, Glyph, IconButton, type IconName } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
+import { ExecutionCapacity } from "./ExecutionCapacity";
 import { CoordinationBasis } from "./CoordinationContext";
 import { RestoreReview } from "./RestoreReview";
 import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
@@ -107,10 +108,12 @@ function ObjectiveStatus({
   detail,
   epoch,
   dispatchEnabled,
+  capacity,
 }: {
   detail: RecordValue;
   epoch: string;
   dispatchEnabled: boolean;
+  capacity: unknown;
 }) {
   const t = useTranslation();
   const { api } = useClient();
@@ -165,7 +168,7 @@ function ObjectiveStatus({
           <p className="hyper-muted">Submit an objective to see its status.</p>
         ) : (
           <>
-            <h3 className="hyper-goal-name" data-no-i18n>{text(detail.title)}</h3>
+            <h3 className="hyper-goal-name" data-no-i18n title={text(detail.title)}>{text(detail.title)}</h3>
             <p className="hyper-state" data-tone={status.tone}>
               <Glyph size={14} name={status.icon} /> {t(status.label)}
             </p>
@@ -220,6 +223,7 @@ function ObjectiveStatus({
                 <dd>{number(detail.unassigned_required)}</dd>
               </div>
             </dl>
+            <ExecutionCapacity snapshot={capacity} />
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
               goal={detail} epoch={epoch} />}
             <DeliveryChecklist
@@ -233,6 +237,7 @@ function ObjectiveStatus({
               <WorkItemQueue
                 goal={text(detail.id)}
                 revision={number(detail.input_revision)}
+                total={number(detail.work_item_count)}
               />
             )}
             {!dispatchEnabled && intent !== "stopped" && (
@@ -256,11 +261,13 @@ function Coordination({
   scope,
   epoch,
   dispatchEnabled,
+  capacity,
   startup,
 }: {
   scope: string;
   epoch: string;
   dispatchEnabled: boolean;
+  capacity: unknown;
   startup: RecordValue;
 }) {
   const t = useTranslation();
@@ -315,6 +322,7 @@ function Coordination({
         epoch={epoch}
         detail={detail.row}
         dispatchEnabled={dispatchEnabled}
+        capacity={capacity}
       />
     );
   return (
@@ -430,10 +438,24 @@ function Coordination({
 }
 
 function ConnectedCoordinator({ scope }: { scope: string }) {
+  const { api } = useClient();
   const state = useQuery("getHyperAgent");
+  const epoch = text(state.row.database_epoch);
+  const capacity = record(state.row.capacity);
+  const full = capacity.available === 0;
+  const dispatch = state.row.dispatch_enabled === true;
+  const previous = useRef<{ epoch: string; full: boolean; dispatch: boolean } | null>(null);
+  useEffect(() => {
+    if (!epoch || !capacity.service_limit) return;
+    const last = previous.current;
+    previous.current = { epoch, full, dispatch };
+    if (last?.epoch === epoch && (last.full !== full || (full && last.dispatch !== dispatch))) {
+      api.refresh("listHyperTasks");
+      api.refresh("getHyperTask");
+    }
+  }, [api, epoch, capacity.service_limit, full, dispatch]);
   if (state.error)
     return <QueryError message={state.error.message} retry={state.reload} />;
-  const epoch = text(state.row.database_epoch);
   if (!epoch)
     return (
       <Localized>
@@ -447,7 +469,8 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
       key={epoch}
       scope={scope}
       epoch={epoch}
-      dispatchEnabled={state.row.dispatch_enabled === true}
+      dispatchEnabled={dispatch}
+      capacity={capacity}
       startup={record(state.row.startup_recovery)}
     />
   );

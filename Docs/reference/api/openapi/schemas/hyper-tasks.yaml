@@ -197,6 +197,10 @@ HyperTaskDetail:
       - waiting_approval
       - verifying_checkpoint
       - checking_startup
+      - preparing_workspace
+      - waiting_capacity
+      - resume_waiting_capacity
+      - approved_waiting_capacity
       - resume_queued
       - run_paused
       - stopping
@@ -401,6 +405,10 @@ HyperTaskSummary:
       - waiting_approval
       - verifying_checkpoint
       - checking_startup
+      - preparing_workspace
+      - waiting_capacity
+      - resume_waiting_capacity
+      - approved_waiting_capacity
       - resume_queued
       - run_paused
       - stopping

@@ -3,7 +3,11 @@
 from typing import Literal, Protocol
 
 from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
-from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperWorkspaceReportPage
+from zeekagent.domain.hyper_inquiries import (
+    HyperInquiryReceipt,
+    HyperProgressSnapshot,
+    HyperWorkspaceReportPage,
+)
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
@@ -162,6 +166,7 @@ class ObjectiveJournalPort(Protocol):
     ) -> MutationResult: ...
     async def epoch(self) -> str: ...
     async def get(self, identity: str) -> HyperObjectiveDetail: ...
+    async def progress(self, identity: str) -> HyperProgressSnapshot: ...
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage: ...

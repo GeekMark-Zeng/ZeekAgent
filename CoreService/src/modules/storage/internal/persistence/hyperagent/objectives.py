@@ -134,6 +134,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import (
     current_alias_cutoff,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import WorkItemQueue
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
     Transaction,
@@ -218,6 +219,7 @@ class ObjectiveJournal:
         self,
         database: Database,
         target_policy: TargetSelection,
+        task_queue: WorkItemQueue,
         planning: PlanningJournal | None = None,
         preferences: CoordinationMemoryJournal | None = None,
         verify_root: VerifyRoot | None = None,
@@ -227,6 +229,7 @@ class ObjectiveJournal:
         self.preferences = preferences
         self.verify_root = verify_root
         self.target_policy = target_policy
+        self.task_queue = task_queue
 
     async def epoch(self) -> str:
         async with self.database.engine.connect() as connection:
@@ -255,6 +258,11 @@ class ObjectiveJournal:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await objective_detail(connection, identity)
+
+    async def progress(self, identity: str) -> HyperProgressSnapshot:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await progress_snapshot(connection, identity, self.task_queue)
 
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
@@ -449,7 +457,7 @@ class ObjectiveJournal:
             if kind and identity:
                 async with self.database.engine.connect() as connection:
                     await connection.exec_driver_sql("BEGIN")
-                    snapshot = await progress_snapshot(connection, identity)
+                    snapshot = await progress_snapshot(connection, identity, self.task_queue)
                     if (
                         kind == "review"
                         and snapshot.intent == "active"
