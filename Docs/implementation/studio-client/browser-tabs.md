@@ -47,6 +47,8 @@ reviewed: 2026-11-22
 
 手动查看验证页时，隐藏面板会将键盘焦点交还当前 Studio 窗口。Studio 主文档重载、renderer 退出或销毁时，宿主也会收起前台的普通网页或验证页。重新打开验证页时，用户回到同一个 Chromium 页面，保留原来的手动接管状态。[真实桌面回归](../../../StudioClient/tests/browser-host-live.test.ts)
 
+如果在使用其他窗口时预览被收起，当前窗口继续接收输入。下次返回 Studio 时，宿主根据当时显示的页面恢复键盘焦点。已收起网页的输入会回到 Studio；期间重新打开并获得焦点的网页可以继续输入。多次后台收起共用一次窗口激活检查。[窗口焦点处理](../../../StudioClient/desktop/browser/window-lifecycle.ts)
+
 ## 权限边界
 
 用户浏览允许正常网页网络访问，其权限不授予智能体的固定快照执行。所有用户页显式启用 renderer sandbox、context isolation、webSecurity，禁用 Node、worker Node、子 frame Node、Studio preload、DevTools 及 webview。可信 Studio 主 frame 才能调用浏览 IPC，网页拿不到 `zeekDesktop`、服务配对密钥、SDK 或任意脚本执行入口。Session 权限和下载默认拒绝，不绕过证书或浏览器安全检查。

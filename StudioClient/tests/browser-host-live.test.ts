@@ -327,6 +327,7 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
       expect(JSON.parse(await readFile(join(root, "manual-preview.json"), "utf8"))).toEqual({
         focused: true, hidden: true, returnedFocus: true, restored: true,
         hiddenOnReload: true, manual: true, pagePreserved: true,
+        stayedInOtherWindow: true, returnedAfterActivation: true, keptRedisplayedPage: true,
       });
       expect(reports[2]._process_exit_code).toBe(1);
       expect(reports[2].error).toContain("fresh automatic verification");

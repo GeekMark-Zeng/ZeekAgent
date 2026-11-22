@@ -5,6 +5,10 @@ reviewed: 2026-11-22
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-22 从其他窗口返回时恢复预览焦点
+
+用两扇真实 Electron 窗口复现了后台收起手动预览后，返回 Studio 时隐藏网页仍持有键盘焦点。宿主现在等 Studio 重新激活，再按可见页面的实际层级交还焦点。在同一回归中，收起预览期间另一扇窗口保持前台，重新展示并已获得焦点的网页继续接收输入。[浏览器面板生命周期](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 ## 2026-11-22 按工作区浏览器执行释放 HTTP 请求
 
 将桌面宿主的浏览器请求绑定到领取时的配对代次及具体执行。取消其中一项后，该项的挂起资源读取会主动断开，并行验证的第二项仍能完成页面检查。无效的配对回执和类型错误的继续标志会被拒绝。[连接释放与正式验收](../../../verification/concurrency.md#浏览器等待回执期间的停止与断线)

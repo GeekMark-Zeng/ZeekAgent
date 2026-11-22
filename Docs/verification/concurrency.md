@@ -115,7 +115,11 @@ reviewed: 2026-11-22
 
 接着让验证进程的界面线程繁忙约 850 ms，在此期间收起预览并检查原位置能否命中页面。在同一轮对照中，直接隐藏验证子窗口需要 782 ms。增加由 Studio 持有的裁切窗口后，Studio 的隐藏调用耗时 1 ms，从调用至独立进程确认原位置已不可见、无法命中共 63 ms。这是两种结构各一次的几何与可用性实验。Windows 跨进程父子窗口会关联输入队列，焦点、遮挡和不同 DPI 下的表现都应实际验证。[Windows 父子窗口与输入队列](https://devblogs.microsoft.com/oldnewthing/20130412-00/?p=4683) · [SetParent 与 DPI 条件](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setparent)
 
-桌面解锁后，Computer Use 在源页面上点击按钮，结果从 `Ready` 变为 `Checked`。随后点击输入框，页面报告焦点在 `INPUT`，但输入 `Harbor 42` 后字段仍为空，Windows 报告键盘焦点在 Studio 一侧。用同一工具在同进程的原生预览中重复操作，原输入框收到了完整文字。首次跨进程手动测试还测得 7 像素的横向偏移。正式客户端继续使用同进程的原生预览。原生输入、定位和发布构建长期内存需要分别验收。两种预览的实测结果保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/`。
+桌面解锁后，Computer Use 在源页面上点击按钮，结果从 `Ready` 变为 `Checked`。随后点击输入框，页面报告焦点在 `INPUT`，但输入 `Harbor 42` 后字段仍为空，Windows 报告键盘焦点在 Studio 一侧。用同一工具在同进程的原生预览中重复操作，原输入框收到了完整文字。跨进程复测关闭辅助窗口的缩放边框后，原先的 7 像素水平偏移消失。在源窗口自己的界面线程上响应真实点击、向自己的可见窗口调用 `SetFocus` 后，Windows 记录的焦点转到了源窗口，连续两次手动输入均成功。测试只处理由本次实验创建且位于前台 Studio 内的窗口。[Windows 键盘焦点](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus)
+
+把键盘交给源页面后，令源进程界面线程繁忙约 850 ms，再收起预览。Studio 如果同步取回焦点，一次调用耗时 780.9 ms，主线程定时器的最长间隔为 786 ms。若先隐藏 Studio 自己的裁切窗口，隐藏调用为 1 ms，62 ms 时已确认原位置不可见且无法命中，最长间隔为 31 ms，但此时 Windows 仍将键盘焦点指向隐藏的源窗口。
+
+另一轮中，Studio 立即隐藏裁切窗口，源进程恢复响应后主动交还焦点。Studio 核对自己仍在前台、原焦点已让出，再恢复自己的编辑位置。源线程忙了 863 ms，Studio 隐藏调用耗时 2 ms，62 ms 时确认已不可见，主线程定时器最长间隔为 30 ms。Computer Use 随即在原编辑位置直接输入 `Back in Studio`，两个输入框分别保留了自己的文字。62 ms 仅覆盖隐藏与命中检查，键盘交还仍需源进程恢复。尚待验证永久无响应、交还前的输入、输入法组合及不同显示缩放下的表现。正式客户端继续使用同进程原生预览。汇总和原始截图分别保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/` 和 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/`。
 
 ### 浏览器等待回执期间的停止与断线
 

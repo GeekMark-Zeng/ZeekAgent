@@ -1,4 +1,4 @@
-import { app, BaseWindow, webContents, WebContentsView } from "electron";
+import { app, BaseWindow, webContents, WebContentsView, type WebContents } from "electron";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -9,6 +9,22 @@ import { CoreClient } from "../../desktop/transport/http";
 
 const [root, sdk, secret] = process.argv.slice(2);
 app.setPath("userData", join(root, "profile"));
+
+async function activateTestWindow(target: BaseWindow) {
+  target.show();
+  target.focus();
+  const deadline = Date.now() + 1000;
+  while (!target.isFocused() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+  if (!target.isFocused()) throw new Error("Windows did not activate the requested test window.");
+  await new Promise<void>(resolve => setImmediate(resolve));
+}
+
+async function receivedNativeFocus(page: WebContents) {
+  const deadline = Date.now() + 500;
+  while (!page.isFocused() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+  return page.isFocused();
+}
+
 process.on("uncaughtException", async (error) => {
   await writeFile(join(root, "app-error.txt"), error.stack || String(error));
   app.exit(1);
@@ -116,6 +132,25 @@ void app
           const returnedFocus = studio.webContents.isFocused();
           host.display(active.session_id, active.id, bounds);
           const restored = displayed() && !page.isDestroyed() && page.id === original;
+          page.focus();
+          const otherWindow = new BaseWindow({ width: 360, height: 200, show: false });
+          await activateTestWindow(otherWindow);
+          host.display(active.session_id, active.id);
+          const stayedInOtherWindow = otherWindow.isFocused();
+          otherWindow.hide();
+          await activateTestWindow(window);
+          const returnedAfterActivation = await receivedNativeFocus(studio.webContents) && !page.isFocused();
+          host.display(active.session_id, active.id, bounds);
+          page.focus();
+          await activateTestWindow(otherWindow);
+          host.display(active.session_id, active.id);
+          host.display(active.session_id, active.id, bounds);
+          otherWindow.hide();
+          await activateTestWindow(window);
+          page.focus();
+          await new Promise<void>(resolve => setImmediate(resolve));
+          const keptRedisplayedPage = window.isFocused() && page.isFocused();
+          otherWindow.destroy();
           const loaded = once(studio.webContents, "did-finish-load");
           studio.webContents.reload();
           await loaded;
@@ -124,6 +159,7 @@ void app
           const manual = host.state().executions.find(item => item.id === active.id)?.control === "manual";
           await writeFile(join(root, "manual-preview.json"), JSON.stringify({
             focused, hidden, returnedFocus, restored, hiddenOnReload, manual, pagePreserved: !page.isDestroyed(),
+            stayedInOtherWindow, returnedAfterActivation, keptRedisplayedPage,
           }));
         }
         host.control(active.session_id, active.id, true);
