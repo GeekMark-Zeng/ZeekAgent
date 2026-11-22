@@ -111,6 +111,8 @@ reviewed: 2026-11-22
 
 ### 独立验证进程的原生预览实验
 
+正式客户端使用独立的测试配置、实际随包服务、生产 Renderer 和沙箱 preload 做了桌面输入对照。在 `Harbor / Keyboard review` 会话中保留草稿 `Studio draft`，在新建浏览器标签内的本机网页输入 `Harbor 42`。切换到 HyperAgent 后原网页立即收起，新的目标草稿收到 `Back in Studio`。返回原会话，网页和会话草稿分别保留原文字。全程使用 Computer Use 操作，三段文字均留在本机。对应原图为本机 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/studio-real-restored.jpg` 和同目录的 `studio-real-hyper-draft.jpg`。[客户端预览生命周期](../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 为验证独立分区能否随验证进程退出而回收，在 Windows、96 DPI 和 Electron 45.0.0 上运行两个测试进程。Studio 侧只持有自己的窗口，另一个进程持有沙箱内的原 Chromium 页面。测试只操作这两个进程创建的窗口，先核对窗口所属进程和 DPI 感知模式。页面在父窗口内的位置与预期的 360 × 220 像素区域吻合，区域内外的原生命中结果各自正确。向源页面的按钮发送测试输入后，隐藏再显示仍读到同一个结果。验证进程退出后 Studio 进程仍能继续运行。
 
 接着让验证进程的界面线程繁忙约 850 ms，在此期间收起预览并检查原位置能否命中页面。在同一轮对照中，直接隐藏验证子窗口需要 782 ms。增加由 Studio 持有的裁切窗口后，Studio 的隐藏调用耗时 1 ms，从调用至独立进程确认原位置已不可见、无法命中共 63 ms。这是两种结构各一次的几何与可用性实验。Windows 跨进程父子窗口会关联输入队列，焦点、遮挡和不同 DPI 下的表现都应实际验证。[Windows 父子窗口与输入队列](https://devblogs.microsoft.com/oldnewthing/20130412-00/?p=4683) · [SetParent 与 DPI 条件](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setparent)
