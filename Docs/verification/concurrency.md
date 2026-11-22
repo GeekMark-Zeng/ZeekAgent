@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-22
+reviewed: 2026-11-23
 ---
 
 # 并发容量与负载验收
@@ -114,6 +114,10 @@ reviewed: 2026-11-22
 实际产品继续给每次验证独立分区。Electron 45 将命名分区的原生浏览器上下文存入进程映射。上表解释了即使活动页面数归零，分区本身仍有累计开销。应用层已修复快照关闭后仍保留协议回调的问题；分区的原生内存需要单独核算。原始空白页采样保存在本机 `.dev/studio-client/reports/hyperagent-browser-memory-20261122/`。[Electron 45 分区实现](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L906) · [分区与 Session](https://www.electronjs.org/docs/latest/api/session#sessionfrompartitionpartition-options)
 
 ### 浏览器页面关闭后的内存归属
+
+冻结构建 `2a3d45c` 在预定的第六小时重启前完成 72 批、720 个 Run。第 1 批与第 72 批排空时，浏览器宿主分别使用 992 与 2,213 个句柄，私有内存为 107.13 与 238.29 MiB。重新配对后，第 73 批的宿主为 991 个句柄、117.93 MiB。此处记录同一进程累积开销和重启后的回落，全天末段仍须单独观察。
+
+文件与截图定位构建 `141f916` 在新库另跑两批十工作区。49.06 秒内结算 20 个 Run，每批最多占用五个名额。暂停与恢复的四次服务端接受耗时为 47–94 ms。第二批人为占用 SQLite 写事务并触发一次模型限流，目标接受用时 469 ms，随后正常交付。六个并行服务进程也全部通过既有的 8 秒工作副本唤醒用例。[持续运行用例](../../CoreService/tests/runtime/test_hyperagent_event_replay.py) · [工单证据入口](../guides/studio-client.md#检查器)
 
 在同一 Electron 进程内完成两个工作区的真实页面验证。Chromium 已关闭两个页面和两个输入保护层。等各自的临时目录释放并触发 V8 回收，修复前四个页面对象仍可达。临时堆快照将引用定位到已结束会话的下载拒绝回调，它仍持有下载控制器、页面以及输入保护层。下载和权限拒绝回调现在独立于执行对象。相同测试中可达页面对象降为零，宿主继续在线。另在准备期间关闭保护层和占用临时目录，两种情况下随后的工作区均成功验收，最后也没有可达页面对象。[原生页面回收回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [下载回收](../../StudioClient/desktop/browser/downloads.ts)
 
