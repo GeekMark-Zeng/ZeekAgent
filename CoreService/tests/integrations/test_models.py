@@ -478,3 +478,42 @@ async def test_native_preparation_leaves_isolated_provider_imports_in_their_work
     imports.prepare(model.model_copy(update={"provider": external}))
     await imports.close()
     load.assert_not_called()
+
+
+async def test_first_structured_chat_request_keeps_the_service_event_loop_responsive(
+    credentials, monkeypatch
+):
+    import asyncio
+    import threading
+    from functools import cached_property
+
+    from openai import AsyncOpenAI
+
+    loop = asyncio.get_running_loop()
+    native = AsyncOpenAI.beta
+    responsive = []
+
+    @cached_property
+    def cold_resource(client):
+        scheduled = threading.Event()
+        loop.call_soon_threadsafe(scheduled.set)
+        responsive.append(scheduled.wait(0.5))
+        return native.__get__(client, type(client))
+
+    cold_resource.__set_name__(AsyncOpenAI, "beta")
+    monkeypatch.setattr(AsyncOpenAI, "beta", cold_resource)
+
+    async def authorize(_):
+        pass
+
+    def reply(request):
+        assert json.loads(request.content)["response_format"] == {"type": "json_object"}
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=chat_stream()
+        )
+
+    factory = ModelFactory(credentials, authorize, transport=httpx2.MockTransport(reply))
+    async with factory.open(binding("openai_chat")) as model:
+        result = await model.bind(response_format={"type": "json_object"}).ainvoke("Return JSON.")
+    assert result.usage_metadata["total_tokens"] == 5
+    assert responsive == [True]

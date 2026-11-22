@@ -5,7 +5,6 @@ import importlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import httpx2
@@ -43,7 +42,7 @@ class NativeAdapterImports:
     """Overlap local imports with an accepted turn's wait for its workspace or execution slot."""
 
     def __init__(self) -> None:
-        self.imports: dict[str, asyncio.Task[ModuleType]] = {}
+        self.imports: dict[tuple[str, bool], asyncio.Task[None]] = {}
 
     def prepare(self, binding: ModelBinding) -> None:
         provider = binding.provider
@@ -55,10 +54,16 @@ class NativeAdapterImports:
             module = "zeekagent.modules.capabilities.models.internal.integrations.anthropic_model"
         else:
             return
-        if module not in self.imports:
-            self.imports[module] = asyncio.create_task(
-                joined_thread(importlib.import_module, module)
-            )
+        structured_chat = provider.protocol == "openai_chat" and binding.profile.structured_output
+        key = (module, structured_chat)
+        if key not in self.imports:
+
+            def load() -> None:
+                importlib.import_module(module)
+                if structured_chat:
+                    importlib.import_module("openai.resources.beta.beta")
+
+            self.imports[key] = asyncio.create_task(joined_thread(load))
 
     async def close(self) -> None:
         # The normal provider path reports import errors against the actual Run.
@@ -229,6 +234,10 @@ class ModelFactory:
 
             def build_model() -> BaseChatModel:
                 model: BaseChatModel
+                if binding.provider.protocol == "openai_chat" and binding.profile.structured_output:
+                    # LangChain streams response_format via this lazily loaded SDK resource.
+                    # Resolve it on the adapter worker before the first request enters the loop.
+                    _ = clients.async_.beta.chat.completions
                 if binding.provider.azure_openai is not None:
                     from langchain_openai import AzureChatOpenAI
 
