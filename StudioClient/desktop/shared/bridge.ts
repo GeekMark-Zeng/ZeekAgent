@@ -40,6 +40,7 @@ export interface DesktopBridge {
     onOpened(callback: (id: BrowserTabId) => void): () => void;
   };
   readonly browser?: {
+    zoomFactor(): number;
     state(): Promise<BrowserState>;
     display(request: BrowserDisplay): Promise<void>;
     inspect(

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import {
   desktopProtocolVersion,
   type DesktopBridge,
@@ -125,6 +125,7 @@ const bridge: DesktopBridge = {
     },
   },
   browser: {
+    zoomFactor: () => webFrame.getZoomFactor(),
     state: () => call("browser", crypto.randomUUID(), { action: "state" }),
     display: (request) =>
       call("browser", crypto.randomUUID(), { action: "display", request }),

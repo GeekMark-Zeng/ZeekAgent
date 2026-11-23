@@ -45,7 +45,9 @@ void app.whenReady().then(async () => {
       webPreferences: { sandbox: true, nodeIntegration: false },
     });
     window.contentView.addChildView(studio);
-    await studio.webContents.loadURL("data:text/html,<h1>Owned Studio</h1>");
+    await studio.webContents.loadURL("data:text/html," + encodeURIComponent(
+      '<h1>Owned Studio</h1><main style="position:absolute;left:24px;top:32px;width:320px;height:180px"></main>',
+    ));
     const owner = Object.assign(window, {
       studioContents: studio.webContents,
       studioView: studio,
@@ -63,6 +65,28 @@ void app.whenReady().then(async () => {
       (child) => child !== studio,
     ) as WebContentsView;
     const contents = view.webContents;
+    studio.setBounds({ x: 13, y: 17, width: 800, height: 620 });
+    result.deviceScale = await studio.webContents.executeJavaScript("devicePixelRatio");
+    const placements = [];
+    for (const zoom of [1, 1.5, 0.75]) {
+      studio.webContents.setZoomFactor(zoom);
+      const panel = await studio.webContents.executeJavaScript(`(() => {
+        const { x, y, width, height } = document.querySelector('main').getBoundingClientRect();
+        return { x, y, width, height };
+      })()`);
+      host.request({ action: "display", id: "browser", rectangle: panel });
+      placements.push(view.getBounds());
+    }
+    result.placements = placements;
+    studio.webContents.setZoomFactor(1.5);
+    let outsideRefused = false;
+    try {
+      host.request({ action: "display", id: "browser", rectangle: { x: 480, y: 32, width: 100, height: 180 } });
+    } catch {
+      outsideRefused = true;
+    }
+    result.outsideHidden = outsideRefused && !view.getVisible();
+    studio.webContents.setZoomFactor(1);
     result.sandboxed = app
       .getAppMetrics()
       .find((metric) => metric.pid === contents.getOSProcessId())?.sandboxed;

@@ -18,7 +18,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("hides native preview while docking or showing a modal and restores only the owning session", async () => {
+function renderPreview(zoomFactor = () => 1) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -36,7 +36,7 @@ it("hides native preview while docking or showing a modal and restores only the 
   vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+  const panelBounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     x: 100,
     y: 100,
     left: 100,
@@ -51,6 +51,7 @@ it("hides native preview while docking or showing a modal and restores only the 
   const display = vi.fn().mockResolvedValue(undefined);
   window.zeekDesktop = {
     browser: {
+      zoomFactor,
       state: async () => ({
         available: true,
         error: "",
@@ -79,7 +80,7 @@ it("hides native preview while docking or showing a modal and restores only the 
       onChanged: () => () => {},
     },
   } as never;
-  render(
+  const { container } = render(
     <PreferencesProvider>
       <button className="dv-tab">Dock header</button>
       <AgentBrowserPanel
@@ -90,6 +91,11 @@ it("hides native preview while docking or showing a modal and restores only the 
       />
     </PreferencesProvider>,
   );
+  return { display, id, panelBounds, surface: container.querySelector<HTMLDivElement>(".browser-panel-surface")! };
+}
+
+it("hides native preview while docking or showing a modal and restores only the owning session", async () => {
+  const { display, id } = renderPreview();
   await waitFor(() =>
     expect(display).toHaveBeenLastCalledWith(
       expect.objectContaining({ executionId: id }),
@@ -167,4 +173,31 @@ it("hides native preview while docking or showing a modal and restores only the 
   display.mockClear();
   fireEvent(window, new Event("resize"));
   await waitFor(() => expect(display).toHaveBeenCalledWith(bounds));
+});
+
+it("keeps the original viewport scrollable across Studio zoom changes without hiding the inspected page", async () => {
+  let zoom = 1.25;
+  const { display, surface } = renderPreview(() => zoom);
+  const spacerWidth = () => (surface.firstElementChild as HTMLElement | null)?.style.width;
+  await waitFor(() => expect(spacerWidth()).toBe("1024px"));
+  display.mockClear();
+  surface.scrollLeft = 64;
+  surface.scrollTop = 40;
+  fireEvent.scroll(surface);
+  await waitFor(() => expect(display).toHaveBeenLastCalledWith(expect.objectContaining({
+    rectangle: { x: 100, y: 100, width: 300, height: 200 }, offset: { x: 64, y: 40 },
+  })));
+  expect(display.mock.calls.every(([request]) => request.rectangle)).toBe(true);
+  zoom = 0.8;
+  fireEvent(window, new Event("resize"));
+  await waitFor(() => expect(spacerWidth()).toBe("1600px"));
+});
+
+it("clips a partly offscreen panel at its trailing edge and skips the cropped source pixels", async () => {
+  const { display, panelBounds } = renderPreview();
+  panelBounds.mockReturnValue(new DOMRect(-25.5, 10.5, 300, 200));
+  fireEvent(window, new Event("resize"));
+  await waitFor(() => expect(display).toHaveBeenLastCalledWith(expect.objectContaining({
+    rectangle: { x: 0, y: 11, width: 274, height: 199 }, offset: { x: 26, y: 1 },
+  })));
 });

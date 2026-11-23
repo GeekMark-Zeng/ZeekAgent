@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "../../i18n";
 import { Glyph, IconButton } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
@@ -6,6 +6,13 @@ import { useVerificationBrowserState } from "./use-verification-browser-state";
 import type { BrowserRectangle } from "../../../desktop/browser/tab-contract";
 import { useBrowserSurface } from "./use-browser-surface";
 import "./browser-panel.css";
+
+function onStudioResize(listener: () => void) {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+
+const readStudioZoom = () => window.zeekDesktop?.browser?.zoomFactor?.() ?? 1;
 
 export function AgentBrowserPanel({
   sessionId,
@@ -26,7 +33,7 @@ export function AgentBrowserPanel({
   const state = useVerificationBrowserState(sessionId);
   const [background, setBackground] = useState(false);
   const [error, setError] = useState("");
-  const [scroll, setScroll] = useState({ x: 0, y: 0 });
+  const zoom = useSyncExternalStore(onStudioResize, readStudioZoom);
   const execution = state?.executions.find(
     (item) => item.id === executionId && item.session_id === sessionId &&
       (!expectedOwner || (item.run_id === expectedOwner.runId && item.generation === expectedOwner.generation)),
@@ -44,18 +51,18 @@ export function AgentBrowserPanel({
       );
   }, [execution?.title, execution?.url, execution?.entry_path, onTitle, t]);
   const display = useCallback(
-    (rectangle?: BrowserRectangle) => {
+    (rectangle?: BrowserRectangle, offset?: { x: number; y: number }) => {
       if (!sessionId) return;
       void window.zeekDesktop?.browser
         ?.display({
           sessionId,
           executionId,
           rectangle,
-          offset: scroll,
+          offset,
         })
         .catch((error) => setError(error.message));
     },
-    [sessionId, executionId, scroll],
+    [sessionId, executionId],
   );
   useBrowserSurface(
     surface,
@@ -114,22 +121,13 @@ export function AgentBrowserPanel({
       <div className="browser-panel-status" role="status">
         {t(execution ? "Browser verification" : "Verification finished")}
       </div>
-      <div
-        className="browser-panel-surface"
-        ref={surface}
-        onScroll={(event) =>
-          setScroll({
-            x: Math.round(event.currentTarget.scrollLeft),
-            y: Math.round(event.currentTarget.scrollTop),
-          })
-        }
-      >
+      <div className="browser-panel-surface" ref={surface}>
         {execution && !background && (
           <div
             aria-hidden="true"
             style={{
-              width: execution.viewport.width,
-              height: execution.viewport.height,
+              width: execution.viewport.width / zoom,
+              height: execution.viewport.height / zoom,
             }}
           />
         )}

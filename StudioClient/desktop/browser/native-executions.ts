@@ -7,6 +7,8 @@ import type { DiagnosticLog } from "../main/diagnostics";
 import type { StudioWindow } from "../main/window";
 import type { BrowserVerificationIO, ClaimedVerification } from "./execution-channel";
 import { snapshotSite } from "./snapshot-site";
+import { placeBrowserSurface } from "./surface-layout";
+import type { BrowserRectangle } from "./tab-contract";
 import { BrowserPreparationError, prepareVerificationSurface, type VerificationSurface } from "./verification-surface";
 import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecycle";
 
@@ -26,7 +28,7 @@ class ManualInspectionEnded extends Error {}
 export class NativeBrowserExecutions {
   private executions = new Map<string, Execution>();
   private selected?: string;
-  private rectangle?: { x: number; y: number; width: number; height: number };
+  private rectangle?: BrowserRectangle;
   private offset = { x: 0, y: 0 };
   private screenshots = new Map<
     string,
@@ -267,13 +269,7 @@ export class NativeBrowserExecutions {
           if (kind === "step") {
             execution.viewport =
               connection.page.viewportSize() || execution.viewport;
-            if (this.selected === id && this.rectangle)
-              this.display(
-                execution.owner.session_id,
-                id,
-                this.rectangle,
-                this.offset,
-              );
+            if (this.selected === id) this.arrange(execution);
           }
           execution.step = payload.tool || payload.step?.tool || "";
           this.notify();
@@ -338,12 +334,7 @@ export class NativeBrowserExecutions {
   display(
     sessionId: string,
     id: string | null,
-    rectangle?: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    },
+    rectangle?: BrowserRectangle,
     offset = { x: 0, y: 0 },
   ) {
     if (id && !rectangle && !this.executions.has(id)) return;
@@ -359,52 +350,48 @@ export class NativeBrowserExecutions {
       this.executions.get(this.selected)?.owner.session_id !== sessionId
     )
       return;
-    if (rectangle) {
-      const [width, height] = this.window.getContentSize();
-      if (
-        rectangle.x + rectangle.width > width ||
-        rectangle.y + rectangle.height > height
-      )
-        throw new Error("Browser preview exceeds its owning window.");
+    const previous = this.selected ? this.executions.get(this.selected) : undefined;
+    const placement = rectangle && id ? placeBrowserSurface(this.window, rectangle) : undefined;
+    if (id && rectangle && !placement) {
+      if (previous?.id === id) this.display(sessionId, id);
+      throw new Error("Browser preview exceeds its owning window.");
     }
-    const previous = this.selected && this.executions.get(this.selected);
-    if (previous && previous.id !== id)
+    this.selected = placement && id ? id : undefined;
+    this.rectangle = placement?.bounds;
+    if (placement) {
+      this.offset = {
+        x: Math.round(offset.x * placement.zoom),
+        y: Math.round(offset.y * placement.zoom),
+      };
+    }
+    if (previous && previous.id !== this.selected) {
       returnBrowserFocus(this.window, previous.view, previous.shield);
-    this.selected = id || undefined;
-    this.rectangle = rectangle;
-    this.offset = offset;
-    for (const execution of this.executions.values()) {
-      if (execution.closed) continue;
-      const visible =
-        execution.id === this.selected && !!rectangle && !execution.closed;
-      if (visible) {
-        const viewport = execution.viewport;
-        this.window.contentView.addChildView(execution.clip);
-        execution.clip.setBounds(rectangle!);
-        execution.view.setBounds({
-          ...viewport,
-          x: -Math.min(
-            offset.x,
-            Math.max(0, viewport.width - rectangle!.width),
-          ),
-          y: -Math.min(
-            offset.y,
-            Math.max(0, viewport.height - rectangle!.height),
-          ),
-        });
-        execution.shield.setBounds({
-          x: 0,
-          y: 0,
-          width: rectangle!.width,
-          height: rectangle!.height,
-        });
-      } else {
-        execution.clip.setBounds({ x: 0, y: 0, ...execution.viewport });
-        execution.view.setBounds({ x: 0, y: 0, ...execution.viewport });
-        this.window.contentView.addChildView(execution.clip, 0);
-      }
-      execution.shield.setVisible(visible);
-      if (execution.control === "manual") execution.shield.setVisible(false);
+      this.arrange(previous);
+    }
+    const selected = this.selected ? this.executions.get(this.selected) : undefined;
+    if (selected) this.arrange(selected);
+  }
+
+  private arrange(execution: Execution) {
+    if (execution.closed) return;
+    const root = this.window.contentView;
+    const rectangle = execution.id === this.selected ? this.rectangle : undefined;
+    const viewport = execution.viewport;
+    if (rectangle) {
+      execution.clip.setBounds(rectangle);
+      execution.view.setBounds({
+        ...viewport,
+        x: -Math.min(this.offset.x, Math.max(0, viewport.width - rectangle.width)),
+        y: -Math.min(this.offset.y, Math.max(0, viewport.height - rectangle.height)),
+      });
+      execution.shield.setBounds({ x: 0, y: 0, width: rectangle.width, height: rectangle.height });
+      execution.shield.setVisible(execution.control !== "manual");
+      if (root.children.at(-1) !== execution.clip) root.addChildView(execution.clip);
+    } else {
+      root.addChildView(execution.clip, 0);
+      execution.clip.setBounds({ x: 0, y: 0, ...viewport });
+      execution.view.setBounds({ x: 0, y: 0, ...viewport });
+      execution.shield.setVisible(false);
     }
   }
   control(sessionId: string, id: string, finish: boolean) {

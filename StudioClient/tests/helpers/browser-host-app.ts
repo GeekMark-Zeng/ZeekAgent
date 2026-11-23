@@ -174,13 +174,31 @@ void app
           studio.webContents.reload();
           await loaded;
           const hiddenOnReload = !displayed();
-          host.display(active.session_id, active.id, bounds);
+          studio.setBounds({ x: 13, y: 17, width: 800, height: 620 });
+          studio.webContents.setZoomFactor(1.5);
+          host.display(active.session_id, active.id, { x: 20, y: 24, width: 240, height: 160 }, { x: 60, y: 50 });
+          const sourceView = clip.children.find(child => child instanceof WebContentsView && child.webContents === page);
+          const shieldView = clip.children.find(child => child !== sourceView);
+          const viewport = await page.executeJavaScript("({width: innerWidth, height: innerHeight})");
+          const placement = {
+            clip: clip.getBounds(), source: sourceView?.getBounds(), shield: shieldView?.getBounds(),
+            originalViewport: viewport.width === active.viewport.width && viewport.height === active.viewport.height,
+          };
+          let outsideHidden = false;
+          try {
+            host.display(active.session_id, active.id, { x: 20, y: 350, width: 240, height: 160 });
+          } catch {
+            outsideHidden = !displayed();
+          }
           const manual = host.state().executions.find(item => item.id === active.id)?.control === "manual";
           await writeFile(join(root, "manual-preview.json"), JSON.stringify({
             owner: { session: active.session_id, run: active.run_id, generation: active.generation },
             focused, hidden, returnedFocus, restored, hiddenOnReload, manual, pagePreserved: !page.isDestroyed(),
-            stayedInOtherWindow, returnedAfterActivation, keptRedisplayedPage,
+            stayedInOtherWindow, returnedAfterActivation, keptRedisplayedPage, placement, outsideHidden,
           }));
+          host.display(active.session_id, active.id);
+          studio.webContents.setZoomFactor(1);
+          studio.setBounds({ x: 0, y: 0, width: 1000, height: 800 });
         }
         host.control(active.session_id, active.id, true);
       }

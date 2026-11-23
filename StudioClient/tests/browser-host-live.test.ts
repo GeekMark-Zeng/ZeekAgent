@@ -329,6 +329,13 @@ function tick(){frames++;requestAnimationFrame(tick)}tick();</script>`,
         focused: true, hidden: true, returnedFocus: true, restored: true,
         hiddenOnReload: true, manual: true, pagePreserved: true,
         stayedInOtherWindow: true, returnedAfterActivation: true, keptRedisplayedPage: true,
+        outsideHidden: true,
+        placement: {
+          clip: { x: 43, y: 53, width: 360, height: 240 },
+          source: { x: -90, y: -75, width: 1280, height: 720 },
+          shield: { x: 0, y: 0, width: 360, height: 240 },
+          originalViewport: true,
+        },
       });
       expect(reports[2]._process_exit_code).toBe(1);
       expect(reports[2].error).toContain("fresh automatic verification");

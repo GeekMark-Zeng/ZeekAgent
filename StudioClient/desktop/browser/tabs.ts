@@ -1,6 +1,7 @@
 import { session, WebContentsView, type Session } from "electron";
 import { randomUUID } from "node:crypto";
 import type { StudioWindow } from "../main/window";
+import { placeBrowserSurface } from "./surface-layout";
 import { onBrowserLayoutInvalidated, returnBrowserFocus } from "./window-lifecycle";
 import {
   browserAddress,
@@ -195,14 +196,14 @@ export class BrowserTabs {
     const tab = this.tabs.get(id);
     if (!tab) return;
     if (rectangle) {
-      const [width, height] = this.window.getContentSize();
-      if (
-        rectangle.x + rectangle.width > width ||
-        rectangle.y + rectangle.height > height
-      )
+      const placement = placeBrowserSurface(this.window, rectangle);
+      if (!placement) {
+        returnBrowserFocus(this.window, tab.view);
+        tab.view.setVisible(false);
         throw new Error("Browser page exceeds its owning window.");
-      tab.view.setBounds(rectangle);
-      this.window.contentView.addChildView(tab.view);
+      }
+      tab.view.setBounds(placement.bounds);
+      if (this.window.contentView.children.at(-1) !== tab.view) this.window.contentView.addChildView(tab.view);
     }
     if (!rectangle) returnBrowserFocus(this.window, tab.view);
     tab.view.setVisible(!!rectangle);

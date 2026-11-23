@@ -4,7 +4,7 @@ import type { BrowserRectangle } from "../../../desktop/browser/tab-contract";
 export function useBrowserSurface(
   surface: RefObject<HTMLDivElement | null>,
   visible: boolean,
-  display: (rectangle?: BrowserRectangle) => void,
+  display: (rectangle?: BrowserRectangle, offset?: { x: number; y: number }) => void,
   revision = "",
 ) {
   useEffect(() => {
@@ -18,24 +18,31 @@ export function useBrowserSurface(
     let previous = "";
     let dragging = false;
     const update = () => {
-      cancelAnimationFrame(frame);
+      if (frame) return;
       frame = requestAnimationFrame(() => {
+        frame = 0;
         const obstructed = !!document.querySelector(
           '[aria-modal="true"], [role="dialog"], [role="tooltip"], .menu-surface, .toast-region .toast',
         );
         const rect = element.getBoundingClientRect();
-        const x = Math.max(0, Math.ceil(rect.x));
-        const y = Math.max(0, Math.ceil(rect.y));
-        const width = Math.min(element.clientWidth, window.innerWidth - x);
-        const height = Math.min(element.clientHeight, window.innerHeight - y);
+        const left = rect.left + element.clientLeft;
+        const top = rect.top + element.clientTop;
+        const x = Math.max(0, Math.ceil(left));
+        const y = Math.max(0, Math.ceil(top));
+        const width = Math.floor(Math.min(rect.right, left + element.clientWidth, window.innerWidth)) - x;
+        const height = Math.floor(Math.min(rect.bottom, top + element.clientHeight, window.innerHeight)) - y;
         const rectangle =
           visible && !dragging && !obstructed && width > 0 && height > 0
             ? { x, y, width, height }
             : undefined;
-        const identity = JSON.stringify(rectangle) || "hidden";
+        const offset = rectangle ? {
+          x: Math.max(0, Math.round(element.scrollLeft + x - left)),
+          y: Math.max(0, Math.round(element.scrollTop + y - top)),
+        } : undefined;
+        const identity = rectangle ? JSON.stringify([rectangle, offset]) : "hidden";
         if (previous === identity) return;
         previous = identity;
-        display(rectangle);
+        display(rectangle, offset);
       });
     };
     const observer = new ResizeObserver(update);
@@ -66,6 +73,7 @@ export function useBrowserSurface(
       update();
     };
     window.addEventListener("resize", resized);
+    document.addEventListener("scroll", update, true);
     window.addEventListener("pointerdown", dragStart, true);
     window.addEventListener("pointerup", dragEnd);
     window.addEventListener("pointercancel", dragEnd);
@@ -76,6 +84,7 @@ export function useBrowserSurface(
       observer.disconnect();
       mutations.disconnect();
       window.removeEventListener("resize", resized);
+      document.removeEventListener("scroll", update, true);
       window.removeEventListener("pointerdown", dragStart, true);
       window.removeEventListener("pointerup", dragEnd);
       window.removeEventListener("pointercancel", dragEnd);

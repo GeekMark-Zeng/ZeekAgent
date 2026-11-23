@@ -30,7 +30,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       delete env.ELECTRON_RUN_AS_NODE;
       child = spawn(
         resolve("node_modules/electron/dist/electron.exe"),
-        [entry, root],
+        [entry, root, "--force-device-scale-factor=1.5"],
         {
           windowsHide: true,
           stdio: ["ignore", "ignore", "pipe"],
@@ -56,6 +56,13 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(result.error, JSON.stringify(result)).toBeUndefined();
       expect(code, errors).toBe(0);
       expect(result).toMatchObject({
+        deviceScale: 1.5,
+        placements: [
+          { x: 37, y: 49, width: 320, height: 180 },
+          { x: 49, y: 65, width: 480, height: 270 },
+          { x: 31, y: 41, width: 240, height: 135 },
+        ],
+        outsideHidden: true,
         sandboxed: true,
         node: "undefined:undefined:undefined",
         tabs: 2,
