@@ -1,10 +1,11 @@
 """Apply source routing restrictions to actual reads and the conversation that retains them."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, cast
 
 from pydantic import JsonValue
-from sqlalchemy import literal, or_, select
+from sqlalchemy import case, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import Select
 
@@ -14,7 +15,10 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     session_messages,
     sessions,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
+from zeekagent.modules.storage.internal.persistence.development_history import task_turn_filter
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
+    work_item_files,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
@@ -25,20 +29,33 @@ from zeekagent.modules.storage.internal.persistence.run_tables import config_sna
 
 
 def conversation_reads(session_id: str, run_id: str) -> Select[tuple[Any]]:
-    epoch = (
-        select(config_snapshots.c.snapshot_json["context_epoch"].as_integer())
+    snapshot = config_snapshots.c.snapshot_json
+    development = snapshot["development_id"].as_string()
+    scoped = snapshot["execution_limit"]["development_history_only"].as_boolean()
+    scope = (
+        select(
+            snapshot["context_epoch"].as_integer().label("epoch"),
+            case((scoped, development)).label("development"),
+        )
         .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
         .where(runs.c.id == run_id, runs.c.session_id == session_id)
-        .scalar_subquery()
+        .cte("handoff_history_scope")
     )
+    # The receiving Run is fixed. Build its owned-turn set once per request, even for long sessions.
+    owned_development = select(scope.c.development).correlate(None).scalar_subquery()
     visible_turns = (
         select(messages.c.turn_id)
         .select_from(
-            session_messages.join(messages, messages.c.id == session_messages.c.message_id)
+            session_messages.join(messages, messages.c.id == session_messages.c.message_id).join(
+                scope, scope.c.epoch == session_messages.c.context_epoch
+            )
         )
         .where(
             session_messages.c.session_id == session_id,
-            session_messages.c.context_epoch == epoch,
+            case(
+                (scope.c.development.is_(None), true()),
+                else_=task_turn_filter(owned_development, owned_only=True),
+            ),
         )
     )
     return select(consumptions.c.handoff_id).where(
@@ -84,16 +101,23 @@ def restrict_routes(prior: dict[str, str] | None, allowed: Mapping[str, str]) ->
     return {key: value for key, value in prior.items() if allowed.get(key) == value}
 
 
+@dataclass(frozen=True)
+class DispatchFiles:
+    routes: dict[str, str]
+    instructions: str
+    requires_tools: bool
+
+
 async def dispatch_files(
     connection: AsyncConnection, item: str, workspace: str, input_id: str, mandate_id: str
-) -> tuple[dict[str, str], str]:
+) -> DispatchFiles:
     routes = await source_model_routes(connection, mandate_id)
     if not routes:
-        return routes, ""
+        return DispatchFiles(routes, "", False)
     notes = ""
-    rules = await designated_files(connection, input_id)
+    rules = await work_item_files(connection, item, workspace, input_id)
     if not rules:
-        return routes, notes
+        return DispatchFiles(routes, notes, False)
     outgoing = [r for r in rules if r["producer_workspace_id"] == workspace]
     incoming = []
     if any(r["recipient_workspace_id"] == workspace for r in rules):
@@ -119,7 +143,7 @@ async def dispatch_files(
             "\nRead the required immutable files with list_handoffs and read_handoff: "
             + canonical_json(cast(JsonValue, incoming))
         )
-    return routes, notes
+    return DispatchFiles(routes, notes, True)
 
 
 async def routes_for_files(

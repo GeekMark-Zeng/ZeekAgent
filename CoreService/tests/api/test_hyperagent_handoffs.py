@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from tests.api.test_copy_dispatch import occupied_writer
+from tests.api.test_hyperagent_adoptions import ordinary
 from tests.api.test_hyperagent_dependencies import link, tasks
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
@@ -15,6 +16,8 @@ from tests.api.test_hyperagent_dispatch import (
     wait_status,
 )
 from tests.api.test_hyperagent_objectives import ROOT, key
+from tests.api.test_hyperagent_planning import accepted
+from tests.api.test_hyperagent_receiver_instructions import dispatched
 from tests.api.test_resource_lifecycle import remove
 from tests.api.test_session_starts import wait_job
 from tests.integrations.test_models import chat_stream
@@ -28,13 +31,14 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.handoff_reads import HandoffReader
 from zeekagent.modules.storage.api.job_tables import jobs
+from zeekagent.modules.storage.api.run_access import read_run_model_routes
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import handoffs
 from zeekagent.modules.storage.internal.persistence.tables import idempotency
 
 
 @pytest.mark.parametrize(
-    "scenario", ["delivered", "incomplete", "withdrawn", "retired", "reported"]
+    "scenario", ["delivered", "incomplete", "withdrawn", "retired", "reported", "independent"]
 )
 async def test_only_the_authorized_file_reaches_the_dependent_workspace(
     tmp_path, monkeypatch, scenario
@@ -63,6 +67,10 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
 
     async def reply(body):
         nonlocal writes
+        if scenario == "independent" and any(
+            token in str(body["messages"]) for token in ("PRIVATE_SEED_61", "NEW_MOORING_72")
+        ):
+            return chat_stream()
         if "Analyze the workspace reports" in str(body["messages"]):
             data = json.loads("{" + body["messages"][-1]["content"].split("\n{", 1)[1])
             return json_stream(
@@ -127,10 +135,13 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
 
     root = tmp_path / "service"
     root.mkdir()
+    dependencies = [link(0, 1, "Ledger format")]
+    claims = []
     async with dispatch_service(
         root,
         proposals,
-        dependencies=[link(0, 1, "Ledger format")],
+        dependencies=dependencies,
+        source_assignments=claims if scenario == "independent" else None,
         main_reply=reply,
         memory=scenario in {"delivered", "reported"},
     ) as (app, client, _, _, model_requests):
@@ -138,13 +149,27 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
         second = await register(client, recipient, "App")
         proposals[0]["workspace_reference"] = first["id"]
         proposals[1]["workspace_reference"] = second["id"]
+        original = "Prepare the ledger format and use it in the receiving workspace."
+        if scenario == "independent":
+            private = await ordinary(client, second, "PRIVATE_SEED_61")
+            session = private["session_id"]
+            proposals[1]["workspace_reference"] = session
+            lines = [
+                f"For {first['id']}: publish the ledger format.",
+                f"Start a new task in session {session}: consume the published format.",
+            ]
+            claims.extend(
+                dict(input_revision=1, quote=line, owner_index=i, participant_indices=[i])
+                for i, line in enumerate(lines)
+            )
+            original = "\n".join(lines)
         epoch = await allow_dispatch(client)
         response = await client.post(
             ROOT + "/objectives",
             headers=key("handoff"),
             json={
                 "database_epoch": epoch,
-                "text": "Prepare the ledger format and use it in the receiving workspace.",
+                "text": original,
                 "execution_settings": {"permission_level": "workspace_full"},
                 "file_handoffs": [
                     {
@@ -315,6 +340,42 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
             next(m["content"] for m in reversed(incoming[-1]["messages"]) if m["role"] == "tool")
         )
         assert returned["text"] == source_text and returned["receipt_id"]
+        if scenario == "independent":
+            assert detail["session_id"] == private["session_id"]
+            old_run = (await client.get(f"/api/v1/runs/{detail['run_id']}")).json()
+            assert old_run["execution_limit"]["development_history_only"]
+            history = await client.get(f"{ROOT}/objectives/{goal}/inputs")
+            (rule,) = history.json()["items"][0]["file_handoffs"]
+            revoked = await client.post(
+                f"{ROOT}/objectives/{goal}/file-handoffs/{rule['id']}/withdraw",
+                json={"database_epoch": epoch},
+                headers={**key("after-read"), "If-Match": '"1"'},
+            )
+            assert revoked.status_code == 200, revoked.text
+            async with app.state.connections.engine.connect() as conn:
+                assert not await read_run_model_routes(conn, session, old_run["id"])
+            dependencies.clear()
+            claims.clear()
+            proposals[:] = [{"outcome": "Inspect NEW_MOORING_72", "workspace_reference": None}]
+            start = len(model_requests)
+            fresh = await accepted(
+                client,
+                epoch,
+                f"Start a new task in session {session}: inspect NEW_MOORING_72.",
+                "fresh",
+            )
+            (next_item,) = await dispatched(client, fresh, 1)
+            await wait_status(client, next_item["run_id"], "succeeded")
+            assert (
+                next_item["session_id"] == session
+                and next_item["development_id"] != detail["development_id"]
+            )
+            actual = [p for p in model_requests[start:] if "Propose the outcomes" not in p]
+            assert actual and any("NEW_MOORING_72" in p for p in actual)
+            assert all(source_text not in p and "PRIVATE_SEED_61" not in p for p in actual)
+            async with app.state.connections.engine.connect() as conn:
+                assert not await read_run_model_routes(conn, session, old_run["id"])
+            return
         if scenario == "retired":
             upstream = next(row for row in rows if row["workspace_id"] == first["id"])
             producer_task = (await client.get(f"{ROOT}/tasks/{upstream['id']}")).json()

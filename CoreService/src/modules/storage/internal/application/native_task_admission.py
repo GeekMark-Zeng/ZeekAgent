@@ -15,7 +15,6 @@ from zeekagent.modules.contracts.api.coordination import (
 )
 from zeekagent.modules.contracts.api.run_model_routes import (
     issued_configuration_routes,
-    require_configuration_routes,
 )
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.hyperagent.adoptions import issue_run_grant
@@ -83,7 +82,7 @@ class NativeTaskAdmission:
         run: Run,
         configuration: RunConfiguration,
     ) -> Run:
-        require_configuration_routes(configuration, reserved.routes)
+        reserved.require_configuration(configuration)
         routes = issued_configuration_routes(configuration)
         if not configuration.task_scope_required or not configuration.model_binding or not routes:
             raise ServiceError(

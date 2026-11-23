@@ -14,7 +14,7 @@ from zeekagent.modules.agent.api.run_continuations import RunContinuationService
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission, prepare_receiver
 from zeekagent.modules.contracts.api.run_model_routes import (
     issued_configuration_routes,
-    require_configuration_routes,
+    require_receiver_capabilities,
 )
 from zeekagent.modules.execution.api.run_preparation import preparation_inputs
 from zeekagent.modules.hyperagent.api.instructions import delegate_instruction
@@ -265,13 +265,17 @@ class WorkspaceDispatch:
                 )
 
                 async def prepare(session: Session, turn: TurnCreate) -> RunConfiguration:
-                    return await prepare_receiver(
+                    configuration = await prepare_receiver(
                         self.starts.resolver.prepare,
                         session,
                         turn,
                         ticket.preferences,
                         ticket.routes,
                     )
+                    require_receiver_capabilities(
+                        configuration, tools=ticket.requires_tools, image_types=ticket.image_types
+                    )
+                    return configuration
 
                 await runs.create_turn(
                     ticket.session,
@@ -374,7 +378,7 @@ class WorkspaceDispatch:
             try:
                 prepared = await self._receiver(reserved)
                 configuration = prepared.configuration
-                require_configuration_routes(configuration, reserved.routes)
+                reserved.require_configuration(configuration)
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
                     if reserved.adoption or reserved.session_destination:

@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy import and_, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -23,14 +23,22 @@ from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     sessions,
-    turns,
     workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.development_tables import developments
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
+    work_item_files,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.native_bindings import (
+    ADOPTION_ACTION,
+    ADOPTION_PREFIX,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
+    required_image_types,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     task_plan_revision,
@@ -90,7 +98,7 @@ class WorkItemSettings:
     routes: dict[str, str]
     active: bool
     needs_tools: bool
-    needs_vision: bool
+    image_types: tuple[str, ...]
 
 
 def conflict(reason: str, message: str) -> ServiceError:
@@ -110,6 +118,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     w.development_id,
                     w.settings_revision,
                     w.execution_settings,
+                    x.basis,
                     w.control_epoch,
                     g.control_epoch.label("parent_epoch"),
                     w.input_revision,
@@ -173,24 +182,10 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
             "source_dispatch_not_authorized", "The original workspace mandate is unavailable."
         )
     allowed: dict[str, str] = {}
-    needs_tools = needs_vision = False
-    if routes:
-        f = file_rules.c
-        needs_tools = bool(
-            await conn.scalar(
-                select(f.id)
-                .where(
-                    f.input_id == row.source,
-                    f.objective_id == row.objective_id,
-                    f.status == "active",
-                    or_(
-                        f.producer_workspace_id == row.workspace_id,
-                        f.recipient_workspace_id == row.workspace_id,
-                    ),
-                )
-                .limit(1)
-            )
-        )
+    needs_tools = False
+    image_run = row.run_id
+    if routes and row.session_id:
+        needs_tools = bool(await work_item_files(conn, row.id, row.workspace_id, row.source))
     if row.session_id:
         bound = (
             await conn.execute(
@@ -198,7 +193,6 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     runs.c.session_id,
                     runs.c.generation,
                     runs.c.status,
-                    runs.c.turn_id,
                     runs.c.snapshot_json["development_id"].as_string().label("development"),
                 )
                 .join(sessions, sessions.c.id == runs.c.session_id)
@@ -221,21 +215,20 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
         if routes:
             allowed = await read_run_model_routes(conn, row.session_id, row.run_id)
             needs_tools = needs_tools or bound.status in {"waiting_input", "waiting_approval"}
-            blocks = func.json_each(turns.c.input_json, "$.content_blocks").table_valued(
-                "value", joins_implicitly=True
-            )
-            needs_vision = bool(
-                await conn.scalar(
-                    select(turns.c.id).where(
-                        turns.c.id == bound.turn_id,
-                        select(blocks.c.value)
-                        .where(func.json_extract(blocks.c.value, "$.type") == "image")
-                        .exists(),
-                    )
+    elif routes:
+        files = await dispatch_files(conn, row.id, row.workspace_id, row.source, row.mandate)
+        allowed, needs_tools = files.routes, files.requires_tools
+        if row.basis in ("native_task", "native_run"):
+            t = transitions.c
+            image_run = await conn.scalar(
+                select(t.scope_id).where(
+                    t.id == ADOPTION_PREFIX + row.id,
+                    t.action == ADOPTION_ACTION,
+                    t.objective_id == row.objective_id,
+                    t.status == "pending",
                 )
             )
-    elif routes:
-        allowed, _ = await dispatch_files(conn, row.id, row.workspace_id, row.source, row.mandate)
+    images = await required_image_types(conn, image_run) if routes and image_run else ()
     return WorkItemSettings(
         row.id,
         row.objective_id,
@@ -256,7 +249,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
         allowed,
         row.intent == "active" and row.parent_intent == "active",
         needs_tools,
-        needs_vision,
+        images,
     )
 
 
@@ -314,22 +307,29 @@ def preferences_for(
     updates = patch.model_dump(
         include={"model_ref", "reasoning_effort", "permission_level"}, exclude_unset=True
     )
+    if patch.permission_level is not None:
+        if narrower_permission(target.ceiling, patch.permission_level) != patch.permission_level:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The original mandate does not grant this permission level.",
+                403,
+                details={
+                    "reason": "mandate_permission_required",
+                    "permission_ceiling": target.ceiling,
+                },
+            )
+    elif target.preferences.permission_level is not None:
+        # A shared objective can request more than this destination session granted.
+        updates["permission_level"] = narrower_permission(
+            target.ceiling, target.preferences.permission_level
+        )
     if (
         "model_ref" in updates
         and updates["model_ref"] != target.preferences.model_ref
         and "reasoning_effort" not in updates
     ):
         updates["reasoning_effort"] = None
-    desired = target.preferences.model_copy(update=updates)
-    level = desired.permission_level
-    if level and narrower_permission(target.ceiling, level) != level:
-        raise ServiceError(
-            ErrorCode.PERMISSION_DENIED,
-            "The original mandate does not grant this permission level.",
-            403,
-            details={"reason": "mandate_permission_required", "permission_ceiling": target.ceiling},
-        )
-    return desired
+    return target.preferences.model_copy(update=updates)
 
 
 async def save_settings(
@@ -340,7 +340,10 @@ async def save_settings(
     resolved: ResolvedWorkItemModel | None,
 ) -> MutationResult:
     now = utc_now().isoformat()
-    permission_changed = desired.permission_level != target.preferences.permission_level
+    permission_changed = (
+        patch.permission_level is not None
+        and desired.permission_level != target.preferences.permission_level
+    )
     change_model = resolved is not None and (desired.model_ref, desired.reasoning_effort) != (
         target.preferences.model_ref,
         target.preferences.reasoning_effort,

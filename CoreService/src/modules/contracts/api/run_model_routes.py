@@ -56,19 +56,40 @@ def require_configuration_routes(configuration: RunConfiguration, routes: dict[s
 
 
 def require_receiver_capabilities(
-    configuration: RunConfiguration, *, tools: bool, vision: bool
+    configuration: RunConfiguration,
+    *,
+    tools: bool,
+    vision: bool = False,
+    image_types: tuple[str, ...] = (),
 ) -> None:
     for binding in (configuration.model_binding, *configuration.fallback_bindings):
         if binding is None:
             continue
         for name, required, supported in (
             ("tool_calling", tools, binding.profile.tool_calling),
-            ("vision", vision, binding.profile.vision),
+            ("vision", vision or bool(image_types), binding.profile.vision),
         ):
             if required and not supported:
                 raise ServiceError(
                     ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
                     "The selected receiver lacks a capability required by this work item.",
                     422,
-                    details={"capability": name, "model_ref": binding.model_ref},
+                    details={
+                        "reason": f"receiver_{name}_required",
+                        "capability": name,
+                        "model_ref": binding.model_ref,
+                    },
                 )
+        accepted = binding.profile.image_media_types
+        if accepted and (unsupported := set(image_types).difference(accepted)):
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "The selected receiver cannot accept a required source image format.",
+                422,
+                details={
+                    "reason": "receiver_image_format_unsupported",
+                    "capability": "vision",
+                    "model_ref": binding.model_ref,
+                    "media_types": sorted(unsupported),
+                },
+            )

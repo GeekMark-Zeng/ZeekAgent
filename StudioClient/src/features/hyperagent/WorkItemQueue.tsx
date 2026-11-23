@@ -18,6 +18,10 @@ import { activityAppearance, activityLabels as labels } from "./work-item-activi
 import { TaskReports } from "./WorkspaceReports";
 
 const dispatchReasons: Record<string, string> = {
+  receiver_tool_calling_required: "File delivery requires tool calling on the workspace model and its fallbacks.",
+  receiver_vision_required: "The workspace model and its fallbacks need image input for this task.",
+  receiver_image_format_unsupported: "Choose a workspace model and fallbacks that accept the original image format.",
+  receiver_image_unavailable: "The original task's image is unavailable. Review it in its workspace conversation.",
   adoption_source_changed: "The selected execution is no longer available. Review the original task.",
   adoption_source_finished: "The task finished before handover. Select a task to continue.",
   source_receiver_mismatch: "The quoted request names a different workspace. Review its recipient.",

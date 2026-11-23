@@ -11,7 +11,7 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.hyper_targets import HyperAdoptionCandidate
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.tool_permissions import RunExecutionLimit, narrower_permission
 from zeekagent.domain.verification_policy import VerificationStrategy
@@ -20,6 +20,10 @@ from zeekagent.modules.contracts.api.coordination import (
     DelegatedInstruction,
     DelegationBinding,
     ReceiverPassage,
+)
+from zeekagent.modules.contracts.api.run_model_routes import (
+    require_configuration_routes,
+    require_receiver_capabilities,
 )
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -42,7 +46,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_order im
     has_ready_work,
     next_dispatch,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import dispatch_files
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import (
+    DispatchFiles,
+    dispatch_files,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
+    required_image_types,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
     receiver_passages,
@@ -125,15 +135,25 @@ class DispatchReservation:
     preferences: HyperExecutionPreferences
     verification_strategy: VerificationStrategy | None
     limit: RunExecutionLimit
-    routes: dict[str, str]
-    file_instructions: str
+    files: DispatchFiles
+    image_types: tuple[str, ...]
     passages: tuple[ReceiverPassage, ...]
     adoption: HyperAdoptionCandidate | None
     session_destination: NativeReference | None = None
 
     @property
+    def routes(self) -> dict[str, str]:
+        return self.files.routes
+
+    def require_configuration(self, configuration: RunConfiguration) -> None:
+        require_configuration_routes(configuration, self.routes)
+        require_receiver_capabilities(
+            configuration, tools=self.files.requires_tools, image_types=self.image_types
+        )
+
+    @property
     def instruction_text(self) -> str:
-        return self.outcome + acceptance_notes(self.passages) + self.file_instructions
+        return self.outcome + acceptance_notes(self.passages) + self.files.instructions
 
 
 class DispatchJournal:
@@ -320,12 +340,14 @@ class DispatchJournal:
             )
         else:
             return None
-        routes, notes = await dispatch_files(
+        files = await dispatch_files(
             tx.connection, row["item"], row["workspace_id"], row["source_id"], row["mandate"]
         )
-        if not routes or row["chosen_version"] != row["workspace_version"]:
+        if not files.routes or row["chosen_version"] != row["workspace_version"]:
             reason = (
-                "source_dispatch_not_authorized" if not routes else "workspace_selection_changed"
+                "source_dispatch_not_authorized"
+                if not files.routes
+                else "workspace_selection_changed"
             )
             await self.settle(tx, receipt, token, "blocked", reason)
             return None
@@ -358,6 +380,7 @@ class DispatchJournal:
                 if row["basis"] in ("native_task", "native_run")
                 else None
             )
+            images = await required_image_types(tx.connection, adoption.run_id) if adoption else ()
         except ServiceError as error:
             await self.settle(
                 tx,
@@ -389,7 +412,7 @@ class DispatchJournal:
             authorized_permission=ceiling,
             source_passages_verified=True,
             development_history_only=destination is not None,
-            allowed_model_routes=routes,
+            allowed_model_routes=files.routes,
         )
         await tx.append_event(
             EventDraft(
@@ -420,8 +443,8 @@ class DispatchJournal:
             if row["verification_strategy"] == "inherit"
             else row["verification_strategy"],
             limit=limit,
-            routes=routes,
-            file_instructions=notes,
+            files=files,
+            image_types=images,
             passages=passages,
             adoption=adoption,
             session_destination=destination,
@@ -541,7 +564,7 @@ class DispatchJournal:
                 reserved.source.input_id,
                 current["mandate"],
             )
-            != (reserved.routes, reserved.file_instructions)
+            != reserved.files
         ):
             raise stale()
 

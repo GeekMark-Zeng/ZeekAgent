@@ -57,6 +57,34 @@ it("shows localized save and cancel controls when editing a blocked work item", 
   expect(screen.getByRole("button", { name: "\u7f16\u8f91\u5de5\u5355\u914d\u7f6e" })).toBeTruthy();
 });
 
+it("shows the session's effective permission and changes only the model", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async (op) => ({
+    status: 200,
+    headers: {},
+    data: op === "listProviders" ? { items: [{
+      id: "p", enabled: true, definition: { name: "Local", model_profiles: [{ name: "second" }] },
+    }] } : {},
+  }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkItemExecutionSettings
+      task={{ ...item, run_id: null, permission_ceiling: "workspace_readonly" }}
+      epoch="database"
+    />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Edit work-item settings" }));
+  expect(screen.getByRole("button", { name: "Work-item permission" }).textContent).toBe("Workspace read-only");
+  fireEvent.click(screen.getByRole("button", { name: "Execution model" }));
+  fireEvent.click(await screen.findByRole("option", { name: "second · Local" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save work-item settings" }));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("updateHyperTaskExecutionSettings", {
+    path: { task_id: "task" },
+    headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
+    body: { database_epoch: "database", control_epoch: 2, objective_control_epoch: 3,
+      expected_run_id: null, model_ref: "p/second" },
+  }));
+});
+
 it("resolves reasoning levels for a stored provider name as well as the resource ID", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

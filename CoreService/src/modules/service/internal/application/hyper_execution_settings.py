@@ -42,7 +42,9 @@ class WorkItemSettingsService:
         config = await prepare_receiver(
             self.starts.resolver.prepare, session, turn, desired, target.routes
         )
-        require_receiver_capabilities(config, tools=target.needs_tools, vision=target.needs_vision)
+        require_receiver_capabilities(
+            config, tools=target.needs_tools, image_types=target.image_types
+        )
         binding = config.model_binding
         if binding is None or not binding.provider_resource_id:
             raise ServiceError(

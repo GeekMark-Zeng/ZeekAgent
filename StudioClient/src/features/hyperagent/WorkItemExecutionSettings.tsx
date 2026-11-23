@@ -45,12 +45,13 @@ function Editor({
   const { api } = useClient();
   const t = useTranslation();
   const initial = record(task.requested_settings);
+  const permissions = permissionOptions(task.permission_ceiling, t);
+  const initialPermission = permissions.find(option => option.value === initial.permission_level)?.value
+    ?? permissions.at(-1)?.value ?? "";
   const [providers, setProviders] = useState<RecordValue[]>([]);
   const [model, setModel] = useState(text(initial.model_ref));
   const [effort, setEffort] = useState(text(initial.reasoning_effort));
-  const [permission, setPermission] = useState(
-    text(initial.permission_level) || text(task.permission_ceiling),
-  );
+  const [permission, setPermission] = useState<string>(initialPermission);
   const [now, setNow] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -89,9 +90,7 @@ function Editor({
   const changedModel =
       chosen !== catalogRef(providers, text(initial.model_ref)),
     changedEffort = effort !== text(initial.reasoning_effort);
-  const changedPermission =
-    permission !==
-    (text(initial.permission_level) || text(task.permission_ceiling));
+  const changedPermission = permission !== initialPermission;
   const canRestart =
     enabled &&
     !!task.run_id &&
@@ -102,7 +101,6 @@ function Editor({
       (!!chosen && chosen !== activeModel) ||
       (!!effort && effort !== text(task.current_reasoning_effort)) ||
       task.model_change_status === "held");
-  const permissions = permissionOptions(task.permission_ceiling, t);
   const ceilingLabel = permissions.at(-1)?.label;
   async function save() {
     if (saving || !epoch) return;
@@ -251,6 +249,7 @@ export function WorkItemExecutionSettings({
     task.settings_revision,
     task.control_epoch,
     task.objective_control_epoch,
+    task.permission_ceiling,
   ]);
   const next = record(task.requested_settings);
   const objectiveStopped = task.objective_intent === "stopped";

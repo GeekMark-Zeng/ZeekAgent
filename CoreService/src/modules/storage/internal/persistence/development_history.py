@@ -18,7 +18,9 @@ from zeekagent.modules.storage.internal.persistence.execution_repository import 
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 
 
-def task_turn_filter(development_id: str, *, owned_only: bool = False) -> ColumnElement[bool]:
+def task_turn_filter(
+    development_id: str | ColumnElement[str], *, owned_only: bool = False
+) -> ColumnElement[bool]:
     turns = (
         select(run_tables.runs.c.turn_id)
         .join(development_executions, development_executions.c.run_id == run_tables.runs.c.id)

@@ -500,7 +500,7 @@ class RunService:
             if latest:
                 require_configuration_routes(configuration, latest.routes)
                 require_receiver_capabilities(
-                    configuration, tools=latest.needs_tools, vision=latest.needs_vision
+                    configuration, tools=latest.needs_tools, image_types=latest.image_types
                 )
                 previous = previous or latest.run
         if previous is not None:

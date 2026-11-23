@@ -273,7 +273,7 @@ class ReplayService:
                 )
                 require_configuration_routes(configuration, target.routes)
                 require_receiver_capabilities(
-                    configuration, tools=target.needs_tools, vision=target.needs_vision
+                    configuration, tools=target.needs_tools, image_types=target.image_types
                 )
 
         async def admit(transaction: Transaction) -> MutationResult:

@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from tests.api.test_hyperagent_adoptions import ordinary
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
     dispatch_service,
@@ -73,6 +74,56 @@ async def edit(client, path, epoch, item, values, name):
         },
         headers={**key(name), "If-Match": f'"{item.get("settings_revision", 1)}"'},
     )
+
+
+async def test_model_only_edit_inherits_the_selected_sessions_readonly_limit(tmp_path):
+    plans = []
+    config = document()
+    profiles = config["providers"]["first"]["definition"]["model_profiles"]
+    profiles.append(dict(profiles[0], name="alternate"))
+    async with dispatch_service(tmp_path, plans, config=config) as (app, client, *_):
+        space = await register(client, tmp_path / "arrivals")
+        old = await ordinary(client, space, "Review yesterday's arrivals.")
+        session = old["session_id"]
+        plans.append({"outcome": "Inspect today's arrivals", "workspace_reference": session})
+        epoch = await allow_dispatch(client)
+        accepted = await client.post(
+            ROOT + "/objectives",
+            headers=key("today"),
+            json={
+                "database_epoch": epoch,
+                "text": f"Start a new task in session {session}: inspect today's arrivals.",
+                "execution_settings": {"permission_level": "workspace_full"},
+            },
+        )
+        assert accepted.status_code == 202
+        goal = accepted.json()["objective_id"]
+        row = await wait_task(app, client, goal, "dispatched")
+        path = f"{ROOT}/tasks/{row['id']}"
+        before = (await client.get(path)).json()
+        run = await wait_status(client, before["run_id"], "succeeded")
+        assert (
+            before["permission_ceiling"]
+            == run["execution_limit"]["permission_level"]
+            == "workspace_readonly"
+        )
+        denied = await edit(
+            client, path, epoch, before, {"permission_level": "workspace_full"}, "elevate"
+        )
+        assert denied.status_code == 403
+        saved = await edit(
+            client, path, epoch, before, {"model_ref": "first/alternate"}, "model-only"
+        )
+        assert saved.status_code == 200, saved.text
+        receipt = saved.json()
+        assert receipt["requested_settings"]["permission_level"] == "workspace_readonly"
+        assert (
+            receipt["permission_effect"] == "unchanged" and receipt["model_effect"] == "next_turn"
+        )
+        assert (await client.get(f"/api/v1/runs/{run['id']}")).json() == run
+        assert (await client.get(path)).json()["requested_settings"][
+            "model_ref"
+        ] == "first/alternate"
 
 
 async def test_automatic_task_routing_checks_the_source_before_sending_goal_history(

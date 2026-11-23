@@ -4,7 +4,7 @@ from collections.abc import Collection
 from typing import cast
 
 from pydantic import JsonValue
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -127,13 +127,21 @@ async def supersede_rules(connection: AsyncConnection, objective: str, now: str)
 
 
 async def designated_files(
-    connection: AsyncConnection, input_id: str
+    connection: AsyncConnection, input_id: str, *, workspace: str | None = None
 ) -> list[dict[str, str | None]]:
-    rows = await connection.execute(
+    query = (
         select(*(file_rules.c[name] for name in HyperFileHandoff.model_fields))
         .where(file_rules.c.input_id == input_id, file_rules.c.status == "active")
         .order_by(file_rules.c.ordinal)
     )
+    if workspace is not None:
+        query = query.where(
+            or_(
+                file_rules.c.producer_workspace_id == workspace,
+                file_rules.c.recipient_workspace_id == workspace,
+            )
+        )
+    rows = await connection.execute(query)
     return [dict(row) for row in rows.mappings()]
 
 

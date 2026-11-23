@@ -21,6 +21,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
+    required_image_types,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
     receiver_passages,
@@ -71,6 +74,8 @@ class SourceRevalidation:
     mandate_revision: int
     instruction: str
     routes: dict[str, str]
+    requires_tools: bool
+    image_types: tuple[str, ...]
     preferences: HyperExecutionPreferences
     blocked_reason: str | None
 
@@ -193,11 +198,11 @@ async def candidate(
     _, limit = await read_run_access(connection, row.session_id, row.run_id)
     if limit is None or limit.allowed_model_routes is None:
         return None
-    routes, notes = await dispatch_files(
-        connection, row.item, row.workspace_id, row.source, row.mandate
-    )
+    files = await dispatch_files(connection, row.item, row.workspace_id, row.source, row.mandate)
     blocked_reason = None
+    images = ()
     try:
+        images = await required_image_types(connection, row.run_id)
         passages = await receiver_passages(
             connection,
             row.item,
@@ -235,8 +240,10 @@ async def candidate(
         instruction=row.expected_outcome
         + "\nRevalidate this delivery using the current designated inputs."
         + acceptance_notes(passages)
-        + notes,
-        routes=restrict_routes(limit.allowed_model_routes, routes),
+        + files.instructions,
+        routes=restrict_routes(limit.allowed_model_routes, files.routes),
+        requires_tools=files.requires_tools,
+        image_types=images,
         preferences=HyperExecutionPreferences.model_validate(row.execution_settings),
         blocked_reason=blocked_reason,
     )
