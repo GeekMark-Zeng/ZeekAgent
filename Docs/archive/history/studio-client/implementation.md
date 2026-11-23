@@ -5,6 +5,12 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 工作区 Chromium 按验证回收
+
+旧构建全天结束时完成了 2,890 个 Run，但浏览器宿主的句柄和私有内存仍持续增长。现在每次验证拥有自己的 Electron 进程，Studio 继续管理服务配对、输入接管和正式回执。一次验证结束后可以释放整个 Chromium 分区，同时保留其他工作区已经打开的网页。
+
+Windows 实机回归覆盖两个工作区同时运行、缩放后打开原页、正常结束、无响应切换、在途退出和 Studio 崩溃后的临时目录恢复。打包验收还发现了两个开发环境容易遗漏的情形：服务的能力探测没有用户会话，隐藏窗口的画布也可能在动作中途停止绘制。当前实现分别处理私有探测与用户执行，并在后台动作期间为原网页提供持续、不可交互的原生绘制。[当前页面与输入行为](../../../implementation/studio-client/browser-tabs.md#状态和生命周期) · [资源与耗时对照](../../../verification/concurrency.md#每次验证结束后回收-chromium)
+
 ## 2026-11-23 协调提醒、进度原文与窄窗口
 
 用户可以在常规设置中分别调整普通进度和阶段成果。用两扇独立的 Windows 客户端连接同一测试服务，在设置窗口打开进度预览后，另一窗口的目标对话出现了 North Loading Yard 的实际汇报。点击摘要可以读到原文末句，另有进入工作区会话的入口。打开原文期间收到新版汇报时，当前阅读的版本保持固定。正常退出并重新打开客户端后，两个开关均保留。

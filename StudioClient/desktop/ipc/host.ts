@@ -7,6 +7,7 @@ import {
 } from "electron";
 import type { StudioWindow } from "../main/window";
 import { BrowserHost } from "../browser/host";
+import { installedBrowserWorker } from "../browser/worker-process";
 import { BrowserTabs } from "../browser/tabs";
 import { validateBrowserTabRequest } from "../browser/tab-contract";
 import {
@@ -79,6 +80,7 @@ export class DesktopHost {
       ),
       join(manager.paths.dataDir, "browser-previews"),
       this.log,
+      installedBrowserWorker(manager.paths.runtime),
     );
   }
   private authorize(event: IpcMainEvent | IpcMainInvokeEvent) {
@@ -169,7 +171,7 @@ export class DesktopHost {
       if (args.action === "state") return this.browser.state();
       if (args.action === "inspect" || args.action === "finish") {
         const request = validateBrowserControl(args.request);
-        this.browser.control(
+        await this.browser.control(
           request.sessionId,
           request.executionId,
           args.action === "finish",
@@ -177,7 +179,7 @@ export class DesktopHost {
         return null;
       }
       const request = validateBrowserDisplay(args.request);
-      this.browser.display(
+      await this.browser.display(
         request.sessionId,
         request.executionId,
         request.rectangle,

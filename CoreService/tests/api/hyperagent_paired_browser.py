@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import shutil
 import socket
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
@@ -43,7 +44,16 @@ async def browser_server(app, listener):
 
 @asynccontextmanager
 async def browser_process(
-    app, root, secret, port, *, background=False, compiled_host=None, observe_resources=False
+    app,
+    root,
+    secret,
+    port,
+    *,
+    background=False,
+    compiled_host=None,
+    observe_resources=False,
+    isolated_pages=False,
+    resource_group=None,
 ):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
@@ -51,7 +61,7 @@ async def browser_process(
     if compiled_host is None:
         build = await asyncio.create_subprocess_exec(
             str(studio / "node_modules/@esbuild/win32-x64/esbuild.exe"),
-            "tests/helpers/browser-host-app.ts",
+            "tests/helpers/browser-host-entry.ts",
             "--bundle",
             "--platform=node",
             "--format=cjs",
@@ -60,11 +70,15 @@ async def browser_process(
             cwd=studio,
         )
         assert await build.wait() == 0
+        if isolated_pages:
+            shutil.copyfile(
+                studio / "sidecar/studio_browser_worker.py", helper.with_suffix(".supervisor.py")
+            )
     (root / "endpoint.json").write_text(json.dumps(port))
     original_epoch = app.state.browser_host.epoch
     environment = dict(os.environ)
     environment.pop("ELECTRON_RUN_AS_NODE", None)
-    browser = await asyncio.create_subprocess_exec(
+    command = [
         str(studio / "node_modules/electron/dist/electron.exe"),
         str(helper),
         str(root),
@@ -72,10 +86,17 @@ async def browser_process(
         secret,
         *(["--background-replay"] if background else []),
         *(["--observe-resources"] if observe_resources else []),
-        env=environment,
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
+        *(["--isolated-pages"] if isolated_pages else []),
+    ]
+    if resource_group is None:
+        browser = await asyncio.create_subprocess_exec(
+            *command,
+            env=environment,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+    else:
+        browser = resource_group.launch(command, environment)
     try:
         async with asyncio.timeout(15):
             while (
@@ -96,7 +117,16 @@ async def browser_process(
 
 @asynccontextmanager
 async def paired_browser(
-    app, root, secret, listener, *, background=False, compiled_host=None, observe_resources=False
+    app,
+    root,
+    secret,
+    listener,
+    *,
+    background=False,
+    compiled_host=None,
+    observe_resources=False,
+    isolated_pages=True,
+    resource_group=None,
 ):
     port = listener.getsockname()[1]
     async with (
@@ -109,6 +139,8 @@ async def paired_browser(
             background=background,
             compiled_host=compiled_host,
             observe_resources=observe_resources,
+            isolated_pages=isolated_pages,
+            resource_group=resource_group,
         ) as process,
     ):
         yield process.pid

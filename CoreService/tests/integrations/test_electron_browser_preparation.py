@@ -285,7 +285,16 @@ async def test_a_retiring_desktop_stops_renewing_its_browser_registration(tmp_pa
 
 
 @asynccontextmanager
-async def browser_workspace(tmp_path, *, held_claim=None, configure=None, checkpoint=None):
+async def browser_workspace(
+    tmp_path,
+    *,
+    held_claim=None,
+    configure=None,
+    checkpoint=None,
+    isolated_pages=False,
+    resource_group=None,
+    observe_resources=True,
+):
     site = tmp_path / "snapshot"
     site.mkdir()
     (site / "index.html").write_text("<h1>Packing verified</h1>", encoding="utf-8")
@@ -320,24 +329,35 @@ async def browser_workspace(tmp_path, *, held_claim=None, configure=None, checkp
 
         async with (
             app.router.lifespan_context(app),
-            paired_browser(app, root, secret, listener, background=True, observe_resources=True),
+            paired_browser(
+                app,
+                root,
+                secret,
+                listener,
+                background=True,
+                observe_resources=observe_resources,
+                isolated_pages=isolated_pages,
+                resource_group=resource_group,
+            ),
         ):
             host = app.state.browser_host
 
-            async def verify(workspace, stop=None):
+            async def verify(workspace, stop=None, *, calls=None, publish=None):
                 owner = dict(operation_id=workspace, session_id=workspace, run_id=workspace)
                 scenario = {
                     "engine": "chromium",
                     "entry_path": "index.html",
                     "input_paths": ["index.html"],
-                    "calls": [
+                    "calls": calls
+                    if calls is not None
+                    else [
                         {
                             "tool": "browser_verify_text_visible",
                             "arguments": {"text": "Packing verified"},
                         }
                     ],
                 }
-                return await DesktopBrowserExecutor(site, host, lambda: owner, None).run(
+                return await DesktopBrowserExecutor(site, host, lambda: owner, publish).run(
                     [json.dumps(scenario)],
                     site,
                     sink,
@@ -442,9 +462,15 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
 
 @pytest.mark.parametrize(
     ("kind", "delay_at"),
-    [("intent", "before_admission"), ("intent", "lost_acknowledgement"), ("ready", "lost_acknowledgement")],
+    [
+        ("intent", "before_admission"),
+        ("intent", "lost_acknowledgement"),
+        ("ready", "lost_acknowledgement"),
+    ],
 )
-async def test_lost_page_settles_its_original_checkpoint_before_reporting_failure(tmp_path, kind, delay_at):
+async def test_lost_page_settles_its_original_checkpoint_before_reporting_failure(
+    tmp_path, kind, delay_at
+):
     from fastapi.responses import JSONResponse
 
     paused, release = asyncio.Event(), asyncio.Event()
@@ -476,7 +502,12 @@ async def test_lost_page_settles_its_original_checkpoint_before_reporting_failur
                 return JSONResponse({}, status_code=503)
             return response
 
-    async with browser_workspace(tmp_path, configure=hold_original) as (host, verify, root, journal):
+    async with browser_workspace(tmp_path, configure=hold_original) as (
+        host,
+        verify,
+        root,
+        journal,
+    ):
         first = asyncio.create_task(verify("catalog"))
         try:
             await asyncio.wait_for(paused.wait(), 5)
@@ -494,10 +525,20 @@ async def test_lost_page_settles_its_original_checkpoint_before_reporting_failur
                 await first
             attempts = 2 if delay_at == "lost_acknowledgement" else 1
             sequence = 1 if kind == "ready" else 2
-            expected = {"index": 0, "tool": "browser_navigate"} if kind == "intent" else {
-                "security": {"renderer_sandbox": True, "node_integration_disabled": True, "isolated_session": True}
-            }
-            assert received[:-1] == [dict(sequence=sequence, kind=kind, payload=expected)] * attempts
+            expected = (
+                {"index": 0, "tool": "browser_navigate"}
+                if kind == "intent"
+                else {
+                    "security": {
+                        "renderer_sandbox": True,
+                        "node_integration_disabled": True,
+                        "isolated_session": True,
+                    }
+                }
+            )
+            assert (
+                received[:-1] == [dict(sequence=sequence, kind=kind, payload=expected)] * attempts
+            )
             assert (received[-1]["sequence"], received[-1]["kind"]) == (sequence + 1, "fatal")
             assert "phase" not in received[-1]["payload"]
             assert [entry["kind"] for entry in journal].count("done") == 1

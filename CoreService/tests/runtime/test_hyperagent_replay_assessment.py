@@ -110,3 +110,27 @@ def test_discontinuous_or_short_evidence_cannot_qualify(tmp_path, gap):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     result = assess_replay(path)
     assert result["status"] == "review" and result["reason"]
+
+
+@pytest.mark.parametrize("evidence", ["growing", "missing", "wrong-owner", "stable"])
+def test_tree_qualified_replays_include_all_browser_processes_in_the_release_decision(
+    tmp_path, evidence
+):
+    path = journal(tmp_path / "replay.jsonl")
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0]["resource_scope"] = "browser_job_tree"
+    for row in rows:
+        if row["event"] != "memory" or (evidence == "missing" and row["boards"] == 275):
+            continue
+        row["browser_tree"] = {
+            "Id": 19 if evidence == "wrong-owner" else 18,
+            "PrivateMemorySize64": (200 + (row["boards"] if evidence == "growing" else 0)) * MIB,
+            "HandleCount": 320,
+            "ProcessCount": 3,
+        }
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    result = assess_replay(path)
+    assert result["status"] == {"stable": "passed", "growing": "growing"}.get(evidence, "review")
+    if evidence in {"stable", "growing"}:
+        metrics = result["processes"]["browser_tree"]
+        assert metrics["private_memory"]["per_100_runs"] == (10 if evidence == "growing" else 0)

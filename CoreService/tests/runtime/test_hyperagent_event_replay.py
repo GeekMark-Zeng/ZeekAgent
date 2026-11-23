@@ -6,7 +6,6 @@ import json
 import os
 import secrets
 import sqlite3
-import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -19,6 +18,7 @@ from tests.api.hyperagent_paired_browser import loopback_listener, paired_browse
 from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, task_rows
 from tests.api.test_hyperagent_objectives import ROOT, key
+from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
 from tools.assess_hyperagent_replay import assess_replay
 
@@ -28,28 +28,6 @@ def sample(root, event, **values):
     with (root / "replay.jsonl").open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(row) + "\n")
     print(json.dumps(row), flush=True)
-
-
-async def process_memory(browser_pid):
-    # Sample after a board drains. Keep the long-lived Python host separate from Electron.
-    service_pid = os.getpid()
-    command = (
-        f"Get-Process -Id {service_pid},{browser_pid} -ErrorAction Stop | "
-        "Select-Object Id,WorkingSet64,PrivateMemorySize64,HandleCount | ConvertTo-Json -Compress"
-    )
-    monitor = await asyncio.create_subprocess_exec(
-        "powershell.exe",
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        command,
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        stdout=asyncio.subprocess.PIPE,
-    )
-    data, _ = await monitor.communicate()
-    assert monitor.returncode == 0
-    samples = {item["Id"]: item for item in json.loads(data)}
-    return {"service": samples[service_pid], "browser_host": samples[browser_pid]}
 
 
 async def submit(client, replay, epoch, cycle):
@@ -201,13 +179,21 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
     last = None
     host_bundle = tmp_path / "browser-0" / "browser.cjs"
     host_digest = None
-    sample(tmp_path, "start", pid=os.getpid(), profile="24h" if long else "smoke")
+    first_capability = None
+    sample(
+        tmp_path,
+        "start",
+        pid=os.getpid(),
+        profile="24h" if long else "smoke",
+        resource_scope="browser_job_tree",
+    )
     with TemporaryDirectory(prefix="zeek-replay-projects-") as projects:
         replay = ReleaseReplay(Path(projects))
         for phase in range(2):
             secret = secrets.token_hex(32)
             with loopback_listener() as listener:
                 async with (
+                    BrowserReplayGroup() as browser_group,
                     dispatch_service(
                         tmp_path,
                         replay.plans,
@@ -224,14 +210,23 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                         listener,
                         background=True,
                         compiled_host=host_bundle if phase else None,
-                    ) as browser_pid,
+                        resource_group=browser_group,
+                    ),
                 ):
                     with host_bundle.open("rb") as compiled:
                         digest = hashlib.file_digest(compiled, "sha256").hexdigest()
                     if host_digest is not None:
                         assert digest == host_digest, "The browser build changed during replay"
+                        assert app.state.browser_host.capability == first_capability
                     host_digest = digest
-                    sample(tmp_path, "host", phase=phase, sha256=digest)
+                    first_capability = dict(app.state.browser_host.capability)
+                    sample(
+                        tmp_path,
+                        "host",
+                        phase=phase,
+                        sha256=digest,
+                        capability=app.state.browser_host.capability,
+                    )
                     if not phase:
                         await replay.register(client)
                         epoch = await allow_dispatch(client)
@@ -252,7 +247,7 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                                 tmp_path,
                                 "memory",
                                 boards=cycle,
-                                **await process_memory(browser_pid),
+                                **await browser_group.memory(),
                             )
                             if cycle == 1:
                                 await observe_idle(tmp_path, calls, 600 if long else 1)
@@ -269,6 +264,7 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
     assert not long or monotonic() - started >= 24 * 3600
     sample(tmp_path, "complete", boards=cycle, seconds=round(monotonic() - started, 2))
     resources = assess_replay(tmp_path / "replay.jsonl")
+    assert resources["resource_scope"] == "browser_job_tree"
     sample(tmp_path, "resource_assessment", **resources)
     if long:
         assert resources["status"] == "passed", resources

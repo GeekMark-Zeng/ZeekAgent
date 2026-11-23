@@ -1,10 +1,13 @@
-import { app, BaseWindow, session, webContents, WebContentsView, type WebContents } from "electron";
+import { app, BaseWindow, Menu, session, webContents, WebContentsView, type WebContents } from "electron";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { queryObjects } from "node:v8";
 import { BrowserHost } from "../../desktop/browser/host";
+import { installedBrowserWorker } from "../../desktop/browser/worker-process";
+import { DiagnosticLog } from "../../desktop/main/diagnostics";
+import { ownedPreviewCommands } from "./owned-preview-commands";
 import { CoreClient } from "../../desktop/transport/http";
 
 const [root, sdk, secret] = process.argv.slice(2);
@@ -32,6 +35,7 @@ process.on("uncaughtException", async (error) => {
 void app
   .whenReady()
   .then(async () => {
+    if (process.argv.includes("--isolated-pages")) Menu.setApplicationMenu(null);
     const window = new BaseWindow({
       width: 1000,
       height: 800,
@@ -49,7 +53,18 @@ void app
       studioContents: studio.webContents,
       studioView: studio,
     });
-    const host = new BrowserHost(owner as never, sdk, join(root, "scratch"));
+    const bundled = resolve("../StudioClient/desktop-resources/core-runtime");
+    const worker = process.argv.includes("--isolated-pages") ? {
+      ...installedBrowserWorker(bundled), supervisor: __filename.replace(/\.cjs$/, ".supervisor.py"),
+    } : undefined;
+    const diagnostic = worker ? new DiagnosticLog(join(root, "worker-diagnostic.jsonl")) : undefined;
+    const scratch = process.env.STUDIO_TEST_BROWSER_SCRATCH || join(root, "scratch");
+    const host = new BrowserHost(owner as never, sdk, scratch, diagnostic, worker);
+    if (process.argv.includes("--isolated-pages")) {
+      await writeFile(join(root, "studio-window.json"), JSON.stringify({
+        pid: process.pid, handle: Number(window.getNativeWindowHandle().readBigUInt64LE()),
+      }));
+    }
     let openedPages = 0;
     const observeResources = process.argv.includes("--observe-resources");
     class VerificationPageOwner {}
@@ -81,7 +96,9 @@ void app
     let interruptedShield = false;
     let previousExecution = "";
     let retiredExecution = "";
+    const previewCommand = worker && ownedPreviewCommands(root, owner, host);
     const ticker = setInterval(async () => {
+      await previewCommand?.();
       const active = host.state().executions[0];
       if (active && active.id !== previousExecution) {
         retiredExecution = previousExecution;
@@ -119,7 +136,7 @@ void app
         await lost;
         await writeFile(join(root, "displayed-shield-lost"), active.id);
       }
-      if (active?.step === "browser_evaluate" && !inspecting) {
+      if (!worker && active?.step === "browser_evaluate" && !inspecting) {
         const [width, height] = window.getContentSize();
         host.display(active.session_id, active.id, {
           x: 10,
@@ -134,7 +151,7 @@ void app
         host.control(active.session_id, active.id, false);
         inspecting = true;
       }
-      if (active?.control === "manual" && !inspectionEnded) {
+      if (!worker && active?.control === "manual" && !inspectionEnded) {
         inspectionEnded = true;
         if (process.argv.includes("--check-preview-lifecycle")) {
           const page = webContents.getAllWebContents().find(item => item.getURL() === active.url);
@@ -204,7 +221,7 @@ void app
         }
         host.control(active.session_id, active.id, true);
       }
-      if (active && !shown) {
+      if (!worker && active && !shown) {
         // The first scenario starts hidden; the second shows the very same owned page.
         const [width, height] = window.getContentSize();
         if (active.step === "browser_reload") {

@@ -7,7 +7,7 @@ import {
 } from "electron";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, toNamespacedPath } from "node:path";
 import type { StudioWindow } from "../main/window";
 import { ControlledDownloads, denyDownload } from "./downloads";
 
@@ -119,7 +119,9 @@ export async function prepareVerificationSurface(
   try {
     signal.throwIfAborted();
     await mkdir(root, { recursive: true });
-    output = await mkdtemp(join(root, "execution-"));
+    // Win32's ordinary temporary-directory API rejects even a 248-character result.
+    const created = await mkdtemp(toNamespacedPath(join(root, "execution-")));
+    output = join(root, basename(created));
     signal.throwIfAborted();
     stage = "Could not prepare the isolated browser verification page.";
     context = session.fromPartition("browser-" + randomUUID());

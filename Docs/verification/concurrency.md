@@ -103,11 +103,11 @@ reviewed: 2026-11-23
 
 每一批只提交一个目标，重放相同请求后核对唯一目标。九个工作区检查文件，一个检查延迟 800 毫秒的网页。任务并行时从服务入口暂停、恢复，再核对十份正式验收、一份最终通知、浏览器进程归属和所有名额的释放。指定批次另用独立 SQLite 写事务占用数据库约 400 毫秒，并让一次模型请求限流。两批短回放共结算 20 个不同的 Run，分别只执行一次浏览器操作；重启后重送首批原请求取得同一目标，第二批恢复限流后完成。受管名额峰值为 5。
 
-全天配置按实际经过的时间运行。首批结束后连续观察十分钟内是否产生新模型请求。随后约每五分钟接收一批，多数时间允许执行队列自然排空。约第六小时关闭测试服务、重新配对浏览器并在同一数据库恢复，余下时段连续运行。测试目录的 `replay.jsonl` 逐批记录接受与控制耗时、持久事件数、数据库和 WAL 大小，以及服务与浏览器主进程在队列排空后的工作集、私有内存、句柄数。判断长期增长须查看末段的连续样本，判断桌面响应和真实模型交付质量另有独立验收。
+全天配置按实际经过的时间运行。首批结束后连续观察十分钟内是否产生新模型请求。随后约每五分钟接收一批，多数时间允许执行队列自然排空。约第六小时关闭测试服务、重新配对浏览器并在同一数据库恢复，余下时段连续运行。测试目录的 `replay.jsonl` 逐批记录接受与控制耗时、持久事件数、数据库和 WAL 大小，以及队列排空时的服务进程、Studio 浏览器宿主和整个受管浏览器进程树各自的工作集、私有内存与句柄数。采样前后核对 Windows 作业对象的成员，避免在退出过程中少算某个进程。判断长期增长须查看末段的连续样本，判断桌面响应和真实模型交付质量另有独立验收。
 
 从 `CoreService` 目录执行 `.venv/Scripts/python.exe tools/assess_hyperagent_replay.py <replay.jsonl>` 可只读检查新旧记录。全天任务要实际满 24 小时、完成至少 240 批且计数一致，才能判定末段资源表现。缺少结束记录时只显示阶段观测，同一轮的短回放会单独标明适用范围。两批十工作区的原生复验在 42.55 秒内完成 20 个 Run，输出分别记录了负载完成和全天资源判定尚不适用。[只读判定工具](../../CoreService/tools/assess_hyperagent_replay.py)
 
-判定使用最后六小时排空后的采样，服务与浏览器分别计算。期间进程必须连续，每半小时至少三个样本，批次连续，相邻样本间隔最多为两个调度周期加一次原有的工单期限。报告列出每小时私有内存中位数（MiB）、句柄中位数和每百个 Run 的变化量。斜率取半小时中位数之间所有两点斜率的中位数。六小时与最后三小时均向上、末三小时有两次互不相邻的上涨，且末小时的下四分位数高于第 1、4 小时的上四分位数，才记为持续增长。末三小时斜率持平或下降、末小时的下四分位数不高于第 4 小时的上四分位数时，可认定末段趋稳或下降。私有内存持续增长判为失败。句柄持续增长、走势不明及采样不连续均需复核。两项指标在两个进程中都趋稳或下降才通过。工具退出码 0 表示通过，1 表示测到持续内存增长，2 表示仍待结论。该判断用于本回放的本机资源趋势，保留原始曲线供复查。[判定边界回归](../../CoreService/tests/runtime/test_hyperagent_replay_assessment.py)
+判定使用最后六小时排空后的采样，服务与浏览器分别计算。期间进程必须连续，每半小时至少三个样本，批次连续，相邻样本间隔最多为两个调度周期加一次原有的工单期限。报告列出每小时私有内存中位数（MiB）、句柄中位数和每百个 Run 的变化量。斜率取半小时中位数之间所有两点斜率的中位数。六小时与最后三小时均向上、末三小时有两次互不相邻的上涨，且末小时的下四分位数高于第 1、4 小时的上四分位数，才记为持续增长。末三小时斜率持平或下降、末小时的下四分位数不高于第 4 小时的上四分位数时，可认定末段趋稳或下降。私有内存持续增长判为失败。句柄持续增长、走势不明及采样不连续均需复核。新构建要求服务、Studio 宿主及其完整浏览器进程树的两项指标全部趋稳或下降。只记录两个进程的历史构建沿用其原始采样范围。工具退出码 0 表示通过，1 表示测到持续内存增长，2 表示仍待结论。该判断用于本回放的本机资源趋势，保留原始曲线供复查。[判定边界回归](../../CoreService/tests/runtime/test_hyperagent_replay_assessment.py)
 
 同一轮的重启复用第一阶段已经编译的浏览器宿主；两个阶段各自记录实际文件的 SHA-256，指纹不同会使验收失败。开发期间还会继续更改工作树时，可从同一提交导出服务、客户端宿主和用例，配上该构建的验证依赖与 Electron 可执行文件，从独立目录运行。快照回收修复前的基线在 90 个 Run 全部成功、名额释放后结束，原样本单独保存。修复后的全天轮次固定在 `2a3d45c`，输入指纹保存在本机 `.dev/core-service/reports/hyperagent-replay-20261122/frozen-build.json`。
 
@@ -148,6 +148,23 @@ reviewed: 2026-11-23
 
 这组测试确认应用可以释放验证页面对象；宿主进程总内存尚未显示下降，每个新建的独立分区仍约增加九个句柄，与前面的原生空白页基准一致。服务的私有内存也应单独观察。逐批汇总保存在本机 `.dev/core-service/reports/hyperagent-page-retention-20261122/`，用于查找引用的临时堆快照已清除。[Electron 45 分区生命周期](https://github.com/electron/electron/blob/v45.0.0/shell/browser/electron_browser_context.cc#L897-L922)
 
+### 每次验证结束后回收 Chromium
+
+Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用可独立退出的 Electron 进程。两组各连续执行 32 次，交替访问两个工作区，逐次检查初始存储为空、实际点击后刷新仍保留本次值。两组各得到 64 条通过的页面断言。下表是第 8 次至第 32 次任务排空时的同机测量。[重跑对照用例](../../CoreService/tests/runtime/test_hyperagent_browser_turnover.py)
+
+| 指标 | 同进程执行 | 每次验证独立进程 |
+|---|---:|---:|
+| Studio 浏览器宿主句柄 | 1,058 → 1,278 | 977 → 977 |
+| 整棵浏览器进程树句柄 | 3,175 → 3,420 | 3,075 → 3,075 |
+| 整棵进程树私有内存 | 290.2 → 332.5 MiB | 153.3 → 155.8 MiB |
+| 每次页面验证耗时中位数 | 298.9 ms | 755.4 ms |
+
+独立进程在这组很短的验证中增加了约 457 ms 启动与回收成本。每次验证可以连续执行多个页面操作。按 Windows 作业对象采样，两个方案在四个排空采样点均余下四个 Studio 基础进程。新方案的句柄数在这四个采样点相同，私有内存仍变化了 2.5 MiB。全天趋势取最后六小时另行判定。本机原始计量保存在 `.dev/core-service/reports/hyperagent-browser-turnover-20261123/final.json`。
+
+专项实测还覆盖了两项故障。在一个网页已经提交操作意图后结束它的进程，服务保留原进度待核对，另一个工作区继续完成。结束专门启动的 Studio 主进程后，Windows 回收了相应的 Chromium 子进程，下次启动清理旧的私有配置，同时保留了另一在线实例的配置和无关目录。较长的用户配置路径也能成功生成并读回原始 PNG。[原生窗口与恢复回归](../../CoreService/tests/integrations/test_recyclable_browser_host.py)
+
+最终 Windows x64 包使用三份全新的配置分别启动。每次由本机固定模型发起一次真实浏览器执行，完成八次点击后的 Canvas 动画和存储检查、可信键盘输入、网络隔离等 11 条断言，并从服务重新读取一张原始 PNG。三次进程退出码均为 0，PNG 分别为 34,919、35,068、34,912 字节。回执中的宿主指纹与打包的 JavaScript 和监督程序匹配，renderer 沙箱、Node 隔离和独立会话均已核对。本机汇总为 `.dev/studio-client/reports/hyperagent-worker-20261123/package.json`。
+
 ### 独立验证进程的原生预览实验
 
 本机 Electron 45.0.0 支持按既有页面身份获取 WebContents，并由原生视图接管。在启用沙箱的空白测试页上复用产品现有的单页调试通道，Chromium 156 对 `Target.createBrowserContext` 返回 `Not allowed`。这条通道不能提供可单独销毁的新浏览器上下文。结果保存在本机 `.dev/studio-client/reports/hyperagent-owned-context-20261123/result.json`。[Electron 原生视图接口](https://www.electronjs.org/docs/latest/api/web-contents-view)
@@ -162,7 +179,7 @@ reviewed: 2026-11-23
 | 单次页面验证耗时中位数 | 314 ms | 324 ms |
 | 32 次总耗时，扣除 Windows 进程采样，含启动与退出 | 11.36 秒 | 14.17 秒 |
 
-连续宿主第 8、16、24、32 次排空时分别为 1,051、1,123、1,195、1,267 个句柄。四个短生命周期宿主各自完成八次时为 1,051、1,046、1,051、1,051 个句柄。服务端始终使用同一进程。两组的原始墙钟用时分别为 14.91 和 21.59 秒，其中进程采样分别占 3.55 和 7.42 秒。本次测量针对后台页面，正式客户端仍使用现有的同进程交互预览。原始数据位于本机 `.dev/core-service/reports/hyperagent-browser-replacement-20261123/`。[配对与进程清理夹具](../../CoreService/tests/api/hyperagent_paired_browser.py)
+连续宿主第 8、16、24、32 次排空时分别为 1,051、1,123、1,195、1,267 个句柄。四个短生命周期宿主各自完成八次时为 1,051、1,046、1,051、1,051 个句柄。服务端始终使用同一进程。两组的原始墙钟用时分别为 14.91 和 21.59 秒，其中进程采样分别占 3.55 和 7.42 秒。这次实验测量的是后台页面，当时的客户端使用同进程预览。原始数据位于本机 `.dev/core-service/reports/hyperagent-browser-replacement-20261123/`。[配对与进程清理夹具](../../CoreService/tests/api/hyperagent_paired_browser.py)
 
 正式客户端使用独立的测试配置、实际随包服务、生产 Renderer 和沙箱 preload 做了桌面输入对照。在 `Harbor / Keyboard review` 会话中保留草稿 `Studio draft`，在新建浏览器标签内的本机网页输入 `Harbor 42`。切换到 HyperAgent 后原网页立即收起，新的目标草稿收到 `Back in Studio`。返回原会话，网页和会话草稿分别保留原文字。全程使用 Computer Use 操作，三段文字均留在本机。对应原图为本机 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/studio-real-restored.jpg` 和同目录的 `studio-real-hyper-draft.jpg`。[客户端预览生命周期](../implementation/studio-client/browser-tabs.md#状态和生命周期)
 
@@ -174,7 +191,7 @@ reviewed: 2026-11-23
 
 把键盘交给源页面后，令源进程界面线程繁忙约 850 ms，再收起预览。Studio 如果同步取回焦点，一次调用耗时 780.9 ms，主线程定时器的最长间隔为 786 ms。若先隐藏 Studio 自己的裁切窗口，隐藏调用为 1 ms，62 ms 时已确认原位置不可见且无法命中，最长间隔为 31 ms，但此时 Windows 仍将键盘焦点指向隐藏的源窗口。
 
-另一轮中，Studio 立即隐藏裁切窗口，源进程恢复响应后主动交还焦点。Studio 核对自己仍在前台、原焦点已让出，再恢复自己的编辑位置。源线程忙了 863 ms，Studio 隐藏调用耗时 2 ms，62 ms 时确认已不可见，主线程定时器最长间隔为 30 ms。Computer Use 随即在原编辑位置直接输入 `Back in Studio`，两个输入框分别保留了自己的文字。62 ms 仅覆盖隐藏与命中检查，键盘交还仍需源进程恢复。尚待验证永久无响应、交还前的输入、输入法组合及不同显示缩放下的表现。正式客户端继续使用同进程原生预览。汇总和原始截图分别保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/` 和 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/`。
+另一轮中，Studio 立即隐藏裁切窗口，源进程恢复响应后主动交还焦点。Studio 核对自己仍在前台、原焦点已让出，再恢复自己的编辑位置。源线程忙了 863 ms，Studio 隐藏调用耗时 2 ms，62 ms 时确认已不可见，主线程定时器最长间隔为 30 ms。Computer Use 随即在原编辑位置直接输入 `Back in Studio`，两个输入框分别保留了自己的文字。62 ms 仅覆盖隐藏与命中检查，键盘交还仍需源进程恢复。尚待验证永久无响应、交还前的输入、输入法组合及不同显示缩放下的表现。当时的客户端使用同进程原生预览。汇总和原始截图分别保存在本机 `.dev/studio-client/reports/hyperagent-native-viewport-20261122/` 和 `.dev/studio-client/screenshots/hyperagent-native-preview-20261122/`。
 
 #### 原网页隐藏后的键盘归属
 
@@ -186,7 +203,7 @@ reviewed: 2026-11-23
 | 在单独的界面线程请求交还 | 125 ms 时 Windows 已报告草稿取得焦点，工作台定时器持续运行 | 右方向键一直等到放行源进程时才送达草稿，距隐藏 32.52 秒，原网页未收到 |
 | 单独请求交还，超时回收测试子进程 | 在 1.22 秒时仅终止本次启动且仍未响应的源进程，1.25 秒时确认退出并恢复工作台焦点 | Computer Use 点击草稿并输入 `Harbor 24`，可见控件收到完整的九个字符 |
 
-隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。正式客户端继续使用同进程原生预览。启用跨进程回收前，还要验证原页面的输入法组合、不同显示缩放以及在途动作的恢复和核对。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
+隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。这组原型结果促成了后续对输入法组合、显示缩放与在途动作核对的独立验证。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
 
 #### 中文选词期间切换工作区预览
 

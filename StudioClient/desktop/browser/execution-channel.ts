@@ -8,7 +8,7 @@ export interface BrowserPairing {
 }
 
 export interface ClaimedVerification {
-  owner: { session_id: string; run_id: string; generation: number };
+  owner: { session_id: string; run_id: string; generation: number; operation_id?: string };
   scenario: {
     entry_path: string;
     entry_mode?: "preview" | "file" | "http";

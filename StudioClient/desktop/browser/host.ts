@@ -12,6 +12,8 @@ import { failure } from "../transport/errors";
 import type { BrowserDisplay } from "./contract";
 import { browserExecutionChannel, pairBrowser, reconnectBrowser, type BrowserPairing } from "./execution-channel";
 import { NativeBrowserExecutions } from "./native-executions";
+import { IsolatedBrowserExecutions } from "./isolated-executions";
+import type { BrowserWorkerRuntime } from "./worker-process";
 import { denyNetwork } from "./network";
 
 const assets = [
@@ -40,7 +42,7 @@ export class BrowserHost {
   private pairing?: BrowserPairing;
   private stop = new AbortController();
   private tasks = new Map<string, { controller: AbortController; done: Promise<void> }>();
-  private readonly native: NativeBrowserExecutions;
+  private readonly native: NativeBrowserExecutions | IsolatedBrowserExecutions;
   private error = "";
   private network?: Awaited<ReturnType<typeof denyNetwork>>;
   private draining: Promise<void> = Promise.resolve();
@@ -51,8 +53,11 @@ export class BrowserHost {
     private root: string,
     scratch: string,
     private diagnostics?: DiagnosticLog,
+    private workerRuntime?: BrowserWorkerRuntime,
   ) {
-    this.native = new NativeBrowserExecutions(window, root, scratch, () => this.notify(), diagnostics);
+    this.native = workerRuntime
+      ? new IsolatedBrowserExecutions(window, workerRuntime, scratch, () => this.notify(), diagnostics)
+      : new NativeBrowserExecutions(window, root, scratch, () => this.notify(), diagnostics);
   }
 
   private notify() {
@@ -66,11 +71,11 @@ export class BrowserHost {
   display(
     sessionId: string, id: string | null, rectangle?: BrowserDisplay["rectangle"], offset?: BrowserDisplay["offset"],
   ) {
-    this.native.display(sessionId, id, rectangle, offset);
+    return this.native.display(sessionId, id, rectangle, offset);
   }
 
   control(sessionId: string, id: string, finish: boolean) {
-    this.native.control(sessionId, id, finish);
+    return this.native.control(sessionId, id, finish);
   }
 
   async attach(client: CoreClient, key: string | null) {
@@ -95,13 +100,16 @@ export class BrowserHost {
       for (const name of assets)
         digest.update(name + "\0").update(await readFile(join(this.root, name)));
       const loaded = createRequire(join(this.root, "package.json"));
+      const hostDigest = createHash("sha256").update(await readFile(__filename));
+      if (this.workerRuntime)
+        hostDigest.update("\0studio_browser_worker.py\0").update(await readFile(this.workerRuntime.supervisor));
       const pair = await pairBrowser(client, key, {
         protocol: 1,
         electron: process.versions.electron,
         chromium: process.versions.chrome,
         sdk: loaded("playwright-core/package.json").version,
         assets: digest.digest("hex"),
-        host: createHash("sha256").update(await readFile(__filename)).digest("hex"),
+        host: hostDigest.digest("hex"),
       }, scope.signal);
       if (!scope.signal.aborted) this.listener = this.watch(pair, network.rules, scope.signal);
     } catch (error) {

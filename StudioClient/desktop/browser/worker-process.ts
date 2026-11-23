@@ -1,0 +1,121 @@
+import { spawn } from "node:child_process";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createServer, type Socket } from "node:net";
+import { join } from "node:path";
+import type { StudioWindow } from "../main/window";
+import { BrowserWorkerPipe } from "./worker-pipe";
+
+export interface BrowserWorkerRuntime {
+  python: string;
+  supervisor: string;
+  developmentApp?: string;
+}
+
+export function installedBrowserWorker(runtime: string): BrowserWorkerRuntime {
+  return {
+    python: join(runtime, "python.exe"),
+    supervisor: join(runtime, "studio_browser_worker.py"),
+    developmentApp: process.defaultApp ? __filename : undefined,
+  };
+}
+
+function workerEnvironment(): NodeJS.ProcessEnv {
+  const allowed = [
+    "SystemRoot", "WINDIR", "SystemDrive", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "ProgramData",
+    "USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS",
+  ];
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of allowed) if (process.env[key]) env[key] = process.env[key];
+  if (env.SystemRoot) env.Path = [join(env.SystemRoot, "System32"), env.SystemRoot].join(";");
+  return env;
+}
+
+export async function launchBrowserWorker(
+  runtime: BrowserWorkerRuntime, window: StudioWindow, profile: string,
+  handle: (method: string, value: unknown) => Promise<unknown>,
+  event: (name: string, value: unknown) => void,
+  releasePage: () => void,
+) {
+  const args = [
+    "-I", "-u", runtime.supervisor, "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
+    "--profile", profile,
+    ...(runtime.developmentApp ? ["--development-app", runtime.developmentApp] : []),
+  ];
+  const path = "\\\\.\\pipe\\zeek-browser-" + randomBytes(24).toString("hex");
+  const ticket = randomBytes(32);
+  const sockets = new Set<Socket>();
+  let pipe: BrowserWorkerPipe | undefined;
+  let accept!: (pipe: BrowserWorkerPipe) => void;
+  let reject!: (error: Error) => void;
+  const ready = new Promise<BrowserWorkerPipe>((yes, no) => { accept = yes; reject = no; });
+  let bound = false;
+  const server = createServer(socket => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+    socket.on("error", () => socket.destroy());
+    socket.setTimeout(1000, () => socket.destroy());
+    const authenticate = () => {
+      const proof: Buffer | null = socket.read(ticket.length);
+      if (!proof) return;
+      socket.removeListener("readable", authenticate);
+      if (pipe || proof.length !== ticket.length || !timingSafeEqual(proof, ticket)) {
+        socket.destroy();
+        return;
+      }
+      socket.setTimeout(0);
+      server.close();
+      for (const other of sockets) if (other !== socket) other.destroy();
+      pipe = new BrowserWorkerPipe(socket, socket, handle, event, error => {
+        releasePage();
+        reject(error);
+        stop();
+      });
+      if (bound) accept(pipe);
+    };
+    socket.on("readable", authenticate);
+  });
+  await new Promise<void>((resolve, fail) => {
+    server.once("error", fail);
+    server.listen(path, () => { server.removeListener("error", fail); resolve(); });
+  });
+  const child = spawn(runtime.python, args, {
+    env: { ...workerEnvironment(), ZEEK_BROWSER_PIPE: path, ZEEK_BROWSER_TICKET: ticket.toString("hex") },
+    stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+  });
+  let startup = "launching";
+  child.stderr.on("data", bytes => {
+    for (const line of bytes.toString("ascii").trim().split(/\r?\n/)) {
+      if (/^BROWSER_STAGE [a-z-]+$/.test(line)) startup = line.slice(14);
+      else if (/^BROWSER_FAILURE [A-Za-z]+ \d+$/.test(line)) startup += " " + line.slice(16);
+    }
+  });
+  const closed = new Promise<void>(resolve => child.once("close", () => resolve()));
+  const stop = () => {
+    if (child.exitCode === null && child.signalCode === null && !child.killed) child.kill();
+  };
+  let handshake = "";
+  child.stdout.on("data", bytes => {
+    handshake += bytes.toString("ascii");
+    if (handshake.length > 64 || bound) { stop(); return; }
+    if (/^BOUND [1-9]\d*\r?\n$/.test(handshake)) {
+      bound = true;
+      if (pipe) accept(pipe);
+    } else if (handshake.includes("\n")) stop();
+  });
+  const disconnected = (error = new Error("The verified browser process disconnected.")) => {
+    if (server.listening) server.close();
+    for (const socket of sockets) socket.destroy();
+    pipe?.close(error);
+    releasePage();
+    reject(new Error(`Browser worker ${startup}: ${error.message}`));
+    stop();
+  };
+  child.once("error", disconnected);
+  child.once("close", () => disconnected());
+  server.on("error", disconnected);
+  const deadline = setTimeout(() => disconnected(new Error("The browser worker did not start in time.")), 8000);
+  void ready.then(() => clearTimeout(deadline), () => clearTimeout(deadline));
+  return { ready, closed, stop };
+}
+
+export type OwnedBrowserWorker = Awaited<ReturnType<typeof launchBrowserWorker>>;

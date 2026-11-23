@@ -55,6 +55,10 @@ reviewed: 2026-11-23
 
 手动查看验证页时，隐藏面板会将键盘焦点交还当前 Studio 窗口。Studio 主文档重载、renderer 退出或销毁时，宿主也会收起前台的普通网页或验证页。重新打开验证页时，用户回到同一个 Chromium 页面，保留原来的手动接管状态。[真实桌面回归](../../../StudioClient/tests/browser-host-live.test.ts)
 
+Windows 将每次验证的原网页放在工作台拥有的独立原生窗口中，按所选标签的边界裁切。一个源窗口在切换时长时间无响应，Studio 会回收该执行的进程树，再展示用户选择的工作区。其他正在验证的页面仍可继续；原工作区会收到需要核对进度的故障记录。[实际窗口位置、接管和无响应切换](../../../CoreService/tests/integrations/test_recyclable_browser_host.py)
+
+自动操作在后台执行时，原网页仍会绘制 Canvas 和动画。宿主只在动作执行期间以零透明度维持原生绘制，鼠标穿透，键盘焦点留给用户。动作结算后收起窗口。用户打开实时标签时看到的是同一页，因此同场景的输入、存储和视口仍然连续。Studio 意外退出后，下一次启动会按原进程和目录身份回收废弃的私有配置。[后台绘制与回收](../../../StudioClient/desktop/browser/worker-presentation.ts)
+
 如果在使用其他窗口时预览被收起，当前窗口继续接收输入。下次返回 Studio 时，宿主根据当时显示的页面恢复键盘焦点。已收起网页的输入会回到 Studio；期间重新打开并获得焦点的网页可以继续输入。多次后台收起共用一次窗口激活检查。[窗口焦点处理](../../../StudioClient/desktop/browser/window-lifecycle.ts)
 
 ## 权限边界
@@ -74,6 +78,8 @@ reviewed: 2026-11-23
 | `StudioClient/desktop/browser/tabs.ts` | 用户页面、独立 Session、网络准入、导航、弹窗归属及退出清理 |
 | `StudioClient/desktop/browser/host.ts`、`execution-channel.ts` | 宿主配对、事件订阅、验证领取，以及绑定到单次执行的资源、应用和回执请求 |
 | `StudioClient/desktop/browser/native-executions.ts` | 运行已领取的验证，在同一原生页面上处理预览、输入接管、截图及页面释放 |
+| `StudioClient/desktop/browser/isolated-executions.ts`、`worker-process.ts`、`worker-scratch.ts` | 在 Studio 中绑定每次执行的管道、显示范围、回执与临时目录归属 |
+| `StudioClient/sidecar/studio_browser_worker.py`、`desktop/browser/worker.ts` | 启动同一客户端的验证进程、绑定原生窗口，并在退出时回收整个 Chromium 进程树 |
 | `StudioClient/desktop/browser/tab-contract.ts` | 标签身份、地址、矩形和具名请求的共享纯合同，拒绝额外参数 |
 | `StudioClient/desktop/shared/bridge.ts`、`preload/index.ts` | 可选 `browsing` 接口和状态／新标签事件，不暴露原始 IPC |
 | `StudioClient/desktop/ipc/host.ts`、`validation.ts` | 固定 Studio 主 frame 鉴权、请求校验和服务地址保护 |

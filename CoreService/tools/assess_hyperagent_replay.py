@@ -45,7 +45,7 @@ def measured_trend(buckets, process, field, unit):
     }
 
 
-def inspect_tail(rows, drained, end):
+def inspect_tail(rows, drained, end, scope):
     beginning = end - TAIL_SECONDS
     samples = [row for row in drained if beginning <= row["monotonic_s"] <= end]
     if any(
@@ -69,8 +69,27 @@ def inspect_tail(rows, drained, end):
     if any(len(bucket) < 3 for bucket in buckets):
         return {}, "Each half hour needs at least three drained measurements."
 
+    names = ["service", "browser_host"]
+    if scope == "browser_job_tree":
+        for row in samples:
+            tree = row.get("browser_tree") or {}
+            host = row["browser_host"]
+            if (
+                tree.get("Id") != host["Id"]
+                or type(tree.get("ProcessCount")) is not int
+                or tree["ProcessCount"] < 1
+                or any(
+                    type(tree.get(field)) is not int or tree[field] < host[field]
+                    for field in ("PrivateMemorySize64", "HandleCount")
+                )
+            ):
+                return (
+                    {},
+                    "The browser process tree is incomplete or does not belong to its Studio.",
+                )
+        names.append("browser_tree")
     processes = {}
-    for name in ("service", "browser_host"):
+    for name in names:
         pids = {row[name]["Id"] for row in samples}
         if len(pids) != 1:
             return {}, f"The {name} process changed during the observation window."
@@ -100,6 +119,10 @@ def assess_replay(path: Path) -> dict:
         return {**result, "reason": "The workload has not started."}
     if len(starts) != 1 or len(ends) > 1:
         return {**result, "status": "review", "reason": "The journal contains multiple workloads."}
+    scope = starts[0].get("resource_scope", "service_and_host")
+    result["resource_scope"] = scope
+    if scope not in {"service_and_host", "browser_job_tree"}:
+        return {**result, "status": "review", "reason": "Unrecognized browser resource scope."}
     cycles = [row["cycle"] for row in rows if row["event"] == "board"]
     if starts[0]["profile"] != "24h":
         result.update(
@@ -133,7 +156,7 @@ def assess_replay(path: Path) -> dict:
         ):
             return {**result, "status": "review", "reason": "Workload duration or counts disagree."}
         result["workload_complete"] = True
-    processes, reason = inspect_tail(rows, drained, end)
+    processes, reason = inspect_tail(rows, drained, end, scope)
     result["processes"] = processes
     if not ends:
         return {**result, "reason": reason or "Interim measurements; the workload is still open."}

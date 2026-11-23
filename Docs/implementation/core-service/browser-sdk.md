@@ -116,7 +116,9 @@ flowchart TD
 
 控制通道传输获准的整场景、资源请求和有序结果，不提供通用 CDP／Node 执行入口。CDP 只存在于 Electron 内部，并绑定所属 WebContents；拒绝应用级 Browser 控制、其他 target 和伪造 child session。共享 runner 使用公开 SDK，根会话封套适配不伪造页面内容、点击或断言。
 
-默认 Chromium 的安全配置是 `electron_sandboxed_snapshot_v1`。真实页面启动时核对 `app.getAppMetrics().sandboxed`、页面内 `process`／`require` 不可用，以及 Session 与 Studio 分离。回执明确记录 `outer_appcontainer: false`：可信 SDK／宿主在 Electron 主进程，故障域与可信计算基比旧整树 AppContainer 更大，不能沿用旧的 `all_appcontainer=true` 或 Win32k 进程审计声明。没有关闭 renderer sandbox、放宽项目 ACL 或引入 Linux 容器。
+默认 Chromium 的安全配置是 `electron_sandboxed_snapshot_v1`。每次领取后，Studio 用安装包内的同一可执行文件启动一个专属 Electron 进程。受信监督程序先加入 Windows 作业对象，再创建该进程，并按两侧的真实进程身份绑定原生窗口。Studio 持有服务端配对密钥、执行标识和回执序号。一次性凭据只认证本次执行的本地管道；工作进程可以通过它请求这次获准的资源、挂载应用和回执。服务探测页独立运行，用户可接管的页面必须归属于具体工作区会话和 Run。
+
+真实页面启动时核对 Chromium renderer 沙箱、页面内 `process`／`require` 不可用，以及使用独立 Session。可信 SDK 运行于本次验证进程，回执继续记录 `outer_appcontainer: false`。Studio 关闭或回收无响应的工作进程时，Windows 作业对象一并结束其子进程。源进程意外退出立即撤销其资源请求；已提交就绪回执的任务保留原进度供核对。[每次执行的宿主与权限](../../../StudioClient/desktop/browser/isolated-executions.ts) · [Windows 作业对象](https://learn.microsoft.com/windows/win32/procthread/job-objects)
 
 资源只能来自服务封闭的固定快照。Electron Session 协议 handler 与 WebKit SDK route 共用 `preview.cjs` 的读取规则，只允许 GET／HEAD 常规文件，拒绝路径逃逸、链接、`.git` 和缺失资源。Electron 按选定模式映射私有文件命名空间或静态 HTTP 源；回环服务器需要只有可信宿主持有的随机租约，其他本机客户端直接访问返回 403，结束时关闭监听和连接。不存在任意 HTTPS／DNS 或宿主文件回退；webRequest、WebSocket 拒绝与每个宿主的私有只拒绝代理共同封闭其他网络。WebRTC 使用代理限制策略，代理不解析、保存或转发请求；不靠页面 JavaScript 覆盖全局对象作为安全边界。下载、新窗口、工作区外文件与页面权限均拒绝。
 
@@ -124,9 +126,9 @@ flowchart TD
 
 ## 同页面预览与人工检查
 
-智能体启动 Chromium 场景时，客户端为当前会话自动打开对应[浏览器标签](../studio-client/browser-tabs.md)。实时标签展示执行自动操作的原生页面，截图产物由单独的“验证预览”面板显示。同时执行的场景具有各自标签，后续步骤不抢回用户的选择。受限 `browser.state/display/inspect` IPC 继续只接收会话／执行身份、窗口内 DIP 矩形及滚动偏移，不接收导航 URL、脚本、CDP 方法或宿主路径；状态可返回页面标题、实际 URL 与按执行归属的最后截图。地址栏只读，不能修改固定场景。隐藏请求按具体执行收束，已结束或非当前标签的清理不能隐藏另一个场景。普通浏览器仍使用独立 Session 和 IPC，不能授予验证权限或充当回执。切会话、隐藏标签、应用弹窗、悬停提示及退出继续收束所属原生表面，不产生另一个执行页面或重放动作。
+智能体启动 Chromium 场景时，客户端为当前会话自动打开对应[浏览器标签](../studio-client/browser-tabs.md)。实时标签展示执行自动操作的原生页面，截图产物由单独的“验证预览”面板显示。同时执行的场景具有各自标签，后续步骤不抢回用户的选择。受限 `browser.state/display/inspect` IPC 继续只接收会话／执行身份、面板内 CSS 像素矩形及滚动偏移，宿主按工作台缩放换算为原生窗口坐标，不接收导航 URL、脚本、CDP 方法或宿主路径；状态可返回页面标题、实际 URL 与按执行归属的最后截图。地址栏只读，不能修改固定场景。隐藏请求按具体执行收束，已结束或非当前标签的清理不能隐藏另一个场景。普通浏览器仍使用独立 Session 和 IPC，不能授予验证权限或充当回执。切会话、隐藏标签、应用弹窗、悬停提示及退出继续收束所属原生表面，不产生另一个执行页面或重放动作。
 
-后台页面位于 Studio 原生视图下方，保留可渲染的原始视口和后台动画；显示预览只是移动同一原生容器到对应面板。原始视口默认 1280×720、设备比例 1，场景可通过 `browser_resize` 明确修改。预览使用原尺寸裁切与滚动查看，不通过页面 zoom 或仿真缩放改变视口、命中坐标或截图尺寸。自动验证时，透明的原生输入屏障拦截人工键鼠；React 遮罩不被当作原生输入隔离。结束后可查看最后一张受管截图。
+后台页面保留原 Chromium 视口。Windows 上，每次更换文档时，宿主会短暂以完全透明、无法获得焦点及接收鼠标的状态激活合成器，观察到原页面的两个动画帧后收起原生窗口。点开预览会把这个页面定位到 Studio 面板。默认视口为 1280×720、设备比例为 1，场景可通过 `browser_resize` 修改。工作台缩放与滚动只影响原尺寸裁切。自动运行时由原生输入屏障拦截人工输入；用户申请接管后还要等到步骤持久确认。验收截图仍由原始页面在实际视口下生成。[后台绘制与原生预览回归](../../../CoreService/tests/integrations/test_recyclable_browser_host.py)
 
 用户显式“手动检查”先等待当前步骤结果持久确认，再停止后续自动动作并释放输入。结束手动检查后，该场景返回明确的未通过原因，保留既有步骤；后续需要新的自动验证场景，不从受人工干预的页面继续接受旧证明。源文件不因人工检查被修改。人工状态、前缀断言或查看截图本身不作为最终质量通过。
 

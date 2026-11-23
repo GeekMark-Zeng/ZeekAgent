@@ -183,6 +183,7 @@ cpSync(
 );
 for (const script of [
   "studio_supervisor.py",
+  "studio_browser_worker.py",
   "studio_monitor.py",
   "studio_sdk_rebase.py",
 ])

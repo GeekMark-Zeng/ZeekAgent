@@ -102,12 +102,13 @@ export async function startMixedModel() {
               tool: "browser_verify_expression",
               arguments: {
                 function:
-                  "async () => { const before=frames; await new Promise(r=>setTimeout(r,750));" +
-                  "return clicks===" +
-                  (i + 1) +
-                  " && frames>before && localStorage.saved==='" +
-                  (i + 1) +
-                  "'; }",
+                  `async () => { const before = frames; await new Promise(r => setTimeout(r, 750));
+                    if (clicks === ${i + 1} && frames > before && localStorage.saved === '${i + 1}') return true;
+                    throw new Error('Mixed-load browser observation ' + JSON.stringify({
+                      expected: ${i + 1}, clicks, before, after: frames, saved: localStorage.saved,
+                      visibility: document.visibilityState
+                    }));
+                  }`,
               },
             });
           }
