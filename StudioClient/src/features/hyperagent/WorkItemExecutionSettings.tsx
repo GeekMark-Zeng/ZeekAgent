@@ -194,7 +194,7 @@ function Editor({
             disabled={saving}
             onChange={(event) => setNow(event.target.checked)}
           />
-          <span>Stop the current Run and apply now</span>
+          <span>{t("Stop the current Run and apply now")}</span>
         </label>
       )}
       <div className="hyper-setting-actions">
@@ -213,7 +213,7 @@ function Editor({
           }
           onClick={() => void save()}
         >
-          Save work-item settings
+          {t("Save work-item settings")}
         </button>
         <button
           className="text-button"
@@ -221,7 +221,7 @@ function Editor({
           disabled={saving}
           onClick={close}
         >
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
       {error && (

@@ -38,6 +38,25 @@ const item = {
   },
 };
 
+it("shows localized save and cancel controls when editing a blocked work item", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext({})}>
+        <WorkItemExecutionSettings
+          task={{ ...item, state: "dispatch_blocked", run_id: null }}
+          epoch="database"
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "\u7f16\u8f91\u5de5\u5355\u914d\u7f6e" }));
+  expect(await screen.findByRole("button", { name: "\u4fdd\u5b58\u5de5\u5355\u914d\u7f6e" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "\u53d6\u6d88" }));
+  expect(screen.getByRole("button", { name: "\u7f16\u8f91\u5de5\u5355\u914d\u7f6e" })).toBeTruthy();
+});
+
 it("resolves reasoning levels for a stored provider name as well as the resource ID", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
