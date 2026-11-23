@@ -3,11 +3,45 @@
 from sqlalchemy import ColumnElement, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 MODEL_SETTING = "hyperagent.coordinator_model"
 INTAKE_PREFIX = "hyperagent.workspace_intake:"
+MODEL_JOBS = ("hyper_coordination", "hyper_review", "hyper_experience")
+
+
+def coordination_enabled() -> ColumnElement[bool]:
+    return (
+        ~select(service_meta.c.key)
+        .where(
+            service_meta.c.key == MODEL_SETTING,
+            service_meta.c.value_json["enabled"].as_boolean().is_(False),
+        )
+        .exists()
+    )
+
+
+def activation_epoch() -> ColumnElement[int]:
+    stored = (
+        select(service_meta.c.value_json["activation_epoch"].as_integer())
+        .where(service_meta.c.key == MODEL_SETTING)
+        .scalar_subquery()
+    )
+    return func.coalesce(stored, 1)
+
+
+def dispatch_allowed() -> ColumnElement[bool]:
+    return (
+        select(service_meta.c.key)
+        .where(
+            service_meta.c.key == MODEL_SETTING,
+            service_meta.c.value_json["enabled"].as_boolean().is_not(False),
+            service_meta.c.value_json["dispatch_enabled"].as_boolean().is_(True),
+        )
+        .exists()
+    )
 
 
 def workspace_intake_paused(workspace: ColumnElement[str]) -> ColumnElement[bool]:
@@ -35,8 +69,14 @@ def workspace_intake_revision(workspace: ColumnElement[str]) -> ColumnElement[in
 class CoordinationSettings(StrictModel):
     model_ref: str | None = None
     provider_id: str | None = None
+    enabled: bool = True
+    activation_epoch: PositiveInt = 1
     dispatch_enabled: bool = False
     max_active_work_items: PositiveInt = 5
+
+    @property
+    def can_dispatch(self) -> bool:
+        return self.enabled and self.dispatch_enabled
 
 
 async def selection(connection: AsyncConnection) -> tuple[CoordinationSettings, int]:
@@ -50,3 +90,18 @@ async def selection(connection: AsyncConnection) -> tuple[CoordinationSettings, 
     if row is None:
         return CoordinationSettings(), 1
     return CoordinationSettings.model_validate(row.value_json), row.version
+
+
+async def require_activation(
+    connection: AsyncConnection, expected: int | None = None, *, pending: bool = False
+) -> int:
+    current, _ = await selection(connection)
+    if not current.enabled or expected is not None and expected != current.activation_epoch:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "HyperAgent was turned off. Check its user setting before sending new work.",
+            409,
+            retryable=pending or expected is not None,
+            details={"reason": "coordination_disabled"},
+        )
+    return current.activation_epoch

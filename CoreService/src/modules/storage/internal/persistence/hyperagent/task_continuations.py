@@ -18,6 +18,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    coordination_enabled,
+    require_activation,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -37,7 +41,9 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 CONTINUE = "continue_checkpoint"
 NEXT_CHECKPOINT = (
     select(transitions.c.id)
-    .where(transitions.c.action == CONTINUE, transitions.c.status == "pending")
+    .where(
+        transitions.c.action == CONTINUE, transitions.c.status == "pending", coordination_enabled()
+    )
     .order_by(transitions.c.created_at, transitions.c.id)
     .limit(1)
     .scalar_subquery()
@@ -49,6 +55,7 @@ class TaskCheckpoint:
     run: str
     request: RunResume
     boundary: str
+    activation_epoch: int
 
 
 def changed(reason: str) -> ServiceError:
@@ -137,7 +144,7 @@ async def current_checkpoint(conn: AsyncConnection, item: str, epoch: str) -> Ta
             request.model_dump(mode="json"),
         ]
     )
-    return TaskCheckpoint(row.id, request, boundary)
+    return TaskCheckpoint(row.id, request, boundary, await require_activation(conn, pending=True))
 
 
 async def request_checkpoint(
@@ -182,8 +189,9 @@ class TaskCheckpointJournal:
             raise changed("control_changed")
         return current
 
-    async def accept(self, tx: Transaction, ticket: str) -> None:
+    async def accept(self, tx: Transaction, ticket: str, activation_epoch: int) -> None:
         # The native continuation transaction rolls this receipt back if any final check fails.
+        await require_activation(tx.connection, activation_epoch)
         await self.resolve(tx.connection, ticket)
         await tx.connection.execute(
             update(transitions)

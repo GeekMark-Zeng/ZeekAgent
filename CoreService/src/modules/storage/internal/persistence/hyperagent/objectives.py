@@ -124,7 +124,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs impor
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
     review_materials,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    require_activation,
+    selection,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     requirement_page,
@@ -579,6 +582,7 @@ class ObjectiveJournal:
                     existing["accepted_version"],
                 )
 
+            await require_activation(connection)
             if kind and identity and snapshot:
                 source, revision, version = await record_inquiry(
                     tx, identity, body, key, kind, snapshot
@@ -801,7 +805,7 @@ class ObjectiveJournal:
             if routed:
                 assert self.planning and lookup
                 config, config_revision = await selection(connection)
-                if not config.dispatch_enabled or hold_reason == "recovery_review_required":
+                if not config.can_dispatch or hold_reason == "recovery_review_required":
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT,
                         "Review the objective and enable dispatch before addressing a work item.",
@@ -1053,6 +1057,8 @@ class ObjectiveJournal:
 
         async def change(tx: Transaction) -> MutationResult:
             connection = tx.connection
+            if action == "resume":
+                await require_activation(connection)
             detail = (
                 await connection.execute(
                     select(

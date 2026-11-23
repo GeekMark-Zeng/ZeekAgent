@@ -36,6 +36,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     task_plan_revision,
     task_requires_review,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
 )
@@ -373,6 +374,8 @@ async def save_settings(
             )
         ).one()
         restart = tuple(active) != resolved
+        if restart:
+            await require_activation(tx.connection)
         if restart and not target.active:
             raise conflict(
                 "work_item_control_changed",

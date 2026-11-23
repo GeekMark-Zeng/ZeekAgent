@@ -34,6 +34,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.job_events import
     planning_progress,
     review_progress,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    MODEL_JOBS,
+    coordination_enabled,
+)
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
@@ -51,6 +55,13 @@ class JobLease:
     payload: dict[str, JsonValue]
     token: str
     recovery_policy: Literal["restart", "reconcile"]
+
+
+class JobLeaseLost(ServiceError):
+    def __init__(self) -> None:
+        super().__init__(
+            ErrorCode.DEPENDENCY_CONFLICT, "This worker no longer owns the job attempt.", 409
+        )
 
 
 JobPublisher = Callable[[Transaction, JobLease, JobResult], Awaitable[None]]
@@ -194,9 +205,38 @@ class JobService:
         async with self.database.engine.connect() as connection:
             return set(
                 await connection.scalars(
-                    select(jobs.c.id).where(jobs.c.id.in_(active), jobs.c.status == "cancelling")
+                    select(jobs.c.id).where(
+                        jobs.c.id.in_(active),
+                        (jobs.c.status == "cancelling")
+                        | (jobs.c.kind.in_(MODEL_JOBS) & jobs.c.worker_token.is_(None)),
+                    )
                 )
             )
+
+    async def suspend_coordination(self, tx: Transaction) -> None:
+        rows = await tx.connection.scalars(
+            select(jobs.c.snapshot_json).where(
+                jobs.c.kind.in_(MODEL_JOBS), jobs.c.status == "running"
+            )
+        )
+        for value in rows:
+            job = Job.model_validate(value)
+            version = job.version
+            job.status, job.version, job.updated_at = "queued", version + 1, utc_now()
+            await tx.update_versioned(
+                jobs,
+                job.id,
+                version,
+                {
+                    "status": job.status,
+                    "worker_token": None,
+                    "updated_at": job.updated_at.isoformat(),
+                    "snapshot_json": job.model_dump(mode="json"),
+                },
+            )
+            await job_event(tx, job)
+            if job.kind == "hyper_review":
+                await review_progress(tx, job)
 
     async def lease_status(self, lease: JobLease) -> JobStatus | None:
         async with self.database.engine.connect() as connection:
@@ -388,6 +428,8 @@ class JobService:
         created_before: datetime | None = None,
     ) -> JobLease | None:
         queued = select(jobs).where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
+        if supported.intersection(MODEL_JOBS):
+            queued = queued.where(jobs.c.kind.not_in(MODEL_JOBS) | coordination_enabled())
         coordination = ("hyper_coordination", "hyper_review")
         if supported.intersection(coordination):
             other = jobs.alias("active_coordinator").c
@@ -486,11 +528,7 @@ class JobService:
             row = await job_row(transaction, lease.job.id)
             current = Job.model_validate(row["snapshot_json"])
             if row["worker_token"] != lease.token:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "This worker no longer owns the job attempt.",
-                    409,
-                )
+                raise JobLeaseLost()
             if current.status == status:
                 # Compare the durable result. Publication may have used transient source material.
                 stored = current.result.model_dump(mode="json") if current.result else None

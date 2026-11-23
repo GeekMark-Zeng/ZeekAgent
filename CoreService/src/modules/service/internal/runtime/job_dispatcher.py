@@ -17,7 +17,7 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.execution.api.job_approvals import JobSuspended
 from zeekagent.modules.execution.api.job_failure_diagnostics import storage_failure_diagnostic
-from zeekagent.modules.storage.api.jobs import JobLease, JobPublisher, JobService
+from zeekagent.modules.storage.api.jobs import JobLease, JobLeaseLost, JobPublisher, JobService
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +70,7 @@ class JobDispatcher:
         self.loop_task: asyncio.Task[None] | None = None
         self.workers: dict[str, asyncio.Task[None]] = {}
         self.worker_kinds: dict[str, JobKind] = {}
+        self.interruptible: set[str] = set()
 
     async def start(self) -> None:
         if self.loop_task is not None:
@@ -82,22 +83,33 @@ class JobDispatcher:
 
     async def _execute(self, lease: JobLease) -> None:
         async with AsyncExitStack() as lifetime:
-            await self._execute_guarded(lease, lifetime)
+            try:
+                await self._execute_guarded(lease, lifetime)
+            except JobLeaseLost:
+                # A user control can revoke ownership while a provider or a failure handler returns.
+                return
 
     async def _execute_guarded(self, lease: JobLease, lifetime: AsyncExitStack) -> None:
         handler = self.handlers[lease.job.kind]
         try:
-            if lease.job.kind != "session_delete":
-                await lifetime.enter_async_context(self.jobs.database.maintenance.use())
-            status = await self.jobs.lease_status(lease)
-            if status == "cancelling":
-                raise asyncio.CancelledError
-            if status != "running":
-                return
-            with tracing_context(enabled=False):
-                result = await handler.run(lease)
+            self.interruptible.add(lease.job.id)
+            try:
+                if self.stopping:
+                    raise asyncio.CancelledError
+                if lease.job.kind != "session_delete":
+                    await lifetime.enter_async_context(self.jobs.database.maintenance.use())
+                status = await self.jobs.lease_status(lease)
+                if status == "cancelling":
+                    raise asyncio.CancelledError
+                if status != "running":
+                    return
+                with tracing_context(enabled=False):
+                    result = await handler.run(lease)
+            finally:
+                # Once the handler returns, finish owns the durable cancellation or publication.
+                self.interruptible.discard(lease.job.id)
             await self.jobs.finish(lease, "succeeded", result=result, publish=handler.publish)
-        except JobSuspended:
+        except (JobSuspended, JobLeaseLost):
             return
         except asyncio.CancelledError:
             status = await self.jobs.lease_status(lease)
@@ -202,9 +214,12 @@ class JobDispatcher:
                             logger.error(
                                 "A job worker requires reconciliation.", extra={"job_id": job_id}
                             )
-                active = {job_id for job_id, task in self.workers.items() if not task.cancelling()}
+                active = {
+                    job_id for job_id in self.interruptible if not self.workers[job_id].cancelling()
+                }
                 for job_id in await self.jobs.cancelling_ids(active):
-                    self.workers[job_id].cancel()
+                    if job_id in self.interruptible:
+                        self.workers[job_id].cancel()
                 while not self.stopping:
                     cleanup_active = "session_delete" in self.worker_kinds.values()
                     foreground = sum(
@@ -253,9 +268,8 @@ class JobDispatcher:
         self.notify()
         if self.loop_task is not None:
             await self.loop_task
-        for task in self.workers.values():
-            if not task.done():
-                task.cancel()
+        for job_id in self.interruptible:
+            self.workers[job_id].cancel()
         if self.workers:
             await asyncio.gather(*self.workers.values(), return_exceptions=True)
         self.workers.clear()
@@ -268,5 +282,6 @@ class JobDispatcher:
             raise ValueError("Only a durably cancelled index rebuild can stop its worker.")
         task = self.workers.get(identifier)
         if task is not None:
-            task.cancel()
+            if identifier in self.interruptible:
+                task.cancel()
             await asyncio.shield(asyncio.gather(task, return_exceptions=True))

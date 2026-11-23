@@ -5,6 +5,14 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 用户级 HyperAgent 开关与草稿恢复
+
+在 Windows x64 最终包中，使用 Computer Use 操作鼠标和键盘，在用户设置关闭 HyperAgent，输入 `Review the Harbor delivery checklist.` 并按回车。独立服务显示 0 个目标，本机测试模型收到 0 次请求。正常关闭客户端后重新启动，关闭状态和最后一个字符都保留。通过提示条打开用户设置，重新启用后草稿仍在。手动发送一次，最终得到 1 个目标、1 次规划请求和 1 份分工建议。自动派工保持关闭，工作区工单为 0。
+
+实机验收发现，旧版草稿只在组件卸载或页面收到 `pagehide` 时写入本地存储。正常关闭 Electron 窗口可以跳过这两个时机。修复后，在编辑时保存本次目标和服务的草稿；存储写入失败时，界面提示用户暂时仅能在当前窗口继续编辑。首次测试端点受 Windows 沙箱网络隔离，客户端保留了相应连接失败回执。成功样本使用全新配置，事先从打包服务所在网络核实本机端点可达。
+
+原图在本机 `.dev/studio-client/screenshots/hyperagent-user-switch-20261123/`，最终计数在 `.dev/studio-client/tmp/hyperagent-user-switch-final-20261123/acceptance.json`。覆盖模型中断、原生执行、恢复及并发取消的回归详见[服务实现](../../../implementation/core-service/hyperagent.md#当前服务接口)和[六进程复验](../../../verification/concurrency.md#取消回执与全局协调开关)。[桌面使用说明](../../../guides/studio-client.md#暂停-hyperagent)
+
 ## 2026-11-23 按工作区暂停与恢复新派工
 
 工作区设置增加「接收 HyperAgent 的新派工」。工单列表区分「工作区已暂停接单」和任务本身被暂停。用最终 Windows x64 包、它管理的本地服务和独立的模型测试端点核验。关闭 Harbor Ledger 的开关后，同一目标中的 Transit Desk 完成了自己的工单，Harbor Ledger 仍没有会话或 Run。客户端按「工作区已暂停接单」筛选，只显示这份等待中的工单。

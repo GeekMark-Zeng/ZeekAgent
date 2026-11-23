@@ -14,6 +14,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     current_task_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    activation_epoch,
+    coordination_enabled,
+    require_activation,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -37,11 +42,14 @@ class SettingsRestart:
     development: str
     previous: str
     epoch: str
+    activation_epoch: int
 
 
 t, w, g, a, d = transitions.c, work_items.c, objectives.c, assignments.c, setting_changes.c
 _ready = (
-    select(t.id, d.id, w.session_id, w.development_id, runs.c.id, t.database_epoch)
+    select(
+        t.id, d.id, w.session_id, w.development_id, runs.c.id, t.database_epoch, activation_epoch()
+    )
     .select_from(
         transitions.join(setting_changes, d.id == t.cause_ref)
         .join(work_items, w.id == t.scope_id)
@@ -50,6 +58,7 @@ _ready = (
         .join(runs, runs.c.id == a.run_id)
     )
     .where(
+        coordination_enabled(),
         t.action == RESTART,
         t.status == "pending",
         t.scope_kind == "work_item",
@@ -81,6 +90,7 @@ async def next_settings_restart(database: Database) -> SettingsRestart | None:
 
 
 async def accept_settings_restart(tx: Transaction, restart: SettingsRestart) -> None:
+    await require_activation(tx.connection, restart.activation_epoch)
     row = (await tx.connection.execute(_ready.where(t.id == restart.ticket))).one_or_none()
     if (
         not row

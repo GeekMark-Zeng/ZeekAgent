@@ -445,6 +445,10 @@ HyperState:
     dispatch_enabled:
       type: boolean
       title: Dispatch Enabled
+    enabled:
+      type: boolean
+      default: true
+      title: Enabled
     max_active_work_items:
       type: integer
       minimum: 1
@@ -700,6 +704,8 @@ HyperInputEvent:
 HyperModelPatch:
   minProperties: 2
   properties:
+    enabled:
+      type: boolean
     dispatch_enabled:
       type: boolean
     max_active_work_items:

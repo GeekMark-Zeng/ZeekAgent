@@ -37,6 +37,7 @@ class HyperExecutionCapacity(StrictModel):
 class HyperState(StrictModel):
     coordinator_id: Literal["hyperagent"] = "hyperagent"
     database_epoch: str
+    enabled: bool = True
     dispatch_enabled: bool
     max_active_work_items: PositiveInt = 5
     capacity: HyperExecutionCapacity | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -70,6 +71,7 @@ class HyperEpochRequest(StrictModel):
 class HyperModelPatch(HyperEpochRequest):
     model_config = ConfigDict(json_schema_extra={"minProperties": 2})
     coordinator_model_ref: NonemptyString | None = None
+    enabled: Annotated[bool, Field(strict=True)] | SkipJsonSchema[None] = None
     dispatch_enabled: Annotated[bool, Field(strict=True)] | SkipJsonSchema[None] = None
     max_active_work_items: PositiveInt | SkipJsonSchema[None] = None
 
@@ -77,7 +79,7 @@ class HyperModelPatch(HyperEpochRequest):
     def require_change(self) -> Self:
         if not self.model_fields_set - {"database_epoch"}:
             raise ValueError("Specify a coordinator setting.")
-        for name in ("dispatch_enabled", "max_active_work_items"):
+        for name in ("enabled", "dispatch_enabled", "max_active_work_items"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} requires a value.")
         return self

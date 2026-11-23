@@ -34,6 +34,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     check_on_lookup,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -440,6 +441,7 @@ class TargetJournal:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This outcome already has a workspace.", 409
                 )
+            await require_activation(tx.connection)
             selected: tuple[HyperWorkspaceSummary, TargetBasis] | None
             if isinstance(body, HyperTaskAdoption):
                 adoption = await adoptions.verify(

@@ -50,6 +50,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 @dataclass(frozen=True)
 class SourceRevalidation:
     transition: str
+    activation_epoch: int
     database_epoch: str
     objective: str
     item: str
@@ -175,7 +176,7 @@ async def candidate(
     ):
         return None
     config, _ = await selection(connection)
-    if not config.dispatch_enabled:
+    if not config.can_dispatch:
         return None
     if shared_limit is not None:
         occupied, foreground = await seats(connection)
@@ -205,6 +206,7 @@ async def candidate(
         blocked_reason = str(error.details.get("reason") or error.code.value)
     return SourceRevalidation(
         transition=row.id,
+        activation_epoch=config.activation_epoch,
         database_epoch=row.database_epoch,
         objective=row.objective,
         item=row.item,

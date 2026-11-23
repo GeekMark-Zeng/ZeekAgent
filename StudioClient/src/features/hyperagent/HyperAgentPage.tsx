@@ -46,12 +46,14 @@ function ObjectiveStatus({
   loading,
   epoch,
   dispatchEnabled,
+  enabled,
   capacity,
 }: {
   detail: RecordValue;
   loading: boolean;
   epoch: string;
   dispatchEnabled: boolean;
+  enabled: boolean;
   capacity: unknown;
 }) {
   const t = useTranslation();
@@ -123,7 +125,7 @@ function ObjectiveStatus({
                   <Button
                     icon="play"
                     iconOnly={false}
-                    disabled={pending}
+                    disabled={pending || !enabled}
                     onClick={() => void control("resumeHyperObjective")}
                   >
                     {detail.review_required ? t("Resume reviewed work items") : t("Resume coordination")}
@@ -170,7 +172,7 @@ function ObjectiveStatus({
             </dl>
             <ExecutionCapacity snapshot={capacity} />
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
-              goal={detail} epoch={epoch} />}
+              goal={detail} epoch={epoch} enabled={enabled} />}
             <DeliveryChecklist
               key={text(detail.id)}
               goal={text(detail.id)}
@@ -185,7 +187,7 @@ function ObjectiveStatus({
                 total={number(detail.work_item_count)}
               />
             )}
-            {!dispatchEnabled && intent !== "stopped" && (
+            {enabled && !dispatchEnabled && intent !== "stopped" && (
               <p className="hyper-dispatch-note">
                 Workspace dispatch is disabled.
               </p>
@@ -205,12 +207,16 @@ function ObjectiveStatus({
 function Coordination({
   scope,
   epoch,
+  enabled,
+  openUserSettings,
   dispatchEnabled,
   capacity,
   startup,
 }: {
   scope: string;
   epoch: string;
+  enabled: boolean;
+  openUserSettings?: () => void;
   dispatchEnabled: boolean;
   capacity: unknown;
   startup: RecordValue;
@@ -307,6 +313,7 @@ function Coordination({
         epoch={epoch}
         detail={detail.row}
         loading={!!id && !detail.loaded}
+        enabled={enabled}
         dispatchEnabled={dispatchEnabled}
         capacity={capacity}
       />
@@ -391,7 +398,19 @@ function Coordination({
             />
           </div>
         </div>
-        <StartupRecoveryNotice progress={startup} />
+        <div className="hyper-notices">
+          <StartupRecoveryNotice progress={startup} />
+          {!enabled && <div className="hyper-activation-notice" role="status">
+            <Glyph name="pause" size={16} />
+            <div>
+              <strong>HyperAgent is turned off</strong>
+              <span>You can edit a draft and follow existing work.</span>
+            </div>
+            {openUserSettings && <button type="button" className="text-button" onClick={openUserSettings}>
+              Open user settings
+            </button>}
+          </div>}
+        </div>
         {view === "notifications" ? (
           <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
         ) : view === "directory" ? (
@@ -404,6 +423,7 @@ function Coordination({
               scope={scope}
               epoch={epoch}
               detail={detail.row}
+              coordinationEnabled={enabled}
               canSend={
                 !id ||
                 (detail.loaded &&
@@ -435,19 +455,20 @@ function Coordination({
   );
 }
 
-function ConnectedCoordinator({ scope }: { scope: string }) {
+function ConnectedCoordinator({ scope, openUserSettings }: { scope: string; openUserSettings?: () => void }) {
   const { api, navigate, objectiveSource } = useClient();
   const state = useQuery("getHyperAgent");
   const epoch = text(state.row.database_epoch);
   const capacity = record(state.row.capacity);
   const full = capacity.available === 0;
-  const dispatch = state.row.dispatch_enabled === true;
+  const enabled = state.row.enabled !== false;
+  const dispatch = enabled && state.row.dispatch_enabled === true;
   const previous = useRef<{ epoch: string; full: boolean; dispatch: boolean } | null>(null);
   useEffect(() => {
     if (!epoch || !capacity.service_limit) return;
     const last = previous.current;
     previous.current = { epoch, full, dispatch };
-    if (last?.epoch === epoch && (last.full !== full || (full && last.dispatch !== dispatch))) {
+    if (last?.epoch === epoch && (last.full !== full || last.dispatch !== dispatch)) {
       api.refresh("listHyperTasks");
       api.refresh("getHyperTask");
     }
@@ -471,6 +492,8 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
       key={epoch}
       scope={scope}
       epoch={epoch}
+      enabled={enabled}
+      openUserSettings={openUserSettings}
       dispatchEnabled={dispatch}
       capacity={capacity}
       startup={record(state.row.startup_recovery)}
@@ -478,7 +501,7 @@ function ConnectedCoordinator({ scope }: { scope: string }) {
   );
 }
 
-export function HyperAgentPage() {
+export function HyperAgentPage({ openUserSettings }: { openUserSettings?: () => void } = {}) {
   const client = useClient();
   const generation = useSyncExternalStore(
     client.api.subscribe,
@@ -495,6 +518,7 @@ export function HyperAgentPage() {
     <ConnectedCoordinator
       key={JSON.stringify([scope, generation])}
       scope={scope}
+      openUserSettings={openUserSettings}
     />
   );
 }

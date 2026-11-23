@@ -330,7 +330,12 @@ export default function App() {
                   {page === "sessions" ? (
                     <ConversationPage heading={heading} draftKey={draftKey} />
                   ) : page === "hyperagent" ? (
-                    <HyperAgentPage />
+                    <HyperAgentPage openUserSettings={() => {
+                      setSettingsTarget(userSettingsTarget);
+                      setSettingsCategory("General");
+                      setSettingsQuery("");
+                      navigate("settings");
+                    }} />
                   ) : page === "settings" ? (
                     <SettingsPage
                       target={settingsTarget}

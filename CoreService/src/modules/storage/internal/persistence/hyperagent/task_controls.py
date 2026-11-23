@@ -27,6 +27,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     task_requires_review,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
 )
@@ -409,6 +410,8 @@ async def control_task(
             raise conflict(
                 "execution_scope_changed", "The selected Run is not the bound workspace execution."
             )
+        if action == "resume":
+            await require_activation(conn)
         if action == "resume" and item.review_required:
             raise conflict(
                 "recovery_review_required",

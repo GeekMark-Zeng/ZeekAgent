@@ -14,6 +14,29 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("keeps the text usable and reports when local draft storage is full", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ObjectiveConversation id="" epoch="quota" scope="local" detail={{}} canSend coordinationEnabled={false}
+      select={vi.fn()} clearFocus={vi.fn()} />
+  </ClientTestContext></PreferencesProvider>);
+  const input = screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
+  const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("Storage is full", "QuotaExceededError");
+  });
+  try {
+    fireEvent.change(input, { target: { value: "Review the report" } });
+    expect(screen.getByText("This draft is only saved in this window.")).toBeTruthy();
+    expect(input.value).toBe("Review the report");
+    fireEvent.change(input, { target: { value: "Review the report today" } });
+    expect(screen.queryByText("This draft is only saved in this window.")).toBeNull();
+    expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
+  } finally {
+    storage.mockRestore();
+  }
+});
+
 it("keeps an interrupted draft available to copy without sending or changing the stopped objective", async () => {
   const content = "Recheck the packing totals.\n  Keep the original indentation.";
   const copy = vi.fn().mockResolvedValue(undefined);

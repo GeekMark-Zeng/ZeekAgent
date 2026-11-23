@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.148; 505 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.149; 505 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -200,6 +200,7 @@ Additional properties: false. Conditional definitions: none.
 | max_active_work_items | no | `number` | minimum: 1 |
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | coordinator_model_ref | no | `(string \| null)` |  |
+| enabled | no | `boolean` |  |
 
 ## HyperSourceAssignment
 
@@ -472,6 +473,7 @@ Additional properties: false. Conditional definitions: none.
 | effective_from | no | `"next_accepted_coordination_job"` | default: "next_accepted_coordination_job" |
 | startup_recovery | no | `(Schemas["StartupRecoveryProgress"] \| null)` | default: null |
 | capacity | no | `(Schemas["HyperExecutionCapacity"] \| null)` | Live on GET. Mutation replay can return a historical snapshot. |
+| enabled | no | `boolean` | default: true |
 
 ## HyperObjectiveEventPayload
 

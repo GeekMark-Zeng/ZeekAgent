@@ -85,16 +85,15 @@ function readDraft(slot: string): Draft {
   }
 }
 
-function saveDraft(slot: string, value: Draft, persist = true) {
+function saveDraft(slot: string, value: Draft) {
   const hasContent = Boolean(value.text || value.files?.length || value.fromResult || value.goal || value.permission);
-  if (hasContent) volatileDrafts.set(slot, value);
-  else volatileDrafts.delete(slot);
-  if (!persist) return;
   try {
     if (hasContent) localStorage.setItem(slot, JSON.stringify(value));
     else localStorage.removeItem(slot);
+    volatileDrafts.delete(slot);
   } catch {
-    /* Window storage may be unavailable. Keep the active draft in memory. */
+    if (hasContent) volatileDrafts.set(slot, value);
+    else volatileDrafts.delete(slot);
   }
 }
 
@@ -432,7 +431,8 @@ export function ObjectiveConversation({
   scope,
   epoch,
   detail,
-  canSend,
+  canSend: canDraft,
+  coordinationEnabled = true,
   select,
   focus,
   clearFocus,
@@ -442,12 +442,14 @@ export function ObjectiveConversation({
   epoch: string;
   detail: RecordValue;
   canSend: boolean;
+  coordinationEnabled?: boolean;
   select: (id: string) => void;
   focus?: NoticeFocus;
   clearFocus: () => void;
 }) {
   const { api, notice } = useClient();
   const t = useTranslation();
+  const canSend = canDraft && coordinationEnabled;
   const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
   const [reply, setReply] = useState<WorkspaceReply | null>(null);
   const [onCurrentPage, setOnCurrentPage] = useState(false);
@@ -520,7 +522,7 @@ export function ObjectiveConversation({
       nextDraft = { text: draft.text, key: "", recipient: target };
       saveDraft(nextSlot, nextDraft);
       saveDraft(slot, { text: "", key: "" });
-    } else saveDraft(slot, draft);
+    }
     setReply(target);
     setDraft(nextDraft);
     setError("");
@@ -528,29 +530,22 @@ export function ObjectiveConversation({
   }
   useEffect(() => {
     alive.current = true;
-    const flush = () => {
-      const value = volatileDrafts.get(slot);
-      if (value) saveDraft(slot, value);
-    };
-    window.addEventListener("pagehide", flush);
     return () => {
       alive.current = false;
-      window.removeEventListener("pagehide", flush);
-      flush();
     };
   }, [slot]);
-  function update(value: Draft, persist = false) {
+  function update(value: Draft) {
     setDraft(value);
-    saveDraft(slot, value, persist || !value.text);
+    saveDraft(slot, value);
   }
   function continueResult(source: RecordValue) {
     if (busy.current || reply || draft.files?.length) return;
     setError("");
-    update({ ...draft, fromResult: resultReference(source), recipient: undefined, question: undefined, key: "" }, true);
+    update({ ...draft, fromResult: resultReference(source), recipient: undefined, question: undefined, key: "" });
     textarea.current?.focus();
   }
   function chooseGoal(enabled: boolean, text = draft.text) {
-    update({ ...draft, text, key: "", goal: enabled || undefined }, true);
+    update({ ...draft, text, key: "", goal: enabled || undefined });
     setError("");
     textarea.current?.focus();
   }
@@ -571,7 +566,7 @@ export function ObjectiveConversation({
         notice(t("Change an existing task's verification strategy in its workspace conversation."));
       } else if (command === "status") {
         notice(t(draft.goal ? "New workspace tasks will use Goal." : "New workspace tasks will use Standard."));
-        update({ ...draft, text: "", key: "" }, true);
+        update({ ...draft, text: "", key: "" });
       } else {
         chooseGoal(command === "on", "");
       }
@@ -601,7 +596,7 @@ export function ObjectiveConversation({
       permission: draft.permission,
     };
     busy.current = true;
-    update(submission, true);
+    update(submission);
     setSending(true);
     setError("");
     try {
@@ -739,6 +734,7 @@ export function ObjectiveConversation({
                     <WorkspaceTargets
                       rows={targetPage.rows}
                       enabled={
+                        canSend &&
                         detail.intent === "active" &&
                         !detail.review_required &&
                         !sending
@@ -831,9 +827,12 @@ export function ObjectiveConversation({
                 {text(draft.fromResult.workspace_name)} · v{number(draft.fromResult.version)}
               </strong>
               <IconButton type="button" icon="close" label="Remove result reference" disabled={sending}
-                onClick={() => update({ ...draft, fromResult: undefined, key: "" }, true)} />
+                onClick={() => update({ ...draft, fromResult: undefined, key: "" })} />
             </div>
           )}
+          {volatileDrafts.has(slot) && <p role="status" className="hyper-read-error">
+            This draft is only saved in this window.
+          </p>}
           <textarea
             ref={textarea}
             aria-label={t("Message HyperAgent")}
@@ -845,7 +844,7 @@ export function ObjectiveConversation({
                 : "Message HyperAgent",
             )}
             rows={3}
-            disabled={!canSend || sending}
+            disabled={!canDraft || sending}
             value={draft.text}
             onChange={(e) => {
               setError("");
@@ -884,7 +883,7 @@ export function ObjectiveConversation({
               files={draft.files}
               disabled={sending || !canSend}
               change={(files) =>
-                update({ ...draft, files, recipient: undefined, key: "" }, true)
+                update({ ...draft, files, recipient: undefined, key: "" })
               }
             />
           )}
@@ -899,7 +898,7 @@ export function ObjectiveConversation({
                 options={permissionOptions("full", t)} panelWidth={290}
                 onChange={value => update({
                   ...draft, key: "", permission: value === "workspace_full" || value === "full" ? value : undefined,
-                }, true)} />
+                })} />
             )}
             {!id && !reply && !draft.fromResult && (draft.goal ? (
               <GoalControl enabled pending={false} disabled={sending || !canSend}
@@ -911,7 +910,7 @@ export function ObjectiveConversation({
             {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
               <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
                 onClick={() => {
-                  update({text:`/review ${t("Analyze the workspace reports")}`, key:""}, true);
+                  update({text:`/review ${t("Analyze the workspace reports")}`, key:""});
                   textarea.current?.focus();
                 }} />
             )}
@@ -937,7 +936,6 @@ export function ObjectiveConversation({
                         },
                       ],
                     },
-                    true,
                   )
                 }
               />

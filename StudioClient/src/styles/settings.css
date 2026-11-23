@@ -402,3 +402,9 @@
     flex-basis: 100%;
   }
 }
+.settings-global-coordination {
+  padding-block: 2px 20px;
+  margin-block-end: 24px;
+  border-block-end: 1px solid var(--line);
+}
+.settings-global-coordination .settings-section-heading { margin: 0; }

@@ -5,31 +5,43 @@ import { useQuery } from "../../state/queries";
 import { number, text } from "../../state/records";
 import { Button, Toggle } from "../../ui";
 
-export function WorkspaceIntake({ workspaceId }: { workspaceId: string }) {
+export function CoordinationAvailability({ workspaceId }: { workspaceId?: string }) {
   const { api } = useClient();
-  const path = { workspace_id: workspaceId };
-  const policy = useQuery("getHyperWorkspacePolicy", { path });
+  const options = workspaceId ? { path: { workspace_id: workspaceId } } : {};
+  const policy = useQuery(workspaceId ? "getHyperWorkspacePolicy" : "getHyperAgent", options);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const attempt = useRef<{ identity: string; key: string } | null>(null);
-  const followsUser = policy.row.intake === "inherit";
+  const enabled = workspaceId ? policy.row.intake === "inherit" : policy.row.enabled === true;
   const epoch = text(policy.row.database_epoch);
-  const version = number(policy.row.version);
+  const version = number(workspaceId ? policy.row.version : policy.row.config_revision);
+  const label = workspaceId ? "Accept new HyperAgent assignments" : "Enable HyperAgent";
+  const messages = workspaceId
+    ? {
+        on: "This workspace follows your user dispatch setting.",
+        off: "New assignments wait here. Existing tasks can continue.",
+      }
+    : {
+        on: "Plan objectives and analyze workspace reports. Automatic dispatch is configured separately.",
+        off: "New coordination is paused. Existing workspace tasks can continue.",
+      };
+  const supported = workspaceId ? typeof policy.row.intake === "string" : typeof policy.row.enabled === "boolean";
 
-  async function toggleIntake() {
+  async function toggle() {
     if (submitting.current || !epoch || !version) return;
     submitting.current = true;
     setSaving(true);
     setError("");
-    const intake = followsUser ? "paused" : "inherit";
-    const identity = JSON.stringify([workspaceId, epoch, version, intake]);
+    const identity = JSON.stringify([workspaceId, epoch, version, !enabled]);
     if (attempt.current?.identity !== identity)
       attempt.current = { identity, key: crypto.randomUUID() };
     try {
-      await api.mutate("updateHyperWorkspacePolicy", {
-        path,
-        body: { intake, database_epoch: epoch },
+      await api.mutate(workspaceId ? "updateHyperWorkspacePolicy" : "updateHyperAgent", {
+        ...options,
+        body: workspaceId
+          ? { intake: enabled ? "paused" : "inherit", database_epoch: epoch }
+          : { enabled: !enabled, database_epoch: epoch },
         headers: {
           "If-Match": `"${version}"`,
           "Idempotency-Key": attempt.current.key,
@@ -47,23 +59,21 @@ export function WorkspaceIntake({ workspaceId }: { workspaceId: string }) {
 
   return (
     <Localized>
-      <section className="settings-section-card" aria-label="HyperAgent">
+      <section className={workspaceId ? "settings-section-card" : "settings-global-coordination"} aria-label="HyperAgent">
         <div className="settings-section-heading">
           <div>
-            <h3>Accept new HyperAgent assignments</h3>
+            <h3>{label}</h3>
             {policy.loaded && !policy.error && (
               <p className="settings-section-description">
-                {followsUser
-                  ? "This workspace follows your user dispatch setting."
-                  : "New assignments wait here. Existing tasks can continue."}
+                {enabled ? messages.on : messages.off}
               </p>
             )}
           </div>
           <Toggle
-            label="Accept new HyperAgent assignments"
-            checked={followsUser}
-            disabled={saving || !version || !epoch || !!policy.error}
-            onChange={() => void toggleIntake()}
+            label={label}
+            checked={enabled}
+            disabled={saving || !version || !epoch || !!policy.error || !supported}
+            onChange={() => void toggle()}
           />
         </div>
         {!policy.loaded && !policy.error && <p role="status">Loading…</p>}

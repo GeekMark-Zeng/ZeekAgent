@@ -103,6 +103,7 @@ def state_for(
     source: Literal["explicit", "user_default"] = "explicit" if ref else "user_default"
     state = HyperState(
         database_epoch=epoch,
+        enabled=config.enabled,
         dispatch_enabled=config.dispatch_enabled,
         max_active_work_items=config.max_active_work_items,
         config_revision=version,
@@ -293,6 +294,12 @@ class PlanningJournal:
                     ErrorCode.VERSION_CONFLICT, "The coordinator setting changed.", 412
                 )
             changed = config.model_copy()
+            if body.enabled is not None and body.enabled != config.enabled:
+                changed.enabled = body.enabled
+                if not changed.enabled:
+                    changed.activation_epoch += 1
+                    await self.jobs.suspend_coordination(tx)
+                tx.may_unblock_jobs = True
             if "coordinator_model_ref" in body.model_fields_set:
                 changed.model_ref, changed.provider_id = body.coordinator_model_ref, new_provider
             if body.dispatch_enabled is not None:
@@ -328,7 +335,7 @@ class PlanningJournal:
                     )
                 )
                 tx.may_unblock_runs = True
-                tx.may_enable_managed_work = changed.dispatch_enabled
+                tx.may_enable_managed_work = changed.can_dispatch
             state = state_for(body.database_epoch, changed, current, lookup)
             state.capacity = await execution_capacity(
                 tx.connection, self.shared_limit, changed.max_active_work_items
@@ -413,7 +420,7 @@ class PlanningJournal:
             .where(transitions.c.id == transition_id)
             .values(coordinator_binding_snapshot=frozen.model_dump(mode="json"))
         )
-        if config.dispatch_enabled:
+        if config.can_dispatch:
             source = (
                 await tx.connection.execute(
                     select(inputs.c.execution_settings, inputs.c.control_epoch).where(

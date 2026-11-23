@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from tests.api.test_hyperagent_activation import switch
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
     dispatch_service,
@@ -126,8 +127,9 @@ async def test_paused_workspace_waits_across_restart_while_another_workspace_can
         assert {r["id"] for r in await task_rows(http, goal)} == {pending["id"], other["id"]}
 
 
+@pytest.mark.parametrize("boundary", ["workspace", "user"])
 async def test_pause_and_reopen_during_preparation_invalidates_the_old_reservation(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, boundary
 ):
     project = tmp_path / "ledger"
     prepared, release, prepared_again, finish = (asyncio.Event() for _ in range(4))
@@ -155,12 +157,18 @@ async def test_pause_and_reopen_during_preparation_invalidates_the_old_reservati
         goal = await accepted(http, epoch, f'Review "{project}".', "race")
         try:
             await asyncio.wait_for(prepared.wait(), 8)
-            paused = await change(http, workspace, initial, "paused", "stop-preparing")
-            assert paused.status_code == 200
-            assert (await wait_task(app, http, goal, "workspace_dispatch_paused"))[
-                "activity"
-            ] == "workspace_dispatch_paused"
-            assert (await change(http, workspace, paused, "inherit", "reopen")).status_code == 200
+            if boundary == "workspace":
+                paused = await change(http, workspace, initial, "paused", "stop-preparing")
+                assert paused.status_code == 200
+                assert (await wait_task(app, http, goal, "workspace_dispatch_paused"))[
+                    "activity"
+                ] == "workspace_dispatch_paused"
+                reopened = await change(http, workspace, paused, "inherit", "reopen")
+            else:
+                paused = await switch(http, await http.get(ROOT), False, "stop-preparing")
+                assert paused.status_code == 200
+                reopened = await switch(http, paused, True, "reopen")
+            assert reopened.status_code == 200
             release.set()
             await asyncio.wait_for(prepared_again.wait(), 8)
             assert not (await http.get("/api/v1/sessions")).json()["items"]

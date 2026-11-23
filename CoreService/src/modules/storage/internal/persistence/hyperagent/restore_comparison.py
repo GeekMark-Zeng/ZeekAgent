@@ -265,6 +265,7 @@ class RestoreComparison:
     goals: list[ComparedObjective]
     disable_dispatch: bool
     later_workspace_pauses: dict[str, str] = field(default_factory=dict)
+    disable_coordination: bool = False
 
 
 def compare_restore(
@@ -332,7 +333,7 @@ def compare_restore(
             comparison == "matched"
             and prior is not None
             and policy_verified
-            and backup.policy.dispatch_enabled
+            and backup.policy.can_dispatch
             and not row["review_required"]
             and not prior.row["review_required"]
             and row["intent"] == prior.row["intent"] == "active"
@@ -451,6 +452,20 @@ def compare_restore(
             for workspace, created in original.paused_workspaces.items()
             if workspace not in backup.paused_workspaces
         }
+    same_owner = bool(original and backup.owner and original.owner == backup.owner)
+    dispatch_verified = bool(
+        original
+        and same_owner
+        and backup.epoch
+        and original.epoch == backup.epoch
+        and original.policy.model_dump(exclude={"enabled", "activation_epoch"})
+        == backup.policy.model_dump(exclude={"enabled", "activation_epoch"})
+    )
     return RestoreComparison(
-        result, backup.policy.dispatch_enabled and not policy_verified, later_pauses
+        result,
+        backup.policy.dispatch_enabled and not dispatch_verified,
+        later_pauses,
+        disable_coordination=bool(
+            original and same_owner and not original.policy.enabled and backup.policy.enabled
+        ),
     )

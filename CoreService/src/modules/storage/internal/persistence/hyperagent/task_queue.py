@@ -64,7 +64,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
-    MODEL_SETTING,
+    dispatch_allowed,
     selection,
     workspace_intake_paused,
 )
@@ -83,7 +83,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuation
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import node_at
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
-from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
@@ -221,14 +220,7 @@ def task_rows(
             ),
         )
         source_id = func.coalesce(targets.c.source_input_id, requirements.c.source_input_id)
-        opted_in = (
-            select(service_meta.c.key)
-            .where(
-                service_meta.c.key == MODEL_SETTING,
-                service_meta.c.value_json["dispatch_enabled"].as_boolean().is_(True),
-            )
-            .exists()
-        )
+        opted_in = dispatch_allowed()
         issued = (
             select(mandates.c.id)
             .where(mandates.c.id == "mandate:" + source_id)
@@ -350,7 +342,7 @@ class WorkItemQueue:
             details=details,
             check_files=check_files,
             full=full,
-            dispatch_enabled=settings.dispatch_enabled,
+            dispatch_enabled=settings.can_dispatch,
             recovering=bool(progress and progress.remaining),
             unbound_ready=unbound_ready,
         )

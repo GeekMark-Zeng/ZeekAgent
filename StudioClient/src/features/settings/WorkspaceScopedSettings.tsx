@@ -11,7 +11,7 @@ import {
 } from "../../state/records";
 import { Badge, Button, Field } from "../../ui";
 import { WorkspaceProfile } from "./WorkspaceProfile";
-import { WorkspaceIntake } from "./WorkspaceIntake";
+import { CoordinationAvailability } from "./CoordinationAvailability";
 import { configuredModels } from "../providers/model-profiles";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 import {
@@ -206,7 +206,7 @@ export function WorkspaceScopedSettings({
           <>
             {category === "Workspace" && (
               <>
-                <WorkspaceIntake key={`intake:${workspaceId}`} workspaceId={workspaceId} />
+                <CoordinationAvailability key={`intake:${workspaceId}`} workspaceId={workspaceId} />
                 <WorkspaceProfile key={workspaceId} id={workspaceId} onDirty={setProfileDirty}/>
               </>
             )}

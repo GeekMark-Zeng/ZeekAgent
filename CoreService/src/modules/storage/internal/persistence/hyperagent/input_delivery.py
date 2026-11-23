@@ -45,7 +45,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages
     receiver_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
-from zeekagent.modules.storage.internal.persistence.hyperagent.settings import MODEL_SETTING
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    dispatch_allowed,
+    require_activation,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_input_mandate,
 )
@@ -66,7 +69,6 @@ from zeekagent.modules.storage.internal.persistence.run_access import (
     read_run_model_routes,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
-from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
     Transaction,
@@ -76,6 +78,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 
 @dataclass(frozen=True)
 class DirectedInput:
+    activation_epoch: int
     ticket: str
     command: str
     objective: str
@@ -124,12 +127,7 @@ def pending_tickets() -> Select[tuple[str, str, str]]:
             a.input_revision == w.input_revision,
             w.session_id == r.session_id,
             w.development_id.is_not(None),
-            select(service_meta.c.key)
-            .where(
-                service_meta.c.key == MODEL_SETTING,
-                service_meta.c.value_json["dispatch_enabled"].as_boolean().is_(True),
-            )
-            .exists(),
+            dispatch_allowed(),
         )
         .order_by(t.created_at, t.id)
     )
@@ -164,6 +162,7 @@ def changed(reason: str) -> ServiceError:
 
 
 async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
+    epoch = await require_activation(conn, pending=True)
     t, i, w, m, x = (
         transitions.c,
         inputs.c,
@@ -339,6 +338,7 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
         ):
             raise unavailable()
     return DirectedInput(
+        epoch,
         ticket,
         row.command,
         row.objective_id,
@@ -402,6 +402,7 @@ async def terminal_ticket(database: Database) -> str | None:
 
 async def validate_turn(tx: Transaction, expected: DirectedInput) -> None:
     conn = tx.connection
+    await require_activation(conn, expected.activation_epoch)
     live = (
         await conn.execute(
             _pending.with_only_columns(

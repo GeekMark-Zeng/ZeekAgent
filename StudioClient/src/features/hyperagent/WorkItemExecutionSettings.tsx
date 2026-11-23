@@ -34,10 +34,12 @@ function visibleRef(reference: unknown) {
 function Editor({
   task,
   epoch,
+  enabled,
   close,
 }: {
   task: RecordValue;
   epoch: string;
+  enabled: boolean;
   close: () => void;
 }) {
   const { api } = useClient();
@@ -91,6 +93,7 @@ function Editor({
     permission !==
     (text(initial.permission_level) || text(task.permission_ceiling));
   const canRestart =
+    enabled &&
     !!task.run_id &&
     task.intent === "active" &&
     task.objective_intent === "active" &&
@@ -233,9 +236,11 @@ function Editor({
 export function WorkItemExecutionSettings({
   task,
   epoch,
+  enabled = true,
 }: {
   task: RecordValue;
   epoch: string;
+  enabled?: boolean;
 }) {
   const [editing, setEditing] = useState("");
   const t = useTranslation();
@@ -290,6 +295,7 @@ export function WorkItemExecutionSettings({
               key={scope}
               task={task}
               epoch={epoch}
+              enabled={enabled}
               close={() => setEditing("")}
             />
           ) : (

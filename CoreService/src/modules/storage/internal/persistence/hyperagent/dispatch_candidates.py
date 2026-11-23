@@ -14,6 +14,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     current_task_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    activation_epoch,
     workspace_intake_paused,
     workspace_intake_revision,
 )
@@ -45,6 +46,7 @@ eligible = (
         objectives.c.context_epoch,
         workspace_binding_revision().label("workspace_version"),
         workspace_intake_revision(workspaces.c.id).label("intake_version"),
+        activation_epoch().label("activation_epoch"),
         func.coalesce(
             target_resolutions.c.workspace["binding_revision"].as_integer(),
             target_resolutions.c.workspace["version"].as_integer(),

@@ -100,7 +100,11 @@ class WorkspaceDispatch:
                     current.request,
                     current.request.expected_version,
                     ticket,
-                    guard=partial(self.checkpoints.accept, ticket=ticket),
+                    guard=partial(
+                        self.checkpoints.accept,
+                        ticket=ticket,
+                        activation_epoch=current.activation_epoch,
+                    ),
                 )
             except ServiceError as error:
                 if error.retryable:

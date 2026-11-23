@@ -146,6 +146,7 @@ it("assigns control priority from registered operations rather than caller input
   expect(requestLane("cancelRun")).toBe("control");
   expect(requestLane("decideApproval")).toBe("control");
   expect(requestLane("updateHyperWorkspacePolicy")).toBe("control");
+  expect(requestLane("updateHyperAgent")).toBe("control");
   expect(requestLane("getHyperWorkspacePolicy")).toBe("normal");
   expect(requestLane("listSessions")).toBe("normal");
   expect(transportCapacity.stream.queued).toBe(0);

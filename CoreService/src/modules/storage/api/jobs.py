@@ -3,6 +3,7 @@
 from zeekagent.modules.storage.internal.application.jobs import (
     JobLease as JobLease,
 )
+from zeekagent.modules.storage.internal.application.jobs import JobLeaseLost as JobLeaseLost
 from zeekagent.modules.storage.internal.application.jobs import (
     JobPublisher as JobPublisher,
 )

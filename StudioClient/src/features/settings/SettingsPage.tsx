@@ -30,6 +30,7 @@ import type { ThemePreference } from "../../use-theme";
 import { ThemeSettings } from "./ThemeSettings";
 import { userSettingsTarget, type SettingsTarget } from "./SettingsScope";
 import { WorkspaceScopedSettings } from "./WorkspaceScopedSettings";
+import { CoordinationAvailability } from "./CoordinationAvailability";
 
 interface SettingsPageProps {
   theme: ThemePreference;
@@ -216,6 +217,7 @@ function SettingsContents({
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
             )}
+            <CoordinationAvailability />
             <ThemeSettings value={theme} onChange={setTheme} />
             <AppearanceSettings />
             <h3>Local service</h3>

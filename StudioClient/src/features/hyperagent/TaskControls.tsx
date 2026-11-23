@@ -166,7 +166,7 @@ export function TaskControls({
             {t(urgent ? "Prioritized" : "Prioritize")}
           </button>
         </div>}
-        {managed && <WorkItemExecutionSettings task={task} epoch={epoch} />}
+        {managed && <WorkItemExecutionSettings task={task} epoch={epoch} enabled={state.row.enabled !== false} />}
         {managed && (
           <div role="group" aria-label={t("Work item controls")}>
             {confirm ? (
@@ -217,7 +217,7 @@ export function TaskControls({
                     <button
                       type="button"
                       className="text-button"
-                      disabled={!canControl || pending}
+                      disabled={!canControl || pending || state.row.enabled === false}
                       onClick={() => void send("resumeHyperTask")}
                     >
                       <Glyph name="play" size={13} /> Resume follow-up

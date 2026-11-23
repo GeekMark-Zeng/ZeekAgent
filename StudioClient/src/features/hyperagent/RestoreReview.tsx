@@ -226,7 +226,9 @@ function RestoreInstruction({
   );
 }
 
-function ReviewDetails({ goal, epoch }: { goal: RecordValue; epoch: string }) {
+type ReviewProps = { goal: RecordValue; epoch: string; enabled?: boolean };
+
+function ReviewDetails({ goal, epoch, enabled }: ReviewProps) {
   const t = useTranslation();
   const { preferences } = usePreferences();
   const page = useCoordinationPage("getHyperRestoreReview", {}, { objective_id: text(goal.id) });
@@ -246,6 +248,7 @@ function ReviewDetails({ goal, epoch }: { goal: RecordValue; epoch: string }) {
     review.database_epoch === epoch &&
     review.objective_id === goal.id;
   const whole =
+    enabled &&
     matches &&
     goal.review_required === true &&
     goal.intent !== "stopped" &&
@@ -284,7 +287,7 @@ function ReviewDetails({ goal, epoch }: { goal: RecordValue; epoch: string }) {
         <ul>
           {page.rows.map((row) => (
             <TaskComparison row={row} goalId={text(goal.id)} key={text(row.task_id)}>
-              {matches &&
+              {enabled && matches &&
                 goal.review_required === true &&
                 goal.intent === "active" &&
                 !!review.review_digest &&
@@ -302,7 +305,7 @@ function ReviewDetails({ goal, epoch }: { goal: RecordValue; epoch: string }) {
   );
 }
 
-export function RestoreReview({ goal, epoch }: { goal: RecordValue; epoch: string }) {
+export function RestoreReview({ goal, epoch, enabled = true }: ReviewProps) {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -311,7 +314,7 @@ export function RestoreReview({ goal, epoch }: { goal: RecordValue; epoch: strin
         <Glyph name={open ? "caret" : "chevron"} size={13} />
         <strong>{t("Review restored work")}</strong>
       </button>
-      {open && <ReviewDetails goal={goal} epoch={epoch} />}
+      {open && <ReviewDetails goal={goal} epoch={epoch} enabled={enabled} />}
     </section>
   );
 }

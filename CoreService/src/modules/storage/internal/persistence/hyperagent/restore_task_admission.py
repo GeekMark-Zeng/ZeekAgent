@@ -81,6 +81,8 @@ async def continue_task(
         if await admission_roots(conn, goal, decision, version) != checked:
             raise conflict("workspace_changed")
         config, config_version = await selection(conn)
+        if not config.enabled:
+            raise conflict("coordination_disabled")
         if not config.dispatch_enabled:
             raise conflict("dispatch_disabled")
         model = frozen_model(config, config_version, lookup)

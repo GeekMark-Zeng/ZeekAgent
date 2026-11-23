@@ -111,6 +111,7 @@ class DispatchReservation:
     binding: DelegationBinding
     workspace_version: int
     intake_version: int
+    activation_epoch: int
     item_version: int
     settings_revision: int
     item_epoch: int
@@ -160,7 +161,7 @@ class DispatchJournal:
             return False
         async with self.database.engine.connect() as connection:
             config, _ = await selection(connection)
-            return config.dispatch_enabled
+            return config.can_dispatch
 
     async def pending_controls(self, *, check_checkpoint: bool) -> tuple[bool, str | None]:
         stopped = _stopped.with_only_columns(runs.c.id).exists()
@@ -237,7 +238,7 @@ class DispatchJournal:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             config, _ = await selection(connection)
-            if not config.dispatch_enabled:
+            if not config.can_dispatch:
                 return None
             # A settled coordinator usually wakes to an empty ready queue. Probe its
             # covering index before aggregating reservations or historical assignments.
@@ -251,7 +252,7 @@ class DispatchJournal:
                 return None
         async with self.database.transaction() as tx:
             config, _ = await selection(tx.connection)
-            if not config.dispatch_enabled:
+            if not config.can_dispatch:
                 return None
             occupied, foreground = await seats(tx.connection)
             if occupied >= config.max_active_work_items or occupied + foreground >= shared_limit:
@@ -392,6 +393,7 @@ class DispatchJournal:
             binding=binding,
             workspace_version=row["workspace_version"],
             intake_version=row["intake_version"],
+            activation_epoch=row["activation_epoch"],
             item_version=row["version"],
             settings_revision=row["settings_revision"],
             item_epoch=row["item_epoch"],
@@ -416,7 +418,7 @@ class DispatchJournal:
         if run.pending_approval_ids or run.pending_input_ids or not run.development_id:
             return None
         config, _ = await selection(conn)
-        if not config.dispatch_enabled:
+        if not config.can_dispatch:
             return None
         current = (
             (
@@ -473,7 +475,11 @@ class DispatchJournal:
     async def validate(self, tx: Transaction, reserved: DispatchReservation) -> None:
         b = reserved.binding
         config, _ = await selection(tx.connection)
-        if not config.dispatch_enabled or await database_epoch(tx.connection) != b.database_epoch:
+        if (
+            not config.can_dispatch
+            or config.activation_epoch != reserved.activation_epoch
+            or await database_epoch(tx.connection) != b.database_epoch
+        ):
             raise stale()
         current = (
             (
@@ -699,7 +705,7 @@ class DispatchJournal:
         async with self.database.engine.connect() as connection:
             config, _ = await selection(connection)
             # Only enable the fast path from the startup snapshot, before serving requests.
-            self.database.may_have_managed_work = config.dispatch_enabled or bool(
+            self.database.may_have_managed_work = config.can_dispatch or bool(
                 await connection.scalar(
                     select(
                         select(assignments.c.id)

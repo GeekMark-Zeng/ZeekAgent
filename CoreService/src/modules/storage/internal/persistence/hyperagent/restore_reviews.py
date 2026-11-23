@@ -48,17 +48,20 @@ async def record_comparisons(
 ) -> str | None:
     digests = []
     await preserve_workspace_pauses(conn, comparisons.later_workspace_pauses)
-    if comparisons.disable_dispatch:
-        settings, _ = await selection(conn)
-        settings.dispatch_enabled = False
-        await conn.execute(
-            update(service_meta)
-            .where(service_meta.c.key == MODEL_SETTING)
-            .values(
-                value_json=settings.model_dump(mode="json"),
-                version=service_meta.c.version + 1,
+    if comparisons.disable_dispatch or comparisons.disable_coordination:
+        settings, version = await selection(conn)
+        if comparisons.disable_dispatch:
+            settings.dispatch_enabled = False
+        if comparisons.disable_coordination:
+            settings.enabled = False
+            settings.activation_epoch += 1
+        values = {"value_json": settings.model_dump(mode="json"), "version": version + 1}
+        if version == 1:
+            await conn.execute(insert(service_meta).values(key=MODEL_SETTING, **values))
+        else:
+            await conn.execute(
+                update(service_meta).where(service_meta.c.key == MODEL_SETTING).values(**values)
             )
-        )
     for result in comparisons.goals:
         header = result.header
         header.database_epoch = epoch

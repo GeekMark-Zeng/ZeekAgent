@@ -29,7 +29,7 @@ async def review_origin(
 ) -> RowMapping | None:
     g, u = objectives.c, inputs.c
     config, _ = await selection(conn)
-    if not config.dispatch_enabled:
+    if not config.can_dispatch:
         return None
     statement = (
         select(u.id, g.requirements_revision)

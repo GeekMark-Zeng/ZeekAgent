@@ -300,6 +300,7 @@ async def test_cancelled_job_waiting_for_maintenance_settles_before_maintenance_
 
 async def test_cancel_committed_between_claim_and_start_skips_the_handler(jobs, monkeypatch):
     called = False
+    publishing_cancel, dispatcher_checked = asyncio.Event(), asyncio.Event()
 
     async def discover(lease):
         nonlocal called
@@ -318,6 +319,24 @@ async def test_cancel_committed_between_claim_and_start_skips_the_handler(jobs, 
     monkeypatch.setattr(jobs, "claim_next", cancel_at_claim)
     identifier = await enqueue(jobs)
     dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)})
+    finish, cancelling_ids = jobs.finish, jobs.cancelling_ids
+
+    async def finish_after_cancel_poll(lease, status, **options):
+        if status == "cancelled":
+            publishing_cancel.set()
+            dispatcher.notify()
+            await dispatcher_checked.wait()
+        return await finish(lease, status, **options)
+
+    async def observe_cancel_poll(active):
+        if not publishing_cancel.is_set():
+            return set()
+        result = await cancelling_ids(active)
+        dispatcher_checked.set()
+        return result
+
+    monkeypatch.setattr(jobs, "finish", finish_after_cancel_poll)
+    monkeypatch.setattr(jobs, "cancelling_ids", observe_cancel_poll)
     await dispatcher.start()
     try:
         assert (await wait_job(jobs, identifier, "cancelled")).result is None
