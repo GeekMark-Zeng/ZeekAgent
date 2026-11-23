@@ -6,6 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from tests.api.contracts import assert_design_schema
+from tests.api.test_events import app as app
+from tests.api.test_hyperagent_objectives import enable_coordination, open_local
 from tests.persistence import test_transactions as fixtures
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import (
@@ -165,7 +167,10 @@ async def test_idempotent_job_acceptance_and_concurrent_claim_have_one_owner(job
     assert claimed[0].payload == {"provider_id": "example"}
 
 
-async def test_coordination_jobs_serialize_per_objective_and_allow_other_objectives_to_run(jobs):
+async def test_coordination_jobs_serialize_per_objective_and_allow_other_objectives_to_run(app):
+    async with open_local(app) as client:
+        await enable_coordination(client)
+    jobs = app.state.jobs
     kinds = {"hyper_coordination", "hyper_review"}
     async with jobs.database.transaction() as tx:
         for goal, kind in (
