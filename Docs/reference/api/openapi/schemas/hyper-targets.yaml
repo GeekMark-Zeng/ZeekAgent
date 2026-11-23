@@ -243,3 +243,24 @@ HyperTaskAdoption:
   - run_id
   - source_version
   title: HyperTaskAdoption
+HyperWorkspaceRegistration:
+  type: object
+  additionalProperties: false
+  required: [database_epoch, source_input_id, root_path]
+  properties:
+    database_epoch: {type: string, minLength: 1}
+    source_input_id: {$ref: ../openapi.yaml#/components/schemas/Id}
+    root_path: {type: string, minLength: 1, maxLength: 32767}
+    base_path:
+      anyOf: [{type: string, minLength: 1, maxLength: 32767}, {type: 'null'}]
+    create_directory: {type: boolean, default: false}
+WorkspaceRegistrationJobResult:
+  type: object
+  additionalProperties: false
+  required: [kind, outcome, root_path, workspace_id, source_input_id]
+  properties:
+    kind: {type: string, const: workspace_registration}
+    outcome: {type: string, enum: [registered, created, reused]}
+    root_path: {type: string, minLength: 1}
+    workspace_id: {$ref: ../openapi.yaml#/components/schemas/Id}
+    source_input_id: {$ref: ../openapi.yaml#/components/schemas/Id}

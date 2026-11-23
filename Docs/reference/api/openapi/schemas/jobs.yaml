@@ -326,6 +326,7 @@ JobResult:
   - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
   - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+  - $ref: ../openapi.yaml#/components/schemas/WorkspaceRegistrationJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
   - $ref: ../openapi.yaml#/components/schemas/ForkJobResult
   - $ref: ../openapi.yaml#/components/schemas/ExportJobResult
@@ -349,6 +350,7 @@ JobResult:
       hyper_experience: ../openapi.yaml#/components/schemas/HyperExperienceJobResult
       session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult
       workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+      workspace_registration: ../openapi.yaml#/components/schemas/WorkspaceRegistrationJobResult
       workspace_export: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
       fork: ../openapi.yaml#/components/schemas/ForkJobResult
       export: ../openapi.yaml#/components/schemas/ExportJobResult

@@ -143,6 +143,7 @@ Job:
       type: string
       enum:
       - workspace_import
+      - workspace_registration
       - workspace_export
       - fork
       - export
@@ -223,6 +224,16 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind: {const: workspace_registration}
+      required: [kind]
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/WorkspaceRegistrationJobResult
           - type: 'null'
   - if:
       properties:

@@ -9,7 +9,6 @@ from typing import Literal
 
 from pydantic import JsonValue
 from sqlalchemy import insert, select
-from sqlalchemy.exc import IntegrityError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
@@ -22,7 +21,6 @@ from zeekagent.domain.resources import (
     WorkspacePatch,
 )
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.capabilities.processes.api.process_flags import creation_flags
 from zeekagent.modules.execution.internal.application.session_workspace import (
     admit_workspace_binding,
@@ -36,7 +34,7 @@ from zeekagent.modules.storage.api.resource_records import session_record as ses
 from zeekagent.modules.storage.api.resource_records import workspace_record as workspace_record
 from zeekagent.modules.storage.api.resource_scope import require_session, require_workspace
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
-from zeekagent.modules.storage.api.workspace_profiles import edit_workspace, index_aliases
+from zeekagent.modules.storage.api.workspace_profiles import edit_workspace, insert_workspace
 
 
 def inspect_workspace(root: str) -> tuple[Path, Literal["git", "none"], dict[str, JsonValue]]:
@@ -93,43 +91,7 @@ class ResourceService:
         async def create(transaction: Transaction) -> MutationResult:
             assert prepared is not None
             path, vcs, identity = prepared
-            now = utc_now()
-            resource = Workspace(
-                id=new_id("workspace"),
-                created_at=now,
-                updated_at=now,
-                root_path=str(path),
-                name=request.name or path.name or str(path),
-                description=request.description,
-                aliases=request.aliases,
-                modified_at=now if request.aliases or request.description else None,
-                vcs_kind=vcs,
-            )
-            try:
-                await transaction.connection.execute(
-                    insert(tables.workspaces).values(
-                        id=resource.id,
-                        version=1,
-                        created_at=now.isoformat(),
-                        updated_at=now.isoformat(),
-                        canonical_root=str(path),
-                        display_name=resource.name,
-                        display_name_key=label_key(resource.name),
-                        description=resource.description,
-                        aliases=resource.aliases,
-                        profile_modified_at=now.isoformat() if resource.modified_at else None,
-                        vcs_kind=vcs,
-                        root_identity=identity,
-                        configuration_version=1,
-                    )
-                )
-            except IntegrityError as exc:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "This workspace is already registered.", 409
-                ) from exc
-            if resource.aliases:
-                await index_aliases(transaction, resource.id, resource.aliases)
-            await configuration_event(transaction, "workspace", resource)
+            resource = await insert_workspace(transaction, request, path, vcs, identity)
             return MutationResult(
                 status_code=201,
                 body=resource.model_dump(mode="json"),

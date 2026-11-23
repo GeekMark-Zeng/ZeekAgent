@@ -509,4 +509,6 @@ export interface Schemas {
   HyperNotificationPreferencesPatch: import("./models/HyperNotificationPreferencesPatch").HyperNotificationPreferencesPatch;
   HyperProgressReportPreview: import("./models/HyperProgressReportPreview").HyperProgressReportPreview;
   HyperLatestProgressReport: import("./models/HyperLatestProgressReport").HyperLatestProgressReport;
+  HyperWorkspaceRegistration: import("./models/HyperWorkspaceRegistration").HyperWorkspaceRegistration;
+  WorkspaceRegistrationJobResult: import("./models/WorkspaceRegistrationJobResult").WorkspaceRegistrationJobResult;
 }

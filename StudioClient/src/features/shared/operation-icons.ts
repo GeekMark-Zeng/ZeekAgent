@@ -9,6 +9,7 @@ export const operationIconPlans = {
   patchServiceSettings: ["serviceSettings", "edit"],
   listWorkspaces: ["workspaces", "list"],
   listHyperWorkspaces: ["coordinationWorkspaces", "list"],
+  ensureHyperWorkspace: ["coordinationWorkspaces", "create"],
   listHyperAgents: ["coordinationAgents", "list"],
   getHyperAgent: ["coordinationAgents", "read"],
   updateHyperAgent: ["coordinationAgents", "edit"],

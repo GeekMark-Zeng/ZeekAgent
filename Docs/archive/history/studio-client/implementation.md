@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 原始用户指令关联的工作区注册
+
+服务新增受限目录管理接口，Studio 契约同步加入注册请求及三种完成结果。Windows 上用真实空目录和已存在目录验证了创建、注册、复用与重启续办。创建后、持久回执写入前中断的样本进入待核对状态；已经记录目录身份的样本重启后完成注册，并保留服务停止期间写入的文件。[接口和恢复行为](../../../implementation/core-service/hyperagent.md#用户指定目录的注册与恢复)
+
 ## 2026-11-24 首次使用 HyperAgent 的用户开关
 
 新安装原先会立即接受协调目标，只将自动派工设为关闭。修复后，Windows x64 打包客户端用全新配置启动，服务报告两个开关都关闭。尝试发送目标得到 `coordination_disabled`，没有产生目标。通过用户设置接口开启协调，完整退出客户端，再以同一配置启动，数据库代次和设置版本保持一致，协调已开启，自动派工仍关闭。两次启动和退出分别由两个真实 Studio 进程完成。[首次启用与重启回归](../../../../CoreService/tests/api/test_hyperagent_activation.py)

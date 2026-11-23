@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.150
+  version: 1.0.0-rc.151
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -160,6 +160,8 @@ paths:
     $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1profile
   /api/v1/hyperagent/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide:
     $ref: ./paths/hyper-inquiries.yaml#/~1api~1v1~1hyperagent~1workspaces~1{workspace_id}~1profile~1suggestions~1{suggestion_id}~1decide
+  /api/v1/hyperagent/workspace-registrations:
+    $ref: ./paths/hyper-targets.yaml#/~1api~1v1~1hyperagent~1workspace-registrations
   /api/v1/hyperagent/workspaces:
     $ref: ./paths/hyperagent.yaml#/~1api~1v1~1hyperagent~1workspaces
   /api/v1/workspaces/{workspace_id}/hyperagent-policy:
@@ -517,6 +519,10 @@ components:
     HyperInputEvent: {$ref: './schemas/hyper-objectives.yaml#/HyperInputEvent'}
     HyperTargetAnswer:
       $ref: ./schemas/hyper-targets.yaml#/HyperTargetAnswer
+    HyperWorkspaceRegistration:
+      $ref: ./schemas/hyper-targets.yaml#/HyperWorkspaceRegistration
+    WorkspaceRegistrationJobResult:
+      $ref: ./schemas/hyper-targets.yaml#/WorkspaceRegistrationJobResult
     HyperAdoptionCandidate:
       $ref: ./schemas/hyper-targets.yaml#/HyperAdoptionCandidate
     HyperAdoptionPage:

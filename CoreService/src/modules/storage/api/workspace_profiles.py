@@ -1,12 +1,15 @@
 """Versioned workspace registration edits shared by settings and explicit user commands."""
 
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
+from pydantic import JsonValue
 from sqlalchemy import delete, insert, select
+from sqlalchemy.exc import IntegrityError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.resources import Workspace, WorkspacePatch
-from zeekagent.domain.serialization import utc_now
+from zeekagent.domain.resources import Workspace, WorkspaceCreate, WorkspacePatch
+from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.storage.api.resource_records import configuration_event, workspace_record
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -98,3 +101,52 @@ async def edit_workspace(
     result = workspace_record(await require_workspace(tx.connection, identifier))
     await configuration_event(tx, "workspace", result)
     return result
+
+
+async def insert_workspace(
+    transaction: Transaction,
+    request: WorkspaceCreate,
+    path: Path,
+    vcs: Literal["git", "none"],
+    identity: dict[str, JsonValue],
+    *,
+    identifier: str | None = None,
+) -> Workspace:
+    now = utc_now()
+    resource = Workspace(
+        id=identifier or new_id("workspace"),
+        created_at=now,
+        updated_at=now,
+        root_path=str(path),
+        name=request.name or path.name or str(path),
+        description=request.description,
+        aliases=request.aliases,
+        modified_at=now if request.aliases or request.description else None,
+        vcs_kind=vcs,
+    )
+    try:
+        await transaction.connection.execute(
+            insert(workspaces).values(
+                id=resource.id,
+                version=1,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
+                canonical_root=str(path),
+                display_name=resource.name,
+                display_name_key=label_key(resource.name),
+                description=resource.description,
+                aliases=resource.aliases,
+                profile_modified_at=now.isoformat() if resource.modified_at else None,
+                vcs_kind=vcs,
+                root_identity=identity,
+                configuration_version=1,
+            )
+        )
+    except IntegrityError as exc:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "This workspace is already registered.", 409
+        ) from exc
+    if resource.aliases:
+        await index_aliases(transaction, resource.id, resource.aliases)
+    await configuration_event(transaction, "workspace", resource)
+    return resource

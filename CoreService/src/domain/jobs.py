@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_inquiries import (
     ProposedDependencyChange,
 )
 from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyper_workspace_registration import WorkspaceRegistrationJobResult
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
@@ -42,6 +43,7 @@ JobKind = Literal[
     "git",
     "workspace_export",
     "workspace_import",
+    "workspace_registration",
     "index_rebuild",
 ]
 JobStatus = Literal[
@@ -277,7 +279,8 @@ JobResult = Annotated[
     | InstallationJobResult
     | GitJobResult
     | WorkspaceExportJobResult
-    | WorkspaceImportJobResult,
+    | WorkspaceImportJobResult
+    | WorkspaceRegistrationJobResult,
     Field(discriminator="kind"),
 ]
 

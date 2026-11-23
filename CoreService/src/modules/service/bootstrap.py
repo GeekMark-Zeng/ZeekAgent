@@ -130,6 +130,9 @@ from zeekagent.modules.service.internal.application.hyper_experience import extr
 from zeekagent.modules.service.internal.application.hyper_planning import (
     CoordinatorWorker,
 )
+from zeekagent.modules.service.internal.application.hyper_workspace_registration import (
+    WorkspaceRegistrationService,
+)
 from zeekagent.modules.service.internal.application.index_rebuild import IndexRebuildService
 from zeekagent.modules.service.internal.application.installation_plans import (
     InstallationPlanService,
@@ -324,6 +327,9 @@ def create_app(
             )
             app.state.workspace_imports = WorkspaceImportService(
                 app.state.workspace_exports, app.state.working_copies
+            )
+            app.state.workspace_registrations = WorkspaceRegistrationService(
+                app.state.jobs, app.state.operations, settings.data_dir
             )
             app.state.workflow_versions = WorkflowVersionService(
                 app.state.workflows,
@@ -585,6 +591,11 @@ def create_app(
                             app.state.workspace_imports.execute,
                             settings.installations.install_timeout_seconds,
                             app.state.workspace_imports.publish,
+                        ),
+                        "workspace_registration": JobHandler(
+                            app.state.workspace_registrations.execute,
+                            settings.limits.tool_timeout_seconds,
+                            app.state.workspace_registrations.publish,
                         ),
                         "share": JobHandler(
                             app.state.share_publisher.execute, settings.limits.tool_timeout_seconds

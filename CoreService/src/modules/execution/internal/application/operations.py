@@ -1,5 +1,6 @@
 """Journal executor-owned effects; recording an operation never authorizes its execution."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -227,7 +228,13 @@ class OperationService:
                 (await operation_row(transaction, identifier))["snapshot_json"]
             )
 
-    async def record_start(self, identifier: str, version: int) -> OperationLease:
+    async def record_start(
+        self,
+        identifier: str,
+        version: int,
+        *,
+        authorize: Callable[[Transaction], Awaitable[None]] | None = None,
+    ) -> OperationLease:
         # Only trusted executors call this after a separate current permission decision.
         async with self.database.transaction() as transaction:
             current = Operation.model_validate(
@@ -244,6 +251,8 @@ class OperationService:
             require_permission_epoch(
                 current.permission_epoch, await self._owner(transaction, current)
             )
+            if authorize is not None:
+                await authorize(transaction)
             token = new_id("effect_attempt")
             await invalidate_snapshot(transaction, current)
             return OperationLease(

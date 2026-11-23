@@ -207,6 +207,14 @@ Windows 实机回放中，服务和页面先分别通过本地检查，页面随
 
 工单和它负责的交付结果在同一事务登记。重复递交同一答复会返回原回执。新方案沿用同一工作区、相同成果和相同原始配置时，可复用尚未派发的工单，并保留用户在这项工单上单独修改的模型和权限。登记时不创建项目会话、Run 或工作副本，也不发放工具权限。工单数表示已登记的责任数。取得执行名额并完成核验后，工单详情显示实际会话和 Run。[工作区归属与工单回归](../../../CoreService/tests/api/test_hyperagent_targets.py)
 
+### 用户指定目录的注册与恢复
+
+`POST /api/v1/hyperagent/workspace-registrations` 接受原始用户输入 ID、数据库代次、指定路径和幂等键。若使用相对路径，还需提供原话明确指定的基准目录。服务先核对指令，再检查目录。总开关、目标的暂停和停止、新修订及旧备份恢复都会在执行时重新核对。这个管理作业只处理工作区注册，没有项目 Session 或 Run。[宿主接口](../../../CoreService/src/modules/service/internal/api/hyperagent.py) · [登记事务](../../../CoreService/src/modules/storage/internal/persistence/hyperagent/workspace_registration.py)
+
+请求返回 202，可沿 `Location` 查看作业。同键重试返回同一作业。成功的 `result` 含已解析路径、工作区 ID 和结果。已有目录首次登记为 `registered`，同一真实目录再次使用为 `reused`，按用户明确指令创建空目录为 `created`。服务私有存储、文件、原话未指定的路径或已被替换的目录会返回具体原因。`create_directory` 默认为关闭，单独更改这个标志不能授权创建。[请求与返回模型](../../reference/api/openapi/schemas/hyper-targets.yaml)
+
+创建只涉及一个叶子目录。Windows 通过已核对身份的原生父目录句柄创建子目录；支持目录描述符的平台使用相对父目录的系统调用。创建成功并持久保存目录身份后，重启会续办注册，期间写入的用户文件保留。如果在取得可靠回执前中断，作业进入 `recovery_required`，等待核对。Windows 回归覆盖了这两个中断点、排队期间目录替换和排队期间撤销授权。[真实目录与重启回归](../../../CoreService/tests/api/test_hyperagent_workspace_registration.py) · [Windows 原生相对目录调用](https://learn.microsoft.com/windows/win32/api/winternl/nf-winternl-ntcreatefile)
+
 ### 工作区用途、别名与近期成果
 
 在「设置 → 工作区范围 → 工作区」中填写用途和别名，每行一个别名。修改使用当前工作区版本。另一个活动工作区已占用别名时，界面会说明冲突并保留草稿。别名也可通过协调对话登记，例如在已明确绑定单个工作区的目标中说「以后叫它支付主线」。同一条命令重复发送会显示原回执。重新关联到另一目录后，用途和别名需要重新确认。

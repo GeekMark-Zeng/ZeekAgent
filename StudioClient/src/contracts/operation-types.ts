@@ -233,5 +233,6 @@ export interface Operations {
   getHyperNotificationPreferences: { path: {  }; query: {  }; body: never; response: Schemas["HyperNotificationPreferences"] };
   updateHyperNotificationPreferences: { path: {  }; query: {  }; body: Schemas["HyperNotificationPreferencesPatch"]; response: Schemas["HyperNotificationPreferences"] };
   getHyperLatestProgressReport: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperLatestProgressReport"] };
+  ensureHyperWorkspace: { path: {  }; query: {  }; body: Schemas["HyperWorkspaceRegistration"]; response: Schemas["JobAccepted"] };
 }
 export type OperationId = keyof Operations;

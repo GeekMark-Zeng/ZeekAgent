@@ -80,11 +80,13 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskState,
 )
 from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
+from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistration
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperWorkspaceActivityPage,
     HyperWorkspacePage,
 )
+from zeekagent.domain.jobs import JobAccepted
 from zeekagent.modules.hyperagent.api.directory import HyperAgent
 from zeekagent.modules.service.internal.api.dependencies import (
     IDEMPOTENT,
@@ -112,6 +114,23 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@router.post(
+    "/workspace-registrations",
+    operation_id="ensureHyperWorkspace",
+    status_code=202,
+    response_model=JobAccepted,
+    openapi_extra=IDEMPOTENT,
+    summary="Register or reuse a user-designated workspace directory",
+)
+async def register_workspace(
+    body: HyperWorkspaceRegistration, request: Request, key: IdempotencyKey
+) -> JSONResponse:
+    receipt = await request.app.state.workspace_registrations.accept(body, key)
+    if request.app.state.job_dispatcher is not None:
+        request.app.state.job_dispatcher.notify()
+    return mutation_response(receipt)
 
 
 @workspace_policy_router.get(
