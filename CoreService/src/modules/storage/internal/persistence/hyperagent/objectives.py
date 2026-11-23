@@ -39,7 +39,11 @@ from zeekagent.domain.hyper_restore import (
     HyperRestoreReview,
     HyperResumeRequest,
 )
-from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
+from zeekagent.domain.hyper_source_text import (
+    addressed_ranges,
+    native_execution_reference,
+    objective_title,
+)
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_workspace_registration import directory_instruction
 from zeekagent.domain.mutations import MutationResult
@@ -99,6 +103,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import 
     progress_snapshot,
     record_inquiry,
     record_local_input,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
+    display_titles,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal,
@@ -212,9 +219,11 @@ async def objective_detail(
     notice = (
         await current_completion(connection, identity) if row["closure"] == "completed" else None
     )
+    titles = await display_titles(connection, {identity: row["title"]})
     return HyperObjectiveDetail.model_validate(
         {
             **{name: row[name] for name in HyperObjectiveSummary.model_fields},
+            "title": titles[identity],
             "unassigned_required": row["unassigned_required"],
             "work_item_count": row["work_item_count"],
             "completion": notice,
@@ -333,11 +342,13 @@ class ObjectiveJournal:
                 .mappings()
                 .all()
             )
+            titles = await display_titles(connection, {row.id: row.title for row in rows[:limit]})
             items = []
             for row in rows[:limit]:
                 item = HyperObjectiveSummary.model_validate(
                     {name: row[name] for name in HyperObjectiveSummary.model_fields}
                 )
+                item.title = titles[row.id]
                 if item.closure == "completed" and not await current_completion(
                     connection, item.id
                 ):
@@ -477,7 +488,6 @@ class ObjectiveJournal:
         roots: tuple[ReviewedRoot, ...] = ()
         if reviewed:
             path = f"{ROOT}/{identity}/resume"
-        title = " ".join(body.text.lstrip()[:120].split())
         chosen = body.continue_from
         execution_refs = list(
             dict.fromkeys(
@@ -727,7 +737,7 @@ class ObjectiveJournal:
                     insert(objectives).values(
                         id=objective_id,
                         client_request_id=key,
-                        title=title,
+                        title=objective_title(body.text),
                         input_revision=1,
                         requirements_revision=1,
                         version=1,

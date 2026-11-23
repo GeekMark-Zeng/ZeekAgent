@@ -38,6 +38,41 @@ _ADDRESS = re.compile(
 )
 _SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
 _QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
+_LEADING_PATH = re.compile(rf"""^(?:{_PREFIX})?["'\x60\u201c]?(?:[a-z]:[\\/]|/|\\\\)""", re.I)
+TITLE_LIMIT = 120
+
+
+def original_title(text: str) -> str:
+    return " ".join(text.lstrip()[:TITLE_LIMIT].split())
+
+
+def may_hide_action(title: str) -> bool:
+    return len(title) >= TITLE_LIMIT // 2 and _LEADING_PATH.match(title) is not None
+
+
+def objective_title(text: str) -> str:
+    """Keep the requested action visible when a leading workspace path occupies the title."""
+    short = original_title(text)
+    if not may_hide_action(short):
+        return short
+    source = text.lstrip()
+    if len(source) <= TITLE_LIMIT:
+        return short
+    address = _ADDRESS.match(source)
+    if not address or address.end() < TITLE_LIMIT // 2:
+        return short
+    path = next(value for value in address.groups() if value).strip()
+    label = "/".join(re.split(r"[\\/]+", path.rstrip("\\/"))[-2:])
+    action = " ".join(
+        source[address.end() : address.end() + TITLE_LIMIT * 2].partition("\n")[0].split()
+    )
+    if not label or not action:
+        return short
+    label = label if len(label) <= 42 else "\u2026" + label[-41:]
+    available = TITLE_LIMIT - len(label) - 3
+    if len(action) > available:
+        action = action[: available - 1].rstrip() + "\u2026"
+    return f"{action} \u00b7 {label}"
 
 
 def native_execution_reference(label: str) -> bool:

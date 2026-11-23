@@ -4,13 +4,14 @@ import asyncio
 
 import httpx
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import objectives
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import idempotency
@@ -39,6 +40,39 @@ async def client(app):
     async with open_local(app) as http:
         await enable_coordination(http)
         yield http
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["new", "earlier-record"])
+async def test_history_distinguishes_actions_that_follow_the_same_long_workspace_path(
+    app, client, legacy
+):
+    path = "C:/" + "long-warehouse-directory/" * 7 + "CargoLedger"
+    epoch = (await client.get(ROOT)).json()["database_epoch"]
+    originals = {}
+    for action in ("Inspect arrival counts.", "Review unpaid invoices."):
+        message = f'For "{path}": {action}'
+        accepted = await client.post(
+            ROOT + "/objectives",
+            headers=key(action),
+            json={"database_epoch": epoch, "text": message},
+        )
+        assert accepted.status_code == 202, accepted.text
+        goal = accepted.json()["objective_id"]
+        originals[goal] = (action, message)
+        if legacy:
+            async with app.state.connections.business.transaction() as tx:
+                await tx.connection.execute(
+                    update(objectives).where(objectives.c.id == goal).values(title=message[:120])
+                )
+    rows = (await client.get(ROOT + "/objectives")).json()["items"]
+    assert len(rows) == 2 and len({r["title"] for r in rows}) == 2
+    for r in rows:
+        action, message = originals[r["id"]]
+        assert action in r["title"] and "CargoLedger" in r["title"] and len(r["title"]) <= 120
+        endpoint = f"{ROOT}/objectives/{r['id']}"
+        assert (await client.get(endpoint)).json()["title"] == r["title"]
+        history = (await client.get(endpoint + "/inputs")).json()["items"]
+        assert history[0]["text"] == message
 
 
 async def test_pause_is_admitted_while_exclusive_maintenance_is_still_waiting(app, client):

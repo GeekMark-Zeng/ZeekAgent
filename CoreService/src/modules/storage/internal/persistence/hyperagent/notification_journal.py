@@ -25,6 +25,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notification_pref
     read_preferences,
     update_preferences,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
+    display_titles,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     notifications,
     objectives,
@@ -182,6 +185,7 @@ class NotificationJournal:
                 if not row.review_required:
                     groups[row.purpose].append(row.id)
             sources = await resolve_sources(conn, groups)
+            titles = await display_titles(conn, {r.objective_id: r.title for r in rows[:limit]})
         items = []
         for row in rows[:limit]:
             member = sources.get(row.id)
@@ -205,7 +209,7 @@ class NotificationJournal:
                                 "read_revision",
                             )
                         },
-                        "objective_title": row.title,
+                        "objective_title": titles[row.objective_id],
                         "published_at": row.created_at,
                         "state": state,
                         "source": member.source if member else None,
