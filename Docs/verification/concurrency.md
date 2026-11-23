@@ -219,7 +219,9 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 把原网页作为另一个进程的子窗口嵌入时，网页收到了已选的“你”，没有收到组合事件，切换后原文字变成“你hao”。将键盘焦点改交给源进程的顶层 Chromium 控件仍未恢复行内选词。改用工作台拥有的顶层原生窗口后，人工输入得到的两组网页事件逐项与同进程基线相同，源输入框最后保留“你”，切回后 Windows 确认草稿获得焦点。该轮记录尚未独立确认草稿的最终文字。这组样本只覆盖 96 DPI 下的输入法行为。[Windows 窗口所有权](https://learn.microsoft.com/windows/win32/winmsg/window-features#owned-windows) · [输入法消息](https://learn.microsoft.com/windows/win32/intl/ime-messages)
 
-测试记录位于本机 `.dev/studio-client/reports/hyperagent-ime-20261123/comparison.json`，同进程与跨进程子窗口的原图在 `.dev/studio-client/screenshots/hyperagent-ime-20261123/`。
+人工完成这组输入后，复核了 `owned-popup-direct` 的两份原始记录。网页的最后一个 `input` 事件将“你hao”改回“你”，组合状态已结束。原生窗口记录了草稿获焦，采样中的草稿文本始终为空，也没有采到再次展示网页的动作。测试窗口已经正常退出。这一轮可确认工作区撤回未选拼音；草稿选词“子”的证据仍来自同进程对照。
+
+两侧的原始记录分别在本机 `.dev/studio-client/tmp/hyperagent-ime-20261123/owned-popup-direct/source.json` 和同目录的 `focus.jsonl`。各方案的汇总在 `.dev/studio-client/reports/hyperagent-ime-20261123/comparison.json`，同进程与跨进程子窗口的原图在 `.dev/studio-client/screenshots/hyperagent-ime-20261123/`。
 
 #### 工作台缩放时的原网页预览
 
