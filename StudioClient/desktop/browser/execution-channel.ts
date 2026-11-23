@@ -32,7 +32,11 @@ interface ApplicationReply {
 // Retained abort reasons must not capture the native page or its download controller on the call stack.
 const pageClosed = new DOMException("Browser page access has ended.", "AbortError");
 
-async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSignal, body?: unknown): Promise<Buffer> {
+function jsonBytes(value: unknown) {
+  return Buffer.from(JSON.stringify(value));
+}
+
+async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSignal, body?: Buffer): Promise<Buffer> {
   signal.throwIfAborted();
   const response = await pair.client.open(new URL("/api/v1" + path, pair.client.endpoint), {
     method: body === undefined ? "GET" : "POST",
@@ -42,7 +46,7 @@ async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSig
       "x-zeek-browser-epoch": pair.epoch,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
-    ...(body === undefined ? {} : { body: Buffer.from(JSON.stringify(body)) }),
+    body,
   });
   const chunks: Buffer[] = [];
   let size = 0;
@@ -73,12 +77,12 @@ function issuedPair(client: CoreClient, key: string, body: Buffer): BrowserPairi
 export async function pairBrowser(
   client: CoreClient, key: string, capability: unknown, signal: AbortSignal,
 ): Promise<BrowserPairing> {
-  const body = await browserBytes({ client, key, epoch: "" }, "/browser-hosts/register", signal, capability);
+  const body = await browserBytes({ client, key, epoch: "" }, "/browser-hosts/register", signal, jsonBytes(capability));
   return issuedPair(client, key, body);
 }
 
 export async function reconnectBrowser(previous: BrowserPairing, signal: AbortSignal): Promise<BrowserPairing> {
-  const body = await browserBytes(previous, "/browser-hosts/reconnect", signal, {});
+  const body = await browserBytes(previous, "/browser-hosts/reconnect", signal, jsonBytes({}));
   return issuedPair(previous.client, previous.key, body);
 }
 
@@ -88,30 +92,38 @@ export function browserExecutionChannel(pair: BrowserPairing, id: string, signal
   const page = new AbortController();
   const pageAccess = AbortSignal.any([signal, page.signal]);
   let sequence = 0;
-  async function post<T>(path: string, body: unknown, lifetime = signal): Promise<T> {
+  let previousReceipt = Promise.resolve();
+  async function post<T>(path: string, body: Buffer, lifetime = signal): Promise<T> {
     return JSON.parse((await browserBytes(pair, path, lifetime, body)).toString()) as T;
   }
+  async function sendReport(envelope: Buffer): Promise<ReportReply> {
+    // Only resend the same receipt identity. A claim or a page action is never retried here.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const result = await post<ReportReply>(base + "/reports", envelope);
+        if (result?.continue !== true)
+          throw Object.assign(new Error("Browser execution permission was withdrawn."), { status: 409 });
+        return result;
+      } catch (error) {
+        const status = (error as { status?: number }).status || 0;
+        if (attempt >= 2 || signal.aborted || (status >= 400 && status < 500)) throw error;
+        await delay(150 * (attempt + 1), undefined, { signal });
+      }
+    }
+  }
   return {
-    claim: () => post<ClaimedVerification>(`/browser-hosts/${pair.epoch}/claims`, { execution_id: id }),
+    claim: () => post<ClaimedVerification>(`/browser-hosts/${pair.epoch}/claims`, jsonBytes({ execution_id: id })),
     // The page can disappear while its final checkpoint still needs the service connection.
     closePageAccess: () => page.abort(pageClosed),
     resource: (path: string) => browserBytes(pair, base + "/resources?path=" + encodeURIComponent(path), pageAccess),
-    application: (request: unknown) => post<ApplicationReply>(base + "/application", request, pageAccess),
+    application: (request: unknown) => post<ApplicationReply>(base + "/application", jsonBytes(request), pageAccess),
     async report(kind: string, payload: unknown): Promise<ReportReply> {
-      const envelope = { sequence: ++sequence, kind, payload };
-      // Only resend the same receipt identity. A claim or a page action is never retried here.
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const result = await post<ReportReply>(base + "/reports", envelope);
-          if (result?.continue !== true)
-            throw Object.assign(new Error("Browser execution permission was withdrawn."), { status: 409 });
-          return result;
-        } catch (error) {
-          const status = (error as { status?: number }).status || 0;
-          if (attempt >= 2 || signal.aborted || (status >= 400 && status < 500)) throw error;
-          await delay(150 * (attempt + 1), undefined, { signal });
-        }
-      }
+      const envelope = jsonBytes({ sequence: sequence + 1, kind, payload });
+      sequence++;
+      // Native loss can report a failure while an earlier checkpoint is still in transit.
+      const receipt = previousReceipt.then(() => sendReport(envelope));
+      previousReceipt = receipt.then(() => undefined, () => undefined);
+      return receipt;
     },
   };
 }

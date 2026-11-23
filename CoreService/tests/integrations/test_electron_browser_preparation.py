@@ -438,6 +438,67 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
     assert list(scratch.iterdir()) == []
 
 
+@pytest.mark.parametrize("delay_at", ["before_admission", "lost_acknowledgement"])
+async def test_lost_page_settles_its_original_intent_before_reporting_failure(tmp_path, delay_at):
+    from fastapi.responses import JSONResponse
+
+    paused, release = asyncio.Event(), asyncio.Event()
+    received = []
+
+    def hold_original(app):
+        source = None
+
+        @app.middleware("http")
+        async def delay_intent(request, call_next):
+            nonlocal source
+            path = request.url.path
+            if not path.endswith("/reports"):
+                return await call_next(request)
+            report = await request.json()
+            if source is None and report["kind"] == "intent":
+                source = path
+            if path != source:
+                return await call_next(request)
+            first_intent = not paused.is_set() and report["kind"] == "intent"
+            if first_intent and delay_at == "before_admission":
+                paused.set()
+                await release.wait()
+            received.append(report)
+            response = await call_next(request)
+            if first_intent and delay_at == "lost_acknowledgement":
+                paused.set()
+                await release.wait()
+                return JSONResponse({}, status_code=503)
+            return response
+
+    async with browser_workspace(tmp_path, configure=hold_original) as (host, verify, root, journal):
+        first = asyncio.create_task(verify("catalog"))
+        try:
+            await asyncio.wait_for(paused.wait(), 5)
+            (root / "interrupt-displayed-shield").write_text(
+                json.dumps({"session": "catalog", "kind": "close"})
+            )
+            async with asyncio.timeout(4):
+                while not (root / "displayed-shield-lost").exists():  # noqa: ASYNC110
+                    await asyncio.sleep(0.02)
+            other = await verify("packing")
+            assert other.exit_code == 0 and json.loads(other.stdout)["assertions"] == 1
+            assert all(report["kind"] != "fatal" for report in received)
+            release.set()
+            with pytest.raises(OSError, match="input shield"):
+                await first
+            attempts = 2 if delay_at == "lost_acknowledgement" else 1
+            intent = dict(sequence=2, kind="intent", payload={"index": 0, "tool": "browser_navigate"})
+            assert received[:-1] == [intent] * attempts
+            assert (received[-1]["sequence"], received[-1]["kind"]) == (3, "fatal")
+            assert [entry["kind"] for entry in journal].count("done") == 1
+            assert [entry["kind"] for entry in journal].count("step") == 2
+            assert host.listening and not host.jobs
+        finally:
+            release.set()
+            await asyncio.gather(first, return_exceptions=True)
+
+
 async def test_lost_preview_releases_its_snapshot_request_before_failure_is_acknowledged(tmp_path):
     reading, disconnected, reporting = (asyncio.Event() for _ in range(3))
     release_read, release_report = asyncio.Event(), asyncio.Event()

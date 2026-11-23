@@ -202,6 +202,12 @@ reviewed: 2026-11-23
 
 个人浏览器标签还在 Electron 模拟的 150% 设备缩放下，以 75%、100%、150% 三种工作台缩放测量了真实 DOM 和原生视图的位置。设备缩放由 Chromium 处理，工作台只换算页面缩放和内容视图偏移。本轮覆盖同进程原生视图，跨物理显示器移动独立宿主仍待实测。[原网页及遮罩回归](../../StudioClient/tests/browser-host-live.test.ts) · [个人浏览器回归](../../StudioClient/tests/browser-tabs-live.test.ts) · [Electron 页面缩放](https://www.electronjs.org/docs/latest/api/web-frame#webframegetzoomfactor)
 
+#### 网页退出时仍在途的动作回执
+
+在同一个受管执行中延迟第 2 号回执（首页导航意图），再关闭真实 Chromium 的输入遮罩。分别让请求停在服务受理前，以及让服务写入后、客户端收到确认前丢失一次响应。两种情况下都复现了第 3 号故障回执抢先送达。修复后每次执行按序发送已编号的回执。丢失响应时重传同一份第 2 号回执，再交付第 3 号故障；原页面的资源访问在关闭时立即撤销。
+
+两种故障中，另一个工作区都在原请求解封前完成了真实网页验证。原任务均收到输入遮罩关闭的具体原因，日志停在首页导航意图，没有产生导航完成回执。两份工作最终都退出宿主队列。[真实 Electron 与服务端回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)
+
 ### 恢复时定位单项未知操作
 
 在一份测试库中为同一 Run 准备 5,000 项已结算操作和 3 项未知操作。交错测量六轮，页长均为 50。原操作历史首页响应中位数为 82.0 毫秒，返回 29,387 字节，每次创建 5,003 行分页快照。按未知状态读取的首页中位数为 5.35 毫秒，返回 784 字节，分页快照写入为零。查询计划使用仅包含未知操作的 Run 和操作 ID 索引。额外持有业务写锁时，原会话仍能读取待核对列表与选中的操作。原始计量位于本机 `.dev/core-service/reports/hyperagent-unknown-operation-source-20261123/read-cost.json`。[运行归属、旧游标与证据提交回归](../../CoreService/tests/api/test_operation_recovery_sources.py)
