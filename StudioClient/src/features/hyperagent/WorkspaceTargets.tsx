@@ -100,6 +100,7 @@ function RegisteredTarget({
       {expanded && (
         <div className="hyper-assignment-detail">
           <code data-no-i18n>{text(workspace.root_path)}</code>
+          {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)} />}
           {row.basis === "alias" && (
             <small>
               {t("Matched confirmed alias")} · {text(row.workspace_reference)}
@@ -123,6 +124,15 @@ function RegisteredTarget({
         </div>
       )}
     </details>
+  );
+}
+
+function OriginalReference({ reference }: { reference: string }) {
+  const t = useTranslation();
+  return (
+    <small className="hyper-native-reference">
+      <span>{t("Original execution")}</span>{" · "}<code data-no-i18n>{reference}</code>
+    </small>
   );
 }
 
@@ -161,6 +171,7 @@ export function WorkspaceTargets({
                   <code className="hyper-target-path" data-no-i18n>{text(workspace.root_path)}</code>
                 </header>
                 <p data-no-i18n>{text(row.outcome)}</p>
+                {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)} />}
                 {canSelect && (pendingTaskCount === 1 || open === choiceKey) ? (
                   <ExistingTaskPicker key={choiceKey} target={row} {...adoptionScope} />
                 ) : canSelect ? (

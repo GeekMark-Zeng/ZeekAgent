@@ -80,7 +80,9 @@ export function ExistingTaskPicker({
       </p>
       <PageMessage
         page={page}
-        empty="No eligible tasks in this workspace selection."
+        empty={target.original_execution_ref
+          ? "No eligible task matches this reference."
+          : "No eligible tasks in this workspace selection."}
       />
       <div className="hyper-adoption-options">
         {page.rows.map((row) => (
@@ -97,10 +99,12 @@ export function ExistingTaskPicker({
             <span data-no-i18n>
               <strong>{text(row.goal) || text(row.session_title)}</strong>
               <small>
-                {t(activityLabels[text(row.run_status)] || "Completed")} ·{" "}
-                {text(row.workspace_name)}
-                {!!row.session_title && row.session_title !== row.goal && (
-                  <> · {text(row.session_title)}</>
+                {t(activityLabels[text(row.run_status)] || "Completed")}
+                {!target.original_execution_ref && (
+                  <>
+                    {" · "}{text(row.workspace_name)}
+                    {!!row.session_title && row.session_title !== row.goal && <> · {text(row.session_title)}</>}
+                  </>
                 )}
                 {" · "}
                 <bdi title={text(row.development_id)}>

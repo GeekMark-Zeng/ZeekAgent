@@ -19,6 +19,7 @@ from zeekagent.domain.hyper_inquiries import (
     HyperReportReference,
     inquiry_kind,
 )
+from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
     HyperInputPage,
@@ -39,6 +40,7 @@ from zeekagent.domain.hyper_restore import (
     HyperResumeRequest,
 )
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
+from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_workspace_registration import directory_instruction
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import (
@@ -53,6 +55,7 @@ from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.application.coordination_memories import (
     CoordinationMemoryJournal,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions, native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
     historical_completions,
@@ -657,7 +660,28 @@ class ObjectiveJournal:
                     )
                 )
             resolved: dict[str, ExecutionOwner] = {}
-            if target is None and execution_refs:
+            native: dict[str, NativeReference] = {}
+            if not chosen:
+                for ref in execution_refs:
+                    if pin := await adoptions.capture_reference(connection, ref):
+                        workspace = pin.workspace
+                        if explicitly_excluded(
+                            workspace_exclusions(body.text),
+                            workspace.id,
+                            workspace.name,
+                            workspace.root_path,
+                            *workspace.aliases,
+                        ):
+                            raise unavailable()
+                        native[ref] = pin
+            if native and len(native) != len(execution_refs):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "These executions do not share an objective. Review the recipients.",
+                    409,
+                    details={"reason": "ambiguous_execution_objective"},
+                )
+            if target is None and execution_refs and not native:
                 target, resolved = await global_execution_goal(connection, execution_refs)
                 if await connection.scalar(
                     select(inputs.c.id).where(
@@ -778,11 +802,12 @@ class ObjectiveJournal:
                     and settings is None
                     and not body.file_handoffs
                     and not reviewed
+                    and not native
                 ):
                     routed = await addressed_recipients(
                         connection, row, body.text, resolved, chosen
                     )
-                if execution_refs and not routed:
+                if execution_refs and not routed and not native:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT,
                         "Identify the recipient of each requested action "
@@ -894,6 +919,17 @@ class ObjectiveJournal:
                     )
                 tx.may_unblock_runs = True
             else:
+                if native:
+                    await native_bindings.record_input(
+                        connection,
+                        native,
+                        objective_id,
+                        input_id,
+                        revision,
+                        version,
+                        body.database_epoch,
+                        now,
+                    )
                 await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
                 await record_source(connection, objective_id, input_id, revision, body.text)
                 transition_id = new_id("transition")

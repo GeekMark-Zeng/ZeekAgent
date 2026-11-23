@@ -13,6 +13,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff
+from zeekagent.domain.hyper_native_reference import NativeRecipients, native_recipients
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
 from zeekagent.domain.hyper_planning import HyperPlan, HyperPlanningReceipt, PlanView
 from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
@@ -34,6 +35,7 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     freeze_model,
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     files_current,
     original_rules,
@@ -721,21 +723,47 @@ class PlanningJournal:
         if result.reason == "coordination_memory_changed":
             await self.queue(tx, decision)
             return
+        native = NativeRecipients()
+        if result.plan and (
+            pins := await native_bindings.for_input(tx.connection, decision["cause_ref"])
+        ):
+            original = await tx.connection.scalar(
+                select(inputs.c.text).where(inputs.c.id == decision["cause_ref"])
+            )
+            resolved = native_recipients(original, decision["input_revision"], result.plan, pins)
+            if resolved is None:
+                result.plan, result.reason = None, "native_recipient_unclear"
+            else:
+                native = resolved
+        if (
+            result.plan
+            and decision["input_revision"] > 1
+            and not await native_bindings.keep_pending(
+                tx.connection, decision["objective_id"], result.plan, native, self.targets.policy
+            )
+        ):
+            result.plan, result.reason = None, "native_recipient_unclear"
         added_requirement = (
             await self.targets.from_plan(
-                tx, decision, result.plan, result._directory_hints, result._project_directories
+                tx,
+                decision,
+                result.plan,
+                result._directory_hints,
+                result._project_directories,
+                native,
             )
             if result.plan
             else False
         )
         if result.plan and result._project_directories:
             await link_directories(tx, decision, result._project_directories, self.registrations)
-        if result.plan and result.plan.source_assignments:
+        if result.plan and (result.plan.source_assignments or native.passages):
             await assign_sources(
                 tx.connection,
                 result.objective_id,
                 decision["input_revision"],
-                result.plan.source_assignments,
+                result.plan.source_assignments or [],
+                native.passages,
             )
             added_requirement = True
         await self.record_state(

@@ -25,6 +25,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.native_bindings import (
+    ADOPTION_ACTION,
+    ADOPTION_PREFIX,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     current_report_sources,
@@ -159,6 +163,31 @@ async def execution_owner(
     if objective is not None:
         checked = checked.where(w.objective_id == objective)
     matches = (await conn.execute(checked)).mappings().all()
+    if not matches and kind in ("run", "turn"):
+        # A settled ordinary Run stays private. Its accepted handover links it to a work item;
+        # only the current owner of that exact development can receive a later instruction.
+        link = transitions.c
+        original = (
+            await conn.execute(
+                select(link.id, link.objective_id, r.snapshot_json["development_id"].as_string())
+                .select_from(runs.join(transitions, link.scope_id == r.id))
+                .where(
+                    (r.id if kind == "run" else r.turn_id) == reference,
+                    r.status == "succeeded",
+                    r.snapshot_json["execution_limit_ref"].as_string().is_(None),
+                    link.scope_kind == "native_run",
+                    link.action == ADOPTION_ACTION,
+                    link.status == "accepted",
+                )
+                .limit(2)
+            )
+        ).all()
+        if len(original) == 1:
+            marker, goal, development = original[0]
+            if marker.startswith(ADOPTION_PREFIX) and development and objective in (None, goal):
+                current = await execution_owner(conn, development, objective=goal)
+                if marker == ADOPTION_PREFIX + current.task:
+                    return current
     if not matches:
         raise unavailable()
     if (

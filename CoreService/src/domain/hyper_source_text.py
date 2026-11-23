@@ -13,8 +13,10 @@ _PREFIX = (
 _EXECUTION_ID = r"(?:session|development|run|turn|hreport|msg)_[0-9a-f]{32}"
 _NATIVE_ID = re.compile(_EXECUTION_ID, re.ASCII)
 _CONTINUE = (
-    r"(?:(?:please[ \t]+)?continue[ \t]+(?:(?:session|run|task|report|turn|development)[ \t]+)?"
-    r"|(?:\u8bf7[ \t]*)?\u7ee7\u7eed[ \t]*(?:(?:\u4f1a\u8bdd|\u4efb\u52a1|\u6267\u884c|"
+    r"(?:(?:please[ \t]+)?(?:continue|resume)[ \t]+"
+    r"(?:(?:session|run|task|report|turn|development)[ \t]+)?"
+    r"|(?:\u8bf7[ \t]*)?(?:\u7ee7\u7eed|\u63a5\u7eed|\u6062\u590d)[ \t]*"
+    r"(?:(?:\u4f1a\u8bdd|\u4efb\u52a1|\u6267\u884c|"
     r"\u6c47\u62a5|\u62a5\u544a)[ \t]*)?)"
     rf"[\"'`\u201c]?(?P<native>{_EXECUTION_ID})(?![a-z0-9_])[\"'`\u201d]?"
     r"[ \t]*[,\uff0c:\uff1a]?[ \t]*"

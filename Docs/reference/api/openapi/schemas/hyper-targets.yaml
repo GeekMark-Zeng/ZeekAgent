@@ -127,6 +127,11 @@ HyperTargetResolution:
       type: boolean
       title: Existing Task Required
       default: false
+    original_execution_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Original Execution Ref
     instruction_received:
       type: boolean
       title: Instruction Received

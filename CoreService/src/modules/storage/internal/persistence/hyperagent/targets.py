@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from sqlalchemy import String, cast, insert, select, update
+from sqlalchemy import String, case, cast, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_native_reference import NativeRecipients, NativeReference
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_targets import (
@@ -29,7 +30,11 @@ from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
-from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions, original_tasks
+from zeekagent.modules.storage.internal.persistence.hyperagent import (
+    adoptions,
+    native_bindings,
+    original_tasks,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
@@ -148,7 +153,15 @@ class TargetJournal:
                 .scalar_subquery()
             )
             stmt = select(
-                targets, received.label("instruction_received"), adoption.label("adoption_run_id")
+                targets,
+                received.label("instruction_received"),
+                adoption.label("adoption_run_id"),
+                case(
+                    (
+                        t.basis.in_(("native_task", "native_run")),
+                        native_bindings.original_reference(),
+                    )
+                ).label("original_execution_ref"),
             ).where(targets.c.objective_id == objective_id, targets.c.input_revision == selected)
             if resolution_id is not None:
                 stmt = stmt.where(targets.c.id == resolution_id)
@@ -193,6 +206,7 @@ class TargetJournal:
         plan: HyperPlan,
         hints: dict[str, list[HyperWorkspaceSummary]],
         project_directories: dict[str, DirectoryInspection],
+        native: NativeRecipients,
     ) -> bool:
         source = (
             (
@@ -229,11 +243,15 @@ class TargetJournal:
             for key in ("producer_workspace_id", "recipient_workspace_id")
         }
         for index, proposal in enumerate(plan.proposals):
-            reference = (proposal.workspace_reference or "").strip()
+            pin = native.by_index.get(index)
+            pending = native.pending.get(index)
+            bound = pin or (pending.pin if pending else None)
+            reference = bound.reference if bound else (proposal.workspace_reference or "").strip()
             if reference not in cache:
                 offered: list[HyperWorkspaceSummary] = []
                 if (
                     reference
+                    and not bound
                     and reference not in project_directories
                     and not explicitly_excluded(exclusions, reference)
                     and (
@@ -292,16 +310,35 @@ class TargetJournal:
                 work_item_id=None,
                 answer_text=None,
             )
-            requirement_id, prior_owner = await requirement_for(
-                tx.connection,
-                row,
-                selection[0] if selection and index not in continuations else None,
-                source["execution_settings"] or {},
-            )
+            if pending:
+                requirement_id, prior_owner = pending.requirement, None
+            else:
+                requirement_id, prior_owner = await requirement_for(
+                    tx.connection,
+                    row,
+                    selection[0] if selection and index not in continuations else None,
+                    source["execution_settings"] or {},
+                )
             requirement_ids.append(requirement_id)
-            if index in continuations and requirement_id not in inherited:
+            if (pin or index in continuations) and requirement_id not in inherited:
                 await original_tasks.record(tx.connection, requirement_id, decision, now)
-            if selection:
+            if bound:
+                pin_id = (
+                    native_bindings.input_key(source["id"], reference) if pin else pending.capture
+                )
+                await self.place_native(
+                    tx,
+                    row,
+                    source,
+                    decision["database_epoch"],
+                    requirement_id,
+                    bound,
+                    reconsider=pin is not None,
+                )
+                await native_bindings.bind(
+                    tx.connection, row, pin_id, decision["database_epoch"], now
+                )
+            elif selection:
                 await self.register(
                     tx,
                     row,
@@ -313,7 +350,15 @@ class TargetJournal:
                 )
             await tx.connection.execute(
                 insert(targets).values(
-                    **row.model_dump(mode="json", exclude={"existing_task_required"}),
+                    **row.model_dump(
+                        mode="json",
+                        exclude={
+                            "existing_task_required",
+                            "original_execution_ref",
+                            "adoption_run_id",
+                            "instruction_received",
+                        },
+                    ),
                     created_at=now,
                     updated_at=now,
                 )
@@ -337,6 +382,58 @@ class TargetJournal:
             requirement_ids,
             plan.dependencies,
         )
+
+    async def place_native(
+        self,
+        tx: Transaction,
+        row: HyperTargetResolution,
+        source: RowMapping,
+        epoch: str,
+        requirement_id: str,
+        pin: NativeReference,
+        *,
+        reconsider: bool,
+    ) -> None:
+        current = await lookup(tx.connection, pin.workspace.id)
+        row.workspace_reference = pin.reference
+        workspace = pin.workspace
+        eligible = None
+        if len(current) == 1 and current[0].location_epoch == workspace.location_epoch:
+            workspace = current[0]
+            if (
+                reconsider
+                and pin.run_id
+                and pin.source_version
+                and not (
+                    pin.reference.startswith("session_")
+                    and await adoptions.multiple_developments(tx.connection, pin.session_id)
+                )
+            ):
+                try:
+                    eligible = await adoptions.verify(tx.connection, pin.run_id, pin.source_version)
+                except ServiceError as error:
+                    if error.status_code != 409:
+                        raise
+        await self.register(
+            tx,
+            row,
+            workspace,
+            "native_run" if eligible and eligible.run_status in adoptions.LIVE else "native_task",
+            source=source,
+            requirement_id=requirement_id,
+            prior_owner=None,
+            require_original=eligible is None,
+        )
+        if eligible and row.work_item_id:
+            await adoptions.record(
+                tx,
+                row.work_item_id,
+                row.objective_id,
+                epoch,
+                row.input_revision,
+                row.version,
+                eligible,
+            )
 
     async def register(
         self,
@@ -450,6 +547,13 @@ class TargetJournal:
             if result is None:
                 raise missing()
             row = detail(result)
+            pin = (
+                await native_bindings.for_target(tx.connection, row.id)
+                if row.basis in ("native_task", "native_run")
+                else None
+            )
+            if pin:
+                row.original_execution_ref = pin.reference
             adoption = None
             if (
                 result["intent"] != "active"
@@ -482,8 +586,16 @@ class TargetJournal:
                 adoption = await adoptions.verify(
                     tx.connection, body.run_id, body.source_version, item=row.work_item_id
                 )
+                if pin and not adoptions.accepts_reference(pin, adoption):
+                    raise adoptions.changed()
                 matches = await lookup(tx.connection, adoption.workspace_id)
-                if len(matches) != 1 or row.workspace and row.workspace.id != adoption.workspace_id:
+                if (
+                    len(matches) != 1
+                    or row.workspace
+                    and row.workspace.id != adoption.workspace_id
+                    or pin
+                    and pin.workspace.location_epoch != matches[0].location_epoch
+                ):
                     raise adoptions.changed()
                 if row.existing_task_required and row.workspace:
                     if row.workspace.location_epoch != matches[0].location_epoch:

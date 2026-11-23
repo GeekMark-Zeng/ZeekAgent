@@ -149,6 +149,47 @@ it("shows eligible original tasks immediately after the workspace is confirmed",
     args.query.resolution_id === "selection" && args.query.workspace_id === "atlas")).toBe(true);
 });
 
+it("identifies the exact native reference when its original execution is unavailable", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const reference = "run_0123456789abcdef0123456789abcdef";
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });
+  render(
+    <PreferencesProvider><ClientTestContext value={clientContext()}>
+      <WorkspaceTargets rows={[{
+        id: "reference", version: 1, objective_id: "goal", state: "needs_choice",
+        existing_task_required: true, original_execution_ref: reference,
+        workspace: { id: "amber", name: "Amber", root_path: "/amber" }, outcome: "Check the count",
+      }]} enabled choose={vi.fn()} adoptionScope={{ objective: "goal", epoch: "epoch" }} />
+    </ClientTestContext></PreferencesProvider>,
+  );
+  expect(await screen.findByText("No eligible task matches this reference.")).toBeTruthy();
+  expect(screen.getByText(reference)).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
+});
+
+it("distinguishes tasks that share the original session title in the Chinese picker", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const session = "session_0123456789abcdef0123456789abcdef";
+  const candidates = ["First manifest", "Second manifest"].map((goal, index) => ({
+    run_id: "run-" + index, goal, session_id: session, session_title: "First manifest",
+    development_id: "development-" + index, workspace_id: "harbor", workspace_name: "Harbor",
+    source_version: "revision-" + index, run_status: "succeeded",
+  }));
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: candidates } });
+  render(
+    <PreferencesProvider><ClientTestContext value={clientContext()}>
+      <WorkspaceTargets rows={[{
+        id: "scope", version: 1, objective_id: "goal", state: "needs_choice",
+        existing_task_required: true, original_execution_ref: session,
+        workspace: { id: "harbor", name: "Harbor", root_path: "/harbor" }, outcome: "Check the harbor",
+      }]} enabled choose={vi.fn()} adoptionScope={{ objective: "goal", epoch: "epoch" }} />
+    </ClientTestContext></PreferencesProvider>,
+  );
+  expect((await screen.findAllByRole("radio", { name: /First manifest/ })).length).toBe(1);
+  expect(screen.getByRole("radio", { name: /Second manifest/ })).toBeTruthy();
+  expect(screen.getByText("\u539f\u6267\u884c\u7f16\u53f7")).toBeTruthy();
+});
+
 it("shows shared slots in dispatch settings and explains how a smaller window drains", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async (op) => ({

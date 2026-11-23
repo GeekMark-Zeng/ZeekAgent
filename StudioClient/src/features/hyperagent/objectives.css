@@ -967,6 +967,7 @@
 .hyper-task-choice header strong { min-width: 0; overflow-wrap: anywhere; }
 .hyper-task-choice .hyper-target-path { flex: 1 1 15ch; min-width: 0; }
 .hyper-task-choice .hyper-target-actions { margin-block-start: 8px; }
+.hyper-native-reference { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
 .hyper-adoption-picker legend { padding: 0; font-weight: 600; }
 .hyper-adoption-picker > p { margin-block: 4px 8px; color: var(--muted); }
 .hyper-adoption-options { max-height: 15rem; overflow: auto; }

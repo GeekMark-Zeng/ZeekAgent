@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_targets import (
     HyperAdoptionCandidate,
     HyperAdoptionPage,
@@ -24,6 +25,7 @@ from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_executions,
     developments,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
@@ -34,6 +36,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory import lookup
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
 from zeekagent.modules.storage.internal.persistence.run_repository import (
     run_event,
@@ -44,8 +47,8 @@ from zeekagent.modules.storage.internal.persistence.run_repository import (
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
-ADOPT = "adopt_development"
-PREFIX = "adopt:"
+ADOPT = native_bindings.ADOPTION_ACTION
+PREFIX = native_bindings.ADOPTION_PREFIX
 LIVE = ("queued", "running", "waiting_input", "waiting_approval", "paused")
 
 
@@ -181,6 +184,55 @@ def candidate(row: RowMapping) -> HyperAdoptionCandidate:
     )
 
 
+def reference_column(reference: str):
+    return {"session": _s.id, "development": _d.id, "run": _r.id, "turn": _r.turn_id}.get(
+        reference.partition("_")[0]
+    )
+
+
+async def multiple_developments(conn: AsyncConnection, session: str) -> bool:
+    return bool(await conn.scalar(select(_d.id).where(_d.session_id == session).limit(1).offset(1)))
+
+
+async def capture_reference(conn: AsyncConnection, reference: str) -> NativeReference | None:
+    field = reference_column(reference)
+    if field is None:
+        return None
+    if reference.startswith("session_") and await conn.scalar(
+        select(work_items.c.id).where(work_items.c.session_id == reference).limit(1)
+    ):
+        return None
+    rows = (
+        (await conn.execute(_sources.where(field == reference, ~_pending.exists()).limit(2)))
+        .mappings()
+        .all()
+    )
+    if not rows:
+        return None
+    original = candidate(rows[0])
+    (workspace,) = await lookup(conn, original.workspace_id)
+    selected = NativeReference(
+        reference=reference, workspace=workspace, session_id=original.session_id
+    )
+    if reference.startswith("session_") and (
+        len(rows) > 1 or await multiple_developments(conn, reference)
+    ):
+        return selected
+    await verify(conn, original.run_id, original.source_version)
+    selected.development_id = original.development_id
+    selected.run_id = original.run_id
+    selected.source_version = original.source_version
+    return selected
+
+
+def accepts_reference(pin: NativeReference, selected: HyperAdoptionCandidate) -> bool:
+    if pin.workspace.id != selected.workspace_id or pin.session_id != selected.session_id:
+        return False
+    if pin.reference.startswith("development_"):
+        return selected.development_id == pin.development_id
+    return pin.reference.startswith("session_") or selected.run_id == pin.run_id
+
+
 async def page(
     conn: AsyncConnection,
     workspace: str | None,
@@ -203,6 +255,13 @@ async def page(
             query = query.where(_w.id == choice.workspace["id"])
         elif choice.state == "needs_choice":
             query = query.where(_w.id.in_([item["id"] for item in choice.candidates]))
+        pin = await native_bindings.for_target(conn, resolution)
+        if pin:
+            query = query.where(
+                _w.location_epoch == pin.workspace.location_epoch,
+                _s.id == pin.session_id,
+                reference_column(pin.reference) == pin.reference,
+            )
         scope = canonical_json([workspace, resolution, choice.version])
     paging = await DirectoryCursor.for_query(conn, "adoption_candidates", scope)
     if workspace:
@@ -482,6 +541,23 @@ async def for_dispatch(
     ).first()
     if ticket is None:
         raise changed()
+    target = (
+        await conn.execute(
+            select(target_resolutions.c.id, target_resolutions.c.answer_text).where(
+                target_resolutions.c.work_item_id == item,
+                target_resolutions.c.objective_id == goal,
+                target_resolutions.c.input_revision == revision,
+            )
+        )
+    ).one()
+    if not target.answer_text:
+        pin = await native_bindings.for_target(conn, target.id)
+        if (
+            pin
+            and pin.reference.startswith("session_")
+            and await multiple_developments(conn, pin.session_id)
+        ):
+            raise changed()
     proof = ticket.cause_ref.rsplit("/", 1)[-1]
     result = await verify(conn, ticket.scope_id, proof, item=item)
     if result.workspace_id != workspace or ticket.cause_ref != decision_ref(

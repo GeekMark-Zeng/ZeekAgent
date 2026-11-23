@@ -28,6 +28,7 @@ class HyperTargetResolution(StrictModel):
     work_item_id: str | None
     answer_text: str | None
     existing_task_required: bool = Field(default=False, exclude_if=lambda value: not value)
+    original_execution_ref: str | None = Field(default=None, exclude_if=lambda value: value is None)
     instruction_received: bool = Field(default=False, exclude_if=lambda value: not value)
     adoption_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 

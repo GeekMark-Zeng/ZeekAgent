@@ -13,6 +13,7 @@ from zeekagent.domain.hyper_source_text import addressed_ranges, native_executio
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
+from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
     execution_owner,
 )
@@ -252,8 +253,29 @@ async def receiver_passages(
     for origin, reference in mentioned:
         if reference == item:
             continue
-        if assigned_ranges is not None and native_execution_reference(reference):
-            if (await execution_owner(conn, reference, objective=source.objective_id)).task == item:
+        if native_execution_reference(reference):
+            explicit = await native_bindings.for_reference(conn, origin, reference)
+            if explicit:
+                if await native_bindings.owns_passage(
+                    conn,
+                    source.objective_id,
+                    source.revision,
+                    target.proposal_index,
+                    origin,
+                    explicit,
+                ):
+                    continue
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The original passage names a different task.",
+                    409,
+                    details={"reason": "source_receiver_mismatch"},
+                )
+            if (
+                assigned_ranges is not None
+                and (await execution_owner(conn, reference, objective=source.objective_id)).task
+                == item
+            ):
                 continue
         if re.fullmatch(r"hitem_[0-9a-f]{32}", reference):
             raise ServiceError(

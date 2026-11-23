@@ -38,8 +38,11 @@ async def assign_sources(
     objective: str,
     plan_revision: int,
     claims: list[HyperSourceAssignment],
+    native_passages: list[tuple[int, int, int]] | None = None,
 ) -> None:
     grouped: dict[int, list[HyperSourceAssignment]] = defaultdict(list)
+    if native_passages:
+        grouped[plan_revision] = []
     for proposed in claims:
         grouped[proposed.input_revision].append(proposed)
     if not grouped:
@@ -70,8 +73,12 @@ async def assign_sources(
     values = []
     for source, revision, text in messages:
         prior = old[source]
-        boundaries = (i for row in prior for i in (row.start_offset, row.end_offset))
+        fixed = (native_passages or []) if revision == plan_revision else []
+        named_receivers = {owner for _, _, owner in fixed}
+        boundaries = {i for row in prior for i in (row.start_offset, row.end_offset)}
+        boundaries.update(bound for start, end, _ in fixed for bound in (start, end))
         index = 0
+        native_index = 0
         for start, end, claim in source_passages(text, grouped[revision], boundaries):
             while index < len(prior) and prior[index].end_offset <= start:
                 index += 1
@@ -81,6 +88,19 @@ async def assign_sources(
                 and prior[index].joint_required
             )
             participants = claim.participant_indices if claim else []
+            owner = claim.owner_index if claim else None
+            while native_index < len(fixed) and fixed[native_index][1] <= start:
+                native_index += 1
+            if (
+                native_index < len(fixed)
+                and fixed[native_index][0] <= start < fixed[native_index][1]
+            ):
+                owner = fixed[native_index][2]
+                participants = [owner]
+            elif named_receivers:
+                participants = [index for index in participants if index not in named_receivers]
+                if owner in named_receivers:
+                    owner = None
             values.append(
                 dict(
                     objective_id=objective,
@@ -89,7 +109,7 @@ async def assign_sources(
                     start_offset=start,
                     end_offset=end,
                     plan_revision=plan_revision,
-                    owner_index=claim.owner_index if claim else None,
+                    owner_index=owner,
                     participant_indices=participants,
                     joint_required=was_joint or len(participants) > 1,
                 )

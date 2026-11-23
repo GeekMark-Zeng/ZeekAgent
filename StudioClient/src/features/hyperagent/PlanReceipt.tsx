@@ -6,6 +6,7 @@ import { Button, Glyph } from "../../ui";
 import { Pager } from "./CoordinationPage";
 
 const planningReasons: Record<string, string> = {
+  native_recipient_unclear: "The proposed outcomes could not be matched to the tasks you named.",
   required_source_route_denied:
     "Earlier messages are restricted to their original model route.",
   coordination_memory_changed: "A coordination preference changed while the model was working.",
