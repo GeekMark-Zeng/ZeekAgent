@@ -2,8 +2,13 @@
 
 import asyncio
 import json
+import os
+import sqlite3
+import sys
+from contextlib import closing
 
 import httpx2
+import pytest
 
 from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
@@ -12,7 +17,7 @@ from tests.api.test_hyperagent_dispatch import (
     wait_status,
     wait_task,
 )
-from tests.api.test_hyperagent_objectives import ROOT, key, open_local
+from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
 from tests.api.test_hyperagent_planning import accepted, document, planner, wait_plan, write
 from tests.api.test_hyperagent_restore_review import restore
 from tests.integrations.test_models import chat_stream
@@ -29,6 +34,116 @@ async def switch(http, state, enabled, token):
         json={"database_epoch": state.json()["database_epoch"], "enabled": enabled},
         headers={**key(token), "If-Match": state.headers["etag"]},
     )
+
+
+async def test_new_installation_requires_user_activation_before_its_first_objective(tmp_path):
+    settings = AppSettings(data_dir=tmp_path)
+    write(tmp_path, document())
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        initial = await http.get(ROOT)
+        assert initial.status_code == 200
+        assert (initial.json()["enabled"], initial.json()["dispatch_enabled"]) == (False, False)
+        epoch = initial.json()["database_epoch"]
+        response = await http.post(
+            ROOT + "/objectives",
+            json={"database_epoch": epoch, "text": "Inspect the Harbor delivery."},
+            headers=key("while-disabled"),
+        )
+        assert response.status_code == 409, response.text
+        assert response.json()["error"]["details"]["reason"] == "coordination_disabled"
+        assert (await http.get(ROOT + "/objectives")).json()["items"] == []
+        enabled = await switch(http, initial, True, "first-opt-in")
+        assert enabled.status_code == 200 and enabled.json()["dispatch_enabled"] is False
+        identity = await accepted(http, epoch, "Inspect the Harbor delivery.", "after-opt-in")
+    reopened = create_app(settings, start_executor=False)
+    async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
+        saved = await http.get(ROOT)
+        assert saved.json()["enabled"] is True and saved.headers["etag"] == enabled.headers["etag"]
+        assert (await http.get(f"{ROOT}/objectives/{identity}")).status_code == 200
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not os.environ.get("ZEEK_HYPER_COMPARE_STUDIO"),
+    reason="Requires an explicitly selected packaged Studio",
+)
+async def test_packaged_first_installation_retains_the_users_opt_in_after_studio_restarts(tmp_path):
+    from tests.runtime.hyperagent_packaged_inventory import running_studio
+
+    image = os.environ["ZEEK_HYPER_COMPARE_STUDIO"]
+    async with running_studio(tmp_path, image) as (client, original_build):
+        initial = await client.get(ROOT)
+        epoch = initial.json()["database_epoch"]
+        assert not initial.json()["enabled"] and not initial.json()["dispatch_enabled"]
+        rejected = await client.post(
+            ROOT + "/objectives",
+            headers=key("cold-start"),
+            json={"database_epoch": epoch, "text": "Review Harbor."},
+        )
+        assert rejected.status_code == 409
+        assert rejected.json()["error"]["details"]["reason"] == "coordination_disabled"
+        enabled = await switch(client, initial, True, "user-opt-in")
+        assert enabled.status_code == 200 and enabled.json()["enabled"]
+    async with running_studio(tmp_path, image) as (client, reopened_build):
+        assert reopened_build == original_build
+        restored = await client.get(ROOT)
+        assert restored.json()["database_epoch"] == epoch
+        assert restored.headers["etag"] == enabled.headers["etag"]
+        assert restored.json()["enabled"] and not restored.json()["dispatch_enabled"]
+        assert (await client.get(ROOT + "/objectives")).json()["items"] == []
+
+
+@pytest.mark.parametrize("strategy", ["standard", "goal"])
+async def test_direct_sessions_can_start_before_the_first_coordinator_opt_in(tmp_path, strategy):
+    async with dispatch_service(tmp_path, [], activate_on_first_start=False) as (_, http, *_):
+        workspace = await register(http, tmp_path / "project")
+        started = await http.post(
+            "/api/v1/sessions",
+            headers=key("direct-session"),
+            json={
+                "workspace_id": workspace["id"],
+                "execution_mode": "trusted_local",
+                "verification_strategy": strategy,
+                "permission_level": "workspace_readonly",
+                "input": {"content_blocks": [{"type": "text", "text": "Review the checklist."}]},
+            },
+        )
+        assert started.status_code == 201, started.text
+        native = started.json()
+        assert native["run"]["run_id"]
+        assert native["session"]["permission_level"] == "workspace_readonly"
+        developments = await http.get(f"/api/v1/sessions/{native['session']['id']}/developments")
+        (development,) = developments.json()["items"]
+        assert development["verification_policy"]["strategy"] == strategy
+        assert not (await http.get(ROOT)).json()["enabled"]
+        assert (await http.get(ROOT + "/objectives")).json()["items"] == []
+
+
+@pytest.mark.parametrize("previous", [None, {"dispatch_enabled": True, "max_active_work_items": 3}])
+async def test_existing_database_without_an_activation_field_keeps_its_legacy_choice(
+    tmp_path, previous
+):
+    settings = AppSettings(data_dir=tmp_path)
+    write(tmp_path, document())
+    original = create_app(settings, start_executor=False)
+    async with original.router.lifespan_context(original):
+        pass
+    # Earlier coordinator versions used an implicit enabled policy when no record existed.
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as db, db:
+        db.execute("DELETE FROM zeek_service_meta WHERE key='hyperagent.coordinator_model'")
+        if previous:
+            db.execute(
+                "INSERT INTO zeek_service_meta(key, value_json, version) VALUES(?, ?, ?)",
+                ("hyperagent.coordinator_model", json.dumps(previous), 3),
+            )
+    reopened = create_app(settings, start_executor=False)
+    async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
+        legacy = await http.get(ROOT)
+        assert legacy.json()["enabled"] and legacy.json()["dispatch_enabled"] is bool(previous)
+        assert legacy.json()["max_active_work_items"] == (3 if previous else 5)
+        disabled = await switch(http, legacy, False, "record-choice")
+        assert disabled.status_code == 200 and not disabled.json()["enabled"]
+        assert disabled.json()["dispatch_enabled"] == legacy.json()["dispatch_enabled"]
 
 
 async def test_switch_releases_inflight_planning_and_preserves_accepted_receipts_across_restart(
@@ -145,6 +260,7 @@ async def test_delayed_provider_reply_cannot_publish_after_switch_is_reopened(tm
 
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(provider))
     async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
         state = await http.get(ROOT)
         goal = await accepted(
             http, state.json()["database_epoch"], "Check the delivery.", "initial"

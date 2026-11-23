@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 import httpx2
 from sqlalchemy import func, select
 
-from tests.api.test_hyperagent_objectives import ROOT, key, open_local
+from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
 from tests.api.test_session_starts import wait_job
 from tests.integrations.test_models import binding
 from tests.runtime.test_intent_pipeline import json_stream
@@ -118,9 +118,12 @@ async def planner(root, proposals=None, *, dependencies=(), source_assignments=N
             200, headers={"Content-Type": "text/event-stream"}, content=json_stream(result).encode()
         )
 
+    first_start = not (root / "zeek.db").exists()
     app = create_app(AppSettings(data_dir=root), model_transport=httpx2.MockTransport(respond))
     async with app.router.lifespan_context(app), open_local(app) as client:
         try:
+            if first_start:
+                await enable_coordination(client)
             yield app, client, calls, entered, release
         finally:
             release.set()
@@ -318,6 +321,7 @@ async def test_restored_queued_decision_cannot_send_even_after_database_activati
     transport = httpx2.MockTransport(unexpected)
     app = create_app(settings, model_transport=transport)
     async with app.router.lifespan_context(app), open_local(app) as client:
+        await enable_coordination(client)
         capacity = app.state.memory_extraction.model.capacity
         for _ in range(settings.limits.concurrent_model_requests):
             await capacity.acquire()

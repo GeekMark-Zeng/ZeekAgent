@@ -69,6 +69,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
 from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import (
     install_item_totals,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    INSTALL_DISABLED,
+    MODEL_SETTING,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     assignment_history,
@@ -279,4 +283,5 @@ async def initialize_schema(engine: AsyncEngine) -> None:
             "memory_id UNINDEXED, tokens, tokenize='unicode61 remove_diacritics 2')"
         )
         await connection.execute(insert(schema_version).values(version_num=SCHEMA_REVISION))
+        await connection.exec_driver_sql(INSTALL_DISABLED, (MODEL_SETTING,))
         await install_item_totals(connection)

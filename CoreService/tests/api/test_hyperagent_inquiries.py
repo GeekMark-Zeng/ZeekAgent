@@ -6,7 +6,6 @@ import json
 import pytest
 
 from tests.api.test_artifacts import app as app
-from tests.api.test_artifacts import client as client
 from tests.api.test_hyperagent_directed_inputs import native_inputs, send, source_record
 from tests.api.test_hyperagent_dispatch import (
     ROOT,
@@ -16,6 +15,7 @@ from tests.api.test_hyperagent_dispatch import (
     register,
     wait_status,
 )
+from tests.api.test_hyperagent_objectives import client as client
 from tests.api.test_hyperagent_objectives import open_local
 from tests.api.test_hyperagent_receiver_instructions import dispatched
 from tests.api.test_hyperagent_task_controls import change

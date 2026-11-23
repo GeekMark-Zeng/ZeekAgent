@@ -1,9 +1,17 @@
 ---
 status: historical
-reviewed: 2026-11-23
+reviewed: 2026-11-24
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-24 首次使用 HyperAgent 的用户开关
+
+新安装原先会立即接受协调目标，只将自动派工设为关闭。修复后，Windows x64 打包客户端用全新配置启动，服务报告两个开关都关闭。尝试发送目标得到 `coordination_disabled`，没有产生目标。通过用户设置接口开启协调，完整退出客户端，再以同一配置启动，数据库代次和设置版本保持一致，协调已开启，自动派工仍关闭。两次启动和退出分别由两个真实 Studio 进程完成。[首次启用与重启回归](../../../../CoreService/tests/api/test_hyperagent_activation.py)
+
+测试另行核对了普通和 Goal 工作区会话可在首次启用协调前开始，以及旧版用户的隐式启用、已保存的派工偏好和手动关闭选择。最终包内 1,448 个服务 Python 文件的相对路径与内容均与本次源码一致。前端 ASAR 相同的两份包仍可能搭载不同的服务，打包对照现在会分别记录两者的指纹。[首次使用说明](../../../guides/studio-client.md#暂停-hyperagent) · [打包回放](../../../../CoreService/tests/runtime/hyperagent_packaged_inventory.py)
+
+这份包另用相同输入完成八次库存修复。每份交付从四项外部评分全失败变为四项全通过，八份均完成正式验收。两轮中，每种入口的普通策略都比各自的 Goal 先完成，Goal 每次多完成一次独立浏览器复核。[两轮实测结果](../../verification/core-service/hyperagent-packaged-inventory-2026-11-23.md#11-月-24-日首次启用修复后的对照)
 
 ## 2026-11-23 工作区 Chromium 按验证回收
 

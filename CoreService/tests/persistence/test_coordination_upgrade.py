@@ -142,6 +142,24 @@ async def test_previous_format_upgrades_settings_history_without_inventing_grant
         ).fetchone() == (epoch,)
 
 
+@pytest.mark.parametrize(("revision", "enabled"), [("current-11", False), ("current-12", True)])
+async def test_upgrading_keeps_coordination_disabled_when_the_feature_is_new(
+    tmp_path, revision, enabled
+):
+    from tests.api.test_hyperagent_objectives import ROOT, open_local
+    from zeekagent.modules.service.bootstrap import create_app
+
+    settings, data, _ = await previous_database(tmp_path, revision)
+    with closing(sqlite3.connect(data)) as db, db:
+        db.execute("DELETE FROM zeek_service_meta WHERE key='hyperagent.coordinator_model'")
+    await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        state = await http.get(ROOT)
+        assert state.status_code == 200
+        assert (state.json()["enabled"], state.json()["dispatch_enabled"]) == (enabled, False)
+
+
 async def test_upgrading_current_20_keeps_existing_data_without_issuing_live_authority(tmp_path):
     settings = AppSettings(data_dir=tmp_path / "data")
     service = Connections(settings)

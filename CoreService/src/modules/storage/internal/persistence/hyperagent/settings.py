@@ -8,6 +8,12 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 MODEL_SETTING = "hyperagent.coordinator_model"
+# Revision one denotes the legacy implicit choice. Store the first explicit policy at revision two.
+INSTALL_DISABLED = (
+    "INSERT INTO zeek_service_meta (key, value_json, version) "
+    """VALUES (?, '{"enabled":false}', 2) """
+    "ON CONFLICT(key) DO NOTHING"
+)
 INTAKE_PREFIX = "hyperagent.workspace_intake:"
 MODEL_JOBS = ("hyper_coordination", "hyper_review", "hyper_experience")
 
@@ -69,7 +75,7 @@ def workspace_intake_revision(workspace: ColumnElement[str]) -> ColumnElement[in
 class CoordinationSettings(StrictModel):
     model_ref: str | None = None
     provider_id: str | None = None
-    enabled: bool = True
+    enabled: bool = True  # Databases that already had coordination may omit this field.
     activation_epoch: PositiveInt = 1
     dispatch_enabled: bool = False
     max_active_work_items: PositiveInt = 5

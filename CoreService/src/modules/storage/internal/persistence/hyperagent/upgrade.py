@@ -29,6 +29,10 @@ from zeekagent.modules.storage.internal.persistence.database_schema import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import CONTEXT_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import HANDOFF_TABLES
 from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import PROFILE_TABLES
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    INSTALL_DISABLED,
+    MODEL_SETTING,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
@@ -136,6 +140,7 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         pending = tuple(table for table in COORDINATION_TABLES if table not in prior)
     elif revision in {"current-10", "current-11"}:
         pending = COORDINATION_TABLES
+        target.execute(INSTALL_DISABLED, (MODEL_SETTING,))
     else:
         raise ValueError("Unsupported source revision for coordination upgrade.")
     dialect = sqlite.dialect()

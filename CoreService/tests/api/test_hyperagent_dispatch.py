@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from tests.api.test_copy_dispatch import occupied_writer
-from tests.api.test_hyperagent_objectives import ROOT, key, open_local
+from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
 from tests.api.test_hyperagent_planning import accepted, document, wait_plan, write
 from tests.api.test_hyperagent_targets import register
 from tests.api.test_memory_extraction import extraction_job
@@ -71,6 +71,7 @@ async def dispatch_service(
     embedding_reply=None,
     verification_requested=False,
     intent_reply=None,
+    activate_on_first_start=True,
 ):
     config = document() if config is None else config
     if memory:
@@ -128,6 +129,7 @@ async def dispatch_service(
             200, content=data.encode(), headers={"content-type": "text/event-stream"}
         )
 
+    first_start = not (tmp_path / "zeek.db").exists()
     app = create_app(
         AppSettings(data_dir=tmp_path, port=port, limits={"concurrent_runs": capacity}),
         model_transport=httpx2.MockTransport(respond),
@@ -135,6 +137,8 @@ async def dispatch_service(
     )
     async with app.router.lifespan_context(app), open_local(app) as client:
         try:
+            if first_start and activate_on_first_start:
+                await enable_coordination(client)
             yield app, client, release, invoked, seen
         finally:
             release.set()
@@ -145,7 +149,12 @@ async def allow_dispatch(client, window=5):
     epoch = state.json()["database_epoch"]
     reply = await client.patch(
         ROOT,
-        json={"database_epoch": epoch, "dispatch_enabled": True, "max_active_work_items": window},
+        json={
+            "database_epoch": epoch,
+            "enabled": True,
+            "dispatch_enabled": True,
+            "max_active_work_items": window,
+        },
         headers={**key("allow"), "If-Match": state.headers["etag"]},
     )
     assert reply.status_code == 200, reply.text

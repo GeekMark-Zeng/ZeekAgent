@@ -3,11 +3,11 @@
 import asyncio
 
 import httpx
+import pytest
 from sqlalchemy import delete, func, select
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
-from tests.api.test_artifacts import client as client
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
@@ -20,6 +20,25 @@ ROOT = "/api/v1/hyperagent"
 
 def key(value):
     return {"Idempotency-Key": value}
+
+
+async def enable_coordination(http):
+    state = await http.get(ROOT)
+    assert state.status_code == 200
+    if not state.json()["enabled"]:
+        enabled = await http.patch(
+            ROOT,
+            json={"database_epoch": state.json()["database_epoch"], "enabled": True},
+            headers={**key("test-user-enables-coordination"), "If-Match": state.headers["etag"]},
+        )
+        assert enabled.status_code == 200 and enabled.json()["enabled"], enabled.text
+
+
+@pytest.fixture
+async def client(app):
+    async with open_local(app) as http:
+        await enable_coordination(http)
+        yield http
 
 
 async def test_pause_is_admitted_while_exclusive_maintenance_is_still_waiting(app, client):
@@ -141,6 +160,7 @@ async def test_objective_and_followups_reopen_after_service_restart(tmp_path):
     settings = AppSettings(data_dir=tmp_path)
     first = create_app(settings, start_executor=False)
     async with first.router.lifespan_context(first), open_local(first) as client:
+        await enable_coordination(client)
         epoch = (await client.get(ROOT)).json()["database_epoch"]
         path = ROOT + "/objectives"
         accepted = await client.post(
@@ -229,6 +249,7 @@ async def test_restored_objective_requires_review_after_activation_and_refuses_p
     maintenance = DatabaseMaintenance(settings)
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:
+        await enable_coordination(client)
         epoch = (await client.get(ROOT)).json()["database_epoch"]
         original = {"database_epoch": epoch, "text": "Original request"}
         accepted = await client.post(ROOT + "/objectives", json=original, headers=key("same"))

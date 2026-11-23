@@ -17,7 +17,7 @@ from tests.api.test_hyperagent_dispatch import (
 from tests.api.test_hyperagent_experience import LESSON, PRIVATE, REPORT, preference_matching
 from tests.api.test_hyperagent_inquiries import send, source_record
 from tests.api.test_hyperagent_memories import remember
-from tests.api.test_hyperagent_objectives import ROOT, key, open_local
+from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
 from tests.api.test_hyperagent_planning import accepted, choose, document, wait_plan, write
 from tests.api.test_hyperagent_receiver_instructions import dispatched
 from tests.integrations.test_models import chat_stream
@@ -94,11 +94,14 @@ async def service(root, config=None, *, on_embed=None, limits=None):
             200, headers={"content-type": "text/event-stream"}, content=json_stream(result).encode()
         )
 
+    first_start = not (root / "zeek.db").exists()
     app = create_app(
         AppSettings(data_dir=root, limits=limits or {}),
         model_transport=httpx2.MockTransport(respond),
     )
     async with app.router.lifespan_context(app), open_local(app) as client:
+        if first_start:
+            await enable_coordination(client)
         yield app, client, requests, chats
 
 

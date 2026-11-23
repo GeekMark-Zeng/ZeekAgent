@@ -49,6 +49,21 @@ native_comparison = pytest.mark.skipif(
 )
 
 
+def test_packaged_comparison_identifies_a_service_change_with_the_same_desktop_bundle(tmp_path):
+    from tests.runtime.hyperagent_packaged_inventory import studio_image
+
+    image = tmp_path / "zeekagent-studio.exe"
+    image.touch()
+    service = tmp_path / "resources/core-runtime/Lib/site-packages/zeekagent"
+    service.mkdir(parents=True)
+    (tmp_path / "resources/app.asar").write_bytes(b"same desktop")
+    module = service / "__init__.py"
+    module.write_text("enabled = True\n")
+    before = studio_image(image)
+    module.write_text("enabled = False\n")
+    assert studio_image(image) != before
+
+
 async def admit_sample(events, client, workspace, epoch, entry, strategy, start):
     policy = {"verification_strategy": strategy, "permission_level": "workspace_full"}
     goal = None

@@ -405,7 +405,7 @@ async def test_file_designation_retries_compare_the_original_scope_after_cache_e
 
 
 async def test_restoring_a_designation_requires_review_before_it_can_be_used(tmp_path):
-    from tests.api.test_hyperagent_objectives import open_local
+    from tests.api.test_hyperagent_objectives import enable_coordination, open_local
     from zeekagent.config import AppSettings
     from zeekagent.modules.service.bootstrap import create_app
     from zeekagent.modules.service.internal.application.database_maintenance import (
@@ -415,6 +415,7 @@ async def test_restoring_a_designation_requires_review_before_it_can_be_used(tmp
     settings = AppSettings(data_dir=tmp_path / "service")
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:
+        await enable_coordination(client)
         left = await register(client, tmp_path / "one" / "docs", "Docs")
         right = await register(client, tmp_path / "two" / "website", "Website")
         epoch = (await client.get(ROOT)).json()["database_epoch"]
