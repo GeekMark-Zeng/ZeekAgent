@@ -10,6 +10,7 @@ from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffSt
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
+from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistrationState
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.domain.verification_policy import VerificationStrategy
@@ -124,6 +125,20 @@ class HyperInputReceipt(StrictModel):
 
 
 class HyperObjectiveSummary(StrictModel):
+    directory_status: (
+        Literal[
+            "queued",
+            "running",
+            "cancelling",
+            "cancelled",
+            "failed",
+            "recovery_required",
+            "created",
+            "registered",
+            "reused",
+        ]
+        | None
+    ) = Field(default=None, exclude_if=lambda v: v is None)
     id: str
     title: str
     intent: HyperIntent
@@ -187,6 +202,9 @@ class HyperInputSummary(StrictModel):
     input_revision: PositiveInt
     delivery_state: str
     profile_edit: HyperProfileEdit | None = Field(default=None, exclude_if=lambda v: v is None)
+    workspace_registrations: list[HyperWorkspaceRegistrationState] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     deliveries: list[HyperInputDelivery] = Field(default_factory=list, exclude_if=lambda v: not v)
     completions: list[HyperFinalNotice] = Field(default_factory=list, exclude_if=lambda v: not v)
     execution_settings: HyperExecutionPreferences | None

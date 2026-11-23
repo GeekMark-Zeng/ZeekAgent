@@ -12,7 +12,7 @@ export function useObjectiveLayout() {
     if (!node) return;
     const measure = () => {
       const width = node.getBoundingClientRect().width;
-      setCompact(width > 0 && width <= 620);
+      setCompact(width > 0 && width <= 760);
     };
     measure();
     const observer =

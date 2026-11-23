@@ -85,6 +85,8 @@ async def record_local_input(
     key: str,
     state: str,
     edit: HyperProfileEdit | None = None,
+    *,
+    source_id: str | None = None,
 ) -> tuple[str, int, int]:
     g = objectives.c
     current = (
@@ -98,7 +100,7 @@ async def record_local_input(
     ).one_or_none()
     if current is None:
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
-    source, revision = new_id("hinput"), (current.last_message or 0) + 1
+    source, revision = source_id or new_id("hinput"), (current.last_message or 0) + 1
     now = utc_now().isoformat()
     await tx.connection.execute(
         insert(inputs).values(
@@ -112,6 +114,9 @@ async def record_local_input(
             issuer_ref="local_user",
             text=body.text,
             content_digest=content_digest(body.text),
+            execution_settings=body.execution_settings.model_dump(mode="json")
+            if body.execution_settings
+            else None,
             control_epoch=current.control_epoch,
             delivery_state=state,
             profile_edit=edit.model_dump(mode="json") if edit else None,

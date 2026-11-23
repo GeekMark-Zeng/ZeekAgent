@@ -99,7 +99,11 @@ async def test_create_requires_an_explicit_original_request_for_this_exact_folde
         ("Use the workspace at {path}.", False, "directory_missing"),
         ("Use the workspace at {path}.", True, "directory_creation_not_authorized"),
         ("Do not create an empty workspace at {path}.", True, "directory_creation_not_authorized"),
-        ("Create an empty workspace at {path}-other.", True, "path_not_in_user_input"),
+        (
+            "Inspect the request to create an empty workspace at {path}-other.",
+            True,
+            "path_not_in_user_input",
+        ),
     ],
 )
 async def test_a_mentioned_missing_folder_is_never_implicitly_created(
@@ -289,12 +293,12 @@ async def test_os_refusal_before_creating_a_folder_reports_a_known_failure(
     )
 
     root = tmp_path / "unwritable"
-    source = await original(host, f'Create an empty workspace at "{root}".')
 
     def denied(_binding):
         raise PermissionError("The host denied creating this directory.")
 
     monkeypatch.setattr(management, "create_empty_child", denied)
+    source = await original(host, f'Create an empty workspace at "{root}".')
     accepted = await host.post(
         REGISTER,
         json={**source, "root_path": str(root), "create_directory": True},

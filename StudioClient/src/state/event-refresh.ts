@@ -29,7 +29,8 @@ const operations: Record<string, readonly OperationId[]> = {
     "listHyperWorkspaceActivity",
     "getHyperWorkspaceProfile",
   ],
-  "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
+  "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective",
+    "listHyperObjectives", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
     "getHyperLatestProgressReport",
     "listHyperMemories", "getHyperMemory",

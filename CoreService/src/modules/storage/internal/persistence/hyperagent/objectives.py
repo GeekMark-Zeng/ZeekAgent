@@ -1,7 +1,7 @@
 """Atomic intake, query and control of user-owned coordination objectives."""
 
 from functools import partial
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import case, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -39,6 +39,7 @@ from zeekagent.domain.hyper_restore import (
     HyperResumeRequest,
 )
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
+from zeekagent.domain.hyper_workspace_registration import directory_instruction
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import (
     canonical_json,
@@ -103,6 +104,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
 from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import work_item_count
+from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
+    directory_objective_status,
+    registration_history,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     ReviewedRoot,
     VerifyRoot,
@@ -142,6 +147,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory 
     current_alias_cutoff,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import WorkItemQueue
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_registration import (
+    PreparedDirectory,
+    WorkspaceRegistrationJournal,
+)
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
     Transaction,
@@ -149,10 +158,14 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 )
 
 ROOT = "/api/v1/hyperagent/objectives"
+DERIVED_SUMMARY_FIELDS: dict[str, ColumnElement[Any]] = {
+    "input_revision": func.coalesce(
+        latest_input(objectives.c.id), objectives.c.input_revision
+    ).label("input_revision"),
+    "directory_status": directory_objective_status().label("directory_status"),
+}
 OBJECTIVE_FIELDS = [
-    func.coalesce(latest_input(objectives.c.id), objectives.c.input_revision).label(name)
-    if name == "input_revision"
-    else objectives.c[name]
+    DERIVED_SUMMARY_FIELDS[name] if name in DERIVED_SUMMARY_FIELDS else objectives.c[name]
     for name in HyperObjectiveSummary.model_fields
 ]
 CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
@@ -243,11 +256,14 @@ class ObjectiveJournal:
         planning: PlanningJournal | None = None,
         preferences: CoordinationMemoryJournal | None = None,
         verify_root: VerifyRoot | None = None,
+        *,
+        registrations: WorkspaceRegistrationJournal | None = None,
     ):
         self.database = database
         self.planning = planning
         self.preferences = preferences
         self.verify_root = verify_root
+        self.registrations = registrations
         self.target_policy = target_policy
         self.task_queue = task_queue
 
@@ -356,7 +372,15 @@ class ObjectiveJournal:
             fields = [
                 name
                 for name in HyperInputSummary.model_fields
-                if name not in {"planning", "file_handoffs", "completions", "deliveries", "inquiry"}
+                if name
+                not in {
+                    "planning",
+                    "file_handoffs",
+                    "completions",
+                    "deliveries",
+                    "inquiry",
+                    "workspace_registrations",
+                }
             ]
             statement = (
                 select(*(inputs.c[name] for name in fields), *planning_fields(plan_view))
@@ -380,6 +404,9 @@ class ObjectiveJournal:
                 .all()
             )
             rules = await original_rules(connection, [row.id for row in rows[:limit]])
+            directories = await registration_history(
+                connection, identity, [row.id for row in rows[:limit]]
+            )
             readbacks = await inquiry_receipts(
                 connection,
                 identity,
@@ -399,6 +426,7 @@ class ObjectiveJournal:
                     **{name: row[name] for name in fields},
                     "planning": planning_receipt(row),
                     "file_handoffs": rules.get(row.id, []),
+                    "workspace_registrations": directories.get(row.id, []),
                     "deliveries": deliveries.get(row.id, []),
                     "completions": notices.get(row.input_revision, []),
                     "inquiry": readbacks.get(row.id),
@@ -441,6 +469,12 @@ class ObjectiveJournal:
             execution_refs.append(chosen.id)
         route_marker = "hroute_" + sha256_hex(key)
         lookup: ModelLookup | None = None
+        command = (
+            directory_instruction(body.text, standalone=True)
+            if self.registrations and not body.file_handoffs and not chosen and not execution_refs
+            else None
+        )
+        capture: PreparedDirectory | None = None
         profile_command = (
             alias_command(body.text)
             if settings is None and not body.file_handoffs and not chosen
@@ -465,7 +499,7 @@ class ObjectiveJournal:
         if span:
             execution_refs = []
             kind = None
-        if reviewed and (span or kind or profile_command or execution_refs):
+        if reviewed and (span or kind or profile_command or command or execution_refs):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
                 "Describe remaining work in a fresh coordination instruction.",
@@ -475,7 +509,11 @@ class ObjectiveJournal:
         references: list[HyperReportReference] = []
 
         async def prepare() -> None:
-            nonlocal lookup, snapshot, roots
+            nonlocal lookup, snapshot, roots, capture
+            if command and self.registrations:
+                if not await self.registrations.already_submitted(identity, key):
+                    capture = await self.registrations.prepare_command(identity, body, command)
+                return
             if reviewed and identity:
                 roots = await verify_review_roots(
                     self.database, identity, *reviewed, self.verify_root
@@ -657,6 +695,18 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
+            if capture and self.registrations:
+                source, revision, version = await self.registrations.record_command(
+                    tx, objective_id, body, key, capture
+                )
+                if identity is None:
+                    await tx.append_event(
+                        EventDraft(
+                            type="hyper.objective.changed",
+                            payload={"objective_id": objective_id, "version": version},
+                        )
+                    )
+                return receipt(objective_id, source, revision, version)
             if span and self.preferences:
                 selected = None
                 if lookup:
@@ -921,7 +971,7 @@ class ObjectiveJournal:
             accept,
             expected_database_epoch=body.database_epoch,
             semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
-            prepare=prepare if self.planning or kind else None,
+            prepare=prepare if self.planning or kind or command else None,
             response_projection=include_saved_plan if reviewed and plan_view == "full" else None,
         )
         if span and self.preferences:

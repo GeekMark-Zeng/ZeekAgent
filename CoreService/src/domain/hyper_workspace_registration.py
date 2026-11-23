@@ -34,6 +34,20 @@ class WorkspaceRegistrationJobResult(StrictModel):
     _vcs: Literal["git", "none"] = PrivateAttr(default="none")
 
 
+class HyperWorkspaceRegistrationState(StrictModel):
+    root_path: NonemptyString
+    status: Literal[
+        "queued", "running", "cancelling", "cancelled", "failed", "recovery_required", "succeeded"
+    ]
+    job_id: NonemptyString | None = Field(default=None, exclude_if=lambda v: v is None)
+    outcome: Literal["registered", "created", "reused"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    workspace_id: NonemptyString | None = Field(default=None, exclude_if=lambda v: v is None)
+    reason: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    message: str | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
 def directory_error(reason: str, message: str, status: int) -> ServiceError:
     code = {403: ErrorCode.PERMISSION_DENIED, 409: ErrorCode.DEPENDENCY_CONFLICT}.get(
         status, ErrorCode.INVALID_REQUEST
@@ -76,12 +90,24 @@ _SUFFIX = rf"(?:\s*(?:relative to|under|\u76f8\u5bf9\u4e8e|\u57fa\u51c6\u76ee\u5
 _PATTERNS = tuple((create, re.compile(rule + _SUFFIX, re.I)) for create, rule in _COMMANDS)
 
 
-def directory_instruction(message: str) -> DirectoryInstruction | None:
+def _unquote(value: str) -> str:
+    closing = {'"': '"', "'": "'", "\x60": "\x60", "\u201c": "\u201d"}
+    return value[1:-1] if closing.get(value[0]) == value[-1] else value
+
+
+def directory_instruction(message: str, *, standalone: bool = False) -> DirectoryInstruction | None:
     original = message.strip().rstrip(".!\u3002\uff01").rstrip()
     for create, pattern in _PATTERNS:
         if match := pattern.fullmatch(original):
-            root = match["root"].strip("\"'\x60\u201c\u201d")
-            base = match["base"].strip("\"'\x60\u201c\u201d") if match["base"] else None
+            root = _unquote(match["root"])
+            base = _unquote(match["base"]) if match["base"] else None
+            if standalone and not create and base is None and not Path(root).is_absolute():
+                # A named workspace in a placement instruction is resolved by the directory planner.
+                register = re.match(
+                    r"(?:please\s+)?register\b|(?:\u8bf7)?\u6ce8\u518c", original, re.I
+                )
+                if not register and not any(separator in root for separator in ("/", "\\")):
+                    return None
             return DirectoryInstruction(root, base, create)
     return None
 

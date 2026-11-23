@@ -209,6 +209,10 @@ Windows 实机回放中，服务和页面先分别通过本地检查，页面随
 
 ### 用户指定目录的注册与恢复
 
+普通目标提交和跟进消息都能受理一条独立的目录管理指令。宿主在写事务前核对原话和路径，然后将原消息与注册作业一并提交。已有计划中的单独目录操作保留原来的计划修订。纯目录操作可以在没有配置协调模型时完成，也不会创建项目 Session 或 Run。目录不可用时，原对话保留具体路径及失败原因。[原消息、重启与版本回归](../../../CoreService/tests/api/test_hyperagent_directory_conversation.py)
+
+原消息的 `workspace_registrations` 从管理作业读取状态、成功结果和工作区 ID。创建失败的本机检查也会留下原消息回执。仅由目录指令组成的目标还提供 `directory_status`，供状态栏和历史列表显示最近一次结果。包含项目任务时，目标状态继续反映项目计划和交付。状态查询先定位最新原消息，再用消息 ID 匹配回执。在同一份内存 SQLite 数据中加入 20,000 条无关转移后，35 次状态查询的中位耗时由 1.445 毫秒降为 0.006 毫秒。[状态读取实现](../../../CoreService/src/modules/storage/internal/persistence/hyperagent/registration_history.py)
+
 `POST /api/v1/hyperagent/workspace-registrations` 接受原始用户输入 ID、数据库代次、指定路径和幂等键。若使用相对路径，还需提供原话明确指定的基准目录。服务先核对指令，再检查目录。总开关、目标的暂停和停止、新修订及旧备份恢复都会在执行时重新核对。这个管理作业只处理工作区注册，没有项目 Session 或 Run。[宿主接口](../../../CoreService/src/modules/service/internal/api/hyperagent.py) · [登记事务](../../../CoreService/src/modules/storage/internal/persistence/hyperagent/workspace_registration.py)
 
 请求返回 202，可沿 `Location` 查看作业。同键重试返回同一作业。成功的 `result` 含已解析路径、工作区 ID 和结果。已有目录首次登记为 `registered`，同一真实目录再次使用为 `reused`，按用户明确指令创建空目录为 `created`。服务私有存储、文件、原话未指定的路径或已被替换的目录会返回具体原因。`create_directory` 默认为关闭，单独更改这个标志不能授权创建。[请求与返回模型](../../reference/api/openapi/schemas/hyper-targets.yaml)

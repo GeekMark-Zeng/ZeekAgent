@@ -39,7 +39,8 @@ export function UserInstruction({
         {text(row.text)}
       </div>
       <div className="hyper-input-meta">
-        {record(row.execution_settings).verification_strategy === "goal" && (
+          {row.delivery_state !== "workspace_registration" &&
+            record(row.execution_settings).verification_strategy === "goal" && (
           <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
             <Glyph name="goal" size={12} />Goal
           </small>

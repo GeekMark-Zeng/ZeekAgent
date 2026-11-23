@@ -236,6 +236,23 @@
 .hyper-task-name { display: flex; align-items: baseline; gap: 6px; }
 .hyper-priority-mark { color: var(--amber); flex: 0 0 auto; align-self: center; }
 .hyper-spinning { animation: hyper-rotation 1.3s linear infinite; }
+.hyper-directory-receipt {
+  --directory-ink: var(--blue);
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding-block: 8px;
+}
+.hyper-directory-receipt[data-state="success"] { --directory-ink: var(--green); }
+.hyper-directory-receipt[data-state="attention"] { --directory-ink: var(--amber); }
+.hyper-directory-receipt > svg { margin-top: 2px; color: var(--directory-ink); }
+.hyper-directory-receipt-body { display: grid; justify-items: start; min-width: 0; gap: 4px; }
+.hyper-directory-receipt-body strong { font-weight: 600; line-height: 1.45; }
+.hyper-directory-receipt-path { color: var(--muted); font-family: var(--code-font); overflow-wrap: anywhere; }
+.hyper-directory-receipt-body .text-button { padding-inline: 0; min-height: 24px; }
+.hyper-message .hyper-directory-receipt-body p { margin: 0; overflow-wrap: anywhere; }
+.hyper-directory-receipt + .hyper-directory-receipt { border-block-start: 1px solid var(--line); }
 @keyframes hyper-rotation { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .hyper-spinning { animation: none; }

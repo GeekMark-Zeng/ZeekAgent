@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.151; 511 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.152; 512 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -136,6 +136,7 @@ Additional properties: false. Conditional definitions: none.
 | deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
 | inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
 | profile_edit | no | `(Schemas["HyperProfileEdit"] \| null)` |  |
+| workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` |  |
 
 ## HyperObjectiveDetail
 
@@ -161,6 +162,7 @@ Additional properties: false. Conditional definitions: none.
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 | restore_id | no | `(string \| null)` |  |
 | has_reviewed_tasks | no | `boolean` | default: false |
+| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
 
 ## HyperObjectivePage
 
@@ -189,6 +191,7 @@ Additional properties: false. Conditional definitions: none.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
+| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
 
 ## HyperModelPatch
 
@@ -6751,3 +6754,17 @@ Additional properties: false. Conditional definitions: none.
 | root_path | yes | `string` | minLength: 1 |
 | workspace_id | yes | `Schemas["Id"]` |  |
 | source_input_id | yes | `Schemas["Id"]` |  |
+
+## HyperWorkspaceRegistrationState
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| root_path | yes | `string` | minLength: 1 |
+| status | yes | `"queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "succeeded"` |  |
+| job_id | no | `(Schemas["Id"] \| null)` |  |
+| outcome | no | `("registered" \| "created" \| "reused" \| null)` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| message | no | `(string \| null)` |  |

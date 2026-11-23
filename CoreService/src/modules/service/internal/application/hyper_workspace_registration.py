@@ -37,8 +37,7 @@ class DirectoryEffect(StrictModel):
 class WorkspaceRegistrationService:
     def __init__(self, jobs: JobService, operations: OperationService, private: Path) -> None:
         self.operations, self.private = operations, private
-        self.records = WorkspaceRegistrationJournal(jobs)
-        self.publish = partial(self.records.publish, inspect=self.inspect)
+        self.records = WorkspaceRegistrationJournal(jobs, self.inspect)
 
     async def inspect(self, request: HyperWorkspaceRegistration, path: str) -> DirectorySnapshot:
         return await asyncio.to_thread(
@@ -50,7 +49,7 @@ class WorkspaceRegistrationService:
         )
 
     async def accept(self, request: HyperWorkspaceRegistration, key: str) -> MutationResult:
-        return await self.records.accept(request, key, self.inspect)
+        return await self.records.accept(request, key)
 
     async def create(self, lease: JobLease, payload: RegistrationPayload) -> DirectoryEffect:
         binding = payload.binding

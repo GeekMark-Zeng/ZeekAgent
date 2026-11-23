@@ -20,12 +20,14 @@ export function ResizableInspector({
   storageKey = "zeek-studio-workflow-inspector-width",
   label = "Resize node properties",
   panelClassName = "node-inspector",
+  minContentWidth = 300,
 }: {
   children: ReactNode;
   ref?: Ref<HTMLElement>;
   storageKey?: string;
   label?: string;
   panelClassName?: string;
+  minContentWidth?: number;
 }) {
   const separator = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(maximum);
@@ -61,7 +63,7 @@ export function ResizableInspector({
     if (!layout) return;
     const measure = () => {
       const available = layout.getBoundingClientRect().width;
-      if (available > 0) setLimit(clamp(available - 300, maximum));
+      if (available > 0) setLimit(clamp(available - minContentWidth, maximum));
     };
     measure();
     const observer =
@@ -74,7 +76,7 @@ export function ResizableInspector({
       observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [minContentWidth]);
   return (
     <>
       <Localized>

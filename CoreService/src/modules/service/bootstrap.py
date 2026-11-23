@@ -228,6 +228,10 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            app.state.operations = OperationService(connections.business, app.state.artifacts)
+            app.state.workspace_registrations = WorkspaceRegistrationService(
+                app.state.jobs, app.state.operations, settings.data_dir
+            )
             targets = TargetJournal(connections.business, WorkspaceTargetSelection())
             planning = PlanningJournal(
                 connections.business,
@@ -246,6 +250,7 @@ def create_app(
                     planning if start_executor else None,
                     app.state.memories.coordination,
                     verify_workspace_identity,
+                    registrations=app.state.workspace_registrations.records,
                 ),
                 planning,
                 targets,
@@ -277,7 +282,6 @@ def create_app(
             app.state.exports = ExportService(
                 connections.business, app.state.jobs, app.state.artifacts, settings.exports
             )
-            app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
             app.state.container_runtime = ContainerRuntime(connections.business, settings)
             await app.state.container_runtime.initialize()
@@ -327,9 +331,6 @@ def create_app(
             )
             app.state.workspace_imports = WorkspaceImportService(
                 app.state.workspace_exports, app.state.working_copies
-            )
-            app.state.workspace_registrations = WorkspaceRegistrationService(
-                app.state.jobs, app.state.operations, settings.data_dir
             )
             app.state.workflow_versions = WorkflowVersionService(
                 app.state.workflows,
@@ -595,7 +596,7 @@ def create_app(
                         "workspace_registration": JobHandler(
                             app.state.workspace_registrations.execute,
                             settings.limits.tool_timeout_seconds,
-                            app.state.workspace_registrations.publish,
+                            app.state.workspace_registrations.records.publish,
                         ),
                         "share": JobHandler(
                             app.state.share_publisher.execute, settings.limits.tool_timeout_seconds

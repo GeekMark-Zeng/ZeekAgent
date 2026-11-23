@@ -60,3 +60,15 @@ it("expands leftward while dragging and double-clicks back to the default width"
   fireEvent.doubleClick(handle);
   expect(handle.getAttribute("aria-valuenow")).toBe("328");
 });
+
+it("fits a saved inspector alongside the requested reading width without overwriting the preference", () => {
+  const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 820, 800));
+  localStorage.setItem("directory-inspector", "620");
+  try {
+    render(<div><ResizableInspector storageKey="directory-inspector" minContentWidth={460}>
+      <span>Objective status</span>
+    </ResizableInspector></div>);
+    expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("360");
+    expect(localStorage.getItem("directory-inspector")).toBe("620");
+  } finally { measure.mockRestore(); }
+});

@@ -15,6 +15,7 @@ import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./C
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
+import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
 import {
   completeFiles,
   FileHandoffEditor,
@@ -286,6 +287,7 @@ function ObjectiveTurn({
   const inquiry = record(row.inquiry);
   const hasPlan = !!text(plan.summary) || !!text(record(plan.plan).summary);
   const deliveries = records(row.deliveries);
+  const directories = records(row.workspace_registrations);
   const completions = records(row.completions).filter(
     (receipt) => focus?.kind !== "delivery" || receipt.id === focus.id,
   );
@@ -295,6 +297,7 @@ function ObjectiveTurn({
     hasPlan ||
     plan.status === "blocked" ||
     !!row.profile_edit ||
+    !!directories.length ||
     !!row.inquiry ||
     !!deliveries.length ||
     !!records(row.file_handoffs).length ||
@@ -318,6 +321,9 @@ function ObjectiveTurn({
         <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
           {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
           {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
+          {directories.map(directory => <WorkspaceRegistrationReceipt
+            key={text(directory.job_id) || text(directory.root_path)} item={directory}
+          />)}
           {!!row.inquiry && (
             <InquiryResponse goal={id} inquiry={inquiry} onContinue={onContinue} conversation />
           )}
@@ -385,6 +391,7 @@ function ProfileReceipt({ edit }: { edit: RecordValue }) {
 function deliveryLabel(state: string) {
   if (state === "coordination_preference") return "Coordination preference recorded";
   if (state === "workspace_profile") return "Workspace profile";
+  if (state === "workspace_registration") return "Workspace directory";
   if (state === "status_report") return "Progress inquiry";
   if (state === "report_review") return "Report inquiry";
   if (state === "addressed") return "Addressed request";

@@ -254,6 +254,18 @@ HyperWorkspaceRegistration:
     base_path:
       anyOf: [{type: string, minLength: 1, maxLength: 32767}, {type: 'null'}]
     create_directory: {type: boolean, default: false}
+HyperWorkspaceRegistrationState:
+  type: object
+  additionalProperties: false
+  required: [root_path, status]
+  properties:
+    root_path: {type: string, minLength: 1}
+    status: {type: string, enum: [queued, running, cancelling, cancelled, failed, recovery_required, succeeded]}
+    job_id: {anyOf: [{$ref: ../openapi.yaml#/components/schemas/Id}, {type: 'null'}]}
+    outcome: {anyOf: [{type: string, enum: [registered, created, reused]}, {type: 'null'}]}
+    workspace_id: {anyOf: [{$ref: ../openapi.yaml#/components/schemas/Id}, {type: 'null'}]}
+    reason: {anyOf: [{type: string}, {type: 'null'}]}
+    message: {anyOf: [{type: string}, {type: 'null'}]}
 WorkspaceRegistrationJobResult:
   type: object
   additionalProperties: false

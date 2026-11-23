@@ -92,6 +92,12 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         await planning_progress(transaction, job)
     if job.kind == "hyper_review" and job.status != "queued":
         await review_progress(transaction, job)
+    if job.kind == "workspace_registration" and job.version > 1:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
+            registration_progress,
+        )
+
+        await registration_progress(transaction, job.id)
     if job.kind == "hyper_experience" and job.status in {"succeeded", "failed", "cancelled"}:
         from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (
             finish_experience,

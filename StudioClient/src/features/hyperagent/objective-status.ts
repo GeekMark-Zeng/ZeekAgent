@@ -1,6 +1,7 @@
 import { record, text, type RecordValue } from "../../state/records";
 import type { IconName } from "../../ui";
 import { planStatus } from "./PlanReceipt";
+import { directoryStatuses } from "./directory-status";
 
 export function objectiveStatus(
   objective: RecordValue, view: "history" | "detail",
@@ -11,6 +12,8 @@ export function objectiveStatus(
     return { label: "Recovery review required", tone: "attention", icon: "history" };
   if (objective.closure === "completed")
     return { label: "Objective delivered", tone: "success", icon: "success" };
+  const directory = directoryStatuses[text(objective.directory_status)];
+  if (directory) return directory;
   if (view === "history")
     return { label: objective.closure === "open" ? "Awaiting delivery" : "", tone: "muted", icon: "chat" };
   const planning = text(record(objective.planning).status);

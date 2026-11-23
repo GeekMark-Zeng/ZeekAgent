@@ -5,6 +5,12 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 在 HyperAgent 对话中办理目录注册
+
+在 Windows 客户端连续发送四条中文指令，依次新建空工作区、注册已有目录、复用第一个工作区，再尝试注册不存在的目录。四条原消息分别显示了自己的完整路径和结果，最后一条提示「指定的目录不存在」。退出并重新打开 Studio 后，四条回执及两个工作区的身份保持一致。从复用回执打开的是该工作区的新会话草稿。测试数据库记录了三项目录作业、一次真实的目录创建、零个项目会话、零个 Run 和零次模型尝试。[操作说明](../../../guides/studio-client.md#在-hyperagent-对话中注册目录) · [原消息与恢复回归](../../../../CoreService/tests/api/test_hyperagent_directory_conversation.py)
+
+实窗验收发现，已完成的目录操作曾在右栏显示「等待协调」，700 像素宽的窗口也会把长路径挤进双栏。修复后，1,260 和 1,130 像素宽的窗口显示与回执一致的目标状态；700 像素宽的深色、浅色窗口使用单栏和状态抽屉，关闭抽屉后焦点回到打开按钮。最终 Windows x64 打包程序另用独立配置完成首次启用、新建目录、完整退出和重启复用，包中 1,455 个 Python 源文件的路径及内容与本次服务源码一致。[对话与焦点回归](../../../../StudioClient/tests/hyperagent-directory-conversation.test.tsx) · [客户端设计](../../../design/studio-client/hyperagent-ui.md)
+
 ## 2026-11-24 原始用户指令关联的工作区注册
 
 服务新增受限目录管理接口，Studio 契约同步加入注册请求及三种完成结果。Windows 上用真实空目录和已存在目录验证了创建、注册、复用与重启续办。创建后、持久回执写入前中断的样本进入待核对状态；已经记录目录身份的样本重启后完成注册，并保留服务停止期间写入的文件。[接口和恢复行为](../../../implementation/core-service/hyperagent.md#用户指定目录的注册与恢复)

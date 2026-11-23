@@ -385,7 +385,8 @@ function Coordination({
                 label="Open objective status"
                 aria-haspopup="dialog"
                 aria-expanded={drawer}
-                onClick={() => {
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
                   setHistory(false);
                   setDrawer(true);
                 }}
@@ -437,6 +438,7 @@ function Coordination({
             {compact === false && (
               <ResizableInspector
                 storageKey="zeek-studio-hyper-inspector-width"
+                minContentWidth={460}
                 label="Resize objective status"
                 panelClassName="hyper-desktop-status"
               >
