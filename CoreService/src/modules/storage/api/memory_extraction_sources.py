@@ -4,5 +4,14 @@ from zeekagent.modules.storage.internal.persistence.memory_extraction_sources im
     extraction_configuration as extraction_configuration,
 )
 from zeekagent.modules.storage.internal.persistence.memory_extraction_sources import (
+    extraction_development as extraction_development,
+)
+from zeekagent.modules.storage.internal.persistence.memory_extraction_sources import (
     new_extraction_messages as new_extraction_messages,
+)
+from zeekagent.modules.storage.internal.persistence.memory_extraction_sources import (
+    owned_extraction_ids as owned_extraction_ids,
+)
+from zeekagent.modules.storage.internal.persistence.memory_extraction_sources import (
+    release_excluded_extraction_pins as release_excluded_extraction_pins,
 )

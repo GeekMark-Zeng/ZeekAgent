@@ -1,6 +1,9 @@
 """Start distinct, scoped work in a user-designated native conversation."""
 
 import asyncio
+import json
+import sqlite3
+from contextlib import closing
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -29,6 +32,8 @@ from tests.api.test_hyperagent_targets import edit, placements
 from tests.api.test_session_starts import wait_job
 from tests.integrations.test_models import chat_stream
 from zeekagent.config import AppSettings
+from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.memory.internal.application.memory_extraction import MemoryExtractionService
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
 
 
@@ -366,3 +371,130 @@ async def test_backup_cannot_reauthorize_a_pending_session_destination(tmp_path,
         runs = await client.get(f"/api/v1/sessions/{prior['session_id']}/runs")
         assert [r["id"] for r in runs.json()["items"]] == [prior["id"]]
         assert not model_calls
+
+
+async def test_background_extraction_uses_only_the_independent_developments_messages(tmp_path):
+    marker = "PRIVATE_EARLIER_WAYBILL_22"
+    async with dispatch_service(tmp_path, []) as (_, client, *_):
+        workspace = await register(client, tmp_path / "yard")
+        old = await ordinary(client, workspace, marker)
+    prompts = []
+
+    def extract(body):
+        prompts.append(str(body["messages"]))
+        return {"summary": "Check the current schedule.", "facts": []}
+
+    plans = [{"outcome": "Inspect TODAY_GATE_27", "workspace_reference": None}]
+    async with dispatch_service(tmp_path, plans, memory=True, memory_reply=extract) as (
+        app,
+        client,
+        *_,
+    ):
+        epoch = await allow_dispatch(client)
+        request = f"Start a new task in session {old['session_id']}: inspect TODAY_GATE_27."
+        goal = await accepted(client, epoch, request, "fresh")
+        (item,) = await dispatched(client, goal, 1)
+        await wait_status(client, item["run_id"], "succeeded")
+        async with asyncio.timeout(8):
+            while True:
+                pulse = app.state.connections.business.events_committed
+                jobs = (await client.get("/api/v1/memory-extraction-jobs")).json()["items"]
+                job = next((j for j in jobs if j.get("run_id") == item["run_id"]), None)
+                if job and job["status"] == "succeeded":
+                    break
+                await pulse.wait()
+        assert prompts and any("TODAY_GATE_27" in p for p in prompts)
+        assert all(marker not in p for p in prompts)
+
+
+async def test_restart_discards_older_extraction_results_that_used_private_session_history(
+    tmp_path, monkeypatch
+):
+    hold = asyncio.Event()
+    started = asyncio.Event()
+
+    async def park(service, lease):
+        started.set()
+        await hold.wait()
+
+    async with dispatch_service(tmp_path, []) as (_, client, *_):
+        workspace = await register(client, tmp_path / "review")
+        prior = await ordinary(client, workspace, "PRIVATE_BANK_57")
+        session = prior["session_id"]
+        history = (await client.get(f"/api/v1/sessions/{session}/messages")).json()["items"]
+        private = next(m for m in history if m["role"] == "user")
+    plan = [{"outcome": "Inspect CURRENT_VOYAGE_86", "workspace_reference": None}]
+    with monkeypatch.context() as stopped:
+        stopped.setattr(MemoryExtractionService, "execute", park)
+        async with dispatch_service(tmp_path, plan, memory=True) as (_, client, *_):
+            epoch = await allow_dispatch(client)
+            command = f"Start a new task in session {session}: inspect CURRENT_VOYAGE_86."
+            goal = await accepted(client, epoch, command, "current")
+            (item,) = await dispatched(client, goal, 1)
+            await wait_status(client, item["run_id"], "succeeded")
+            await asyncio.wait_for(started.wait(), 8)
+    # A previous build could freeze a whole session and checkpoint already-generated facts.
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as db, db:
+        job, raw = db.execute(
+            "SELECT id,payload_json FROM zeek_jobs WHERE kind='memory_extraction' AND run_id=?",
+            (item["run_id"],),
+        ).fetchone()
+        payload = json.loads(raw)
+        current = next(
+            m["id"] for m in payload["messages"] if m["role"] == "user" and m["id"] != private["id"]
+        )
+        if all(m["id"] != private["id"] for m in payload["messages"]):
+            payload["messages"].insert(0, private)
+            payload["sources"].insert(
+                0,
+                dict(
+                    id=private["id"],
+                    version=private["version"],
+                    digest=private["content_digest"],
+                ),
+            )
+        payload.update(
+            source_digest=content_digest(payload["sources"]),
+            preparation_complete=True,
+            prepared_result=[
+                {
+                    "summary": "Earlier job",
+                    "facts": [
+                        {
+                            "content": "PRIVATE_BANK_57",
+                            "source_ids": [current],
+                            "category": "decision",
+                            "scope": "workspace",
+                            "confidence": 1.0,
+                        }
+                    ],
+                }
+            ],
+        )
+        db.execute("UPDATE zeek_jobs SET payload_json=? WHERE id=?", (json.dumps(payload), job))
+    prompts = []
+
+    def inspect(body):
+        prompts.append(str(body["messages"]))
+        return {"summary": "Current voyages only", "facts": []}
+
+    async with dispatch_service(tmp_path, [], memory=True, memory_reply=inspect) as (
+        app,
+        client,
+        *_,
+    ):
+        async with asyncio.timeout(8):
+            while True:
+                pulse = app.state.connections.business.events_committed
+                result = (await client.get(f"/api/v1/jobs/{job}")).json()
+                if result["status"] in {"succeeded", "failed"}:
+                    break
+                await pulse.wait()
+        assert result["status"] == "succeeded" and not result["result"]["memory_ids"], result
+        assert prompts and all(
+            "CURRENT_VOYAGE_86" in p and "PRIVATE_BANK_57" not in p for p in prompts
+        )
+        assert not (await client.get("/api/v1/memories")).json()["items"]
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as db:
+        stored = db.execute("SELECT payload_json FROM zeek_jobs WHERE id=?", (job,)).fetchone()[0]
+        assert "PRIVATE_BANK_57" not in stored

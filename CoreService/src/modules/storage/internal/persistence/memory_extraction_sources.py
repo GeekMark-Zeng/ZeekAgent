@@ -1,23 +1,26 @@
 """Read only new, eligible message versions when freezing a memory-extraction job."""
 
-from sqlalchemy import func, or_, select, true, tuple_
+from sqlalchemy import delete, func, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
     messages,
     session_messages,
 )
+from zeekagent.modules.storage.internal.persistence.development_history import task_turn_filter
 from zeekagent.modules.storage.internal.persistence.execution_repository import (
     nested_invocation_ids,
 )
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
+from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 
@@ -75,7 +78,12 @@ async def extraction_configuration(
 
 
 async def new_extraction_messages(
-    connection: AsyncConnection, session: str, epoch: int, *, user_authored_only: bool = False
+    connection: AsyncConnection,
+    session: str,
+    epoch: int,
+    *,
+    user_authored_only: bool = False,
+    development: str | None = None,
 ) -> list[Message]:
     source = func.json_each(jobs.c.payload_json, "$.sources").table_valued("value")
     reference = tuple(
@@ -113,4 +121,52 @@ async def new_extraction_messages(
         # A file designation authorizes the receiving work item, not promotion of its
         # tool results or derived replies into reusable memory.
         query = query.where(messages.c.role == "user")
+    if development is not None:
+        query = query.where(task_turn_filter(development, owned_only=True))
     return [Message.model_validate(value) for value in await connection.scalars(query)]
+
+
+def extraction_development(config: RunConfiguration) -> str | None:
+    if not config.execution_limit or not config.execution_limit.development_history_only:
+        return None
+    if not config.development_id:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The source task for memory extraction is missing.", 409
+        )
+    return config.development_id
+
+
+async def release_excluded_extraction_pins(
+    connection: AsyncConnection, job_id: str, identifiers: list[str]
+) -> None:
+    kept = func.json_each(canonical_json(identifiers)).table_valued("value")
+    await connection.execute(
+        delete(retention_pins).where(
+            retention_pins.c.owner_kind == "job",
+            retention_pins.c.owner_id == job_id,
+            retention_pins.c.target_kind == "message",
+            retention_pins.c.target_id.not_in(select(kept.c.value)),
+        )
+    )
+
+
+async def owned_extraction_ids(
+    connection: AsyncConnection,
+    session: str,
+    config: RunConfiguration,
+    development: str,
+    identifiers: list[str],
+) -> set[str]:
+    requested = func.json_each(canonical_json(identifiers)).table_valued("value")
+    return set(
+        await connection.scalars(
+            select(messages.c.id)
+            .join(session_messages, session_messages.c.message_id == messages.c.id)
+            .where(
+                messages.c.id.in_(select(requested.c.value)),
+                session_messages.c.session_id == session,
+                session_messages.c.context_epoch == config.context_epoch,
+                task_turn_filter(development, owned_only=True),
+            )
+        )
+    )

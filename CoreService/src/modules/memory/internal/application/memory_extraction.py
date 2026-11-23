@@ -23,7 +23,10 @@ from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import JobLease, JobService
 from zeekagent.modules.storage.api.memory_extraction_sources import (
     extraction_configuration,
+    extraction_development,
     new_extraction_messages,
+    owned_extraction_ids,
+    release_excluded_extraction_pins,
 )
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator
@@ -45,6 +48,7 @@ class MemoryExtractionService:
             transaction.connection,
             run.session_id,
             config.context_epoch,
+            development=extraction_development(config),
             user_authored_only=await has_file_history(
                 transaction.connection, run.session_id, run.id
             ),
@@ -89,6 +93,8 @@ class MemoryExtractionService:
     async def execute(self, lease: JobLease) -> MemoryExtractionJobResult:
         payload = MemoryExtractionPayload.model_validate(lease.payload)
         config = payload.configuration
+        if development := extraction_development(config):
+            await self.reconcile_sources(lease, payload, development)
         assert config.extraction_binding is not None
         config = config.model_copy(
             update={
@@ -302,7 +308,34 @@ class MemoryExtractionService:
         payload.preparation_complete = True
         await self.save_preparation(lease, payload)
 
-    async def save_preparation(self, lease: JobLease, payload: MemoryExtractionPayload) -> None:
+    async def reconcile_sources(
+        self, lease: JobLease, payload: MemoryExtractionPayload, development: str
+    ) -> None:
+        """Replace a pre-upgrade mixed-task extraction before using any of its prepared facts."""
+        async with self.jobs.database.engine.connect() as connection:
+            allowed = await owned_extraction_ids(
+                connection,
+                payload.session_id,
+                payload.configuration,
+                development,
+                [source.id for source in payload.sources],
+            )
+        if all(source.id in allowed for source in payload.sources) and all(
+            message.id in allowed for message in payload.messages
+        ):
+            return
+        payload.messages = [message for message in payload.messages if message.id in allowed]
+        payload.sources = [source for source in payload.sources if source.id in allowed]
+        payload.source_digest = content_digest([s.model_dump(mode="json") for s in payload.sources])
+        payload.prepared_result = []
+        payload.candidate_segments = []
+        payload.replacement_candidates = {}
+        payload.preparation_complete = not payload.messages
+        await self.save_preparation(lease, payload, reconcile_pins=True)
+
+    async def save_preparation(
+        self, lease: JobLease, payload: MemoryExtractionPayload, *, reconcile_pins: bool = False
+    ) -> None:
         async with self.jobs.database.transaction() as transaction:
             written = await transaction.connection.execute(
                 update(jobs)
@@ -318,6 +351,10 @@ class MemoryExtractionService:
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "The extraction job no longer owns its lease.",
                     409,
+                )
+            if reconcile_pins:
+                await release_excluded_extraction_pins(
+                    transaction.connection, lease.job.id, [s.id for s in payload.sources]
                 )
 
     async def list(
