@@ -123,6 +123,14 @@ reviewed: 2026-11-23
 
 ### 浏览器页面关闭后的内存归属
 
+#### 冻结构建的全天结果
+
+构建 `2a3d45c` 实际运行 86,418.75 秒（24.005 小时）。只读核对数据库，289 个目标全部结案，2,890 个 Run 全部成功，共 289 份最终通知；受管执行名额峰值为 5。第 72 批后按计划重启，两阶段的浏览器宿主包 SHA-256 均与冻结清单相同。连续空闲 600.02 秒期间模型调用为零。96 批注入数据库写入等待和模型限流，其他批次持久受理 p95 为 47 毫秒，注入写入压力的批次为 485 毫秒。全轮暂停、恢复接受 p95 为 110 毫秒，p99 为 453 毫秒，最大为 656 毫秒。
+
+工作负载全部排空，资源门槛未通过。最后六小时有 73 次排空采样，同一服务进程的首、末小时私有内存中位数为 462.98、465.08 MiB，句柄为 705、722；两项均满足末段趋稳判据。浏览器宿主首、末小时的私有内存中位数为 366.64、459.15 MiB，句柄为 3,551、4,586。每百个 Run 增加约 15.70 MiB 和 172.5 个句柄，末段仍在增长。该旧构建的 pytest 用例核对工作负载完成，当前的资源判定工具对同一份原始记录返回 `growing`。结果汇总在本机 `.dev/core-service/reports/hyperagent-replay-20261122/final-289.json`。[资源判据](../../CoreService/tools/assess_hyperagent_replay.py) · [现行回放用例](../../CoreService/tests/runtime/test_hyperagent_event_replay.py)
+
+#### 分段采样与应用侧引用
+
 在第 145 批排空时对全天冻结构建的记录做了只读阶段检查，已运行 12.012 小时、完成 1,450 个 Run。最近六小时覆盖 73 次排空采样，服务私有内存的首末小时中位数为 425.83、451.76 MiB，浏览器宿主为 124.34、229.56 MiB。每百个 Run 的变化量分别为 +3.08、+17.11 MiB，浏览器宿主的句柄数也持续增加。后续修复的效果要在相应构建中单独计量。快照位于本机 `.dev/core-service/reports/hyperagent-replay-20261122/interim-145.json`。
 
 冻结构建 `2a3d45c` 在预定的第六小时重启前完成 72 批、720 个 Run。第 1 批与第 72 批排空时，浏览器宿主分别使用 992 与 2,213 个句柄，私有内存为 107.13 与 238.29 MiB。重新配对后，第 73 批的宿主为 991 个句柄、117.93 MiB。此处记录同一进程累积开销和重启后的回落，全天末段仍须单独观察。
@@ -179,6 +187,14 @@ reviewed: 2026-11-23
 | 单独请求交还，超时回收测试子进程 | 在 1.22 秒时仅终止本次启动且仍未响应的源进程，1.25 秒时确认退出并恢复工作台焦点 | Computer Use 点击草稿并输入 `Harbor 24`，可见控件收到完整的九个字符 |
 
 隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。正式客户端继续使用同进程原生预览。启用跨进程回收前，还要验证原页面的输入法组合、不同显示缩放以及在途动作的恢复和核对。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
+
+#### 中文选词期间切换工作区预览
+
+在 Windows 96 DPI、Electron 45 和微软拼音下，对同一份网页执行相同输入。在工作区输入框键入 `ni` 并按空格选“你”，再键入 `hao`，候选词仍打开时点击返回工作台。在现有同进程原生视图中，网页收到两组完整的 `compositionstart`、`compositionupdate`、`compositionend` 事件，切走时撤回未选的 `hao`，最后保留“你”。工作台草稿随后独立输入“子”。
+
+把原网页作为另一个进程的子窗口嵌入时，网页收到了已选的“你”，没有收到组合事件，切换后原文字变成“你hao”。将键盘焦点改交给源进程的顶层 Chromium 控件仍未恢复行内选词。改用工作台拥有的顶层原生窗口后，人工输入得到的两组网页事件逐项与同进程基线相同，源输入框最后保留“你”，切回后 Windows 确认草稿获得焦点。该轮记录尚未独立确认草稿的最终文字。这组样本只覆盖 96 DPI 下的输入法行为。[Windows 窗口所有权](https://learn.microsoft.com/windows/win32/winmsg/window-features#owned-windows) · [输入法消息](https://learn.microsoft.com/windows/win32/intl/ime-messages)
+
+测试记录位于本机 `.dev/studio-client/reports/hyperagent-ime-20261123/comparison.json`，同进程与跨进程子窗口的原图在 `.dev/studio-client/screenshots/hyperagent-ime-20261123/`。
 
 ### 恢复时定位单项未知操作
 
