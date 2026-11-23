@@ -235,6 +235,9 @@ class CoordinatorWorker:
             result._directory_hints = await self.journal.targets.prepare_hints(
                 plan, sources[-1].text
             )
+            result._project_directories = await self.journal.inspect_project_directories(
+                plan, sources[-1], str(lease.payload["database_epoch"]), result._directory_hints
+            )
             result.plan = plan
             result.source_refs = [source.input_id for source in sources]
         except (ValidationError, OutputParserException):

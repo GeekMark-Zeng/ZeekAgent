@@ -12,6 +12,7 @@ const reasons: Record<string, string> = {
   not_directory: "The selected path points to a file.",
   service_storage: "Choose a directory outside private service storage.",
   directory_changed: "The directory or its parent changed since the request.",
+  target_changed: "The project now has a different workspace selection.",
   invalid_root: "Enter a full path or specify the base directory.",
   operation_result_unknown:
     "Review the earlier creation attempt before continuing.",

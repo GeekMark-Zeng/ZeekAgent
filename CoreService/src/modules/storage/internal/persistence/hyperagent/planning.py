@@ -1,6 +1,7 @@
 """Atomic global model selection, coordination admission and publication fences."""
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, Literal
 
 from sqlalchemy import JSON, String, case, func, insert, null, select, update
@@ -13,8 +14,13 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
-from zeekagent.domain.hyper_planning import HyperPlanningReceipt, PlanView
+from zeekagent.domain.hyper_planning import HyperPlan, HyperPlanningReceipt, PlanView
 from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
+from zeekagent.domain.hyper_workspace_registration import (
+    DirectoryInspection,
+    project_directory_clause,
+)
+from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.providers import ModelBinding
@@ -35,6 +41,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     require_memories,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
+    link_directories,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
@@ -62,6 +71,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.targets import Ta
 from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_policy import (
     read_policy,
     update_policy,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_registration import (
+    WorkspaceRegistrationJournal,
 )
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs, plan_headings
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
@@ -248,10 +260,39 @@ class PlanningJournal:
         load_models: LoadUserModels,
         targets: TargetJournal,
         shared_limit: int,
+        registrations: WorkspaceRegistrationJournal,
     ) -> None:
         self.database, self.jobs, self.load_models = database, jobs, load_models
         self.targets = targets
         self.shared_limit = shared_limit
+        self.registrations = registrations
+
+    async def inspect_project_directories(
+        self,
+        plan: HyperPlan,
+        source: PlanningInput,
+        epoch: str,
+        hints: dict[str, list[HyperWorkspaceSummary]],
+    ) -> dict[str, DirectoryInspection]:
+        command = project_directory_clause(source.text)
+        references = dict.fromkeys((p.workspace_reference or "").strip() for p in plan.proposals)
+        captured = {}
+        for ref in references:
+            if not ref or not command and not Path(ref).is_absolute():
+                continue
+            selected = self.targets.policy.exact(ref, hints.get(ref, []))
+            if (
+                selected
+                and (command is None or selected[1] == "path")
+                and self.targets.policy.mentioned(ref, source.text, identity=True)
+            ):
+                continue
+            inspection = await self.registrations.inspect_project(
+                epoch, source.input_id, source.text, ref, command
+            )
+            if inspection is not None:
+                captured[ref] = inspection
+        return captured
 
     async def workspace_policy(self, workspace: str) -> HyperWorkspacePolicy:
         async with self.database.engine.connect() as connection:
@@ -681,10 +722,14 @@ class PlanningJournal:
             await self.queue(tx, decision)
             return
         added_requirement = (
-            await self.targets.from_plan(tx, decision, result.plan, result._directory_hints)
+            await self.targets.from_plan(
+                tx, decision, result.plan, result._directory_hints, result._project_directories
+            )
             if result.plan
             else False
         )
+        if result.plan and result._project_directories:
+            await link_directories(tx, decision, result._project_directories, self.registrations)
         if result.plan and result.plan.source_assignments:
             await assign_sources(
                 tx.connection,

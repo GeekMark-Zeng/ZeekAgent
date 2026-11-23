@@ -26,7 +26,10 @@ from zeekagent.modules.capabilities.files.api.workspace_registration import (
 from zeekagent.modules.execution.api.operations import OperationService
 from zeekagent.modules.execution.api.resources import inspect_workspace
 from zeekagent.modules.storage.api.jobs import JobLease, JobService
-from zeekagent.modules.storage.api.workspace_registration import WorkspaceRegistrationJournal
+from zeekagent.modules.storage.api.workspace_registration import (
+    RegisteredDirectory,
+    WorkspaceRegistrationJournal,
+)
 
 
 class DirectoryEffect(StrictModel):
@@ -35,9 +38,15 @@ class DirectoryEffect(StrictModel):
 
 
 class WorkspaceRegistrationService:
-    def __init__(self, jobs: JobService, operations: OperationService, private: Path) -> None:
+    def __init__(
+        self,
+        jobs: JobService,
+        operations: OperationService,
+        private: Path,
+        registered: RegisteredDirectory,
+    ) -> None:
         self.operations, self.private = operations, private
-        self.records = WorkspaceRegistrationJournal(jobs, self.inspect)
+        self.records = WorkspaceRegistrationJournal(jobs, self.inspect, registered)
 
     async def inspect(self, request: HyperWorkspaceRegistration, path: str) -> DirectorySnapshot:
         return await asyncio.to_thread(

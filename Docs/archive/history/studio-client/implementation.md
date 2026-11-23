@@ -5,6 +5,12 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 从指定目录到原生项目验收
+
+最终 Windows x64 程序在独立配置和本机模型回放下接受两条项目指令。第一条指定一个尚未注册、已有说明文件的目录，工单在只读权限下读出文件内容并完成验收。第二条同时要求创建空工作区并写一份说明，工单取得原指令授予的工作区写权限，写入后读取原文件，再由 Chromium 重新打开。浏览器对中文和字面标记给出了真实可见性回执。两条指令各产生一个原生会话、一个成功的 Run 和一份正式完成通知。重启后，工作区、原话回执及完成状态逐项匹配。回放模型的输出上限为 128,000 Token。[回归用例](../../../../CoreService/tests/api/test_hyperagent_project_directory.py) · [项目入口](../../../guides/studio-client.md#在-hyperagent-对话中注册目录)
+
+验收揭示了两个可见问题。中文逗号后的任务曾被当成目录名；另外，文本文件虽然写入成功，浏览器却会将它当作下载。已分别修复指令解析和快照媒体类型。WebKit 单独核验了无字节序标记的 UTF-8 中文、字面 HTML 标记，以及再次读取时的原始字节。最终打包验证的服务树包含与源码一致的 1,456 个 Python 文件，还单独核对了浏览器预览脚本。[浏览器验证](../../../implementation/studio-client/browser-tabs.md#状态和生命周期)
+
 ## 2026-11-24 在 HyperAgent 对话中办理目录注册
 
 在 Windows 客户端连续发送四条中文指令，依次新建空工作区、注册已有目录、复用第一个工作区，再尝试注册不存在的目录。四条原消息分别显示了自己的完整路径和结果，最后一条提示「指定的目录不存在」。退出并重新打开 Studio 后，四条回执及两个工作区的身份保持一致。从复用回执打开的是该工作区的新会话草稿。测试数据库记录了三项目录作业、一次真实的目录创建、零个项目会话、零个 Run 和零次模型尝试。[操作说明](../../../guides/studio-client.md#在-hyperagent-对话中注册目录) · [原消息与恢复回归](../../../../CoreService/tests/api/test_hyperagent_directory_conversation.py)

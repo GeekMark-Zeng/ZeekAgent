@@ -14,7 +14,10 @@ from zeekagent.domain.hyper_inquiries import (
     ProposedDependencyChange,
 )
 from zeekagent.domain.hyper_planning import HyperPlan
-from zeekagent.domain.hyper_workspace_registration import WorkspaceRegistrationJobResult
+from zeekagent.domain.hyper_workspace_registration import (
+    DirectoryInspection,
+    WorkspaceRegistrationJobResult,
+)
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
@@ -86,6 +89,7 @@ class HyperCoordinationJobResult(StrictModel):
     _memory_routes: dict[str, str] = PrivateAttr(default_factory=dict)
     _file_versions: tuple[tuple[str, int], ...] | None = PrivateAttr(default=None)
     _directory_hints: dict[str, list[HyperWorkspaceSummary]] = PrivateAttr(default_factory=dict)
+    _project_directories: dict[str, DirectoryInspection] = PrivateAttr(default_factory=dict)
     kind: Literal["hyper_coordination"] = "hyper_coordination"
     objective_id: NonemptyString
     input_revision: PositiveInt

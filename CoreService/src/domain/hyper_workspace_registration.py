@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import Field, PrivateAttr, StrictBool
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_source_text import unquoted_ranges
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import NonemptyString
@@ -64,7 +65,7 @@ class DirectoryInstruction:
 
 def _operand(name: str) -> str:
     quoted = r""""[^"\r\n]+"|'[^'\r\n]+'|\x60[^\x60\r\n]+\x60|\u201c[^\u201d\r\n]+\u201d"""
-    unquoted = r"""[^\s"'<>|?!*\x60\u3002\uff01]+?"""
+    unquoted = r"""[^\s"'<>|?!*\x60\u3002\uff01\uff0c\uff1b]+?"""
     return rf"(?P<{name}>{quoted}|{unquoted})"
 
 
@@ -88,6 +89,29 @@ _COMMANDS = (
 )
 _SUFFIX = rf"(?:\s*(?:relative to|under|\u76f8\u5bf9\u4e8e|\u57fa\u51c6\u76ee\u5f55)\s+{_BASE})?"
 _PATTERNS = tuple((create, re.compile(rule + _SUFFIX, re.I)) for create, rule in _COMMANDS)
+_PROJECT_VERB = (
+    r"(?:build|implement|fix|inspect|review|check|test|work|update|write|create|develop|add)\b"
+    r"|(?:\u5728|\u68c0\u67e5|\u6838\u5bf9|\u5b9e\u73b0|\u5f00\u53d1|\u4fee\u590d"
+    r"|\u9a8c\u8bc1|\u6574\u7406|\u6dfb\u52a0|\u7f16\u5199|\u5236\u4f5c|\u66f4\u65b0|\u5b8c\u6210)"
+)
+_CONTINUATION = (
+    r"(?:\s*(?:[,;]\s*|\.\s+|\s+)(?:and\s+then|and|then)\s+(?=\S)"
+    r"|\s*[,;\uff0c\uff1b\u3002]\s*(?:\u7136\u540e|\u5e76\u4e14|\u5e76|\u518d|\u63a5\u7740)\s*(?=\S)"
+    rf"|\s*[,;\uff0c\uff1b\u3002]\s*(?=(?:{_PROJECT_VERB})))"
+)
+_PROJECT_PATTERNS = tuple(
+    (create, re.compile(rule + _SUFFIX + _CONTINUATION, re.I)) for create, rule in _COMMANDS
+)
+_PROJECT_START = re.compile(
+    r"^\s*(?:please\s+)?(?:build|implement|fix|inspect|review|check|test|work|update)\b"
+    r"|^\s*(?:\u8bf7)?\u5728",
+    re.I,
+)
+_EXAMPLE_PREFIX = re.compile(
+    r"""(?:\b(?:example|for instance|sample (?:sentence|instruction)|quoted? (?:text|sentence))\b"""
+    r"""|[\x22\x60\u201c\u300c:\uff1a]|\u4f8b\u5982|\u793a\u4f8b|\u6bd4\u5982)""",
+    re.I,
+)
 
 
 def _unquote(value: str) -> str:
@@ -95,10 +119,20 @@ def _unquote(value: str) -> str:
     return value[1:-1] if closing.get(value[0]) == value[-1] else value
 
 
+def project_directory_clause(message: str) -> DirectoryInstruction | None:
+    for create, pattern in _PROJECT_PATTERNS:
+        if match := pattern.match(message.lstrip()):
+            base = _unquote(match["base"]) if match["base"] else None
+            return DirectoryInstruction(_unquote(match["root"]), base, create)
+    return None
+
+
 def directory_instruction(message: str, *, standalone: bool = False) -> DirectoryInstruction | None:
     original = message.strip().rstrip(".!\u3002\uff01").rstrip()
     for create, pattern in _PATTERNS:
         if match := pattern.fullmatch(original):
+            if project_directory_clause(original):
+                return None
             root = _unquote(match["root"])
             base = _unquote(match["base"]) if match["base"] else None
             if standalone and not create and base is None and not Path(root).is_absolute():
@@ -127,13 +161,15 @@ def authorized_path(body: HyperWorkspaceRegistration, text: str) -> Path:
         raise directory_error(
             "invalid_root", "Use a full path or name an explicit absolute base.", 422
         )
-    command = directory_instruction(text)
+    command = directory_instruction(text) or project_directory_clause(text)
     if command and Path(command.root_path) == root:
         if (Path(command.base_path) if command.base_path else None) != base:
             raise directory_error(
                 "base_not_in_user_input", "The user did not designate this base directory.", 403
             )
-        if command.create or not body.create_directory:
+        if (command.create or not body.create_directory) and not explicitly_excluded(
+            workspace_exclusions(text), body.root_path, str(base / root if base else root)
+        ):
             return base / root if base is not None else root
     # A project request can also designate an existing workspace. Only a positive placement
     # in the user's own action is eligible; a quoted example or a prohibited action is not.
@@ -151,21 +187,20 @@ def authorized_path(body: HyperWorkspaceRegistration, text: str) -> Path:
             "Creating this directory requires an explicit user instruction naming it.",
             403,
         )
-    positive = re.match(
-        r"^\s*(?:please\s+)?(?:build|implement|fix|inspect|review|check|test|work|update)\b"
-        r"|^\s*(?:\u8bf7)?\u5728",
-        original,
-        re.I,
-    )
-    placed = re.search(
+    placement = re.compile(
         rf"(?:\b(?:in|inside|within|under|at)\s+"
         rf"(?:the\s+)?(?:workspace\s+)?|\u5728\s*){operand}{boundary}",
-        original,
         re.I,
     )
+    placed = any(
+        _PROJECT_START.match(line)
+        and (match := placement.search(line))
+        and not _EXAMPLE_PREFIX.search(line[: match.start()])
+        for begin, end in unquoted_ranges(original)
+        for line in original[begin:end].splitlines()
+    )
     if (
-        not positive
-        or not placed
+        not placed
         or base is not None
         or explicitly_excluded(workspace_exclusions(text), body.root_path)
     ):
@@ -183,6 +218,13 @@ class DirectorySnapshot(StrictModel):
     parent: str
     parent_identity: tuple[int, int]
     identity: tuple[int, int] | None
+
+
+@dataclass(frozen=True, slots=True)
+class DirectoryInspection:
+    request: HyperWorkspaceRegistration
+    binding: DirectorySnapshot | None
+    refusal: HyperWorkspaceRegistrationState | None
 
 
 class RegistrationPayload(StrictModel):

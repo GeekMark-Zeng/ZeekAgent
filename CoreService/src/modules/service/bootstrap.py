@@ -229,16 +229,20 @@ def create_app(
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
             app.state.operations = OperationService(connections.business, app.state.artifacts)
-            app.state.workspace_registrations = WorkspaceRegistrationService(
-                app.state.jobs, app.state.operations, settings.data_dir
-            )
             targets = TargetJournal(connections.business, WorkspaceTargetSelection())
+            app.state.workspace_registrations = WorkspaceRegistrationService(
+                app.state.jobs,
+                app.state.operations,
+                settings.data_dir,
+                targets.bind_registered_directory,
+            )
             planning = PlanningJournal(
                 connections.business,
                 app.state.jobs,
                 user_models.load,
                 targets,
                 settings.limits.concurrent_runs,
+                app.state.workspace_registrations.records,
             )
             task_queue = WorkItemQueue(connections.business, settings.limits.concurrent_runs)
             app.state.hyperagent = HyperAgent(

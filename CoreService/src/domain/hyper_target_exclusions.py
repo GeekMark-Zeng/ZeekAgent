@@ -7,14 +7,14 @@ from zeekagent.domain.workspace_profile import label_key
 _EXCLUSION = re.compile(
     r"(?:\b(?:avoid|exclude|except(?: for)?|instead of|rather than|not in)\s+"
     r"|\b(?:do not|don['\u2019]t|must not|should not|never)\s+"
-    r"(?:(?:use|choose|select|modify|ask|tell|touch)\s+|work (?:in|on)\s+"
+    r"(?:(?:use|choose|select|modify|ask|tell|touch|create|make|register|open)\s+|work (?:in|on)\s+"
     r"|(?:send|assign|delegate)(?: (?:the )?(?:work|task))? to\s+)"
     r"|(?:\u4e0d\u8981|\u522b|\u8bf7\u52ff|\u7981\u6b62|\u4e0d\u5f97)\s*"
     r"(?:\u5728|\u8ba9|\u7528|\u4f7f\u7528|\u9009\u62e9|\u4ea4\u7ed9"
-    r"|\u53d1\u7ed9|\u6d3e\u7ed9|\u4fee\u6539|\u64cd\u4f5c)\s*"
+    r"|\u53d1\u7ed9|\u6d3e\u7ed9|\u4fee\u6539|\u64cd\u4f5c|\u521b\u5efa|\u65b0\u5efa|\u6ce8\u518c)\s*"
     r"|(?:\u6392\u9664|\u4e0d\u7528|\u800c\u975e)\s*)"
-    r"(?P<article>the\s+)?(?P<qualifier>(?:workspace|project)\s+"
-    r"|(?:\u5de5\u4f5c\u533a|\u9879\u76ee)\s*)?"
+    r"(?P<article>(?:the|an?)\s+)?(?P<qualifier>(?:empty\s+)?(?:workspace|project|directory|folder)\s+"
+    r"|(?:\u7a7a)?(?:\u5de5\u4f5c\u533a|\u9879\u76ee|\u76ee\u5f55|\u6587\u4ef6\u5939)\s*)?"
     r"(?P<quote>[\x22'\x60\u201c\u300c])?\s*"
 )
 _END = re.compile(

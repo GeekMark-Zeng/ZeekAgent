@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
 from zeekagent.domain.hyper_workspace_registration import (
+    DirectoryInspection,
     DirectoryInstruction,
     DirectorySnapshot,
     HyperWorkspaceRegistration,
@@ -37,6 +38,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import r
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
+    target_resolutions,
     transitions,
 )
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction, database_epoch
@@ -191,15 +193,14 @@ class RegistrationIdentity:
 
 ROUTE = "/api/v1/hyperagent/workspace-registrations"
 InspectDirectory = Callable[[HyperWorkspaceRegistration, str], Awaitable[DirectorySnapshot]]
+RegisteredDirectory = Callable[[Transaction, str, WorkspaceRegistrationJobResult], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
 class PreparedDirectory:
-    request: HyperWorkspaceRegistration
     activation: int
     objective_scope: tuple[int, int] | None
-    binding: DirectorySnapshot | None
-    refusal: HyperWorkspaceRegistrationState | None
+    inspection: DirectoryInspection
 
 
 async def active_objective_scope(connection: AsyncConnection, objective: str) -> tuple[int, int]:
@@ -221,9 +222,12 @@ async def active_objective_scope(connection: AsyncConnection, objective: str) ->
 
 
 class WorkspaceRegistrationJournal:
-    def __init__(self, jobs: JobService, inspect: InspectDirectory) -> None:
+    def __init__(
+        self, jobs: JobService, inspect: InspectDirectory, registered: RegisteredDirectory
+    ) -> None:
         self.jobs, self.database = jobs, jobs.database
         self.inspect = inspect
+        self.registered = registered
 
     async def already_submitted(self, objective: str | None, key: str) -> bool:
         source = select(inputs.c.id).where(
@@ -258,9 +262,14 @@ class WorkspaceRegistrationJournal:
             base_path=command.base_path,
             create_directory=command.create,
         )
-        path = command.root_path
+        return PreparedDirectory(activation, scope, await self.inspect_request(request, body.text))
+
+    async def inspect_request(
+        self, request: HyperWorkspaceRegistration, original: str
+    ) -> DirectoryInspection:
+        path = request.root_path
         try:
-            path = str(authorized_path(request, body.text))
+            path = str(authorized_path(request, original))
             binding = await self.inspect(request, path)
         except ServiceError as error:
             refusal = HyperWorkspaceRegistrationState(
@@ -269,8 +278,42 @@ class WorkspaceRegistrationJournal:
                 message=error.message,
                 reason=str(error.details.get("reason") or error.code),
             )
-            return PreparedDirectory(request, activation, scope, None, refusal)
-        return PreparedDirectory(request, activation, scope, binding, None)
+            return DirectoryInspection(request, None, refusal)
+        return DirectoryInspection(request, binding, None)
+
+    async def inspect_project(
+        self,
+        epoch: str,
+        source: str,
+        text: str,
+        reference: str,
+        command: DirectoryInstruction | None,
+    ) -> DirectoryInspection | None:
+        designation = command
+        if designation:
+            named = Path(designation.root_path)
+            full = Path(designation.base_path) / named if designation.base_path else named
+            if Path(reference) not in (named, full):
+                designation = None
+        if not designation:
+            if not Path(reference).is_absolute():
+                return None
+            designation = DirectoryInstruction(reference, None, False)
+        if len(designation.root_path) > 32767 or len(designation.base_path or "") > 32767:
+            return None
+        request = HyperWorkspaceRegistration(
+            database_epoch=epoch,
+            source_input_id=source,
+            root_path=designation.root_path,
+            base_path=designation.base_path,
+            create_directory=designation.create,
+        )
+        # Model references alone cannot authorize a filesystem probe.
+        try:
+            authorized_path(request, text)
+        except ServiceError:
+            return None
+        return await self.inspect_request(request, text)
 
     async def record_command(
         self,
@@ -286,35 +329,50 @@ class WorkspaceRegistrationJournal:
             raise directory_error(
                 "source_changed", "The objective changed while checking the directory.", 409
             )
-        req = capture.request
+        req = capture.inspection.request
         source, revision, version = await record_local_input(
             tx, objective, body, key, "workspace_registration", source_id=req.source_input_id
         )
-        if capture.refusal:
+        await self.record_directory(tx, objective, revision, current[0], capture.inspection)
+        return source, revision, version
+
+    async def record_directory(
+        self,
+        tx: Transaction,
+        objective: str,
+        revision: int,
+        control: int,
+        inspection: DirectoryInspection,
+    ) -> MutationResult | None:
+        req = inspection.request
+        if inspection.refusal:
+            from sqlalchemy.dialects.sqlite import insert as insert_once
+
             now = utc_now().isoformat()
             await tx.connection.execute(
-                insert(transitions).values(
-                    id="hregistration_refused_" + source,
+                insert_once(transitions)
+                .values(
+                    id="hregistration_refused_" + RegistrationIdentity(req).semantic,
                     objective_id=objective,
                     scope_kind="workspace_registration",
-                    scope_id=source,
-                    cause_ref=source,
-                    expected_version=current[0],
+                    scope_id=req.source_input_id,
+                    cause_ref=req.source_input_id,
+                    expected_version=control,
                     input_revision=revision,
                     database_epoch=req.database_epoch,
                     status="declined",
                     action="decline_workspace",
-                    reason=capture.refusal.reason,
-                    coordinator_binding_snapshot=capture.refusal.model_dump(mode="json"),
+                    reason=inspection.refusal.reason,
+                    coordinator_binding_snapshot=inspection.refusal.model_dump(mode="json"),
                     version=1,
                     created_at=now,
                     updated_at=now,
                 )
+                .on_conflict_do_nothing(index_elements=["id"])
             )
-        else:
-            scope = await authorize(tx.connection, req)
-            await self.enqueue(tx, req, RegistrationIdentity(req), scope, capture.binding)
-        return source, revision, version
+            return None
+        scope = await authorize(tx.connection, req)
+        return await self.enqueue(tx, req, RegistrationIdentity(req), scope, inspection.binding)
 
     async def enqueue(
         self,
@@ -386,6 +444,35 @@ class WorkspaceRegistrationJournal:
             raise directory_error(
                 "source_changed", "The original registration authority changed.", 409
             )
+        await self.check_project_choice(tx.connection, payload)
+
+    async def check_project_choice(
+        self, connection: AsyncConnection, payload: RegistrationPayload
+    ) -> None:
+        # A pure directory command has no plan link. For a plan-bound job at least one original
+        # target must still be waiting for this directory, even if other targets were changed.
+        source = payload.request.source_input_id
+        identity = RegistrationIdentity(payload.request)
+        job_id = (
+            select(transitions.c.job_id)
+            .where(transitions.c.id == identity.operation)
+            .scalar_subquery()
+        )
+        link = transitions.alias("project_directory_link").c
+        target = target_resolutions.c
+        base = select(link.id).where(
+            link.action == "bind_project_directory", link.cause_ref == job_id
+        )
+        current = base.join(target_resolutions, target.id == link.scope_id).where(
+            target.objective_id == link.objective_id,
+            target.source_input_id == source,
+            target.version == link.expected_version,
+            target.state == "needs_reference",
+        )
+        if await connection.scalar(select(base.exists() & ~current.exists())):
+            raise directory_error(
+                "target_changed", "The project now has a different workspace selection.", 409
+            )
 
     async def verify_current(self, payload: RegistrationPayload) -> None:
         async with self.database.engine.connect() as connection:
@@ -394,6 +481,7 @@ class WorkspaceRegistrationJournal:
                 raise directory_error(
                     "source_changed", "The original registration authority changed.", 409
                 )
+            await self.check_project_choice(connection, payload)
 
     async def publish(self, tx: Transaction, lease: JobLease, result: JobResult) -> None:
         assert isinstance(result, WorkspaceRegistrationJobResult) and result._identity is not None
@@ -445,3 +533,4 @@ class WorkspaceRegistrationJournal:
                 {"device": device, "inode": inode},
                 identifier=result.workspace_id,
             )
+        await self.registered(tx, lease.job.id, result)

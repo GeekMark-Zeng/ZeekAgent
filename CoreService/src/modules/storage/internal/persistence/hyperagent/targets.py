@@ -19,6 +19,10 @@ from zeekagent.domain.hyper_targets import (
     HyperTaskAdoption,
     TargetBasis,
 )
+from zeekagent.domain.hyper_workspace_registration import (
+    DirectoryInspection,
+    WorkspaceRegistrationJobResult,
+)
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
@@ -33,6 +37,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     check_on_lookup,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
+    waiting_targets,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -181,6 +188,7 @@ class TargetJournal:
         decision: RowMapping,
         plan: HyperPlan,
         hints: dict[str, list[HyperWorkspaceSummary]],
+        project_directories: dict[str, DirectoryInspection],
     ) -> bool:
         source = (
             (
@@ -211,6 +219,7 @@ class TargetJournal:
                 offered: list[HyperWorkspaceSummary] = []
                 if (
                     reference
+                    and reference not in project_directories
                     and not explicitly_excluded(exclusions, reference)
                     and (
                         reference in designated
@@ -579,55 +588,13 @@ class TargetJournal:
                         adoption,
                     )
                     row.adoption_run_id = adoption.run_id
-            now = utc_now().isoformat()
-            row.version = await tx.update_versioned(
-                targets,
-                row.id,
+            await self.save_choice(
+                tx,
+                row,
                 version,
-                {
-                    **row.model_dump(
-                        mode="json",
-                        include={
-                            "workspace_reference",
-                            "state",
-                            "candidates",
-                            "workspace",
-                            "basis",
-                            "work_item_id",
-                            "answer_text",
-                        },
-                    ),
-                    "updated_at": now,
-                },
-            )
-            if checked_node is not None:
-                await bind_dependencies(
-                    tx.connection, objective_id, row.input_revision, touched=row.proposal_index
-                )
-                await refresh_readiness(tx.connection, objective_id, row.input_revision)
-                tx.may_unblock_runs = True
-            if selected is not None:
-                await subject_changed(tx, objective_id, "workspace_choice", row.id)
-            else:
-                await publish_subject(
-                    tx, objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
-                )
-            current = await tx.connection.scalar(
-                update(objectives)
-                .where(objectives.c.id == objective_id)
-                .values(
-                    version=objectives.c.version + 1,
-                    requirements_revision=objectives.c.requirements_revision
-                    + int(added_requirement),
-                    updated_at=now,
-                )
-                .returning(objectives.c.version)
-            )
-            await tx.append_event(
-                EventDraft(
-                    type="hyper.objective.changed",
-                    payload={"objective_id": objective_id, "version": current},
-                )
+                checked_node=checked_node is not None,
+                selected=selected is not None,
+                added_requirement=added_requirement,
             )
             return choice_receipt(row)
 
@@ -644,6 +611,121 @@ class TargetJournal:
         if isinstance(body, HyperTargetLookup) and offered:
             await check_on_lookup(self.database, body.reference.strip(), offered)
         return resolved
+
+    async def bind_registered_directory(
+        self, tx: Transaction, job_id: str, result: WorkspaceRegistrationJobResult
+    ) -> None:
+        waiting = await waiting_targets(tx, job_id, result.source_input_id)
+        if not waiting:
+            return
+        workspace = await lookup(tx.connection, result.workspace_id)
+        if len(workspace) != 1 or workspace[0].root_path != result.root_path:
+            return
+        owner = workspace[0]
+        source = (
+            (
+                await tx.connection.execute(
+                    select(inputs).where(inputs.c.id == result.source_input_id)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        if explicitly_excluded(
+            workspace_exclusions(source["text"]),
+            owner.id,
+            owner.root_path,
+            owner.name,
+            *owner.aliases,
+        ):
+            return
+        assigned: dict[str, str | None] = {}
+        for snapshot in waiting:
+            row = detail(snapshot)
+            requirement = snapshot["requirement_id"]
+            prior = assigned.get(requirement, snapshot["owner_item_id"])
+            if (
+                prior
+                and await tx.connection.scalar(
+                    select(work_items.c.workspace_id).where(work_items.c.id == prior)
+                )
+                != owner.id
+            ):
+                continue
+            added = await self.register(
+                tx,
+                row,
+                owner,
+                "path",
+                source=source,
+                requirement_id=requirement,
+                prior_owner=prior,
+            )
+            assigned[requirement] = row.work_item_id
+            await self.save_choice(
+                tx, row, row.version, checked_node=True, selected=True, added_requirement=added
+            )
+
+    async def save_choice(
+        self,
+        tx: Transaction,
+        row: HyperTargetResolution,
+        version: int,
+        *,
+        checked_node: bool,
+        selected: bool,
+        added_requirement: bool,
+    ) -> None:
+        objective_id = row.objective_id
+        now = utc_now().isoformat()
+        row.version = await tx.update_versioned(
+            targets,
+            row.id,
+            version,
+            {
+                **row.model_dump(
+                    mode="json",
+                    include={
+                        "workspace_reference",
+                        "state",
+                        "candidates",
+                        "workspace",
+                        "basis",
+                        "work_item_id",
+                        "answer_text",
+                    },
+                ),
+                "updated_at": now,
+            },
+        )
+        if checked_node:
+            await bind_dependencies(
+                tx.connection, objective_id, row.input_revision, touched=row.proposal_index
+            )
+            await refresh_readiness(tx.connection, objective_id, row.input_revision)
+            tx.may_unblock_runs = True
+        if selected:
+            await subject_changed(tx, objective_id, "workspace_choice", row.id)
+        else:
+            await publish_subject(
+                tx, objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
+            )
+        current = await tx.connection.scalar(
+            update(objectives)
+            .where(objectives.c.id == objective_id)
+            .values(
+                version=objectives.c.version + 1,
+                requirements_revision=objectives.c.requirements_revision + int(added_requirement),
+                updated_at=now,
+            )
+            .returning(objectives.c.version)
+        )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.objective.changed",
+                payload={"objective_id": objective_id, "version": current},
+            )
+        )
 
     async def require_live(
         self, connection: AsyncConnection, offered: list[HyperWorkspaceSummary]
