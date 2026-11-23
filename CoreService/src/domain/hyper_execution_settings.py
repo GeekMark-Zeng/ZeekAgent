@@ -5,8 +5,9 @@ from typing import Literal, NamedTuple, Self
 from pydantic import ConfigDict, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
-from zeekagent.domain.hyper_objectives import HyperEpochRequest, HyperExecutionPreferences
-from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
+from zeekagent.domain.hyper_objectives import HyperEpochRequest
+from zeekagent.domain.hyper_objectives import HyperTaskSettingsReceipt as HyperTaskSettingsReceipt
+from zeekagent.domain.models import PositiveInt, ReasoningEffort
 from zeekagent.domain.resources import NonemptyString
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
@@ -66,13 +67,3 @@ class HyperTaskSettingsPatch(HyperEpochRequest):
                 "Identify the execution shown when requesting an immediate model change."
             )
         return self
-
-
-class HyperTaskSettingsReceipt(StrictModel):
-    task_id: str
-    objective_id: str
-    settings_revision: PositiveInt
-    requested_settings: HyperExecutionPreferences
-    model_effect: Literal["next_turn", "pending_restart", "unchanged"]
-    permission_effect: Literal["next_tool", "next_run", "unchanged"]
-    run_id: str | None = None

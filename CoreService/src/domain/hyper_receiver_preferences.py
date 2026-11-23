@@ -16,6 +16,20 @@ class ReceiverDirective(StrictModel):
     end: int
     settings: HyperExecutionPreferences
     needs_choice: bool = Field(default=False, exclude_if=lambda value: not value)
+    settings_only: bool = Field(default=False, exclude_if=lambda value: not value)
+    immediate: bool = Field(default=False, exclude_if=lambda value: not value)
+
+
+def merged_settings(choices: list[ReceiverDirective]) -> dict[str, str] | None:
+    values: dict[str, str] = {}
+    for choice in choices:
+        if choice.needs_choice:
+            return None
+        for name, value in choice.settings.model_dump(exclude_none=True).items():
+            if name in values and values[name] != value:
+                return None
+            values[name] = value
+    return values
 
 
 _MODELS = (
@@ -23,13 +37,18 @@ _MODELS = (
     r"|[\w%+@:-]+(?:[./-][\w%+@:-]+)*)"
 )
 _MODEL_VERB = (
-    r"(?:(?:use|using|select|choose|run\s+with)\s+(?:the\s+)?"
-    r"|(?:\u4f7f\u7528|\u9009\u7528|\u7528|\u91c7\u7528)\s*)"
+    r"(?:(?:use|using|select|choose|run\s+with|switch\s+to)\s+(?:the\s+)?"
+    r"|(?:\u4f7f\u7528|\u9009\u7528|\u7528|\u91c7\u7528|\u5207\u6362\u5230)\s*)"
 )
 _MODEL_LABEL = r"(?:(?:execution\s+)?model\b|(?:\u6267\u884c)?\u6a21\u578b)"
-_SET_TO = r"\s*(?:(?:set\s+to|to|is)\s+|(?:\u8bbe\u4e3a|\u8bbe\u7f6e\u4e3a|\u4e3a|[=:\uff1a])\s*)?"
+_SET_TO = (
+    r"\s*(?:(?:set\s+to|to|is)\s+"
+    r"|(?:\u8bbe\u4e3a|\u8bbe\u7f6e\u4e3a|\u5207\u6362[\u4e3a\u5230]|\u6539\u4e3a|\u4e3a|[=:\uff1a])\s*)?"
+)
 _MODEL = re.compile(
     rf"(?:(?:{_MODEL_VERB}{_MODEL_LABEL}{_SET_TO}|{_MODEL_LABEL}\s*[:=\uff1a]\s*"
+    rf"|(?:change|set|switch)\s+(?:the\s+)?{_MODEL_LABEL}\s+to\s+"
+    rf"|(?:\u5c06|\u628a)\s*{_MODEL_LABEL}\s*(?:\u5207\u6362[\u4e3a\u5230]|\u8bbe\u4e3a|\u6539\u4e3a)\s*"
     rf"|(?:execution\s+model|\u6267\u884c\u6a21\u578b){_SET_TO})(?P<labelled>{_MODELS})"
     rf"|{_MODEL_VERB}(?P<before>{_MODELS})\s*{_MODEL_LABEL})",
     re.I,
@@ -79,10 +98,20 @@ _SEPARATOR = re.compile(
     r"|(?:\u5e76\u4e14|\u4ee5\u53ca|\u5e76|\u548c|\u4e14)",
     re.I,
 )
+_PLEASE = re.compile(r"^(?:please\s+|\u8bf7\s*)", re.I)
+_NOW = re.compile(
+    r"[ \t]*(?:now\b|immediately\b|\u7acb\u5373|\u9a6c\u4e0a|\u73b0\u5728)[ \t]*", re.I
+)
+_END_MARKS = " \t\r\n,.;:\uff0c\u3001\u3002\uff1b\uff1a"
 _UNCERTAIN = re.compile(
     r"^(?:or\b|unless\b|if\b|when\b|after\b|once\b|only\s+(?:if|when|after)\b"
     r"|subject\s+to\b|is\s+(?:not|forbidden)|should\s+not\b"
     r"|\u6216|\u4ec5\u5f53|\u5982\u679c|\u7981\u6b62|\u662f\u5426|\u7b49\u5f85|\u5f85\u6279\u51c6)",
+    re.I,
+)
+_QUALIFIED_GRANT = re.compile(
+    r"^(?:only\b|except\b|excluding\b|limited\s+to\b|for\s+(?!(?:this|the)\s+(?:task|work\s+item)\b)"
+    r"|\u4ec5(?:\u9650|\u7528|\u5bf9)|\u53ea\u5141\u8bb8|\u9664\u4e86)",
     re.I,
 )
 _INLINE_EXAMPLE = re.compile(
@@ -125,11 +154,13 @@ def unclear() -> ServiceError:
     )
 
 
-def _preferences(clause: str) -> HyperExecutionPreferences | None:
+def _preferences(clause: str) -> tuple[dict[str, str], bool, bool]:
     clause = clause.lstrip(" \t\r\n:\uff1a")
-    clause = re.sub(r"^(?:please\s+|\u8bf7\s*)", "", clause, count=1, flags=re.I)
+    clause = _PLEASE.sub("", clause, count=1)
     values: dict[str, str] = {}
-    pos = 0
+    timing = _NOW.match(clause)
+    pos = timing.end() if timing else 0
+    immediate = False
     connector = ""
     while pos < len(clause):
         if match := _MODEL.match(clause, pos):
@@ -159,26 +190,40 @@ def _preferences(clause: str) -> HyperExecutionPreferences | None:
             raise unclear()
         values[field] = value
         pos = match.end()
+        if field in ("model_ref", "reasoning_effort"):
+            immediate = immediate or bool(timing)
+            suffix = _NOW.match(clause, pos)
+            if suffix:
+                immediate, pos = True, suffix.end()
         while separator := _SEPARATOR.match(clause, pos):
             pos = separator.end()
         connector = clause[match.end() : pos]
         if _UNCERTAIN.match(clause[pos:]):
             raise unclear()
-    return HyperExecutionPreferences.model_validate(values) if values else None
+        if (
+            value in ("workspace_full", "full")
+            and field == "permission_level"
+            and _QUALIFIED_GRANT.match(clause[pos:])
+        ):
+            raise unclear()
+    return values, not clause[pos:].strip(_END_MARKS), immediate
 
 
-def _instruction_settings(clause: str) -> HyperExecutionPreferences | None:
+def _instruction_settings(clause: str) -> tuple[HyperExecutionPreferences | None, bool, bool]:
     visible = _INLINE_EXAMPLE.sub(lambda m: " " * len(m.group()), clause)
     values: dict[str, str] = {}
+    settings_only = immediate = False
     for offset in (0, *(m.end() for m in _TRAILING_DIRECTIVE.finditer(visible))):
         if offset and _CITED.search(visible, 0, offset):
             continue
-        settings = _preferences(clause[offset:])
-        if settings is None:
+        parsed, only, now = _preferences(clause[offset:])
+        if not parsed:
             continue
+        settings_only |= offset == 0 and only
+        immediate |= now
         if _CONDITIONAL.search(visible):
             raise unclear()
-        for name, value in settings.model_dump(exclude_none=True).items():
+        for name, value in parsed.items():
             if name in values and values[name] != value:
                 raise unclear()
             values[name] = value
@@ -186,7 +231,11 @@ def _instruction_settings(clause: str) -> HyperExecutionPreferences | None:
         visible
     ):
         raise unclear()
-    return HyperExecutionPreferences.model_validate(values) if values else None
+    return (
+        HyperExecutionPreferences.model_validate(values) if values else None,
+        settings_only,
+        immediate,
+    )
 
 
 def receiver_directives(text: str) -> list[ReceiverDirective]:
@@ -200,7 +249,7 @@ def receiver_directives(text: str) -> list[ReceiverDirective]:
     result = []
     for recipient, start, body, end in addresses:
         try:
-            settings = _instruction_settings(text[body:end])
+            settings, only, immediate = _instruction_settings(text[body:end])
         except ServiceError as error:
             if len(addresses) == 1 or error.details.get("reason") != "receiver_settings_unclear":
                 raise
@@ -216,7 +265,14 @@ def receiver_directives(text: str) -> list[ReceiverDirective]:
             continue
         if settings:
             result.append(
-                ReceiverDirective(recipient=recipient, start=start, end=end, settings=settings)
+                ReceiverDirective(
+                    recipient=recipient,
+                    start=start,
+                    end=end,
+                    settings=settings,
+                    settings_only=only,
+                    immediate=immediate,
+                )
             )
     elevated = [d for d in result if d.settings.permission_level in ("workspace_full", "full")]
     if elevated:

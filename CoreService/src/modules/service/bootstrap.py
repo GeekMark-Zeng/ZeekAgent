@@ -126,6 +126,9 @@ from zeekagent.modules.service.internal.application.commands import CommandServi
 from zeekagent.modules.service.internal.application.exports import ExportService
 from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
 from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.service.internal.application.hyper_execution_settings import (
+    WorkItemSettingsService,
+)
 from zeekagent.modules.service.internal.application.hyper_experience import extract_experience
 from zeekagent.modules.service.internal.application.hyper_planning import (
     CoordinatorWorker,
@@ -408,6 +411,10 @@ def create_app(
                 ),
                 app.state.memory_extraction.model,
             )
+            app.state.work_item_settings = WorkItemSettingsService(
+                app.state.session_starts, app.state.settings_service
+            )
+            app.state.hyperagent.objectives.settings_control = app.state.work_item_settings.control
             app.state.index_rebuild = IndexRebuildService(app.state.jobs, app.state.memories)
             app.state.commands = CommandService(
                 connections.business,

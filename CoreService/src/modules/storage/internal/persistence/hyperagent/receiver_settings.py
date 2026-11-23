@@ -11,7 +11,11 @@ from sqlalchemy.engine import Row, RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
-from zeekagent.domain.hyper_receiver_preferences import ReceiverDirective, receiver_directives
+from zeekagent.domain.hyper_receiver_preferences import (
+    ReceiverDirective,
+    merged_settings,
+    receiver_directives,
+)
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.domain.workspace_profile import label_key
@@ -65,7 +69,10 @@ async def capture_receiver_settings(
             coordinator_binding_snapshot={
                 "digest": content_digest(instruction),
                 "entries": [
-                    choice.model_dump(mode="json", exclude_none=True) for choice in choices
+                    choice.model_dump(
+                        mode="json", exclude_none=True, exclude={"settings_only", "immediate"}
+                    )
+                    for choice in choices
                 ],
             },
         )
@@ -153,18 +160,6 @@ def _allocate(
             continue
         assigned[index].append(choice)
     return assigned, ambiguous
-
-
-def _merged_settings(choices: list[ReceiverDirective]) -> dict[str, str] | None:
-    values: dict[str, str] = {}
-    for choice in choices:
-        if choice.needs_choice:
-            return None
-        for field, value in choice.settings.model_dump(exclude_none=True).items():
-            if field in values and values[field] != value:
-                return None
-            values[field] = value
-    return values
 
 
 async def _placement_rows(
@@ -341,7 +336,7 @@ async def bind_receiver_settings(
             or (index not in assigned and index not in ambiguous)
         ):
             continue
-        values = _merged_settings(assigned[index]) if index not in ambiguous else None
+        values = merged_settings(assigned[index]) if index not in ambiguous else None
         if values is None:
             if parent.version is not None and not target.has_dispatch:
                 held.append(

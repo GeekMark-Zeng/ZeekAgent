@@ -537,9 +537,7 @@ async def update_task_settings(
     key: IdempotencyKey,
     version: ResourceVersion,
 ) -> JSONResponse:
-    service = WorkItemSettingsService(
-        request.app.state.session_starts, request.app.state.settings_service
-    )
+    service: WorkItemSettingsService = request.app.state.work_item_settings
     return mutation_response(await service.patch(task_id, body, key, version))
 
 

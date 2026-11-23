@@ -17,6 +17,7 @@ import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
+import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
 import {
   completeFiles,
   FileHandoffEditor,
@@ -320,6 +321,7 @@ function ObjectiveTurn({
   const inquiry = record(row.inquiry);
   const hasPlan = !!text(plan.summary) || !!text(record(plan.plan).summary);
   const deliveries = records(row.deliveries);
+  const settingsChanges = records(row.setting_changes);
   const directories = records(row.workspace_registrations);
   const completions = records(row.completions).filter(
     (receipt) => focus?.kind !== "delivery" || receipt.id === focus.id,
@@ -333,6 +335,7 @@ function ObjectiveTurn({
     !!directories.length ||
     !!row.inquiry ||
     !!deliveries.length ||
+    !!settingsChanges.length ||
     !!records(row.file_handoffs).length ||
     !!children;
   let model = "";
@@ -354,6 +357,9 @@ function ObjectiveTurn({
         <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
           {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
           {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
+          {settingsChanges.map(change => (
+            <WorkItemSettingsReceipt key={text(change.task_id)} goal={id} change={change} />
+          ))}
           {directories.map(directory => <WorkspaceRegistrationReceipt
             key={text(directory.job_id) || text(directory.root_path)} item={directory}
           />)}
@@ -424,6 +430,7 @@ function ProfileReceipt({ edit }: { edit: RecordValue }) {
 function deliveryLabel(state: string) {
   if (state === "coordination_preference") return "Coordination preference recorded";
   if (state === "workspace_profile") return "Workspace profile";
+  if (state === "work_item_settings") return "Work-item settings";
   if (state === "workspace_registration") return "Workspace directory";
   if (state === "status_report") return "Progress inquiry";
   if (state === "report_review") return "Report inquiry";

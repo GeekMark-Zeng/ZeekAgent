@@ -896,6 +896,11 @@ HyperTaskSettingsReceipt:
     task_id:
       type: string
       title: Task Id
+    task_title:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Task Title
     objective_id:
       type: string
       title: Objective Id

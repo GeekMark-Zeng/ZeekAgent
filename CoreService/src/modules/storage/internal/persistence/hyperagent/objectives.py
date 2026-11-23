@@ -4,6 +4,7 @@ from functools import partial
 from typing import Any, Literal
 
 from sqlalchemy import case, func, insert, select, update
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -59,6 +60,7 @@ from zeekagent.modules.storage.internal.application.coordination_memories import
     CoordinationMemoryJournal,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
+    addressed_settings,
     adoptions,
     native_bindings,
     plan_extensions,
@@ -288,6 +290,7 @@ class ObjectiveJournal:
         self.registrations = registrations
         self.target_policy = target_policy
         self.task_queue = task_queue
+        self.settings_control: addressed_settings.SettingsControl | None = None
 
     async def epoch(self) -> str:
         async with self.database.engine.connect() as connection:
@@ -402,6 +405,7 @@ class ObjectiveJournal:
                     "file_handoffs",
                     "completions",
                     "deliveries",
+                    "setting_changes",
                     "inquiry",
                     "workspace_registrations",
                     "additional_targets_plan_revision",
@@ -451,6 +455,15 @@ class ObjectiveJournal:
                 identity,
                 [row.id for row in rows[:limit] if row.delivery_state == ADDRESSED],
             )
+            changes = await addressed_settings.settings_history(
+                connection,
+                identity,
+                [
+                    row.id
+                    for row in rows[:limit]
+                    if row.delivery_state in (ADDRESSED, addressed_settings.CONFIGURED)
+                ],
+            )
             notices = await historical_completions(
                 connection, identity, [row.input_revision for row in rows[:limit]]
             )
@@ -462,6 +475,7 @@ class ObjectiveJournal:
                     "file_handoffs": rules.get(row.id, []),
                     "workspace_registrations": directories.get(row.id, []),
                     "deliveries": deliveries.get(row.id, []),
+                    "setting_changes": changes.get(row.id, []),
                     "additional_targets_plan_revision": row.additional_targets_plan_revision,
                     "completions": notices.get(row.input_revision, []),
                     "inquiry": readbacks.get(row.id),
@@ -544,9 +558,56 @@ class ObjectiveJournal:
             )
         snapshot: HyperProgressSnapshot | None = None
         references: list[HyperReportReference] = []
+        edits = addressed_settings.MessageEdits()
+
+        async def locate(
+            connection: AsyncConnection,
+            *,
+            preparing: bool = False,
+        ) -> tuple[str | None, dict[str, ExecutionOwner], dict[str, NativeReference], list[str]]:
+            if preparing and (await previous_submission(connection))[0] is not None:
+                # A durable receipt can outlive its original model, permission and replay cache.
+                return None, {}, {}, []
+            target = identity
+            resolved: dict[str, ExecutionOwner] = {}
+            native: dict[str, NativeReference] = {}
+            for ref in execution_refs:
+                if chosen and ref == chosen.id:
+                    continue
+                pin = (
+                    await session_destinations.capture(connection, ref)
+                    if ref in new_sessions
+                    else await adoptions.capture_reference(connection, ref)
+                )
+                if pin:
+                    workspace = pin.workspace
+                    if explicitly_excluded(
+                        workspace_exclusions(body.text),
+                        workspace.id,
+                        workspace.name,
+                        workspace.root_path,
+                        *workspace.aliases,
+                    ):
+                        raise unavailable()
+                    native[ref] = pin
+            managed = [ref for ref in execution_refs if ref not in native]
+            if managed and (target is None or native):
+                owner, resolved = await global_execution_goal(connection, managed)
+                if target is not None and owner != target:
+                    raise unavailable()
+                target = owner
+            if chosen:
+                if chosen.id not in resolved:
+                    resolved[chosen.id] = await execution_owner(
+                        connection, chosen.id, objective=target
+                    )
+                live = resolved[chosen.id].result
+                if not live or not same_result(live, chosen):
+                    raise unavailable()
+            return target, resolved, native, managed
 
         async def prepare() -> None:
-            nonlocal lookup, snapshot, roots, capture
+            nonlocal lookup, snapshot, roots, capture, edits
             if command and self.registrations:
                 if not await self.registrations.already_submitted(identity, key):
                     capture = await self.registrations.prepare_command(identity, body, command)
@@ -583,9 +644,25 @@ class ObjectiveJournal:
                 except ServiceError:
                     if not span:
                         raise
+            if (
+                lookup
+                and self.settings_control
+                and (identity or execution_refs)
+                and not (
+                    kind or span or profile_command or reviewed or body.file_handoffs or settings
+                )
+            ):
+                edits = await addressed_settings.prepare_message(
+                    self.database,
+                    body,
+                    lookup,
+                    self.settings_control,
+                    partial(locate, preparing=True),
+                )
 
-        async def accept(tx: Transaction) -> MutationResult:
-            connection = tx.connection
+        async def previous_submission(
+            connection: AsyncConnection,
+        ) -> tuple[RowMapping | None, str | None]:
             previous = select(
                 inputs.c.objective_id,
                 inputs.c.id,
@@ -615,7 +692,11 @@ class ObjectiveJournal:
                 )
             else:
                 previous = previous.where(inputs.c.objective_id == identity)
-            existing = (await connection.execute(previous)).mappings().one_or_none()
+            return (await connection.execute(previous)).mappings().one_or_none(), prior_route
+
+        async def accept(tx: Transaction) -> MutationResult:
+            connection = tx.connection
+            existing, prior_route = await previous_submission(connection)
             if existing:
                 if reviewed:
                     raise ServiceError(
@@ -628,6 +709,13 @@ class ObjectiveJournal:
                     if existing.delivery_state == ADDRESSED
                     else None
                 )
+                if recorded is None and existing.delivery_state in (
+                    ADDRESSED,
+                    addressed_settings.CONFIGURED,
+                ):
+                    recorded = await addressed_settings.selected_source(
+                        connection, existing.objective_id, existing.id
+                    )
                 if (
                     existing["request_epoch"] != body.database_epoch
                     or existing["content_digest"] != digest
@@ -674,7 +762,6 @@ class ObjectiveJournal:
                     )
                 return receipt(identity, source, revision, version)
             now = utc_now().isoformat()
-            target = identity
             if reviewed and identity:
                 if roots != await admission_roots(connection, identity, *reviewed):
                     raise restore_conflict("workspace_changed")
@@ -693,33 +780,10 @@ class ObjectiveJournal:
                         requirements_revision=objectives.c.requirements_revision + 1,
                     )
                 )
-            resolved: dict[str, ExecutionOwner] = {}
-            native: dict[str, NativeReference] = {}
-            for ref in execution_refs:
-                if chosen and ref == chosen.id:
-                    continue
-                pin = (
-                    await session_destinations.capture(connection, ref)
-                    if ref in new_sessions
-                    else await adoptions.capture_reference(connection, ref)
-                )
-                if pin:
-                    workspace = pin.workspace
-                    if explicitly_excluded(
-                        workspace_exclusions(body.text),
-                        workspace.id,
-                        workspace.name,
-                        workspace.root_path,
-                        *workspace.aliases,
-                    ):
-                        raise unavailable()
-                    native[ref] = pin
-            managed_refs = [ref for ref in execution_refs if ref not in native]
-            if managed_refs and (target is None or native):
-                owner, resolved = await global_execution_goal(connection, managed_refs)
-                if target is not None and owner != target:
-                    raise unavailable()
-                target = owner
+            target, resolved, native, managed_refs = await locate(connection)
+            if edits.prepared and target is None:
+                raise unavailable()
+            if target and managed_refs:
                 if identity is None and await connection.scalar(
                     select(inputs.c.id).where(
                         inputs.c.objective_id == target, inputs.c.client_request_id == key
@@ -731,17 +795,11 @@ class ObjectiveJournal:
                         409,
                     )
             objective_id = target or new_id("objective")
-            if chosen:
-                if chosen.id not in resolved:
-                    resolved[chosen.id] = await execution_owner(
-                        connection, chosen.id, objective=objective_id
-                    )
-                live = resolved[chosen.id].result
-                if not live or not same_result(live, chosen):
-                    raise unavailable()
             revision = version = control_epoch = 1
             hold_reason = None
             routed = {}
+            work: addressed_settings.Recipients = {}
+            settings_only = False
             plan_revision = 1
             if target is None:
                 await connection.execute(
@@ -856,6 +914,8 @@ class ObjectiveJournal:
                         409,
                         details={"reason": "execution_recipient_unclear"},
                     )
+                work = edits.work(routed)
+                settings_only = bool(routed and not work and not native)
                 if not routed:
                     await supersede_rules(connection, objective_id, now)
                     await control_deliveries(connection, objective_id, "supersede", now)
@@ -880,9 +940,10 @@ class ObjectiveJournal:
                     row["version"],
                     {
                         "input_revision": plan_revision if routed else revision,
-                        "closure": "open",
+                        "closure": row["closure"] if settings_only else "open",
                         "updated_at": now,
-                        "requirements_revision": row["requirements_revision"] + int(bool(routed)),
+                        "requirements_revision": row["requirements_revision"]
+                        + int(bool(routed) and not settings_only),
                     },
                 )
                 if self.planning and not row["review_required"] and not routed:
@@ -914,7 +975,9 @@ class ObjectiveJournal:
                     execution_settings=settings,
                     alias_cutoff=current_alias_cutoff(),
                     control_epoch=control_epoch,
-                    delivery_state=ADDRESSED if routed else ("held" if hold_reason else "pending"),
+                    delivery_state=(addressed_settings.CONFIGURED if settings_only else ADDRESSED)
+                    if routed
+                    else ("held" if hold_reason else "pending"),
                     created_at=now,
                 )
             )
@@ -939,9 +1002,15 @@ class ObjectiveJournal:
                         409,
                     )
                 model = frozen_model(config, config_revision, lookup)
+                restarting: frozenset[str] = frozenset()
+                if edits.prepared:
+                    assert self.settings_control
+                    restarting = await edits.apply(
+                        tx, self.settings_control, input_id, revision, now, chosen
+                    )
                 await queue_recipients(
                     connection,
-                    routed,
+                    work,
                     objective=objective_id,
                     source=input_id,
                     revision=revision,
@@ -957,6 +1026,7 @@ class ObjectiveJournal:
                     else None,
                     resolved=resolved,
                     selected=chosen,
+                    restarting=restarting,
                 )
                 if native:
                     await plan_extensions.record_extension(

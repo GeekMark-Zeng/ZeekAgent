@@ -17,7 +17,7 @@ from zeekagent.domain.hyper_execution_settings import (
 )
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.mutations import MutationResult
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import TERMINAL_STATUSES, Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
@@ -102,6 +102,7 @@ class WorkItemSettings:
     active: bool
     needs_tools: bool
     image_types: tuple[str, ...]
+    outcome: str | None
 
 
 def conflict(reason: str, message: str) -> ServiceError:
@@ -122,6 +123,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     w.settings_revision,
                     w.execution_settings,
                     x.basis,
+                    x.outcome,
                     w.control_epoch,
                     g.control_epoch.label("parent_epoch"),
                     w.input_revision,
@@ -253,6 +255,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
         row.intent == "active" and row.parent_intent == "active",
         needs_tools,
         images,
+        row.outcome,
     )
 
 
@@ -341,6 +344,9 @@ async def save_settings(
     desired: HyperExecutionPreferences,
     patch: HyperTaskSettingsPatch,
     resolved: ResolvedWorkItemModel | None,
+    *,
+    source_input: str | None = None,
+    source_ranges: tuple[tuple[int, int], ...] = (),
 ) -> MutationResult:
     now = utc_now().isoformat()
     permission_changed = (
@@ -381,6 +387,7 @@ async def save_settings(
         active = (
             await tx.connection.execute(
                 select(
+                    runs.c.status,
                     config_snapshots.c.snapshot_json["model_binding"][
                         "provider_resource_id"
                     ].as_string(),
@@ -395,7 +402,8 @@ async def save_settings(
                 .where(runs.c.id == target.run)
             )
         ).one()
-        restart = tuple(active) != resolved
+        if active.status not in TERMINAL_STATUSES:
+            restart = tuple(active[1:]) != resolved
         if restart:
             await require_activation(tx.connection)
         if restart and not target.active:
@@ -405,6 +413,7 @@ async def save_settings(
             )
     receipt = HyperTaskSettingsReceipt(
         task_id=target.item,
+        task_title=target.outcome,
         objective_id=target.objective,
         settings_revision=target.revision,
         requested_settings=desired,
@@ -479,6 +488,9 @@ async def save_settings(
         }
         if confirmed:
             record["reason"] = "receiver_settings_confirmed"
+        if source_input:
+            record["control_input"] = source_input
+            record["control_ranges"] = source_ranges
         await tx.connection.execute(
             insert(setting_changes).values(
                 id=decision,
@@ -541,19 +553,21 @@ async def save_settings(
                     updated_at=now,
                 )
             )
-        g = objectives.c
-        version = await tx.connection.scalar(
-            update(objectives)
-            .where(g.id == target.objective)
-            .values(version=g.version + 1, updated_at=now)
-            .returning(g.version)
-        )
-        await tx.append_event(
-            EventDraft(
-                type="hyper.objective.changed",
-                payload={"objective_id": target.objective, "version": version},
+        if not source_input:
+            # Conversation intake versions and publishes the shared objective in this transaction.
+            g = objectives.c
+            version = await tx.connection.scalar(
+                update(objectives)
+                .where(g.id == target.objective)
+                .values(version=g.version + 1, updated_at=now)
+                .returning(g.version)
             )
-        )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": target.objective, "version": version},
+                )
+            )
         tx.may_unblock_runs = True
         receipt.settings_revision = revision
     return MutationResult(
@@ -563,30 +577,28 @@ async def save_settings(
     )
 
 
-async def patch_execution_settings(
-    database: Database,
-    item: str,
-    patch: HyperTaskSettingsPatch,
-    key: str,
-    version: int,
-    resolve: Callable[
-        [WorkItemSettings, HyperExecutionPreferences], Awaitable[ResolvedWorkItemModel]
-    ],
-    cancel: Callable[[Transaction, RowMapping, str], Awaitable[Run]],
-) -> MutationResult:
-    model_edit = bool(patch.model_fields_set & {"model_ref", "reasoning_effort"})
-    prepared: WorkItemSettings | None = None
-    resolved: ResolvedWorkItemModel | None = None
-    proposed: HyperExecutionPreferences | None = None
+ResolveModel = Callable[
+    [WorkItemSettings, HyperExecutionPreferences], Awaitable[ResolvedWorkItemModel]
+]
+CancelRun = Callable[[Transaction, RowMapping, str], Awaitable[Run]]
 
-    async def prepare() -> None:
-        nonlocal prepared, proposed, resolved
-        async with database.engine.connect() as conn:
-            await conn.exec_driver_sql("BEGIN")
-            prepared = await read_settings(conn, item, routes=True)
-        proposed = preferences_for(prepared, patch, version)
-        resolved = await resolve(prepared, proposed)
-        previous = prepared.preferences
+
+@dataclass(frozen=True)
+class PreparedEdit:
+    target: WorkItemSettings
+    patch: HyperTaskSettingsPatch
+    desired: HyperExecutionPreferences
+    model: ResolvedWorkItemModel | None
+
+
+async def prepare_edit(
+    target: WorkItemSettings, patch: HyperTaskSettingsPatch, version: int, resolve: ResolveModel
+) -> PreparedEdit:
+    proposed = preferences_for(target, patch, version)
+    resolved = None
+    if patch.model_fields_set & {"model_ref", "reasoning_effort"}:
+        resolved = await resolve(target, proposed)
+        previous = target.preferences
         if (
             previous.reasoning_effort
             and previous.model_ref
@@ -597,30 +609,74 @@ async def patch_execution_settings(
         ):
             # Only an alternate reference to the same enabled provider can retain its effort.
             try:
-                original = await resolve(prepared, previous)
+                original = await resolve(target, previous)
             except ServiceError:
-                return  # Switching away from an unavailable provider is still valid.
-            if (original.provider, original.model) == (resolved.provider, resolved.model):
-                proposed = proposed.model_copy(
-                    update={"reasoning_effort": previous.reasoning_effort}
-                )
-                resolved = original
+                pass  # Switching away from an unavailable provider is still valid.
+            else:
+                if (original.provider, original.model) == (resolved.provider, resolved.model):
+                    proposed = proposed.model_copy(
+                        update={"reasoning_effort": previous.reasoning_effort}
+                    )
+                    resolved = original
+    return PreparedEdit(target, patch, proposed, resolved)
+
+
+async def apply_edit(
+    tx: Transaction,
+    current: WorkItemSettings,
+    edit: PreparedEdit,
+    cancel: CancelRun,
+    *,
+    source_input: str | None = None,
+    source_ranges: tuple[tuple[int, int], ...] = (),
+) -> MutationResult:
+    if current != edit.target:
+        raise conflict(
+            "work_item_control_changed", "The work-item authority changed during configuration."
+        )
+    result = await save_settings(
+        tx,
+        current,
+        edit.desired,
+        edit.patch,
+        edit.model,
+        source_input=source_input,
+        source_ranges=source_ranges,
+    )
+    if result.body.get("model_effect") == "pending_restart" and current.run:
+        await cancel(
+            tx,
+            await run_row(tx.connection, current.run),
+            "Settling this execution before applying the requested work-item model.",
+        )
+    return result
+
+
+async def patch_execution_settings(
+    database: Database,
+    item: str,
+    patch: HyperTaskSettingsPatch,
+    key: str,
+    version: int,
+    resolve: ResolveModel,
+    cancel: CancelRun,
+) -> MutationResult:
+    model_edit = bool(patch.model_fields_set & {"model_ref", "reasoning_effort"})
+    prepared: PreparedEdit | None = None
+
+    async def prepare() -> None:
+        nonlocal prepared
+        async with database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            target = await read_settings(conn, item, routes=True)
+        prepared = await prepare_edit(target, patch, version, resolve)
 
     async def apply(tx: Transaction) -> MutationResult:
         current = await read_settings(tx.connection, item, routes=model_edit)
+        # Keep the public If-Match and execution-scope errors when the writer wins a race.
         desired = preferences_for(current, patch, version)
-        if model_edit and current != prepared:
-            raise conflict(
-                "work_item_control_changed", "The work-item authority changed during configuration."
-            )
-        result = await save_settings(tx, current, proposed or desired, patch, resolved)
-        if result.body.get("model_effect") == "pending_restart" and current.run:
-            await cancel(
-                tx,
-                await run_row(tx.connection, current.run),
-                "Settling this execution before applying the requested work-item model.",
-            )
-        return result
+        edit = prepared or PreparedEdit(current, patch, desired, None)
+        return await apply_edit(tx, current, edit, cancel)
 
     return await database.mutate(
         "PATCH",

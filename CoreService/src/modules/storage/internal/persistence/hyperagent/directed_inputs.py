@@ -27,6 +27,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_referen
     unavailable,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import (
+    RESTART,
     read_settings,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
@@ -37,6 +38,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
     objectives,
+    setting_changes,
     source_spans,
     target_resolutions,
     transitions,
@@ -233,6 +235,7 @@ async def queue_delivery(
     routes: dict[str, str],
     index_route: dict[str, str] | None = None,
     parent_hold: str | None = None,
+    pair_restart: bool = False,
 ) -> None:
     command = new_id("hinput")
     await conn.execute(
@@ -273,9 +276,34 @@ async def queue_delivery(
             created_at=now,
         )
     )
+    ticket = new_id("hdelivery")
+    binding: dict[str, Any] = {"index_route": index_route} if index_route else {}
+    if pair_restart:
+        t, d = transitions.c, setting_changes.c
+        restart = (
+            await conn.execute(
+                select(t.id)
+                .join(setting_changes, d.id == t.cause_ref)
+                .where(
+                    t.scope_kind == "work_item",
+                    t.scope_id == target.item,
+                    t.objective_id == objective,
+                    t.action == RESTART,
+                    t.status == "pending",
+                    d.work_item_id == target.item,
+                    d.decision["control_input"].as_string() == source,
+                )
+            )
+        ).scalar_one()
+        binding["settings_restart"] = restart
+        await conn.execute(
+            update(transitions)
+            .where(t.id == restart)
+            .values(coordinator_binding_snapshot={"delivery_ticket": ticket})
+        )
     await conn.execute(
         insert(transitions).values(
-            id=new_id("hdelivery"),
+            id=ticket,
             objective_id=objective,
             scope_kind="work_item",
             scope_id=target.item,
@@ -284,7 +312,7 @@ async def queue_delivery(
             input_revision=plan_revision,
             database_epoch=epoch,
             action=DELIVER,
-            coordinator_binding_snapshot={"index_route": index_route} if index_route else None,
+            coordinator_binding_snapshot=binding or None,
             status=state,
             reason=reason,
             created_at=now,
@@ -310,6 +338,7 @@ async def queue_recipients(
     index_route: dict[str, str] | None,
     resolved: dict[str, ExecutionOwner],
     selected: HyperReportReference | None,
+    restarting: frozenset[str] = frozenset(),
 ) -> None:
     for target, ranges in recipients.items():
         passages = tuple(
@@ -337,6 +366,7 @@ async def queue_recipients(
             index_route=index_route,
             parent_hold=parent_hold,
             request_key="deliver:" + source + ":" + target.item,
+            pair_restart=target.item in restarting,
             scope_refs=[s.model_dump(mode="json") for s in scopes],
         )
         await conn.execute(

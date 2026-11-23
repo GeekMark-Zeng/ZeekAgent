@@ -189,23 +189,30 @@ class WorkspaceDispatch:
         async with admission:
             self.started.set()
             runs = self.starts.runs
-            request = TurnCreate.model_validate(
-                {
-                    "input": {
-                        "content_blocks": [
-                            {
-                                "type": "text",
-                                "text": "Continue this task with the updated model "
-                                "from its saved results and outstanding work.",
-                            }
-                        ]
-                    },
-                    "development_action": "continue",
-                    "development_id": ticket.development,
-                    "busy_action": "reject",
-                }
-            )
             try:
+                delivery = None
+                if ticket.delivery_ticket:
+                    async with runs.database.engine.connect() as connection:
+                        delivery = await resolve_input(connection, ticket.delivery_ticket)
+                instruction = (
+                    delivery.user_input()
+                    if delivery
+                    else UserInput(
+                        content_blocks=[
+                            InputTextBlock(
+                                type="text",
+                                text="Continue this task with the updated model "
+                                "from its saved results and outstanding work.",
+                            )
+                        ]
+                    )
+                )
+                request = TurnCreate(
+                    input=instruction,
+                    development_action="continue",
+                    development_id=ticket.development,
+                    busy_action="reject",
+                )
                 await runs.create_turn(
                     ticket.session,
                     request,
@@ -217,6 +224,7 @@ class WorkspaceDispatch:
                         workflow_version_id=None,
                         graph_version=GRAPH_VERSION,
                         settings_decision=ticket.decision,
+                        directed_input=delivery,
                         guard=partial(accept_settings_restart, restart=ticket),
                     ),
                 )
@@ -329,12 +337,9 @@ class WorkspaceDispatch:
                     busy_action="reject",
                     development_action="new",
                     verification_strategy=reserved.verification_strategy,
-                    **(
-                        {"model_ref": reserved.preferences.model_ref}
-                        if reserved.preferences.model_ref
-                        else {}
-                    ),
                 )
+                if reserved.preferences.model_ref:
+                    turn.model_ref = reserved.preferences.model_ref
             async with self.starts.database.engine.connect() as connection:
                 await connection.exec_driver_sql("BEGIN")
                 row = await require_session(connection, selected.session_id, writable=True)

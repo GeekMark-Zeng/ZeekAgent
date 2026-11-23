@@ -43,12 +43,20 @@ class SettingsRestart:
     previous: str
     epoch: str
     activation_epoch: int
+    delivery_ticket: str | None = None
 
 
 t, w, g, a, d = transitions.c, work_items.c, objectives.c, assignments.c, setting_changes.c
 _ready = (
     select(
-        t.id, d.id, w.session_id, w.development_id, runs.c.id, t.database_epoch, activation_epoch()
+        t.id,
+        d.id,
+        w.session_id,
+        w.development_id,
+        runs.c.id,
+        t.database_epoch,
+        activation_epoch(),
+        t.coordinator_binding_snapshot["delivery_ticket"].as_string(),
     )
     .select_from(
         transitions.join(setting_changes, d.id == t.cause_ref)

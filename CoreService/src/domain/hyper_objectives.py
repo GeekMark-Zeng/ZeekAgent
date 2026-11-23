@@ -195,6 +195,17 @@ class HyperInputDelivery(StrictModel):
     continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
+class HyperTaskSettingsReceipt(StrictModel):
+    task_id: str
+    task_title: str | None = Field(default=None, exclude_if=lambda value: not value)
+    objective_id: str
+    settings_revision: PositiveInt
+    requested_settings: HyperExecutionPreferences
+    model_effect: Literal["next_turn", "pending_restart", "unchanged"]
+    permission_effect: Literal["next_tool", "next_run", "unchanged"]
+    run_id: str | None = None
+
+
 class HyperInputSummary(StrictModel):
     id: str
     issuer_kind: Literal["user", "coordinator"]
@@ -209,6 +220,9 @@ class HyperInputSummary(StrictModel):
         default_factory=list, exclude_if=lambda v: not v
     )
     deliveries: list[HyperInputDelivery] = Field(default_factory=list, exclude_if=lambda v: not v)
+    setting_changes: list[HyperTaskSettingsReceipt] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     completions: list[HyperFinalNotice] = Field(default_factory=list, exclude_if=lambda v: not v)
     execution_settings: HyperExecutionPreferences | None
     file_handoffs: list[HyperFileHandoffState] = Field(

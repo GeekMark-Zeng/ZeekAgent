@@ -103,6 +103,8 @@ class DirectedInput:
 
 def pending_tickets() -> Select[tuple[str, str, str]]:
     t, a, w, g, r = transitions.c, assignments.c, work_items.c, objectives.c, runs.c
+    restart = transitions.alias("delivery_restart")
+    prerequisite = t.coordinator_binding_snapshot["settings_restart"].as_string()
     return (
         select(t.id, w.development_id, r.id.label("run"))
         .select_from(
@@ -114,6 +116,17 @@ def pending_tickets() -> Select[tuple[str, str, str]]:
         .where(
             t.action == DELIVER,
             t.status == "pending",
+            prerequisite.is_(None)
+            | select(restart.c.id)
+            .where(
+                restart.c.id == prerequisite,
+                restart.c.objective_id == t.objective_id,
+                restart.c.scope_id == t.scope_id,
+                restart.c.action == "restart_with_settings",
+                restart.c.status.in_(("accepted", "superseded")),
+            )
+            .correlate(transitions)
+            .exists(),
             t.scope_kind == "work_item",
             t.objective_id == g.id,
             t.input_revision == g.input_revision,

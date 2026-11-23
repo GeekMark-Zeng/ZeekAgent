@@ -27,7 +27,7 @@ function catalogRef(providers: RecordValue[], reference: string) {
   return provider ? text(provider.id) + reference.slice(split) : reference;
 }
 
-function visibleRef(reference: unknown) {
+export function visibleModelRef(reference: unknown) {
   return text(reference).replace(/^provider_[0-9a-f]{32}\//, "");
 }
 
@@ -263,14 +263,14 @@ export function WorkItemExecutionSettings({
           {(!objectiveStopped || !!task.current_model_ref) && <>
             <dt>{objectiveStopped ? "Execution model" : "Current Run model"}</dt>
             <dd data-no-i18n title={text(task.current_model_ref)}>
-              {visibleRef(task.current_model_ref) || t("Awaiting first Run")}
+              {visibleModelRef(task.current_model_ref) || t("Awaiting first Run")}
               {task.current_reasoning_effort ? " · " + text(task.current_reasoning_effort) : ""}
             </dd>
           </>}
           {!objectiveStopped && <>
             <dt>Next Run model</dt>
             <dd data-no-i18n title={text(next.model_ref)}>
-              {visibleRef(next.model_ref) || t("Inherit model selection")}
+              {visibleModelRef(next.model_ref) || t("Inherit model selection")}
               {next.reasoning_effort ? " · " + text(next.reasoning_effort) : ""}
             </dd>
           </>}

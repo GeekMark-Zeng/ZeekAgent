@@ -12,12 +12,19 @@ from zeekagent.modules.agent.api.runs import prepare_receiver
 from zeekagent.modules.contracts.api.run_model_routes import require_receiver_capabilities
 from zeekagent.modules.service.internal.application.session_starts import SessionStartService
 from zeekagent.modules.service.internal.application.settings import SettingsService
-from zeekagent.modules.storage.api.hyperagent import WorkItemSettings, patch_execution_settings
+from zeekagent.modules.storage.api.hyperagent import (
+    SettingsControl,
+    WorkItemSettings,
+    patch_execution_settings,
+)
 
 
 class WorkItemSettingsService:
     def __init__(self, starts: SessionStartService, settings: SettingsService) -> None:
         self.starts, self.settings = starts, settings
+        self.control = SettingsControl(
+            self.resolve, partial(starts.runs.request_cancel, settings_change=True)
+        )
 
     async def resolve(
         self, target: WorkItemSettings, desired: HyperExecutionPreferences
@@ -66,5 +73,5 @@ class WorkItemSettingsService:
             key,
             version,
             self.resolve,
-            partial(self.starts.runs.request_cancel, settings_change=True),
+            self.control.cancel,
         )

@@ -16,6 +16,7 @@ NON_PLANNING_STATES = (
     "workspace_profile",
     "workspace_registration",
     "coordination_preference",
+    "work_item_settings",
 )
 ReportText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 PurposeText = Annotated[

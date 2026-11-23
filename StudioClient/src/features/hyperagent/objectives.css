@@ -591,6 +591,16 @@
 .hyper-task-controls b { color: var(--text); font-weight: 500; }
 .hyper-task-controls button { min-height: 25px; }
 .hyper-execution-settings { min-width: 0; margin-block: 4px; }
+.hyper-settings-receipt {
+  min-width: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line);
+}
+.hyper-settings-receipt dl { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 5px 0 0; }
+.hyper-settings-receipt dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; min-width: 0; }
+.hyper-settings-receipt dt { color: var(--muted); }
+.hyper-settings-receipt dd { margin: 0; overflow-wrap: anywhere; font-weight: 550; }
+.hyper-settings-receipt small { color: var(--muted); }
 .hyper-execution-settings dl { margin: 0 0 5px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
 .hyper-execution-settings dt, .hyper-setting-editor > small { color: var(--muted); }
 .hyper-execution-settings dd { margin: 0; overflow-wrap: anywhere; }

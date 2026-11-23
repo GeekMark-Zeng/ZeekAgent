@@ -224,6 +224,12 @@ HyperInputSummary:
         $ref: '../openapi.yaml#/components/schemas/HyperInputDelivery'
       type: array
       title: Deliveries
+    setting_changes:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperTaskSettingsReceipt'
+      type: array
+      title: Setting Changes
+      description: Work-item configuration decisions recorded at the time of this user message.
     completions:
       items:
         $ref: '../openapi.yaml#/components/schemas/HyperFinalNotice'

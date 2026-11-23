@@ -26,6 +26,38 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("shows when a targeted settings decision takes effect under its original message", async () => {
+  const goal = "updates";
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "listHyperObjectiveInputs") return reply({ items: [{
+      id: "adjust", issuer_kind: "user", input_revision: 2, text: "Change the ledger model.",
+      delivery_state: "work_item_settings",
+      setting_changes: [{
+        task_id: "ledger-task", task_title: "Inspect June totals", objective_id: goal, settings_revision: 2,
+        requested_settings: {
+          model_ref: "first/alternate", reasoning_effort: "high", permission_level: "workspace_readonly",
+        },
+        model_effect: "next_turn", permission_effect: "next_tool", run_id: "original",
+      }],
+    }] });
+    return reply({ items: [] });
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <InputHistory id={goal} epoch="local" onLatest={0} />
+  </ClientTestContext></PreferencesProvider>);
+  const article = (await screen.findByText("Change the ledger model.")).closest("article")!;
+  expect(within(article).getByText("Next Run model")).toBeTruthy();
+  expect(article.textContent).toContain("first/alternate");
+  expect(article.textContent).toContain("high");
+  expect(within(article).getByText("Permission from the next tool call")).toBeTruthy();
+  expect(within(article).getByText("Workspace read-only")).toBeTruthy();
+  fireEvent.click(within(article).getByRole("button", { name: "Inspect June totals" }));
+  await waitFor(() => expect(bridge.request.mock.calls.some(([op, options]) =>
+    op === "getHyperTask" && options.path.task_id === "ledger-task")).toBe(true));
+});
+
 it("shows continuing and newly included recipients on the message that addressed both", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const mixed = "Check the ledger and continue the manifest.";
