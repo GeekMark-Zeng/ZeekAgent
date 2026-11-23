@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.145; 499 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.146; 501 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -668,6 +668,7 @@ Additional properties: false. Conditional definitions: none.
 | questions | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | approvals | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | default: null |
+| has_unknown_operations | no | `boolean` | default: false |
 
 ## HyperNotification
 
@@ -2301,6 +2302,7 @@ Additional properties: false. Conditional definitions: none.
 | evidence_artifact_ids | yes | `Array<Schemas["Id"]>` | minItems: 1 |
 | result | no | `Schemas["JsonValue"]` | For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or GitJobResult is required. The receipt must match the frozen preview visibility or Git operation, branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation. MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id. MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation, sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and known tool origins must belong to this operation. Result artifacts are retained alongside evidence. Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation; otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required. Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot identifiers must match the frozen command and identify retained snapshots owned by this operation and working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process outputs must be complete and match the process and stream. Uploaded logs are published as immutable process outputs with reconciled_from provenance. The response contains the canonical result and may differ from input. Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit snapshot_status=unavailable requires at least one side with all three references null; other sides remain verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and does not repeat the file effect. Verified snapshot dependencies receive retention pins. External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content, and edits are recomputed when original bytes are available. Deletion has a null digest and after reference; creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing original edit bytes prevent full transformation verification; the resulting digest remains a human attestation. Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file. |
 | note | yes | `string` | minLength: 1 |
+| database_epoch | no | `string \| null` | Check the supplied database generation before evidence preparation, replay and commit.; default: null; minLength: 1 |
 
 ## Approval
 
@@ -6597,3 +6599,26 @@ Additional properties: false. Conditional definitions: none.
 | input_id | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | database_epoch | yes | `string` |  |
+
+## UnknownOperationReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| created_at | yes | `string` | format: "date-time" |
+| version | yes | `number` | minimum: 1 |
+| generation | yes | `number` | minimum: 1 |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| tool | no | `string \| null` | default: null |
+
+## UnknownOperationPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| items | yes | `Array<Schemas["UnknownOperationReference"]>` |  |
+| next_cursor | no | `string \| null` | default: null |

@@ -268,6 +268,13 @@ it("does not fabricate an agent answer when steering is only saved or applied", 
   ).toBeNull();
 });
 
+it("identifies a recoverable run in the execution summary", () => {
+  setup({ ...run, status: "recovery_required", phases: [] }, [user, progress]);
+  const process = screen.getByRole("button", { name: "Execution process" });
+  expect(within(process).getByText("Recovery required")).toBeTruthy();
+  expect(within(process).queryByText("Run failed")).toBeNull();
+});
+
 it("folds progress only after authoritative delivery and keeps the final answer and files visible", () => {
   setup();
   expect(

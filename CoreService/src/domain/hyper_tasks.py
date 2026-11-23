@@ -117,6 +117,7 @@ class HyperDeliveryReference(StrictModel):
 class HyperTaskExecution(StrictModel):
     generation: PositiveInt
     run_status: RunStatus
+    has_unknown_operations: bool = Field(default=False, exclude_if=lambda value: not value)
     verification_strategy: VerificationStrategy | None = Field(
         default=None, exclude_if=lambda v: v is None
     )

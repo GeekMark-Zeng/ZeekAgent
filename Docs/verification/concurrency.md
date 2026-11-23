@@ -180,6 +180,14 @@ reviewed: 2026-11-23
 
 隐藏页面、Windows 报告焦点转移、可见编辑器真正收到输入，是三个可分别观察的时刻。回收实验主动丢弃了测试网页，其数据不能用来证明未完成的验证动作已成功。正式客户端继续使用同进程原生预览。启用跨进程回收前，还要验证原页面的输入法组合、不同显示缩放以及在途动作的恢复和核对。原始记录保存在本机 `.dev/studio-client/reports/hyperagent-native-input-20261123/`，可见输入原图为 `.dev/studio-client/screenshots/hyperagent-native-input-20261123/retired-worker-studio-draft.jpg`。[Windows 焦点交还](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setfocus) · [禁用父窗口与子窗口输入](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-enablewindow)
 
+### 恢复时定位单项未知操作
+
+在一份测试库中为同一 Run 准备 5,000 项已结算操作和 3 项未知操作。交错测量六轮，页长均为 50。原操作历史首页响应中位数为 82.0 毫秒，返回 29,387 字节，每次创建 5,003 行分页快照。按未知状态读取的首页中位数为 5.35 毫秒，返回 784 字节，分页快照写入为零。查询计划使用仅包含未知操作的 Run 和操作 ID 索引。额外持有业务写锁时，原会话仍能读取待核对列表与选中的操作。原始计量位于本机 `.dev/core-service/reports/hyperagent-unknown-operation-source-20261123/read-cost.json`。[运行归属、旧游标与证据提交回归](../../CoreService/tests/api/test_operation_recovery_sources.py)
+
+另由 HyperAgent 派发一个工单，用受控模型调用真实 Chromium 验证 `packing.html`。导航完成、下一项页面断言等待期间关闭该执行的输入保护层。原 Run 进入 `recovery_required`，工单进入 `review_required`，原会话留下一个可核对的浏览器操作。原始身份位于本机同一报告目录的 `original-source.json`。
+
+在独立配置中重新启动 Windows x64 打包版，使用 Computer Use 从「等待恢复核对」的工单进入原会话，展开并核对 Chromium、原动作、文件 `packing.html` 和编号 `a602015e`。从「返回待核对列表」再次打开也命中同一操作。窗口关闭后只读检查 SQLite，原 Run 仍需恢复，唯一一项操作仍为第 3 版、结果未知。「恢复执行」在整个过程中保持禁用。证据提交、来源过期与数据库还原期间的写入竞争另由回归用例覆盖。[客户端实测记录](../archive/history/studio-client/implementation.md#2026-11-23-原会话的待核对操作来源)
+
 ### 自动验证期间失去输入保护
 
 在两个实际的桌面宿主构建上运行同一份工作区场景。等服务写入首个动作意图时暂缓许可，显示该执行的受控网页，分别关闭透明输入保护层、令保护层的渲染器退出。确认保护层已失效后放行服务端回执。修复前，两种情况下工作区都继续执行，登记一项断言并提交成功。修复后，两种情况都立即收起原预览，原执行器返回需要核对的错误，日志只留下就绪和意图记录。同一服务与桌面宿主随后为另一个工作区执行页面断言并通过验收。另用正常的前台接管流程确认原网页、用户输入、焦点返回和后台隔离场景继续工作。对照摘要保存在本机 `.dev/core-service/reports/hyperagent-shield-ownership-20261123/results.json`。[故障回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [前台原生预览验收](../../StudioClient/tests/browser-host-live.test.ts)

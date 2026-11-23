@@ -1,3 +1,47 @@
+/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations:
+  get:
+    tags: [Operations]
+    operationId: listRunUnknownOperations
+    summary: Find pending effects in the original session and run
+    description: Read an indexed page of pending references. The cursor belongs to the session, run and database generation.
+    parameters:
+    - {name: session_id, in: path, required: true, schema: {type: string}}
+    - {name: run_id, in: path, required: true, schema: {type: string}}
+    - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+    - {name: cursor, in: query, required: false, schema: {type: [string, 'null'], maxLength: 256}}
+    responses:
+      '200':
+        description: A page of pending references without action arguments or results.
+        content:
+          application/json:
+            schema: {$ref: '../openapi.yaml#/components/schemas/UnknownOperationPage'}
+      '400': {$ref: '../openapi.yaml#/components/responses/Error400'}
+      '404': {$ref: '../openapi.yaml#/components/responses/Error404'}
+      '422': {$ref: '../openapi.yaml#/components/responses/Error422'}
+/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}:
+  get:
+    tags: [Operations]
+    operationId: getRunUnknownOperation
+    summary: Open the exact pending effect in its original session
+    parameters:
+    - {name: session_id, in: path, required: true, schema: {type: string}}
+    - {name: run_id, in: path, required: true, schema: {type: string}}
+    - {name: operation_id, in: path, required: true, schema: {type: string}}
+    - {name: generation, in: query, required: true, schema: {type: integer, minimum: 1}}
+    - {name: version, in: query, required: true, schema: {type: integer, minimum: 1}}
+    - {name: action_digest, in: query, required: true, schema: {$ref: '../openapi.yaml#/components/schemas/Digest'}}
+    - {name: database_epoch, in: query, required: true, schema: {type: string, minLength: 1}}
+    responses:
+      '200':
+        description: The matching native operation is still pending.
+        headers:
+          ETag: {$ref: '../openapi.yaml#/components/headers/ETag'}
+        content:
+          application/json:
+            schema: {$ref: '../openapi.yaml#/components/schemas/Operation'}
+      '404': {$ref: '../openapi.yaml#/components/responses/Error404'}
+      '409': {$ref: '../openapi.yaml#/components/responses/Error409'}
+      '422': {$ref: '../openapi.yaml#/components/responses/Error422'}
 /api/v1/runs/{run_id}/operations:
   get:
     tags:

@@ -37,6 +37,7 @@ export type ConversationSource =
     }
   | ({ runId: string; generation: number } & (
       | { kind: "question" | "approval"; id: string; version: number }
+      | { kind: "operation"; id: string; version: number; digest: string; databaseEpoch: string }
       | { kind: "checkpoint"; id: string }
       | { kind: "browser_execution"; id: string }
       | { kind: "browser_report"; id: string; reportId: string }

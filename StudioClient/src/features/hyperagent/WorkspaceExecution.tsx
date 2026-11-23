@@ -10,6 +10,7 @@ import {
 import { Glyph } from "../../ui";
 import { useVerificationBrowserState } from "../browser/use-verification-browser-state";
 import { BrowserReportLink } from "./BrowserReportLink";
+import { PendingOperationLinks, useRecoveryPage, type OperationSource } from "../shared/OperationRecovery";
 
 const checkLabels: Record<string, string> = {
   passed: "Passed",
@@ -29,6 +30,17 @@ const reasonLabels: Record<string, string> = {
   run_paused: "Reason for pause",
   review_required: "Reason for review",
 };
+
+function WorkItemOperations({ sessionId, runId, open }: {
+  sessionId: string; runId: string; open: (source: OperationSource) => void;
+}) {
+  const t = useTranslation();
+  const page = useRecoveryPage(sessionId, runId);
+  return <div className="hyper-unresolved-operations">
+    <strong>{t("Operations to reconcile")}</strong>
+    <PendingOperationLinks page={page} runId={runId} onOpen={open} />
+  </div>;
+}
 
 export function WorkspaceExecution({ task }: { task: RecordValue }) {
   const t = useTranslation();
@@ -60,6 +72,9 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
       )}
       {verification && (
         <p>{t(verificationLabels[verification] || verification)}</p>
+      )}
+      {execution.has_unknown_operations === true && sessionId && (
+        <WorkItemOperations key={sessionId + ":" + runId} sessionId={sessionId} runId={runId} open={open} />
       )}
       {delivery.user_ended === true && <p>{t("Ended by the user")}</p>}
       {!!execution.delivery_gap && (

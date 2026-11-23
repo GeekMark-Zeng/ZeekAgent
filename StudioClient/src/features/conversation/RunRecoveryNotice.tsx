@@ -1,126 +1,97 @@
-import { useQuery } from "../../state/queries";
+import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
+import { text, versionHeaders, type RecordValue } from "../../state/records";
+import { Button, Glyph } from "../../ui";
 import {
-  record,
-  text,
-  versionHeaders,
-  type RecordValue,
-} from "../../state/records";
-import { uploadFile } from "../../bridge/channel-client";
-import { Button } from "../../ui";
-import { Localized } from "../../i18n";
-import { DataView } from "../shared/DataView";
+  PendingOperationLinks,
+  RecoveryOperationDetail,
+  type OperationSource,
+  useRecoveryPage,
+} from "../shared/OperationRecovery";
 
-// Mount only for recovery_required runs; ordinary conversations need no recovery queries.
 export function RunRecoveryNotice({
-  session,
+  sessionId,
   run,
+  source,
 }: {
-  session: RecordValue;
-  run: RecordValue;
+  sessionId: string;
+  run?: RecordValue;
+  source?: OperationSource;
 }) {
-  const { api, openAction, notice } = useClient();
-  const operations = useQuery(
-    "listRunOperations",
-    { path: { run_id: text(run.id) } },
-    !!run.id,
-  );
-  const unknown = operations.rows.filter(
-    (operation) => operation.status === "unknown",
-  );
-  const resolve = async (operation: RecordValue) => {
-    try {
-      const response = await uploadFile("evidence", text(session.id));
-      openAction({
-        operation: "resolveOperation",
-        options: {
-          path: { operation_id: text(operation.id) },
-          headers: versionHeaders(operation),
-        },
-        initial: {
-          expected_version: operation.version,
-          action_digest: operation.action_digest,
-          outcome: "",
-          evidence_artifact_ids: [record(response.data).id],
-          note: "",
-        },
-      });
-    } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
-    }
-  };
+  const t = useTranslation();
+  const { openAction, selectSession } = useClient();
+  const runId = text(run?.id);
+  const page = useRecoveryPage(sessionId, runId);
+  const available =
+    page.loaded && !page.loading && !page.error && !!page.row.database_epoch;
   return (
     <Localized>
-      <section className="error-panel" role="alert">
-        <strong>Recovery required</strong>
-        <p>Reconcile unknown effects before resuming this run.</p>
-        {operations.error && <p>{operations.error.message}</p>}
-        {unknown.map((operation) => (
-          <div key={text(operation.id)}>
-            <strong>Unknown effect</strong>
-            <DataView value={operation.normalized_action} />
-            <Button icon="upload" onClick={() => void resolve(operation)}>
-              Attach evidence and reconcile
+      <section
+        className={run ? "run-recovery-notice" : undefined}
+        aria-label={run ? t("Recovery required") : undefined}
+      >
+        {run && (
+          <header className="run-recovery-header">
+            <Glyph name="warning" size={19} />
+            <div role="alert">
+              <strong>Recovery required</strong>
+              <p>Reconcile unknown effects before resuming this run.</p>
+            </div>
+            <Button
+              icon="play"
+              iconOnly={false}
+              disabled={
+                !available ||
+                !!page.previous ||
+                !!page.row.next_cursor ||
+                !!page.rows.length ||
+                !run.checkpoint_ref ||
+                run.checkpoint_sync !== "confirmed"
+              }
+              onClick={() =>
+                openAction({
+                  operation: "resumeRun",
+                  options: {
+                    path: { run_id: runId },
+                    headers: versionHeaders(run),
+                  },
+                  initial: {
+                    expected_version: run.version,
+                    expected_generation: run.generation,
+                    action: "continue",
+                    checkpoint_ref: run.checkpoint_ref,
+                  },
+                })
+              }
+            >
+              Resume run
             </Button>
-          </div>
-        ))}
-        <Button
-          icon="play"
-          disabled={
-            !operations.loaded ||
-            !!operations.error ||
-            !!operations.row.next_cursor ||
-            unknown.length > 0 ||
-            !run.checkpoint_ref ||
-            run.checkpoint_sync !== "confirmed"
-          }
-          onClick={() =>
-            openAction({
-              operation: "resumeRun",
-              options: {
-                path: { run_id: text(run.id) },
-                headers: versionHeaders(run),
-              },
-              initial: {
-                expected_version: run.version,
-                expected_generation: run.generation,
-                action: "continue",
-                checkpoint_ref: run.checkpoint_ref,
-              },
-            })
-          }
-        >
-          Resume run
-        </Button>
-        {!!operations.row.next_cursor && (
-          <Button
-            onClick={() =>
-              void api
-                .list("listRunOperations", { path: { run_id: text(run.id) } })
-                .then((items) =>
-                  api.set(
-                    "listRunOperations",
-                    { path: { run_id: text(run.id) } },
-                    { ...operations.row, items, next_cursor: null },
-                  ),
-                )
-                .catch((error) => notice(error.message))
-            }
-          >
-            Load more
-          </Button>
+          </header>
         )}
-        {operations.error && (
-          <Button
-            onClick={() =>
-              openAction({
-                operation: "listRunOperations",
-                options: { path: { run_id: text(run.id) } },
-              })
-            }
-          >
-            Review evidence
-          </Button>
+        {source ? (
+          <>
+            <RecoveryOperationDetail
+              key={JSON.stringify(source)}
+              sessionId={sessionId}
+              source={source}
+            />
+            {run && (
+              <button
+                type="button"
+                className="run-recovery-back"
+                onClick={() => selectSession(sessionId)}
+              >
+                <Glyph name="back" size={14} />
+                {t("Back to pending operations")}
+              </button>
+            )}
+          </>
+        ) : (
+          <PendingOperationLinks
+            page={page}
+            runId={runId}
+            onOpen={(next) => selectSession(sessionId, next)}
+          />
         )}
       </section>
     </Localized>

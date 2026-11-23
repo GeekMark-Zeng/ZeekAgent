@@ -245,6 +245,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
                 *CLEANUP_INDEXES,
                 artifact_tables.snapshot_lookup_index,
                 operation_tables.browser_evidence_by_operation,
+                operation_tables.unknown_run_operations,
                 job_tables.queued_jobs_index,
                 job_tables.job_state_kind_index,
                 job_tables.plan_summary_index,

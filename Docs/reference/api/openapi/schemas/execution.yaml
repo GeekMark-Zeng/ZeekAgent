@@ -83,9 +83,35 @@ Operation:
         type: 'null'
       job_id:
         $ref: ../openapi.yaml#/components/schemas/Id
+UnknownOperationReference:
+  type: object
+  additionalProperties: false
+  required: [id, created_at, version, generation, action_digest]
+  properties:
+    id: {$ref: '../openapi.yaml#/components/schemas/Id'}
+    created_at: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+    generation: {type: integer, minimum: 1}
+    action_digest: {$ref: '../openapi.yaml#/components/schemas/Digest'}
+    tool: {type: [string, 'null'], default: null}
+UnknownOperationPage:
+  type: object
+  additionalProperties: false
+  required: [database_epoch, items]
+  properties:
+    database_epoch: {type: string, minLength: 1}
+    items:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/UnknownOperationReference'}
+    next_cursor: {type: [string, 'null'], default: null}
 OperationResolution:
   type: object
   properties:
+    database_epoch:
+      type: [string, 'null']
+      minLength: 1
+      default: null
+      description: Check the supplied database generation before evidence preparation, replay and commit.
     expected_version:
       type: integer
       minimum: 1

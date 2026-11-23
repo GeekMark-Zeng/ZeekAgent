@@ -48,6 +48,30 @@ it("loads received instructions on expansion and opens the exact workspace messa
   });
 });
 
+it("opens the selected pending effect in the original session without fetching action arguments in the queue", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext();
+  const digest = "sha256:" + "a".repeat(64);
+  const row = {
+    id: "unknown-write", version: 4, generation: 1, action_digest: digest, tool: "write_file",
+    created_at: "2026-11-23T00:00:00Z",
+  };
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: {
+    items: [row], database_epoch: "original-database", next_cursor: null,
+  } });
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <WorkspaceExecution task={{ workspace_id: "stock", session_id: "original", run_id: "earlier", execution: {
+      generation: 2, has_unknown_operations: true,
+    } }} />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: /Write file/i }));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("stock");
+  expect(client.selectSession).toHaveBeenCalledWith("original", {
+    kind: "operation", runId: "earlier", id: row.id, generation: 1, version: 4, digest, databaseEpoch: "original-database",
+  });
+  expect(bridge.request.mock.calls.map(([operation]) => operation)).toEqual(["listRunUnknownOperations"]);
+});
+
 const task = {
   id: "item",
   objective_id: "objective",

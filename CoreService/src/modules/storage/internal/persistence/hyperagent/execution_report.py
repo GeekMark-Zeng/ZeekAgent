@@ -37,6 +37,7 @@ from zeekagent.modules.storage.internal.persistence.development_tables import (
     developments,
 )
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import run_questions, runs
 from zeekagent.modules.storage.internal.persistence.tables import events
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
@@ -180,6 +181,10 @@ async def execution_report(
                     runs.c.turn_id,
                     runs.c.generation,
                     runs.c.status,
+                    select(operations.c.id)
+                    .where(operations.c.run_id == runs.c.id, operations.c.status == "unknown")
+                    .exists()
+                    .label("has_unknown_operations"),
                     runs.c.snapshot_json["reason"].as_string().label("reason"),
                     developments.c.status.label("development_status"),
                     developments.c.snapshot_json["verification_policy"]["strategy"]
@@ -208,6 +213,7 @@ async def execution_report(
     result = HyperTaskExecution(
         generation=run.generation,
         run_status=run.status,
+        has_unknown_operations=run.has_unknown_operations,
         reason=run.reason,
         development_status=run.development_status,
         verification_strategy=run.verification_strategy,

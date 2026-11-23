@@ -226,5 +226,7 @@ export interface Operations {
   getHyperHandoffFileSource: { path: { "task_id": string; "handoff_id": string }; query: { "objective_id": string }; body: never; response: Schemas["HyperHandoffFileSource"] };
   listProcessBrowserScreenshots: { path: { "process_id": string }; query: { "run_id": string; "session_id": string; "generation": number; "report_id": string }; body: never; response: Schemas["BrowserScreenshots"] };
   getHyperInstructionSource: { path: { "session_id": string; "message_id": string }; query: { "message_version": number; "message_digest": string }; body: never; response: Schemas["HyperInstructionSource"] };
+  listRunUnknownOperations: { path: { "session_id": string; "run_id": string }; query: { "limit"?: number; "cursor"?: string | null }; body: never; response: Schemas["UnknownOperationPage"] };
+  getRunUnknownOperation: { path: { "session_id": string; "run_id": string; "operation_id": string }; query: { "generation": number; "version": number; "action_digest": Schemas["Digest"]; "database_epoch": string }; body: never; response: Schemas["Operation"] };
 }
 export type OperationId = keyof Operations;

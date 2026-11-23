@@ -1,5 +1,6 @@
 """Durable operation identities and explicit evidence-backed reconciliation contracts."""
 
+from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, JsonValue, StrictBool, model_validator
@@ -46,6 +47,9 @@ class Operation(Resource):
 class OperationResolution(StrictModel):
     expected_version: PositiveInt
     action_digest: Digest
+    database_epoch: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     outcome: Literal["confirmed_succeeded", "confirmed_not_executed", "abort"]
     evidence_artifact_ids: Annotated[list[NonemptyString], Field(min_length=1)]
     result: JsonValue = None
@@ -53,3 +57,18 @@ class OperationResolution(StrictModel):
 
 
 OperationPage = Page[Operation]
+
+
+class UnknownOperationReference(StrictModel):
+    id: NonemptyString
+    created_at: datetime
+    version: PositiveInt
+    generation: PositiveInt
+    action_digest: Digest
+    tool: str | None = None
+
+
+class UnknownOperationPage(StrictModel):
+    database_epoch: NonemptyString
+    items: list[UnknownOperationReference]
+    next_cursor: str | None = None

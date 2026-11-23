@@ -357,6 +357,9 @@ function SessionConversation({
     !!selectedSessionId &&
     !view.loaded &&
     (!!runId || !runResolved || !messages.loaded || !!messages.row.next_cursor);
+  const recoveryRun = !viewingAgent && run.status === "recovery_required" ? run : undefined;
+  const operationSource = source?.kind === "operation" ? source : undefined;
+  const separateRecovery = recoveryRun && operationSource && recoveryRun.id !== operationSource.runId;
   const scope = {
     session_id: selectedSessionId,
     run_id: runId,
@@ -553,9 +556,6 @@ function SessionConversation({
                             approvals={view.approvals}
                             generation={number(run.generation)}
                           />
-                          {run.status === "recovery_required" && (
-                            <RunRecoveryNotice session={session} run={run} />
-                          )}
                           {messages.error && (
                             <p className="error-panel">
                               {messages.error.message}
@@ -563,6 +563,17 @@ function SessionConversation({
                           )}
                           <RunFailureNotice run={run} />
                         </div>
+                        {separateRecovery && (
+                          <RunRecoveryNotice key={text(recoveryRun.id)} sessionId={selectedSessionId} run={recoveryRun} />
+                        )}
+                        {(operationSource || recoveryRun) && (
+                          <RunRecoveryNotice
+                            key={operationSource?.runId || text(recoveryRun?.id)}
+                            sessionId={selectedSessionId}
+                            run={separateRecovery ? undefined : recoveryRun}
+                            source={operationSource}
+                          />
+                        )}
                       </>
                     )}
                   </ConversationViewport>

@@ -37,6 +37,13 @@ operation_resolutions = Table(
     Column("request_json", JSON, nullable=False),
 )
 
+unknown_run_operations = Index(
+    "ix_zeek_unknown_run_operations",
+    operations.c.run_id,
+    operations.c.id,
+    sqlite_where=operations.c.status == "unknown",
+)
+
 retention_pins = Table(
     "zeek_retention_pins",
     metadata,

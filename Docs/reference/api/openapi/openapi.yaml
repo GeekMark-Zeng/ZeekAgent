@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.145
+  version: 1.0.0-rc.146
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -248,6 +248,10 @@ paths:
     $ref: ./paths/artifacts.yaml#/~1api~1v1~1artifacts~1{artifact_id}~1content
   /api/v1/runs/{run_id}/operations:
     $ref: ./paths/operations.yaml#/~1api~1v1~1runs~1{run_id}~1operations
+  /api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations:
+    $ref: ./paths/operations.yaml#/~1api~1v1~1sessions~1{session_id}~1runs~1{run_id}~1unknown-operations
+  /api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}:
+    $ref: ./paths/operations.yaml#/~1api~1v1~1sessions~1{session_id}~1runs~1{run_id}~1unknown-operations~1{operation_id}
   /api/v1/operations/{operation_id}:
     $ref: ./paths/operations.yaml#/~1api~1v1~1operations~1{operation_id}
   /api/v1/operations/{operation_id}/resolutions:
@@ -794,6 +798,10 @@ components:
       $ref: ./schemas/execution.yaml#/Operation
     OperationResolution:
       $ref: ./schemas/execution.yaml#/OperationResolution
+    UnknownOperationReference:
+      $ref: ./schemas/execution.yaml#/UnknownOperationReference
+    UnknownOperationPage:
+      $ref: ./schemas/execution.yaml#/UnknownOperationPage
     Approval:
       $ref: ./schemas/execution.yaml#/Approval
     ApprovalDecision:

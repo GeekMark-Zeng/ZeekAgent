@@ -2,10 +2,16 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from zeekagent.domain.operations import Operation, OperationPage, OperationResolution
+from zeekagent.domain.operations import (
+    Digest,
+    Operation,
+    OperationPage,
+    OperationResolution,
+    UnknownOperationPage,
+)
 from zeekagent.modules.execution.api.operations import OperationService
 from zeekagent.modules.service.internal.api.dependencies import (
     VERSIONED_IDEMPOTENT,
@@ -24,6 +30,51 @@ def operation_service(request: Request) -> OperationService:
 
 
 Operations = Annotated[OperationService, Depends(operation_service)]
+
+
+@router.get(
+    "/sessions/{session_id}/runs/{run_id}/unknown-operations",
+    operation_id="listRunUnknownOperations",
+)
+async def list_pending(
+    session_id: str,
+    run_id: str,
+    service: Operations,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    cursor: Annotated[str | None, Query(max_length=256)] = None,
+) -> UnknownOperationPage:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.recovery.list(session_id, run_id, limit, cursor)
+
+
+@router.get(
+    "/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}",
+    operation_id="getRunUnknownOperation",
+)
+async def pending_source(
+    session_id: str,
+    run_id: str,
+    operation_id: str,
+    service: Operations,
+    response: Response,
+    generation: Annotated[int, Query(ge=1)],
+    version: Annotated[int, Query(ge=1)],
+    action_digest: Digest,
+    database_epoch: Annotated[str, Query(min_length=1)],
+) -> Operation:
+    item = await service.recovery.get(
+        session_id,
+        run_id,
+        operation_id,
+        generation=generation,
+        version=version,
+        action_digest=action_digest,
+        database_epoch=database_epoch,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["ETag"] = f'"{item.version}"'
+    return item
 
 
 @router.get("/runs/{run_id}/operations", operation_id="listRunOperations")

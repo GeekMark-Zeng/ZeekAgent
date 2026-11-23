@@ -23,6 +23,7 @@ from zeekagent.modules.execution.internal.application.file_change_notifications 
     notify_file_change,
 )
 from zeekagent.modules.execution.internal.application.operation_receipts import (
+    ResolutionPreparation,
     prepare_resolution_artifacts,
     validate_resolution_receipt,
 )
@@ -31,6 +32,7 @@ from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.fork_anchors import invalidate_snapshot
 from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import job_event, job_row
+from zeekagent.modules.storage.api.operation_recovery import OperationRecoverySources
 from zeekagent.modules.storage.api.operation_tables import (
     operation_resolutions,
     operations,
@@ -93,6 +95,7 @@ class OperationService:
         self.database = database
         self.artifacts = artifacts
         self.paginator = Paginator(database)
+        self.recovery = OperationRecoverySources(database)
 
     async def find_run_operation(self, run_id: str, logical_key: str) -> Operation | None:
         async with self.database.engine.connect() as connection:
@@ -359,14 +362,15 @@ class OperationService:
         path = f"/api/v1/operations/{identifier}/resolutions"
         semantics = request.model_dump(mode="json")
         headers = {"If-Match": f'"{version}"'}
-        replay = await self.database.replay("POST", path, key, semantics, semantic_headers=headers)
-        if replay is not None:
-            return replay
-        prepared = await prepare_resolution_artifacts(
-            self.artifacts, await self.get(identifier), request
-        )
-        for artifact_id in request.evidence_artifact_ids:
-            await self.artifacts.content(artifact_id)
+        prepared: ResolutionPreparation
+
+        async def prepare() -> None:
+            nonlocal prepared
+            prepared = await prepare_resolution_artifacts(
+                self.artifacts, await self.get(identifier), request
+            )
+            for artifact_id in request.evidence_artifact_ids:
+                await self.artifacts.content(artifact_id)
 
         async def record(transaction: Transaction) -> MutationResult:
             current = Operation.model_validate(
@@ -429,7 +433,14 @@ class OperationService:
             )
 
         return await self.database.mutate(
-            "POST", path, key, semantics, record, semantic_headers=headers
+            "POST",
+            path,
+            key,
+            semantics,
+            record,
+            semantic_headers=headers,
+            prepare=prepare,
+            expected_database_epoch=request.database_epoch,
         )
 
     async def list_run(

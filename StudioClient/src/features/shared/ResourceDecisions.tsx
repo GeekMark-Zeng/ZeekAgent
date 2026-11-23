@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -21,17 +22,30 @@ export function ApprovalById({ id }: { id: string }) {
     <DataView value={query.data} />
   );
 }
-export function OperationResolution({
+export function ReconcileOperationButton({
   operation,
   sessionId,
+  databaseEpoch,
 }: {
   operation: RecordValue;
   sessionId?: string;
+  databaseEpoch?: string;
 }) {
   const { openAction, notice } = useClient();
+  const request = useRef(0);
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    setUploading(false);
+    return () => {
+      request.current++;
+    };
+  }, [sessionId, operation.id, operation.version, databaseEpoch]);
   const resolve = async () => {
+    const identity = ++request.current;
+    setUploading(true);
     try {
       const response = await uploadFile("evidence", sessionId);
+      if (request.current !== identity) return;
       openAction({
         operation: "resolveOperation",
         options: {
@@ -41,25 +55,50 @@ export function OperationResolution({
         initial: {
           expected_version: operation.version,
           action_digest: operation.action_digest,
-          outcome: "confirmed_not_executed",
+          ...(databaseEpoch && { database_epoch: databaseEpoch }),
+          outcome: "",
           evidence_artifact_ids: [record(response.data).id],
           note: "",
         },
-        lockedFields: ["expected_version", "action_digest"],
+        lockedFields: [
+          "expected_version",
+          "action_digest",
+          ...(databaseEpoch ? ["database_epoch"] : []),
+        ],
         lockVersion: true,
       });
     } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
+      if (request.current === identity)
+        notice(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (request.current === identity) setUploading(false);
     }
   };
+  return (
+    <Button
+      icon="upload"
+      iconOnly={false}
+      disabled={uploading}
+      onClick={() => void resolve()}
+    >
+      Attach evidence and reconcile
+    </Button>
+  );
+}
+
+export function OperationResolution({
+  operation,
+  sessionId,
+}: {
+  operation: RecordValue;
+  sessionId?: string;
+}) {
   return (
     <Localized>
       <div className="error-panel">
         <strong>Unknown effect</strong>
         <DataView value={operation.normalized_action} />
-        <Button icon="upload" onClick={() => void resolve()}>
-          Attach evidence and reconcile
-        </Button>
+        <ReconcileOperationButton operation={operation} sessionId={sessionId} />
       </div>
     </Localized>
   );

@@ -1,11 +1,19 @@
 import { useId, useState, type ReactNode } from "react";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
-import { number, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { formatRuntime } from "./RunDuration";
 import "./execution-delivery.css";
+
+const processStates: Record<string, string> = {
+  succeeded: "Completed",
+  failed: "Run failed",
+  cancelled: "Cancelled",
+  paused: "Run paused",
+  recovery_required: "Recovery required",
+};
 
 export function ExecutionProcess({
   id,
@@ -26,6 +34,8 @@ export function ExecutionProcess({
 }) {
   const t = useTranslation();
   const contentId = useId();
+  const stateLabel =
+    last && !verificationIncomplete && processStates[text(run.status)];
   const storageKey = `zeek-process:${id}`;
   const [expanded, setExpanded] = useState(() => {
     try {
@@ -40,6 +50,7 @@ export function ExecutionProcess({
         type="button"
         className="execution-process-toggle"
         aria-label={t("Execution process")}
+        aria-describedby={stateLabel ? contentId + "-state" : undefined}
         aria-expanded={expanded}
         aria-controls={contentId}
         onClick={() => {
@@ -64,17 +75,9 @@ export function ExecutionProcess({
             )}
           </span>
         )}
-        {last && !verificationIncomplete && (
-          <span className="execution-process-state">
-            {t(
-              run.status === "succeeded"
-                ? "Completed"
-                : run.status === "cancelled"
-                  ? "Cancelled"
-                  : run.status === "paused"
-                    ? "Run paused"
-                    : "Run failed",
-            )}
+        {stateLabel && (
+          <span id={contentId + "-state"} className="execution-process-state">
+            {t(stateLabel)}
           </span>
         )}
       </button>

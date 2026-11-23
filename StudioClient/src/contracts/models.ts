@@ -499,4 +499,6 @@ export interface Schemas {
   BrowserScreenshots: import("./models/BrowserScreenshots").BrowserScreenshots;
   BrowserReportReference: import("./models/BrowserReportReference").BrowserReportReference;
   HyperInstructionSource: import("./models/HyperInstructionSource").HyperInstructionSource;
+  UnknownOperationReference: import("./models/UnknownOperationReference").UnknownOperationReference;
+  UnknownOperationPage: import("./models/UnknownOperationPage").UnknownOperationPage;
 }

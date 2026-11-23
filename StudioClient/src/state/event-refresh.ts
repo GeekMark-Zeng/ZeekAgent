@@ -56,6 +56,8 @@ const operations: Record<string, OperationId[]> = {
     "listHyperAgents",
     "listTurnRuns",
     "listRunOperations",
+    "listRunUnknownOperations",
+    "getRunUnknownOperation",
     "listRunArtifacts",
     "getSessionContext",
     "getSessionContextWindow",
@@ -65,7 +67,7 @@ const operations: Record<string, OperationId[]> = {
   ],
   "message.completed": ["listMessages", "getSessionContextWindow"],
   "message.failed": ["listMessages"],
-  "tool.execution": ["listRunOperations"],
+  "tool.execution": ["listRunOperations", "listRunUnknownOperations", "getRunUnknownOperation"],
   "subagent.event": [
     "listInvocations",
     "getInvocationContext",
@@ -83,6 +85,8 @@ const operations: Record<string, OperationId[]> = {
   "recovery.required": [
     "getRun",
     "listRunOperations",
+    "listRunUnknownOperations",
+    "getRunUnknownOperation",
     "listAgentTasks",
     "listInvocations",
   ],

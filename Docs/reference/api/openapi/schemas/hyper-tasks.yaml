@@ -538,6 +538,7 @@ HyperDeliveryReference:
 HyperTaskExecution:
   additionalProperties: false
   properties:
+    has_unknown_operations: {type: boolean, default: false}
     generation:
       minimum: 1
       title: Generation

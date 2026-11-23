@@ -5,6 +5,14 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 原会话的待核对操作来源
+
+桌面契约新增按会话和 Run 读取待核对操作的只读列表及精确来源。工单详情能单独标明是否存在未知效果。列表不传动作正文，读取原操作需匹配操作版本、动作摘要和数据库代次。[操作核对约定](../../../reference/api/api-reference.md)
+
+使用真实 Chromium 验证的待核对工单，在最终 Windows x64 包中冷启动 Studio。通过工单的「浏览器验证」打开原会话，看到了目标文件 `packing.html`，展开可核对原动作与完整编号。返回列表，再次打开的仍是编号末尾为 `a602015e` 的同一项。恢复面板只展示一次操作详情，「恢复执行」在证据未提交时显示为禁用。关闭测试窗口后，专用数据库仍只有这一次操作，版本仍为 3。工单、原会话与展开参数三张原图存放在本机 `.dev/studio-client/screenshots/hyperagent-operation-review-20261123/`。[操作步骤](../../../guides/studio-client.md#结果未知的操作)
+
+原图还暴露了会话摘要的一处错误。受阻的 Run 曾在「执行过程」显示为「运行失败」，现在按持久状态显示「需要恢复」。原操作可以先于会话历史打开。之后载入当前 Run 状态时，已展开的参数会保留。若当前 Run 和引用的旧 Run 同时需要恢复，两者各自显示所属操作。[摘要回归](../../../../StudioClient/tests/execution-delivery.test.tsx) · [冷启动与跨轮次回归](../../../../StudioClient/tests/run-recovery-notice.test.tsx)
+
 ## 2026-11-23 自动验证失去输入保护时停止
 
 同一工作区的自动验证在输入保护层关闭和崩溃两种故障下都曾提交成功。现在这两种情况会收起该执行的预览，迟到的动作许可也不能再推进页面。下一工作区能在同一宿主中完成正式断言。[两个构建的回执对照](../../../verification/concurrency.md#自动验证期间失去输入保护)

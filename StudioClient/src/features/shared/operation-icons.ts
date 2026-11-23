@@ -111,6 +111,8 @@ export const operationIconPlans = {
   getArtifact: ["artifacts", "read"],
   getArtifactContent: ["artifacts", "content"],
   listRunOperations: ["operations", "list"],
+  listRunUnknownOperations: ["operations", "list"],
+  getRunUnknownOperation: ["operations", "read"],
   getOperation: ["operations", "read"],
   resolveOperation: ["operations", "resolve"],
   listJobOperations: ["jobOperations", "list"],
