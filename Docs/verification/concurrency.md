@@ -224,6 +224,10 @@ reviewed: 2026-11-23
 
 ### 浏览器等待回执期间的停止与断线
 
+在真实 Electron 和本机 HTTP 服务上，先暂缓目录工作区的首页请求，再关闭该次验证的输入保护层，同时扣住故障回执。修复前两秒后首页连接仍在。最终构建从发出关闭指令到服务观察到连接断开用时 23 毫秒。原故障回执还在等待时，另一个工作区完成了自己的页面断言。放行后，原执行返回需要核对的错误，只有另一个工作区登记了成功结束。对挂载应用的已发送写请求，传输层回归也确认原请求只收到一次，页面结束后仍能提交故障回执。[原生故障回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py) · [写请求与回执回归](../../StudioClient/tests/desktop-transport.test.ts)
+
+排查中发现，给每次页面关闭临时创建带调用栈的取消原因，会使事件流保留最后一次已关闭的页面和输入保护层。改为使用独立于工作区的关闭原因后，两个工作区共打开、关闭四个页面对象，宿主继续在线时四个均可回收。汇总在本机 `.dev/core-service/reports/hyperagent-browser-page-retirement-20261123/retirement.json`，临时 V8 堆快照已清除。Electron 命名分区的进程级资源仍按全天回放单独计量。
+
 在同一 Electron 进程和同一 HTTP 服务中，暂缓第一个工作区的动作意图写入，单独切断承载浏览器事件流的 TCP 连接。修复前四秒内没有任何恢复请求。修复后额外让首次续接的成功回执丢失，第二次请求取得同一新凭据。该次从切断到新事件流建立为 778.6 ms。第二个工作区已核对页面文字时，旧检查点仍在写入。放行后旧执行只有就绪和意图记录。另在续接等待期间退出桌面，以及让另一个真实桌面接替，分别验证了正常退出和停止重试。原始计量位于本机 `.dev/core-service/tmp/hyper-stream-recovery-final/test_live_electron_repairs_onl0/recovery.json`。[真实断流与交接回归](../../CoreService/tests/integrations/test_electron_browser_preparation.py)
 
 两槽报告队列饱和时断开正在排队的第三条 HTTP 请求，旧实现提前消耗了序号，导致相同内容重发后一直等不到回执。关闭队列时等待者也可能继续占用待发送数据。回归覆盖重新提交、关闭以及宿主断开三个时序，核对每个报告的确认和实际入队顺序。另在后续报告排队时重取一个已落账的产物，核对返回原产物 ID。队列仍为两个槽位，锁只作用于同一执行的入队过程。[队列回归](../../CoreService/tests/integrations/test_desktop_browser_host.py)

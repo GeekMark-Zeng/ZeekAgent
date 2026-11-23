@@ -194,8 +194,7 @@ export class BrowserHost {
           } else if (event.kind === "available" && !this.tasks.has(id)) {
             const controller = new AbortController();
             const executionSignal = AbortSignal.any([signal, controller.signal]);
-            const { claim, resource, application, report } = browserExecutionChannel(pair, id, executionSignal);
-            const io = { resource, application, report };
+            const { claim, ...io } = browserExecutionChannel(pair, id, executionSignal);
             const done = claim()
               .then(admission => this.native.run(id, admission, io, executionSignal, proxyRules))
               .catch(() => {

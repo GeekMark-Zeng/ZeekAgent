@@ -16,6 +16,7 @@ interface Execution extends VerificationSurface {
   entry: string;
   step: string;
   closed: boolean;
+  closePageAccess: () => void;
   control: "automatic" | "requested" | "manual";
   finishInspection?: () => void;
 }
@@ -105,7 +106,7 @@ export class NativeBrowserExecutions {
     }
     const execution: Execution = {
       ...surface, id, owner: claimed.owner, entry: claimed.scenario.entry_path,
-      step: "", closed: false, control: "automatic",
+      step: "", closed: false, control: "automatic", closePageAccess: channel.closePageAccess,
     };
     this.executions.set(id, execution);
     const { session: ses, view, downloads, output } = surface;
@@ -324,6 +325,7 @@ export class NativeBrowserExecutions {
   private close(execution: Execution) {
     if (execution.closed) return;
     execution.closed = true;
+    execution.closePageAccess();
     if (this.selected === execution.id) {
       returnBrowserFocus(this.window, execution.view, execution.shield);
       this.selected = undefined;

@@ -73,6 +73,33 @@ it("requires an explicit boolean acknowledgement before another browser action",
   const channel = browserExecutionChannel(pair, "b".repeat(48), signal);
   await expect(channel.report("intent", { index: 0 })).rejects.toMatchObject({ status: 409 });
 });
+
+it("preserves the failure receipt without repeating an interrupted application write", async () => {
+  const calls: string[] = [];
+  let arrived!: () => void;
+  const admitted = new Promise<void>(resolve => { arrived = resolve; });
+  const client = await coreServer((req, res) => {
+    const operation = req.url?.split("/").pop() || "";
+    calls.push(operation);
+    if (operation === "application") {
+      req.resume();
+      req.once("end", arrived);
+    } else {
+      json(res, { continue: true });
+    }
+  });
+  const channel = browserExecutionChannel(
+    { client, key: "local-test", epoch: "e".repeat(48) }, "b".repeat(48), new AbortController().signal,
+  );
+  const write = { id: randomUUID(), method: "POST", path: "/orders" };
+  const interrupted = expect(channel.application(write)).rejects.toMatchObject({ detail: { code: "client_cancelled" } });
+  await admitted;
+  channel.closePageAccess();
+  await interrupted;
+  await expect(channel.application(write)).rejects.toThrow();
+  await expect(channel.report("fatal", { error: "Page closed" })).resolves.toEqual({ continue: true });
+  expect(calls).toEqual(["application", "reports"]);
+});
 const signal = () => new AbortController().signal;
 
 it("rejects remote targets, credentials and non-origin URLs", () => {

@@ -438,6 +438,62 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
     assert list(scratch.iterdir()) == []
 
 
+async def test_lost_preview_releases_its_snapshot_request_before_failure_is_acknowledged(tmp_path):
+    reading, disconnected, reporting = (asyncio.Event() for _ in range(3))
+    release_read, release_report = asyncio.Event(), asyncio.Event()
+
+    def barriers(app):
+        source = None
+
+        @app.middleware("http")
+        async def hold_original(request, call_next):
+            nonlocal source
+            path = request.url.path
+            if (
+                source is None
+                and path.endswith("/resources")
+                and request.query_params.get("path") == "index.html"
+            ):
+                source = path.rsplit("/", 1)[0]
+                reading.set()
+                while not release_read.is_set():
+                    if await request.is_disconnected():
+                        disconnected.set()
+                        break
+                    await asyncio.sleep(0.01)
+            elif (
+                source and path == source + "/reports" and (await request.json())["kind"] == "fatal"
+            ):
+                reporting.set()
+                await release_report.wait()
+            return await call_next(request)
+
+    async with browser_workspace(tmp_path, configure=barriers) as (host, verify, root, journal):
+        lost = asyncio.create_task(verify("catalog"))
+        try:
+            await asyncio.wait_for(reading.wait(), 5)
+            started = perf_counter()
+            (root / "interrupt-displayed-shield").write_text(
+                json.dumps({"session": "catalog", "kind": "close"})
+            )
+            await asyncio.wait_for(reporting.wait(), 3)
+            await asyncio.wait_for(disconnected.wait(), 2)
+            elapsed_ms = (perf_counter() - started) * 1000
+            print(f"Native loss and snapshot disconnect observed in {elapsed_ms:.1f} ms")
+            other = await verify("packing")
+            assert other.exit_code == 0 and json.loads(other.stdout)["assertions"] == 1
+            assert not lost.done()
+            release_report.set()
+            with pytest.raises(OSError, match="input shield"):
+                await lost
+            assert host.listening and not host.jobs
+            assert [entry["kind"] for entry in journal].count("done") == 1
+        finally:
+            release_report.set()
+            release_read.set()
+            await asyncio.gather(lost, return_exceptions=True)
+
+
 async def test_close_before_claim_reply_prevents_late_chromium_page_creation(tmp_path):
     claimed, release, stop = asyncio.Event(), asyncio.Event(), asyncio.Event()
     async with browser_workspace(tmp_path, held_claim=(claimed, release)) as (
