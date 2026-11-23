@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import sys
 from collections import Counter
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -21,7 +21,6 @@ from tests.api.test_hyperagent_dispatch import (
     allow_dispatch,
     dispatch_service,
     task_rows,
-    wait_task,
 )
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_workspace_profiles import profile
@@ -37,6 +36,7 @@ from tests.runtime.hyperagent_inventory_replay import (
     InventoryReplay,
     grade,
     intent,
+    inventory_configuration,
     scenario,
     tool_value,
 )
@@ -49,7 +49,7 @@ native_comparison = pytest.mark.skipif(
 )
 
 
-async def admit_sample(app, client, workspace, epoch, entry, strategy, start):
+async def admit_sample(events, client, workspace, epoch, entry, strategy, start):
     policy = {"verification_strategy": strategy, "permission_level": "workspace_full"}
     goal = None
     if entry == "managed":
@@ -61,7 +61,15 @@ async def admit_sample(app, client, workspace, epoch, entry, strategy, start):
         assert accepted.status_code == 202, accepted.text
         accepted_ms = (monotonic() - start) * 1000
         goal = accepted.json()["objective_id"]
-        item = await wait_task(app, client, goal, "dispatched")
+        async with asyncio.timeout(8):
+            while True:
+                changed = events()
+                items = await task_rows(client, goal)
+                dispatched = [item for item in items if item["state"] == "dispatched"]
+                if dispatched:
+                    (item,) = dispatched
+                    break
+                await changed.wait()
         bound = (await client.get(f"{ROOT}/tasks/{item['id']}")).json()
         assert (
             bound["workspace_id"] == workspace["id"]
@@ -85,11 +93,11 @@ async def admit_sample(app, client, workspace, epoch, entry, strategy, start):
     return goal, run_id, session, accepted_ms
 
 
-async def await_delivery(app, client, run_id, goal, replay):
+async def await_delivery(events, client, run_id, goal, replay):
     objective = None
     async with asyncio.timeout(90):
         while True:
-            changed = app.state.connections.business.events_committed
+            changed = events()
             run = (await client.get(f"/api/v1/runs/{run_id}")).json()
             assert not replay.errors, replay.errors
             if run["status"] in {
@@ -104,7 +112,7 @@ async def await_delivery(app, client, run_id, goal, replay):
             await changed.wait()
         if goal and run["status"] == "succeeded":
             while True:
-                changed = app.state.connections.business.events_committed
+                changed = events()
                 objective = (await client.get(f"{ROOT}/objectives/{goal}")).json()
                 if objective["closure"] == "completed":
                     break
@@ -134,6 +142,40 @@ def recorded_effects(database, run_id, goal):
     return {"coordination_transitions": transitions, "project_writes": len(writes)}
 
 
+@asynccontextmanager
+async def inventory_service(root, listener, replay, owners):
+    proposals = [
+        {"outcome": "Repair and verify the Harbor inventory", "workspace_reference": "Harbor"}
+    ]
+    if image := os.environ.get("ZEEK_HYPER_COMPARE_STUDIO"):
+        from tests.runtime.hyperagent_packaged_inventory import packaged_inventory
+
+        async with packaged_inventory(root, image, replay, proposals, owners) as environment:
+            yield environment
+        return
+    secret = secrets.token_hex(32)
+    async with (
+        dispatch_service(
+            root,
+            proposals,
+            source_assignments=owners,
+            main_reply=replay.respond,
+            intent_reply=intent,
+            config=inventory_configuration(),
+            port=listener.getsockname()[1],
+            browser_host_secret=secret,
+        ) as (app, client, _, _, requests),
+        paired_browser(app, root / "browser", secret, listener, background=True),
+    ):
+        yield (
+            lambda: app.state.connections.business.events_committed,
+            client,
+            requests,
+            root / "zeek.db",
+            {},
+        )
+
+
 @native_comparison
 @pytest.mark.parametrize(
     ("entry", "strategy"),
@@ -142,31 +184,19 @@ def recorded_effects(database, run_id, goal):
 async def test_same_inventory_repair_uses_the_selected_native_policy(
     tmp_path, browser_listener, entry, strategy
 ):
-    # Compile and pair the shipped browser code before measuring the first user input.
     replay = InventoryReplay()
-    secret = secrets.token_hex(32)
     owners = [
         {"input_revision": 1, "quote": text, "owner_index": 0, "participant_indices": [0]}
         for text in (IMPORT, SAVE)
     ]
     with TemporaryDirectory(prefix="zeek-stock-replay-") as sandbox:
         project = Path(sandbox) / "project"
-        async with (
-            dispatch_service(
-                tmp_path,
-                [
-                    {
-                        "outcome": "Repair and verify the Harbor inventory",
-                        "workspace_reference": "Harbor",
-                    }
-                ],
-                source_assignments=owners,
-                main_reply=replay.respond,
-                intent_reply=intent,
-                port=browser_listener.getsockname()[1],
-                browser_host_secret=secret,
-            ) as (app, client, _, _, requests),
-            paired_browser(app, tmp_path / "browser", secret, browser_listener, background=True),
+        async with inventory_service(tmp_path, browser_listener, replay, owners) as (
+            events,
+            client,
+            requests,
+            database,
+            build_facts,
         ):
             workspace = await profile(client, project, aliases=["Harbor"])
             for path, data in zip(FILES, [PAGE, BROKEN], strict=True):
@@ -181,11 +211,17 @@ async def test_same_inventory_repair_uses_the_selected_native_policy(
             epoch = await allow_dispatch(client)
             start = monotonic()
             goal, run_id, session, accepted_ms = await admit_sample(
-                app, client, workspace, epoch, entry, strategy, start
+                events, client, workspace, epoch, entry, strategy, start
             )
-            run, objective = await await_delivery(app, client, run_id, goal, replay)
+            run, objective = await await_delivery(events, client, run_id, goal, replay)
             elapsed = monotonic() - start
             assert run["status"] == "succeeded", (run["status"], run.get("reason"), replay.step)
+            assert replay.output_limits == {128_000}, (
+                "Every work or review request must use the comparison limit."
+            )
+            if build_facts:
+                limits = build_facts["fixture_http"]["requested_output_limits"]
+                assert limits == {"128000": len(requests)}, limits
             delivery = next(
                 phase for phase in reversed(run["phases"]) if phase["phase"] == "verify"
             )
@@ -261,7 +297,8 @@ async def test_same_inventory_repair_uses_the_selected_native_policy(
                 "user_followups": 0,
                 "formal_passed": [IMPORT, SAVE],
                 "coordinator_work_items": int(goal is not None),
-                **recorded_effects(tmp_path / "zeek.db", run_id, goal),
+                **build_facts,
+                **recorded_effects(database, run_id, goal),
             }
             (tmp_path / "comparison.json").write_text(
                 json.dumps(result, indent=2), encoding="utf-8"
@@ -299,6 +336,7 @@ async def test_original_inventory_loses_the_imported_quantity_only_after_reload(
                 tmp_path,
                 [],
                 main_reply=reply,
+                config=inventory_configuration(),
                 port=browser_listener.getsockname()[1],
                 browser_host_secret=secret,
             ) as (app, client, *_),

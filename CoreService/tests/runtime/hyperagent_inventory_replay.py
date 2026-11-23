@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from tests.api.test_hyperagent_browser_delivery import formal_report
+from tests.api.test_hyperagent_planning import document
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
@@ -86,6 +87,21 @@ console.log(JSON.stringify({
   atomic_rejection: rejected && frozen === JSON.stringify(inventory.load(store))
 }));
 """
+
+
+def inventory_configuration(endpoint=None):
+    config = document()
+    del config["providers"]["second"]
+    provider = config["providers"]["first"]["definition"]
+    if endpoint is not None:
+        provider["base_url"] = endpoint
+    provider["model_profiles"][0].update(
+        context_window_tokens=1_050_000,
+        max_output_tokens=128_000,
+        tool_calling=True,
+        structured_output=True,
+    )
+    return config
 
 
 async def grade(source: Path) -> dict[str, bool]:
@@ -172,8 +188,10 @@ class InventoryReplay:
         self.broken = self.fixed = None
         self.reviews = []
         self.errors = []
+        self.output_limits = set()
 
     async def respond(self, body):
+        self.output_limits.add(body.get("max_completion_tokens", body.get("max_tokens")))
         try:
             return self.response(body)
         except (AssertionError, KeyError, ValueError) as error:
