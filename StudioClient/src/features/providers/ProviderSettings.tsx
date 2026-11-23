@@ -175,7 +175,13 @@ export function ProviderSettings({
           value={section}
           onChange={setSection}
         />
-        {section === "Built-in providers" ? (
+        {providers.error ? (
+          <div className="error-panel provider-catalog-error" role="alert">
+            <span>{providers.error.message}</span>
+            <Button icon="refresh" disabled={providers.loading}
+              onClick={() => void providers.reload().catch(() => {})}>Retry</Button>
+          </div>
+        ) : section === "Built-in providers" ? (
           <BuiltinProviders
             providers={providers.rows}
             onConnected={(row) => {

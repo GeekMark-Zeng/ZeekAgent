@@ -175,8 +175,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           });
         });
         if (signal.aborted) return;
-        await Promise.all([
-          api.read("getHealth"),
+        // Each catalog owns its loading and error state after the event stream is connected.
+        void Promise.allSettled([
           api.read("getCapabilities"),
           api.read("listWorkspaces"),
           api.read("listSessions"),

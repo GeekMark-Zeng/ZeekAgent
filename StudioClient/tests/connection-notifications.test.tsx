@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ClientProvider } from "../src/state/ClientProvider";
 import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
 import { useClient } from "../src/state/client-context";
+import { useQuery } from "../src/state/queries";
 import { PreferencesProvider } from "../src/preferences";
 import type { BridgeEvent } from "../src/bridge/protocol";
 
@@ -162,6 +163,28 @@ it("shares one session list request between connection startup and the sidebar",
       ([operation]) => operation === "listSessions",
     ),
   ).toHaveLength(1);
+});
+
+it("keeps a healthy service usable while one startup catalog is slow or needs recovery", async () => {
+  let fail!: (error: Error) => void;
+  const catalog = new Promise((_resolve, reject) => { fail = reject; });
+  bridge.request.mockImplementation(async operation => {
+    if (operation === "listProviders") return catalog;
+    return { status: 200, headers: {}, data: { items: [] } };
+  });
+  function ProviderStatus() {
+    const providers = useQuery("listProviders", {}, false);
+    return <div aria-label="Provider catalog error">{providers.error?.message}</div>;
+  }
+  render(<PreferencesProvider><ClientProvider><Probe /><ProviderStatus /></ClientProvider></PreferencesProvider>);
+  await waitFor(() => expect(bridge.request.mock.calls.some(([op]) => op === "listProviders")).toBe(true));
+  const waiting = screen.getByLabelText("Connection state").textContent;
+  await act(async () => fail(new Error("Provider identity changed source roots.")));
+  expect(screen.getByLabelText("Provider catalog error").textContent).toBe("Provider identity changed source roots.");
+  expect(screen.getByLabelText("Connection state").textContent).toBe("connected");
+  expect(waiting).toBe("connected");
+  expect(screen.getByLabelText("Connection error").textContent).toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it.each([

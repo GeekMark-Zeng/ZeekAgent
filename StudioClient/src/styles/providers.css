@@ -1,6 +1,14 @@
 .provider-settings-body {
   max-width: none;
 }
+.provider-catalog-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
 .provider-intro {
   display: flex;
   align-items: center;

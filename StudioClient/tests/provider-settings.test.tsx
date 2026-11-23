@@ -82,6 +82,25 @@ function showConfiguredProvider() {
   return context;
 }
 
+it("shows a provider catalog conflict and lets the user retry that catalog", async () => {
+  const message = "Provider identity changed source roots.";
+  const provider = { id: "local", definition, version: 1, enabled: true, source: { scope: "user_zeek" } };
+  let recovered = false;
+  bridge.request.mockImplementation(async operation => {
+    if (operation === "listProviders" && !recovered) throw new Error(message);
+    return { status: 200, headers: {}, data: operation === "listProviders"
+      ? { items: [provider] } : operation === "getProvider" ? provider : { items: [] } };
+  });
+  render(<ClientTestContext value={clientContext()}><ProviderSettings /></ClientTestContext>);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(t(message));
+  recovered = true;
+  fireEvent.click(within(alert).getByRole("button", { name: t("Retry") }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  fireEvent.click(screen.getByRole("tab", { name: t("Configured providers") }));
+  expect(await screen.findByRole("heading", { name: "Local" })).toBeTruthy();
+});
+
 it("keeps each model test result inside the model card that started it", async () => {
   const context = showConfiguredProvider();
   for (const name of ["first", "second"])
@@ -95,11 +114,13 @@ it("keeps each model test result inside the model card that started it", async (
         result: { valid: name === "first", diagnostics: [] },
       },
     );
-  bridge.request.mockImplementation(async (_operation, options) => ({
-    status: 202,
-    headers: {},
-    data: { job_id: `test-${options.body.model_ref.split("/").at(-1)}` },
-  }));
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation === "testProvider") return {
+      status: 202, headers: {}, data: { job_id: `test-${options.body.model_ref.split("/").at(-1)}` },
+    };
+    const saved = context.api.snapshot(context.api.key(operation, options));
+    return { status: 200, headers: {}, data: saved.data ?? { items: [] } };
+  });
   const first = screen.getByText("first").closest("article")!;
   const second = screen.getByText("second").closest("article")!;
   fireEvent.click(

@@ -372,6 +372,7 @@
   "Get Provider Integration": "\u5185\u7f6e Provider \u8be6\u60c5",
   "Built-in providers": "\u5185\u7f6e\u670d\u52a1\u5546",
   "Configured providers": "\u5df2\u914d\u7f6e\u670d\u52a1\u5546",
+  "Provider identity changed source roots.": "\u670d\u52a1\u5546\u914d\u7f6e\u7684\u6765\u6e90\u6839\u76ee\u5f55\u5df2\u53d8\u5316\u3002",
   "Pending adapters": "\u5f85\u9002\u914d",
   "All integrations": "\u5168\u90e8\u63a5\u5165",
   "Manage connection": "\u7ba1\u7406\u8fde\u63a5",
