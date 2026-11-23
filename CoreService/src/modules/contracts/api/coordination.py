@@ -54,6 +54,7 @@ class CoordinationInput:
     input_id: str
     revision: int
     text: str
+    plan_revision: int | None = None
     issuer: ClassVar[Literal["user"]] = "user"
 
     def __post_init__(self) -> None:
@@ -61,6 +62,10 @@ class CoordinationInput:
             raise ValueError(
                 "A user input needs a goal, a versioned identity and its original text."
             )
+
+    @property
+    def plan(self) -> int:
+        return self.plan_revision if self.plan_revision is not None else self.revision
 
     @property
     def reference(self) -> UserInputReference:

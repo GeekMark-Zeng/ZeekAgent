@@ -20,6 +20,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
     receiver_passages,
@@ -96,6 +97,7 @@ _eligible = (
         a.run_id,
         runs.c.status,
         inputs.c.id.label("source"),
+        inputs.c.input_revision.label("source_revision"),
         inputs.c.text,
         inputs.c.content_digest,
         w.input_revision,
@@ -155,7 +157,7 @@ _eligible = (
         workspaces.c.deleted_at.is_(None),
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == g.id,
-        inputs.c.input_revision == w.input_revision,
+        source_in_plan(inputs, w.input_revision),
         mandates.c.objective_id == g.id,
         mandates.c.status == "active",
         mandates.c.version == a.mandate_revision,
@@ -199,7 +201,13 @@ async def candidate(
         passages = await receiver_passages(
             connection,
             row.item,
-            CoordinationInput(row.objective, row.source, row.input_revision, row.text),
+            CoordinationInput(
+                row.objective,
+                row.source,
+                row.source_revision,
+                row.text,
+                plan_revision=row.input_revision,
+            ),
         )
     except ServiceError as error:
         passages = ()

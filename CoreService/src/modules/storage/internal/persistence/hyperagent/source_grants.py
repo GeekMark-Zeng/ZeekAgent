@@ -8,6 +8,7 @@ from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
+from zeekagent.modules.storage.internal.persistence.hyperagent import plan_extensions
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -15,6 +16,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     input_verification_strategy,
     inputs,
     mandates,
+    target_resolutions,
     transitions,
 )
 
@@ -101,7 +103,12 @@ _contributing_routes = (
                 ),
                 inputs.c.input_revision >= restore_input_floor(_origin.c.objective_id),
                 inputs.c.issuer_kind == "user",
-                inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
+                or_(
+                    (_origin.c.delivery_state != "addressed")
+                    & inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
+                    (inputs.c.id == _origin.c.id)
+                    & plan_extensions.extension_plan(_origin).is_not(None),
+                ),
             ),
         )
         .outerjoin(mandates, active_source_mandate)
@@ -207,6 +214,23 @@ async def permits_report_index(
         t.action == "deliver_input",
         t.status == "delivered",
     )
+    placement = target_resolutions.c
+    addition = (
+        select(snapshot)
+        .select_from(
+            target_resolutions.join(inputs, u.id == placement.source_input_id).outerjoin(
+                transitions,
+                plan_extensions.accepted_extension(transitions, inputs)
+                & (t.input_revision == placement.input_revision),
+            )
+        )
+        .where(
+            placement.work_item_id == task,
+            placement.objective_id == goal,
+            placement.input_revision == revision,
+            u.delivery_state == "addressed",
+        )
+    )
     expected = grant.model_dump(mode="json")
-    rows = (await conn.scalars(union_all(original, received))).all()
+    rows = (await conn.scalars(union_all(original, addition, received))).all()
     return bool(rows) and all((value or {}).get("index_route") == expected for value in rows)

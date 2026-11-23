@@ -55,14 +55,16 @@ async def apply_assignments(
     conn, now = tx.connection, utc_now().isoformat()
     origin = (
         await conn.execute(
-            select(inputs.c.text, inputs.c.content_digest).where(
+            select(inputs.c.text, inputs.c.content_digest, inputs.c.input_revision).where(
                 inputs.c.id == options.source, inputs.c.objective_id == goal
             )
         )
     ).one()
     if origin.content_digest != content_digest(origin.text):
         raise invalid("source_revision_changed")
-    source = CoordinationInput(goal, options.source, plan, origin.text)
+    source = CoordinationInput(
+        goal, options.source, origin.input_revision, origin.text, plan_revision=plan
+    )
     receipts = []
     by_index = {task.proposal_index: task for task in options.tasks.values()}
     roles: dict[str, dict[str, bool]] = defaultdict(dict)

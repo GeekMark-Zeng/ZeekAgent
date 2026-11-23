@@ -55,7 +55,11 @@ from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.application.coordination_memories import (
     CoordinationMemoryJournal,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions, native_bindings
+from zeekagent.modules.storage.internal.persistence.hyperagent import (
+    adoptions,
+    native_bindings,
+    plan_extensions,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
     historical_completions,
@@ -135,6 +139,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials 
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     require_activation,
     selection,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    issue_source_mandate,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
@@ -383,10 +390,20 @@ class ObjectiveJournal:
                     "deliveries",
                     "inquiry",
                     "workspace_registrations",
+                    "additional_targets_plan_revision",
                 }
             ]
             statement = (
-                select(*(inputs.c[name] for name in fields), *planning_fields(plan_view))
+                select(
+                    *(inputs.c[name] for name in fields),
+                    *planning_fields(plan_view),
+                    case(
+                        (
+                            inputs.c.delivery_state == ADDRESSED,
+                            plan_extensions.extension_plan(inputs),
+                        )
+                    ).label("additional_targets_plan_revision"),
+                )
                 .select_from(input_decisions())
                 .where(
                     inputs.c.objective_id == identity,
@@ -431,6 +448,7 @@ class ObjectiveJournal:
                     "file_handoffs": rules.get(row.id, []),
                     "workspace_registrations": directories.get(row.id, []),
                     "deliveries": deliveries.get(row.id, []),
+                    "additional_targets_plan_revision": row.additional_targets_plan_revision,
                     "completions": notices.get(row.input_revision, []),
                     "inquiry": readbacks.get(row.id),
                 }
@@ -661,29 +679,27 @@ class ObjectiveJournal:
                 )
             resolved: dict[str, ExecutionOwner] = {}
             native: dict[str, NativeReference] = {}
-            if not chosen:
-                for ref in execution_refs:
-                    if pin := await adoptions.capture_reference(connection, ref):
-                        workspace = pin.workspace
-                        if explicitly_excluded(
-                            workspace_exclusions(body.text),
-                            workspace.id,
-                            workspace.name,
-                            workspace.root_path,
-                            *workspace.aliases,
-                        ):
-                            raise unavailable()
-                        native[ref] = pin
-            if native and len(native) != len(execution_refs):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "These executions do not share an objective. Review the recipients.",
-                    409,
-                    details={"reason": "ambiguous_execution_objective"},
-                )
-            if target is None and execution_refs and not native:
-                target, resolved = await global_execution_goal(connection, execution_refs)
-                if await connection.scalar(
+            for ref in execution_refs:
+                if chosen and ref == chosen.id:
+                    continue
+                if pin := await adoptions.capture_reference(connection, ref):
+                    workspace = pin.workspace
+                    if explicitly_excluded(
+                        workspace_exclusions(body.text),
+                        workspace.id,
+                        workspace.name,
+                        workspace.root_path,
+                        *workspace.aliases,
+                    ):
+                        raise unavailable()
+                    native[ref] = pin
+            managed_refs = [ref for ref in execution_refs if ref not in native]
+            if managed_refs and (target is None or native):
+                owner, resolved = await global_execution_goal(connection, managed_refs)
+                if target is not None and owner != target:
+                    raise unavailable()
+                target = owner
+                if identity is None and await connection.scalar(
                     select(inputs.c.id).where(
                         inputs.c.objective_id == target, inputs.c.client_request_id == key
                     )
@@ -802,12 +818,16 @@ class ObjectiveJournal:
                     and settings is None
                     and not body.file_handoffs
                     and not reviewed
-                    and not native
                 ):
                     routed = await addressed_recipients(
-                        connection, row, body.text, resolved, chosen
+                        connection,
+                        row,
+                        body.text,
+                        resolved,
+                        chosen,
+                        native_references=frozenset(native),
                     )
-                if execution_refs and not routed and not native:
+                if managed_refs and not routed:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT,
                         "Identify the recipient of each requested action "
@@ -877,6 +897,17 @@ class ObjectiveJournal:
                     created_at=now,
                 )
             )
+            if native:
+                await native_bindings.record_input(
+                    connection,
+                    native,
+                    objective_id,
+                    input_id,
+                    revision,
+                    version,
+                    body.database_epoch,
+                    now,
+                )
             if routed:
                 assert self.planning and lookup
                 config, config_revision = await selection(connection)
@@ -906,6 +937,29 @@ class ObjectiveJournal:
                     resolved=resolved,
                     selected=chosen,
                 )
+                if native:
+                    await plan_extensions.record_extension(
+                        connection,
+                        objective_id,
+                        input_id,
+                        revision,
+                        plan_revision,
+                        body.database_epoch,
+                        now,
+                        model.index_route.model_dump(mode="json") if model.index_route else None,
+                    )
+                    await issue_source_mandate(
+                        connection,
+                        objective_id,
+                        input_id,
+                        routes=model.routes,
+                        permission="workspace_readonly",
+                        control_epoch=control_epoch,
+                        now=now,
+                    )
+                    await self.planning.targets.append_native(
+                        tx, objective_id, input_id, plan_revision, native, now
+                    )
                 if identity is None:
                     await record_global_route(
                         connection,
@@ -919,17 +973,6 @@ class ObjectiveJournal:
                     )
                 tx.may_unblock_runs = True
             else:
-                if native:
-                    await native_bindings.record_input(
-                        connection,
-                        native,
-                        objective_id,
-                        input_id,
-                        revision,
-                        version,
-                        body.database_epoch,
-                        now,
-                    )
                 await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
                 await record_source(connection, objective_id, input_id, revision, body.text)
                 transition_id = new_id("transition")

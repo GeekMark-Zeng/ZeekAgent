@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import String, case, cast, insert, select, update
+from sqlalchemy import String, case, cast, func, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -10,6 +10,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_native_reference import NativeRecipients, NativeReference
 from zeekagent.domain.hyper_planning import HyperPlan
+from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
 from zeekagent.domain.hyper_targets import (
     HyperAdoptionPage,
@@ -34,6 +35,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     adoptions,
     native_bindings,
     original_tasks,
+    plan_extensions,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
@@ -53,6 +55,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     plan_outcomes,
     requirements,
+    source_spans,
     transitions,
     work_items,
 )
@@ -68,6 +71,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory 
 from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
     UNSTARTED,
     bind_dependencies,
+    create_requirement,
     publish_edges,
     refresh_readiness,
     requirement_for,
@@ -94,6 +98,30 @@ def choice_receipt(row: HyperTargetResolution) -> MutationResult:
     )
 
 
+async def store_outcome(
+    tx: Transaction, row: HyperTargetResolution, requirement: str, now: str
+) -> None:
+    await tx.connection.execute(
+        insert(targets).values(
+            **row.model_dump(mode="json", include=set(targets.c.keys())),
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    await tx.connection.execute(
+        insert(plan_outcomes).values(
+            objective_id=row.objective_id,
+            input_revision=row.input_revision,
+            proposal_index=row.proposal_index,
+            requirement_id=requirement,
+        )
+    )
+    if row.state != "registered":
+        await publish_subject(
+            tx, row.objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
+        )
+
+
 class TargetJournal:
     def __init__(self, database: Database, policy: TargetSelection) -> None:
         self.database = database
@@ -115,20 +143,34 @@ class TargetJournal:
         resolution_id: str | None = None,
     ) -> HyperTargetPage:
         async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             latest = await connection.scalar(
                 select(objectives.c.input_revision).where(objectives.c.id == objective_id)
             )
             if latest is None:
                 raise missing()
             selected = revision or latest
+            source_id = None
+            if revision is not None:
+                source = (
+                    await connection.execute(
+                        select(
+                            inputs.c.id, plan_extensions.extension_plan(inputs).label("plan")
+                        ).where(
+                            inputs.c.objective_id == objective_id,
+                            inputs.c.issuer_kind == "user",
+                            inputs.c.input_revision == revision,
+                        )
+                    )
+                ).first()
+                if source is not None:
+                    selected = source.plan or revision
+                    if source.plan is not None or resolution_id is None:
+                        source_id = source.id
             scope = await DirectoryCursor.for_query(
                 connection,
                 "target_resolutions",
-                canonical_json(
-                    [objective_id, selected, resolution_id]
-                    if resolution_id
-                    else [objective_id, selected]
-                ),
+                canonical_json([objective_id, selected, source_id, resolution_id]),
             )
             t, receipt = targets.c, transitions.c
             received = (
@@ -154,6 +196,7 @@ class TargetJournal:
             )
             stmt = select(
                 targets,
+                plan_extensions.added_at(targets).label("source_input_revision"),
                 received.label("instruction_received"),
                 adoption.label("adoption_run_id"),
                 case(
@@ -165,6 +208,8 @@ class TargetJournal:
             ).where(targets.c.objective_id == objective_id, targets.c.input_revision == selected)
             if resolution_id is not None:
                 stmt = stmt.where(targets.c.id == resolution_id)
+            if source_id is not None:
+                stmt = stmt.where(t.source_input_id == source_id)
             if cursor:
                 stmt = stmt.where(targets.c.proposal_index > int(scope.after(cursor)))
             rows = (
@@ -348,33 +393,7 @@ class TargetJournal:
                     prior_owner=prior_owner,
                     require_original=index in continuations or requirement_id in inherited,
                 )
-            await tx.connection.execute(
-                insert(targets).values(
-                    **row.model_dump(
-                        mode="json",
-                        exclude={
-                            "existing_task_required",
-                            "original_execution_ref",
-                            "adoption_run_id",
-                            "instruction_received",
-                        },
-                    ),
-                    created_at=now,
-                    updated_at=now,
-                )
-            )
-            await tx.connection.execute(
-                insert(plan_outcomes).values(
-                    objective_id=row.objective_id,
-                    input_revision=row.input_revision,
-                    proposal_index=index,
-                    requirement_id=requirement_id,
-                )
-            )
-            if row.state != "registered":
-                await publish_subject(
-                    tx, row.objective_id, "workspace_choice", row.id, row.version, {}, utc_now()
-                )
+            await store_outcome(tx, row, requirement_id, now)
         return await publish_edges(
             tx.connection,
             source["objective_id"],
@@ -382,6 +401,93 @@ class TargetJournal:
             requirement_ids,
             plan.dependencies,
         )
+
+    async def append_native(
+        self,
+        tx: Transaction,
+        objective: str,
+        source_id: str,
+        plan: int,
+        pins: dict[str, NativeReference],
+        now: str,
+    ) -> None:
+        conn = tx.connection
+        source = (
+            (
+                await conn.execute(
+                    select(
+                        inputs,
+                        inputs.c.id.label("cause_ref"),
+                        inputs.c.request_epoch.label("database_epoch"),
+                    ).where(inputs.c.id == source_id, inputs.c.objective_id == objective)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        text = source["text"]
+        groups: dict[str, list[tuple[int, int, NativeReference]]] = {}
+        for start, end, ref in addressed_ranges(
+            text, single_sentence=True, keep_execution_line=True
+        ):
+            if ref in pins:
+                pin = pins[ref]
+                end = start + len(text[start:end].rstrip())
+                groups.setdefault(pin.run_id or pin.session_id, []).append((start, end, pin))
+        previous = await conn.scalar(
+            select(func.max(targets.c.proposal_index)).where(
+                targets.c.objective_id == objective,
+                targets.c.input_revision == plan,
+            )
+        )
+        for index, spans in enumerate(groups.values(), 0 if previous is None else previous + 1):
+            start, end, first = spans[0]
+            pin = max((p for _, _, p in spans), key=lambda p: p.specificity)
+            clause = text[start:end]
+            title = clause.partition(first.reference)[2].lstrip(' ":,;-\u2019\u201d\uff1a')
+            row = HyperTargetResolution(
+                id=new_id("htarget"),
+                version=1,
+                objective_id=objective,
+                source_input_id=source_id,
+                input_revision=plan,
+                proposal_index=index,
+                outcome=(title or clause)[:240],
+                workspace_reference=pin.reference,
+                state="needs_choice",
+                candidates=[],
+                workspace=None,
+                basis=None,
+                work_item_id=None,
+                answer_text=None,
+            )
+            requirement = await create_requirement(conn, row)
+            await original_tasks.record(conn, requirement, source, now)
+            epoch = source["request_epoch"]
+            await self.place_native(tx, row, source, epoch, requirement, pin, reconsider=True)
+            await native_bindings.bind(
+                conn, row, native_bindings.input_key(source_id, pin.reference), epoch, now
+            )
+            await store_outcome(tx, row, requirement, now)
+            await conn.execute(
+                insert(source_spans),
+                [
+                    dict(
+                        objective_id=objective,
+                        source_input_id=source_id,
+                        source_revision=source["input_revision"],
+                        start_offset=start,
+                        end_offset=end,
+                        plan_revision=plan,
+                        owner_index=index,
+                        participant_indices=[index],
+                        joint_required=False,
+                    )
+                    for start, end, _ in spans
+                ],
+            )
+            if row.work_item_id:
+                await refresh_readiness(conn, objective, plan, item=row.work_item_id)
 
     async def place_native(
         self,
@@ -531,6 +637,7 @@ class TargetJournal:
                     await tx.connection.execute(
                         select(
                             targets,
+                            plan_extensions.added_at(targets).label("source_input_revision"),
                             objectives.c.intent,
                             objectives.c.review_required,
                             objectives.c.input_revision.label("current_revision"),

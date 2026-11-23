@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.154; 512 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.155; 512 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -137,6 +137,7 @@ Additional properties: false. Conditional definitions: none.
 | inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
 | profile_edit | no | `(Schemas["HyperProfileEdit"] \| null)` |  |
 | workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` |  |
+| additional_targets_plan_revision | no | `(number \| null)` | Active plan extended by this original user input. |
 
 ## HyperObjectiveDetail
 
@@ -591,6 +592,7 @@ Additional properties: false. Conditional definitions: none.
 | adoption_run_id | no | `(string \| null)` |  |
 | existing_task_required | no | `boolean` | default: false |
 | original_execution_ref | no | `(string \| null)` |  |
+| source_input_revision | no | `(number \| null)` | Later original input that added this recipient to the existing plan. |
 
 ## HyperPlanDependency
 

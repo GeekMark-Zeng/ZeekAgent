@@ -15,6 +15,7 @@ export function useCursorPage(
     | "listHyperContextSources"
     | "listHyperWorkspaces"
     | "listHyperAdoptionCandidates"
+    | "listHyperTargetResolutions"
     | "listHyperAgents"
     | "listHyperTasks"
     | "listHyperRequirements"
@@ -25,7 +26,7 @@ export function useCursorPage(
     | "listHyperTaskReports"
     | "listHyperWorkspaceActivity"
     | "listHyperTaskDependencies",
-  filters: Record<string, string | boolean>,
+  filters: Record<string, string | boolean | number>,
   path?: Record<string, string>,
   enabled = true,
 ) {

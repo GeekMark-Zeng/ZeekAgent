@@ -165,6 +165,19 @@
 .hyper-input-deliveries .hyper-report-body {
   flex-basis: 100%;
 }
+.hyper-additional-recipients {
+  margin-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 6px;
+}
+.hyper-additional-recipients > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.hyper-additional-recipients > summary:is(:hover, :focus-visible) { color: var(--text); }
 .hyper-composer {
   container: hyper-composer / inline-size;
   margin: 10px clamp(14px, 2.3vw, 30px) 16px;

@@ -201,6 +201,9 @@ class HyperInputSummary(StrictModel):
     text: str
     input_revision: PositiveInt
     delivery_state: str
+    additional_targets_plan_revision: PositiveInt | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     profile_edit: HyperProfileEdit | None = Field(default=None, exclude_if=lambda v: v is None)
     workspace_registrations: list[HyperWorkspaceRegistrationState] = Field(
         default_factory=list, exclude_if=lambda v: not v

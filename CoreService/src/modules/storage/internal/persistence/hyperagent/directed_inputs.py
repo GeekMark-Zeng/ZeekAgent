@@ -77,6 +77,8 @@ async def addressed_recipients(
     text: str,
     resolved: dict[str, ExecutionOwner],
     selected: HyperReportReference | None,
+    *,
+    native_references: frozenset[str] = frozenset(),
 ) -> dict[Recipient, list[tuple[int, int]]]:
     labels = list(addressed_ranges(text, single_sentence=True, keep_execution_line=True))
     if selected and not labels:
@@ -95,6 +97,8 @@ async def addressed_recipients(
     cached: dict[str, Recipient] = {}
     w, t = work_items.c, target_resolutions.c
     for left, right, reference in labels:
+        if reference in native_references:
+            continue
         if reference not in cached:
             by_id = reference.startswith("hitem_")
             if by_id:

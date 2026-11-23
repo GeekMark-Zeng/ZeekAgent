@@ -10,6 +10,7 @@ import { GoalControl } from "../conversation/GoalControl";
 import { goalCommand } from "../conversation/goal-command";
 import { MenuSelect } from "../shared/MenuSelect";
 import { CopyTextButton } from "../shared/CopyTextButton";
+import { Pager, useCursorPage } from "../shared/CursorPage";
 import { CoordinatorModel } from "./CoordinatorModel";
 import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
 import { CoordinationBasis } from "./CoordinationContext";
@@ -165,6 +166,24 @@ function StoppedObjective({ base, slot, draft, reply, error }: {
   );
 }
 
+function AdditionalRecipients({ id, epoch, source, enabled, expanded }: {
+  id: string; epoch: string; source: number; enabled: boolean; expanded: boolean;
+}) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(expanded);
+  const page = useCursorPage("listHyperTargetResolutions", { input_revision: source }, { objective_id: id }, open);
+  return (
+    <details className="hyper-additional-recipients" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>{t("Additional recipients")}</summary>
+      {open && (page.error ? <QueryError message={page.error.message} retry={page.reload} />
+        : page.loaded ? <>
+          <WorkspaceTargets rows={page.rows} enabled={enabled} adoptionScope={{ objective: id, epoch }} />
+          <Pager page={page} />
+        </> : <p role="status">{t("Loading…")}</p>)}
+    </details>
+  );
+}
+
 export function InputHistory({
   id,
   epoch,
@@ -177,6 +196,8 @@ export function InputHistory({
   onContinue,
   leading,
   pending,
+  canSelectOriginal = false,
+  focusedTargetRevision,
 }: {
   id: string;
   epoch: string;
@@ -189,6 +210,8 @@ export function InputHistory({
   onContinue?: (source: RecordValue) => void;
   leading?: ReactNode;
   pending?: string;
+  canSelectOriginal?: boolean;
+  focusedTargetRevision?: number | null;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
@@ -197,29 +220,29 @@ export function InputHistory({
     path: { objective_id: id },
     query: { limit: 30, plan_view: "summary", ...(cursor && { cursor }),
       ...((focus?.kind === "delivery" || focus?.kind === "input") && { input_revision: focus.revision }),
-      ...(focus?.kind === "target" && revision && { input_revision: revision }) },
+      ...(focus?.kind === "target" && revision && { input_revision: focusedTargetRevision || revision }) },
   };
-  const page = useQuery("listHyperObjectiveInputs", options, !!id);
+  const hasSource = !!id && focusedTargetRevision !== null;
+  const page = useQuery("listHyperObjectiveInputs", options, hasSource);
   const queryKey = api.key("listHyperObjectiveInputs", options);
   const containsCurrent =
-    page.loaded &&
+    hasSource && page.loaded &&
     !page.error &&
     page.rows.some((row) => row.input_revision === revision);
   useEffect(() => {
     onCurrentPage?.(containsCurrent);
   }, [containsCurrent, onCurrentPage]);
-  useEffect(
-    () => () => api.evict("listHyperObjectiveInputs", options),
-    [api, queryKey],
-  );
+  useEffect(() => {
+    if (hasSource) return () => api.evict("listHyperObjectiveInputs", options);
+  }, [api, queryKey, hasSource]);
   useEffect(() => {
     setPrevious([]);
   }, [onLatest]);
-  const next = page.error ? "" : text(page.row.next_cursor);
+  const next = hasSource && !page.error ? text(page.row.next_cursor) : "";
   const visible = focus?.kind === "input"
     ? page.rows.filter(row => row.id === focus.id && row.input_revision === focus.revision && row.issuer_kind !== "coordinator")
     : page.rows;
-  const rows = page.error ? [] : [...visible].reverse();
+  const rows = !hasSource || page.error ? [] : [...visible].reverse();
   return (
     <CoordinationViewport key={cursor || "latest"} rows={rows} data={page.data} sent={onLatest}
       pending={!!pending} earlier={!!cursor} showLatest={() => setPrevious([])}
@@ -228,7 +251,7 @@ export function InputHistory({
         {leading}
         {focus?.kind === "input" && page.loaded && !page.error && !rows.length &&
           <p role="status">Original coordination request unavailable.</p>}
-        {page.error && <QueryError message={page.error.message} retry={page.reload} />}
+        {hasSource && page.error && <QueryError message={page.error.message} retry={page.reload} />}
         {(next || previous.length > 0) && (
           <div className="hyper-page-links">
             {next && (
@@ -256,7 +279,12 @@ export function InputHistory({
         )}
         {rows.map(row => <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
           currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
-          {revision === row.input_revision ? children : undefined}
+          {(focusedTargetRevision || revision) === row.input_revision ? children
+            : row.additional_targets_plan_revision ? (
+              <AdditionalRecipients id={id} epoch={epoch} source={number(row.input_revision)}
+                enabled={canSelectOriginal && row.additional_targets_plan_revision === revision}
+                expanded={row === rows.at(-1) || focus?.kind === "input"} />
+            ) : undefined}
         </ObjectiveTurn>)}
         {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending />}
       </Localized>
@@ -500,6 +528,11 @@ export function ObjectiveConversation({
     hasPlan,
   );
   const targetKey = api.key("listHyperTargetResolutions", targetOptions);
+  let focusedTargetRevision: number | null | undefined;
+  if (focus?.kind === "target") {
+    focusedTargetRevision = hasPlan && !targetPage.loaded && !targetPage.error
+      ? null : number(targetPage.rows[0]?.source_input_revision, revision);
+  }
   useEffect(() => {
     if (hasPlan)
       return () => api.evict("listHyperTargetResolutions", targetOptions);
@@ -709,6 +742,8 @@ export function ObjectiveConversation({
               epoch={epoch}
               onLatest={latest}
               revision={revision}
+              canSelectOriginal={canSend && acceptChoices && !sending}
+              focusedTargetRevision={focusedTargetRevision}
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
               focus={focus}

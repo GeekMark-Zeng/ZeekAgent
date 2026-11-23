@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { PreferencesProvider } from "../src/preferences";
@@ -23,6 +24,69 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.resetAllMocks();
+});
+
+it("shows continuing and newly included recipients on the message that addressed both", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const mixed = "Check the ledger and continue the manifest.";
+  bridge.request.mockImplementation(async (op, args) => {
+    let data: unknown = { items: [] };
+    if (op === "listHyperObjectiveInputs") data = { items: [
+      { id: "two", text: mixed, input_revision: 2, issuer_kind: "user", delivery_state: "addressed",
+        additional_targets_plan_revision: 1, deliveries: [
+          { work_item_id: "item", workspace_name: "West", outcome: "Existing recipient", state: "delivered" },
+        ] },
+      { id: "one", text: "Initial work", input_revision: 1, issuer_kind: "user" },
+    ] };
+    if (op === "listHyperTargetResolutions" && Number(args.query.input_revision) === 2) data = { items: [
+      { id: "private", version: 1, state: "needs_choice", existing_task_required: true,
+        source_input_id: "two", source_input_revision: 2, input_revision: 1, outcome: "Continue the manifest",
+        workspace: { id: "east", name: "East", root_path: "/east" } },
+    ] };
+    if (op === "listHyperAdoptionCandidates") data = { items: [
+      { run_id: "run-one", development_id: "development-45", goal: "Original manifest",
+        source_version: "proof", workspace_id: "east", run_status: "succeeded" },
+    ] };
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <InputHistory id="goal" epoch="epoch" onLatest={0} revision={1} canSelectOriginal />
+  </ClientTestContext></PreferencesProvider>);
+  const turn = (await screen.findByText(mixed)).closest("article")!;
+  expect(within(turn).getByText("Existing recipient")).toBeTruthy();
+  expect(await within(turn).findByRole("radio", { name: /Original manifest/ })).toBeTruthy();
+  expect(within(screen.getByText("Initial work").closest("article")!)
+    .queryByText("Continue the manifest")).toBeNull();
+});
+
+it("opens a recipient notification at its original message without fetching unrelated input text", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  let resolveTarget!: (value: unknown) => void;
+  const target = new Promise(resolve => { resolveTarget = resolve; });
+  const revisions: number[] = [];
+  bridge.request.mockImplementation(async (op, args) => {
+    if (op === "listHyperTargetResolutions") return target;
+    let data: unknown = { items: [] };
+    if (op === "listHyperObjectiveInputs") {
+      revisions.push(args.query.input_revision);
+      data = { items: [{ id: "mixed", input_revision: 4, issuer_kind: "user", text: "Follow the shipment",
+        delivery_state: "addressed", additional_targets_plan_revision: 1 }] };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ObjectiveConversation id="goal" scope="server" epoch="epoch" canSend={false}
+      detail={{ id: "goal", intent: "paused", input_revision: 4, planning: { input_revision: 1, status: "proposed" } }}
+      select={() => {}} clearFocus={() => {}} focus={{ kind: "target", id: "choice" }} />
+  </ClientTestContext></PreferencesProvider>);
+  await act(async () => resolveTarget({ status: 200, headers: {}, data: { items: [
+    { id: "choice", source_input_revision: 4, input_revision: 1, state: "needs_choice",
+      existing_task_required: true, outcome: "Review the shipment", workspace: { name: "Depot" } },
+  ] } }));
+  const article = (await screen.findByText("Follow the shipment")).closest("article")!;
+  expect(await within(article).findByText("Review the shipment")).toBeTruthy();
+  expect(within(article).getByText("Awaiting original task selection")).toBeTruthy();
+  expect(revisions).toEqual([4]);
 });
 
 it("keeps keyboard focus outside history when the user tabs away before objectives load", async () => {

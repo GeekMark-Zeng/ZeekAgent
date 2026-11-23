@@ -126,6 +126,10 @@ async def requirement_for(
         prior = await reusable_requirement(connection, row, workspace, settings)
         if prior:
             return prior
+    return await create_requirement(connection, row), None
+
+
+async def create_requirement(connection: AsyncConnection, row: HyperTargetResolution) -> str:
     identifier, now = new_id("requirement"), utc_now().isoformat()
     await connection.execute(
         insert(requirements).values(
@@ -141,7 +145,7 @@ async def requirement_for(
             updated_at=now,
         )
     )
-    return identifier, None
+    return identifier
 
 
 async def bind_dependencies(

@@ -125,6 +125,7 @@
         title: Objective Id
     - name: input_revision
       in: query
+      description: Filter by the original user message. Omit to browse the whole current plan. A resolution ID may also locate a specific recipient in its plan.
       required: false
       schema:
         anyOf:

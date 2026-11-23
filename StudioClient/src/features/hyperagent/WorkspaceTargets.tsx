@@ -144,7 +144,7 @@ export function WorkspaceTargets({
 }: {
   rows: RecordValue[];
   enabled: boolean;
-  choose: (value: WorkspaceReply) => void;
+  choose?: (value: WorkspaceReply) => void;
   adoptionScope?: { objective: string; epoch: string };
 }) {
   const [open, setOpen] = useState("");
@@ -262,7 +262,7 @@ export function WorkspaceTargets({
                   Enter a more specific name or a full workspace path.
                 </small>
               )}
-              {enabled && (
+              {enabled && choose && (
                 <div className="hyper-target-actions">
                   {choices.length > 0 && (
                     <Button

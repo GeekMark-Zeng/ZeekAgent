@@ -18,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_referen
     execution_owner,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     inputs,
@@ -90,7 +91,7 @@ async def receiver_passages(
     assigned_ranges: set[tuple[str, int, int]] | None = None,
 ) -> tuple[ReceiverPassage, ...]:
     t, s = target_resolutions.c, source_spans.c
-    plan = (t.objective_id == source.objective_id, t.input_revision == source.revision)
+    plan = (t.objective_id == source.objective_id, t.input_revision == source.plan)
     target = (
         await conn.execute(
             select(t.proposal_index, t.workspace_reference, t.workspace).where(
@@ -99,7 +100,7 @@ async def receiver_passages(
         )
     ).one()
     participants = func.json_each(s.participant_indices).table_valued("value")
-    this_plan = (s.objective_id == source.objective_id, s.plan_revision == source.revision)
+    this_plan = (s.objective_id == source.objective_id, s.plan_revision == source.plan)
     filters = [*this_plan]
     if assigned_ranges is not None:
         filters.append(tuple_(s.source_input_id, s.start_offset, s.end_offset).in_(assigned_ranges))
@@ -259,7 +260,7 @@ async def receiver_passages(
                 if await native_bindings.owns_passage(
                     conn,
                     source.objective_id,
-                    source.revision,
+                    source.plan,
                     target.proposal_index,
                     origin,
                     explicit,
@@ -307,7 +308,14 @@ async def require_legacy_receiver_scope(conn: AsyncConnection, item: str, mandat
     u, m, t = inputs.c, mandates.c, target_resolutions.c
     row = (
         await conn.execute(
-            select(u.objective_id, u.id, u.input_revision, u.text, u.content_digest)
+            select(
+                u.objective_id,
+                u.id,
+                u.input_revision,
+                u.text,
+                u.content_digest,
+                t.input_revision.label("plan"),
+            )
             .join(mandates, (m.issuer_ref == u.id) & (m.objective_id == u.objective_id))
             .join(
                 target_resolutions, (t.source_input_id == u.id) & (t.objective_id == u.objective_id)
@@ -315,13 +323,15 @@ async def require_legacy_receiver_scope(conn: AsyncConnection, item: str, mandat
             .where(
                 m.id == mandate,
                 t.work_item_id == item,
-                t.input_revision == u.input_revision,
+                source_in_plan(inputs, t.input_revision),
                 u.issuer_kind == "user",
             )
         )
     ).one_or_none()
     if row and content_digest(row.text) == row.content_digest:
-        source = CoordinationInput(row.objective_id, row.id, row.input_revision, row.text)
+        source = CoordinationInput(
+            row.objective_id, row.id, row.input_revision, row.text, plan_revision=row.plan
+        )
         covered = 0
         for passage in await receiver_passages(conn, item, source):
             if passage.input_id != source.input_id:

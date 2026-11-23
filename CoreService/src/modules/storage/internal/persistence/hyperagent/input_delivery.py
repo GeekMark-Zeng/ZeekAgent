@@ -277,7 +277,7 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
             raise changed("acceptance_notice_expired")
         origin = (
             await conn.execute(
-                select(inputs.c.text, inputs.c.content_digest).where(
+                select(inputs.c.text, inputs.c.content_digest, inputs.c.input_revision).where(
                     inputs.c.id == current.source, inputs.c.objective_id == current.objective
                 )
             )
@@ -291,7 +291,11 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
             conn,
             row.item,
             CoordinationInput(
-                current.objective, current.source, current.input_revision, origin.text
+                current.objective,
+                current.source,
+                origin.input_revision,
+                origin.text,
+                plan_revision=current.input_revision,
             ),
             assigned_ranges={(row.source, start, end) for start, end in allocation.ranges},
         )

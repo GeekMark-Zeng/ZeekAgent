@@ -56,6 +56,13 @@ HyperTargetPage:
   title: HyperTargetPage
 HyperTargetResolution:
   properties:
+    source_input_revision:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+      title: Source Input Revision
+      description: Later original input that added this recipient to the existing plan.
     id:
       type: string
       title: Id

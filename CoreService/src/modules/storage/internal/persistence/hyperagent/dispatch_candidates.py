@@ -10,6 +10,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -54,6 +55,7 @@ eligible = (
         target_resolutions.c.outcome,
         target_resolutions.c.basis,
         inputs.c.id.label("source_id"),
+        inputs.c.input_revision.label("source_revision"),
         inputs.c.text,
         inputs.c.content_digest,
         mandates.c.id.label("mandate"),
@@ -95,7 +97,7 @@ eligible = (
         target_resolutions.c.state == "registered",
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == objectives.c.id,
-        inputs.c.input_revision == work_items.c.input_revision,
+        source_in_plan(inputs, work_items.c.input_revision),
         mandates.c.objective_id == objectives.c.id,
         mandates.c.issuer_ref == inputs.c.id,
         mandates.c.status == "active",

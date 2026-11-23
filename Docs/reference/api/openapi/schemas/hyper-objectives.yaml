@@ -182,6 +182,13 @@ HyperInputDelivery:
   title: HyperInputDelivery
 HyperInputSummary:
   properties:
+    additional_targets_plan_revision:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+      title: Additional Targets Plan Revision
+      description: Active plan extended by this original user input.
     workspace_registrations:
       type: array
       items: {$ref: ../openapi.yaml#/components/schemas/HyperWorkspaceRegistrationState}

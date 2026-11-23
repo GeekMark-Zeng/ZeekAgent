@@ -32,6 +32,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import accepted_joint
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import extension_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -392,10 +393,21 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
                 (inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)))
                 & (inputs.c.input_revision <= spans.plan_revision)
                 & ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
-                (inputs.c.delivery_state == "addressed") & withdrawn_input,
+                (inputs.c.delivery_state == "addressed")
+                & or_(
+                    (inputs.c.id != t.source_input_id) & withdrawn_input,
+                    (inputs.c.id == t.source_input_id)
+                    & (
+                        extension_plan(inputs).is_distinct_from(spans.plan_revision)
+                        | ~select(mandates.c.id)
+                        .where(active_source_mandate)
+                        .correlate(inputs)
+                        .exists()
+                    ),
+                ),
             ),
         )
-        .correlate(work_items, objectives, source_spans)
+        .correlate(work_items, objectives, source_spans, target_resolutions)
         .exists()
     )
     return (

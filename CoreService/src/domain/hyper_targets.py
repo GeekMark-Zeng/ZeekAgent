@@ -17,6 +17,7 @@ class HyperTargetResolution(StrictModel):
     version: PositiveInt
     objective_id: str
     source_input_id: str
+    source_input_revision: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
     input_revision: PositiveInt
     proposal_index: int = Field(ge=0)
     outcome: str

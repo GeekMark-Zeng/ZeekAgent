@@ -325,7 +325,11 @@ class DispatchJournal:
             await self.settle(tx, receipt, token, "blocked", reason)
             return None
         source = CoordinationInput(
-            row["objective"], row["source_id"], row["input_revision"], row["text"]
+            row["objective"],
+            row["source_id"],
+            row["source_revision"],
+            row["text"],
+            plan_revision=row["input_revision"],
         )
         if source.reference.content_digest != row["content_digest"]:
             await self.settle(tx, receipt, token, "blocked", "source_revision_changed")
@@ -489,7 +493,7 @@ class DispatchJournal:
                         work_items.c.version == reserved.item_version,
                         work_items.c.control_epoch == reserved.item_epoch,
                         work_items.c.settings_revision == reserved.settings_revision,
-                        work_items.c.input_revision == reserved.source.revision,
+                        work_items.c.input_revision == reserved.source.plan,
                         objectives.c.control_epoch == b.control_epoch,
                         or_(
                             objectives.c.review_required,
@@ -534,7 +538,7 @@ class DispatchJournal:
                 tx.connection,
                 b.work_item_id,
                 b.objective_id,
-                reserved.source.revision,
+                reserved.source.plan,
                 b.database_epoch,
                 b.workspace_id,
             )
@@ -672,7 +676,7 @@ class DispatchJournal:
                 work_item_id=b.work_item_id,
                 run_id=run_id,
                 generation=run.generation,
-                input_revision=reserved.source.revision,
+                input_revision=reserved.source.plan,
                 settings_revision=reserved.settings_revision,
                 config_digest=run.digest,
                 run_limit_ref=reserved.limit.id,
