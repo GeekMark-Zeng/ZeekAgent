@@ -165,6 +165,10 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 最终 Windows x64 包使用三份全新的配置分别启动。每次由本机固定模型发起一次真实浏览器执行，完成八次点击后的 Canvas 动画和存储检查、可信键盘输入、网络隔离等 11 条断言，并从服务重新读取一张原始 PNG。三次进程退出码均为 0，PNG 分别为 34,919、35,068、34,912 字节。回执中的宿主指纹与打包的 JavaScript 和监督程序匹配，renderer 沙箱、Node 隔离和独立会话均已核对。本机汇总为 `.dev/studio-client/reports/hyperagent-worker-20261123/package.json`。
 
+构建 `12c8f57f` 的冻结短回放用时 41.0 秒，两批共完成 20 个 Run，受管名额峰值为 5。服务重启前后，随包监督程序、浏览器宿主和 SDK 的配对指纹保持一致。两次排空均观察到四个 Studio 进程。冻结目录含已提交的服务和测试代码、独立 Python 解释器和依赖，以及打包客户端随附的浏览器运行时。
+
+同一冻结输入的全天回放于 2026-11-23 23:23（北京时间）启动。第一批十个 Run 完成，排空时浏览器进程树为 3,073 个句柄、152.0 MiB 私有内存。全天结论须等待运行满 24 小时并检查末段采样。构建清单与短回放测试结果在本机 `.dev/core-service/reports/hyperagent-worker-replay-12c8f57f/`，逐批原始记录在 `.dev/core-service/tmp/hreplay-12c8f57f-24h-run/test_wall_clock_replay_converg0/replay.jsonl`。
+
 ### 独立验证进程的原生预览实验
 
 本机 Electron 45.0.0 支持按既有页面身份获取 WebContents，并由原生视图接管。在启用沙箱的空白测试页上复用产品现有的单页调试通道，Chromium 156 对 `Target.createBrowserContext` 返回 `Not allowed`。这条通道不能提供可单独销毁的新浏览器上下文。结果保存在本机 `.dev/studio-client/reports/hyperagent-owned-context-20261123/result.json`。[Electron 原生视图接口](https://www.electronjs.org/docs/latest/api/web-contents-view)
