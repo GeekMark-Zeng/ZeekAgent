@@ -98,6 +98,7 @@
   padding: 2px 0 4px 12px;
   border-inline-start: 2px solid var(--amber);
 }
+.run-recovery-notice:focus-visible,
 .recovery-operation-detail:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;

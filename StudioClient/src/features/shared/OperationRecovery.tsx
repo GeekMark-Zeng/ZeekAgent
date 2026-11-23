@@ -49,6 +49,7 @@ export function PendingOperationLinks({
               key={id}
               type="button"
               className="recovery-operation-link"
+              data-operation-id={id}
               disabled={!epoch}
               title={id}
               onClick={() =>

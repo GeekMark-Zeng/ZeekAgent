@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { text, versionHeaders, type RecordValue } from "../../state/records";
@@ -22,11 +23,27 @@ export function RunRecoveryNotice({
   const { openAction, selectSession } = useClient();
   const runId = text(run?.id);
   const page = useRecoveryPage(sessionId, runId);
+  const panel = useRef<HTMLElement>(null);
+  const returnFocus = useRef<OperationSource | undefined>(undefined);
+  useLayoutEffect(() => {
+    const target = returnFocus.current;
+    if (!target || source || !panel.current) return;
+    returnFocus.current = undefined;
+    const rows = panel.current.querySelectorAll<HTMLButtonElement>(
+      "button[data-operation-id]:enabled",
+    );
+    const original =
+      target.databaseEpoch === page.row.database_epoch &&
+      Array.from(rows).find((row) => row.dataset.operationId === target.id);
+    (original || panel.current).focus();
+  }, [source, page.row.database_epoch]);
   const available =
     page.loaded && !page.loading && !page.error && !!page.row.database_epoch;
   return (
     <Localized>
       <section
+        ref={panel}
+        tabIndex={-1}
         className={run ? "run-recovery-notice" : undefined}
         aria-label={run ? t("Recovery required") : undefined}
       >
@@ -79,7 +96,10 @@ export function RunRecoveryNotice({
               <button
                 type="button"
                 className="run-recovery-back"
-                onClick={() => selectSession(sessionId)}
+                onClick={() => {
+                  returnFocus.current = source;
+                  selectSession(sessionId);
+                }}
               >
                 <Glyph name="back" size={14} />
                 {t("Back to pending operations")}

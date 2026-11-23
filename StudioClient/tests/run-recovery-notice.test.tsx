@@ -251,6 +251,52 @@ it("opens the original action before requesting versioned reconciliation with ex
   expect(client.selectSession).toHaveBeenLastCalledWith("s1");
 });
 
+it.each(["pending", "settled", "restored"])(
+  "returns keyboard focus after reviewing a %s operation",
+  (status) => {
+    const client = context();
+    const other = { ...reference, id: "different", tool: "edit_file" };
+    client.api.set("listRunUnknownOperations", first, {
+      ...page,
+      items: [other, reference],
+    });
+    client.api.set("getRunUnknownOperation", exact, operation);
+    const notice = (selected?: OperationSource) => (
+      <PreferencesProvider>
+        <ClientTestContext value={client}>
+          <RunRecoveryNotice sessionId="s1" run={run} source={selected} />
+        </ClientTestContext>
+      </PreferencesProvider>
+    );
+    const view = render(notice(source));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Back to pending operations" }),
+    );
+    if (status === "settled") {
+      act(() =>
+        client.api.set("listRunUnknownOperations", first, {
+          ...page,
+          items: [other],
+        }),
+      );
+    } else if (status === "restored") {
+      act(() =>
+        client.api.set("listRunUnknownOperations", first, {
+          ...page,
+          database_epoch: "restored",
+        }),
+      );
+    }
+    view.rerender(notice());
+    const expected =
+      status === "pending"
+        ? screen.getByRole("button", { name: /Write file/ })
+        : screen.getByRole("region", { name: "Recovery required" });
+    expect(document.activeElement).toBe(expected);
+    expect(client.openAction).not.toHaveBeenCalled();
+  },
+);
+
 it("keeps resume disabled on later pages until a fresh first page confirms all unknown effects were reconciled", () => {
   const client = context();
   client.api.set("listRunUnknownOperations", first, {
