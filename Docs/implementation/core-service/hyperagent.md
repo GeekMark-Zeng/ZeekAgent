@@ -29,6 +29,7 @@ reviewed: 2026-11-23
 | `GET …/objectives/{id}/target-resolutions` | 按建议顺序分页读取工作区选择、完整路径、原始输入引用和已登记工单。指定 `input_revision` 可回查历史，传 `resolution_id` 可直接打开某个选择。同一目标的原始消息列表也支持按 `input_revision` 精确读取。 |
 | `POST …/objectives/{id}/target-resolutions`、`POST …/target-resolutions/{resolution_id}/answer` | 为某一成果查找工作区或回答已有选择。操作同时核对数据库代次、目标意图和选择版本，成功回执包含实际工作区、选择依据及工单 ID。 |
 | `GET /api/v1/hyperagent/workspaces` | 当前登记且未归档、未删除的工作区。支持按名称或路径搜索以及精确 ID 查询。 |
+| `GET /api/v1/workspaces/{workspace_id}/hyperagent-policy`、`PATCH …/hyperagent-policy` | 查询或修改单个工作区接收新派工的策略。默认 `inherit` 跟随用户的派工开关，`paused` 暂停接单。PATCH 使用策略自己的 ETag、数据库代次和幂等键。 |
 | `GET /api/v1/hyperagent/tasks` | 按目标、工作区或有效状态分页查询工单。就绪时间属于该项工单，暂停、停止、恢复待核对和工作区不可用时显示相应状态。 |
 | `GET …/tasks/{id}`、`GET …/tasks/{id}/dependencies` | 查询工单的原输入、请求配置及实际执行引用，或分页列出上游成果、所需交付与等待原因。可传 `objective_id` 核对所属目标。 |
 | `PATCH …/tasks/{id}/priority` | 为等待中的工单设置 `normal` 或 `urgent`。请求携带父目标、数据库代次、工单 ETag 和幂等键。回执给出已保存的优先级及新版本。 |
@@ -117,6 +118,10 @@ reviewed: 2026-11-23
 检查点复查排队后，如果用户再次停止、改变授权或恢复了另一代数据库，服务会在写入续办决定时重新核对状态。原生重试或历史回放在准备期间遭遇控制变更，也需要重新发起。普通工作区的文件状态、审批和恢复条件仍由原生执行入口核对。[工单控制回归](../../../CoreService/tests/api/test_hyperagent_task_controls.py) · [检查点竞态回归](../../../CoreService/tests/api/test_hyperagent_task_continuation.py)
 
 ## 调整工作区工单的模型与权限
+
+单个工作区可以暂停接收新派工。该决定保存在本机协调服务的 SQLite 中，按登记的工作区 ID 和策略修订读取。默认继承用户派工开关。恢复继承不会打开用户已关闭的派工，也不会修改项目文件或已受理 Run 的权限。调度器选择候选、预留名额、正式建立会话及接管原生任务时都核对准入。在准备期间暂停后又恢复时，旧准备回执失效，需要按当前策略重新领取。未开始的工单保留排队时间。
+
+还原旧备份时，服务按本机用户、工作区 ID 和登记时间核对还原前仍有效的暂停决定。备份创建时还没有目标，后来设置的暂停也可以保留。新的数据库代次会拒绝还原前的设置请求。[工作区准入、重启与备份回归](../../../CoreService/tests/api/test_hyperagent_workspace_policy.py)
 
 展开工单的「编辑工单配置」，可以同时看到当前执行模型、下一轮模型和配置来源。默认保存后，已受理的 Run 继续使用原模型，包括仍在排队的执行及该 Run 的检查点续办。同一 Development 的下一轮、显式重试或新建的历史回放使用届时有效的工单设置。改选模型时可以单独选择新模型支持的推理强度。
 

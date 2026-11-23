@@ -1,6 +1,6 @@
 import type { OperationId } from "../contracts/operation-types";
 import type { ServiceEvent } from "../bridge/protocol";
-import { runOperationQueries, type CoreApi, type RefreshScope } from "./api";
+import { runOperationQueries, workspaceIntakeQueries, type CoreApi, type RefreshScope } from "./api";
 
 const operations: Record<string, readonly OperationId[]> = {
   "run.recovery.changed": runOperationQueries,
@@ -167,13 +167,19 @@ export class EventRefresh {
         operation: "listHyperWorkspaces", scope: { directorySearch: true },
       });
     }
+    const intake = event.type === "configuration.changed" && event.payload.resource_kind === "hyper_workspace_policy";
+    if (intake && typeof event.payload.resource_id === "string") {
+      const workspace_id = event.payload.resource_id;
+      for (const operation of workspaceIntakeQueries)
+        this.pending.set(JSON.stringify([operation, workspace_id]), { operation, scope: { workspace_id } });
+    }
     const coordinationMemory = event.type === "memory.changed" && event.payload.namespace === "coordination";
     const selected = coordinationMemory
       ? (["listHyperMemories", "getHyperMemory", "listHyperContextSources"] as const)
       : event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
-        : profileChange || profileBatch ? [] : operations[event.type];
+        : intake || profileChange || profileBatch ? [] : operations[event.type];
     if (selected) {
       for (const operation of selected) {
         if (coordinationMemory && typeof event.payload.memory_id === "string") {

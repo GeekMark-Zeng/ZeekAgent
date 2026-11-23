@@ -82,6 +82,7 @@ from zeekagent.modules.service.internal.api.exports import router as exports_rou
 from zeekagent.modules.service.internal.api.forks import router as forks_router
 from zeekagent.modules.service.internal.api.git_operations import router as git_operations_router
 from zeekagent.modules.service.internal.api.hyperagent import router as hyperagent_router
+from zeekagent.modules.service.internal.api.hyperagent import workspace_policy_router
 from zeekagent.modules.service.internal.api.installations import router as installations_router
 from zeekagent.modules.service.internal.api.jobs import router as jobs_router
 from zeekagent.modules.service.internal.api.lifecycle import (
@@ -806,6 +807,7 @@ def create_app(
     app.include_router(browser_hosts_router)
     app.include_router(conversations_router)
     app.include_router(hyperagent_router)
+    app.include_router(workspace_policy_router)
     app.include_router(memory_indexes_router)
     app.include_router(commands_router)
     app.include_router(forks_router)

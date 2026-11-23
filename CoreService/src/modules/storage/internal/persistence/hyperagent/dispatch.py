@@ -110,6 +110,7 @@ class DispatchReservation:
     source: CoordinationInput
     binding: DelegationBinding
     workspace_version: int
+    intake_version: int
     item_version: int
     settings_revision: int
     item_epoch: int
@@ -390,6 +391,7 @@ class DispatchJournal:
             source=source,
             binding=binding,
             workspace_version=row["workspace_version"],
+            intake_version=row["intake_version"],
             item_version=row["version"],
             settings_revision=row["settings_revision"],
             item_epoch=row["item_epoch"],
@@ -505,6 +507,7 @@ class DispatchJournal:
         )
         if (
             current is None
+            or current["intake_version"] != reserved.intake_version
             or current["text"] != reserved.source.text
             or current["content_digest"] != reserved.source.reference.content_digest
             or await receiver_passages(tx.connection, b.work_item_id, reserved.source)

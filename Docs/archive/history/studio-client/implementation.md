@@ -5,6 +5,14 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 按工作区暂停与恢复新派工
+
+工作区设置增加「接收 HyperAgent 的新派工」。工单列表区分「工作区已暂停接单」和任务本身被暂停。用最终 Windows x64 包、它管理的本地服务和独立的模型测试端点核验。关闭 Harbor Ledger 的开关后，同一目标中的 Transit Desk 完成了自己的工单，Harbor Ledger 仍没有会话或 Run。客户端按「工作区已暂停接单」筛选，只显示这份等待中的工单。
+
+正常退出客户端、重新启动其服务后，之前的工作区限制和工单 ID 都保留。恢复跟随用户设置后，服务在 191 毫秒时为原工单创建 Run，在 712 毫秒时进入运行。独立打开的队列窗口自动显示两项执行结束。两份工单合计两个会话、两个 Run。另一次模型建议给出了用户未指定的目录，协调台要求澄清，未为该目标派工。本场景验证派工与持久化，模型使用本地固定响应。
+
+设置侧栏的工作区选择菜单也进行了实机调整。在同一窗口中，两个测试目录原本需要滚动才能读全。调整后菜单内容宽度为 400 像素，两条完整路径均可见。原图保存在本机 `.dev/studio-client/screenshots/hyperagent-workspace-intake-20261123/`。[使用说明](../../../guides/studio-client.md#工作区暂停接单) · [队列成本与回归](../../../verification/concurrency.md#暂停工作区接单后的队列查找)
+
 ## 2026-11-23 在原会话继续已核对的工单
 
 在打包版中分别打开 HyperAgent 工单和原会话。另一个客户端核对了浏览器中断的证据后，两处都收到更新。工单替换了阻塞原因，原会话撤下过期的提交入口。用户选择「恢复执行」时，确认框展示只读的原检查点，主按钮为「从检查点继续」。多个未知操作、仍活跃的工具、待处理审批或未经确认的检查点都会阻止续办。[原会话操作说明](../../../guides/studio-client.md#结果未知的操作)

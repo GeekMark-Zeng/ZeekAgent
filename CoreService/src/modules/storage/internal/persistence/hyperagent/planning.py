@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt, PlanView
+from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
 from zeekagent.domain.jobs import HyperCoordinationJobResult, JobResult
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.providers import ModelBinding
@@ -58,6 +59,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import TargetJournal
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_policy import (
+    read_policy,
+    update_policy,
+)
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs, plan_headings
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
@@ -246,6 +251,16 @@ class PlanningJournal:
         self.database, self.jobs, self.load_models = database, jobs, load_models
         self.targets = targets
         self.shared_limit = shared_limit
+
+    async def workspace_policy(self, workspace: str) -> HyperWorkspacePolicy:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await read_policy(connection, workspace)
+
+    async def update_workspace_policy(
+        self, workspace: str, body: HyperWorkspacePolicyPatch, key: str, version: int
+    ) -> MutationResult:
+        return await update_policy(self.database, workspace, body, key, version)
 
     async def state(self) -> HyperState:
         lookup = await self.load_models()

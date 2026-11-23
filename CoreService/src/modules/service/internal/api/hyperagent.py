@@ -76,6 +76,7 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskPriorityReceipt,
     HyperTaskState,
 )
+from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperWorkspaceActivityPage,
@@ -97,6 +98,7 @@ from zeekagent.modules.service.internal.application.hyper_execution_settings imp
 from zeekagent.modules.service.internal.application.workspace_change_views import restore_files
 
 router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
+workspace_policy_router = APIRouter(prefix="/api/v1/workspaces", tags=["HyperAgent"])
 PageSize = Annotated[int, Query(ge=1, le=200)]
 Cursor = Annotated[str | None, Query(min_length=1, max_length=256)]
 
@@ -107,6 +109,38 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+@workspace_policy_router.get(
+    "/{workspace_id}/hyperagent-policy",
+    operation_id="getHyperWorkspacePolicy",
+    summary="Read workspace intake for new coordinator assignments",
+)
+async def get_workspace_policy(
+    workspace_id: str, coordinator: Coordinator, response: Response
+) -> HyperWorkspacePolicy:
+    policy = await coordinator.settings.workspace_policy(workspace_id)
+    response.headers["ETag"] = f'"{policy.version}"'
+    return policy
+
+
+@workspace_policy_router.patch(
+    "/{workspace_id}/hyperagent-policy",
+    operation_id="updateHyperWorkspacePolicy",
+    summary="Pause new assignments or restore inherited dispatch for a workspace",
+    response_model=HyperWorkspacePolicy,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def update_workspace_policy(
+    workspace_id: str,
+    body: HyperWorkspacePolicyPatch,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(
+        await coordinator.settings.update_workspace_policy(workspace_id, body, key, version)
+    )
 
 
 @router.get(

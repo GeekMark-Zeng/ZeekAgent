@@ -47,6 +47,7 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskState,
     TaskControl,
 )
+from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperWorkspaceActivityPage,
@@ -75,6 +76,10 @@ class WorkspaceDirectoryPort(Protocol):
 
 
 class CoordinatorSettingsPort(Protocol):
+    async def workspace_policy(self, workspace: str) -> HyperWorkspacePolicy: ...
+    async def update_workspace_policy(
+        self, workspace: str, body: HyperWorkspacePolicyPatch, key: str, version: int
+    ) -> MutationResult: ...
     async def state(self) -> HyperState: ...
     async def configure(self, body: HyperModelPatch, key: str, version: int) -> MutationResult: ...
 

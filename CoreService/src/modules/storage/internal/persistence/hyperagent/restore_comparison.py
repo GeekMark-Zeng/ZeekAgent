@@ -31,6 +31,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     task_scope_digest,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    INTAKE_PREFIX,
     MODEL_SETTING,
     CoordinationSettings,
 )
@@ -53,6 +54,7 @@ class Observations:
     policy: CoordinationSettings
     goals: dict[str, GoalState]
     unsettled_workspaces: set[str]
+    paused_workspaces: dict[str, str]
 
 
 _GOALS = """
@@ -110,7 +112,7 @@ _ITEMS = (
 )
 
 
-def observations(path: Path, *, immutable: bool) -> Observations:
+def observations(path: Path, *, immutable: bool, include_goals: bool = True) -> Observations:
     uri = path.as_uri() + ("?mode=ro&immutable=1" if immutable else "?mode=ro")
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.row_factory = sqlite3.Row
@@ -123,7 +125,15 @@ def observations(path: Path, *, immutable: bool) -> Observations:
                 ("event_epoch", "user_id", MODEL_SETTING),
             )
         }
-        goals = {row["id"]: GoalState(row) for row in db.execute(_GOALS)}
+        paused_workspaces = dict(
+            db.execute(
+                "SELECT w.id, w.created_at FROM zeek_service_meta m JOIN zeek_workspaces w "
+                "ON w.id = substr(m.key, ?) WHERE m.key GLOB ? AND w.deleted_at IS NULL "
+                "AND json_extract(m.value_json, '$.intake') = 'paused'",
+                (len(INTAKE_PREFIX) + 1, INTAKE_PREFIX + "*"),
+            )
+        )
+        goals = {row["id"]: GoalState(row) for row in db.execute(_GOALS)} if include_goals else {}
         unsettled_workspaces: set[str] = set()
         if goals:
             outputs = recorded_outputs(db)
@@ -210,6 +220,7 @@ def observations(path: Path, *, immutable: bool) -> Observations:
             policy,
             goals,
             unsettled_workspaces,
+            paused_workspaces,
         )
 
 
@@ -253,14 +264,13 @@ class ComparedObjective:
 class RestoreComparison:
     goals: list[ComparedObjective]
     disable_dispatch: bool
+    later_workspace_pauses: dict[str, str] = field(default_factory=dict)
 
 
 def compare_restore(
     backup_db: Path, original_db: Path, restore_id: str, restored_at: datetime
 ) -> RestoreComparison:
     backup = observations(checked_file(backup_db), immutable=True)
-    if not backup.goals and not backup.policy.dispatch_enabled:
-        return RestoreComparison([], False)
     try:
         checked_file(original_db)
         wal = checked_file(original_db.with_name(original_db.name + "-wal"), exists=False)
@@ -272,9 +282,9 @@ def compare_restore(
                 private = Path(temporary) / original_db.name
                 shutil.copyfile(original_db, private)
                 shutil.copyfile(wal, private.with_name(wal.name))
-                original = observations(private, immutable=False)
+                original = observations(private, immutable=False, include_goals=bool(backup.goals))
         else:
-            original = observations(original_db, immutable=True)
+            original = observations(original_db, immutable=True, include_goals=bool(backup.goals))
     except (OSError, ValueError, KeyError, TypeError, sqlite3.DatabaseError):
         original = None
     result = []
@@ -434,4 +444,13 @@ def compare_restore(
             task_count=len(items),
         )
         result.append(ComparedObjective(header, items, outputs_by_task))
-    return RestoreComparison(result, backup.policy.dispatch_enabled and not policy_verified)
+    later_pauses = {}
+    if original and backup.owner and original.owner == backup.owner:
+        later_pauses = {
+            workspace: created
+            for workspace, created in original.paused_workspaces.items()
+            if workspace not in backup.paused_workspaces
+        }
+    return RestoreComparison(
+        result, backup.policy.dispatch_enabled and not policy_verified, later_pauses
+    )

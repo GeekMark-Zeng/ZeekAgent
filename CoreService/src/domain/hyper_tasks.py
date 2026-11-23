@@ -70,6 +70,7 @@ HyperTaskState = Literal[
     "detached",
     "review_required",
     "workspace_unavailable",
+    "workspace_dispatch_paused",
 ]
 
 HyperTaskActivity = Literal[

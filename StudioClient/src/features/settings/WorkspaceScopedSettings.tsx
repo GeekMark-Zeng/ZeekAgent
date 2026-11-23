@@ -11,6 +11,7 @@ import {
 } from "../../state/records";
 import { Badge, Button, Field } from "../../ui";
 import { WorkspaceProfile } from "./WorkspaceProfile";
+import { WorkspaceIntake } from "./WorkspaceIntake";
 import { configuredModels } from "../providers/model-profiles";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";
 import {
@@ -203,7 +204,12 @@ export function WorkspaceScopedSettings({
           </p>
         ) : (
           <>
-            {category === "Workspace" && <WorkspaceProfile key={workspaceId} id={workspaceId} onDirty={setProfileDirty}/>}
+            {category === "Workspace" && (
+              <>
+                <WorkspaceIntake key={`intake:${workspaceId}`} workspaceId={workspaceId} />
+                <WorkspaceProfile key={workspaceId} id={workspaceId} onDirty={setProfileDirty}/>
+              </>
+            )}
             {query.error && (
               <p role="alert" className="error-panel">
                 {query.error.message}

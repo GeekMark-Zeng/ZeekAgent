@@ -13,6 +13,7 @@ export const activityLabels: Record<string, string> = {
   detached: "Detached from HyperAgent",
   review_required: "Recovery review required",
   workspace_unavailable: "Workspace unavailable",
+  workspace_dispatch_paused: "Workspace dispatch paused",
   session_unavailable: "Session unavailable",
   queued: "Queued in workspace",
   preparing_workspace: "Preparing workspace",
@@ -65,6 +66,7 @@ export function activityAppearance(state: string): {
     case "approved_waiting_capacity":
       return { icon: "clock", tone: "waiting" };
     case "paused":
+    case "workspace_dispatch_paused":
     case "run_paused":
       return { icon: "pause", tone: "muted" };
     case "stopped":

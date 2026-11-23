@@ -33,6 +33,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_policy import (
+    preserve_workspace_pauses,
+)
 from zeekagent.modules.storage.internal.persistence.restore_guard import GUARD_KEY
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database, database_epoch
@@ -44,6 +47,7 @@ async def record_comparisons(
     conn: AsyncConnection, comparisons: RestoreComparison, epoch: str, now: str
 ) -> str | None:
     digests = []
+    await preserve_workspace_pauses(conn, comparisons.later_workspace_pauses)
     if comparisons.disable_dispatch:
         settings, _ = await selection(conn)
         settings.dispatch_enabled = False

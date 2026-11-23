@@ -151,6 +151,7 @@ HyperTaskDetail:
       - detached
       - review_required
       - workspace_unavailable
+      - workspace_dispatch_paused
       title: State
     ready_since:
       anyOf:
@@ -209,6 +210,7 @@ HyperTaskDetail:
       - detached
       - review_required
       - workspace_unavailable
+      - workspace_dispatch_paused
       - queued
       - running
       - waiting_input
@@ -389,6 +391,7 @@ HyperTaskSummary:
       - detached
       - review_required
       - workspace_unavailable
+      - workspace_dispatch_paused
       title: State
     ready_since:
       anyOf:
@@ -418,6 +421,7 @@ HyperTaskSummary:
       - detached
       - review_required
       - workspace_unavailable
+      - workspace_dispatch_paused
       - queued
       - running
       - waiting_input

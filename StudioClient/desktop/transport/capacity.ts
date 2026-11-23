@@ -31,6 +31,7 @@ const controlOperations = new Set<ServiceRequest["operation"]>([
   "stopHyperTask",
   "detachHyperTask",
   "updateHyperTaskExecutionSettings",
+  "updateHyperWorkspacePolicy",
   "submitHyperObjectiveInput",
 ]);
 

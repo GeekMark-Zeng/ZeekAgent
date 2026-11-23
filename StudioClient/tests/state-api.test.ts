@@ -19,6 +19,26 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it.each([
+    { database_epoch: "current", version: 4 },
+    { database_epoch: "restored", version: 1 },
+  ])("keeps the newer workspace policy when an earlier pause arrives late (%j)", async (newer) => {
+    const api = new CoreApi();
+    const path = { workspace_id: "ledger" };
+    const original = { workspace_id: "ledger", database_epoch: "current", version: 2, intake: "inherit" };
+    api.set("getHyperWorkspacePolicy", { path }, original);
+    let finish!: (value: unknown) => void;
+    transport.request.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const pause = api.mutate("updateHyperWorkspacePolicy", {
+      path, body: { database_epoch: "current", intake: "paused" },
+      headers: { "If-Match": '"2"', "Idempotency-Key": "pause-ledger" },
+    });
+    const latest = { ...original, ...newer };
+    api.set("getHyperWorkspacePolicy", { path }, latest);
+    finish(response({ ...original, version: 3, intake: "paused" }));
+    await pause;
+    expect(api.snapshot(api.key("getHyperWorkspacePolicy", { path })).data).toEqual(latest);
+  });
   it.each([403, 409])("cannot redisplay a rejected operation while retrying its exact source (%i)", async (status) => {
     const api = new CoreApi();
     const options = {

@@ -39,6 +39,7 @@
           - detached
           - review_required
           - workspace_unavailable
+          - workspace_dispatch_paused
           type: string
         - type: 'null'
         title: State
@@ -61,6 +62,7 @@
           - detached
           - review_required
           - workspace_unavailable
+          - workspace_dispatch_paused
           - queued
           - running
           - waiting_input

@@ -49,6 +49,8 @@ export const operationIconPlans = {
   listHyperTaskReports: ["coordinationReports", "list"],
   listHyperWorkspaceActivity: ["coordinationWorkspaces", "content"],
   getHyperWorkspaceProfile: ["coordinationWorkspaces", "read"],
+  getHyperWorkspacePolicy: ["coordinationWorkspaces", "read"],
+  updateHyperWorkspacePolicy: ["coordinationWorkspaces", "edit"],
   decideHyperWorkspacePurpose: ["coordinationWorkspaces", "decide"],
   getHyperReportReview: ["coordinationReports", "validate"],
   getHyperRestoreReview: ["checkpoints", "validate"],

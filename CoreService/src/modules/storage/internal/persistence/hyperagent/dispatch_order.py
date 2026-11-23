@@ -11,6 +11,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import w
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
     ready_candidate,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    workspace_intake_paused,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     dispatch_group_index,
@@ -74,14 +77,22 @@ _goal = (
 _previous_workspace = (
     text(_last_workspace_sql.format(goal="dispatch_goal.id")).columns(id=String).scalar_subquery()
 )
+_group = (
+    select(
+        _goal.c.id.label("objective_id"),
+        _next_key(
+            _workspaces.where(_members.c.objective_id == _goal.c.id).correlate(_goal),
+            _members.c.workspace_id,
+            _previous_workspace,
+        ).label("workspace_id"),
+    )
+    .where(_goal.c.id.is_not(None))
+    .cte("dispatch_scope")
+    .prefix_with("MATERIALIZED")
+)
 _first_scope = select(
-    _goal.c.id,
-    _next_key(
-        _workspaces.where(_members.c.objective_id == _goal.c.id).correlate(_goal),
-        _members.c.workspace_id,
-        _previous_workspace,
-    ),
-).where(_goal.c.id.is_not(None))
+    _group.c.objective_id, _group.c.workspace_id, workspace_intake_paused(_group.c.workspace_id)
+)
 
 
 async def _cycle(
@@ -139,6 +150,7 @@ def _first_producer(recovering: bool) -> Select[tuple[str, int, str]]:
             consumer.c.closure == "open",
             consumer.c.dispatch_state == "waiting_dependency",
             workspace.c.archived_at.is_(None),
+            ~workspace_intake_paused(workspace.c.id),
             workspace.c.deleted_at.is_(None),
         )
         .distinct()
@@ -184,9 +196,11 @@ async def next_dispatch(conn: AsyncConnection, *, recovering: bool) -> str | Non
     first = (await conn.execute(_first_scope)).first()
     if first is None:
         return None
-    candidate = await _choose(conn, first[0], first[1], recovering)
-    if candidate is not None:
-        return candidate
+    first_goal, first_workspace, paused = first
+    if not paused:
+        candidate = await _choose(conn, first_goal, first_workspace, recovering)
+        if candidate is not None:
+            return candidate
     last_goal = await conn.scalar(_last_goal)
     async for goal in _cycle(conn, _goals, _members.c.objective_id, last_goal):
         if (
@@ -197,12 +211,13 @@ async def next_dispatch(conn: AsyncConnection, *, recovering: bool) -> str | Non
         previous = await conn.scalar(_last_workspace, {"goal": goal})
         scope = _workspaces.where(_members.c.objective_id == goal)
         async for workspace in _cycle(conn, scope, _members.c.workspace_id, previous):
-            if (goal, workspace) == tuple(first):
+            if (goal, workspace) == (first_goal, first_workspace):
                 continue
             live = select(workspaces.c.id).where(
                 workspaces.c.id == workspace,
                 workspaces.c.deleted_at.is_(None),
                 workspaces.c.archived_at.is_(None),
+                ~workspace_intake_paused(workspaces.c.id),
             )
             if await conn.scalar(live) is not None:
                 candidate = await _choose(conn, goal, workspace, recovering)

@@ -503,4 +503,6 @@ export interface Schemas {
   UnknownOperationPage: import("./models/UnknownOperationPage").UnknownOperationPage;
   RunRecoveryChangedEventPayload: import("./models/RunRecoveryChangedEventPayload").RunRecoveryChangedEventPayload;
   RunRecoveryChangedEvent: import("./models/RunRecoveryChangedEvent").RunRecoveryChangedEvent;
+  HyperWorkspacePolicy: import("./models/HyperWorkspacePolicy").HyperWorkspacePolicy;
+  HyperWorkspacePolicyPatch: import("./models/HyperWorkspacePolicyPatch").HyperWorkspacePolicyPatch;
 }

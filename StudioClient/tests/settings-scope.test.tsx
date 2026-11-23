@@ -102,6 +102,49 @@ it("defaults settings to user scope even when a session workspace is selected", 
   expect(screen.getAllByText("Project A").length).toBeGreaterThan(0);
 });
 
+it("explains paused workspace dispatch in the selected language", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const client = show();
+  act(() => client.api.set("getHyperWorkspacePolicy", { path: { workspace_id: "w1" } }, {
+    workspace_id: "w1", database_epoch: "epoch", version: 3, intake: "paused",
+  }));
+  fireEvent.click(screen.getByRole("tab", { name: "\u5de5\u4f5c\u533a" }));
+  const tabs = document.querySelector(".settings-scope-tabs") as HTMLElement;
+  fireEvent.click(within(tabs).getAllByRole("button")[1]);
+  expect(await screen.findByRole("heading", { name: "\u63a5\u6536 HyperAgent \u7684\u65b0\u6d3e\u5de5" })).toBeTruthy();
+  expect(screen.getByText("\u65b0\u6d3e\u5de5\u5728\u6b64\u7b49\u5f85\uff0c\u5df2\u6709\u4efb\u52a1\u53ef\u4ee5\u7ee7\u7eed\u8fd0\u884c\u3002")).toBeTruthy();
+});
+
+it("pauses new assignments only for the displayed workspace and can restore inheritance", async () => {
+  const client = show();
+  const options = { path: { workspace_id: "w1" } };
+  const policy = { workspace_id: "w1", version: 3, database_epoch: "epoch", intake: "inherit" };
+  act(() => client.api.set("getHyperWorkspacePolicy", options, policy));
+  fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
+  expect(screen.queryByRole("switch", { name: "Accept new HyperAgent assignments" })).toBeNull();
+  const scope = within(screen.getByRole("group", { name: "Settings scope" }));
+  fireEvent.click(scope.getByRole("button", { name: "Workspace" }));
+  const toggle = await screen.findByRole("switch", { name: "Accept new HyperAgent assignments" });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  bridge.request.mockImplementation(async (_name, request) => ({
+    status: 200, headers: {}, data: {
+      ...policy, intake: request.body.intake, version: request.body.intake === "paused" ? 4 : 5,
+    },
+  }));
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+  expect(bridge.request).toHaveBeenCalledWith("updateHyperWorkspacePolicy", expect.objectContaining({
+    ...options, body: { intake: "paused", database_epoch: "epoch" },
+    headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
+  }));
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  expect(bridge.request).toHaveBeenCalledWith("updateHyperWorkspacePolicy", expect.objectContaining({
+    ...options, body: { intake: "inherit", database_epoch: "epoch" },
+    headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
+  }));
+});
+
 it("selects the first active workspace when the directory arrives after opening workspace settings", async () => {
   const client = show(false, false);
   const scope = within(screen.getByRole("group", { name: "Settings scope" }));

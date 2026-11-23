@@ -93,7 +93,7 @@ export function SettingsScope({
             <MenuSelect
               label="Settings workspace"
               icon="folder"
-              panelWidth="trigger"
+              panelWidth={400}
               disabled={locked}
               value={target.workspaceId}
               triggerLabel={

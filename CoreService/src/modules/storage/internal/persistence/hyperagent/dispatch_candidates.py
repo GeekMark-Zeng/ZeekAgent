@@ -13,6 +13,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
+    workspace_intake_paused,
+    workspace_intake_revision,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -40,6 +44,7 @@ eligible = (
         objectives.c.requirements_revision,
         objectives.c.context_epoch,
         workspace_binding_revision().label("workspace_version"),
+        workspace_intake_revision(workspaces.c.id).label("intake_version"),
         func.coalesce(
             target_resolutions.c.workspace["binding_revision"].as_integer(),
             target_resolutions.c.workspace["version"].as_integer(),
@@ -84,6 +89,7 @@ eligible = (
         current_task_plan(),
         workspaces.c.deleted_at.is_(None),
         workspaces.c.archived_at.is_(None),
+        ~workspace_intake_paused(workspaces.c.id),
         target_resolutions.c.state == "registered",
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == objectives.c.id,

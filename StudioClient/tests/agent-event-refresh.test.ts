@@ -38,6 +38,34 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
   };
 }
 
+it("refreshes open workspace intake and queue views when another client pauses new dispatches", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const workspace_id of ["paused", "other"]) {
+    api.watch("getHyperWorkspacePolicy", { path: { workspace_id } });
+    api.watch("listHyperTasks", { query: { workspace_id } });
+    const detail = { path: { task_id: workspace_id + "-item" } };
+    api.set("getHyperTask", detail, { workspace_id });
+    api.watch("getHyperTask", detail);
+  }
+  api.watch("listHyperTasks");
+  api.watch("getHyperAgent");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  const changed = event("configuration.changed", { resource_kind: "hyper_workspace_policy", resource_id: "paused" });
+  queue.accept(changed);
+  queue.accept(changed);
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([name, options]) => [
+    name, options?.path?.workspace_id || options?.path?.task_id || options?.query?.workspace_id || "",
+  ]).sort()).toEqual([
+    ["getHyperWorkspacePolicy", "paused"], ["getHyperTask", "paused-item"],
+    ["listHyperTasks", "paused"], ["listHyperTasks", ""],
+  ].sort());
+  queue.dispose();
+  vi.useRealTimers();
+});
+
 it("refreshes only the affected original operations and run after remote reconciliation", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

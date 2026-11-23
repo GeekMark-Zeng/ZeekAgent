@@ -66,6 +66,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seat
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
     selection,
+    workspace_intake_paused,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -137,6 +138,14 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
             "workspace_unavailable",
         ),
         (~current_task_plan(), "awaiting_plan"),
+        (
+            and_(
+                work_items.c.session_id.is_(None),
+                work_items.c.dispatch_state == "ready",
+                workspace_intake_paused(work_items.c.workspace_id),
+            ),
+            "workspace_dispatch_paused",
+        ),
         (plan_outcomes.c.requirement_id.is_(None), "registered"),
         else_=dispatch,
     )

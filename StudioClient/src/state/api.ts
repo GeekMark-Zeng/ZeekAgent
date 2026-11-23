@@ -31,6 +31,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
 export const runOperationQueries = [
   "getRun", "listRunOperations", "listRunUnknownOperations", "getRunUnknownOperation", "getOperation",
 ] as const;
+export const workspaceIntakeQueries = ["getHyperWorkspacePolicy", "listHyperTasks", "getHyperTask", "getHyperObjectiveProgress"] as const;
 
 export interface QueryState {
   data?: unknown;
@@ -330,6 +331,9 @@ export class CoreApi {
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
+        (!scope?.workspace_id || query.operation !== "getHyperTask" ||
+          !record(this.cache.get(key)?.data).workspace_id ||
+          record(this.cache.get(key)?.data).workspace_id === scope.workspace_id) &&
         (!scope?.objective_id || (query.operation !== "getHyperMemory" && query.operation !== "listHyperMemories") ||
           memoryCitesReport(this.cache.get(key), scope.objective_id, scope.task_id)) &&
         (!scope?.memory_id || (
@@ -378,6 +382,16 @@ export class CoreApi {
     if (operation === "resolveOperation" && result.run_id) {
       const scope = { run_id: text(result.run_id), operation_id: text(result.id) };
       for (const query of runOperationQueries) this.refresh(query, scope);
+    } else if (operation === "updateHyperWorkspacePolicy") {
+      const workspace_id = options.path?.workspace_id;
+      if (workspace_id) {
+        const source = { path: { workspace_id } };
+        const observed = record(this.snapshot(this.key("getHyperWorkspacePolicy", source)).data);
+        if (result.workspace_id === workspace_id && result.database_epoch === observed.database_epoch &&
+            number(result.version) >= number(observed.version))
+          this.set("getHyperWorkspacePolicy", source, result);
+        for (const query of workspaceIntakeQueries) this.refresh(query, { workspace_id });
+      }
     } else if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory" || operation === "confirmHyperMemory") {
       const memory_id = options.path?.memory_id;
       this.refresh("listHyperMemories");

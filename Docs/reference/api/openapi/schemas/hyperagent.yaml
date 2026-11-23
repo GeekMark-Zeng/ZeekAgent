@@ -272,3 +272,50 @@ HyperWorkspaceActivityPage:
   required:
   - items
   title: HyperWorkspaceActivityPage
+HyperWorkspacePolicy:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    intake:
+      type: string
+      enum:
+      - inherit
+      - paused
+      title: Intake
+    workspace_id:
+      type: string
+      title: Workspace Id
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - intake
+  - workspace_id
+  - version
+  title: HyperWorkspacePolicy
+HyperWorkspacePolicyPatch:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    intake:
+      type: string
+      enum:
+      - inherit
+      - paused
+      title: Intake
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - intake
+  title: HyperWorkspacePolicyPatch
