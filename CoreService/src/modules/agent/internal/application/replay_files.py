@@ -95,7 +95,7 @@ async def capture_replay_files(
     digest = content_digest(
         {
             "manifest": tree.manifest.digest,
-            "head": tree.repository.head,
+            "head": tree.repository.snapshot_head(copy.base_head),
             "settings": settings.model_dump(),
             "exclude": list(exclusions),
         }

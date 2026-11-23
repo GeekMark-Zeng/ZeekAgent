@@ -21,6 +21,11 @@ class Repository:
     diagnostic: str | None = None
     candidates: frozenset[str] | None = None
 
+    def snapshot_head(self, base_head: str | None) -> str | None:
+        # A selected subtree has a file manifest. Its parent's live HEAD is provenance,
+        # whereas the copy's fixed baseline keeps existing run and preview IDs reproducible.
+        return base_head if self.diagnostic == "git_subdirectory_snapshot" else self.head
+
 
 class CaptureControl:
     def __init__(self, timeout: float) -> None:

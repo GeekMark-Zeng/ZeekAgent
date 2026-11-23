@@ -130,7 +130,7 @@ class PipelineSnapshots:
                 {
                     "run": tools.run.id,
                     "manifest": tree.manifest.digest,
-                    "head": tree.repository.head,
+                    "head": tree.repository.snapshot_head(copy.base_head),
                 }
             ).removeprefix("sha256:")
             async with tools.journal.database.transaction() as transaction:

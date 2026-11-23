@@ -77,7 +77,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-22 | a90638e6c322 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-11-07 | 66593a8dda5a |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-11-02 | 15bd8e5d7250 |
-| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-11-19 | 8a821dc05668 |
+| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-11-19 | cd1d88a2d751 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 
 ## implementation/studio-client
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | 3c3a2ea50a04 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | db7c5ae76ad6 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |
