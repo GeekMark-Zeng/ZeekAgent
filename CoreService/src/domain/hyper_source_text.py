@@ -167,6 +167,12 @@ def execution_addresses(text: str) -> Iterator[tuple[str, bool]]:
             yield address.reference, address.fresh
 
 
+def addressed_instructions(text: str) -> Iterator[tuple[str, int, int, int]]:
+    """Return the explicit recipient and the original address, instruction and end offsets."""
+    for address in _addresses(text):
+        yield address.reference, address.start, address.instruction, address.end
+
+
 def addressed_ranges(
     text: str, *, single_sentence: bool = False, keep_execution_line: bool = False
 ) -> Iterator[tuple[int, int, str]]:

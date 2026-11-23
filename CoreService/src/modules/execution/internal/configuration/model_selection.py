@@ -166,7 +166,10 @@ class ModelResolver:
         provider_key, separator, model_name = reference.partition("/")
         if not separator or not provider_key or not model_name:
             raise ServiceError(
-                ErrorCode.INVALID_REQUEST, "Use provider/model for a model reference.", 422
+                ErrorCode.INVALID_REQUEST,
+                "Use provider/model for a model reference.",
+                422,
+                details={"reason": "model_reference_required"},
             )
         selected, scope = select_provider(user, workspace, workspace_id, provider_key)
         profile = next(

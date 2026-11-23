@@ -94,9 +94,9 @@ async def receiver_passages(
     plan = (t.objective_id == source.objective_id, t.input_revision == source.plan)
     target = (
         await conn.execute(
-            select(t.proposal_index, t.workspace_reference, t.workspace).where(
-                *plan, t.work_item_id == item
-            )
+            select(
+                t.proposal_index, t.workspace_reference, t.workspace, t.basis, t.source_input_id
+            ).where(*plan, t.work_item_id == item)
         )
     ).one()
     participants = func.json_each(s.participant_indices).table_valued("value")
@@ -288,6 +288,16 @@ async def receiver_passages(
         if reference == own.get("id") or os.path.normcase(reference) == os.path.normcase(
             own.get("root_path", "")
         ):
+            continue
+        if (
+            target.basis == "user_choice"
+            and origin == target.source_input_id
+            and target.workspace_reference
+            and label_key(target.workspace_reference) == label_key(reference)
+            and label_key(reference)
+            in {label_key(n) for n in (own.get("name", ""), *own.get("aliases", []))}
+        ):
+            # The user's choice resolved this original name for this work item.
             continue
         owners = original_owners.get((origin, label_key(reference)))
         if owners is None:

@@ -41,10 +41,15 @@ type Draft = {
   files?: FileDraft[];
   fromResult?: RecordValue;
   goal?: true;
-  permission?: "workspace_full" | "full";
+  permission?: "workspace_readonly" | "workspace_full" | "full";
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
+const unclearReceiverSettings = "Choose one explicit setting for the addressed work item.";
+
+function draftPermission(value: unknown): Draft["permission"] {
+  return value === "workspace_readonly" || value === "workspace_full" || value === "full" ? value : undefined;
+}
 
 function resultReference(source: RecordValue): RecordValue {
   const fields = ["id", "kind", "version", "digest", "workspace_id", "workspace_name",
@@ -79,7 +84,7 @@ function readDraft(slot: string): Draft {
           recipient,
           files: fileDrafts(value.files),
           goal: value.goal === true ? true : undefined,
-          permission: value.permission === "workspace_full" || value.permission === "full" ? value.permission : undefined,
+          permission: draftPermission(value.permission),
           fromResult: value.fromResult ? resultReference(record(value.fromResult)) : undefined,
         }
       : fallback;
@@ -856,7 +861,7 @@ export function ObjectiveConversation({
           {error && (
             <div role="alert" className="hyper-read-error">
               <span>{t(error)}</span>
-              {error !== selectQuestion && (
+              {error !== selectQuestion && error !== unclearReceiverSettings && (
                 <Button
                   type="submit"
                   disabled={!canSend || sending}
@@ -959,10 +964,13 @@ export function ObjectiveConversation({
             </span>
             {!id && !reply && !draft.fromResult && (
               <MenuSelect label="Workspace task permissions" icon="shield" className="permission-picker"
-                value={draft.permission ?? "workspace_readonly"} disabled={sending || !canSend}
-                options={permissionOptions("full", t)} panelWidth={290}
+                value={draft.permission ?? ""} disabled={sending || !canSend}
+                options={[{
+                  value: "", label: t("Workspace read-only by default"), icon: "book",
+                  description: t("A named task can use an access level explicitly granted in your instruction."),
+                }, ...permissionOptions("full", t)]} panelWidth={290}
                 onChange={value => update({
-                  ...draft, key: "", permission: value === "workspace_full" || value === "full" ? value : undefined,
+                  ...draft, key: "", permission: draftPermission(value),
                 })} />
             )}
             {!id && !reply && !draft.fromResult && (draft.goal ? (

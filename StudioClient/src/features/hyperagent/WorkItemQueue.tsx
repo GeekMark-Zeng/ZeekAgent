@@ -18,6 +18,10 @@ import { activityAppearance, activityLabels as labels } from "./work-item-activi
 import { TaskReports } from "./WorkspaceReports";
 
 const dispatchReasons: Record<string, string> = {
+  model_reference_required: "Choose a configured provider and model for this work item.",
+  reasoning_effort_unsupported: "Choose a reasoning level supported by this work item's model.",
+  receiver_settings_unclear:
+    "The original instruction leaves this work item's model or permissions unclear. Review its settings.",
   receiver_tool_calling_required: "File delivery requires tool calling on the workspace model and its fallbacks.",
   receiver_vision_required: "The workspace model and its fallbacks need image input for this task.",
   receiver_image_format_unsupported: "Choose a workspace model and fallbacks that accept the original image format.",

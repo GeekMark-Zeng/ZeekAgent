@@ -40,6 +40,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.native_bindings i
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
     required_image_types,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    receiver_ceiling,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     task_plan_revision,
     task_requires_review,
@@ -134,7 +137,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     inputs.c.id.label("source"),
                     mandates.c.id.label("mandate"),
                     mandates.c.version.label("mandate_version"),
-                    effective_ceiling(mandates.c.permission_ceiling).label("permission_ceiling"),
+                    effective_ceiling(receiver_ceiling(w.id)).label("permission_ceiling"),
                 )
                 .select_from(
                     work_items.join(objectives, g.id == w.objective_id)
@@ -349,6 +352,19 @@ async def save_settings(
         target.preferences.reasoning_effort,
     )
     t = transitions.c
+    confirmed = False
+    if resolved and target.run is None and not change_model and not permission_changed:
+        confirmed = bool(
+            await tx.connection.scalar(
+                select(t.id).where(
+                    t.id == f"dispatch:{target.item}:{target.input_revision}",
+                    t.scope_id == target.item,
+                    t.action == "dispatch",
+                    t.status == "blocked",
+                    t.reason == "receiver_settings_unclear",
+                )
+            )
+        )
     previous_restart = await tx.connection.scalar(
         select(t.id)
         .where(
@@ -398,7 +414,7 @@ async def save_settings(
         else "unchanged",
         run_id=target.run,
     )
-    if change_model or permission_changed or (restart and not previous_restart):
+    if change_model or permission_changed or confirmed or (restart and not previous_restart):
         t = transitions.c
         revision = target.revision + 1
         decision = new_id("hsettings")
@@ -461,6 +477,8 @@ async def save_settings(
             "model_effect": receipt.model_effect,
             "permission_effect": receipt.permission_effect,
         }
+        if confirmed:
+            record["reason"] = "receiver_settings_confirmed"
         await tx.connection.execute(
             insert(setting_changes).values(
                 id=decision,

@@ -118,6 +118,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
 from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import work_item_count
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    capture_receiver_settings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
     directory_objective_status,
     registration_history,
@@ -966,12 +969,24 @@ class ObjectiveJournal:
                         now,
                         model.index_route.model_dump(mode="json") if model.index_route else None,
                     )
+                    scoped = await capture_receiver_settings(
+                        connection,
+                        objective_id,
+                        input_id,
+                        revision,
+                        body.database_epoch,
+                        body.text,
+                        lookup,
+                        model.routes,
+                        now,
+                    )
                     await issue_source_mandate(
                         connection,
                         objective_id,
                         input_id,
                         routes=model.routes,
                         permission="workspace_readonly",
+                        receiver_settings=scoped,
                         control_epoch=control_epoch,
                         now=now,
                     )

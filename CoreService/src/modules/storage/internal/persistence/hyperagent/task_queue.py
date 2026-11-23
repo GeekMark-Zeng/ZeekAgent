@@ -57,6 +57,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence im
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     recipient_has_read,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    receiver_ceiling,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     latest_progress_report,
     task_reports,
@@ -82,6 +85,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     plan_edges,
     plan_outcomes,
     requirements,
+    setting_changes,
     target_resolutions,
     transitions,
     work_items,
@@ -253,7 +257,7 @@ def task_rows(
         statement = statement.add_columns(
             dependency_revision().label("dependency_revision"),
             effective_ceiling(
-                select(mandates.c.permission_ceiling)
+                select(receiver_ceiling(work_items.c.id))
                 .where(
                     mandates.c.id == "mandate:" + source_id,
                     mandates.c.objective_id == work_items.c.objective_id,
@@ -277,7 +281,17 @@ def task_rows(
             work_items.c.settings_revision,
             objectives.c.control_epoch.label("objective_control_epoch"),
             case(
-                (work_items.c.settings_revision > 1, "work_item"), else_="original_instruction"
+                (
+                    (work_items.c.settings_revision > 1)
+                    & select(setting_changes.c.id)
+                    .where(
+                        setting_changes.c.work_item_id == work_items.c.id,
+                        setting_changes.c.settings_revision == work_items.c.settings_revision,
+                    )
+                    .exists(),
+                    "work_item",
+                ),
+                else_="original_instruction",
             ).label("settings_source"),
             work_items.c.intent,
             objectives.c.intent.label("objective_intent"),

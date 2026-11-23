@@ -698,7 +698,9 @@ HyperMandate 记录总体目标可协调的工作区集合、各工单的承接�
 
 ### 8.5 创建工作区 Agent：指定执行模型与权限
 
-工作区 Agent 沿用原生会话和执行内核。[首轮创建接口](../../../CoreService/src/domain/session_starts.py)已有 `model_ref`、`reasoning_effort` 和 `permission_level`；[会话更新](../../../CoreService/src/domain/resources.py)改变的是 **Session**，不是某一工单。HyperAgent 需要在宿主增加**工单级执行配置**：单工作区目标可随请求指定；多工作区按承接方分别指定，待工作区身份确定后才绑定。既有会话、同一会话的其他 Development、全局协调模型和服务商配置均不随工单变更。用户确实要改会话默认值时，走原会话设置。
+原生服务已支持按原话绑定接收方配置。受理时记录指令位置、输入摘要和可唯一识别的模型。工作区、会话及负责工单确定后，服务才写入相应配置。执行权限还要经过本次委托、实际会话和运行时工具入口核对。只做规划时可以查看请求值。来源不明或未获派工授权的旧输入不能在升级后自动获得工具权限。[操作和验收](../../implementation/core-service/hyperagent.md#调整工作区工单的模型与权限)
+
+工作区 Agent 沿用原生会话和执行内核。宿主通过首轮创建接口应用工单的 `model_ref`、`reasoning_effort` 和 `permission_level`。单工作区目标也可以随请求指定这些值。会话中的其他 Development 使用自己的设置，全局协调模型及服务商配置各自独立。用户要更改会话默认值时，仍从原会话设置操作。[首轮创建接口](../../../CoreService/src/domain/session_starts.py) · [会话设置接口](../../../CoreService/src/domain/resources.py)
 
 | 创建时的选择 | 宿主如何解析 |
 |---|---|

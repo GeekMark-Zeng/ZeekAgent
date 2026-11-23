@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, JsonValue
 
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.providers import EmbeddingProfile, ModelBinding
@@ -40,6 +41,21 @@ class ModelLookup:
 
     def __call__(self, reference: str | None) -> ModelBinding:
         return self.resolve(reference)
+
+    def receiver_reference(self, name: str, routes: dict[str, str]) -> str:
+        """Pin a short name only when the user's authorized catalog identifies one provider."""
+        candidates = []
+        for provider, digest in routes.items():
+            try:
+                binding = self.resolve(f"{provider}/{name}")
+            except ServiceError:
+                continue
+            if (
+                binding.provider_resource_id == provider
+                and activation_digest(binding.provider, None) == digest
+            ):
+                candidates.append(binding.model_ref)
+        return candidates[0] if len(candidates) == 1 else name
 
 
 LoadUserModels = Callable[[], Awaitable[ModelLookup]]

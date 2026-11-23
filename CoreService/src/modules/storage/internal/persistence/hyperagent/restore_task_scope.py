@@ -131,7 +131,16 @@ TASK_SCOPE = """
            w.session_id, w.development_id,
            ws.canonical_root, ws.root_identity, ws.location_epoch, ws.archived_at, ws.deleted_at,
            t.id AS placement, t.source_input_id, t.state, t.basis, t.proposal_index,
-           u.content_digest, m.status AS mandate_status, m.permission_ceiling,
+           u.content_digest, m.status AS mandate_status,
+           CASE WHEN receiver.id IS NULL THEN m.permission_ceiling
+                WHEN receiver.status=m.status AND receiver.objective_id=m.objective_id
+                     AND receiver.work_item_id=w.id AND receiver.issuer_ref=u.id
+                     AND receiver.revocation_epoch=m.revocation_epoch
+                     AND json_extract(receiver.scope_refs,'$[2].parent_version')=
+                         CASE m.status WHEN 'active' THEN m.version
+                                       WHEN 'review_required' THEN m.version-1 END
+                THEN receiver.permission_ceiling ELSE 'workspace_readonly'
+           END AS permission_ceiling,
            m.allowed_model_routes,
            json_type(j.snapshot_json,'$.result.plan.dependencies') AS declaration,
            EXISTS(SELECT 1 FROM zeek_hyper_plan_edges e WHERE e.objective_id=t.objective_id
@@ -156,6 +165,8 @@ TASK_SCOPE = """
            AND u.issuer_kind='user' AND u.input_revision=t.input_revision
       JOIN zeek_hyper_mandates m ON m.id='mandate:'||u.id AND m.issuer_ref=u.id
            AND m.objective_id=g.id AND m.revocation_epoch=u.control_epoch
+      LEFT JOIN zeek_hyper_mandates receiver ON receiver.id='receiver:'||u.id||':'||w.id
+           AND json_extract(m.scope_refs,'$[1].kind')='receiver_directives'
       JOIN zeek_hyper_transitions plan ON plan.scope_kind='objective' AND plan.scope_id=g.id
            AND plan.cause_ref=u.id AND plan.input_revision=t.input_revision
            AND plan.action='coordinate_input' AND plan.status='proposed'

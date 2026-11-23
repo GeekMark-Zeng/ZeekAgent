@@ -1,5 +1,6 @@
 """Resolve the model routes shared by all original inputs that contributed to a plan."""
 
+from pydantic import JsonValue
 from sqlalchemy import and_, bindparam, insert, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
@@ -32,14 +33,18 @@ async def issue_source_mandate(
     now: str,
     task: str | None = None,
     strategy: VerificationStrategy | None = None,
+    receiver_settings: bool = False,
 ) -> None:
+    refs: list[JsonValue] = [source, task] if task is not None else [source]
+    if receiver_settings:
+        refs.append({"kind": "receiver_directives"})
     await conn.execute(
         insert(mandates).values(
             id="mandate:" + source,
             objective_id=objective,
             work_item_id=task,
             issuer_ref=source,
-            scope_refs=[source, task] if task is not None else [source],
+            scope_refs=refs,
             allowed_model_routes=routes,
             permission_ceiling=permission,
             verification_strategy=strategy or "inherit",

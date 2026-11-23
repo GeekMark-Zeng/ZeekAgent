@@ -11,6 +11,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    receiver_ceiling,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -62,7 +65,7 @@ eligible = (
         inputs.c.content_digest,
         mandates.c.id.label("mandate"),
         mandates.c.version.label("mandate_version"),
-        mandates.c.permission_ceiling,
+        receiver_ceiling(work_items.c.id).label("permission_ceiling"),
         mandates.c.verification_strategy,
     )
     .select_from(

@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WorkItemExecutionSettings } from "../src/features/hyperagent/WorkItemExecutionSettings";
+import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -38,6 +39,33 @@ const item = {
   },
 };
 
+it("keeps an explicit all-tasks read-only ceiling when reopening and sending a draft", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const bodies: unknown[] = [];
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "createHyperObjective") bodies.push(options.body);
+    return { status: 200, headers: {}, data: op === "getHyperAgent" ? { database_epoch: "ceiling" } :
+      op === "createHyperObjective" ? { objective_id: "goal", input_id: "source", input_revision: 1 } : { items: [] } };
+  });
+  const page = () => <PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>;
+  const first = render(page());
+  const control = await screen.findByRole("button", { name: "Workspace task permissions" });
+  fireEvent.click(control);
+  fireEvent.click(await screen.findByRole("option", { name: "Workspace read-only" }));
+  const command = "For Shipping: grant workspace write access to record the boxes.";
+  fireEvent.change(screen.getByRole("textbox", { name: "Message HyperAgent" }), { target: { value: command } });
+  first.unmount();
+  render(page());
+  const editor = await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  expect((editor as HTMLTextAreaElement).value).toBe(command);
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(bodies).toEqual([{
+    database_epoch: "ceiling", text: command, execution_settings: { permission_level: "workspace_readonly" },
+  }]));
+});
+
 it("shows localized save and cancel controls when editing a blocked work item", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
   bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });
@@ -55,6 +83,25 @@ it("shows localized save and cancel controls when editing a blocked work item", 
   expect(await screen.findByRole("button", { name: "\u4fdd\u5b58\u5de5\u5355\u914d\u7f6e" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "\u53d6\u6d88" }));
   expect(screen.getByRole("button", { name: "\u7f16\u8f91\u5de5\u5355\u914d\u7f6e" })).toBeTruthy();
+});
+
+it("keeps an ambiguous receiver instruction editable without offering to send the same request again", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const message = "Choose one explicit setting for the addressed work item.";
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "createHyperObjective") throw Error(message);
+    return { status: 200, headers: {}, data: op === "getHyperAgent" ? { database_epoch: "review" } : { items: [] } };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  const editor = await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  const instruction = "For Shipping: use model first/a or first/b.";
+  fireEvent.change(editor, { target: { value: instruction } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect((editor as HTMLTextAreaElement).value).toBe(instruction);
+  expect(screen.queryByRole("button", { name: "Retry submission" })).toBeNull();
 });
 
 it("shows the session's effective permission and changes only the model", async () => {
@@ -82,6 +129,25 @@ it("shows the session's effective permission and changes only the model", async 
     headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
     body: { database_epoch: "database", control_epoch: 2, objective_control_epoch: 3,
       expected_run_id: null, model_ref: "p/second" },
+  }));
+});
+
+it("allows confirming an inherited model for one held recipient at its existing permission", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkItemExecutionSettings
+      task={{ ...item, run_id: null, dispatch_reason: "receiver_settings_unclear", state: "dispatch_blocked",
+        permission_ceiling: "workspace_readonly", requested_settings: { permission_level: "workspace_readonly" } }}
+      epoch="database"
+    />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Edit work-item settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirm work-item settings" }));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("updateHyperTaskExecutionSettings", {
+    path: { task_id: "task" }, headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
+    body: { database_epoch: "database", control_epoch: 2, objective_control_epoch: 3,
+      expected_run_id: null, model_ref: null },
   }));
 });
 

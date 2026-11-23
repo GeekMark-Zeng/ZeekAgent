@@ -91,6 +91,7 @@ function Editor({
       chosen !== catalogRef(providers, text(initial.model_ref)),
     changedEffort = effort !== text(initial.reasoning_effort);
   const changedPermission = permission !== initialPermission;
+  const needsConfirmation = !task.run_id && task.dispatch_reason === "receiver_settings_unclear";
   const canRestart =
     enabled &&
     !!task.run_id &&
@@ -109,7 +110,7 @@ function Editor({
       control_epoch: number(task.control_epoch),
       objective_control_epoch: number(task.objective_control_epoch),
       expected_run_id: text(task.run_id) || null,
-      ...((changedModel || (now && canRestart)) && {
+      ...((needsConfirmation || changedModel || (now && canRestart)) && {
         model_ref: model || null,
       }),
       ...(changedEffort && { reasoning_effort: effort || null }),
@@ -203,6 +204,7 @@ function Editor({
             saving ||
             !epoch ||
             !(
+              needsConfirmation ||
               changedModel ||
               changedEffort ||
               changedPermission ||
@@ -211,7 +213,7 @@ function Editor({
           }
           onClick={() => void save()}
         >
-          {t("Save work-item settings")}
+          {needsConfirmation ? t("Confirm work-item settings") : t("Save work-item settings")}
         </button>
         <button
           className="text-button"

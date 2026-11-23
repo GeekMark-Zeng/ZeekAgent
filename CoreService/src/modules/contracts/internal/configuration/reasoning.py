@@ -21,6 +21,7 @@ def with_reasoning_effort(binding: ModelBinding, effort: ReasoningEffort | None)
             "The selected model does not support the requested reasoning effort.",
             422,
             details={
+                "reason": "reasoning_effort_unsupported",
                 "field": "reasoning_effort",
                 "model_ref": binding.model_ref,
                 "reasoning": binding.profile.reasoning,

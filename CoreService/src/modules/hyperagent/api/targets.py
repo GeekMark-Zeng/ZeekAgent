@@ -116,8 +116,6 @@ class WorkspaceTargetSelection:
             return label_key(reference) in label_key(message)
         if alias:
             reference, message = label_key(reference), label_key(message)
-            if any(label_key(label) == reference for _, _, label in addressed_ranges(message)):
-                return True
             directed = r"(?:\u5728|\u8ba9|\u7ed9|\u7531|\u4ea4\u7ed9|\u5de5\u4f5c\u533a)"
             action = (
                 r"(?=(?:\u4e2d)?(?:\u4fee\u590d|\u6838\u5bf9|\u68c0\u67e5"
@@ -127,12 +125,14 @@ class WorkspaceTargetSelection:
                 return True
         # A path or identity prefix inside a longer token does not name that workspace.
         boundary = r"[\w./\\:\-]"
-        return (
-            re.search(
-                rf"(?<!{boundary}){re.escape(reference)}(?=$|[.,](?:\s|$)|(?!{boundary}))",
-                message,
-            )
-            is not None
+        if re.search(
+            rf"(?<!{boundary}){re.escape(reference)}(?=$|[.,:](?:\s|$)|(?!{boundary}))", message
+        ):
+            return True
+        # An explicit address can end an ID or path even without a space before the instruction.
+        return any(
+            label_key(label) == reference if alias else label == reference
+            for _, _, label in addressed_ranges(message)
         )
 
     @staticmethod

@@ -49,6 +49,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenan
 from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
     waiting_targets,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    bind_receiver_settings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
@@ -497,6 +500,7 @@ class TargetJournal:
             )
             if row.work_item_id:
                 await refresh_readiness(conn, objective, plan, item=row.work_item_id)
+        await bind_receiver_settings(conn, source_id, plan)
 
     async def place_native(
         self,
@@ -985,6 +989,9 @@ class TargetJournal:
             },
         )
         if checked_node and row.work_item_id:
+            await bind_receiver_settings(
+                tx.connection, row.source_input_id, row.input_revision, selected=row.id
+            )
             await bind_dependencies(
                 tx.connection, objective_id, row.input_revision, touched=row.proposal_index
             )

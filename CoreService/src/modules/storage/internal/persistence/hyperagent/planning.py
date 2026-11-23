@@ -47,6 +47,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources im
 from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
     link_directories,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
+    bind_receiver_settings,
+    capture_receiver_settings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -463,14 +467,26 @@ class PlanningJournal:
             .where(transitions.c.id == transition_id)
             .values(coordinator_binding_snapshot=frozen.model_dump(mode="json"))
         )
-        if config.can_dispatch:
-            source = (
-                await tx.connection.execute(
-                    select(inputs.c.execution_settings, inputs.c.control_epoch).where(
-                        inputs.c.id == decision["cause_ref"], inputs.c.issuer_kind == "user"
-                    )
+        source = (
+            await tx.connection.execute(
+                select(inputs.c.execution_settings, inputs.c.control_epoch, inputs.c.text).where(
+                    inputs.c.id == decision["cause_ref"], inputs.c.issuer_kind == "user"
                 )
-            ).one()
+            )
+        ).one()
+        now = utc_now().isoformat()
+        scoped = await capture_receiver_settings(
+            tx.connection,
+            decision["objective_id"],
+            decision["cause_ref"],
+            decision["input_revision"],
+            decision["database_epoch"],
+            source.text,
+            lookup,
+            frozen.routes,
+            now,
+        )
+        if config.can_dispatch:
             preferences = source.execution_settings or {}
             strategy = preferences.get("verification_strategy")
             if strategy is None and decision["input_revision"] > 1:
@@ -486,9 +502,10 @@ class PlanningJournal:
                 decision["cause_ref"],
                 routes=frozen.routes,
                 permission=preferences.get("permission_level") or "workspace_readonly",
+                receiver_settings=scoped,
                 strategy=strategy,
                 control_epoch=source.control_epoch,
-                now=utc_now().isoformat(),
+                now=now,
             )
         if not held:
             await self.queue(tx, decision)
@@ -766,6 +783,10 @@ class PlanningJournal:
                 native.passages,
             )
             added_requirement = True
+        if result.plan:
+            await bind_receiver_settings(
+                tx.connection, decision["cause_ref"], decision["input_revision"]
+            )
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )
