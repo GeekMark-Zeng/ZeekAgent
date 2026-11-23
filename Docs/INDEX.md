@@ -84,7 +84,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-23 | 9a8b2a33d753 |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-24 | 7d32e496aa5f |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-21 | a9b31355fdb0 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-13 | e2295c566c84 |

@@ -29,6 +29,7 @@ async def execute(
     stop=None,
     seconds=30,
     html=None,
+    entry_filename="index.html",
     prevalidate=True,
 ):
     root = tmp_path / "snapshot"
@@ -43,7 +44,7 @@ async def execute(
     )
     if html is not None:
         source = html
-    (root / "index.html").write_text(source)
+    (root / entry_filename).write_text(source, encoding="utf-8")
     denied = tmp_path / "original"
     denied.mkdir(exist_ok=True)
     (denied / "secret.txt").write_text("not a browser input")
@@ -59,8 +60,8 @@ async def execute(
 
     scenario = BrowserScenario.model_validate(
         {
-            "entry_path": "index.html",
-            "input_paths": ["index.html"],
+            "entry_path": entry_filename,
+            "input_paths": [entry_filename],
             "calls": calls,
             "engine": engine,
         }
@@ -81,12 +82,33 @@ async def execute(
         max_output_bytes=1024 * 1024,
         stop=stop,
     )
-    assert (root / "index.html").read_text() == source
+    assert (root / entry_filename).read_text(encoding="utf-8") == source
     assert (denied / "secret.txt").read_text() == "not a browser input"
-    assert list(root.iterdir()) == [root / "index.html"]
+    assert list(root.iterdir()) == [root / entry_filename]
     sandboxes = tmp_path / "service/browser-sandboxes"
     assert not sandboxes.exists() or not list(sandboxes.iterdir())
     return result, json.loads(result.stdout), blobs
+
+
+async def test_reopening_a_utf8_text_file_displays_its_literal_markup(tmp_path):
+    contents = "<b>Harbor \u6e2f</b>"
+    result, report, _ = await execute(
+        tmp_path,
+        [
+            {"tool": "browser_verify_text_visible", "arguments": {"text": contents}},
+            {
+                "tool": "browser_verify_expression",
+                "arguments": {
+                    "function": "async () => Array.from(new Uint8Array("
+                    "await (await fetch(location.href)).arrayBuffer()))",
+                    "expected": list(contents.encode("utf-8")),
+                },
+            },
+        ],
+        html=contents,
+        entry_filename="note.txt",
+    )
+    assert result.exit_code == 0 and report["assertions"] == 2, result.stderr
 
 
 @pytest.mark.parametrize("engine", ["webkit"])
