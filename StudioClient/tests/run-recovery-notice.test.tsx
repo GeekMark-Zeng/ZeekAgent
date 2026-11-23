@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   act,
   cleanup,
@@ -12,11 +12,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PreferencesProvider } from "../src/preferences";
 import { ConversationPage } from "../src/features/conversation/ConversationPage";
 import { RunRecoveryNotice } from "../src/features/conversation/RunRecoveryNotice";
+import { ActionDialog } from "../src/features/shared/ActionDialog";
 import {
   RecoveryOperationDetail,
   type OperationSource,
 } from "../src/features/shared/OperationRecovery";
 import { ClientTestContext, clientContext } from "./client-test-context";
+import type { ActionDialog as DialogState } from "../src/state/client-context";
 
 const bridge = vi.hoisted(() => ({ uploadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
@@ -132,6 +134,10 @@ it.each(["succeeded", "recovery_required"])(
     );
     expect(screen.queryByRole("button", { name: /Write file/ })).toBeNull();
     expect(client.openAction).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close referenced result" }),
+    );
+    expect(client.selectSession).toHaveBeenCalledWith("s1");
   },
 );
 
@@ -330,10 +336,17 @@ it("keeps resume disabled on later pages until a fresh first page confirms all u
   );
   fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
   expect(resume.disabled).toBe(false);
+  expect(
+    screen.getByText(
+      "Resume from the confirmed checkpoint to continue this run.",
+    ),
+  ).toBeTruthy();
   fireEvent.click(resume);
   expect(client.openAction).toHaveBeenCalledWith(
     expect.objectContaining({
       operation: "resumeRun",
+      presentation: "confirmed-checkpoint",
+      lockVersion: true,
       initial: {
         expected_version: 4,
         expected_generation: 2,
@@ -343,6 +356,151 @@ it("keeps resume disabled on later pages until a fresh first page confirms all u
     }),
   );
 });
+
+it("confirms only the reviewed checkpoint and keeps its identity on retry", async () => {
+  const client = context();
+  const checkpoint = {
+    thread_id: "thread-1",
+    checkpoint_ns: "",
+    checkpoint_id: "packing-checkpoint",
+    graph_version: "graph-2",
+    config_digest: "sha256:" + "a".repeat(64),
+  };
+  const body = {
+    expected_version: 4,
+    expected_generation: 2,
+    action: "continue",
+    checkpoint_ref: checkpoint,
+  };
+  const mutate = vi
+    .spyOn(client.api, "mutate")
+    .mockRejectedValueOnce(new Error("Connection interrupted"))
+    .mockResolvedValueOnce({
+      data: { run_id: "r1" },
+      headers: {},
+      status: 202,
+    });
+  client.api.set("listRunUnknownOperations", first, { ...page, items: [] });
+  client.api.set("getRunUnknownOperation", exact, {
+    ...operation,
+    status: "failed",
+  });
+  function ReviewedSession() {
+    const [dialog, openAction] = useState<DialogState | null>(null);
+    const [pinned, showSource] = useState<OperationSource | undefined>(source);
+    return (
+      <ClientTestContext
+        value={{
+          ...client,
+          connected: true,
+          dialog,
+          openAction,
+          selectSession: (_id, next) =>
+            showSource(next?.kind === "operation" ? next : undefined),
+          closeDialog: () => {
+            client.closeDialog();
+            openAction(null);
+          },
+        }}
+      >
+        <RunRecoveryNotice
+          sessionId="s1"
+          run={{ ...run, checkpoint_ref: checkpoint }}
+          source={pinned}
+        />
+        <ActionDialog />
+      </ClientTestContext>
+    );
+  }
+  render(
+    <PreferencesProvider>
+      <ReviewedSession />
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
+  expect(screen.getByText("packing-checkpoint")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  const submit = screen.getByRole("button", {
+    name: "Continue from checkpoint",
+  });
+  fireEvent.click(submit);
+  await screen.findByText("Connection interrupted");
+  expect(
+    screen.getByRole("region", { name: "Referenced operation" }),
+  ).toBeTruthy();
+  fireEvent.click(submit);
+  await waitFor(() => expect(client.closeDialog).toHaveBeenCalledTimes(1));
+  const attempts = mutate.mock.calls.map(([, options]) => options);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
+  expect(attempts[0]).toMatchObject({
+    path: { run_id: "r1" },
+    headers: { "If-Match": '"4"' },
+    body,
+  });
+  expect(attempts[0]?.requestId).toBeTruthy();
+  expect(
+    screen.queryByRole("region", { name: "Referenced operation" }),
+  ).toBeNull();
+});
+
+it("explains a missing checkpoint after all unknown operations have been reviewed", () => {
+  const client = context();
+  client.api.set("listRunUnknownOperations", first, { ...page, items: [] });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={client}>
+        <RunRecoveryNotice
+          sessionId="s1"
+          run={{ ...run, checkpoint_sync: "unverified" }}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(
+    screen.getByText("A confirmed checkpoint is required to resume this run."),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Resume run" })
+      .disabled,
+  ).toBe(true);
+});
+
+it.each([
+  [
+    { has_running_operations: true },
+    {},
+    "Waiting for the running operation to finish.",
+  ],
+  [
+    {},
+    { pending_approval_ids: ["approval"] },
+    "Resolve pending approvals before resuming this run.",
+  ],
+] as const)(
+  "keeps recovery unavailable while a native continuation blocker remains",
+  (active, update, message) => {
+    const client = context();
+    client.api.set("listRunUnknownOperations", first, {
+      ...page,
+      items: [],
+      ...active,
+    });
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={client}>
+          <RunRecoveryNotice sessionId="s1" run={{ ...run, ...update }} />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Resume run" })
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByText(message)).toBeTruthy();
+  },
+);
 
 it("withdraws the evidence action if the referenced effect changes while the file picker is open", async () => {
   const client = context();

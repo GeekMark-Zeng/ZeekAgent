@@ -11,6 +11,8 @@ reviewed: 2026-11-21
 
 ## 协调通知
 
+人工处理原生运行的未知操作，或执行器在恢复期间写入后续结果时，服务在同一事务发布 `run.recovery.changed`。载荷包含操作编号、版本、原执行代次、当前状态，以及结果来自用户还是执行器。信封归属当前 Run。已托管的工作区另有指向所属工单的 `hyper.task.changed`。客户端可按编号重读这项操作和本运行的列表。重复提交同一决定返回原回执，同时只产生一份变化通知。恢复原检查点需要独立的用户决定。
+
 `hyper.notification.published` 表示协调通知已发布或出现新的业务修订，`hyper.notification.changed` 表示阅读回执或原待办状态发生变化。两种事件都只携带 `objective_id`、`notification_id` 和 `semantic_revision`。客户端刷新对应的通知查询，原生审批和回答在所属会话处理。[通知查询](operations.md#listhypernotifications)
 
 ## 子任务事件的三个分支
@@ -60,6 +62,7 @@ data: {"schema_version":"1.0","event_id":"evt_01","sequence":1042,"session_id":"
 | `input.applied` | [InputProgressEventPayload](api-models.md#inputprogresseventpayload) | [InputProgressEvent](api-models.md#inputprogressevent) |
 | `checkpoint.confirmed` | [CheckpointEventPayload](api-models.md#checkpointeventpayload) | [CheckpointEvent](api-models.md#checkpointevent) |
 | `recovery.required` | [RecoveryEventPayload](api-models.md#recoveryeventpayload) | [RecoveryEvent](api-models.md#recoveryevent) |
+| `run.recovery.changed` | [RunRecoveryChangedEventPayload](api-models.md#runrecoverychangedeventpayload) | [RunRecoveryChangedEvent](api-models.md#runrecoverychangedevent) |
 | `token.usage` | [UsageEventPayload](api-models.md#usageeventpayload) | [UsageEvent](api-models.md#usageevent) |
 | `context.changed` | [ContextEventPayload](api-models.md#contexteventpayload) | [ContextEvent](api-models.md#contextevent) |
 | `context.compressed` | [ContextEventPayload](api-models.md#contexteventpayload) | [ContextEvent](api-models.md#contextevent) |

@@ -1,8 +1,9 @@
 import type { OperationId } from "../contracts/operation-types";
 import type { ServiceEvent } from "../bridge/protocol";
-import type { CoreApi, RefreshScope } from "./api";
+import { runOperationQueries, type CoreApi, type RefreshScope } from "./api";
 
-const operations: Record<string, OperationId[]> = {
+const operations: Record<string, readonly OperationId[]> = {
+  "run.recovery.changed": runOperationQueries,
   "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask"],
   "hyper.context.recorded": ["getHyperObjectiveContext"],
   "hyper.notification.published": ["listHyperNotifications"],
@@ -101,7 +102,7 @@ const operations: Record<string, OperationId[]> = {
   "memory.changed": ["listMemories"],
   "changeset.changed": ["listChangeSets"],
   "artifact.created": ["listRunArtifacts"],
-  "process.status": ["listRunProcesses"],
+  "process.status": ["listRunProcesses", "listRunUnknownOperations"],
   "process.output": [],
   "job.status": ["getJob", "listSessions", "getSession"],
 };
@@ -118,6 +119,8 @@ export class EventRefresh {
   constructor(private readonly api: CoreApi) {}
   accept(event: ServiceEvent) {
     this.api.sessionActivity.accept(event);
+    const resolution = event.type === "run.recovery.changed";
+    if (resolution && (!event.run_id || typeof event.payload.operation_id !== "string")) return;
     if (event.type.endsWith(".delta")) return;
     if (event.type === "files.changed") {
       if (event.session_id) this.changedSessions.add(event.session_id);
@@ -211,7 +214,12 @@ export class EventRefresh {
           }
         } else {
           const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
-          this.pending.set(key, { operation, scope: event });
+          if (resolution && (operation === "getOperation" || operation === "getRunUnknownOperation")) {
+            const operation_id = String(event.payload.operation_id);
+            this.pending.set(JSON.stringify([key, operation_id]), { operation, scope: {
+              run_id: event.run_id, session_id: event.session_id, operation_id,
+            } });
+          } else this.pending.set(key, { operation, scope: event });
         }
       }
       if (

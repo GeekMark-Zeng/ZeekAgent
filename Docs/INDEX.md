@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-23 | 14fa20117031 |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-23 | 5a4e8cea20aa |
 
 ## guides
 
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | cfd31549a6e8 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-08 | bf0466ce983c |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-23 | 79642479d38e |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-23 | 8a10b7ea334b |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-23 | 90d75e41905a |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-23 | 164417819d99 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -114,24 +114,24 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | 9a05d6a7d48c |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 72896ca11660 |
-| [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | f0a92ffcdd37 |
+| [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | 8e6a394c9101 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | e664fb6f1351 |
+| [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 2d2dd1d9f0db |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 845250d9f598 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-23 | 5a4a6b0f08c9 |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-23 | 17d62c6ed9ae |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | 10887e3cf6d8 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-23 | e0f3e5218732 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

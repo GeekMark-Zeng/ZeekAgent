@@ -4,13 +4,20 @@ import asyncio
 import sys
 
 import pytest
+from sqlalchemy import insert
 
 from tests.api.test_operations import app as app
 from tests.api.test_operations import client as client
 from tests.api.test_operations import evidence, register
 from tests.api.test_operations import running as running
 from tests.api.test_processes import launch
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.operations import ExecutionContext
+from zeekagent.domain.processes import Process
+from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.execution.internal.application.processes import ProcessService
+from zeekagent.modules.storage.api.event_log import EventScope
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 
 
 async def test_saved_receipt_repairs_failed_process_projection_without_reexecution(
@@ -137,6 +144,154 @@ async def test_explicit_unknown_resolution_updates_process_without_dispatching(
     assert updated["exit_code"] is None
     assert updated["termination_reason"] == "unknown"
     assert process.id not in app.state.processes.active
+
+
+@pytest.mark.parametrize("review_first", [False, True])
+async def test_reviewed_process_releases_the_working_copy_without_opening_process_history(
+    app, client, running, tmp_path, monkeypatch, review_first
+):
+    copy_id = "packing-copy"
+    marker = tmp_path / "receipt.txt"
+    operation = await app.state.operations.register(
+        "inspect-receipt",
+        {"tool": "test_command"},
+        {"path": "receipt.txt"},
+        ExecutionContext(mode="trusted_local", working_copy_id=copy_id),
+        run_id=running.id,
+        generation=running.generation,
+    )
+    interrupted, release = asyncio.Event(), asyncio.Event()
+    original = app.state.processes.operations.quarantine
+
+    async def wait_after_quarantine(identifier):
+        await original(identifier)
+        interrupted.set()
+        if review_first:
+            await release.wait()
+
+    monkeypatch.setattr(app.state.processes.operations, "quarantine", wait_after_quarantine)
+
+    async def authorize():
+        return None
+
+    async def failed_capture():
+        raise OSError("The receipt capture was interrupted")
+
+    process = await app.state.processes.launch(
+        operation,
+        running,
+        "inspection",
+        [
+            sys.executable,
+            "-c",
+            "from pathlib import Path; Path('receipt.txt').open('a').write('checked')",
+        ],
+        tmp_path,
+        5,
+        authorize,
+        failed_capture,
+    )
+    try:
+        await asyncio.wait_for(interrupted.wait(), 5)
+        if not review_first:
+            with pytest.raises(OSError, match="capture was interrupted"):
+                await app.state.processes.wait(process.id)
+        assert await app.state.processes.source_writer_ids(copy_id) == [process.id]
+        unknown = await app.state.operations.get(operation.id)
+        artifact = await evidence(client)
+        scope = EventScope(run_id=running.id)
+        tail = await app.state.events.start(scope, cursor=None, initial="tail")
+        result = await client.post(
+            f"/api/v1/operations/{operation.id}/resolutions",
+            headers={
+                "If-Match": f'"{unknown.version}"',
+                "Idempotency-Key": "abort-interrupted-receipt",
+            },
+            json={
+                "expected_version": unknown.version,
+                "action_digest": unknown.action_digest,
+                "outcome": "abort",
+                "evidence_artifact_ids": [artifact["id"]],
+                "note": "The verifier finished without its final receipt.",
+            },
+        )
+        assert result.status_code == 200, result.text
+        if review_first:
+            assert await app.state.processes.source_writer_ids(copy_id) == [process.id]
+            read_path = (
+                f"/api/v1/sessions/{running.session_id}/runs/{running.id}/unknown-operations"
+            )
+            pending = (await client.get(read_path)).json()
+            assert pending["items"] == [] and pending["has_running_operations"]
+    finally:
+        release.set()
+    if review_first:
+        with pytest.raises(OSError, match="capture was interrupted"):
+            await app.state.processes.wait(process.id)
+    assert await app.state.processes.source_writer_ids(copy_id) == []
+    await app.state.processes.wait_writers(copy_id)
+    recorded = (await app.state.events.read(scope, tail)).events
+    settled = [
+        e for e in recorded if e.type == "process.status" and e.payload.get("status") == "failed"
+    ]
+    assert len(settled) == 1 and settled[0].payload["process_id"] == process.id
+    assert marker.read_text() == "checked"
+
+
+@pytest.mark.parametrize("case", ["matching-receipt", "unknown-result", "foreign-digest"])
+async def test_copy_capture_reconciles_only_a_matching_settled_legacy_process(app, running, case):
+    context = ExecutionContext(mode="trusted_local", working_copy_id="legacy-packing")
+    op = await app.state.operations.register(
+        "old-receipt",
+        {"tool": "test_command"},
+        {"path": "receipt.txt"},
+        context,
+        run_id=running.id,
+        generation=running.generation,
+    )
+    lease = await app.state.operations.record_start(op.id, op.version)
+    await app.state.operations.record_result(
+        lease, "unknown" if case == "unknown-result" else "failed", None
+    )
+    now = utc_now()
+    legacy = Process(
+        id="old-process",
+        version=3,
+        created_at=now,
+        updated_at=now,
+        finished_at=now,
+        run_id=running.id,
+        job_id=None,
+        operation_id=op.id,
+        generation=running.generation,
+        execution_context=context,
+        status="recovery_required",
+        termination_reason="unknown",
+        command_digest=content_digest("different-action")
+        if case == "foreign-digest"
+        else op.action_digest,
+    )
+    async with app.state.connections.business.transaction() as tx:
+        await tx.connection.execute(
+            insert(processes).values(
+                id=legacy.id,
+                version=legacy.version,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
+                run_id=running.id,
+                operation_id=op.id,
+                status=legacy.status,
+                snapshot_json=legacy.model_dump(mode="json"),
+            )
+        )
+    if case == "matching-receipt":
+        await app.state.processes.wait_writers("legacy-packing")
+        assert not await app.state.processes.source_writer_ids("legacy-packing")
+    else:
+        with pytest.raises(ServiceError) as blocked:
+            await app.state.processes.wait_writers("legacy-packing")
+        assert blocked.value.code == ErrorCode.OPERATION_RESULT_UNKNOWN
+        assert await app.state.processes.source_writer_ids("legacy-packing") == [legacy.id]
 
 
 async def test_concurrent_launches_for_same_effect_execute_once(app, running, tmp_path):

@@ -11,6 +11,7 @@ EventName = Literal[
     "run.created",
     "run.status",
     "run.finished",
+    "run.recovery.changed",
     "attempt.started",
     "attempt.finished",
     "message.delta",

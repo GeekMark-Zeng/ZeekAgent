@@ -62,11 +62,13 @@ class ProcessService:
         self.active: dict[str, ActiveProcess] = {}
         self.launch_lock = asyncio.Lock()
 
-    async def get(self, identifier: str) -> Process:
+    async def get(self, identifier: str, *, reviewed_failures_only: bool = False) -> Process:
         async with self.database.transaction() as transaction:
             current = await get_process(transaction, identifier)
             if current.status == "recovery_required" and current.id not in self.active:
-                current = await recover_process(transaction, current)
+                current = await recover_process(
+                    transaction, current, reviewed_failures_only=reviewed_failures_only
+                )
             return current
 
     async def for_operation(self, operation_id: str) -> Process:
@@ -341,14 +343,19 @@ class ProcessService:
     async def wait_writers(self, copy_id: str) -> None:
         """Wait only for source effects; final run completion still joins all processes."""
         while identifiers := await self.source_writer_ids(copy_id):
-            if any(identifier not in self.active for identifier in identifiers):
+            unowned = [identifier for identifier in identifiers if identifier not in self.active]
+            for identifier in unowned:
+                process = await self.get(identifier, reviewed_failures_only=True)
+                if process.status in {"exited", "failed"}:
+                    continue
                 raise ServiceError(
                     ErrorCode.OPERATION_RESULT_UNKNOWN,
                     "Reconcile the copy's unsettled process before capturing source files.",
                     409,
                     details={"recovery_required": True},
                 )
-            await asyncio.gather(*(self.wait(identifier) for identifier in identifiers))
+            if not unowned:
+                await asyncio.gather(*(self.wait(identifier) for identifier in identifiers))
 
     async def wait_invocation(self, invocation_id: str) -> None:
         async with self.database.engine.connect() as connection:
@@ -563,6 +570,16 @@ class ProcessService:
     ) -> Process:
         async with self.database.transaction() as transaction:
             current = await get_process(transaction, identifier)
+            if values.get("status") == "recovery_required":
+                projected = await recover_process(
+                    transaction, current, attempt_id=attempt_id, reviewed_failures_only=True
+                )
+                if projected.finished_at is not None and projected.status in {
+                    "recovery_required",
+                    "exited",
+                    "failed",
+                }:
+                    return projected
             updated = await save_process(transaction, current, finished_at=utc_now(), **values)
             await process_event(transaction, updated, run, attempt_id)
             return updated

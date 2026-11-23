@@ -20,7 +20,7 @@ from zeekagent.modules.storage.api.approval_continuations import (
 )
 from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.execution_repository import get_invocation
-from zeekagent.modules.storage.api.operation_tables import operations
+from zeekagent.modules.storage.api.operation_recovery import unsettled_run_operation
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs, release_restored_run
 from zeekagent.modules.storage.api.run_access import read_run_access
 from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS, ClaimClass
@@ -38,11 +38,7 @@ from zeekagent.modules.storage.api.transactions import MutationResult, Transacti
 
 
 async def reject_unknown_effects(transaction: Transaction, run_id: str) -> None:
-    unresolved = await transaction.connection.scalar(
-        select(operations.c.id)
-        .where(operations.c.run_id == run_id, operations.c.status.in_(["running", "unknown"]))
-        .limit(1)
-    )
+    unresolved = await unsettled_run_operation(transaction.connection, run_id)
     if unresolved is not None:
         raise ServiceError(
             ErrorCode.OPERATION_RESULT_UNKNOWN,

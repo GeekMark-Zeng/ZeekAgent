@@ -10,6 +10,8 @@ from zeekagent.domain.resources import ExecutionMode, NonemptyString, Page, Reso
 
 Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
 OperationStatus = Literal["not_started", "running", "succeeded", "failed", "unknown"]
+UNKNOWN_OPERATION_REASON = "An operation has an unknown external result."
+REVIEWED_OPERATIONS_REASON = "The previously unknown operation results have been reviewed."
 
 
 class ExecutionContext(StrictModel):
@@ -71,4 +73,5 @@ class UnknownOperationReference(StrictModel):
 class UnknownOperationPage(StrictModel):
     database_epoch: NonemptyString
     items: list[UnknownOperationReference]
+    has_running_operations: bool = Field(default=False, exclude_if=lambda value: not value)
     next_cursor: str | None = None

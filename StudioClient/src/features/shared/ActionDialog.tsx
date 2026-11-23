@@ -8,7 +8,7 @@ import {
   resolveSchema,
 } from "../../contracts/schema-tools";
 import { record, text } from "../../state/records";
-import { Button, Field, IconButton } from "../../ui";
+import { Button, Field, Glyph, IconButton } from "../../ui";
 import { SessionFields } from "./SessionFields";
 import { DraftSessionCreation } from "../conversation/draft-session";
 import { ProviderEditorDialog } from "../providers/ProviderEditorDialog";
@@ -117,6 +117,8 @@ function ActionForm() {
   });
   const signature = JSON.stringify({ body, path, query, headers });
   const protectedFields = dialog.lockedFields || [];
+  const checkpointConfirmation =
+    spec.id === "resumeRun" && dialog.presentation === "confirmed-checkpoint";
   const protectedValues = Object.fromEntries(
     protectedFields.map((key) => [key, record(dialog.initial)[key]]),
   );
@@ -199,6 +201,7 @@ function ActionForm() {
               });
       setResult(response.data);
       dialog.onSuccess?.(record(response.data));
+      if (checkpointConfirmation) closeDialog();
       if (spec.id === "createSessionFromMessage") {
         selectWorkspace(text(record(submitted).workspace_id));
         const session = api.acceptSessionStart(response.data);
@@ -227,7 +230,7 @@ function ActionForm() {
       >
         <section
           ref={panel}
-          className={`modal ${spec.id === "createSessionFromMessage" ? "session-dialog" : "large"}`}
+          className={`modal ${spec.id === "createSessionFromMessage" ? "session-dialog" : checkpointConfirmation ? "" : "large"}`}
           role="dialog"
           aria-modal="true"
           aria-label={dialog.title || humanize(spec.id)}
@@ -244,7 +247,25 @@ function ActionForm() {
             />
           </header>
           <div className="modal-body">
-            {result === undefined ? (
+            {result === undefined && checkpointConfirmation ? (
+              <>
+                <p>
+                  Continue the original run with its recorded operation results.
+                </p>
+                <div className="recovery-checkpoint-reference">
+                  <Glyph name="history" size={17} />
+                  <div>
+                    <strong>Confirmed checkpoint</strong>
+                    <code data-no-i18n>
+                      {text(
+                        record(record(dialog.initial).checkpoint_ref)
+                          .checkpoint_id,
+                      )}
+                    </code>
+                  </div>
+                </div>
+              </>
+            ) : result === undefined ? (
               <>
                 {!!protectedFields.length && (
                   <details>
@@ -449,13 +470,6 @@ function ActionForm() {
                     Choose directory
                   </Button>
                 )}
-                {issues.length > 0 && (
-                  <div className="error-panel" role="alert">
-                    {issues.map((issue) => (
-                      <p key={issue}>{issue}</p>
-                    ))}
-                  </div>
-                )}
               </>
             ) : (
               <OperationResult
@@ -464,6 +478,13 @@ function ActionForm() {
                 path={path}
                 input={body}
               />
+            )}
+            {result === undefined && issues.length > 0 && (
+              <div className="error-panel" role="alert">
+                {issues.map((issue) => (
+                  <p key={issue}>{issue}</p>
+                ))}
+              </div>
             )}
             {error && (
               <div className="error-panel" role="alert">
@@ -483,10 +504,12 @@ function ActionForm() {
                 )}
               </div>
             )}
-            <details className="service-contract-note">
-              <summary>Service requirements</summary>
-              <p>{spec.description}</p>
-            </details>
+            {!checkpointConfirmation && (
+              <details className="service-contract-note">
+                <summary>Service requirements</summary>
+                <p>{spec.description}</p>
+              </details>
+            )}
           </div>
           <footer>
             <Button disabled={blocked} onClick={closeDialog}>
@@ -508,7 +531,9 @@ function ActionForm() {
                     ? "Load"
                     : spec.id === "createSessionFromMessage"
                       ? "Start session"
-                      : "Confirm"}
+                      : checkpointConfirmation
+                        ? "Continue from checkpoint"
+                        : "Confirm"}
               </Button>
             ) : (
               <Button onClick={() => setResult(undefined)}>Back</Button>

@@ -501,4 +501,6 @@ export interface Schemas {
   HyperInstructionSource: import("./models/HyperInstructionSource").HyperInstructionSource;
   UnknownOperationReference: import("./models/UnknownOperationReference").UnknownOperationReference;
   UnknownOperationPage: import("./models/UnknownOperationPage").UnknownOperationPage;
+  RunRecoveryChangedEventPayload: import("./models/RunRecoveryChangedEventPayload").RunRecoveryChangedEventPayload;
+  RunRecoveryChangedEvent: import("./models/RunRecoveryChangedEvent").RunRecoveryChangedEvent;
 }

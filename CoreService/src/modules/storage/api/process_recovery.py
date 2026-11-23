@@ -3,3 +3,6 @@
 from zeekagent.modules.storage.internal.application.process_recovery import (
     recover_process as recover_process,
 )
+from zeekagent.modules.storage.internal.application.process_recovery import (
+    settle_reviewed_process as settle_reviewed_process,
+)

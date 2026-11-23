@@ -1,3 +1,80 @@
+RunRecoveryChangedEventPayload:
+  type: object
+  properties:
+    operation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    operation_version:
+      type: integer
+      minimum: 1
+    operation_generation:
+      type: integer
+      minimum: 1
+      description: Generation that issued the original operation.
+    status:
+      type: string
+      enum: [unknown, succeeded, not_started, failed]
+    source:
+      type: string
+      enum: [user, executor]
+  required: [operation_id, operation_version, operation_generation, status, source]
+  additionalProperties: false
+RunRecoveryChangedEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - run.recovery.changed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/RunRecoveryChangedEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
 RecoveryEvent:
   type: object
   properties:
@@ -914,6 +991,7 @@ ServerEvent:
   - $ref: ../openapi.yaml#/components/schemas/InputProgressEvent
   - $ref: ../openapi.yaml#/components/schemas/CheckpointEvent
   - $ref: ../openapi.yaml#/components/schemas/RecoveryEvent
+  - $ref: ../openapi.yaml#/components/schemas/RunRecoveryChangedEvent
   - $ref: ../openapi.yaml#/components/schemas/UsageEvent
   - $ref: ../openapi.yaml#/components/schemas/ContextEvent
   - $ref: ../openapi.yaml#/components/schemas/MemoryEvent

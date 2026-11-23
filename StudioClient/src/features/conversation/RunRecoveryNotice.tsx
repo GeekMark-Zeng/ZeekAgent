@@ -39,6 +39,25 @@ export function RunRecoveryNotice({
   }, [source, page.row.database_epoch]);
   const available =
     page.loaded && !page.loading && !page.error && !!page.row.database_epoch;
+  const reviewed =
+    available && !page.previous && !page.row.next_cursor && !page.rows.length;
+  const confirmed =
+    !!run?.checkpoint_ref && run.checkpoint_sync === "confirmed";
+  const runningEffect = page.row.has_running_operations === true;
+  const pendingApproval =
+    Array.isArray(run?.pending_approval_ids) &&
+    run.pending_approval_ids.length > 0;
+  let resumeHint = "Reconcile unknown effects before resuming this run.";
+  if (reviewed) {
+    if (runningEffect)
+      resumeHint = "Waiting for the running operation to finish.";
+    else if (pendingApproval)
+      resumeHint = "Resolve pending approvals before resuming this run.";
+    else
+      resumeHint = confirmed
+        ? "Resume from the confirmed checkpoint to continue this run."
+        : "A confirmed checkpoint is required to resume this run.";
+  }
   return (
     <Localized>
       <section
@@ -52,22 +71,30 @@ export function RunRecoveryNotice({
             <Glyph name="warning" size={19} />
             <div role="alert">
               <strong>Recovery required</strong>
-              <p>Reconcile unknown effects before resuming this run.</p>
+              <p>{t(resumeHint)}</p>
             </div>
             <Button
               icon="play"
               iconOnly={false}
               disabled={
-                !available ||
-                !!page.previous ||
-                !!page.row.next_cursor ||
-                !!page.rows.length ||
-                !run.checkpoint_ref ||
-                run.checkpoint_sync !== "confirmed"
+                !reviewed || !confirmed || runningEffect || pendingApproval
               }
               onClick={() =>
                 openAction({
                   operation: "resumeRun",
+                  presentation: "confirmed-checkpoint",
+                  lockVersion: true,
+                  onSuccess: source
+                    ? () => {
+                        if (panel.current) selectSession(sessionId);
+                      }
+                    : undefined,
+                  lockedFields: [
+                    "expected_version",
+                    "expected_generation",
+                    "action",
+                    "checkpoint_ref",
+                  ],
                   options: {
                     path: { run_id: runId },
                     headers: versionHeaders(run),
@@ -92,19 +119,19 @@ export function RunRecoveryNotice({
               sessionId={sessionId}
               source={source}
             />
-            {run && (
-              <button
-                type="button"
-                className="run-recovery-back"
-                onClick={() => {
-                  returnFocus.current = source;
-                  selectSession(sessionId);
-                }}
-              >
-                <Glyph name="back" size={14} />
-                {t("Back to pending operations")}
-              </button>
-            )}
+            <button
+              type="button"
+              className="run-recovery-back"
+              onClick={() => {
+                if (run) returnFocus.current = source;
+                selectSession(sessionId);
+              }}
+            >
+              <Glyph name={run ? "back" : "close"} size={14} />
+              {t(
+                run ? "Back to pending operations" : "Close referenced result",
+              )}
+            </button>
           </>
         ) : (
           <PendingOperationLinks

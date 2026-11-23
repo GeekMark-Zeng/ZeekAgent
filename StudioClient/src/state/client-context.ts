@@ -17,6 +17,7 @@ export type Page =
   | "settings";
 export interface ActionDialog {
   operation: OperationId;
+  presentation?: "confirmed-checkpoint";
   options?: RequestOptions;
   initial?: unknown;
   title?: string;

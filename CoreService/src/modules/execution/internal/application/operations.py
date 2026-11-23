@@ -11,6 +11,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.operations import (
+    UNKNOWN_OPERATION_REASON,
     ExecutionContext,
     Operation,
     OperationPage,
@@ -32,13 +33,18 @@ from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.fork_anchors import invalidate_snapshot
 from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import job_event, job_row
-from zeekagent.modules.storage.api.operation_recovery import OperationRecoverySources
+from zeekagent.modules.storage.api.operation_recovery import (
+    OperationRecoverySources,
+    operation_row,
+    publish_run_recovery_change,
+)
 from zeekagent.modules.storage.api.operation_tables import (
     operation_resolutions,
     operations,
     retention_pins,
 )
 from zeekagent.modules.storage.api.pagination import Paginator
+from zeekagent.modules.storage.api.process_recovery import settle_reviewed_process
 from zeekagent.modules.storage.api.run_access import read_run_access
 from zeekagent.modules.storage.api.run_repository import (
     TRANSITIONS,
@@ -54,21 +60,6 @@ from zeekagent.modules.storage.api.transactions import Database, MutationResult,
 class OperationLease:
     operation: Operation
     token: str
-
-
-async def operation_row(transaction: Transaction, identifier: str) -> Any:
-    row = (
-        (
-            await transaction.connection.execute(
-                select(operations).where(operations.c.id == identifier)
-            )
-        )
-        .mappings()
-        .one_or_none()
-    )
-    if row is None:
-        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Operation not found.", 404)
-    return row
 
 
 async def save_operation(transaction: Transaction, current: Operation, **values: Any) -> Operation:
@@ -114,9 +105,10 @@ class OperationService:
             )
             if operation.status not in {"running", "unknown"}:
                 return
-            if operation.status == "running":
+            changed = operation.status == "running"
+            if changed:
                 operation = await save_operation(transaction, operation, status="unknown")
-            await self._recover_owner(transaction, operation)
+            await self._recover_owner(transaction, operation, changed=changed)
 
     async def _owner(self, transaction: Transaction, operation: Operation) -> int:
         if operation.run_id is not None:
@@ -266,7 +258,7 @@ class OperationService:
         result: JsonValue,
     ) -> Operation:
         async with self.database.transaction() as transaction:
-            row = await operation_row(transaction, lease.operation.id)
+            row = await operation_row(transaction, lease.operation.id, owner_state=True)
             current = Operation.model_validate(row["snapshot_json"])
             if row["claim_token"] != lease.token:
                 raise ServiceError(
@@ -282,9 +274,12 @@ class OperationService:
                     "The recorded result conflicts with this observation.",
                     409,
                 )
-            return await save_operation(
+            updated = await save_operation(
                 transaction, current, status=status, result=result, claim_token=lease.token
             )
+            if row["run_state"] == "recovery_required":
+                await publish_run_recovery_change(transaction, updated, "executor")
+            return updated
 
     async def recover(self) -> int:
         async with self.database.transaction() as transaction:
@@ -302,22 +297,27 @@ class OperationService:
             changed = 0
             for value in values:
                 operation = Operation.model_validate(value)
-                if operation.status == "running":
+                interrupted = operation.status == "running"
+                if interrupted:
                     operation = await save_operation(transaction, operation, status="unknown")
                     changed += 1
-                await self._recover_owner(transaction, operation)
+                await self._recover_owner(transaction, operation, changed=interrupted)
             return changed
 
-    async def _recover_owner(self, transaction: Transaction, operation: Operation) -> None:
+    async def _recover_owner(
+        self, transaction: Transaction, operation: Operation, *, changed: bool
+    ) -> None:
         if operation.run_id is not None:
             row = await run_row(transaction.connection, operation.run_id)
             run = run_record(row)
+            if run.status == "recovery_required" and changed:
+                await publish_run_recovery_change(transaction, operation, "executor", run)
             if "recovery_required" in TRANSITIONS[run.status]:
                 await transition(
                     transaction,
                     row,
                     "recovery_required",
-                    "An operation has an unknown external result.",
+                    UNKNOWN_OPERATION_REASON,
                 )
         else:
             assert operation.job_id is not None
@@ -426,6 +426,9 @@ class OperationService:
                 "abort": "failed",
             }[request.outcome]
             updated = await save_operation(transaction, current, status=status, result=result)
+            if updated.run_id is not None:
+                await settle_reviewed_process(transaction, updated)
+            await publish_run_recovery_change(transaction, updated, "user")
             return MutationResult(
                 status_code=200,
                 body=updated.model_dump(mode="json"),

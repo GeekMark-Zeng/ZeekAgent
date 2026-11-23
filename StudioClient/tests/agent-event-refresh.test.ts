@@ -37,6 +37,50 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
     session_id: "s1",
   };
 }
+
+it("refreshes only the affected original operations and run after remote reconciliation", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listHyperObjectives");
+  for (const run_id of ["r1", "other"]) {
+    api.watch("getRun", { path: { run_id } });
+    api.watch("listRunOperations", { path: { run_id } });
+    api.watch("listRunUnknownOperations", { path: { run_id, session_id: "s1" } });
+    for (const operation_id of ["one", "two", "untouched"]) {
+      api.watch("getRunUnknownOperation", { path: { run_id, session_id: "s1", operation_id } });
+    }
+  }
+  for (const operation_id of ["one", "two", "untouched"]) api.watch("getOperation", { path: { operation_id } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const operation_id of ["one", "one", "two"]) queue.accept(event("run.recovery.changed", {
+    operation_id, operation_version: 4, operation_generation: 1, status: "failed", source: "user",
+  }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([name, options]) => [
+    name, options?.path?.run_id || "", options?.path?.operation_id || "",
+  ]).sort()).toEqual([
+    ["getRun", "r1", ""], ["listRunOperations", "r1", ""], ["listRunUnknownOperations", "r1", ""],
+    ["getOperation", "", "one"], ["getOperation", "", "two"],
+    ["getRunUnknownOperation", "r1", "one"], ["getRunUnknownOperation", "r1", "two"],
+  ].sort());
+  queue.dispose();
+});
+
+it("rechecks the open recovery panel when the original native process finishes", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const run_id of ["r1", "another"]) {
+    api.watch("listRunUnknownOperations", { path: { session_id: "s1", run_id } });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("process.status", { status: "failed", process_id: "packing", version: 4 }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([name, options]) => [name, options?.path?.run_id]))
+    .toEqual([["listRunUnknownOperations", "r1"]]);
+  queue.dispose();
+});
 it.each(["run.finished", "recovery.required"])(
   "refreshes child outcomes when the parent reports %s",
   (type) => {

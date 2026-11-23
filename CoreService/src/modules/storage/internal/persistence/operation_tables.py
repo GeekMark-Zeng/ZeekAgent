@@ -44,6 +44,12 @@ unknown_run_operations = Index(
     sqlite_where=operations.c.status == "unknown",
 )
 
+running_run_operations = Index(
+    "ix_zeek_running_run_operations",
+    operations.c.run_id,
+    sqlite_where=operations.c.status == "running",
+)
+
 retention_pins = Table(
     "zeek_retention_pins",
     metadata,

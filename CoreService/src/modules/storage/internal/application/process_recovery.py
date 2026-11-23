@@ -15,6 +15,7 @@ from zeekagent.modules.storage.internal.application.process_records import (
 )
 from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.process_tables import processes
 from zeekagent.modules.storage.internal.persistence.run_repository import run_record, run_row
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
@@ -55,13 +56,48 @@ async def result_fields(
     }
 
 
-async def recover_process(transaction: Transaction, current: Process) -> Process:
+async def settle_reviewed_process(transaction: Transaction, operation: Operation) -> None:
+    if operation.status not in {"failed", "not_started"}:
+        # Successful writes retain the receipt for the original execution to consume.
+        return
     value = await transaction.connection.scalar(
-        select(operations.c.snapshot_json).where(operations.c.id == current.operation_id)
+        select(processes.c.snapshot_json).where(
+            processes.c.operation_id == operation.id,
+            processes.c.run_id == operation.run_id,
+            processes.c.status == "recovery_required",
+        )
     )
-    if value is None:
+    if value is not None:
+        process = Process.model_validate(value)
+        if process.finished_at is not None:
+            await recover_process(transaction, process, operation=operation)
+
+
+async def recover_process(
+    transaction: Transaction,
+    current: Process,
+    *,
+    operation: Operation | None = None,
+    attempt_id: str | None = None,
+    reviewed_failures_only: bool = False,
+) -> Process:
+    if operation is None:
+        value = await transaction.connection.scalar(
+            select(operations.c.snapshot_json).where(operations.c.id == current.operation_id)
+        )
+        if value is None:
+            return current
+        operation = Operation.model_validate(value)
+    if reviewed_failures_only and operation.status not in {"failed", "not_started"}:
         return current
-    operation = Operation.model_validate(value)
+    if (
+        current.operation_id != operation.id
+        or current.run_id != operation.run_id
+        or current.generation != operation.generation
+        or current.command_digest != operation.action_digest
+        or current.execution_context != operation.execution_context
+    ):
+        return current
     if operation.status == "succeeded":
         fields = await result_fields(transaction, current, operation)
     elif operation.status in {"failed", "not_started"}:
@@ -81,5 +117,5 @@ async def recover_process(transaction: Transaction, current: Process) -> Process
     )
     assert updated.run_id is not None
     owner = run_record(await run_row(transaction.connection, updated.run_id))
-    await process_event(transaction, updated, owner, None)
+    await process_event(transaction, updated, owner, attempt_id)
     return updated

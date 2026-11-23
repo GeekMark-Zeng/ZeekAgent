@@ -1,5 +1,5 @@
 import { request, type RequestOptions } from "../bridge/channel-client";
-import type { ServiceResponse, ServiceEvent } from "../bridge/protocol";
+import { ServiceError, type ServiceResponse, type ServiceEvent } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
 import operations from "../contracts/operations.json";
 import {
@@ -19,6 +19,7 @@ import {
 } from "./resource-errors";
 
 export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
+  operation_id?: string;
   objective_id?: string;
   task_id?: string;
   workspace_id?: string;
@@ -26,6 +27,10 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   contextDecisions?: Set<string>;
   memory_id?: string;
 };
+
+export const runOperationQueries = [
+  "getRun", "listRunOperations", "listRunUnknownOperations", "getRunUnknownOperation", "getOperation",
+] as const;
 
 export interface QueryState {
   data?: unknown;
@@ -269,13 +274,18 @@ export class CoreApi {
         if (
           this.pending.get(key) === promise &&
           revision === (this.revisions.get(key) || 0)
-        )
+        ) {
+          const invalidSource =
+            operation === "getRunUnknownOperation" &&
+            error instanceof ServiceError &&
+            (error.detail.status === 403 || error.detail.status === 409);
           this.publish(key, {
-            ...(resourceUnavailable(error) ? {} : existing),
+            ...(invalidSource || resourceUnavailable(error) ? {} : existing),
             loaded: true,
             loading: false,
             error: error instanceof Error ? error : new Error(String(error)),
           });
+        }
         throw error;
       })
       .finally(() => {
@@ -336,7 +346,7 @@ export class CoreApi {
           records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&
         (!scope?.task_id || showsReportFrom(query.operation, this.cache.get(key), scope.task_id)) &&
         (!scope ||
-          (["run_id", "session_id", "objective_id", "task_id", "workspace_id"] as const).every((key) => {
+          (["run_id", "session_id", "objective_id", "task_id", "workspace_id", "operation_id"] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];
@@ -364,7 +374,11 @@ export class CoreApi {
         this.publish(key, empty);
       }
     }
-    if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory" || operation === "confirmHyperMemory") {
+    const result = record(response.data);
+    if (operation === "resolveOperation" && result.run_id) {
+      const scope = { run_id: text(result.run_id), operation_id: text(result.id) };
+      for (const query of runOperationQueries) this.refresh(query, scope);
+    } else if (operation === "reviseHyperMemory" || operation === "forgetHyperMemory" || operation === "confirmHyperMemory") {
       const memory_id = options.path?.memory_id;
       this.refresh("listHyperMemories");
       this.refresh("getHyperMemory", { memory_id });

@@ -5,6 +5,14 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 在原会话继续已核对的工单
+
+在打包版中分别打开 HyperAgent 工单和原会话。另一个客户端核对了浏览器中断的证据后，两处都收到更新。工单替换了阻塞原因，原会话撤下过期的提交入口。用户选择「恢复执行」时，确认框展示只读的原检查点，主按钮为「从检查点继续」。多个未知操作、仍活跃的工具、待处理审批或未经确认的检查点都会阻止续办。[原会话操作说明](../../../guides/studio-client.md#结果未知的操作)
+
+实测用的是浏览器输入保护中断时留存的工作区记录。第一次续办因原生进程状态滞后再次停下。修复后，原工单在同一代次取得最终答复，页面显示执行已结束，并保留未通过的正式验收状态。原文件内容保持一致。[复现、对照与查询耗时](../../../verification/concurrency.md#原操作核对与检查点续办)
+
+真实窗口还复现了一个短暂的误导。服务拒绝过期来源后，客户端在重新读取时又一度显示「上传证据并核对结果」，而运行结束后仍留有旧来源提示。现在服务拒绝旧版本或拒绝访问时会立即清除缓存的原动作。确认成功后原会话收起当前引用，连接出错重试时仍能看到来源。用相同的原始记录在最终构建复测，两个窗口均在原地更新，最终答复下的过期操作已消失。最终原图位于本机 `.dev/studio-client/screenshots/hyperagent-recovery-ui-20261123/`。[来源缓存与重试回归](../../../../StudioClient/tests/state-api.test.ts) · [检查点确认与会话回归](../../../../StudioClient/tests/run-recovery-notice.test.tsx)
+
 ## 2026-11-23 原会话的待核对操作来源
 
 桌面契约新增按会话和 Run 读取待核对操作的只读列表及精确来源。工单详情能单独标明是否存在未知效果。列表不传动作正文，读取原操作需匹配操作版本、动作摘要和数据库代次。[操作核对约定](../../../reference/api/api-reference.md)

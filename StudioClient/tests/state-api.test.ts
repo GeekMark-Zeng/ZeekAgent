@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => transport);
 import { CoreApi } from "../src/state/api";
+import { ServiceError } from "../src/bridge/protocol";
 import {
   validateBody,
   editableValues,
@@ -18,6 +19,47 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it.each([403, 409])("cannot redisplay a rejected operation while retrying its exact source (%i)", async (status) => {
+    const api = new CoreApi();
+    const options = {
+      path: { session_id: "desk", run_id: "packing", operation_id: "browser" },
+      query: { version: 3, generation: 1, database_epoch: "original", action_digest: "frozen" },
+    };
+    const key = api.key("getRunUnknownOperation", options);
+    api.set("getRunUnknownOperation", options, { id: "browser", status: "unknown" });
+    const conflict = new ServiceError({ code: "source_unavailable", status, message: "Source changed", retryable: false });
+    let finish!: (value: unknown) => void;
+    transport.request.mockRejectedValueOnce(conflict).mockImplementationOnce(
+      () => new Promise((resolve) => { finish = resolve; }),
+    );
+    await expect(api.read("getRunUnknownOperation", options, true)).rejects.toBe(conflict);
+    const retry = api.read("getRunUnknownOperation", options, true);
+    const duringRetry = api.snapshot(key);
+    finish(response({ id: "browser", status: "unknown" }));
+    await retry;
+    expect(duringRetry.loading).toBe(true);
+    expect(duringRetry.data).toBeUndefined();
+    expect(api.snapshot(key).data).toEqual({ id: "browser", status: "unknown" });
+  });
+  it("refreshes a local run resolution without reloading unrelated open resources", async () => {
+    const api = new CoreApi();
+    for (const operation_id of ["reviewed", "other"]) {
+      api.watch("getOperation", { path: { operation_id } });
+    }
+    for (const run_id of ["packing", "billing"]) {
+      api.watch("listRunUnknownOperations", { path: { session_id: "desk", run_id } });
+    }
+    api.watch("listHyperObjectives");
+    transport.request.mockImplementation(async (operation) => response(
+      operation === "resolveOperation" ? { id: "reviewed", run_id: "packing", status: "failed" } : {},
+    ));
+    await api.mutate("resolveOperation", { path: { operation_id: "reviewed" } });
+    const reads = transport.request.mock.calls.slice(1).map(([name, options]) => [name, options.path]);
+    expect(reads.sort()).toEqual([
+      ["getOperation", { operation_id: "reviewed" }],
+      ["listRunUnknownOperations", { session_id: "desk", run_id: "packing" }],
+    ].sort());
+  });
   it("does not restore an evicted query when its in-flight response arrives", async () => {
     let finish!: (value: unknown) => void;
     transport.request.mockImplementation(
