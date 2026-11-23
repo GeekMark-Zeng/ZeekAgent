@@ -123,6 +123,10 @@ HyperTargetResolution:
       - type: string
       - type: 'null'
       title: Answer Text
+    existing_task_required:
+      type: boolean
+      title: Existing Task Required
+      default: false
     instruction_received:
       type: boolean
       title: Instruction Received

@@ -20,7 +20,7 @@ export function ExistingTaskPicker({
   target: RecordValue;
   objective: string;
   epoch: string;
-  close: () => void;
+  close?: () => void;
 }) {
   const t = useTranslation();
   const { api } = useClient();
@@ -63,7 +63,7 @@ export function ExistingTaskPicker({
         receipt.adoption_run_id !== selected.run_id
       )
         throw Error(t("The selected task could not be confirmed."));
-      close();
+      close?.();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
       void page.reload().catch(() => {});
@@ -74,7 +74,7 @@ export function ExistingTaskPicker({
 
   return (
     <fieldset className="hyper-adoption-picker" disabled={pending}>
-      <legend>{t("Continue an existing task")}</legend>
+      <legend>{t(target.existing_task_required ? "Choose the original task" : "Continue an existing task")}</legend>
       <p>
         {t("Active tasks accept the instruction at a safe point. Completed tasks continue in a new turn.")}
       </p>
@@ -121,7 +121,7 @@ export function ExistingTaskPicker({
         >
           Use selected task
         </Button>
-        <Button onClick={close}>Cancel</Button>
+        {close && <Button onClick={close}>Cancel</Button>}
       </div>
     </fieldset>
   );

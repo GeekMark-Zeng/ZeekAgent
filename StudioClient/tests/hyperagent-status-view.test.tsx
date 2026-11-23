@@ -123,6 +123,32 @@ it("keeps the registered recipient visible and discloses its path and original a
   ).toBeTruthy();
 });
 
+it("shows eligible original tasks immediately after the workspace is confirmed", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const guide = {
+    run_id: "previous-run", source_version: "receipt", workspace_id: "atlas", workspace_name: "Atlas",
+    development_id: "development-41", session_id: "chat-41", goal: "Inspect the old note", run_status: "succeeded",
+  };
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: op === "listHyperAdoptionCandidates" ? { items: [guide] } : {},
+  }));
+  render(
+    <PreferencesProvider><ClientTestContext value={clientContext()}>
+      <WorkspaceTargets rows={[{
+        id: "selection", version: 3, objective_id: "goal", state: "needs_choice", candidates: [],
+        existing_task_required: true, work_item_id: null, workspace: { id: "atlas", name: "Atlas", root_path: "C:/Atlas" },
+        outcome: "Recheck the note",
+      }]} enabled choose={vi.fn()} adoptionScope={{ objective: "goal", epoch: "epoch" }} />
+    </ClientTestContext></PreferencesProvider>,
+  );
+  expect(await screen.findByRole("radio", { name: /Inspect the old note/ })).toBeTruthy();
+  expect(screen.getByText("C:/Atlas")).toBeTruthy();
+  expect(screen.queryByText("Which workspace should handle this?")).toBeNull();
+  expect(screen.queryByText("Enter a more specific name or a full workspace path.")).toBeNull();
+  expect(bridge.request.mock.calls.some(([op, args]) => op === "listHyperAdoptionCandidates" &&
+    args.query.resolution_id === "selection" && args.query.workspace_id === "atlas")).toBe(true);
+});
+
 it("shows shared slots in dispatch settings and explains how a smaller window drains", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async (op) => ({

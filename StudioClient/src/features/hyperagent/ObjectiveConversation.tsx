@@ -508,7 +508,7 @@ export function ObjectiveConversation({
     hasPlan && detail.intent === "active" && !detail.review_required;
   const pendingTargets =
     onCurrentPage && acceptChoices
-      ? targetPage.rows.filter((row) => row.state !== "registered")
+      ? targetPage.rows.filter((row) => row.state !== "registered" && !row.existing_task_required)
       : [];
   const single =
     !cursor && !targetPage.row.next_cursor && pendingTargets.length === 1
@@ -631,10 +631,12 @@ export function ObjectiveConversation({
           },
         );
         const accepted = record(response.data);
+        const waitingForTask = accepted.state === "needs_choice" && accepted.existing_task_required === true
+          && !!record(accepted.workspace).id && accepted.work_item_id === null;
         if (
           accepted.id !== recipient.id ||
           accepted.objective_id !== id ||
-          (answer &&
+          (answer && !waitingForTask &&
             (accepted.state !== "registered" || !accepted.work_item_id))
         )
           throw Error("Invalid workspace receipt.");

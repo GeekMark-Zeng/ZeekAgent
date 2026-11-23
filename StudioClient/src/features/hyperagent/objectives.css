@@ -961,12 +961,20 @@
 .hyper-report-origin h3, .hyper-report-origin p { margin: 4px 0; }
 .hyper-report-origin p { color: var(--muted); }
 .hyper-adoption-picker { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.hyper-task-choice { padding-inline: 12px; }
+.hyper-task-choice:last-child { padding-block-end: 12px; }
+.hyper-task-choice header { flex-wrap: wrap; gap: 4px 8px; }
+.hyper-task-choice header strong { min-width: 0; overflow-wrap: anywhere; }
+.hyper-task-choice .hyper-target-path { flex: 1 1 15ch; min-width: 0; }
+.hyper-task-choice .hyper-target-actions { margin-block-start: 8px; }
 .hyper-adoption-picker legend { padding: 0; font-weight: 600; }
 .hyper-adoption-picker > p { margin-block: 4px 8px; color: var(--muted); }
 .hyper-adoption-options { max-height: 15rem; overflow: auto; }
 .hyper-adoption-options label { display: flex; align-items: center; gap: 8px; padding: 7px 4px; cursor: pointer; }
 .hyper-adoption-options label + label { border-top: 1px solid var(--line); }
 .hyper-adoption-options label:has(:checked) { background: var(--hover); }
+.hyper-adoption-options label:hover { background: var(--hover); }
+.hyper-adoption-options label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
 .hyper-adoption-options input { flex: none; width: auto; margin: 0; accent-color: var(--blue); }
 .hyper-adoption-options label span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .hyper-adoption-options small { color: var(--muted); }

@@ -19,6 +19,7 @@ from zeekagent.domain.hyper_targets import (
     HyperTaskAdoption,
     TargetBasis,
 )
+from zeekagent.domain.hyper_task_selection import resumed_proposals
 from zeekagent.domain.hyper_workspace_registration import (
     DirectoryInspection,
     WorkspaceRegistrationJobResult,
@@ -28,7 +29,7 @@ from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
-from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions
+from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions, original_tasks
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import designated_files
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
@@ -75,7 +76,10 @@ def missing() -> ServiceError:
 
 def detail(row: RowMapping) -> HyperTargetResolution:
     return HyperTargetResolution.model_validate(
-        {k: row[k] for k in HyperTargetResolution.model_fields if k in row}
+        {
+            **{k: row[k] for k in HyperTargetResolution.model_fields if k in row},
+            "existing_task_required": row["state"] == "needs_choice" and bool(row["workspace"]),
+        }
     )
 
 
@@ -200,6 +204,17 @@ class TargetJournal:
             .one()
         )
         exclusions = workspace_exclusions(source["text"])
+        continuations = resumed_proposals(
+            source["text"],
+            source["input_revision"],
+            plan,
+            lambda ref, clause: self.policy.mentioned(ref, clause, identity=True, alias=True),
+        )
+        inherited = (
+            await original_tasks.unassigned(tx.connection, source["objective_id"], self.policy)
+            if source["input_revision"] > 1
+            else set()
+        )
         cache: dict[
             str,
             tuple[list[HyperWorkspaceSummary], tuple[HyperWorkspaceSummary, TargetBasis] | None],
@@ -280,10 +295,12 @@ class TargetJournal:
             requirement_id, prior_owner = await requirement_for(
                 tx.connection,
                 row,
-                selection[0] if selection else None,
+                selection[0] if selection and index not in continuations else None,
                 source["execution_settings"] or {},
             )
             requirement_ids.append(requirement_id)
+            if index in continuations and requirement_id not in inherited:
+                await original_tasks.record(tx.connection, requirement_id, decision, now)
             if selection:
                 await self.register(
                     tx,
@@ -292,10 +309,13 @@ class TargetJournal:
                     source=source,
                     requirement_id=requirement_id,
                     prior_owner=prior_owner,
+                    require_original=index in continuations or requirement_id in inherited,
                 )
             await tx.connection.execute(
                 insert(targets).values(
-                    **row.model_dump(mode="json"), created_at=now, updated_at=now
+                    **row.model_dump(mode="json", exclude={"existing_task_required"}),
+                    created_at=now,
+                    updated_at=now,
                 )
             )
             await tx.connection.execute(
@@ -328,7 +348,12 @@ class TargetJournal:
         source: RowMapping,
         requirement_id: str,
         prior_owner: str | None,
+        require_original: bool,
     ) -> bool:
+        if require_original:
+            row.workspace, row.basis = workspace, basis
+            row.candidates, row.state, row.existing_task_required = [], "needs_choice", True
+            return False
         settings = source["execution_settings"] or {}
         now = utc_now().isoformat()
         if prior_owner:
@@ -379,6 +404,7 @@ class TargetJournal:
             basis,
             "registered",
         )
+        row.existing_task_required = False
         return prior_owner is None
 
     async def change(
@@ -446,7 +472,7 @@ class TargetJournal:
                 return choice_receipt(row)
             if row.version != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The workspace choice changed.", 412)
-            if row.state == "registered" and not isinstance(body, HyperTaskAdoption):
+            if row.workspace and not isinstance(body, HyperTaskAdoption):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This outcome already has a workspace.", 409
                 )
@@ -459,7 +485,10 @@ class TargetJournal:
                 matches = await lookup(tx.connection, adoption.workspace_id)
                 if len(matches) != 1 or row.workspace and row.workspace.id != adoption.workspace_id:
                     raise adoptions.changed()
-                if row.state == "needs_choice":
+                if row.existing_task_required and row.workspace:
+                    if row.workspace.location_epoch != matches[0].location_epoch:
+                        raise adoptions.changed()
+                elif row.state == "needs_choice":
                     choice = next(
                         (w for w in row.candidates if w.id == adoption.workspace_id), None
                     )
@@ -575,6 +604,12 @@ class TargetJournal:
                     source=source,
                     requirement_id=requirement_id,
                     prior_owner=prior_owner,
+                    require_original=adoption is None
+                    and bool(
+                        await original_tasks.unassigned(
+                            tx.connection, objective_id, self.policy, requirement=requirement_id
+                        )
+                    ),
                 )
                 row.answer_text = answer_text
                 if adoption and row.work_item_id:
@@ -593,7 +628,6 @@ class TargetJournal:
                 row,
                 version,
                 checked_node=checked_node is not None,
-                selected=selected is not None,
                 added_requirement=added_requirement,
             )
             return choice_receipt(row)
@@ -640,6 +674,12 @@ class TargetJournal:
         ):
             return
         assigned: dict[str, str | None] = {}
+        continuations = await original_tasks.unassigned(
+            tx.connection,
+            source["objective_id"],
+            self.policy,
+            requirement=waiting[0]["requirement_id"] if len(waiting) == 1 else None,
+        )
         for snapshot in waiting:
             row = detail(snapshot)
             requirement = snapshot["requirement_id"]
@@ -660,11 +700,10 @@ class TargetJournal:
                 source=source,
                 requirement_id=requirement,
                 prior_owner=prior,
+                require_original=requirement in continuations,
             )
             assigned[requirement] = row.work_item_id
-            await self.save_choice(
-                tx, row, row.version, checked_node=True, selected=True, added_requirement=added
-            )
+            await self.save_choice(tx, row, row.version, checked_node=True, added_requirement=added)
 
     async def save_choice(
         self,
@@ -673,7 +712,6 @@ class TargetJournal:
         version: int,
         *,
         checked_node: bool,
-        selected: bool,
         added_requirement: bool,
     ) -> None:
         objective_id = row.objective_id
@@ -698,13 +736,13 @@ class TargetJournal:
                 "updated_at": now,
             },
         )
-        if checked_node:
+        if checked_node and row.work_item_id:
             await bind_dependencies(
                 tx.connection, objective_id, row.input_revision, touched=row.proposal_index
             )
             await refresh_readiness(tx.connection, objective_id, row.input_revision)
             tx.may_unblock_runs = True
-        if selected:
+        if row.work_item_id:
             await subject_changed(tx, objective_id, "workspace_choice", row.id)
         else:
             await publish_subject(

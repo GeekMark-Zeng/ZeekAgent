@@ -209,7 +209,8 @@ function NoticeList({
             kind = text(source.kind);
           const isUnread =
               state !== "review_required" && number(row.read_revision) < number(row.semantic_revision);
-          const title = t(titles[purpose]);
+          const taskChoice = kind === "target" && !!source.workspace_id;
+          const title = t(taskChoice ? "Choose the original task" : titles[purpose]);
           const disabled = pending.includes(id);
           const published = text(row.published_at);
           const goalId = text(row.objective_id);
@@ -228,6 +229,7 @@ function NoticeList({
                 revision: number(row.semantic_revision),
               });
           } else if (kind === "target") {
+            if (taskChoice) action = title;
             open = () =>
               openObjective(goalId, { kind: "target", id: text(source.id) });
           } else if (kind === "workspace_report") {

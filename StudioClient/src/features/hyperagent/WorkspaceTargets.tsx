@@ -47,7 +47,7 @@ export function workspaceReply(
 
 export function isOfferedAnswer(value: string, row: RecordValue): boolean {
   const answer = labelKey(value);
-  if (!answer || row.state !== "needs_choice") return false;
+  if (!answer || row.state !== "needs_choice" || row.existing_task_required) return false;
   const choices = records(row.candidates);
   if (
     choices.length === 2 &&
@@ -138,6 +138,7 @@ export function WorkspaceTargets({
   adoptionScope?: { objective: string; epoch: string };
 }) {
   const [open, setOpen] = useState("");
+  const pendingTaskCount = rows.filter((row) => row.existing_task_required === true).length;
   return (
     <Localized>
       <div className="hyper-targets">
@@ -149,6 +150,29 @@ export function WorkspaceTargets({
             row.version,
             adoptionScope,
           ]);
+          if (row.existing_task_required) {
+            const workspace = record(row.workspace);
+            const canSelect = enabled && adoptionScope;
+            return (
+              <section className="hyper-target hyper-task-choice" key={text(row.id)}>
+                <header>
+                  <Glyph name="folder" size={16} />
+                  <strong data-no-i18n>{text(workspace.name)}</strong>
+                  <code className="hyper-target-path" data-no-i18n>{text(workspace.root_path)}</code>
+                </header>
+                <p data-no-i18n>{text(row.outcome)}</p>
+                {canSelect && (pendingTaskCount === 1 || open === choiceKey) ? (
+                  <ExistingTaskPicker key={choiceKey} target={row} {...adoptionScope} />
+                ) : canSelect ? (
+                  <Button icon="branch" iconOnly={false} onClick={() => setOpen(choiceKey)}>
+                    Choose the original task
+                  </Button>
+                ) : (
+                  <small>Awaiting original task selection</small>
+                )}
+              </section>
+            );
+          }
           const adoption =
             adoptionScope &&
             enabled &&

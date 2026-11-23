@@ -197,6 +197,7 @@ async def resolve_sources(
                 t.version,
                 t.outcome,
                 t.state,
+                t.workspace,
                 t.input_revision,
                 g.input_revision.label("plan"),
                 g.intent,
@@ -221,7 +222,12 @@ async def resolve_sources(
                 id=row.id,
                 state=state,
                 source=HyperNotificationSource(
-                    kind="target", id=row.target, version=row.version, label=row.outcome
+                    kind="target",
+                    id=row.target,
+                    version=row.version,
+                    label=row.outcome,
+                    workspace_id=row.workspace["id"] if row.workspace else None,
+                    workspace_name=row.workspace["name"] if row.workspace else None,
                 )
                 if pending
                 else None,
