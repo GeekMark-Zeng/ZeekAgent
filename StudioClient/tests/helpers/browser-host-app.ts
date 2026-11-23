@@ -59,7 +59,9 @@ void app
         openedPages++;
         Object.defineProperty(page, Symbol("verification-page-owner"), { value: new VerificationPageOwner() });
         page.once("did-start-loading", () => {
-          if (!interrupted && existsSync(join(root, "interrupt-first-load"))) {
+          const closeController = existsSync(join(root, "interrupt-controller-startup")) &&
+            page.session !== session.fromPartition("zeek-browser-input-shield-v1", { cache: false });
+          if (!interrupted && (existsSync(join(root, "interrupt-first-load")) || closeController)) {
             interrupted = true;
             setImmediate(() => {
               if (!page.isDestroyed()) page.close({ waitForBeforeUnload: false });

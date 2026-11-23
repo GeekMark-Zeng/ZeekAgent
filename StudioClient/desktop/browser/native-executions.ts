@@ -79,12 +79,16 @@ export class NativeBrowserExecutions {
     proxyRules: string,
   ) {
     if (signal.aborted) return;
+    let readinessSubmitted = false;
     const fail = async (error: unknown) => {
       if (signal.aborted || error instanceof ManualInspectionEnded) return;
+      let message = error instanceof Error ? error.message : String(error);
+      if (!readinessSubmitted && !(error instanceof BrowserPreparationError))
+        message = "Could not prepare the Chromium verification controller.";
       try {
         await channel.report("fatal", {
-          error: error instanceof Error ? error.message : String(error),
-          ...(error instanceof BrowserPreparationError && { phase: "preparation" }),
+          error: message,
+          ...(!readinessSubmitted && { phase: "preparation" }),
         });
       } catch (failure) {
         // Closing a claimed job may acknowledge its terminal report by withdrawing the lease.
@@ -116,7 +120,9 @@ export class NativeBrowserExecutions {
     let lossReceipt: Promise<void> | undefined;
     const retireSurface = (reason: string) => {
       if (execution.closed || signal.aborted) return;
-      lostSurface = new Error(reason);
+      lostSurface = readinessSubmitted
+        ? new Error(`${reason}; reconcile saved progress.`)
+        : new BrowserPreparationError(`Could not prepare browser verification. ${reason}.`);
       this.close(execution);
       lossReceipt = fail(lostSurface);
     };
@@ -126,6 +132,8 @@ export class NativeBrowserExecutions {
     };
     const report: BrowserVerificationIO["report"] = async (kind, payload) => {
       requireSurface();
+      // Receiving readiness can start the adopted application before its acknowledgement reaches Studio.
+      if (kind === "ready") readinessSubmitted = true;
       const receipt = await channel.report(kind, payload);
       // A durable receipt can return after either native view has disappeared.
       requireSurface();
@@ -177,12 +185,12 @@ export class NativeBrowserExecutions {
       for (const [member, name] of [[view, "page"], [surface.shield, "input shield"]] as const) {
         const page = member.webContents;
         if (!page || page.isDestroyed() || page.isCrashed()) {
-          retireSurface(`Chromium ${name} is unavailable; reconcile saved progress.`);
+          retireSurface(`Chromium ${name} is unavailable`);
           break;
         }
-        page.once("destroyed", () => retireSurface(`Chromium ${name} closed; reconcile saved progress.`));
+        page.once("destroyed", () => retireSurface(`Chromium ${name} closed`));
         page.once("render-process-gone", (_event, details) =>
-          retireSurface(`Chromium ${name} exited (${details.reason}); reconcile saved progress.`));
+          retireSurface(`Chromium ${name} exited (${details.reason})`));
       }
       requireSurface();
       const require = createRequire(join(this.root, "package.json"));

@@ -387,7 +387,7 @@ async def test_lost_visible_input_shield_retires_only_its_automatic_verification
             await asyncio.gather(first, return_exceptions=True)
 
 
-@pytest.mark.parametrize("obstacle", ["scratch", "closed-page"])
+@pytest.mark.parametrize("obstacle", ["scratch", "closed-page", "controller-startup"])
 async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_verify(
     tmp_path, obstacle
 ):
@@ -396,8 +396,10 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
         scratch = root / "scratch"
         if obstacle == "scratch":
             scratch.write_text("An existing file occupies this directory.", encoding="utf-8")
-        else:
+        elif obstacle == "closed-page":
             (root / "interrupt-first-load").touch()
+        else:
+            (root / "interrupt-controller-startup").touch()
         started = monotonic()
         failed = await verify("catalog")
         print(f"Preparation failure reached the workspace in {monotonic() - started:.3f}s")
@@ -438,8 +440,11 @@ async def test_failed_preparation_reaches_its_caller_and_next_workspace_can_veri
     assert list(scratch.iterdir()) == []
 
 
-@pytest.mark.parametrize("delay_at", ["before_admission", "lost_acknowledgement"])
-async def test_lost_page_settles_its_original_intent_before_reporting_failure(tmp_path, delay_at):
+@pytest.mark.parametrize(
+    ("kind", "delay_at"),
+    [("intent", "before_admission"), ("intent", "lost_acknowledgement"), ("ready", "lost_acknowledgement")],
+)
+async def test_lost_page_settles_its_original_checkpoint_before_reporting_failure(tmp_path, kind, delay_at):
     from fastapi.responses import JSONResponse
 
     paused, release = asyncio.Event(), asyncio.Event()
@@ -449,23 +454,23 @@ async def test_lost_page_settles_its_original_intent_before_reporting_failure(tm
         source = None
 
         @app.middleware("http")
-        async def delay_intent(request, call_next):
+        async def delay_checkpoint(request, call_next):
             nonlocal source
             path = request.url.path
             if not path.endswith("/reports"):
                 return await call_next(request)
             report = await request.json()
-            if source is None and report["kind"] == "intent":
+            if source is None and report["kind"] == kind:
                 source = path
             if path != source:
                 return await call_next(request)
-            first_intent = not paused.is_set() and report["kind"] == "intent"
-            if first_intent and delay_at == "before_admission":
+            first_attempt = not paused.is_set() and report["kind"] == kind
+            if first_attempt and delay_at == "before_admission":
                 paused.set()
                 await release.wait()
             received.append(report)
             response = await call_next(request)
-            if first_intent and delay_at == "lost_acknowledgement":
+            if first_attempt and delay_at == "lost_acknowledgement":
                 paused.set()
                 await release.wait()
                 return JSONResponse({}, status_code=503)
@@ -485,12 +490,16 @@ async def test_lost_page_settles_its_original_intent_before_reporting_failure(tm
             assert other.exit_code == 0 and json.loads(other.stdout)["assertions"] == 1
             assert all(report["kind"] != "fatal" for report in received)
             release.set()
-            with pytest.raises(OSError, match="input shield"):
+            with pytest.raises(OSError, match="input shield.*reconcile"):
                 await first
             attempts = 2 if delay_at == "lost_acknowledgement" else 1
-            intent = dict(sequence=2, kind="intent", payload={"index": 0, "tool": "browser_navigate"})
-            assert received[:-1] == [intent] * attempts
-            assert (received[-1]["sequence"], received[-1]["kind"]) == (3, "fatal")
+            sequence = 1 if kind == "ready" else 2
+            expected = {"index": 0, "tool": "browser_navigate"} if kind == "intent" else {
+                "security": {"renderer_sandbox": True, "node_integration_disabled": True, "isolated_session": True}
+            }
+            assert received[:-1] == [dict(sequence=sequence, kind=kind, payload=expected)] * attempts
+            assert (received[-1]["sequence"], received[-1]["kind"]) == (sequence + 1, "fatal")
+            assert "phase" not in received[-1]["payload"]
             assert [entry["kind"] for entry in journal].count("done") == 1
             assert [entry["kind"] for entry in journal].count("step") == 2
             assert host.listening and not host.jobs
