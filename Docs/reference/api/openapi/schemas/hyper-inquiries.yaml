@@ -614,3 +614,81 @@ HyperPurposeDecisionReceipt:
   - source_id
   - decided_at
   title: HyperPurposeDecisionReceipt
+HyperProgressReportPreview:
+  properties:
+    id:
+      type: string
+      title: Id
+    kind:
+      type: string
+      enum:
+      - progress
+      - result
+      - needs_decision
+      - delivery
+      title: Kind
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    digest:
+      type: string
+      title: Digest
+    workspace_id:
+      type: string
+      title: Workspace Id
+    workspace_name:
+      type: string
+      title: Workspace Name
+    task_id:
+      type: string
+      title: Task Id
+    session_id:
+      type: string
+      title: Session Id
+    run_id:
+      type: string
+      title: Run Id
+    generation:
+      type: integer
+      minimum: 1.0
+      title: Generation
+    excerpt:
+      type: string
+      maxLength: 180
+      title: Excerpt
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - kind
+  - version
+  - digest
+  - workspace_id
+  - workspace_name
+  - task_id
+  - session_id
+  - run_id
+  - generation
+  - excerpt
+  - created_at
+  title: HyperProgressReportPreview
+HyperLatestProgressReport:
+  properties:
+    objective_id:
+      type: string
+      title: Objective Id
+    report:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperProgressReportPreview
+      - type: 'null'
+  additionalProperties: false
+  type: object
+  required:
+  - objective_id
+  - report
+  title: HyperLatestProgressReport

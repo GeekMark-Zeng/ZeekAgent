@@ -5,6 +5,28 @@ import { CoreApi } from "../src/state/api";
 import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => vi.useRealTimers());
 
+it("propagates reminder settings across clients without reloading read history or another objective's preview", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const badge = { query: { limit: 0, include_reminder_count: true } };
+  api.watch("listHyperNotifications", badge);
+  api.watch("listHyperNotifications", { query: { unread_only: true, limit: 30 } });
+  api.watch("getHyperNotificationPreferences");
+  for (const objective_id of ["stock", "other"]) api.watch("getHyperLatestProgressReport", { path: { objective_id } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("configuration.changed", { resource_kind: "hyper_notification_preferences", resource_id: "hyperagent" }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, options]) => [op, options])).toEqual([
+    ["getHyperNotificationPreferences", {}], ["listHyperNotifications", badge],
+  ]);
+  read.mockClear();
+  queue.accept(event("hyper.task.changed", { objective_id: "stock", task_id: "inventory" }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls).toEqual([["getHyperLatestProgressReport", { path: { objective_id: "stock" } }, true]]);
+  queue.dispose();
+});
+
 it("refreshes shared slots once for a burst and updates the preparing workspace queue", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

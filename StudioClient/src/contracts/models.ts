@@ -505,4 +505,8 @@ export interface Schemas {
   RunRecoveryChangedEvent: import("./models/RunRecoveryChangedEvent").RunRecoveryChangedEvent;
   HyperWorkspacePolicy: import("./models/HyperWorkspacePolicy").HyperWorkspacePolicy;
   HyperWorkspacePolicyPatch: import("./models/HyperWorkspacePolicyPatch").HyperWorkspacePolicyPatch;
+  HyperNotificationPreferences: import("./models/HyperNotificationPreferences").HyperNotificationPreferences;
+  HyperNotificationPreferencesPatch: import("./models/HyperNotificationPreferencesPatch").HyperNotificationPreferencesPatch;
+  HyperProgressReportPreview: import("./models/HyperProgressReportPreview").HyperProgressReportPreview;
+  HyperLatestProgressReport: import("./models/HyperLatestProgressReport").HyperLatestProgressReport;
 }

@@ -24,6 +24,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
   task_id?: string;
   workspace_id?: string;
   directorySearch?: boolean;
+  reminderCounts?: boolean;
   contextDecisions?: Set<string>;
   memory_id?: string;
 };
@@ -179,7 +180,8 @@ export class CoreApi {
       const query = this.queries.get(key);
       if (!query || query.count <= 1) {
         this.queries.delete(key);
-        if (operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
+        if (operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
+          operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
           operation === "listHyperContextSources" || operation === "getHyperMemory" ||
           (operation === "listHyperObjectiveInputs" && options.query?.input_revision !== undefined)) {
           this.evict(operation, options);
@@ -330,6 +332,7 @@ export class CoreApi {
             "getHyperObjectiveProgress",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
+        (!scope?.reminderCounts || query.options.query?.include_reminder_count === true) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
         (!scope?.workspace_id || query.operation !== "getHyperTask" ||
           !record(this.cache.get(key)?.data).workspace_id ||
@@ -460,6 +463,12 @@ export class CoreApi {
         this.refresh("getWorkspace", { workspace_id });
         this.refresh("listHyperWorkspaces");
       }
+    } else if (operation === "updateHyperNotificationPreferences") {
+      const observed = record(this.snapshot(this.key("getHyperNotificationPreferences")).data);
+      if (result.database_epoch === observed.database_epoch && number(result.version) >= number(observed.version))
+        this.set("getHyperNotificationPreferences", {}, result);
+      else this.refresh("getHyperNotificationPreferences");
+      this.refresh("listHyperNotifications", { reminderCounts: true });
     } else if (operation === "markHyperNotificationRead") {
       this.refresh("listHyperNotifications", { objective_id: text(record(response.data).objective_id) });
     } else if (operation === "updateHyperAgent") this.refresh("getHyperAgent");

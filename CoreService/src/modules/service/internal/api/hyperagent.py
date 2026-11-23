@@ -23,12 +23,15 @@ from zeekagent.domain.hyper_execution_settings import (
 from zeekagent.domain.hyper_handoffs import HyperFileHandoffState, HyperHandoffFileSource
 from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
+    HyperLatestProgressReport,
     HyperProgressSnapshot,
     HyperWorkspaceReportPage,
 )
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
+    HyperNotificationPreferences,
+    HyperNotificationPreferencesPatch,
     HyperNotificationRead,
     HyperNotificationReadReceipt,
     HyperNotificationSources,
@@ -190,6 +193,46 @@ async def list_workspace_activity(
 
 
 @router.get(
+    "/notification-preferences",
+    operation_id="getHyperNotificationPreferences",
+    summary="Read the local user's coordination reminder preferences",
+)
+async def get_notification_preferences(
+    coordinator: Coordinator, response: Response
+) -> HyperNotificationPreferences:
+    result = await coordinator.notifications.preferences()
+    response.headers["ETag"] = f'"{result.version}"'
+    return result
+
+
+@router.patch(
+    "/notification-preferences",
+    operation_id="updateHyperNotificationPreferences",
+    summary="Change the local user's coordination reminder preferences",
+    response_model=HyperNotificationPreferences,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def update_notification_preferences(
+    body: HyperNotificationPreferencesPatch,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    return mutation_response(await coordinator.notifications.configure(body, key, version))
+
+
+@router.get(
+    "/objectives/{objective_id}/latest-progress-report",
+    operation_id="getHyperLatestProgressReport",
+    summary="Read the latest progress excerpt from an active workspace assignment",
+)
+async def get_latest_progress_report(
+    objective_id: str, coordinator: Coordinator
+) -> HyperLatestProgressReport:
+    return await coordinator.tasks.latest_progress(objective_id)
+
+
+@router.get(
     "/notifications",
     operation_id="listHyperNotifications",
     summary="Browse published coordination notifications",
@@ -198,10 +241,13 @@ async def list_notifications(
     coordinator: Coordinator,
     objective_id: str | None = None,
     unread_only: bool = False,
+    include_reminder_count: bool = False,
     limit: Annotated[int, Query(ge=0, le=200)] = 50,
     cursor: Cursor = None,
 ) -> HyperNotificationPage:
-    return await coordinator.notifications.page(objective_id, unread_only, limit, cursor)
+    return await coordinator.notifications.page(
+        objective_id, unread_only, limit, cursor, include_reminder_count
+    )
 
 
 @router.get(

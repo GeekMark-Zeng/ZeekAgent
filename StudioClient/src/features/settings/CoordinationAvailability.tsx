@@ -4,6 +4,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, text } from "../../state/records";
 import { Button, Toggle } from "../../ui";
+import { CoordinationReminderSettings } from "./CoordinationReminderSettings";
 
 export function CoordinationAvailability({ workspaceId }: { workspaceId?: string }) {
   const { api } = useClient();
@@ -94,6 +95,7 @@ export function CoordinationAvailability({ workspaceId }: { workspaceId?: string
             </p>
           )
         )}
+        {!workspaceId && <CoordinationReminderSettings />}
       </section>
     </Localized>
   );

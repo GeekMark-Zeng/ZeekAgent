@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.149; 229 operations, 184 paths, 505 models.
+Generated from OpenAPI 1.0.0-rc.150; 232 operations, 186 paths, 509 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -240,3 +240,6 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getrununknownoperation"></a>getRunUnknownOperation | GET | `/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}` | Operations |
 | <a id="gethyperworkspacepolicy"></a>getHyperWorkspacePolicy | GET | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
 | <a id="updatehyperworkspacepolicy"></a>updateHyperWorkspacePolicy | PATCH | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
+| <a id="gethypernotificationpreferences"></a>getHyperNotificationPreferences | GET | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
+| <a id="updatehypernotificationpreferences"></a>updateHyperNotificationPreferences | PATCH | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
+| <a id="gethyperlatestprogressreport"></a>getHyperLatestProgressReport | GET | `/api/v1/hyperagent/objectives/{objective_id}/latest-progress-report` | HyperAgent |

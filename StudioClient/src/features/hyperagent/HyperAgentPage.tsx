@@ -27,7 +27,7 @@ import {
 import { ObjectiveHistory } from "./ObjectiveHistory";
 import { objectiveStatus } from "./objective-status";
 import { WorkItemQueue } from "./WorkItemQueue";
-import { NotificationInbox, useNoticeCount, type NoticeFocus } from "./NotificationInbox";
+import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 import "./coordination-console.css";
 
@@ -271,7 +271,7 @@ function Coordination({
       try { localStorage.setItem(selectionKey, origin.objectiveId); } catch { /* Window-local selection still works. */ }
     }
   }, [selectionKey, origin]);
-  const unread = useNoticeCount();
+  const { unread, reminders } = useNoticeCounts();
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const [drawer, setDrawer] = useState(false);
@@ -365,7 +365,7 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
-            <div className="hyper-notice-trigger" data-unread={unread > 0}>
+            <div className="hyper-notice-trigger" data-unread={reminders > 0}>
               <IconButton icon="bell" label="Coordination notifications" aria-pressed={view === "notifications"}
                 aria-description={t("{count} unread").replace("{count}", String(unread))}
                 onClick={() => { setView("notifications"); setHistory(false); }} />

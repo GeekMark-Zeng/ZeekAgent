@@ -408,3 +408,13 @@
   border-block-end: 1px solid var(--line);
 }
 .settings-global-coordination .settings-section-heading { margin: 0; }
+.settings-coordination-reminders {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.settings-coordination-reminders legend { padding: 0; margin-bottom: 4px; font-size: .92em; color: var(--muted); }
+.settings-reminder-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 0; }
+.settings-reminder-row .toggle { flex: 0 0 auto; }
+.settings-coordination-reminders .settings-section-description { margin: 4px 0 0; }

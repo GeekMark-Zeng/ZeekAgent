@@ -5,6 +5,16 @@ reviewed: 2026-11-23
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-23 协调提醒、进度原文与窄窗口
+
+用户可以在常规设置中分别调整普通进度和阶段成果。用两扇独立的 Windows 客户端连接同一测试服务，在设置窗口打开进度预览后，另一窗口的目标对话出现了 North Loading Yard 的实际汇报。点击摘要可以读到原文末句，另有进入工作区会话的入口。打开原文期间收到新版汇报时，当前阅读的版本保持固定。正常退出并重新打开客户端后，两个开关均保留。
+
+另一个工作区 Harbor Ledger 交付了阶段成果，同时 North Loading Yard 仍在等用户回答问题。两项最初都未读。将阶段成果静音、把问题标为已读后，未读列表仍有一份成果，侧栏与铃铛的提醒数为零。打开成果并点击「查看最终答复」定位到了 Harbor Ledger 的原会话，消息编号、版本及内容摘要都与原答复一致。此时未读数归零，另一工作区的原问题仍待回答。两个工作区通过本地受控模型产生这些记录，共调用七次。设置、跨窗口刷新、重启和查看原文没有增加模型调用。
+
+Windows 窗口收窄到 635 像素时，带长路径的目标标题曾把工具栏和输入区的右侧挤出视口。修复后，标题按剩余宽度省略，固定的 HyperAgent 名称、铃铛、目标状态、进度原文入口和发送按钮均可见。实际 Chromium 布局回归覆盖 635 和 560 像素两种宽度。[提醒使用说明](../../../guides/studio-client.md#调整协调提醒) · [查询性能](../../../verification/concurrency.md#进度预览与阶段提醒的读取成本) · [客户端回归](../../../../StudioClient/tests/hyperagent-reminders.test.tsx)
+
+本机验收原图在 `.dev/studio-client/screenshots/hyperagent-reminders-final-20261123/`。安静提醒、原消息和模型用量的核对结果在 `.dev/studio-client/tmp/hyperagent-reminders-final-20261123/quiet-stage-receipt.json` 与同目录的 `after-open.json`。
+
 ## 2026-11-23 用户级 HyperAgent 开关与草稿恢复
 
 在 Windows x64 最终包中，使用 Computer Use 操作鼠标和键盘，在用户设置关闭 HyperAgent，输入 `Review the Harbor delivery checklist.` 并按回车。独立服务显示 0 个目标，本机测试模型收到 0 次请求。正常关闭客户端后重新启动，关闭状态和最后一个字符都保留。通过提示条打开用户设置，重新启用后草稿仍在。手动发送一次，最终得到 1 个目标、1 次规划请求和 1 份分工建议。自动派工保持关闭，工作区工单为 0。

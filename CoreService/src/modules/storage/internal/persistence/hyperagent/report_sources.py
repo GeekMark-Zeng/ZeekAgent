@@ -1,13 +1,17 @@
 """Resolve reports through their original work item, session and execution generation."""
 
+from functools import cache
 from typing import Any
 
-from sqlalchemy import Select, and_, func, select, tuple_
+from sqlalchemy import Select, and_, bindparam, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import (
+    PROGRESS_EXCERPT_LENGTH,
+    HyperLatestProgressReport,
+    HyperProgressReportPreview,
     HyperWorkspaceReport,
     HyperWorkspaceReportPage,
 )
@@ -207,3 +211,48 @@ async def task_reports(
         if len(rows) > limit
         else None,
     )
+
+
+@cache
+def latest_progress_query() -> Select[tuple[Any, ...]]:
+    """Reuse the query shape. Ownership, permissions and the actual report are read every time."""
+    p = workspace_reports.c
+    return (
+        current_report_sources()
+        .add_columns(
+            p.id,
+            p.kind,
+            p.version,
+            p.content_digest.label("digest"),
+            func.substr(p.summary, 1, PROGRESS_EXCERPT_LENGTH + 1).label("excerpt"),
+            p.created_at,
+        )
+        .where(
+            p.objective_id == bindparam("progress_objective"),
+            p.kind == "progress",
+            objectives.c.closure == "open",
+            runs.c.status.in_(("running", "waiting_approval", "waiting_input", "paused")),
+        )
+        .order_by(p.created_at.desc(), p.id.desc())
+        .limit(1)
+    )
+
+
+async def latest_progress_report(
+    conn: AsyncConnection, objective: str
+) -> HyperLatestProgressReport:
+    if not await conn.scalar(select(objectives.c.id).where(objectives.c.id == objective)):
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
+    row = (
+        (await conn.execute(latest_progress_query(), {"progress_objective": objective}))
+        .mappings()
+        .one_or_none()
+    )
+    preview = None
+    if row:
+        fields = {key: row[key] for key in HyperProgressReportPreview.model_fields}
+        excerpt = str(fields["excerpt"])
+        if len(excerpt) > PROGRESS_EXCERPT_LENGTH:
+            fields["excerpt"] = excerpt[: PROGRESS_EXCERPT_LENGTH - 1].rstrip() + "\u2026"
+        preview = HyperProgressReportPreview.model_validate(fields)
+    return HyperLatestProgressReport(objective_id=objective, report=preview)

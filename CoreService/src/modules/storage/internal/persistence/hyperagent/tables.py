@@ -667,6 +667,13 @@ Index(
     workspace_reports.c.id,
 )
 Index("ix_hyper_report_review", workspace_reports.c.review_id)
+goal_progress_date = Index(
+    "ix_hyper_goal_progress_date",
+    workspace_reports.c.objective_id,
+    workspace_reports.c.created_at,
+    workspace_reports.c.id,
+    sqlite_where=workspace_reports.c.kind == "progress",
+)
 directory_activity_indexes = (
     Index(
         "ix_hyper_directory_result_date",

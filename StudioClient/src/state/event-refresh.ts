@@ -4,11 +4,12 @@ import { runOperationQueries, workspaceIntakeQueries, type CoreApi, type Refresh
 
 const operations: Record<string, readonly OperationId[]> = {
   "run.recovery.changed": runOperationQueries,
-  "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask"],
+  "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask", "getHyperLatestProgressReport"],
   "hyper.context.recorded": ["getHyperObjectiveContext"],
   "hyper.notification.published": ["listHyperNotifications"],
   "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
   "hyper.objective.changed": [
+    "getHyperLatestProgressReport",
     "getHyperRestoreReview",
     "listHyperMemories", "getHyperMemory",
     "getHyperObjectiveContext", "listHyperContextSources",
@@ -30,6 +31,7 @@ const operations: Record<string, readonly OperationId[]> = {
   ],
   "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective", "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
+    "getHyperLatestProgressReport",
     "listHyperMemories", "getHyperMemory",
     "listHyperContextSources",
     "listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperJointAttempts", "listHyperTaskInstructions",
@@ -174,12 +176,17 @@ export class EventRefresh {
         this.pending.set(JSON.stringify([operation, workspace_id]), { operation, scope: { workspace_id } });
     }
     const coordinationMemory = event.type === "memory.changed" && event.payload.namespace === "coordination";
+    const reminders = event.type === "configuration.changed" && event.payload.resource_kind === "hyper_notification_preferences";
+    if (reminders) {
+      this.pending.set("getHyperNotificationPreferences", { operation: "getHyperNotificationPreferences" });
+      this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
+    }
     const selected = coordinationMemory
       ? (["listHyperMemories", "getHyperMemory", "listHyperContextSources"] as const)
       : event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
-        : intake || profileChange || profileBatch ? [] : operations[event.type];
+        : reminders || intake || profileChange || profileBatch ? [] : operations[event.type];
     if (selected) {
       for (const operation of selected) {
         if (coordinationMemory && typeof event.payload.memory_id === "string") {

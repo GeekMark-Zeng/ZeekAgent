@@ -1,9 +1,10 @@
 """Read-only coordination notifications and an acknowledgement of the displayed revision."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import ConfigDict, Field, StrictBool, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.hyper_objectives import HyperEpochRequest
 from zeekagent.domain.models import PositiveInt, StrictModel
@@ -47,7 +48,27 @@ class HyperNotification(StrictModel):
 class HyperNotificationPage(StrictModel):
     items: list[HyperNotification]
     unread_count: int = Field(ge=0)
+    reminder_count: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     next_cursor: str | None = None
+
+
+class HyperNotificationPreferences(HyperEpochRequest):
+    version: PositiveInt
+    progress_in_conversation: bool = False
+    stage_badge: bool = True
+
+
+class HyperNotificationPreferencesPatch(HyperEpochRequest):
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+    progress_in_conversation: StrictBool | SkipJsonSchema[None] = None
+    stage_badge: StrictBool | SkipJsonSchema[None] = None
+
+    @model_validator(mode="after")
+    def require_preferences(self) -> Self:
+        changes = self.model_fields_set - {"database_epoch"}
+        if not changes or any(getattr(self, field) is None for field in changes):
+            raise ValueError("Specify a boolean value for each changed notification preference.")
+        return self
 
 
 class HyperNotificationMember(StrictModel):

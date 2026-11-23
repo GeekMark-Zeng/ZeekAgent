@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import type { NoticeFocus } from "./NotificationInbox";
+import { LatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
@@ -779,6 +780,10 @@ export function ObjectiveConversation({
                 <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
+        {id && detail.id === id && detail.intent !== "stopped" && detail.closure !== "completed" &&
+          number(detail.work_item_count) > 0 && !focus && (
+          <LatestWorkspaceProgress key={id} goal={id} title={text(detail.title)} epoch={epoch} />
+        )}
         {id && detail.intent === "stopped" ? (
           <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply} error={error} />
         ) : <form

@@ -6,12 +6,15 @@ from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveCo
 from zeekagent.domain.hyper_handoffs import HyperHandoffFileSource
 from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
+    HyperLatestProgressReport,
     HyperProgressSnapshot,
     HyperWorkspaceReportPage,
 )
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationPage,
+    HyperNotificationPreferences,
+    HyperNotificationPreferencesPatch,
     HyperNotificationRead,
     HyperNotificationSources,
 )
@@ -85,8 +88,17 @@ class CoordinatorSettingsPort(Protocol):
 
 
 class NotificationPort(Protocol):
+    async def preferences(self) -> HyperNotificationPreferences: ...
+    async def configure(
+        self, body: HyperNotificationPreferencesPatch, key: str, version: int
+    ) -> MutationResult: ...
     async def page(
-        self, objective: str | None, unread: bool, limit: int, cursor: str | None
+        self,
+        objective: str | None,
+        unread: bool,
+        limit: int,
+        cursor: str | None,
+        include_reminder_count: bool = False,
     ) -> HyperNotificationPage: ...
     async def sources(
         self, identity: str, limit: int, cursor: str | None
@@ -97,6 +109,7 @@ class NotificationPort(Protocol):
 
 
 class WorkItemQueuePort(Protocol):
+    async def latest_progress(self, objective: str) -> HyperLatestProgressReport: ...
     async def handoff_source(
         self, task_id: str, objective_id: str, handoff_id: str
     ) -> HyperHandoffFileSource: ...

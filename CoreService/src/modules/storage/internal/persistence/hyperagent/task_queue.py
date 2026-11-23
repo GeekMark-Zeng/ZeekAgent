@@ -10,7 +10,7 @@ from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_handoffs import HyperHandoffFileSource, HyperHandoffReference
-from zeekagent.domain.hyper_inquiries import HyperWorkspaceReportPage
+from zeekagent.domain.hyper_inquiries import HyperLatestProgressReport, HyperWorkspaceReportPage
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_tasks import (
     HyperInstructionPage,
@@ -57,7 +57,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence im
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     recipient_has_read,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import task_reports
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    latest_progress_report,
+    task_reports,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
     task_requires_review,
@@ -302,6 +305,11 @@ def task_rows(
 
 
 class WorkItemQueue:
+    async def latest_progress(self, objective: str) -> HyperLatestProgressReport:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await latest_progress_report(connection, objective)
+
     async def handoff_source(
         self, task_id: str, objective_id: str, handoff_id: str
     ) -> HyperHandoffFileSource:

@@ -101,6 +101,12 @@ HyperNotificationPage:
       type: integer
       minimum: 0.0
       title: Unread Count
+    reminder_count:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+      description: Returned when the client requests the preference-filtered reminder count.
     next_cursor:
       anyOf:
       - type: string
@@ -314,3 +320,47 @@ HyperNotificationEvent:
   - type
   - payload
   additionalProperties: true
+HyperNotificationPreferences:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    version:
+      type: integer
+      minimum: 1.0
+      title: Version
+    progress_in_conversation:
+      type: boolean
+      title: Progress In Conversation
+      default: false
+    stage_badge:
+      type: boolean
+      title: Stage Badge
+      default: true
+  additionalProperties: false
+  type: object
+  required:
+  - database_epoch
+  - version
+  title: HyperNotificationPreferences
+HyperNotificationPreferencesPatch:
+  properties:
+    database_epoch:
+      type: string
+      maxLength: 256
+      minLength: 1
+      title: Database Epoch
+    progress_in_conversation:
+      type: boolean
+      title: Progress In Conversation
+    stage_badge:
+      type: boolean
+      title: Stage Badge
+  additionalProperties: false
+  type: object
+  minProperties: 2
+  required:
+  - database_epoch
+  title: HyperNotificationPreferencesPatch

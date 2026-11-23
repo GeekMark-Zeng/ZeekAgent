@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.149; 505 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.150; 509 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -709,6 +709,7 @@ Additional properties: false. Conditional definitions: none.
 | items | yes | `Array<Schemas["HyperNotification"]>` |  |
 | unread_count | yes | `number` | minimum: 0 |
 | next_cursor | no | `(string \| null)` |  |
+| reminder_count | no | `(number \| null)` | Returned when the client requests the preference-filtered reminder count. |
 
 ## HyperNotificationRead
 
@@ -6677,3 +6678,52 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | intake | yes | `"inherit" \| "paused"` |  |
+
+## HyperNotificationPreferences
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| version | yes | `number` | minimum: 1 |
+| progress_in_conversation | no | `boolean` | default: false |
+| stage_badge | no | `boolean` | default: true |
+
+## HyperNotificationPreferencesPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| progress_in_conversation | no | `boolean` |  |
+| stage_badge | no | `boolean` |  |
+
+## HyperProgressReportPreview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| excerpt | yes | `string` | maxLength: 180 |
+| created_at | yes | `string` | format: "date-time" |
+
+## HyperLatestProgressReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| report | yes | `(Schemas["HyperProgressReportPreview"] \| null)` |  |

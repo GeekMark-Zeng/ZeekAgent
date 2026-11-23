@@ -1,0 +1,314 @@
+// @vitest-environment jsdom
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { SettingsPage } from "../src/features/settings/SettingsPage";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({
+  request: vi.fn(),
+  desktopAvailable: () => false,
+}));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+const ok = (data: unknown) => ({ status: 200, headers: {}, data });
+const defaults = {
+  database_epoch: "local",
+  version: 1,
+  progress_in_conversation: false,
+  stage_badge: true,
+};
+const source = {
+  id: "report-a",
+  kind: "progress",
+  version: 1,
+  digest: "digest-a",
+  workspace_id: "ship",
+  workspace_name: "Harbor",
+  task_id: "work",
+  session_id: "chat",
+  run_id: "r",
+  generation: 1,
+  excerpt: "Counted pallets.",
+  created_at: "2026-11-23T01:00:00Z",
+};
+
+it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
+  "keeps the objective toolbar, progress and send action inside a compact desktop window",
+  async () => {
+    const title = "Inspect the incoming shipments at C:/projects/" + "north-loading-yard/".repeat(7);
+    const excerpt = "Counted 42 inbound pallets and matched each label to the shipping manifest. ".repeat(2);
+    localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+    localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "local"]), "goal");
+    bridge.request.mockImplementation(async (op) => {
+      if (op === "getHyperAgent") return ok({ database_epoch: "local" });
+      if (op === "getHyperObjective") return ok({ id: "goal", title, intent: "active", work_item_count: 1 });
+      if (op === "getHyperNotificationPreferences") return ok({ ...defaults, progress_in_conversation: true });
+      if (op === "getHyperLatestProgressReport") return ok({ objective_id: "goal", report: { ...source, excerpt } });
+      return ok({ items: [] });
+    });
+    // Select the compact component tree here. Chromium measures the actual control bounds below.
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 580, 800));
+    let markup: string;
+    try {
+      const { container } = render(
+        <PreferencesProvider>
+          <ClientTestContext value={clientContext()}><HyperAgentPage /></ClientTestContext>
+        </PreferencesProvider>,
+      );
+      await screen.findByRole("button", { name: /Counted 42 inbound pallets/ });
+      for (const name of ["Objective history", "Coordination notifications", "Open objective status", "Send message"]) {
+        screen.getByRole("button", { name }).dataset.measure = name;
+      }
+      screen.getByRole("button", { name: /Counted 42 inbound pallets/ }).dataset.measure = "Progress";
+      markup = container.innerHTML;
+    } finally {
+      measured.mockRestore();
+    }
+    const styles = ["src/styles.css", "src/features/hyperagent/directory.css",
+      "src/features/hyperagent/objectives.css", "src/features/hyperagent/coordination-console.css"];
+    const links = styles.map(path => `<link rel="stylesheet" href="${pathToFileURL(resolve(path)).href}">`);
+    const owner = resolve("../.dev/studio-client/tmp/coordination-layout");
+    await mkdir(owner, { recursive: true });
+    const root = await mkdtemp(join(owner, "case-"));
+    try {
+      await writeFile(join(root, "page.html"), `<!doctype html><meta charset="utf-8">${links.join("")}
+        <div class="app explorer-hidden"><div class="workspace-frame"><main class="main-shell">
+        <div class="page-content"><div class="page-body">${markup}</div></div></main></div></div>`);
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const electron = (await import("electron")).default as unknown as string;
+      await promisify(execFile)(electron, [resolve("tests/helpers/measure-compact-page.cjs"), root], {
+        env, timeout: 18000, windowsHide: true,
+      });
+      const samples: {
+        width: number;
+        headingFits: boolean;
+        controls: { name: string; left: number; right: number }[];
+      }[] = JSON.parse(await readFile(join(root, "bounds.json"), "utf8"));
+      expect(samples.map(sample => sample.width)).toEqual([635, 560]);
+      for (const { width, controls, headingFits } of samples) {
+        expect(controls).toHaveLength(5);
+        const clipped = controls.filter(({ left, right }) => left < 0 || right > width || right <= left);
+        expect(clipped, `Controls clipped at ${width}px`).toEqual([]);
+        expect(headingFits, `The HyperAgent label must stay readable at ${width}px`).toBe(true);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    }
+  },
+  25000,
+);
+
+it("renders visible reminder labels in the selected language as well as the accessible switch names", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "zh-CN" }),
+  );
+  bridge.request.mockImplementation(async (op) =>
+    ok(op === "getHyperNotificationPreferences" ? defaults : { items: [] }),
+  );
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <SettingsPage category="General" theme="system" setTheme={vi.fn()} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const group = await screen.findByRole("group", {
+    name: "\u534f\u8c03\u63d0\u9192",
+  });
+  const label =
+    "\u5728\u4fa7\u680f\u548c\u94c3\u94db\u4e0a\u63d0\u793a\u9636\u6bb5\u7ed3\u679c";
+  expect(within(group).getByText(label)).toBeTruthy();
+  expect(within(group).getByRole("switch", { name: label })).toBeTruthy();
+  expect(
+    within(group).getByText(
+      "\u5ba1\u6279\u3001\u5f85\u7b54\u95ee\u9898\u3001\u963b\u585e\u548c\u6700\u7ec8\u4ea4\u4ed8\u59cb\u7ec8\u4fdd\u7559\u672a\u8bfb\u63d0\u9192\u3002",
+    ),
+  ).toBeTruthy();
+});
+
+it("changes only the selected user reminder setting and leaves critical and read state alone", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  let saved = { ...defaults };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperNotificationPreferences") return ok(saved);
+    if (op === "updateHyperNotificationPreferences") {
+      saved = { ...saved, ...options.body, version: saved.version + 1 };
+      return ok(saved);
+    }
+    return ok({ items: [] });
+  });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <SettingsPage category="General" theme="system" setTheme={vi.fn()} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const stage = await screen.findByRole("switch", {
+    name: "Show stage results on the sidebar and bell",
+  });
+  await waitFor(() => expect(stage.getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(stage);
+  await waitFor(() => expect(stage.getAttribute("aria-checked")).toBe("false"));
+  const progress = screen.getByRole("switch", {
+    name: "Show progress in the objective conversation",
+  });
+  fireEvent.click(progress);
+  await waitFor(() =>
+    expect(progress.getAttribute("aria-checked")).toBe("true"),
+  );
+  const edits = bridge.request.mock.calls.filter(
+    ([op]) => op === "updateHyperNotificationPreferences",
+  );
+  expect(edits.map(([, q]) => [q.headers["If-Match"], q.body])).toEqual([
+    ['"1"', { database_epoch: "local", stage_badge: false }],
+    ['"2"', { database_epoch: "local", progress_in_conversation: true }],
+  ]);
+  expect(edits[0][1].headers["Idempotency-Key"]).not.toBe(
+    edits[1][1].headers["Idempotency-Key"],
+  );
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) => op === "markHyperNotificationRead" || op === "updateHyperAgent",
+    ),
+  ).toBe(false);
+});
+
+it("keeps a muted unread stage in the inbox and opens live progress by its original revision", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  localStorage.setItem(
+    JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "local"]),
+    "goal",
+  );
+  const client = clientContext();
+  bridge.request.mockImplementation(async (op) => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "local" });
+    if (op === "getHyperNotificationPreferences") return ok(defaults);
+    if (op === "getHyperObjective")
+      return ok({
+        id: "goal",
+        title: "Harbor stock",
+        intent: "active",
+        work_item_count: 1,
+      });
+    if (op === "listHyperNotifications")
+      return ok({
+        unread_count: 1,
+        reminder_count: 0,
+        items: [
+          {
+            id: "stage",
+            purpose: "stage",
+            objective_id: "goal",
+            objective_title: "Harbor stock",
+            source_count: 2,
+            semantic_revision: 1,
+            read_revision: 0,
+            state: "recorded",
+            published_at: source.created_at,
+          },
+        ],
+      });
+    if (op === "getHyperLatestProgressReport")
+      return ok({ objective_id: "goal", report: source });
+    if (op === "listHyperTaskReports")
+      return ok({
+        items: [
+          { ...source, summary: "Counted pallets. Full original report." },
+        ],
+      });
+    return ok({ items: [] });
+  });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={client}>
+        <HyperAgentPage />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const bell = await screen.findByRole("button", {
+    name: "Coordination notifications",
+  });
+  await waitFor(() =>
+    expect(bell.getAttribute("aria-description")).toBe("1 unread"),
+  );
+  expect(bell.parentElement?.getAttribute("data-unread")).toBe("false");
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) => op === "getHyperLatestProgressReport",
+    ),
+  ).toBe(false);
+  fireEvent.click(bell);
+  expect(
+    await screen.findByRole("button", { name: "Workspace results (2)" }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Objective conversation" }),
+  );
+  await act(async () => {
+    client.api.set(
+      "getHyperNotificationPreferences",
+      {},
+      { ...defaults, progress_in_conversation: true },
+    );
+  });
+  const latest = await screen.findByRole("button", { name: /Counted pallets/ });
+  fireEvent.click(latest);
+  const dialog = await screen.findByRole("dialog", { name: "Progress report" });
+  expect(
+    await within(dialog).findByText("Counted pallets. Full original report."),
+  ).toBeTruthy();
+  await act(async () => {
+    client.api.set(
+      "getHyperLatestProgressReport",
+      { path: { objective_id: "goal" } },
+      {
+        objective_id: "goal",
+        report: {
+          ...source,
+          id: "report-b",
+          digest: "digest-b",
+          excerpt: "Checked the bay.",
+        },
+      },
+    );
+  });
+  expect(
+    within(dialog).getByText("Counted pallets. Full original report."),
+  ).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("button", { name: /Checked the bay/ })).toBeTruthy();
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) => op === "markHyperNotificationRead",
+    ),
+  ).toBe(false);
+});

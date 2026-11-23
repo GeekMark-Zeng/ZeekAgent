@@ -10,6 +10,8 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotification,
     HyperNotificationMember,
     HyperNotificationPage,
+    HyperNotificationPreferences,
+    HyperNotificationPreferencesPatch,
     HyperNotificationRead,
     HyperNotificationReadReceipt,
     HyperNotificationSources,
@@ -18,6 +20,11 @@ from zeekagent.domain.serialization import canonical_json, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import resolve_sources
+from zeekagent.modules.storage.internal.persistence.hyperagent.notification_preferences import (
+    includes_stage_badge,
+    read_preferences,
+    update_preferences,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     notifications,
     objectives,
@@ -51,8 +58,23 @@ class NotificationJournal:
     def __init__(self, database: Database) -> None:
         self.database = database
 
+    async def preferences(self) -> HyperNotificationPreferences:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await read_preferences(conn)
+
+    async def configure(
+        self, body: HyperNotificationPreferencesPatch, key: str, version: int
+    ) -> MutationResult:
+        return await update_preferences(self.database, body, key, version)
+
     async def page(
-        self, objective: str | None, unread: bool, limit: int, cursor: str | None
+        self,
+        objective: str | None,
+        unread: bool,
+        limit: int,
+        cursor: str | None,
+        include_reminder_count: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = []
@@ -79,15 +101,29 @@ class NotificationJournal:
                     .correlate(notifications)
                     .exists()
                 )
-            unread_count = await conn.scalar(
-                select(func.count()).select_from(notifications).where(*filters, unread_filter)
+            counts = (
+                select(func.count().label("unread"))
+                .select_from(notifications)
+                .where(*filters, unread_filter)
+            )
+            quiet_stages = include_reminder_count and not await includes_stage_badge(conn)
+            if quiet_stages:
+                counts = counts.add_columns(
+                    func.count().filter(n.purpose != "stage").label("reminders")
+                )
+            totals = (await conn.execute(counts)).mappings().one()
+            unread_count = int(totals["unread"])
+            reminder_count = (
+                int(totals.get("reminders", unread_count)) if include_reminder_count else None
             )
             if limit == 0:
                 if cursor:
                     raise ServiceError(
                         ErrorCode.INVALID_REQUEST, "A count-only request does not take a cursor."
                     )
-                return HyperNotificationPage(items=[], unread_count=unread_count or 0)
+                return HyperNotificationPage(
+                    items=[], unread_count=unread_count, reminder_count=reminder_count
+                )
             scope = await DirectoryCursor.for_query(
                 conn, "notifications", canonical_json([objective, unread])
             )
@@ -181,7 +217,8 @@ class NotificationJournal:
             )
         return HyperNotificationPage(
             items=items,
-            unread_count=unread_count or 0,
+            unread_count=unread_count,
+            reminder_count=reminder_count,
             next_cursor=scope.encode(rows[limit - 1].created_at + "|" + rows[limit - 1].id)
             if len(rows) > limit
             else None,

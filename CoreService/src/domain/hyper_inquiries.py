@@ -113,6 +113,19 @@ class HyperWorkspaceReportPage(StrictModel):
     next_cursor: str | None = None
 
 
+PROGRESS_EXCERPT_LENGTH = 180
+
+
+class HyperProgressReportPreview(HyperReportReference):
+    excerpt: str = Field(max_length=PROGRESS_EXCERPT_LENGTH)
+    created_at: datetime
+
+
+class HyperLatestProgressReport(StrictModel):
+    objective_id: str
+    report: HyperProgressReportPreview | None
+
+
 class HyperInquiryReceipt(StrictModel):
     id: str
     kind: InquiryKind

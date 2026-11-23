@@ -18,13 +18,14 @@ export type NoticeFocus =
   | { kind: "input"; id: string; revision: number }
   | { kind: "delivery"; id: string; revision: number };
 
-export function useNoticeCount(enabled = true) {
+export function useNoticeCounts() {
   const count = useQuery(
     "listHyperNotifications",
-    { query: { limit: 0 } },
-    enabled,
+    { query: { limit: 0, include_reminder_count: true } },
   );
-  return count.loaded && !count.error ? number(count.row.unread_count) : 0;
+  const unread = count.loaded && !count.error ? number(count.row.unread_count) : 0;
+  const reminders = typeof count.row.reminder_count === "number" ? Math.min(unread, count.row.reminder_count) : unread;
+  return { unread, reminders };
 }
 
 const titles: Record<string, string> = {

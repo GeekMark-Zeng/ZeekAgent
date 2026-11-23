@@ -19,7 +19,9 @@ reviewed: 2026-11-23
 
 | 入口 | 行为 |
 |---|---|
-| `GET /api/v1/hyperagent/notifications` | 按发布时间从新到旧列出协调通知。支持 `objective_id`、`unread_only` 和游标。活动栏传 `limit=0` 只读取未读数量。 |
+| `GET /api/v1/hyperagent/notifications` | 按发布时间从新到旧列出协调通知。支持 `objective_id`、`unread_only` 和游标。活动栏用 `limit=0&include_reminder_count=true` 在同一快照读取全部未读数和按偏好计算的标记数。 |
+| `GET/PATCH …/notification-preferences` | 读取或修改用户的进度显示与阶段提醒偏好。PATCH 可只传一个开关，并提交数据库代次、强 ETag 和幂等键。 |
+| `GET …/objectives/{id}/latest-progress-report` | 检查工单归属、当前运行代次、授权和依赖，返回一份最多 180 个字符的进度摘录和原文引用。没有符合条件的活动汇报时返回空引用。 |
 | `GET …/objectives/{id}/reviews/{review_id}` | 读取工作区汇报的来源和分析。服务已补派验收时，另返回原始要求、负责工单、参与工单和触发汇报。 |
 | `GET …/notifications/{id}/sources` | 分页读取阶段或最终汇报收录的原始工作区答复。每个入口带有会话、Run、代次、消息版本和摘要。 |
 | `POST …/notifications/{id}/read` | 提交展示时的业务修订、数据库代次和幂等键。回执仅记录这条提醒的已读状态。 |
@@ -99,6 +101,10 @@ reviewed: 2026-11-23
 候选与原报告的处理回执在同一事务登记，正文写入复用现有记忆 Store 的恢复日志。整份报告超出所选模型实际输入容量时，服务分段处理到报告结尾，各段沿用模型原有的输出上限。每段完成后保存原文位置、候选和用量，中断后从已保存的位置继续，最终引用定位到完整报告。已经完成提取的汇报在 Store 重试时复用原回执。接口 `POST /api/v1/hyperagent/memories/{id}/confirm` 使用数据库代次、版本 ETag 和幂等键，可安全重试。全局提取任务列表可以查看这次提取及模型用量，按工作区会话筛选时仅显示该会话自己的任务。[服务与恢复回归](../../../CoreService/tests/api/test_hyperagent_experience.py) · [桌面交互回归](../../../StudioClient/tests/coordination-memories.test.tsx)
 
 ## 协调通知与原记录
+
+提醒偏好在本机服务的 SQLite 中按用户保存，使用独立修订。修改偏好只通知桌面刷新对应设置与标记计数，协调模型、工单和已读回执各自保留原有修订。普通进度默认收在工单详情。用户启用对话预览后，只为当前正在看的目标读取最新摘录。展开时用汇报 ID、版本、摘要、Run 和代次核验原文，阅读中的原文固定到所选版本。
+
+阶段提醒静音时，`unread_count` 仍统计所有未读通知，`reminder_count` 排除阶段结果。通知列表继续提供原始阶段成员。已读的待答问题仍由原生问题接口返回待处理状态。[提醒与来源回归](../../../CoreService/tests/api/test_hyperagent_notification_preferences.py) · [桌面使用说明](../../guides/studio-client.md#调整协调提醒)
 
 活动栏的 HyperAgent 图标会提示有未读通知。打开协调台右上角的铃铛，可查看所有目标的提醒，也可只看未读或当前目标。打开一条审批或问题会定位到原工作区会话中的对应卡片。审批决定和回答仍由原入口提交。同一 Run 同时提出两条审批时，两条提醒分别记已读。重新查询相同的工作区候选项会保留原版本和阅读状态，新候选项出现后才再次提醒。
 

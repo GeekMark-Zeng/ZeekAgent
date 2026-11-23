@@ -20,7 +20,7 @@ import {
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { HyperAgentPage } from "./features/hyperagent/HyperAgentPage";
-import { useNoticeCount } from "./features/hyperagent/NotificationInbox";
+import { useNoticeCounts } from "./features/hyperagent/NotificationInbox";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
@@ -56,7 +56,7 @@ const rail: [Page, IconName, string][] = [
 export default function App() {
   const client = useClient();
   const t = useTranslation();
-  const unreadNotices = useNoticeCount();
+  const notices = useNoticeCounts();
   const {
     page,
     navigate,
@@ -184,9 +184,9 @@ export default function App() {
                 className={`rail-link ${active ? "active" : ""}`}
                 aria-current={active ? "page" : undefined}
                 aria-label={label}
-                data-unread={key === "hyperagent" && unreadNotices > 0}
-                aria-description={key === "hyperagent" && unreadNotices
-                  ? t("{count} unread").replace("{count}", String(unreadNotices)) : undefined}
+                data-unread={key === "hyperagent" && notices.reminders > 0}
+                aria-description={key === "hyperagent" && notices.unread
+                  ? t("{count} unread").replace("{count}", String(notices.unread)) : undefined}
                 data-tooltip={label}
                 onClick={() => navigate(key)}
               >
