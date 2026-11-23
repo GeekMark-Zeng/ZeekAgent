@@ -137,6 +137,7 @@ async def read_run_access(
         or current.mandate_revision < issued.mandate_revision
         or current.permission_epoch < issued.permission_epoch
         or current.source_passages_verified != issued.source_passages_verified
+        or current.development_history_only != issued.development_history_only
         or narrower_permission(
             issued.authorized_permission or issued.permission_level,
             current.authorized_permission or current.permission_level,

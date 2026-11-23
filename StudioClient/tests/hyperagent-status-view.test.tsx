@@ -187,6 +187,19 @@ it("keeps the registered recipient visible and discloses its path and original a
   ).toBeTruthy();
 });
 
+it("identifies the destination of a new session task without offering to take over another development", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkspaceTargets rows={[{ id: "choice", version: 1, basis: "existing_session", state: "registered",
+      original_execution_ref: "session-original", outcome: "Inspect the berth", workspace: { name: "Port" },
+    }]} enabled choose={vi.fn()} adoptionScope={{ objective: "goal", epoch: "db" }} />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByText("Inspect the berth").closest("summary")!);
+  expect(await screen.findByText("New task in this session")).toBeTruthy();
+  expect(screen.getByText("session-original")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Continue an existing task" })).toBeNull();
+});
+
 it("shows eligible original tasks immediately after the workspace is confirmed", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const guide = {

@@ -18,12 +18,16 @@ from zeekagent.modules.storage.internal.persistence.execution_repository import 
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 
 
-def task_turn_filter(development_id: str) -> ColumnElement[bool]:
+def task_turn_filter(development_id: str, *, owned_only: bool = False) -> ColumnElement[bool]:
     turns = (
         select(run_tables.runs.c.turn_id)
         .join(development_executions, development_executions.c.run_id == run_tables.runs.c.id)
         .where(development_executions.c.development_id == development_id)
     )
+    if owned_only:
+        return history.messages.c.turn_id.in_(
+            turns
+        ) & history.session_messages.c.inherited_from.is_(None)
     assigned = select(run_tables.runs.c.turn_id).join(
         development_executions, development_executions.c.run_id == run_tables.runs.c.id
     )
@@ -53,7 +57,13 @@ def execution_history(run: Run, configuration: RunConfiguration, ordinal: int) -
         or_(history.messages.c.turn_id.is_(None), history.messages.c.turn_id.not_in(future))
     )
     if run.development_id is not None and configuration.replay_preview_id is None:
-        query = query.where(task_turn_filter(run.development_id))
+        limit = run.execution_limit or configuration.execution_limit
+        query = query.where(
+            task_turn_filter(
+                run.development_id,
+                owned_only=bool(limit and limit.development_history_only),
+            )
+        )
     return query
 
 

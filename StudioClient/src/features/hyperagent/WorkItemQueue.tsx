@@ -27,6 +27,7 @@ const dispatchReasons: Record<string, string> = {
     "These instructions were accepted for planning only. Start a new objective with dispatch enabled to run the task.",
   workspace_selection_changed:
     "The selected workspace changed. Confirm its identity in a new plan.",
+  session_destination_changed: "The selected session changed or is unavailable. Choose the session again.",
   source_revision_changed:
     "The original instruction no longer matches its recorded revision.",
   dispatch_preparation_failed:
@@ -199,7 +200,8 @@ function Items({ goal, state, total, filter }: {
               <span className="hyper-task-copy">
                 <span className="hyper-task-name">
                   <strong data-no-i18n>{text(row.outcome)}</strong>
-                  {row.priority === "urgent" && ["ready", "waiting_capacity", "waiting_dependency"].includes(state) && (
+                  {row.priority === "urgent" && ["ready", "waiting_capacity", "waiting_dependency", "waiting_session"]
+                    .includes(state) && (
                     <span className="hyper-priority-mark" role="img" aria-label={t("Prioritized")} title={t("Prioritized")}>
                       <Glyph name="priority" weight="fill" size={13} />
                     </span>

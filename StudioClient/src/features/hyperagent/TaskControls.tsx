@@ -54,7 +54,7 @@ export function TaskControls({
   const inQueue =
     !workspaceRun && !task.session_id && task.intent === "active" &&
     task.objective_intent === "active" && !!task.permission_ceiling && !task.dispatch_reason &&
-    ["ready", "waiting_capacity", "waiting_dependency"].includes(text(task.activity));
+    ["ready", "waiting_capacity", "waiting_dependency", "waiting_session"].includes(text(task.activity));
   const ready = new Date(text(task.ready_since));
   const readyTime = Number.isFinite(ready.getTime()) ? ready.toLocaleString(preferences.language, {
     dateStyle: "short", timeStyle: "short",

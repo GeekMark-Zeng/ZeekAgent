@@ -415,6 +415,8 @@ flowchart LR
 
 一个 HyperObjective 可以关联多个工作区的 HyperWorkItem。**独立新任务默认创建新的正常 Session；同一任务的后续指令复用已绑定的 Session 和 Development。** 一次指挥不等于创建一个新会话，也不意味着创建新工作区。用户明确要求在某个既有会话中开展新目标时，可以复用该会话，但需建立独立 Development 并遵守原会话的准入与排队规则。
 
+显式选择既有会话的新任务使用 `existing_session` 定位，原任务占用该会话时工单显示 `waiting_session`。服务在实际派工事务中复核目的地与授权，再登记新 Development。工作区目录和全局指令共用这条路径。[操作、权限与恢复](../../implementation/core-service/hyperagent.md#在已有会话中开始独立任务)
+
 | 指令对应的情况 | 会话和运行处理 |
 |---|---|
 | 独立的新交付目标 | 在已确定工作区创建新 Session 与 Development，避免继承无关任务上下文 |

@@ -246,11 +246,15 @@ async def page(
         t = target_resolutions.c
         choice = (
             await conn.execute(
-                select(t.version, t.state, t.candidates, t.workspace).where(t.id == resolution)
+                select(t.version, t.state, t.candidates, t.workspace, t.basis).where(
+                    t.id == resolution
+                )
             )
         ).first()
         if choice is None:
             raise changed()
+        if choice.basis == "existing_session":
+            return HyperAdoptionPage(items=[])
         if choice.workspace:
             query = query.where(_w.id == choice.workspace["id"])
         elif choice.state == "needs_choice":

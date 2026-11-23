@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.155; 512 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.156; 512 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -585,7 +585,7 @@ Additional properties: false. Conditional definitions: none.
 | state | yes | `"needs_reference" \| "needs_choice" \| "registered"` |  |
 | candidates | yes | `Array<Schemas["HyperWorkspaceSummary"]>` |  |
 | workspace | yes | `(Schemas["HyperWorkspaceSummary"] \| null)` |  |
-| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| null)` |  |
+| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| "existing_session" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
 | instruction_received | no | `boolean` | default: false |
@@ -918,7 +918,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
@@ -930,7 +930,7 @@ Additional properties: false. Conditional definitions: none.
 | closure | yes | `string` |  |
 | run_id | no | `(string \| null)` |  |
 | dispatch_reason | no | `(string \| null)` |  |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | execution | no | `(Schemas["HyperTaskExecution"] \| null)` | default: null |
 | intent | yes | `"active" \| "paused" \| "stopped"` |  |
 | objective_intent | yes | `"active" \| "paused" \| "stopped"` |  |
@@ -969,11 +969,11 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
-| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused"` |  |
+| state | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused"` |  |
 | ready_since | yes | `(string \| null)` |  |
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
-| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
+| activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
 | priority | no | `"normal" \| "urgent"` | default: "normal" |
 
 ## HyperWorkspaceSummary
@@ -1721,6 +1721,7 @@ Additional properties: false. Conditional definitions: none.
 | authorized_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | permission_epoch | no | `number` | default: 0; minimum: 0 |
 | source_passages_verified | no | `boolean` | default: false |
+| development_history_only | no | `boolean` | Restrict automatic conversation history to this independent development.; default: false |
 
 ## Invocation
 

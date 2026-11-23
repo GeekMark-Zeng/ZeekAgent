@@ -305,17 +305,32 @@ class WorkspaceDispatch:
             content_blocks=[InputTextBlock(type="text", text=p.text) for p in reserved.passages]
             or [InputTextBlock(type="text", text=reserved.outcome)]
         )
-        if selected := reserved.adoption:
-            original = await self.starts.runs.configuration(selected.run_id)
-            previous_routes = issued_configuration_routes(original)
-            routes = {k: v for k, v in reserved.routes.items() if previous_routes.get(k) == v}
-            turn = TurnCreate(
-                input=user_input,
-                busy_action="reject",
-                development_action="continue",
-                development_id=selected.development_id,
-                model_ref=reserved.preferences.model_ref or original.model_ref,
-            )
+        selected = reserved.adoption or reserved.session_destination
+        if selected:
+            routes = reserved.routes
+            if reserved.adoption:
+                original = await self.starts.runs.configuration(reserved.adoption.run_id)
+                previous_routes = issued_configuration_routes(original)
+                routes = {k: v for k, v in reserved.routes.items() if previous_routes.get(k) == v}
+                turn = TurnCreate(
+                    input=user_input,
+                    busy_action="reject",
+                    development_action="continue",
+                    development_id=reserved.adoption.development_id,
+                    model_ref=reserved.preferences.model_ref or original.model_ref,
+                )
+            else:
+                turn = TurnCreate(
+                    input=user_input,
+                    busy_action="reject",
+                    development_action="new",
+                    verification_strategy=reserved.verification_strategy,
+                    **(
+                        {"model_ref": reserved.preferences.model_ref}
+                        if reserved.preferences.model_ref
+                        else {}
+                    ),
+                )
             async with self.starts.database.engine.connect() as connection:
                 await connection.exec_driver_sql("BEGIN")
                 row = await require_session(connection, selected.session_id, writable=True)
@@ -362,7 +377,7 @@ class WorkspaceDispatch:
                 require_configuration_routes(configuration, reserved.routes)
                 async with self.starts.database.transaction() as tx:
                     await self.journal.validate(tx, reserved)
-                    if reserved.adoption:
+                    if reserved.adoption or reserved.session_destination:
                         session = prepared.session
                         limit = reserved.limit.model_copy()
                         limit.permission_level = narrower_permission(

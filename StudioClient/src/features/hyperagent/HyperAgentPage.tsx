@@ -233,6 +233,10 @@ function Coordination({
       return "";
     }
   });
+  const sessionKey = JSON.stringify(["zeek-hyper-new-session", scope, epoch]);
+  const [draftSession, setDraftSession] = useState(() => {
+    try { return id ? "" : localStorage.getItem(sessionKey) || ""; } catch { return ""; }
+  });
   const [view, setView] = useState<"conversation" | "directory" | "notifications">(
     "conversation",
   );
@@ -291,12 +295,15 @@ function Coordination({
       return () =>
         api.evict("getHyperObjective", options);
   }, [api, id, visible]);
-  function select(value: string, destination?: NoticeFocus) {
+  function select(value: string, destination?: NoticeFocus, session = "") {
     setFocus(destination);
     setId(value);
+    setDraftSession(session);
     try {
       if (value) localStorage.setItem(selectionKey, value);
       else localStorage.removeItem(selectionKey);
+      if (session) localStorage.setItem(sessionKey, session);
+      else localStorage.removeItem(sessionKey);
     } catch {
       /* The current window can still navigate without persistent storage. */
     }
@@ -415,12 +422,13 @@ function Coordination({
         {view === "notifications" ? (
           <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
         ) : view === "directory" ? (
-          <HyperAgentDirectory />
+          <HyperAgentDirectory startTask={session => select("", undefined, session)} />
         ) : (
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus])}
+              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession])}
               id={id}
+              draftSession={draftSession}
               scope={scope}
               epoch={epoch}
               detail={detail.row}

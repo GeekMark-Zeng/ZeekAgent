@@ -5,6 +5,7 @@ export const activityLabels: Record<string, string> = {
   dispatched: "Dispatched to workspace",
   dispatch_blocked: "Workspace dispatch blocked",
   waiting_dependency: "Waiting for upstream delivery",
+  waiting_session: "Waiting for the selected session",
   awaiting_revalidation: "Waiting to verify updated inputs",
   awaiting_plan: "Awaiting a current plan",
   registered: "Work item registered",
@@ -62,6 +63,7 @@ export function activityAppearance(state: string): {
     case "awaiting_revalidation":
       return { icon: "branch", tone: "waiting" };
     case "waiting_capacity":
+    case "waiting_session":
     case "resume_waiting_capacity":
     case "approved_waiting_capacity":
       return { icon: "clock", tone: "waiting" };

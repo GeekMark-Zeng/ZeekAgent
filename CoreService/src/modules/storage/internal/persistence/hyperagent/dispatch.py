@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import HyperExecutionPreferences
 from zeekagent.domain.hyper_targets import HyperAdoptionCandidate
 from zeekagent.domain.runs import Run
@@ -24,7 +25,10 @@ from zeekagent.modules.storage.internal.persistence.continuation_tables import r
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_binding_revision,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent import adoptions
+from zeekagent.modules.storage.internal.persistence.hyperagent import (
+    adoptions,
+    session_destinations,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
     sync_copy_blocker,
 )
@@ -125,6 +129,7 @@ class DispatchReservation:
     file_instructions: str
     passages: tuple[ReceiverPassage, ...]
     adoption: HyperAdoptionCandidate | None
+    session_destination: NativeReference | None = None
 
     @property
     def instruction_text(self) -> str:
@@ -336,6 +341,11 @@ class DispatchJournal:
             return None
         try:
             passages = await receiver_passages(tx.connection, row["item"], source)
+            destination = (
+                await session_destinations.for_dispatch(tx.connection, row["target_id"])
+                if row["basis"] == "existing_session"
+                else None
+            )
             adoption = (
                 await adoptions.for_dispatch(
                     tx.connection,
@@ -353,7 +363,7 @@ class DispatchJournal:
                 tx,
                 receipt,
                 token,
-                "blocked",
+                "released" if error.retryable else "blocked",
                 str(error.details.get("reason") or error.code.value),
             )
             return None
@@ -367,17 +377,18 @@ class DispatchJournal:
             epoch,
         )
         preferences = HyperExecutionPreferences.model_validate(row["execution_settings"])
+        ceiling = row["permission_ceiling"]
+        if destination and destination.new_session_task:
+            ceiling = narrower_permission(ceiling, destination.new_session_task.permission_ceiling)
         limit = RunExecutionLimit(
             id=new_id("run_limit"),
             work_item_id=row["item"],
             mandate_id=row["mandate"],
             mandate_revision=row["mandate_version"],
-            permission_level=narrower_permission(
-                preferences.permission_level or row["permission_ceiling"],
-                row["permission_ceiling"],
-            ),
-            authorized_permission=row["permission_ceiling"],
+            permission_level=narrower_permission(preferences.permission_level or ceiling, ceiling),
+            authorized_permission=ceiling,
             source_passages_verified=True,
+            development_history_only=destination is not None,
             allowed_model_routes=routes,
         )
         await tx.append_event(
@@ -413,6 +424,7 @@ class DispatchJournal:
             file_instructions=notes,
             passages=passages,
             adoption=adoption,
+            session_destination=destination,
         )
 
     @staticmethod
@@ -533,7 +545,13 @@ class DispatchJournal:
         ):
             raise stale()
 
-        if reserved.adoption:
+        if reserved.session_destination:
+            if (
+                await session_destinations.for_dispatch(tx.connection, current["target_id"])
+                != reserved.session_destination
+            ):
+                raise session_destinations.changed()
+        elif reserved.adoption:
             await adoptions.for_dispatch(
                 tx.connection,
                 b.work_item_id,
@@ -640,6 +658,8 @@ class DispatchJournal:
                 ).where(runs.c.id == run_id, runs.c.session_id == session)
             )
         ).one()
+        if reserved.session_destination and session != reserved.session_destination.session_id:
+            raise session_destinations.changed()
         if reserved.adoption:
             selected = reserved.adoption
             if (session, run.development) != (selected.session_id, selected.development_id):

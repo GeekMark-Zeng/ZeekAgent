@@ -464,6 +464,7 @@ export function QueryError({
 
 export function ObjectiveConversation({
   id,
+  draftSession,
   scope,
   epoch,
   detail,
@@ -474,6 +475,7 @@ export function ObjectiveConversation({
   clearFocus,
 }: {
   id: string;
+  draftSession?: string;
   scope: string;
   epoch: string;
   detail: RecordValue;
@@ -486,7 +488,10 @@ export function ObjectiveConversation({
   const { api, notice } = useClient();
   const t = useTranslation();
   const canSend = canDraft && coordinationEnabled;
-  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id]);
+  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id, ...(draftSession ? [draftSession] : [])]);
+  const sessionPrompt = draftSession
+    ? t("Start a new task in session {session}:").replace("{session}", draftSession)
+    : "";
   const [reply, setReply] = useState<WorkspaceReply | null>(null);
   const [onCurrentPage, setOnCurrentPage] = useState(false);
   function draftSlot(target: WorkspaceReply | null) {
@@ -495,7 +500,11 @@ export function ObjectiveConversation({
       : baseSlot;
   }
   const slot = draftSlot(reply);
-  const [draft, setDraft] = useState(() => readDraft(slot));
+  const [draft, setDraft] = useState(() => {
+    const saved = readDraft(slot);
+    return sessionPrompt && !saved.text ? { ...saved, text: sessionPrompt + " " } : saved;
+  });
+  const hasInstruction = !!draft.text.trim() && draft.text.trim() !== sessionPrompt;
   const [sending, setSending] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
   const [error, setError] = useState("");
@@ -503,6 +512,13 @@ export function ObjectiveConversation({
   const alive = useRef(true),
     busy = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (draftSession && textarea.current) {
+      const editor = textarea.current;
+      editor.focus();
+      editor.setSelectionRange(editor.value.length, editor.value.length);
+    }
+  }, [draftSession]);
   const revision = Number(record(detail.planning).input_revision) || Number(detail.input_revision) || 0;
   const hasPlan = Boolean(
     id && revision && record(detail.planning).status === "proposed",
@@ -595,7 +611,7 @@ export function ObjectiveConversation({
       busy.current ||
       !canSend ||
       savingModel ||
-      !draft.text.trim() ||
+      !hasInstruction ||
       !completeFiles(draft.files || [])
     )
       return;
@@ -998,7 +1014,7 @@ export function ObjectiveConversation({
                 !canSend ||
                 sending ||
                 savingModel ||
-                !draft.text.trim() ||
+                !hasInstruction ||
                 !completeFiles(draft.files || [])
               }
             />

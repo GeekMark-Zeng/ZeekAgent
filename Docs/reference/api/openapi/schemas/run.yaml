@@ -3,6 +3,11 @@ RunExecutionLimit:
   additionalProperties: false
   description: Host-issued permission ceiling bound to a Run and its source mandate.
   properties:
+    development_history_only:
+      default: false
+      title: Development History Only
+      type: boolean
+      description: Restrict automatic conversation history to this independent development.
     source_passages_verified:
       default: false
       title: Source Passages Verified

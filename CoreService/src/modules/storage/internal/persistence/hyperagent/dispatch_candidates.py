@@ -1,6 +1,6 @@
 """Shared eligibility for selecting and explaining new workspace dispatches."""
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select, true
 from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -14,6 +14,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions i
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.session_destinations import is_busy
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     activation_epoch,
     workspace_intake_paused,
@@ -54,6 +55,7 @@ eligible = (
         ).label("chosen_version"),
         target_resolutions.c.outcome,
         target_resolutions.c.basis,
+        target_resolutions.c.id.label("target_id"),
         inputs.c.id.label("source_id"),
         inputs.c.input_revision.label("source_revision"),
         inputs.c.text,
@@ -98,6 +100,13 @@ eligible = (
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == objectives.c.id,
         source_in_plan(inputs, work_items.c.input_revision),
+        case(
+            (
+                target_resolutions.c.basis == "existing_session",
+                ~is_busy(target_resolutions.c.workspace_reference),
+            ),
+            else_=true(),
+        ),
         mandates.c.objective_id == objectives.c.id,
         mandates.c.issuer_ref == inputs.c.id,
         mandates.c.status == "active",

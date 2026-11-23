@@ -118,6 +118,7 @@ HyperTargetResolution:
         - user_choice
         - native_task
         - native_run
+        - existing_session
       - type: 'null'
       title: Basis
     work_item_id:

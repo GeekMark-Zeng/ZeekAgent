@@ -205,7 +205,8 @@ def observations(path: Path, *, immutable: bool, include_goals: bool = True) -> 
                     elif (
                         placement["mandate_status"] == "active"
                         and placement["state"] == "registered"
-                        and placement["basis"] not in ("native_task", "native_run")
+                        and placement["basis"]
+                        not in ("native_task", "native_run", "existing_session")
                     ):
                         ceiling = placement["permission_ceiling"]
                         goal.independent[row["id"]] = narrower_permission(

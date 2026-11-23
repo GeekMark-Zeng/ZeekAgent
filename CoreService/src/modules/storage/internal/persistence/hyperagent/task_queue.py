@@ -66,6 +66,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     task_requires_review,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats
+from zeekagent.modules.storage.internal.persistence.hyperagent.session_destinations import (
+    effective_ceiling,
+    waiting_item,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     dispatch_allowed,
     selection,
@@ -149,6 +153,7 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
             "workspace_dispatch_paused",
         ),
         (plan_outcomes.c.requirement_id.is_(None), "registered"),
+        ((dispatch == "ready") & waiting_item(), "waiting_session"),
         else_=dispatch,
     )
 
@@ -247,15 +252,16 @@ def task_rows(
         )
         statement = statement.add_columns(
             dependency_revision().label("dependency_revision"),
-            select(mandates.c.permission_ceiling)
-            .where(
-                mandates.c.id == "mandate:" + source_id,
-                mandates.c.objective_id == work_items.c.objective_id,
-                mandates.c.status == "active",
-            )
-            .correlate_except(mandates)
-            .scalar_subquery()
-            .label("permission_ceiling"),
+            effective_ceiling(
+                select(mandates.c.permission_ceiling)
+                .where(
+                    mandates.c.id == "mandate:" + source_id,
+                    mandates.c.objective_id == work_items.c.objective_id,
+                    mandates.c.status == "active",
+                )
+                .correlate_except(mandates)
+                .scalar_subquery()
+            ).label("permission_ceiling"),
             select(transitions.c.status)
             .where(
                 transitions.c.scope_kind == "work_item",

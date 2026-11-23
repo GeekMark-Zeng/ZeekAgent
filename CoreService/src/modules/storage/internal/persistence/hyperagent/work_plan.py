@@ -82,6 +82,14 @@ async def reusable_requirement(
                     work_items.c.intent == "active",
                     work_items.c.management_state == "managed",
                     work_items.c.session_id.is_(None),
+                    ~select(target_resolutions.c.id)
+                    .where(
+                        target_resolutions.c.objective_id == work_items.c.objective_id,
+                        target_resolutions.c.work_item_id == work_items.c.id,
+                        target_resolutions.c.input_revision == work_items.c.input_revision,
+                        target_resolutions.c.basis == "existing_session",
+                    )
+                    .exists(),
                     ~select(transitions.c.id)
                     .where(transitions.c.id == "adopt:" + work_items.c.id)
                     .exists(),

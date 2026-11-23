@@ -2,8 +2,10 @@
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 
 _PREFIX = (
@@ -12,6 +14,29 @@ _PREFIX = (
 )
 _EXECUTION_ID = r"(?:session|development|run|turn|hreport|msg)_[0-9a-f]{32}"
 _NATIVE_ID = re.compile(_EXECUTION_ID, re.ASCII)
+_SESSION_ID = r"session_[0-9a-f]{32}"
+_NEW_WORK = (
+    r"(?:new(?:[ \t]+independent)?|independent(?:[ \t]+new)?|separate|another)"
+    r"[ \t]+(?:task|goal|development)"
+)
+_NEW_COMMAND = rf"(?:start|create|begin|open)[ \t]+(?:(?:a|an)[ \t]+)?{_NEW_WORK}"
+_NEW_CHINESE = (
+    r"(?:(?:\u65b0\u5efa|\u65b0\u589e|\u53e6\u5f00)(?:\u4e00\u4e2a|\u4e00\u9879)?"
+    r"(?:\u72ec\u7acb\u7684?|\u65b0\u7684?)?|(?:\u521b\u5efa|\u5f00\u59cb)(?:\u4e00\u4e2a|\u4e00\u9879)?"
+    r"(?:\u65b0\u7684?(?:\u72ec\u7acb\u7684?)?|\u72ec\u7acb\u7684?))(?:\u4efb\u52a1|\u76ee\u6807)"
+)
+_FRESH_SESSION = (
+    rf"(?:please[ \t]+)?{_NEW_COMMAND}[ \t]+in[ \t]+(?:(?:the|this|existing|original)[ \t]+)*"
+    r"(?:(?:session|conversation|chat)[ \t]+)?[\"'\x60\u201c]?"
+    rf"(?P<new_en>{_SESSION_ID})(?![a-z0-9_])"
+    r"[\"'\x60\u201d]?[ \t]*[,\uff0c:\uff1a]?[ \t]*"
+    r"|(?:\u8bf7[ \t]*)?\u5728[ \t]*(?:(?:\u5df2\u6709|\u73b0\u6709|\u539f)?"
+    rf"(?:\u4f1a\u8bdd|\u5bf9\u8bdd)[ \t]*)?[\"'\x60\u201c]?(?P<new_zh>{_SESSION_ID})(?![a-z0-9_])"
+    rf"[\"'\x60\u201d]?[ \t]*(?:\u4e2d|\u91cc)?[ \t]*{_NEW_CHINESE}[ \t]*[,\uff0c:\uff1a]?[ \t]*"
+)
+_FRESH_ACTION = re.compile(
+    rf"[ \t]*(?:(?:please[ \t]+)?{_NEW_COMMAND}\b|(?:\u8bf7)?{_NEW_CHINESE})", re.I
+)
 _CONTINUE = (
     r"(?:(?:please[ \t]+)?(?:continue|resume)[ \t]+"
     r"(?:(?:session|run|task|report|turn|development)[ \t]+)?"
@@ -34,7 +59,7 @@ _REQUEST = (
 )
 _ADDRESS = re.compile(
     r"(?im)(?:^|(?<=[.!?;\u3002\uff01\uff1f\uff1b]))[^\S\r\n]*"
-    rf"(?:{_CONTINUE}|{_LABEL}|{_ASK}|{_REQUEST})"
+    rf"(?:{_FRESH_SESSION}|{_CONTINUE}|{_LABEL}|{_ASK}|{_REQUEST})"
 )
 _SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
 _QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
@@ -95,34 +120,69 @@ def unquoted_ranges(text: str) -> Iterator[tuple[int, int]]:
         yield start, len(text)
 
 
+@dataclass(frozen=True)
+class _Address:
+    start: int
+    end: int
+    instruction: int
+    reference: str
+    fresh: bool
+
+
+def _addresses(text: str) -> Iterator[_Address]:
+    for start, end in unquoted_ranges(text):
+        matches = _ADDRESS.finditer(text, start, end)
+        current = next(matches, None)
+        while current:
+            following = next(matches, None)
+            stop = following.start() if following else end
+            ref = next(value for value in current.groups() if value).strip()
+            action = (
+                _FRESH_ACTION.match(text, current.end(), stop)
+                if ref.startswith("session_")
+                else None
+            )
+            fresh = bool(current["new_en"] or current["new_zh"] or action)
+            body = action.end() if action else current.end()
+            newline = text.find("\n", body, stop)
+            if newline >= 0 and not (
+                fresh and not text[body:newline].strip(" \t\r:;,.-\uff1a\uff0c\u3002")
+            ):
+                stop = newline
+            yield _Address(current.start(), stop, body, ref, fresh)
+            current = following
+
+
+def execution_addresses(text: str) -> Iterator[tuple[str, bool]]:
+    """Distinguish selecting a conversation for fresh work from continuing its original task."""
+    for address in _addresses(text):
+        if address.fresh and not re.search(r"\w", text[address.instruction : address.end]):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Describe the task to start in the selected session.",
+                422,
+                details={"reason": "new_session_instruction_missing"},
+            )
+        if address.reference.startswith("hitem_") or native_execution_reference(address.reference):
+            yield address.reference, address.fresh
+
+
 def addressed_ranges(
     text: str, *, single_sentence: bool = False, keep_execution_line: bool = False
 ) -> Iterator[tuple[int, int, str]]:
     """An explicit 'For workspace: ...' on a line also covers quotes within that clause."""
-    labels = (
-        match
-        for start, end in unquoted_ranges(text)
-        for match in _ADDRESS.finditer(text, start, end)
-    )
-    current = next(labels, None)
-    while current is not None:
-        following = next(labels, None)
-        end = following.start() if following else len(text)
-        newline = text.find("\n", current.end(), end)
-        if newline >= 0:
-            end = newline
-        reference = next(value for value in current.groups() if value).strip()
+    for address in _addresses(text):
+        end, reference = address.end, address.reference
         explicit = keep_execution_line and (
             reference.startswith("hitem_") or native_execution_reference(reference)
         )
         if (
             single_sentence
             and not explicit
-            and (stop := _SENTENCE_END.search(text, current.end(), end))
+            and (stop := _SENTENCE_END.search(text, address.instruction, end))
         ):
             end = stop.end()
-        yield current.start(), end, reference
-        current = following
+        yield address.start, end, reference
 
 
 def source_passages(

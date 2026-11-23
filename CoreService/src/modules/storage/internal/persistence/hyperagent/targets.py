@@ -201,7 +201,7 @@ class TargetJournal:
                 adoption.label("adoption_run_id"),
                 case(
                     (
-                        t.basis.in_(("native_task", "native_run")),
+                        t.basis.in_(("native_task", "native_run", "existing_session")),
                         native_bindings.original_reference(),
                     )
                 ).label("original_execution_ref"),
@@ -290,7 +290,8 @@ class TargetJournal:
         for index, proposal in enumerate(plan.proposals):
             pin = native.by_index.get(index)
             pending = native.pending.get(index)
-            bound = pin or (pending.pin if pending else None)
+            carry = pending if pending and (not pin or pending.pin.new_session_task) else None
+            bound = carry.pin if carry else pin
             reference = bound.reference if bound else (proposal.workspace_reference or "").strip()
             if reference not in cache:
                 offered: list[HyperWorkspaceSummary] = []
@@ -356,7 +357,9 @@ class TargetJournal:
                 answer_text=None,
             )
             if pending:
-                requirement_id, prior_owner = pending.requirement, None
+                requirement_id, prior_owner = pending.requirement, pending.prior_owner
+            elif pin and pin.new_session_task:
+                requirement_id, prior_owner = await create_requirement(tx.connection, row), None
             else:
                 requirement_id, prior_owner = await requirement_for(
                     tx.connection,
@@ -365,11 +368,15 @@ class TargetJournal:
                     source["execution_settings"] or {},
                 )
             requirement_ids.append(requirement_id)
-            if (pin or index in continuations) and requirement_id not in inherited:
+            if (
+                (pin or index in continuations)
+                and not (bound and bound.new_session_task)
+                and requirement_id not in inherited
+            ):
                 await original_tasks.record(tx.connection, requirement_id, decision, now)
             if bound:
                 pin_id = (
-                    native_bindings.input_key(source["id"], reference) if pin else pending.capture
+                    carry.capture if carry else native_bindings.input_key(source["id"], reference)
                 )
                 await self.place_native(
                     tx,
@@ -379,6 +386,7 @@ class TargetJournal:
                     requirement_id,
                     bound,
                     reconsider=pin is not None,
+                    prior_owner=prior_owner,
                 )
                 await native_bindings.bind(
                     tx.connection, row, pin_id, decision["database_epoch"], now
@@ -462,7 +470,8 @@ class TargetJournal:
                 answer_text=None,
             )
             requirement = await create_requirement(conn, row)
-            await original_tasks.record(conn, requirement, source, now)
+            if not pin.new_session_task:
+                await original_tasks.record(conn, requirement, source, now)
             epoch = source["request_epoch"]
             await self.place_native(tx, row, source, epoch, requirement, pin, reconsider=True)
             await native_bindings.bind(
@@ -499,7 +508,20 @@ class TargetJournal:
         pin: NativeReference,
         *,
         reconsider: bool,
+        prior_owner: str | None = None,
     ) -> None:
+        if pin.new_session_task:
+            await self.register(
+                tx,
+                row,
+                pin.workspace,
+                "existing_session",
+                source=source,
+                requirement_id=requirement_id,
+                prior_owner=prior_owner,
+                require_original=False,
+            )
+            return
         current = await lookup(tx.connection, pin.workspace.id)
         row.workspace_reference = pin.reference
         workspace = pin.workspace
@@ -654,6 +676,13 @@ class TargetJournal:
             if result is None:
                 raise missing()
             row = detail(result)
+            if row.basis == "existing_session" and isinstance(body, HyperTaskAdoption):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "This instruction starts an independent task in the selected session.",
+                    409,
+                    details={"reason": "new_development_required"},
+                )
             pin = (
                 await native_bindings.for_target(tx.connection, row.id)
                 if row.basis in ("native_task", "native_run")

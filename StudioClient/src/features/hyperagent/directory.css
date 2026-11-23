@@ -78,6 +78,14 @@
 .hyper-directory-row:hover {
   background: var(--hover);
 }
+.hyper-directory-agent { display: flex; min-width: 0; align-items: center; padding-inline-end: 8px; }
+.hyper-directory-agent .hyper-agent-row { min-width: 0; flex: 1; padding-inline-end: 8px; }
+.hyper-directory-agent:is(:hover, :focus-within) { background: var(--hover); }
+.hyper-directory-agent .hyper-agent-row:hover { background: transparent; }
+.hyper-session-new { flex: none; }
+@media (hover: hover) {
+  .hyper-directory-agent:not(:hover, :focus-within) .hyper-session-new { opacity: 0; }
+}
 .hyper-directory-row[aria-pressed="true"] {
   background: var(--blue-soft);
   box-shadow: inset 2px 0 var(--blue);

@@ -20,6 +20,45 @@ afterEach(() => {
 });
 
 const path = "C:/Harbor yard";
+it("opens a separate addressed draft from a directory session without replacing the general draft", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const session = "session_" + "a".repeat(32);
+  const submissions: unknown[] = [];
+  bridge.request.mockImplementation(async (op, options) => {
+    let data: unknown = { items: [] };
+    if (op === "getHyperAgent") data = { database_epoch: "db", enabled: true };
+    if (op === "listHyperAgents") data = { items: [
+      { session_id: session, session_title: "Harbor invoices", workspace_id: "west", workspace_name: "West" },
+    ] };
+    if (op === "createHyperObjective") {
+      submissions.push(options.body);
+      data = { objective_id: "new-goal", input_id: "source" };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}><HyperAgentPage /></ClientTestContext></PreferencesProvider>);
+  const editor = () => screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
+  await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor(), { target: { value: "Keep my general draft" } });
+  async function chooseSession() {
+    fireEvent.click(screen.getByRole("button", { name: "Workspace directory" }));
+    const row = await screen.findByRole("group", { name: "Harbor invoices" });
+    fireEvent.click(within(row).getByRole("button", { name: "Start a new task in this session" }));
+  }
+  await chooseSession();
+  expect(editor().value).toContain(session);
+  expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
+  const message = editor().value + "Inspect new arrivals.";
+  fireEvent.change(editor(), { target: { value: message } });
+  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  expect(editor().value).toBe("Keep my general draft");
+  await chooseSession();
+  expect(editor().value).toBe(message);
+  expect(submissions).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await vi.waitFor(() => expect(submissions).toEqual([{ database_epoch: "db", text: message }]));
+});
+
 function open(
   receipts: object[],
   currentPath = path,

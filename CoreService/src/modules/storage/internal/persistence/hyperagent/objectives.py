@@ -40,8 +40,7 @@ from zeekagent.domain.hyper_restore import (
     HyperResumeRequest,
 )
 from zeekagent.domain.hyper_source_text import (
-    addressed_ranges,
-    native_execution_reference,
+    execution_addresses,
     objective_title,
 )
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
@@ -63,6 +62,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     adoptions,
     native_bindings,
     plan_extensions,
+    session_destinations,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     current_completion,
@@ -489,13 +489,16 @@ class ObjectiveJournal:
         if reviewed:
             path = f"{ROOT}/{identity}/resume"
         chosen = body.continue_from
-        execution_refs = list(
-            dict.fromkeys(
-                ref
-                for _, _, ref in addressed_ranges(body.text)
-                if ref.startswith("hitem_") or native_execution_reference(ref)
+        addresses = list(execution_addresses(body.text))
+        execution_refs = list(dict.fromkeys(ref for ref, _ in addresses))
+        new_sessions = {ref for ref, fresh in addresses if fresh}
+        if any(ref in new_sessions and not fresh for ref, fresh in addresses):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Name the original development to continue it alongside new work in the session.",
+                409,
+                details={"reason": "ambiguous_session_task"},
             )
-        )
         if chosen and chosen.id not in execution_refs:
             execution_refs.append(chosen.id)
         route_marker = "hroute_" + sha256_hex(key)
@@ -692,7 +695,12 @@ class ObjectiveJournal:
             for ref in execution_refs:
                 if chosen and ref == chosen.id:
                     continue
-                if pin := await adoptions.capture_reference(connection, ref):
+                pin = (
+                    await session_destinations.capture(connection, ref)
+                    if ref in new_sessions
+                    else await adoptions.capture_reference(connection, ref)
+                )
+                if pin:
                     workspace = pin.workspace
                     if explicitly_excluded(
                         workspace_exclusions(body.text),

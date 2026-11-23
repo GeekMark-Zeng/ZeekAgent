@@ -65,7 +65,9 @@ function Workspaces({
   );
 }
 
-function Agents({ workspaceId }: { workspaceId: string }) {
+type NewSessionTask = { startTask?: (session: string) => void };
+
+function Agents({ workspaceId, startTask }: { workspaceId: string } & NewSessionTask) {
   const client = useClient();
   const page = useCoordinationPage(
     "listHyperAgents",
@@ -78,32 +80,44 @@ function Agents({ workspaceId }: { workspaceId: string }) {
         <PageMessage page={page} empty="No workspace sessions in this view." />
         {page.rows.map((row) => {
           const status = text(row.run_status);
+          const session = text(row.session_id);
           return (
-            <button
-              className="hyper-directory-row hyper-agent-row"
-              key={text(row.session_id)}
-              onClick={() => {
-                client.selectWorkspace(text(row.workspace_id));
-                client.selectSession(text(row.session_id));
-              }}
+            <div
+              className="hyper-directory-agent"
+              role="group"
+              aria-label={text(row.session_title)}
+              key={session}
             >
-              <Glyph name="chat" />
-              <span className="hyper-row-copy" data-no-i18n>
-                <strong>{text(row.session_title)}</strong>
-                <small>{text(row.workspace_name)}</small>
-              </span>
-              <span className="hyper-agent-status">
-                {status === "running" && (
-                  <RunningSpinner
-                    label={t("Running")}
-                    className="hyper-running"
-                    size={13}
-                  />
-                )}
-                {t(status ? statusText(status) : "Idle")}
-              </span>
-              <Glyph name="chevron" />
-            </button>
+              <button
+                className="hyper-directory-row hyper-agent-row"
+                onClick={() => {
+                  client.selectWorkspace(text(row.workspace_id));
+                  client.selectSession(session);
+                }}
+              >
+                <Glyph name="chat" />
+                <span className="hyper-row-copy" data-no-i18n>
+                  <strong>{text(row.session_title)}</strong>
+                  <small>{text(row.workspace_name)}</small>
+                </span>
+                <span className="hyper-agent-status">
+                  {status === "running" && (
+                    <RunningSpinner label={t("Running")} className="hyper-running" size={13} />
+                  )}
+                  {t(status ? statusText(status) : "Idle")}
+                </span>
+                <Glyph name="chevron" />
+              </button>
+              {startTask && (
+                <IconButton
+                  type="button"
+                  icon="plus"
+                  label="Start a new task in this session"
+                  className="hyper-session-new"
+                  onClick={() => startTask(session)}
+                />
+              )}
+            </div>
           );
         })}
         <Pager page={page} />
@@ -112,7 +126,7 @@ function Agents({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-function Directory() {
+function Directory({ startTask }: NewSessionTask) {
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState("");
@@ -166,7 +180,7 @@ function Directory() {
                 <WorkspaceRecentWork workspaceId={selected} />
               </div>
             )}
-            <Agents key={selected} workspaceId={selected} />
+            <Agents key={selected} workspaceId={selected} startTask={startTask} />
           </div>
         </section>
       </div>
@@ -174,7 +188,7 @@ function Directory() {
   );
 }
 
-export function HyperAgentDirectory() {
+export function HyperAgentDirectory({ startTask }: NewSessionTask) {
   const client = useClient();
   const generation = useSyncExternalStore(
     client.api.subscribe,
@@ -186,5 +200,5 @@ export function HyperAgentDirectory() {
         <p className="hyper-empty">Connect to view workspace agents.</p>
       </Localized>
     );
-  return <Directory key={JSON.stringify([serviceScope(client), generation])} />;
+  return <Directory key={JSON.stringify([serviceScope(client), generation])} startTask={startTask} />;
 }

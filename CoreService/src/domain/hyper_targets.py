@@ -9,7 +9,9 @@ from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 
-TargetBasis = Literal["id", "path", "alias", "user_choice", "native_task", "native_run"]
+TargetBasis = Literal[
+    "id", "path", "alias", "user_choice", "native_task", "native_run", "existing_session"
+]
 
 
 class HyperTargetResolution(StrictModel):

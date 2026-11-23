@@ -100,7 +100,8 @@ function RegisteredTarget({
       {expanded && (
         <div className="hyper-assignment-detail">
           <code data-no-i18n>{text(workspace.root_path)}</code>
-          {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)} />}
+          {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)}
+            newTask={row.basis === "existing_session"} />}
           {row.basis === "alias" && (
             <small>
               {t("Matched confirmed alias")} · {text(row.workspace_reference)}
@@ -127,11 +128,12 @@ function RegisteredTarget({
   );
 }
 
-function OriginalReference({ reference }: { reference: string }) {
+function OriginalReference({ reference, newTask = false }: { reference: string; newTask?: boolean }) {
   const t = useTranslation();
   return (
     <small className="hyper-native-reference">
-      <span>{t("Original execution")}</span>{" · "}<code data-no-i18n>{reference}</code>
+      <span>{t(newTask ? "New task in this session" : "Original execution")}</span>
+      {" · "}<code data-no-i18n>{reference}</code>
     </small>
   );
 }
@@ -187,6 +189,7 @@ export function WorkspaceTargets({
           const adoption =
             adoptionScope &&
             enabled &&
+            row.basis !== "existing_session" &&
             !row.instruction_received &&
             (open === choiceKey ? (
               <ExistingTaskPicker

@@ -36,6 +36,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     task_plan_revision,
     task_requires_review,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.session_destinations import (
+    effective_ceiling,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import require_activation
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
@@ -122,7 +125,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     inputs.c.id.label("source"),
                     mandates.c.id.label("mandate"),
                     mandates.c.version.label("mandate_version"),
-                    mandates.c.permission_ceiling,
+                    effective_ceiling(mandates.c.permission_ceiling).label("permission_ceiling"),
                 )
                 .select_from(
                     work_items.join(objectives, g.id == w.objective_id)
