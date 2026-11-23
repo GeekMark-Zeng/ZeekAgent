@@ -1,7 +1,9 @@
 """Persist steering and answers, then apply them at an explicit execution boundary."""
 
+from collections.abc import Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from jsonschema import Draft202012Validator
 from pydantic import JsonValue
@@ -10,9 +12,10 @@ from sqlalchemy import insert, select, update
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import Run, RunConfiguration, RunInput, RunInputCreate
-from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.domain.skills import Skill
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.modules.execution.internal.application import mcp_elicitation, workflow_questions
 from zeekagent.modules.execution.internal.application.mcp_elicitation import answer as mcp_answer
 from zeekagent.modules.execution.internal.application.workflow_questions import (
     answer as workflow_answer,
@@ -33,6 +36,9 @@ from zeekagent.modules.storage.api.run_repository import (
     save_run,
 )
 from zeekagent.modules.storage.api.transactions import Database, MutationResult, Transaction
+
+if TYPE_CHECKING:
+    from langgraph.types import Interrupt
 
 
 @dataclass(frozen=True)
@@ -547,3 +553,56 @@ class RunInputService:
                 ),
             )
             return Boundary(updated, tuple(applied))
+
+
+async def publish_mcp_questions(
+    inputs: RunInputService,
+    run: Run,
+    interrupts: "Iterable[Interrupt]",
+    *,
+    recovery: bool = False,
+    within: Transaction | None = None,
+) -> None:
+    for item in interrupts:
+        if not isinstance(item.value, dict) or item.value.get("type") != "mcp_elicitation":
+            continue
+        await inputs.request_question(
+            run.id,
+            run.generation,
+            "The MCP server requests input. Reply with JSON matching "
+            "x-zeek-mcp-resume-schema; use decline or cancel to refuse.\n"
+            + canonical_json(item.value),
+            mcp_elicitation.input_schema(item.value),
+            "mcp_elicitation",
+            request_key=mcp_elicitation.question_key(item.id),
+            recovery=recovery,
+            within=within,
+        )
+
+
+async def publish_workflow_questions(
+    inputs: RunInputService,
+    run: Run,
+    interrupts: "Iterable[Interrupt]",
+    *,
+    recovery: bool = False,
+    within: Transaction | None = None,
+) -> None:
+    for item in interrupts:
+        if (
+            not isinstance(item.value, dict)
+            or item.value.get("type") not in workflow_questions.KINDS
+        ):
+            continue
+        await inputs.request_question(
+            run.id,
+            run.generation,
+            str(item.value.get("prompt", "The workflow requires a decision."))
+            + "\n"
+            + canonical_json(item.value),
+            workflow_questions.input_schema(item.value),
+            "workflow",
+            request_key="workflow:" + item.id,
+            recovery=recovery,
+            within=within,
+        )

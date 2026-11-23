@@ -8,9 +8,12 @@ from sqlalchemy import select
 
 from zeekagent.domain.browser_screenshots import BrowserScreenshot, BrowserScreenshots
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.browser_reports import browser_images, browser_reports
-from zeekagent.modules.storage.api.run_repository import visible_run_owner
+from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
+from zeekagent.modules.storage.internal.persistence.browser_reports import (
+    browser_images,
+    browser_reports,
+)
+from zeekagent.modules.storage.internal.persistence.run_repository import visible_run_owner
 
 
 def _unavailable() -> ServiceError:

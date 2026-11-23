@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-11-23
 ---
 
 # CoreService 模块职责与通信标准
@@ -371,6 +371,8 @@ flowchart TD
 当前清单按模块分别为 `agent` 88、`execution` 66、`service` 34、`context` 10、`memory` 3 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。部分文件仅保留构造阶段的 `Database` 类型；实际导入 SQLAlchemy 的业务文件为 177 个、直接表引用为 164 个，业务模块不再导入具体 `AsyncSqliteStore`。后续仍按完整业务链缩减，不以批量改名或隐藏 SQL 代替解耦。
 
 保留这些访问是为了不把既有原子操作、锁顺序、Store 对账或回执前提拆散。后续修改这些适配时按完整业务操作提取仓储接口，并同步缩减清单；新增模块或新增直接存储导入会被边界检查拒绝。新增业务间通信仍使用窄类型接口，不能把清单当成任意传递数据库或扩大权限的依据。这是原方案“全部通过窄仓储访问”目标仍需逐链路完成的部分。
+
+原始浏览器截图由存储模块读取。读取报告和返回图片清单时分别核对原 Run、会话和操作归属，执行模块保留原有查询入口。MCP 与工作流中断的结构和回答规则仍由各自模块解释；原生提问和启动恢复中的原子登记由已有的运行输入事务适配器负责。[截图读取](../../../CoreService/src/modules/storage/internal/application/browser_screenshots.py) · [问题登记](../../../CoreService/src/modules/execution/internal/application/run_inputs.py)
 
 ## 维护与验证入口
 
