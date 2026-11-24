@@ -19,6 +19,7 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationSources,
 )
 from zeekagent.domain.hyper_objectives import (
+    HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
     HyperInputSubmit,
@@ -202,6 +203,9 @@ class ObjectiveJournalPort(Protocol):
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage: ...
+    async def delivery_outcomes(
+        self, identity: str, delivery: str, limit: int, cursor: str | None
+    ) -> HyperDeliveryOutcomePage: ...
     async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage: ...
     async def history(
         self,

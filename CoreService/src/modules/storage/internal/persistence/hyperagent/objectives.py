@@ -4,7 +4,6 @@ from functools import partial
 from typing import Any, Literal
 
 from sqlalchemy import case, func, insert, select, update
-from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -22,6 +21,7 @@ from zeekagent.domain.hyper_inquiries import (
 )
 from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import (
+    HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
     HyperInputReceipt,
@@ -34,6 +34,7 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_profile_commands import alias_command
+from zeekagent.domain.hyper_reporting import project_ranges, project_text, report_passages
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_restore import (
     HyperRestoreDecision,
@@ -62,6 +63,7 @@ from zeekagent.modules.storage.internal.application.coordination_memories import
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
     addressed_settings,
     adoptions,
+    delivery_reporting,
     native_bindings,
     plan_extensions,
     session_destinations,
@@ -75,6 +77,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal i
     context_page,
     source_page,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_outcomes import outcome_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     ADDRESSED,
     addressed_recipients,
@@ -155,7 +158,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     issue_source_mandate,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import record_source
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import (
+    previous_submission,
+    record_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     requirement_page,
     unassigned_required,
@@ -325,6 +331,13 @@ class ObjectiveJournal:
             await connection.exec_driver_sql("BEGIN")
             return await progress_snapshot(connection, identity, self.task_queue)
 
+    async def delivery_outcomes(
+        self, identity: str, delivery: str, limit: int, cursor: str | None
+    ) -> HyperDeliveryOutcomePage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await outcome_page(conn, identity, delivery, limit, cursor)
+
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage:
@@ -406,6 +419,7 @@ class ObjectiveJournal:
                     "completions",
                     "deliveries",
                     "setting_changes",
+                    "reporting",
                     "inquiry",
                     "workspace_registrations",
                     "additional_targets_plan_revision",
@@ -467,6 +481,9 @@ class ObjectiveJournal:
             notices = await historical_completions(
                 connection, identity, [row.input_revision for row in rows[:limit]]
             )
+            reporting = await delivery_reporting.reporting_records(
+                connection, identity, [row.id for row in rows[:limit]]
+            )
         items = [
             HyperInputSummary.model_validate(
                 {
@@ -476,6 +493,7 @@ class ObjectiveJournal:
                     "workspace_registrations": directories.get(row.id, []),
                     "deliveries": deliveries.get(row.id, []),
                     "setting_changes": changes.get(row.id, []),
+                    "reporting": reporting.get(row.id, {}).get("request"),
                     "additional_targets_plan_revision": row.additional_targets_plan_revision,
                     "completions": notices.get(row.input_revision, []),
                     "inquiry": readbacks.get(row.id),
@@ -498,6 +516,17 @@ class ObjectiveJournal:
         plan_view: PlanView = "full",
     ) -> MutationResult:
         digest = content_digest(body.text)
+        reporting = report_passages(body.text)
+        report_ranges = [(p.start, p.end) for p in reporting]
+        work_text = project_text(body.text, report_ranges)
+        work_body = body.model_copy(update={"text": work_text}) if reporting else body
+        report_only = bool(reporting and not work_text.strip())
+        if report_only and (reviewed or body.file_handoffs):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Describe the work for this recovery or file handoff.",
+                422,
+            )
         settings = (
             body.execution_settings.model_dump(mode="json") if body.execution_settings else None
         )
@@ -506,7 +535,7 @@ class ObjectiveJournal:
         if reviewed:
             path = f"{ROOT}/{identity}/resume"
         chosen = body.continue_from
-        addresses = list(execution_addresses(body.text))
+        addresses = list(execution_addresses(work_text))
         execution_refs = list(dict.fromkeys(ref for ref, _ in addresses))
         new_sessions = {ref for ref, fresh in addresses if fresh}
         if any(ref in new_sessions and not fresh for ref, fresh in addresses):
@@ -521,23 +550,23 @@ class ObjectiveJournal:
         route_marker = "hroute_" + sha256_hex(key)
         lookup: ModelLookup | None = None
         command = (
-            directory_instruction(body.text, standalone=True)
+            directory_instruction(work_text, standalone=True)
             if self.registrations and not body.file_handoffs and not chosen and not execution_refs
             else None
         )
         capture: PreparedDirectory | None = None
         profile_command = (
-            alias_command(body.text)
+            alias_command(work_text)
             if settings is None and not body.file_handoffs and not chosen
             else None
         )
         kind = (
-            inquiry_kind(body.text)
+            inquiry_kind(work_text)
             if identity and settings is None and not body.file_handoffs and not chosen
             else None
         )
         span = (
-            explicit_preference(body.text)
+            explicit_preference(work_text)
             if (
                 self.preferences
                 and settings is None
@@ -565,7 +594,11 @@ class ObjectiveJournal:
             *,
             preparing: bool = False,
         ) -> tuple[str | None, dict[str, ExecutionOwner], dict[str, NativeReference], list[str]]:
-            if preparing and (await previous_submission(connection))[0] is not None:
+            if (
+                preparing
+                and (await previous_submission(connection, identity, key, route_marker))[0]
+                is not None
+            ):
                 # A durable receipt can outlive its original model, permission and replay cache.
                 return None, {}, {}, []
             target = identity
@@ -582,7 +615,7 @@ class ObjectiveJournal:
                 if pin:
                     workspace = pin.workspace
                     if explicitly_excluded(
-                        workspace_exclusions(body.text),
+                        workspace_exclusions(work_text),
                         workspace.id,
                         workspace.name,
                         workspace.root_path,
@@ -608,9 +641,11 @@ class ObjectiveJournal:
 
         async def prepare() -> None:
             nonlocal lookup, snapshot, roots, capture, edits
+            if report_only:
+                return
             if command and self.registrations:
                 if not await self.registrations.already_submitted(identity, key):
-                    capture = await self.registrations.prepare_command(identity, body, command)
+                    capture = await self.registrations.prepare_command(identity, work_body, command)
                 return
             if reviewed and identity:
                 roots = await verify_review_roots(
@@ -654,49 +689,17 @@ class ObjectiveJournal:
             ):
                 edits = await addressed_settings.prepare_message(
                     self.database,
-                    body,
+                    work_body,
                     lookup,
                     self.settings_control,
                     partial(locate, preparing=True),
                 )
 
-        async def previous_submission(
-            connection: AsyncConnection,
-        ) -> tuple[RowMapping | None, str | None]:
-            previous = select(
-                inputs.c.objective_id,
-                inputs.c.id,
-                inputs.c.input_revision,
-                inputs.c.accepted_version,
-                inputs.c.request_epoch,
-                inputs.c.content_digest,
-                inputs.c.execution_settings,
-                inputs.c.delivery_state,
-            ).where(
-                inputs.c.client_request_id == key,
-                inputs.c.issuer_kind == "user",
-            )
-            prior_route = None
-            if identity is None:
-                prior_route = await connection.scalar(
-                    select(transitions.c.cause_ref).where(transitions.c.id == route_marker)
-                )
-            if prior_route:
-                previous = previous.where(inputs.c.id == prior_route)
-            elif identity is None:
-                previous = previous.join(
-                    objectives, objectives.c.id == inputs.c.objective_id
-                ).where(
-                    objectives.c.client_request_id == key,
-                    inputs.c.input_revision == 1,
-                )
-            else:
-                previous = previous.where(inputs.c.objective_id == identity)
-            return (await connection.execute(previous)).mappings().one_or_none(), prior_route
-
         async def accept(tx: Transaction) -> MutationResult:
             connection = tx.connection
-            existing, prior_route = await previous_submission(connection)
+            existing, prior_route = await previous_submission(
+                connection, identity, key, route_marker
+            )
             if existing:
                 if reviewed:
                     raise ServiceError(
@@ -714,6 +717,10 @@ class ObjectiveJournal:
                     addressed_settings.CONFIGURED,
                 ):
                     recorded = await addressed_settings.selected_source(
+                        connection, existing.objective_id, existing.id
+                    )
+                if recorded is None and existing.delivery_state == delivery_reporting.REPORTING:
+                    recorded = await delivery_reporting.selected_report(
                         connection, existing.objective_id, existing.id
                     )
                 if (
@@ -806,7 +813,7 @@ class ObjectiveJournal:
                     insert(objectives).values(
                         id=objective_id,
                         client_request_id=key,
-                        title=objective_title(body.text),
+                        title=objective_title(work_text.strip() or body.text),
                         input_revision=1,
                         requirements_revision=1,
                         version=1,
@@ -814,6 +821,22 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
+            if report_only:
+                source, revision, version = await delivery_reporting.accept_reporting(
+                    tx, objective_id, body, key, reporting, new_goal=target is None
+                )
+                if identity is None and target:
+                    await record_global_route(
+                        connection,
+                        route_marker,
+                        objective_id,
+                        source,
+                        revision,
+                        version,
+                        body.database_epoch,
+                        now,
+                    )
+                return receipt(objective_id, source, revision, version)
             if capture and self.registrations:
                 source, revision, version = await self.registrations.record_command(
                     tx, objective_id, body, key, capture
@@ -901,7 +924,7 @@ class ObjectiveJournal:
                     routed = await addressed_recipients(
                         connection,
                         row,
-                        body.text,
+                        work_text,
                         resolved,
                         chosen,
                         native_references=frozenset(native),
@@ -915,6 +938,11 @@ class ObjectiveJournal:
                         details={"reason": "execution_recipient_unclear"},
                     )
                 work = edits.work(routed)
+                if report_ranges:
+                    work = {
+                        owner: project_ranges(body.text, ranges, report_ranges)
+                        for owner, ranges in work.items()
+                    }
                 settings_only = bool(routed and not work and not native)
                 if not routed:
                     await supersede_rules(connection, objective_id, now)
@@ -992,6 +1020,9 @@ class ObjectiveJournal:
                     body.database_epoch,
                     now,
                 )
+            await delivery_reporting.record_reporting(
+                connection, objective_id, input_id, revision, body, reporting, now
+            )
             if routed:
                 assert self.planning and lookup
                 config, config_revision = await selection(connection)
@@ -1045,7 +1076,7 @@ class ObjectiveJournal:
                         input_id,
                         revision,
                         body.database_epoch,
-                        body.text,
+                        work_text,
                         lookup,
                         model.routes,
                         now,
@@ -1077,7 +1108,9 @@ class ObjectiveJournal:
                 tx.may_unblock_runs = True
             else:
                 await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
-                await record_source(connection, objective_id, input_id, revision, body.text)
+                await record_source(
+                    connection, objective_id, input_id, revision, work_text, reporting=report_ranges
+                )
                 transition_id = new_id("transition")
                 await connection.execute(
                     insert(transitions).values(

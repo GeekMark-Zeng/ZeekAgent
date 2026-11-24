@@ -512,6 +512,23 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         messages = (await client.get(detail_url + "/inputs")).json()["items"]
         assert messages[0]["completions"] == [detail["completion"]]
         report_id = detail["completion"]["id"]
+        outcomes_url = detail_url + "/deliveries/" + report_id + "/outcomes"
+        outcomes = (await client.get(outcomes_url)).json()["items"]
+        released = outcomes[2]
+        assert released["state"] == "joint_verified"
+        assert released["file_version"] == {
+            field: joint["source"][field]
+            for field in (
+                "handoff_id",
+                "producer_task_id",
+                "publication_id",
+                "publication_version",
+                "digest",
+                "path",
+            )
+        }
+        assert released["reply"]["task_id"] == checklist[2]["owner_task_id"]
+        assert released["reply"]["digest"] == checklist[2]["evidence"]["message_digest"]
         inbox = (await client.get(ROOT + "/notifications", params={"objective_id": goal})).json()
         (report,) = [notice for notice in inbox["items"] if notice["purpose"] == "final"]
         assert (
@@ -579,5 +596,12 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         assert history[0]["completions"] == [detail["completion"]]
         after = (await client.get(detail_url + "/requirements")).json()["items"]
         assert after[0]["state"] == "local_verified" and after[2]["state"] == "evidence_stale"
+        history_outcomes = (await client.get(outcomes_url)).json()["items"]
+        assert history_outcomes[0] == outcomes[0]
+        assert history_outcomes[2] == {
+            "id": released["id"],
+            "requirement": released["requirement"],
+            "state": "evidence_stale",
+        }
         async with app.state.connections.engine.connect() as connection:
             assert await connection.scalar(notice_count) == 1

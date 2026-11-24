@@ -17,9 +17,13 @@ from zeekagent.domain.hyper_inquiries import (
 )
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
+from zeekagent.domain.hyper_reporting import ReportPassage, report_passages
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    record_local_reporting,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
@@ -87,6 +91,7 @@ async def record_local_input(
     edit: HyperProfileEdit | None = None,
     *,
     source_id: str | None = None,
+    reporting: list[ReportPassage] | None = None,
 ) -> tuple[str, int, int]:
     g = objectives.c
     current = (
@@ -133,6 +138,15 @@ async def record_local_input(
                 "version": current.version,
             },
         )
+    )
+    await record_local_reporting(
+        tx.connection,
+        goal,
+        source,
+        revision,
+        body,
+        report_passages(body.text) if reporting is None else reporting,
+        now,
     )
     return source, revision, current.version
 

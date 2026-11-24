@@ -3,6 +3,7 @@
 import os
 import re
 from collections import deque
+from dataclasses import replace
 
 from pydantic import JsonValue
 from sqlalchemy import func, select, tuple_
@@ -14,6 +15,10 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.coordination import CoordinationInput, ReceiverPassage
 from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    reporting_records,
+    work_from_record,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
     execution_owner,
 )
@@ -131,6 +136,12 @@ async def receiver_passages(
         # A multi-item plan or an unassigned note cannot authorize forwarding the whole input.
         if await conn.scalar(select(select(s.source_input_id).where(*this_plan).exists())):
             return ()
+        rules = await reporting_records(conn, source.objective_id, [source.input_id])
+        if record := rules.get(source.input_id):
+            projected = work_from_record(source.text, record)
+            if not projected.strip():
+                return ()
+            source = replace(source, text=projected)
         reference = target.workspace_reference
         if reference and not await conn.scalar(
             select(select(t.id).where(*plan, t.proposal_index != target.proposal_index).exists())

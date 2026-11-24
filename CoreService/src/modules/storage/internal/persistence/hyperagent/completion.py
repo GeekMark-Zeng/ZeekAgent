@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import or_, select, true, update
+from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -13,6 +13,9 @@ from zeekagent.domain.hyper_tasks import HyperTaskDetail
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    goal_reporting,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
     execution_report,
@@ -266,6 +269,9 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
     now = utc_now().isoformat()
     signature = content_digest(manifest)
     revision = manifest["input_revision"]
+    if reporting := await goal_reporting(connection, goal):
+        # Presentation instructions do not change the identity of the accepted evidence.
+        manifest["reporting"] = reporting.model_dump(mode="json")
     # The authoritative recheck, closure and notification share the same short write transaction.
     # No model call, file read, timer or asynchronous publication can intervene.
     published = await connection.scalar(
@@ -321,31 +327,38 @@ async def current_completion(connection: AsyncConnection, goal: str) -> HyperFin
     if not manifest:
         return None
     row = (
-        await connection.execute(
-            select(notifications.c.id, notifications.c.created_at).where(
-                notifications.c.objective_id == goal,
-                notifications.c.purpose == "final",
-                notifications.c.subject_kind == "objective",
-                notifications.c.subject_id == goal,
-                notifications.c.batch_key == content_digest(manifest),
-                notifications.c.status == "published",
+        (
+            await connection.execute(
+                _notice_projection.where(
+                    notifications.c.objective_id == goal,
+                    notifications.c.purpose == "final",
+                    notifications.c.subject_kind == "objective",
+                    notifications.c.subject_id == goal,
+                    notifications.c.batch_key == content_digest(manifest),
+                    notifications.c.status == "published",
+                )
             )
         )
-    ).first()
-    return final_notice(row.id, row.created_at, manifest) if row else None
-
-
-def final_notice(identity: str, created_at: str, manifest: dict[str, Any]) -> HyperFinalNotice:
-    return HyperFinalNotice.model_validate(
-        {
-            "id": identity,
-            "published_at": created_at,
-            "input_revision": manifest["input_revision"],
-            "requirements_revision": manifest["requirements_revision"],
-            "outcome_count": len(manifest["outcomes"]),
-            "joint_reports": manifest.get("joint_reports", []),
-        }
+        .mappings()
+        .first()
     )
+    return (
+        HyperFinalNotice.model_validate(dict(row) | {"joint_reports": row.joint_reports or []})
+        if row
+        else None
+    )
+
+
+_n = notifications.c
+_notice_projection = select(
+    _n.id,
+    _n.created_at.label("published_at"),
+    _n.source_refs["input_revision"].as_integer().label("input_revision"),
+    _n.source_refs["requirements_revision"].as_integer().label("requirements_revision"),
+    func.json_array_length(_n.source_refs, "$.outcomes").label("outcome_count"),
+    _n.source_refs["joint_reports"].label("joint_reports"),
+    _n.source_refs["reporting"].label("reporting"),
+)
 
 
 async def historical_completions(
@@ -357,19 +370,19 @@ async def historical_completions(
         return {}
     n = notifications.c
     rows = await connection.execute(
-        select(n.id, n.created_at, n.source_refs)
-        .where(
+        _notice_projection.where(
             n.objective_id == goal,
             n.purpose == "final",
             n.subject_kind == "objective",
             n.subject_id == goal,
             n.status.in_(("published", "restore_history")),
             n.semantic_revision.in_(revisions),
-        )
-        .order_by(n.created_at, n.id)
+        ).order_by(n.created_at, n.id)
     )
     by_revision: dict[int, list[HyperFinalNotice]] = {}
-    for identity, created_at, manifest in rows:
-        notice = final_notice(identity, created_at, manifest)
+    for row in rows.mappings():
+        notice = HyperFinalNotice.model_validate(
+            dict(row) | {"joint_reports": row.joint_reports or []}
+        )
         by_revision.setdefault(notice.input_revision, []).append(notice)
     return by_revision

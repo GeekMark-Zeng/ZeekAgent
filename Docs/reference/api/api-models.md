@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.157; 512 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.158; 515 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -123,22 +123,23 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| reporting | no | `(Schemas["HyperDeliveryReporting"] \| null)` | default: null |
+| additional_targets_plan_revision | no | `(number \| null)` | Active plan extended by this original user input. |
+| workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` |  |
+| profile_edit | no | `(Schemas["HyperProfileEdit"] \| null)` |  |
+| inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
 | id | yes | `string` |  |
 | issuer_kind | yes | `"user" \| "coordinator"` |  |
 | text | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | delivery_state | yes | `string` |  |
+| deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
+| setting_changes | no | `Array<Schemas["HyperTaskSettingsReceipt"]>` | Work-item configuration decisions recorded at the time of this user message. |
 | completions | no | `Array<Schemas["HyperFinalNotice"]>` |  |
 | execution_settings | yes | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
 | file_handoffs | no | `Array<Schemas["HyperFileHandoffState"]>` |  |
 | created_at | yes | `string` | format: "date-time" |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
-| deliveries | no | `Array<Schemas["HyperInputDelivery"]>` |  |
-| inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
-| profile_edit | no | `(Schemas["HyperProfileEdit"] \| null)` |  |
-| workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` |  |
-| additional_targets_plan_revision | no | `(number \| null)` | Active plan extended by this original user input. |
-| setting_changes | no | `Array<Schemas["HyperTaskSettingsReceipt"]>` | Work-item configuration decisions recorded at the time of this user message. |
 
 ## HyperObjectiveDetail
 
@@ -330,6 +331,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| reporting | no | `(Schemas["HyperDeliveryReporting"] \| null)` | default: null |
 | id | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | requirements_revision | yes | `number` | minimum: 1 |
@@ -382,6 +384,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| summary_digest | no | `(string \| null)` | default: null |
 | joint | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 | task_id | yes | `string` |  |
 | run_id | yes | `string` |  |
@@ -6775,3 +6778,37 @@ Additional properties: false. Conditional definitions: none.
 | workspace_id | no | `(Schemas["Id"] \| null)` |  |
 | reason | no | `(string \| null)` |  |
 | message | no | `(string \| null)` |  |
+
+## HyperDeliveryReporting
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| fields | no | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
+| notes | no | `Array<string>` |  |
+
+## HyperDeliveryOutcome
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| requirement | yes | `string` |  |
+| state | yes | `"local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required"` |  |
+| reply | no | `(Schemas["HyperReportReference"] \| null)` | default: null |
+| check | no | `(string \| null)` | default: null |
+| verification_summary | no | `(string \| null)` | default: null |
+| snapshot_digest | no | `(string \| null)` | default: null |
+| process_ids | no | `Array<string>` |  |
+| file_version | no | `(Schemas["HyperSourceVersion"] \| null)` | default: null |
+
+## HyperDeliveryOutcomePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperDeliveryOutcome"]>` |  |
+| next_cursor | yes | `(string \| null)` |  |

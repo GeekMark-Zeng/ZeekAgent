@@ -1,0 +1,212 @@
+HyperDeliveryReporting:
+  additionalProperties: false
+  properties:
+    fields:
+      items:
+        enum:
+        - outcomes
+        - versions
+        - verification
+        - limitations
+        type: string
+      title: Fields
+      type: array
+    notes:
+      items:
+        type: string
+      title: Notes
+      type: array
+  title: HyperDeliveryReporting
+  type: object
+HyperDeliveryOutcome:
+  additionalProperties: false
+  properties:
+    id:
+      title: Id
+      type: string
+    requirement:
+      title: Requirement
+      type: string
+    state:
+      enum:
+      - local_verified
+      - joint_verified
+      - evidence_stale
+      - review_required
+      title: State
+      type: string
+    reply:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperReportReference
+      - type: 'null'
+      default: null
+    check:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Check
+    verification_summary:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Verification Summary
+    snapshot_digest:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Snapshot Digest
+    process_ids:
+      items:
+        type: string
+      title: Process Ids
+      type: array
+    file_version:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperSourceVersion
+      - type: 'null'
+      default: null
+  required:
+  - id
+  - requirement
+  - state
+  title: HyperDeliveryOutcome
+  type: object
+HyperDeliveryOutcomePage:
+  additionalProperties: false
+  properties:
+    items:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperDeliveryOutcome
+      title: Items
+      type: array
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  required:
+  - items
+  - next_cursor
+  title: HyperDeliveryOutcomePage
+  type: object
+HyperFinalReport:
+  properties:
+    task_id:
+      type: string
+      title: Task Id
+    process_id:
+      type: string
+      title: Process Id
+    artifact_id:
+      type: string
+      title: Artifact Id
+  additionalProperties: false
+  type: object
+  required:
+  - task_id
+  - process_id
+  - artifact_id
+  title: HyperFinalReport
+HyperFinalNotice:
+  properties:
+    reporting:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperDeliveryReporting'
+      - type: 'null'
+      default: null
+    id:
+      type: string
+      title: Id
+    input_revision:
+      type: integer
+      minimum: 1.0
+      title: Input Revision
+    requirements_revision:
+      type: integer
+      minimum: 1.0
+      title: Requirements Revision
+    outcome_count:
+      type: integer
+      minimum: 1.0
+      title: Outcome Count
+    published_at:
+      type: string
+      format: date-time
+      title: Published At
+    joint_reports:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperFinalReport'
+      type: array
+      title: Joint Reports
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - input_revision
+  - requirements_revision
+  - outcome_count
+  - published_at
+  title: HyperFinalNotice
+HyperRequirementEvidence:
+  properties:
+    summary_digest:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Summary Digest
+      default: null
+    joint:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
+      - type: 'null'
+    task_id:
+      type: string
+      title: Task Id
+    run_id:
+      type: string
+      title: Run Id
+    generation:
+      type: integer
+      minimum: 1.0
+      title: Generation
+    snapshot_id:
+      type: string
+      title: Snapshot Id
+    snapshot_digest:
+      type: string
+      title: Snapshot Digest
+    message_id:
+      type: string
+      title: Message Id
+    message_version:
+      type: integer
+      minimum: 1.0
+      title: Message Version
+    message_digest:
+      type: string
+      title: Message Digest
+    check:
+      type: string
+      title: Check
+    process_ids:
+      items:
+        type: string
+      type: array
+      title: Process Ids
+  additionalProperties: false
+  type: object
+  required:
+  - task_id
+  - run_id
+  - generation
+  - snapshot_id
+  - snapshot_digest
+  - message_id
+  - message_version
+  - message_digest
+  - check
+  - process_ids
+  title: HyperRequirementEvidence

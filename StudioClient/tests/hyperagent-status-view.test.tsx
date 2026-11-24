@@ -26,6 +26,58 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("opens the verified workspace reply from the final summary and loads historical outcomes on demand", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const selectWorkspace = vi.fn();
+  const selectSession = vi.fn();
+  const fetched: string[] = [];
+  bridge.request.mockImplementation(async (op, args) => {
+    let data: unknown = { items: [] };
+    if (op === "listHyperObjectiveInputs") data = { items: [
+      { id: "note", input_revision: 2, issuer_kind: "user", text: "In the final summary, list versions.",
+        delivery_state: "delivery_reporting", reporting: { fields: ["versions"], notes: [] } },
+      { id: "original", input_revision: 1, issuer_kind: "user", text: "Inspect the release.",
+        completions: [
+          { id: "current", outcome_count: 1, joint_reports: [], reporting: { fields: ["versions"], notes: ["PORT"] } },
+          { id: "historical", outcome_count: 1, joint_reports: [] },
+        ] },
+    ] };
+    if (op === "listHyperDeliveryOutcomes") {
+      const delivery = args.path.delivery_id;
+      expect(args.path.objective_id).toBe("goal");
+      fetched.push(delivery);
+      data = { items: [delivery === "current" ? {
+        id: "r1", requirement: "Check the west release.", state: "local_verified", check: "inspection",
+        verification_summary: "Release checked on Windows only.", snapshot_digest: "f".repeat(64),
+        reply: { id: "msg", kind: "delivery", workspace_id: "west", workspace_name: "West",
+          session_id: "session", run_id: "run", version: 3, generation: 2, digest: "pinned" },
+      } : { id: "old", requirement: "Check the earlier release.", state: "evidence_stale" }] };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext({ selectWorkspace, selectSession })}>
+    <InputHistory id="goal" epoch="epoch" onLatest={0} currentCompletion="current" />
+  </ClientTestContext></PreferencesProvider>);
+  expect(await screen.findByText("Release checked on Windows only.")).toBeTruthy();
+  expect(screen.getByText("Final report instructions saved")).toBeTruthy();
+  const current = screen.getByText("Objective delivered").closest("section")!;
+  expect(within(current).getByText("PORT")).toBeTruthy();
+  expect(within(current).getByText("Reply v3")).toBeTruthy();
+  fireEvent.click(within(current).getByRole("button", { name: /Open final reply/ }));
+  expect(selectWorkspace).toHaveBeenCalledWith("west");
+  expect(selectSession).toHaveBeenCalledWith("session", {
+    kind: "message", id: "msg", version: 3, digest: "pinned", runId: "run", generation: 2,
+  });
+  expect(fetched).toEqual(["current"]);
+  const old = screen.getByText("Previously delivered").closest("section")!;
+  const disclosure = within(old).getByRole("button", { name: /verified outcomes/ });
+  expect(disclosure.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(disclosure);
+  expect(await within(old).findByText("Check the earlier release.")).toBeTruthy();
+  expect(within(old).queryByRole("button", { name: /Open final reply/ })).toBeNull();
+  expect(fetched).toEqual(["current", "historical"]);
+});
+
 it("shows when a targeted settings decision takes effect under its original message", async () => {
   const goal = "updates";
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));

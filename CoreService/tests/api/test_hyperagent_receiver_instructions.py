@@ -339,6 +339,10 @@ async def test_an_unassigned_reporting_note_stays_global_with_one_direct_recipie
         assert [
             b["text"] for m in messages if m["role"] == "user" for b in m["content_blocks"]
         ] == [addressed]
+        request = (await client.get(f"{ROOT}/objectives/{goal}/inputs")).json()["items"][0]
+        assert request["reporting"]["notes"] == ["GLOBAL_ONLY_918"]
+        checklist = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        assert [entry["text"] for entry in checklist] == [addressed]
         assert all(
             "GLOBAL_ONLY_918" not in call for call in calls if "Propose the outcomes" not in call
         )

@@ -26,6 +26,7 @@ class HyperRequirementEvidence(StrictModel):
     message_version: PositiveInt
     message_digest: str
     check: str
+    summary_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
     process_ids: list[str]
 
 

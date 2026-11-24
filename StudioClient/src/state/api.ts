@@ -428,6 +428,7 @@ export class CoreApi {
       this.refresh("listHyperContextSources", { objective_id });
       if (operation === "adoptHyperTask") this.refresh("listHyperAdoptionCandidates");
       this.refresh("listHyperRequirements", { objective_id });
+      this.refresh("listHyperDeliveryOutcomes", { objective_id });
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("getHyperTask", { objective_id });
       this.refresh("listHyperTaskDependencies", { objective_id });
@@ -454,6 +455,7 @@ export class CoreApi {
       this.refresh("listHyperContextSources", { objective_id });
       this.refresh("listHyperTasks", { objective_id });
       this.refresh("listHyperRequirements", { objective_id });
+      this.refresh("listHyperDeliveryOutcomes", { objective_id });
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("listHyperObjectives");
     } else if (operation === "decideHyperWorkspacePurpose") {

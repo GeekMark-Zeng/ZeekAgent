@@ -8,8 +8,10 @@ from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
+from zeekagent.domain.hyper_joint import HyperSourceVersion
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
+from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
 from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistrationState
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
@@ -171,6 +173,24 @@ class HyperFinalNotice(StrictModel):
     outcome_count: PositiveInt
     published_at: datetime
     joint_reports: list[HyperFinalReport] = Field(default_factory=list, exclude_if=lambda v: not v)
+    reporting: HyperDeliveryReporting | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class HyperDeliveryOutcome(StrictModel):
+    id: str
+    requirement: str
+    state: Literal["local_verified", "joint_verified", "evidence_stale", "review_required"]
+    reply: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
+    check: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    verification_summary: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    snapshot_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    process_ids: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    file_version: HyperSourceVersion | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class HyperDeliveryOutcomePage(StrictModel):
+    items: list[HyperDeliveryOutcome]
+    next_cursor: str | None
 
 
 class HyperObjectiveDetail(HyperObjectiveSummary):
@@ -212,6 +232,7 @@ class HyperInputSummary(StrictModel):
     text: str
     input_revision: PositiveInt
     delivery_state: str
+    reporting: HyperDeliveryReporting | None = Field(default=None, exclude_if=lambda v: v is None)
     additional_targets_plan_revision: PositiveInt | None = Field(
         default=None, exclude_if=lambda v: v is None
     )

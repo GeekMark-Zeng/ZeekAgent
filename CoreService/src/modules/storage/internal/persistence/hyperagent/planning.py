@@ -36,6 +36,10 @@ from zeekagent.modules.contracts.api.coordinator_models import (
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    reporting_records,
+    work_from_record,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     files_current,
     original_rules,
@@ -280,7 +284,7 @@ class PlanningJournal:
         epoch: str,
         hints: dict[str, list[HyperWorkspaceSummary]],
     ) -> dict[str, DirectoryInspection]:
-        command = project_directory_clause(source.text)
+        command = project_directory_clause(source.work)
         references = dict.fromkeys((p.workspace_reference or "").strip() for p in plan.proposals)
         captured = {}
         for ref in references:
@@ -290,11 +294,11 @@ class PlanningJournal:
             if (
                 selected
                 and (command is None or selected[1] == "path")
-                and self.targets.policy.mentioned(ref, source.text, identity=True)
+                and self.targets.policy.mentioned(ref, source.work, identity=True)
             ):
                 continue
             inspection = await self.registrations.inspect_project(
-                epoch, source.input_id, source.text, ref, command
+                epoch, source.input_id, source.work, ref, command
             )
             if inspection is not None:
                 captured[ref] = inspection
@@ -475,13 +479,16 @@ class PlanningJournal:
             )
         ).one()
         now = utc_now().isoformat()
+        reporting = await reporting_records(
+            tx.connection, decision["objective_id"], [decision["cause_ref"]]
+        )
         scoped = await capture_receiver_settings(
             tx.connection,
             decision["objective_id"],
             decision["cause_ref"],
             decision["input_revision"],
             decision["database_epoch"],
-            source.text,
+            work_from_record(source.text, reporting.get(decision["cause_ref"])),
             lookup,
             frozen.routes,
             now,
@@ -649,6 +656,9 @@ class PlanningJournal:
                 .order_by(inputs.c.input_revision)
             )
             sources = rows.all()
+            reporting = await reporting_records(
+                connection, decision["objective_id"], [r.id for r in sources]
+            )
             if any(content_digest(row.text) != row.content_digest for row in sources):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
@@ -677,6 +687,7 @@ class PlanningJournal:
                     else None,
                     designations if r.id == decision["cause_ref"] else "",
                     rules if r.id == origin else (),
+                    work_from_record(r.text, reporting[r.id]) if r.id in reporting else None,
                 )
                 for r in sources
             ]
@@ -747,7 +758,19 @@ class PlanningJournal:
             original = await tx.connection.scalar(
                 select(inputs.c.text).where(inputs.c.id == decision["cause_ref"])
             )
-            resolved = native_recipients(original, decision["input_revision"], result.plan, pins)
+            recorded = await reporting_records(
+                tx.connection, decision["objective_id"], [decision["cause_ref"]]
+            )
+            resolved = (
+                native_recipients(
+                    work_from_record(original, recorded.get(decision["cause_ref"])),
+                    decision["input_revision"],
+                    result.plan,
+                    pins,
+                )
+                if original is not None
+                else None
+            )
             if resolved is None:
                 result.plan, result.reason = None, "native_recipient_unclear"
             else:

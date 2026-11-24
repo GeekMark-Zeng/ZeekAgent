@@ -182,6 +182,11 @@ HyperInputDelivery:
   title: HyperInputDelivery
 HyperInputSummary:
   properties:
+    reporting:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperDeliveryReporting'
+      - type: 'null'
+      default: null
     additional_targets_plan_revision:
       anyOf:
       - type: integer
@@ -1107,60 +1112,6 @@ HyperRequirementPage:
   - items
   - next_cursor
   title: HyperRequirementPage
-HyperRequirementEvidence:
-  properties:
-    joint:
-      anyOf:
-      - $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
-      - type: 'null'
-    task_id:
-      type: string
-      title: Task Id
-    run_id:
-      type: string
-      title: Run Id
-    generation:
-      type: integer
-      minimum: 1.0
-      title: Generation
-    snapshot_id:
-      type: string
-      title: Snapshot Id
-    snapshot_digest:
-      type: string
-      title: Snapshot Digest
-    message_id:
-      type: string
-      title: Message Id
-    message_version:
-      type: integer
-      minimum: 1.0
-      title: Message Version
-    message_digest:
-      type: string
-      title: Message Digest
-    check:
-      type: string
-      title: Check
-    process_ids:
-      items:
-        type: string
-      type: array
-      title: Process Ids
-  additionalProperties: false
-  type: object
-  required:
-  - task_id
-  - run_id
-  - generation
-  - snapshot_id
-  - snapshot_digest
-  - message_id
-  - message_version
-  - message_digest
-  - check
-  - process_ids
-  title: HyperRequirementEvidence
 HyperServiceVersion:
   properties:
     handoff_id:
@@ -1383,59 +1334,6 @@ HyperJointAttemptPage:
   required:
   - items
   title: HyperJointAttemptPage
-HyperFinalReport:
-  properties:
-    task_id:
-      type: string
-      title: Task Id
-    process_id:
-      type: string
-      title: Process Id
-    artifact_id:
-      type: string
-      title: Artifact Id
-  additionalProperties: false
-  type: object
-  required:
-  - task_id
-  - process_id
-  - artifact_id
-  title: HyperFinalReport
-HyperFinalNotice:
-  properties:
-    id:
-      type: string
-      title: Id
-    input_revision:
-      type: integer
-      minimum: 1.0
-      title: Input Revision
-    requirements_revision:
-      type: integer
-      minimum: 1.0
-      title: Requirements Revision
-    outcome_count:
-      type: integer
-      minimum: 1.0
-      title: Outcome Count
-    published_at:
-      type: string
-      format: date-time
-      title: Published At
-    joint_reports:
-      items:
-        $ref: '../openapi.yaml#/components/schemas/HyperFinalReport'
-      type: array
-      title: Joint Reports
-  additionalProperties: false
-  type: object
-  required:
-  - id
-  - input_revision
-  - requirements_revision
-  - outcome_count
-  - published_at
-  title: HyperFinalNotice
 HyperSourceVersion:
   properties:
     handoff_id:

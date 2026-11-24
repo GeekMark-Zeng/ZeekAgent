@@ -16,13 +16,14 @@ def planning_sources(
     entries = []
     for value, fragment in zip(inputs, context.sources, strict=True):
         (origin,) = fragment.references
+        projected = value.project_instruction is not None or bool(value.file_rules)
         entries.append(
             HyperContextSource(
                 kind="user_input",
                 resource_id=origin.resource_id,
                 version=origin.version,
-                digest=content_digest(value.text) if value.file_rules else fragment.digest,
-                projection_digest=fragment.digest if value.file_rules else None,
+                digest=content_digest(value.text) if projected else fragment.digest,
+                projection_digest=fragment.digest if projected else None,
                 policy_revision=origin.policy_revision,
                 included=fragment.included,
                 input_id=value.input_id,

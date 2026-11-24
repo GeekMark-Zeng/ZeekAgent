@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
 from zeekagent.domain.hyper_tasks import HyperTaskDetail
 from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
     sessions,
@@ -123,7 +124,7 @@ def assignment_not_received() -> ColumnElement[bool]:
     )
 
 
-def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list[str]]]:
+def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list[str], str | None]]:
     phase = next(
         (p for p in reversed(run.phases) if p.generation == run.generation and p.phase == "verify"),
         None,
@@ -141,7 +142,7 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
     digest = snapshot.get("digest")
     if not isinstance(digest, str) or not digest:
         return {}
-    qualified: dict[str, tuple[str, str, list[str]]] = {}
+    qualified: dict[str, tuple[str, str, list[str], str | None]] = {}
     rejected: set[str] = set()
     for name, entry in reports.items():
         if not isinstance(entry, dict) or entry.get("required") is not True or entry.get("stale"):
@@ -157,6 +158,8 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
         receipts, items = entry.get("receipts"), report.get("acceptance_items")
         if not isinstance(receipts, list) or not isinstance(items, list):
             continue
+        summary = report.get("summary")
+        summary_digest = content_digest(summary) if isinstance(summary, str) and summary else None
         recorded = {
             identifier
             for receipt in receipts
@@ -180,7 +183,7 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
                 and (item.get("evidence_kind") != "inspection" or not item.get("dependency_paths"))
             ):
                 continue
-            qualified[text] = (name, digest, cast(list[str], identifiers))
+            qualified[text] = (name, digest, cast(list[str], identifiers), summary_digest)
     return {text: proof for text, proof in qualified.items() if text not in rejected}
 
 
@@ -200,6 +203,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
                 spans.plan_revision,
                 spans.joint_required,
                 spans.participant_indices,
+                spans.evidence,
             )
             .select_from(
                 work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
@@ -277,7 +281,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
     for row, text in zip(claimed, passages, strict=True):
         if occurrences[text] != 1 or text not in matches:
             continue
-        check, digest, processes = matches[text]
+        check, digest, processes, summary_digest = matches[text]
         joint = None
         if row.joint_required:
             joint = await accepted_joint(
@@ -299,6 +303,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             run_id=run.id,
             generation=run.generation,
             check=check,
+            summary_digest=summary_digest,
             snapshot_id=report.verification_snapshot_id,
             snapshot_digest=digest,
             message_id=report.delivery.message_id,
@@ -306,11 +311,15 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             message_digest=report.delivery.message_digest,
             process_ids=processes,
         )
+        proof = evidence.model_dump(mode="json")
+        if row.evidence == {k: v for k, v in proof.items() if k != "summary_digest"}:
+            # An older receipt attested to the check and versions but not to the report prose.
+            continue
         updates.append(
             dict(
                 source=row.source_input_id,
                 offset=row.start_offset,
-                proof=evidence.model_dump(mode="json"),
+                proof=proof,
             )
         )
     if updates:

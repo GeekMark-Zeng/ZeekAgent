@@ -37,6 +37,7 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationSources,
 )
 from zeekagent.domain.hyper_objectives import (
+    HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
     HyperInputReceipt,
@@ -768,6 +769,21 @@ async def list_restore_files(
 )
 async def objective_progress(objective_id: str, coordinator: Coordinator) -> HyperProgressSnapshot:
     return await coordinator.objectives.progress(objective_id)
+
+
+@router.get(
+    "/objectives/{objective_id}/deliveries/{delivery_id}/outcomes",
+    operation_id="listHyperDeliveryOutcomes",
+    summary="Read the verified outcomes and source versions of one published delivery",
+)
+async def list_delivery_outcomes(
+    objective_id: str,
+    delivery_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperDeliveryOutcomePage:
+    return await coordinator.objectives.delivery_outcomes(objective_id, delivery_id, limit, cursor)
 
 
 @router.get(

@@ -35,6 +35,7 @@ export const operationIconPlans = {
   listHyperAdoptionCandidates: ["coordinationTasks", "search"],
   adoptHyperTask: ["coordinationTasks", "submit"],
   listHyperRequirements: ["coordinationObjectives", "validate"],
+  listHyperDeliveryOutcomes: ["coordinationObjectives", "validate"],
   resolveHyperTarget: ["coordinationTargets", "edit"],
   answerHyperTargetResolution: ["coordinationTargets", "submit"],
   listHyperTasks: ["coordinationTasks", "list"],

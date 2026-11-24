@@ -56,7 +56,7 @@ def material(objective: str, source: PlanningInput) -> CoordinationMaterial:
         allowed_endpoints=frozenset(model.routes.items()) if model else frozenset(),
     )
     origin = MaterialSource(objective, "user_input", source.input_id, source.revision, policy)
-    return CoordinationMaterial(source.text + source.designations, (origin,))
+    return CoordinationMaterial(source.work + source.designations, (origin,))
 
 
 class CoordinatorWorker:
@@ -142,7 +142,7 @@ class CoordinatorWorker:
             )
             memory = await recall_preferences(
                 self.preferences,
-                "\n".join(dict.fromkeys((sources[0].text, sources[-1].text))),
+                "\n".join(dict.fromkeys((sources[0].work, sources[-1].work))),
                 tuple(CoordinationRoute(k, v) for k, v in frozen.routes.items()),
                 self.memory_settings,
                 CoordinationIndexQuery(self.semantic, lease, refs, frozen.index_route)
@@ -227,13 +227,13 @@ class CoordinatorWorker:
             )
             plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
             validate_plan(plan)
-            validate_source_assignments(plan, {source.revision: source.text for source in sources})
+            validate_source_assignments(plan, {source.revision: source.work for source in sources})
             for checked in checked_bindings.values():
                 await self.policy.authorize_coordinator(checked)
             await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)
             await self.journal.require_current(lease, result._file_versions, route, memory.sources)
             result._directory_hints = await self.journal.targets.prepare_hints(
-                plan, sources[-1].text
+                plan, sources[-1].work
             )
             result._project_directories = await self.journal.inspect_project_directories(
                 plan, sources[-1], str(lease.payload["database_epoch"]), result._directory_hints

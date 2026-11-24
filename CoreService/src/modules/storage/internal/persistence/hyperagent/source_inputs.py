@@ -1,10 +1,52 @@
 """Record and retrieve original user passages without duplicating their containing messages."""
 
 from sqlalchemy import insert, select
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.hyper_source_text import source_passages
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, source_spans
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    objectives,
+    source_spans,
+    transitions,
+)
+
+
+async def previous_submission(
+    connection: AsyncConnection,
+    identity: str | None,
+    key: str,
+    route_marker: str,
+) -> tuple[RowMapping | None, str | None]:
+    previous = select(
+        inputs.c.objective_id,
+        inputs.c.id,
+        inputs.c.input_revision,
+        inputs.c.accepted_version,
+        inputs.c.request_epoch,
+        inputs.c.content_digest,
+        inputs.c.execution_settings,
+        inputs.c.delivery_state,
+    ).where(
+        inputs.c.client_request_id == key,
+        inputs.c.issuer_kind == "user",
+    )
+    prior_route = None
+    if identity is None:
+        prior_route = await connection.scalar(
+            select(transitions.c.cause_ref).where(transitions.c.id == route_marker)
+        )
+    if prior_route:
+        previous = previous.where(inputs.c.id == prior_route)
+    elif identity is None:
+        previous = previous.join(objectives, objectives.c.id == inputs.c.objective_id).where(
+            objectives.c.client_request_id == key,
+            inputs.c.input_revision == 1,
+        )
+    else:
+        previous = previous.where(inputs.c.objective_id == identity)
+    return (await connection.execute(previous)).mappings().one_or_none(), prior_route
 
 
 async def record_source(
@@ -15,6 +57,7 @@ async def record_source(
     original: str,
     *,
     owner_index: int | None = None,
+    reporting: list[tuple[int, int]] | None = None,
 ) -> None:
     await connection.execute(
         insert(source_spans),
@@ -30,7 +73,9 @@ async def record_source(
                 participant_indices=[owner_index] if owner_index is not None else [],
                 joint_required=False,
             )
-            for start, end, _ in source_passages(original)
+            for start, end, _ in source_passages(
+                original, prior_boundaries=(p for span in reporting or [] for p in span)
+            )
         ],
     )
 

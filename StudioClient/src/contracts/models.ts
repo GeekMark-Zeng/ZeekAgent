@@ -512,4 +512,7 @@ export interface Schemas {
   HyperWorkspaceRegistration: import("./models/HyperWorkspaceRegistration").HyperWorkspaceRegistration;
   WorkspaceRegistrationJobResult: import("./models/WorkspaceRegistrationJobResult").WorkspaceRegistrationJobResult;
   HyperWorkspaceRegistrationState: import("./models/HyperWorkspaceRegistrationState").HyperWorkspaceRegistrationState;
+  HyperDeliveryReporting: import("./models/HyperDeliveryReporting").HyperDeliveryReporting;
+  HyperDeliveryOutcome: import("./models/HyperDeliveryOutcome").HyperDeliveryOutcome;
+  HyperDeliveryOutcomePage: import("./models/HyperDeliveryOutcomePage").HyperDeliveryOutcomePage;
 }

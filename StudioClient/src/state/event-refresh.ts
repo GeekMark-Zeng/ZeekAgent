@@ -18,6 +18,7 @@ const operations: Record<string, readonly OperationId[]> = {
     "listHyperObjectiveInputs",
     "listHyperTargetResolutions",
     "listHyperRequirements",
+    "listHyperDeliveryOutcomes",
     "listHyperTasks",
     "getHyperTask",
     "listHyperTaskDependencies",
@@ -35,7 +36,8 @@ const operations: Record<string, readonly OperationId[]> = {
     "getHyperLatestProgressReport",
     "listHyperMemories", "getHyperMemory",
     "listHyperContextSources",
-    "listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperJointAttempts", "listHyperTaskInstructions",
+    "listHyperTasks", "getHyperTask", "listHyperRequirements", "listHyperDeliveryOutcomes",
+    "listHyperJointAttempts", "listHyperTaskInstructions",
     "listHyperTaskReports", "getHyperReportReview", "listHyperObjectiveInputs",
   ],
   "run.created": [

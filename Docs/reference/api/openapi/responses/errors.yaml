@@ -1,0 +1,136 @@
+Error400:
+  description: Error 400. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error403:
+  description: Error 403. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error404:
+  description: Error 404. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error409:
+  description: Error 409. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error410:
+  description: Error 410. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error412:
+  description: Error 412. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error413:
+  description: Error 413. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error415:
+  description: Error 415. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error416:
+  description: Error 416. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error422:
+  description: Error 422. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error428:
+  description: Error 428. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error429:
+  description: Error 429. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+    Retry-After:
+      description: Optional retry delay in seconds.
+      schema:
+        type: string
+        pattern: ^[0-9]+$
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error500:
+  description: Error 500. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'
+Error503:
+  description: Error 503. See ErrorResponse.code and operation semantics.
+  headers:
+    X-Request-ID:
+      $ref: '../openapi.yaml#/components/headers/RequestId'
+    Retry-After:
+      description: Optional retry delay in seconds.
+      schema:
+        type: string
+        pattern: ^[0-9]+$
+  content:
+    application/json:
+      schema:
+        $ref: '../openapi.yaml#/components/schemas/ErrorResponse'

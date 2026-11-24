@@ -15,6 +15,10 @@ from zeekagent.domain.hyper_requirements import (
     HyperRequirementParticipant,
 )
 from zeekagent.domain.hyper_source_text import source_passages
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    reporting_records,
+    work_from_record,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
@@ -71,12 +75,18 @@ async def assign_sources(
     ):
         old[row.source_input_id].append(row)
     values = []
+    reporting = await reporting_records(
+        connection, objective, [source for source, _, _ in messages]
+    )
     for source, revision, text in messages:
         prior = old[source]
         fixed = (native_passages or []) if revision == plan_revision else []
         named_receivers = {owner for _, _, owner in fixed}
         boundaries = {i for row in prior for i in (row.start_offset, row.end_offset)}
         boundaries.update(bound for start, end, _ in fixed for bound in (start, end))
+        if record := reporting.get(source):
+            text = work_from_record(text, record)
+            boundaries.update(bound for span in record["ranges"] for bound in span)
         index = 0
         native_index = 0
         for start, end, claim in source_passages(text, grouped[revision], boundaries):

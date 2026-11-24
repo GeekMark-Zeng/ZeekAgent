@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.157
+  version: 1.0.0-rc.158
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -92,6 +92,8 @@ paths:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1{receipt_id}~1sources
   /api/v1/hyperagent/objectives/{objective_id}/context/clear:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1clear
+  /api/v1/hyperagent/objectives/{objective_id}/deliveries/{delivery_id}/outcomes:
+    $ref: ./paths/hyper-deliveries.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1deliveries~1{delivery_id}~1outcomes
   /api/v1/hyperagent/objectives/{objective_id}/requirements:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1requirements
   /api/v1/hyperagent/objectives/{objective_id}/progress:
@@ -496,12 +498,15 @@ components:
     HyperBrowserObservation: {$ref: './schemas/hyper-objectives.yaml#/HyperBrowserObservation'}
     HyperJointAttempt: {$ref: './schemas/hyper-objectives.yaml#/HyperJointAttempt'}
     HyperJointAttemptPage: {$ref: './schemas/hyper-objectives.yaml#/HyperJointAttemptPage'}
-    HyperFinalReport: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalReport'}
-    HyperFinalNotice: {$ref: './schemas/hyper-objectives.yaml#/HyperFinalNotice'}
+    HyperFinalReport: {$ref: './schemas/hyper-deliveries.yaml#/HyperFinalReport'}
+    HyperFinalNotice: {$ref: './schemas/hyper-deliveries.yaml#/HyperFinalNotice'}
+    HyperDeliveryReporting: {$ref: './schemas/hyper-deliveries.yaml#/HyperDeliveryReporting'}
+    HyperDeliveryOutcome: {$ref: './schemas/hyper-deliveries.yaml#/HyperDeliveryOutcome'}
+    HyperDeliveryOutcomePage: {$ref: './schemas/hyper-deliveries.yaml#/HyperDeliveryOutcomePage'}
     HyperSourceVersion: {$ref: './schemas/hyper-objectives.yaml#/HyperSourceVersion'}
     HyperRequirement: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirement'}
     HyperRequirementPage: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementPage'}
-    HyperRequirementEvidence: {$ref: './schemas/hyper-objectives.yaml#/HyperRequirementEvidence'}
+    HyperRequirementEvidence: {$ref: './schemas/hyper-deliveries.yaml#/HyperRequirementEvidence'}
     HyperPlan: {$ref: './schemas/hyper-objectives.yaml#/HyperPlan'}
     HyperProposal: {$ref: './schemas/hyper-objectives.yaml#/HyperProposal'}
     HyperPlanningReceipt: {$ref: './schemas/hyper-objectives.yaml#/HyperPlanningReceipt'}
@@ -1394,139 +1399,17 @@ components:
         type: string
         format: uri-reference
   responses:
-    Error400:
-      description: Error 400. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error403:
-      description: Error 403. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error404:
-      description: Error 404. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error409:
-      description: Error 409. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error410:
-      description: Error 410. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error412:
-      description: Error 412. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error413:
-      description: Error 413. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error415:
-      description: Error 415. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error416:
-      description: Error 416. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error422:
-      description: Error 422. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error428:
-      description: Error 428. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error429:
-      description: Error 429. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-        Retry-After:
-          description: Optional retry delay in seconds.
-          schema:
-            type: string
-            pattern: ^[0-9]+$
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error500:
-      description: Error 500. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-    Error503:
-      description: Error 503. See ErrorResponse.code and operation semantics.
-      headers:
-        X-Request-ID:
-          $ref: '#/components/headers/RequestId'
-        Retry-After:
-          description: Optional retry delay in seconds.
-          schema:
-            type: string
-            pattern: ^[0-9]+$
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+    Error400: {$ref: './responses/errors.yaml#/Error400'}
+    Error403: {$ref: './responses/errors.yaml#/Error403'}
+    Error404: {$ref: './responses/errors.yaml#/Error404'}
+    Error409: {$ref: './responses/errors.yaml#/Error409'}
+    Error410: {$ref: './responses/errors.yaml#/Error410'}
+    Error412: {$ref: './responses/errors.yaml#/Error412'}
+    Error413: {$ref: './responses/errors.yaml#/Error413'}
+    Error415: {$ref: './responses/errors.yaml#/Error415'}
+    Error416: {$ref: './responses/errors.yaml#/Error416'}
+    Error422: {$ref: './responses/errors.yaml#/Error422'}
+    Error428: {$ref: './responses/errors.yaml#/Error428'}
+    Error429: {$ref: './responses/errors.yaml#/Error429'}
+    Error500: {$ref: './responses/errors.yaml#/Error500'}
+    Error503: {$ref: './responses/errors.yaml#/Error503'}

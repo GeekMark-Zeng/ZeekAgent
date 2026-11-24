@@ -19,6 +19,7 @@ export function useCursorPage(
     | "listHyperAgents"
     | "listHyperTasks"
     | "listHyperRequirements"
+    | "listHyperDeliveryOutcomes"
     | "listHyperJointAttempts"
     | "listHyperNotifications"
     | "listHyperNotificationSources"
@@ -35,7 +36,7 @@ export function useCursorPage(
   const { api } = useClient();
   const options = {
     ...(path && { path }),
-    query: { ...filters, limit: 50, ...(cursor && { cursor }) },
+    query: { limit: 50, ...filters, ...(cursor && { cursor }) },
   };
   const key = api.key(operation, options);
   const page = useQuery(operation, options, enabled);

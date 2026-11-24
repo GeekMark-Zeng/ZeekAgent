@@ -1,9 +1,11 @@
+import { useId, useState } from "react";
 import { downloadFile } from "../../bridge/channel-client";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { number, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CoordinatorSignature } from "./CoordinationTranscript";
+import { DeliveryOutcomes } from "./DeliveryOutcomes";
 
 export function ReportDownload({
   artifact,
@@ -32,14 +34,21 @@ export function ReportDownload({
 }
 
 export function DeliveryReceipt({
+  goal,
   receipt,
   current,
 }: {
+  goal: string;
   receipt: RecordValue;
   current: boolean;
 }) {
   const t = useTranslation();
   const published = text(receipt.published_at);
+  const [expanded, setExpanded] = useState<boolean>();
+  const open = expanded ?? current;
+  const details = useId();
+  const reporting = record(receipt.reporting);
+  const notes: string[] = Array.isArray(reporting.notes) ? reporting.notes : [];
   return (
     <section className="hyper-delivery-receipt" data-current={current}>
       <header>
@@ -48,12 +57,18 @@ export function DeliveryReceipt({
           {t(current ? "Objective delivered" : "Previously delivered")}
         </strong>
       </header>
-      <p>
+      <button type="button" className="text-button hyper-delivery-toggle"
+        aria-expanded={open} aria-controls={details} onClick={() => setExpanded(!open)}>
+        <Glyph name={open ? "caret" : "chevron"} size={12} />
         {t("{count} verified outcomes").replace(
           "{count}",
           String(number(receipt.outcome_count)),
         )}
-      </p>
+      </button>
+      <div id={details}>{open && <DeliveryOutcomes goal={goal} receipt={text(receipt.id)} reporting={reporting} />}</div>
+      {notes.map(note => <p className="hyper-report-note" key={note}>
+        <strong>{t("Report note")}</strong> <span data-no-i18n>{note}</span>
+      </p>)}
       {records(receipt.joint_reports).map((report) => (
         <ReportDownload
           key={text(report.artifact_id)}

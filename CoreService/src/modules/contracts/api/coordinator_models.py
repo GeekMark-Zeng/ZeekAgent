@@ -112,3 +112,8 @@ class PlanningInput:
     permitted_model: FrozenCoordinationModel | None
     designations: str = ""
     file_rules: tuple[HyperFileHandoffState, ...] = ()
+    project_instruction: str | None = None
+
+    @property
+    def work(self) -> str:
+        return self.text if self.project_instruction is None else self.project_instruction

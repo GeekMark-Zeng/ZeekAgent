@@ -16,6 +16,7 @@ import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./C
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
+import { ReportingAcknowledgment } from "./DeliveryOutcomes";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
 import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
 import {
@@ -332,6 +333,7 @@ function ObjectiveTurn({
     hasPlan ||
     plan.status === "blocked" ||
     !!row.profile_edit ||
+    !!row.reporting ||
     !!directories.length ||
     !!row.inquiry ||
     !!deliveries.length ||
@@ -357,6 +359,7 @@ function ObjectiveTurn({
         <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
           {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
           {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
+          {!!row.reporting && <ReportingAcknowledgment request={record(row.reporting)} />}
           {settingsChanges.map(change => (
             <WorkItemSettingsReceipt key={text(change.task_id)} goal={id} change={change} />
           ))}
@@ -403,6 +406,7 @@ function ObjectiveTurn({
       {completions.map((receipt) => (
         <DeliveryReceipt
           key={text(receipt.id)}
+          goal={id}
           receipt={receipt}
           current={receipt.id === currentCompletion}
         />
@@ -428,6 +432,7 @@ function ProfileReceipt({ edit }: { edit: RecordValue }) {
 }
 
 function deliveryLabel(state: string) {
+  if (state === "delivery_reporting") return "Final report";
   if (state === "coordination_preference") return "Coordination preference recorded";
   if (state === "workspace_profile") return "Workspace profile";
   if (state === "work_item_settings") return "Work-item settings";

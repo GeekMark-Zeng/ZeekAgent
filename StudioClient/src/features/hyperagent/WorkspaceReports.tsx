@@ -162,12 +162,14 @@ export function ResultSourceLink({
   index,
   onContinue,
   originalReport = false,
+  showWorkspace = false,
 }: {
   goal: string;
   source: RecordValue;
   index?: number;
   onContinue?: (source: RecordValue) => void;
   originalReport?: boolean;
+  showWorkspace?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const client = useClient();
@@ -197,7 +199,7 @@ export function ResultSourceLink({
           size={13}
         />
         {originalReport && t("Source report")}
-        {index === undefined && !originalReport ? t(open ? "Close referenced result" : "Open referenced result") : (
+        {index === undefined && !originalReport && !showWorkspace ? t(open ? "Close referenced result" : "Open referenced result") : (
           <>
             <span data-no-i18n>{index !== undefined ? `[${index}] ` : ""}{text(source.workspace_name)}</span>
             {delivery && t("Open final reply")}

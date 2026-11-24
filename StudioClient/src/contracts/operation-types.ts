@@ -234,5 +234,6 @@ export interface Operations {
   updateHyperNotificationPreferences: { path: {  }; query: {  }; body: Schemas["HyperNotificationPreferencesPatch"]; response: Schemas["HyperNotificationPreferences"] };
   getHyperLatestProgressReport: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperLatestProgressReport"] };
   ensureHyperWorkspace: { path: {  }; query: {  }; body: Schemas["HyperWorkspaceRegistration"]; response: Schemas["JobAccepted"] };
+  listHyperDeliveryOutcomes: { path: { "objective_id": string; "delivery_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperDeliveryOutcomePage"] };
 }
 export type OperationId = keyof Operations;
