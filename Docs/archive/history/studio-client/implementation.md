@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 在协调回执显示长历史规划的具体阻塞原因
+
+当一轮规划所需的原话摘录合计仍超出模型输入窗口，协调回执会说明容量问题。模型的引用无法与本轮原话核对时，回执会指出引用问题。两个原因均随界面语言显示。作业契约同时支持读取输入修订、原文指纹和分段范围，旧作业沿用原有回执。[规划回执](../../../../StudioClient/src/features/hyperagent/PlanReceipt.tsx) · [服务端验收](../../../verification/concurrency.md#协调历史达到模型物理窗口)
+
 ## 2026-11-24 区分协调与执行菜单中的七个图标
 
 查看阶段汇报、核对交付、定位原文件、查看工作区接单策略、列出和查看待核对操作，以及浏览原始截图，都有各自的图标。此前七组动作使用了相同的资源与动作图形，同时出现在菜单时会触发重复图标隐藏。已在深浅主题下按实际菜单尺寸检查七个入口，全菜单渲染回归也逐一比较了图形。[菜单图标回归](../../../../StudioClient/tests/menu-icons.test.tsx)

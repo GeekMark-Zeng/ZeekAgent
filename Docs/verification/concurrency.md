@@ -395,9 +395,11 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 复现时，在 `CoreService` 设置 `ZEEK_HYPER_STUDIO_LOAD=1`、`STUDIO_LIVE_RUNTIME=1`，将 `ZEEK_HYPER_COMPARE_STUDIO` 指向与当前构建一致的 Windows 发行包 exe，然后运行 `.venv/Scripts/python.exe -m pytest -qs tests/runtime/test_hyperagent_studio_workload.py`。本机汇总在 `.dev/studio-client/reports/hyperagent-mixed-ui-20261124/comparison.json`，其中逐轮列出隔离目录和原图。修复后桌面 ASAR 的 SHA-256 为 `02b96c41cb740805740e139b2fe541b7684f2157f5750f27c1c6a7a0779c13e4`。[可重复混合负载](../../CoreService/tests/runtime/test_hyperagent_studio_workload.py)
 
-### 协调历史达到模型物理窗口时的现状
+### 协调历史达到模型物理窗口
 
-同一台机器上的本机规划回放使用共享上下文窗口 132,096 Token、最大输出 128,000 Token 的模型配置，实际可用输入为 4,096 Token。两条不同的原话分别长 9,012 和 9,010 个字符，单独作为新目标时都能形成分工。将第二条追加到第一条的目标后，原来的单次规划请求连同格式约束估算为 5,478 输入 Token。服务在发送前给出 `context_input_limit`，两条原话及修订均可读，第二轮未调用规划模型。第 6.7 节要求超出物理窗口时能分段处理。这次回放里两条来源均已保存，后续规划仍受阻。[规划上下文组装](../../CoreService/src/modules/service/internal/application/hyper_planning.py) · [物理容量检查](../../CoreService/src/modules/execution/internal/runtime/job_models.py)
+修复前的本机回放使用共享上下文窗口 132,096 Token、最大输出 128,000 Token 的模型配置，可用输入为 4,096 Token。两条原话分别长 9,012 和 9,010 个字符，单独提交都能形成分工。把第二条追加到原目标后，单次请求连同格式约束估算为 5,478 输入 Token，服务在发送前以 `context_input_limit` 阻塞。修复后用同两条原话、相同的模型容量和原生请求路径复测，单条原话各用一次规划，两条合并的这一轮用两次分段读取和一次最终规划。最终建议分别引用第 1 和第 2 次输入，全部请求保持 128,000 Token 最大输出。
+
+另一个用例在后续修订中替换旧的收据要求，并让交付工单使用台账工单保留的标识。最终建议保留了新收据和上游依赖，回执中的原文位置逐项匹配。在模型返回虚构原话、引用确实存在但未交给最终规划的文字、全部必要原文确实放不下、以及读取途中停止目标四种情况下，均未发布部分方案或创建工单。另用单条长消息核对了重复原话的第二次出现，以及后文点名回查前文第 100 条注释。这组测试使用隔离服务和本机固定模型响应，验证真实请求装配、容量、版本和发布边界。[分段规划回归](../../CoreService/tests/api/test_hyperagent_planning_windows.py) · [原生容量检查](../../CoreService/src/modules/execution/internal/runtime/job_models.py)
 
 ### HyperAgent 大队列冷读与停止
 

@@ -49,6 +49,30 @@ class HyperPlanningOutput(HyperPlan):
     dependencies: list[HyperPlanDependency] = Field(...)
 
 
+class HyperPlanningRange(StrictModel):
+    """Half-open character range in an authorized input projection."""
+
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+
+
+class HyperPlanningWindowSource(StrictModel):
+    """Character offsets in the authorized projection, excluding file designation metadata."""
+
+    input_id: NonemptyString
+    input_revision: PositiveInt
+    projection_digest: NonemptyString
+    read_ranges: list[HyperPlanningRange] = Field(default_factory=list)
+    selected_ranges: list[HyperPlanningRange] = Field(default_factory=list)
+
+
+class HyperPlanningWindow(StrictModel):
+    database_epoch: NonemptyString
+    context_epoch: int = Field(ge=0)
+    sources: list[HyperPlanningWindowSource]
+    latest_sent_in_full: bool = False
+
+
 class HyperPlanningReceipt(StrictModel):
     input_revision: PositiveInt
     status: Literal["queued", "planning", "proposed", "blocked", "held", "cancelled", "superseded"]

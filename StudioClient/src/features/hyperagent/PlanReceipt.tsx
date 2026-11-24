@@ -17,6 +17,10 @@ const planningReasons: Record<string, string> = {
   duplicate_dependency: "The plan repeated the same prerequisite.",
   dependency_result_missing: "A prerequisite did not specify a deliverable.",
   invalid_planning_response: "The coordinator returned an incomplete plan.",
+  coordination_history_window_full:
+    "The required source excerpts together exceed this model's input window.",
+  invalid_planning_excerpt:
+    "The proposal cites text that could not be verified against the original messages.",
 };
 
 export function planStatus(value: string) {

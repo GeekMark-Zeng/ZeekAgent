@@ -20,6 +20,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.capabilities.models.api.provider_failures import provider_failure_diagnostic
 from zeekagent.modules.context.api.coordination import prepare_coordination_context
+from zeekagent.modules.contracts.api.context_limits import is_context_overflow
 from zeekagent.modules.contracts.api.coordination import (
     CoordinationJobIdentity,
     CoordinationMaterial,
@@ -44,6 +45,7 @@ from zeekagent.modules.service.internal.application.hyper_context import (
     planning_sources,
     review_sources,
 )
+from zeekagent.modules.service.internal.application.hyper_planning_history import plan_from_history
 from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
 from zeekagent.modules.storage.api.hyperagent import ContextRecorder, PlanningJournal, ReviewJournal
 from zeekagent.modules.storage.api.jobs import JobLease
@@ -189,7 +191,7 @@ class CoordinatorWorker:
                 self.capacity,
             )
             configuration = self.configuration(binding, identity.context_epoch)
-            prompt = (
+            instructions = (
                 "Propose the outcomes needed to meet the objective. Refer to a workspace only "
                 "when named by the user. Account for later corrections and express proposals in "
                 "the user's language. Describe future work and its intended deliverables. "
@@ -217,6 +219,9 @@ class CoordinatorWorker:
                     if memory.experiences
                     else ""
                 )
+            )
+            prompt = (
+                instructions
                 + "User messages:\n"
                 + canonical_json(
                     [
@@ -225,7 +230,21 @@ class CoordinatorWorker:
                     ]
                 )
             )
-            plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
+            try:
+                plan, result.usage = await native.generate(
+                    HyperPlanningOutput, configuration, prompt
+                )
+            except Exception as error:
+                if not is_context_overflow(error):
+                    raise
+                plan = await plan_from_history(
+                    native,
+                    configuration,
+                    instructions,
+                    sources,
+                    result,
+                    str(lease.payload["database_epoch"]),
+                )
             validate_plan(plan)
             validate_source_assignments(plan, {source.revision: source.work for source in sources})
             for checked in checked_bindings.values():

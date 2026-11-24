@@ -515,4 +515,7 @@ export interface Schemas {
   HyperDeliveryReporting: import("./models/HyperDeliveryReporting").HyperDeliveryReporting;
   HyperDeliveryOutcome: import("./models/HyperDeliveryOutcome").HyperDeliveryOutcome;
   HyperDeliveryOutcomePage: import("./models/HyperDeliveryOutcomePage").HyperDeliveryOutcomePage;
+  HyperPlanningRange: import("./models/HyperPlanningRange").HyperPlanningRange;
+  HyperPlanningWindowSource: import("./models/HyperPlanningWindowSource").HyperPlanningWindowSource;
+  HyperPlanningWindow: import("./models/HyperPlanningWindow").HyperPlanningWindow;
 }

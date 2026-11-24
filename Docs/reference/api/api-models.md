@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.160; 515 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.161; 518 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -463,6 +463,7 @@ Additional properties: false. Conditional definitions: none.
 | source_refs | no | `Array<string>` |  |
 | usage | no | `Schemas["Usage"]` |  |
 | memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
+| history_window | no | `(Schemas["HyperPlanningWindow"] \| null)` |  |
 
 ## HyperState
 
@@ -6815,3 +6816,37 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperDeliveryOutcome"]>` |  |
 | next_cursor | yes | `(string \| null)` |  |
+
+## HyperPlanningRange
+
+Half-open character range in an authorized input projection.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| start | yes | `number` | minimum: 0 |
+| end | yes | `number` | minimum: 0 |
+
+## HyperPlanningWindowSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_id | yes | `string` | minLength: 1 |
+| input_revision | yes | `number` | minimum: 1 |
+| projection_digest | yes | `string` | minLength: 1 |
+| read_ranges | no | `Array<Schemas["HyperPlanningRange"]>` |  |
+| selected_ranges | no | `Array<Schemas["HyperPlanningRange"]>` |  |
+
+## HyperPlanningWindow
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| context_epoch | yes | `number` | minimum: 0 |
+| sources | yes | `Array<Schemas["HyperPlanningWindowSource"]>` |  |
+| latest_sent_in_full | no | `boolean` | default: false |

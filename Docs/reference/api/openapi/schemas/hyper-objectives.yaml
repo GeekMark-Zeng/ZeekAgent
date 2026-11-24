@@ -865,8 +865,45 @@ HyperPlanningReceipt:
   - job_id
   - model_ref
   title: HyperPlanningReceipt
+HyperPlanningRange:
+  type: object
+  additionalProperties: false
+  description: Half-open character range in an authorized input projection.
+  required: [start, end]
+  properties:
+    start: {type: integer, minimum: 0}
+    end: {type: integer, minimum: 0}
+HyperPlanningWindowSource:
+  type: object
+  additionalProperties: false
+  required: [input_id, input_revision, projection_digest]
+  properties:
+    input_id: {type: string, minLength: 1}
+    input_revision: {type: integer, minimum: 1}
+    projection_digest: {type: string, minLength: 1}
+    read_ranges:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperPlanningRange'}
+    selected_ranges:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperPlanningRange'}
+HyperPlanningWindow:
+  type: object
+  additionalProperties: false
+  required: [database_epoch, context_epoch, sources]
+  properties:
+    database_epoch: {type: string, minLength: 1}
+    context_epoch: {type: integer, minimum: 0}
+    sources:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperPlanningWindowSource'}
+    latest_sent_in_full: {type: boolean, default: false}
 HyperCoordinationJobResult:
   properties:
+    history_window:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperPlanningWindow'}
+      - {type: 'null'}
     memory_retrieval:
       anyOf:
       - {$ref: '../openapi.yaml#/components/schemas/HyperMemoryRetrieval'}

@@ -212,6 +212,24 @@ def addressed_ranges(
         yield address.start, end, reference
 
 
+def locate_source_quote(text: str, quote: str, occurrence: int | None) -> tuple[int, int]:
+    """Resolve an original quote, counting overlapping matches from one."""
+    if not quote.strip():
+        raise ValueError("source_quote_missing")
+    start = text.find(quote)
+    if occurrence is None:
+        if start >= 0 and text.find(quote, start + 1) >= 0:
+            raise ValueError("source_quote_ambiguous")
+    else:
+        for _ in range(1, occurrence):
+            if start < 0:
+                break
+            start = text.find(quote, start + 1)
+    if start < 0:
+        raise ValueError("source_quote_missing")
+    return start, start + len(quote)
+
+
 def source_passages(
     text: str,
     assignments: Sequence[HyperSourceAssignment] = (),
@@ -220,21 +238,8 @@ def source_passages(
 ) -> list[tuple[int, int, HyperSourceAssignment | None]]:
     matches: list[tuple[int, int, HyperSourceAssignment]] = []
     for assignment in assignments:
-        quote = assignment.quote
-        if not quote.strip():
-            raise ValueError("source_quote_missing")
-        start = text.find(quote)
-        if assignment.occurrence is None:
-            if start >= 0 and text.find(quote, start + 1) >= 0:
-                raise ValueError("source_quote_ambiguous")
-        else:
-            for _ in range(1, assignment.occurrence):
-                if start < 0:
-                    break
-                start = text.find(quote, start + 1)
-        if start < 0:
-            raise ValueError("source_quote_missing")
-        matches.append((start, start + len(quote), assignment))
+        start, end = locate_source_quote(text, assignment.quote, assignment.occurrence)
+        matches.append((start, end, assignment))
     matches.sort(key=lambda match: match[0])
     if any(previous[1] > current[0] for previous, current in pairwise(matches)):
         raise ValueError("source_quotes_overlap")
