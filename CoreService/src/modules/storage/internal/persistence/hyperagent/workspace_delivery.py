@@ -184,7 +184,9 @@ async def settle_resumed_delivery(database: Database) -> bool:
             )
         )
         if data and retained:
-            await source_evidence.publish_evidence(tx, Run.model_validate(data))
+            run = Run.model_validate(data)
+            await handoff_publication.publish_outputs(tx, run)
+            await source_evidence.publish_evidence(tx, run)
             await completion.publish_completion(tx, item.scope_id)
         elif data:
             await publish_workspace_delivery(tx, Run.model_validate(data), announce_reply=True)

@@ -158,7 +158,7 @@ class CoordinatorWorker:
                 [*planning_sources(context, sources), *memory.sources],
             )
             result._file_versions = tuple(
-                (rule.id, rule.version) for rule in sources[-1].file_rules
+                (rule.id, rule.version) for source in sources for rule in source.file_rules
             )
             checked_bindings = {(frozen.provider_id, binding.profile.name): binding}
 

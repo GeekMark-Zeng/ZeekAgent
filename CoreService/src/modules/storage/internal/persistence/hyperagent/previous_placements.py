@@ -2,11 +2,12 @@
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
-from sqlalchemy import func, literal, or_, select, union_all
+from sqlalchemy import func, literal, or_, select, true, union_all
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_planning import HyperPlan, HyperSourceAssignment
 from zeekagent.domain.hyper_source_text import (
@@ -31,6 +32,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activit
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
     assignment_in_plan,
+    execution_source,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.private_passages import (
     PrivateDelivery,
@@ -88,8 +90,29 @@ class PriorPlacement:
     revision: int
     index: int
     native: NativeBinding | None
+    source: str
+    keep_queued_source: bool = False
     needs_confirmation: bool = False
     private: tuple[PrivateDelivery, ...] = ()
+
+
+@dataclass
+class PreviousScope:
+    owner: int | None
+    participants: set[int]
+    joint: bool
+    placements: dict[int, PriorPlacement] = field(default_factory=dict)
+
+
+def _same_proposal(plan: HyperPlan, index: int, p: PriorPlacement, policy: TargetSelection) -> bool:
+    proposal = plan.proposals[index]
+    if p.outcome != proposal.outcome:
+        return False
+    if not (reference := proposal.workspace_reference):
+        return True
+    stated = policy.exact(reference.strip(), [p.workspace])
+    names = {label_key(n) for n in (p.workspace.name, *p.workspace.aliases)}
+    return label_key(reference) in names or bool(stated and stated[1] in ("id", "path"))
 
 
 def _exact_passages(
@@ -108,7 +131,11 @@ def _exact_passages(
 
 
 async def _confirmed_spans(
-    conn: AsyncConnection, source: RowMapping, historical: dict[int, list[HyperSourceAssignment]]
+    conn: AsyncConnection,
+    source: RowMapping,
+    historical: dict[int, list[HyperSourceAssignment]],
+    plan: HyperPlan,
+    policy: TargetSelection,
 ) -> dict[tuple[int, int, int], PriorPlacement]:
     goal, revision = source["objective_id"], source["input_revision"]
     u, s, t, w, ws, a = (
@@ -161,17 +188,28 @@ async def _confirmed_spans(
         .correlate(runs, work_items, assignments)
         .exists()
     )
+    joint = any(len(c.participant_indices) > 1 for claims in historical.values() for c in claims)
+    membership: FromClause = source_spans
+    member_index: ColumnElement[int] = s.owner_index
+    if joint:
+        peers = func.json_each(s.participant_indices).table_valued("value")
+        membership = source_spans.join(peers, true())
+        member_index = peers.c.value
     rows = await conn.execute(
         select(
             s.source_revision,
             s.start_offset,
             s.end_offset,
+            s.owner_index,
+            s.participant_indices,
+            s.joint_required,
             t.outcome,
             t.workspace,
             w.id,
             w.goal_ref,
             w.input_revision,
             t.proposal_index,
+            execution_source(target_resolutions).label("execution_source"),
             a.id.label("assignment"),
             runs.c.id.label("run"),
             runs.c.generation,
@@ -186,11 +224,11 @@ async def _confirmed_spans(
         )
         .select_from(
             with_execution(
-                source_spans.join(
+                membership.join(
                     target_resolutions,
                     (t.objective_id == s.objective_id)
                     & (t.input_revision == s.plan_revision)
-                    & (t.proposal_index == s.owner_index),
+                    & (t.proposal_index == member_index),
                 )
                 .join(work_items, w.id == t.work_item_id)
                 .join(workspaces, ws.id == w.workspace_id)
@@ -201,8 +239,6 @@ async def _confirmed_spans(
             s.objective_id == goal,
             s.plan_revision == prior,
             s.source_input_id.in_([v[0] for v in texts.values()]),
-            ~s.joint_required,
-            func.json_array_length(s.participant_indices) == 1,
             t.state == "registered",
             t.basis.in_(("id", "path", "alias", "user_choice", "binding")),
             t.source_input_id.in_(authorized),
@@ -218,8 +254,13 @@ async def _confirmed_spans(
             == workspace_binding_revision(),
         )
     )
-    indexed = {
-        (row.source_revision, row.start_offset, row.end_offset): PriorPlacement(
+    indexed: dict[tuple[int, int, int], PreviousScope] = {}
+    for row in rows:
+        key = row.source_revision, row.start_offset, row.end_offset
+        scope = indexed.setdefault(
+            key, PreviousScope(row.owner_index, set(row.participant_indices), row.joint_required)
+        )
+        scope.placements[row.proposal_index] = PriorPlacement(
             row.id,
             row.outcome,
             HyperWorkspaceSummary.model_validate(row.workspace),
@@ -236,17 +277,41 @@ async def _confirmed_spans(
             )
             if row.assignment and row.can_retain
             else None,
+            row.execution_source,
             needs_confirmation=not row.can_retain,
         )
-        for row in rows
-    }
-    confirmed = {}
+    located = []
+    anchors: dict[int, set[str]] = defaultdict(set)
+    confirmed: dict[tuple[int, int, int], PriorPlacement] = {}
     for number, claims in historical.items():
         if number not in texts:
             continue
         for start, end, claim in _exact_passages(texts[number][1], claims):
-            if claim.owner_index is not None and (match := indexed.get((number, start, end))):
-                confirmed[number, claim.owner_index, start] = match
+            previous = indexed.get((number, start, end))
+            if not previous or previous.participants != previous.placements.keys():
+                continue
+            members = claim.participant_indices
+            if not previous.joint and len(members) == 1 and claim.owner_index == members[0]:
+                if previous.owner in previous.placements and len(previous.participants) == 1:
+                    match = previous.placements[previous.owner]
+                    confirmed[number, members[0], start] = match
+                    anchors[members[0]].add(match.item)
+            elif previous.joint and len(members) > 1 and len(members) == len(previous.participants):
+                located.append((number, start, claim, previous))
+    for number, start, claim, previous in located:
+        assigned = {}
+        for index in claim.participant_indices:
+            candidates = [
+                p
+                for old, p in previous.placements.items()
+                if (old == previous.owner) == (index == claim.owner_index)
+                and (not anchors[index] or anchors[index] == {p.item})
+                and _same_proposal(plan, index, p, policy)
+            ]
+            if len(candidates) == 1:
+                assigned[index] = candidates[0]
+        if len({p.index for p in assigned.values()}) == len(previous.participants):
+            confirmed.update({(number, i, start): p for i, p in assigned.items()})
     return confirmed
 
 
@@ -285,10 +350,9 @@ async def _native_scope_changes(
     plan: HyperPlan,
     chosen: dict[int, PriorPlacement],
     matches: Counter[int],
-    private_items: set[str],
 ) -> set[int]:
     """A native task keeps its scope only when all prior duties and incoming edges still agree."""
-    native = {i: row for i, row in chosen.items() if row.native or row.item in private_items}
+    native = chosen
     if not native:
         return set()
     prior = next(iter(native.values())).revision
@@ -371,33 +435,28 @@ async def previous_workspaces(
     fresh: dict[int, list[str]] = defaultdict(list)
     invalid: set[int] = set()
     for claim in plan.source_assignments:
-        if claim.owner_index is None or claim.participant_indices != [claim.owner_index]:
-            invalid.update(claim.participant_indices)
-        elif claim.input_revision < revision:
+        if claim.input_revision < revision:
             historical[claim.input_revision].append(claim)
         elif claim.input_revision == revision:
-            fresh[claim.owner_index].append(claim.quote)
+            if claim.owner_index is None or claim.participant_indices != [claim.owner_index]:
+                invalid.update(claim.participant_indices)
+            else:
+                fresh[claim.owner_index].append(claim.quote)
     if not historical:
         return {}
-    matches = await _confirmed_spans(conn, source, historical)
+    matches = await _confirmed_spans(conn, source, historical, plan, policy)
     chosen: dict[int, PriorPlacement] = {}
     counts: Counter[int] = Counter()
     for (_, index, _), match in matches.items():
-        proposal = plan.proposals[index]
         if index in chosen and chosen[index].item != match.item:
             invalid.add(index)
-        if match.outcome != proposal.outcome:
+        if not _same_proposal(plan, index, match, policy):
             invalid.add(index)
-        if ref := proposal.workspace_reference:
-            stated = policy.exact(ref.strip(), [match.workspace])
-            known_label = label_key(ref) in {
-                label_key(n) for n in (match.workspace.name, *match.workspace.aliases)
-            }
-            if not known_label and (not stated or stated[1] not in ("id", "path")):
-                invalid.add(index)
         chosen[index] = match
         counts[index] += 1
-    totals = Counter(c.owner_index for claims in historical.values() for c in claims)
+    totals = Counter(
+        i for claims in historical.values() for c in claims for i in c.participant_indices
+    )
     uses = Counter(match.item for match in chosen.values())
     chosen = {
         i: p
@@ -459,12 +518,21 @@ async def previous_workspaces(
         else {}
     )
     verified = {i: replace(p, private=tuple(private.get(p.item, ()))) for i, p in verified.items()}
-    changed = await _native_scope_changes(
-        conn, source["objective_id"], plan, verified, counts, set(private)
+    changed = await _native_scope_changes(conn, source["objective_id"], plan, verified, counts)
+    has_settings = bool(source["execution_settings"]) or await conn.scalar(
+        select(mandates.c.id).where(
+            mandates.c.id == "mandate:" + source["id"],
+            mandates.c.scope_refs[1]["kind"].as_string() == "receiver_directives",
+        )
     )
     return {
-        i: verified[i]
-        if i in verified and i not in changed
+        i: replace(
+            verified[i],
+            keep_queued_source=(
+                not verified[i].native and i not in changed and not fresh[i] and not has_settings
+            ),
+        )
+        if i in verified and (i not in changed or (not p.native and p.item not in private))
         else replace(p, needs_confirmation=True)
         for i, p in chosen.items()
     }

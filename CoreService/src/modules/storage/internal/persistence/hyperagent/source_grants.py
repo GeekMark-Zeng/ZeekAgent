@@ -12,6 +12,9 @@ from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.persistence.hyperagent import plan_extensions
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    source_grant_for,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -80,17 +83,6 @@ async def latest_verification_choice(
 
 _origin = inputs.alias("dispatch_input")
 _issued = mandates.alias("dispatch_mandate")
-
-
-def source_grant_for(source: FromClause, grant: FromClause) -> ColumnElement[bool]:
-    u, m = source.c, grant.c
-    return and_(
-        m.id == "mandate:" + u.id,
-        m.objective_id == u.objective_id,
-        m.issuer_ref == u.id,
-        m.revocation_epoch == u.control_epoch,
-        m.status == "active",
-    )
 
 
 active_source_mandate = source_grant_for(inputs, mandates)

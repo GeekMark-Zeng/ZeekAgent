@@ -15,10 +15,15 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.dependency_option
     DependencyOptions,
     participant,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    publication_in_plan,
+    retained_dependency,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_publication import (
     attach_publications,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
+    file_rules,
     granted_outputs,
     publications,
 )
@@ -73,7 +78,7 @@ async def revise_running_delivery(
     prior = (
         await conn.execute(
             select(publications.c.id, publications.c.version).where(
-                publications.c.work_item_id == item, publications.c.input_revision == plan
+                publications.c.work_item_id == item, publication_in_plan(goal, plan)
             )
         )
     ).all()
@@ -100,9 +105,13 @@ async def revise_running_delivery(
                 handoffs.c.producer_item_id == item,
                 handoffs.c.status == "active",
                 handoffs.c.id.in_(
-                    select(granted_outputs.c.handoff_id).where(
-                        granted_outputs.c.input_revision == plan
+                    select(granted_outputs.c.handoff_id)
+                    .join(file_rules, file_rules.c.id == granted_outputs.c.rule_id)
+                    .where(
+                        (granted_outputs.c.input_revision == plan)
+                        | (retained_dependency(plan) == handoffs.c.dependency_id)
                     )
+                    .correlate(handoffs)
                 ),
             )
             .values(status="superseded", updated_at=now, version=handoffs.c.version + 1)

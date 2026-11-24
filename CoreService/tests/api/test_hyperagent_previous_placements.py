@@ -144,3 +144,58 @@ async def test_equal_titles_in_one_workspace_keep_the_task_that_owned_each_origi
         assert [(row["work_item_id"], row["basis"]) for row in actual] == [
             (row["work_item_id"], "binding") for row in ordered
         ]
+
+
+@pytest.mark.parametrize("roles", ["same", "changed-owner", "missing-participant"])
+async def test_redistributing_joint_only_work_requires_the_same_confirmed_participants_and_owner(
+    tmp_path, roles
+):
+    names = ("Catalog", "Service", "Page", "Audit")
+    paths = [tmp_path / n / "project" for n in names]
+    group = "Verify the integration together across " + ", ".join(f'"{p}"' for p in paths[:3]) + "."
+    extra = f'Inspect the log in "{paths[3]}".'
+    proposals = [
+        dict(outcome=f"{n} release", workspace_reference=str(p))
+        for n, p in zip(names, paths, strict=True)
+    ]
+    plans = list(proposals[:3])
+    claims = [dict(input_revision=1, quote=group, owner_index=2, participant_indices=[0, 1, 2])]
+    async with planner(tmp_path, plans, source_assignments=claims) as (_, client, _, _, release):
+        for n, p in zip(names, paths, strict=True):
+            ws = (await register(client, p, n))["id"]
+            assert (
+                await change_intake(client, ws, await client.get(policy_url(ws)), "paused", ws)
+            ).status_code == 200
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, group, "joint")
+        release.set()
+        await wait_plan(client, goal, "proposed")
+        before = (await placements(client, goal))["items"]
+        assert all(row["work_item_id"] for row in before)
+        order = [2, 3, 0, 1]
+        plans[:] = [proposals[i] for i in order]
+        claims[0].update(
+            owner_index=2 if roles == "changed-owner" else 0,
+            participant_indices=[0, 2] if roles == "missing-participant" else [0, 2, 3],
+        )
+        claims.append(dict(input_revision=2, quote=extra, owner_index=1, participant_indices=[1]))
+        entry = await client.post(
+            f"{ROOT}/objectives/{goal}/inputs",
+            headers=key("add-independent"),
+            json={"database_epoch": epoch, "text": extra},
+        )
+        assert entry.status_code == 202, entry.text
+        await wait_plan(client, goal, "proposed")
+        after = (await placements(client, goal))["items"]
+        assert after[1]["work_item_id"]
+        observed = [after[order.index(i)]["work_item_id"] for i in range(3)]
+        if roles == "same":
+            assert observed == [row["work_item_id"] for row in before]
+            checked, _ = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()[
+                "items"
+            ]
+            assert checked["owner_task_id"] == before[2]["work_item_id"]
+            assert {r["task_id"] for r in checked["participants"]} == set(observed)
+        else:
+            assert observed == [None, None, None]
+        assert not (await client.get("/api/v1/sessions")).json()["items"]

@@ -348,6 +348,8 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 独立运行下述负载用例时，三档领取 p95 分别为 131.9、133.8、138.1 ms，工作区主模型请求峰值均为 5，持久事件速率分别为每秒 20.3、20.4、20.2 个。包括造数、服务和测试框架在内，进程工作集的 163 次采样中峰值为 418.4 MiB。该次独立测量早于首轮模型预加载修复；表中的交错对照使用修复后的最终服务。
 
+2026 年 11 月 24 日加入重新分工后的授权核对，再用同一用例测量首次分工的领取路径。10、100、1,000 项就绪工单各测 21 次，补位 p95 分别为 96.9、101.2、96.3 ms，三档均满足 250 ms 目标。各档最慢一次分别为 101.0、454.5、593.7 ms，工作区主模型请求峰值均为 5。重新分工本身另用四个工作区的真实文件、浏览器及随包服务核验。[追加独立任务和上游换版](../implementation/core-service/hyperagent.md#指定文件和接收者)
+
 在 `CoreService` 目录设置环境变量 `ZEEK_LOAD_TEST=1`，单独运行 `.venv/Scripts/python.exe -m pytest tests/runtime/test_hyperagent_refill_load.py --junitxml=../.dev/core-service/tmp/refill.xml` 可复测当前版本。报告记录各段 p95／p99、工作区主模型峰值和持久事件速率。[原生负载用例](../../CoreService/tests/runtime/test_hyperagent_refill_load.py) · [权限与优先级回归](../../CoreService/tests/api/test_hyperagent_priority.py)
 
 ### HyperAgent 大队列冷读与停止

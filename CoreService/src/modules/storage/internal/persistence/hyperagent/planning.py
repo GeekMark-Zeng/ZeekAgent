@@ -43,6 +43,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reportin
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     control_deliveries,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
+    retain_file_directions,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_publication import (
+    attach_publications,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     files_current,
     original_rules,
@@ -90,6 +96,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.targets import TargetJournal
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import refresh_readiness
 from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_policy import (
     read_policy,
     update_policy,
@@ -678,15 +685,7 @@ class PlanningJournal:
                     409,
                     details={"reason": "coordination_source_changed"},
                 )
-            origin = decision["cause_ref"]
-            rules = tuple(
-                r
-                for r in (await original_rules(connection, [origin])).get(origin, [])
-                if r.status == "active"
-            )
-            designations = planning_designations(
-                [r.model_dump(include=set(HyperFileHandoff.model_fields)) for r in rules]
-            )
+            rules = await original_rules(connection, [r.id for r in sources], active_only=True)
             return FrozenCoordinationModel.model_validate(
                 decision["coordinator_binding_snapshot"]
             ), [
@@ -697,8 +696,13 @@ class PlanningJournal:
                     FrozenCoordinationModel.model_validate(r.coordinator_binding_snapshot)
                     if r.coordinator_binding_snapshot
                     else None,
-                    designations if r.id == decision["cause_ref"] else "",
-                    rules if r.id == origin else (),
+                    planning_designations(
+                        [
+                            rule.model_dump(include=set(HyperFileHandoff.model_fields))
+                            for rule in rules.get(r.id, [])
+                        ]
+                    ),
+                    tuple(rules.get(r.id, ())),
                     work_from_record(r.text, reporting[r.id]) if r.id in reporting else None,
                 )
                 for r in sources
@@ -822,6 +826,19 @@ class PlanningJournal:
         if result.plan:
             if decision["input_revision"] > 1:
                 now = utc_now().isoformat()
+                if await retain_file_directions(
+                    tx.connection,
+                    decision,
+                    next((p.revision for p in retained.values()), None),
+                    {p.item for p in retained.values()},
+                    now,
+                ):
+                    await attach_publications(
+                        tx.connection, result.objective_id, decision["input_revision"]
+                    )
+                    await refresh_readiness(
+                        tx.connection, result.objective_id, decision["input_revision"]
+                    )
                 await retain_deliveries(
                     tx.connection, result.objective_id, decision["input_revision"], retained, now
                 )

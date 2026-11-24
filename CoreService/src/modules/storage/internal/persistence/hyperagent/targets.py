@@ -44,6 +44,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     publish_subject,
     subject_changed,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    QUEUED_PREFIX,
+    QUEUED_SOURCE,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.previous_placements import (
     PriorPlacement,
     previous_workspaces,
@@ -291,6 +295,7 @@ class TargetJournal:
             raise ValueError("An admitted plan must declare its prerequisites.")
         previous = await previous_workspaces(tx.connection, source, plan, self.policy)
         retained: dict[int, PriorPlacement] = {}
+        queued = []
         requirement_ids = []
         designated = {
             rule[key]
@@ -385,7 +390,7 @@ class TargetJournal:
                 requirement_id, prior_owner = await create_requirement(tx.connection, row), None
             elif (
                 prior_placement
-                and prior_placement.native
+                and (prior_placement.native or prior_placement.keep_queued_source)
                 and prior_placement.requirement not in inherited
             ):
                 requirement_id, prior_owner = prior_placement.requirement, prior_placement.item
@@ -432,12 +437,27 @@ class TargetJournal:
                     require_original=index in continuations or requirement_id in inherited,
                 )
             await store_outcome(tx, row, requirement_id, now)
-            if (
-                prior_placement
-                and (prior_placement.native or prior_placement.private)
-                and row.work_item_id == prior_placement.item
-            ):
+            if prior_placement and row.work_item_id == prior_placement.item:
                 retained[index] = prior_placement
+                if prior_placement.keep_queued_source:
+                    queued.append(
+                        dict(
+                            id=QUEUED_PREFIX + row.id,
+                            objective_id=row.objective_id,
+                            scope_kind="work_item",
+                            scope_id=row.work_item_id,
+                            cause_ref=prior_placement.source,
+                            expected_version=row.version,
+                            input_revision=row.input_revision,
+                            database_epoch=decision["database_epoch"],
+                            action=QUEUED_SOURCE,
+                            status="accepted",
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
+        if queued:
+            await tx.connection.execute(insert(transitions), queued)
         changed = await publish_edges(
             tx.connection,
             source["objective_id"],

@@ -18,6 +18,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import latest_phase
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    publication_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     publication_sources,
     publications,
@@ -70,7 +73,7 @@ async def retained_file_receipts(
                 .where(
                     p.work_item_id == limit.work_item_id,
                     work_items.c.session_id == run.session_id,
-                    p.input_revision == work_items.c.input_revision,
+                    publication_in_plan(work_items.c.objective_id, work_items.c.input_revision),
                     superseded_publication,
                 )
             )
@@ -157,7 +160,7 @@ async def refresh_authority(
             p.id == proof.get("previous_publication"),
             p.version == proof.get("previous_version"),
             p.work_item_id == run.execution_limit.work_item_id,
-            p.input_revision == work_items.c.input_revision,
+            publication_in_plan(work_items.c.objective_id, work_items.c.input_revision),
             p.path == proof.get("path"),
             p.digest == proof.get("after_hash"),
             sessions.c.id == run.session_id,

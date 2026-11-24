@@ -82,6 +82,7 @@ async def assign_sources(
             source_spans.c.end_offset,
             source_spans.c.joint_required,
             source_spans.c.owner_index,
+            source_spans.c.participant_indices,
             source_spans.c.plan_revision,
             source_spans.c.evidence if retained else literal(None).label("evidence"),
             optional_span().label("is_optional"),
@@ -138,8 +139,17 @@ async def assign_sources(
                 previous = prior[index]
                 if (
                     previous.evidence
-                    and not was_joint
-                    and participants == [owner]
+                    and (
+                        (not was_joint and participants == [owner])
+                        or (
+                            was_joint
+                            and len(participants) > 1
+                            and retained
+                            and all(i in retained and retained[i].native for i in participants)
+                            and {retained[i].index for i in participants}
+                            == set(previous.participant_indices)
+                        )
+                    )
                     and (previous.plan_revision, previous.owner_index)
                     == (placement.revision, placement.index)
                     and (previous.start_offset, previous.end_offset) == (start, end)

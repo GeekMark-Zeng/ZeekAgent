@@ -23,6 +23,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
     assignment_in_plan,
+    source_grant_for,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
     required_image_types,
@@ -34,6 +35,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import seats, unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_changes import REVALIDATE
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    source_model_routes,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
@@ -42,6 +46,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     plan_edges,
     plan_outcomes,
     requirements,
+    target_resolutions,
     transitions,
     work_items,
 )
@@ -93,6 +98,9 @@ _session_busy = (
     .correlate(work_items, assignments)
     .exists()
 )
+_authority = inputs.alias("original_run_authority")
+_plan_grant = mandates.alias("revalidation_plan_grant")
+_prior = target_resolutions.alias("original_run_target")
 _eligible = (
     select(
         t.id,
@@ -130,7 +138,15 @@ _eligible = (
             mandates,
             mandates.c.id == runs.c.snapshot_json["execution_limit"]["mandate_id"].as_string(),
         )
-        .join(inputs, inputs.c.id == mandates.c.issuer_ref)
+        .join(_authority, _authority.c.id == mandates.c.issuer_ref)
+        .join(
+            target_resolutions,
+            (target_resolutions.c.work_item_id == w.id)
+            & (target_resolutions.c.input_revision == w.input_revision)
+            & (target_resolutions.c.objective_id == w.objective_id),
+        )
+        .join(inputs, inputs.c.id == target_resolutions.c.source_input_id)
+        .join(_plan_grant, source_grant_for(inputs, _plan_grant))
     )
     .where(
         t.action == REVALIDATE,
@@ -165,11 +181,26 @@ _eligible = (
         workspaces.c.deleted_at.is_(None),
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == g.id,
+        inputs.c.request_epoch == t.database_epoch,
         source_in_plan(inputs, w.input_revision),
+        _authority.c.issuer_kind == "user",
+        _authority.c.request_epoch == t.database_epoch,
+        _authority.c.objective_id == g.id,
+        mandates.c.revocation_epoch == _authority.c.control_epoch,
+        (_authority.c.id == inputs.c.id)
+        | select(_prior.c.id)
+        .where(
+            _prior.c.objective_id == g.id,
+            _prior.c.work_item_id == w.id,
+            _prior.c.source_input_id == _authority.c.id,
+            _prior.c.state == "registered",
+            _prior.c.input_revision < w.input_revision,
+        )
+        .correlate(_authority, objectives, work_items)
+        .exists(),
         mandates.c.objective_id == g.id,
         mandates.c.status == "active",
         mandates.c.version == a.mandate_revision,
-        mandates.c.revocation_epoch == inputs.c.control_epoch,
         ~unmet_prerequisite(plan_outcomes, plan_edges, work_items),
         t.cause_ref.startswith("dependency-review:") | stale_execution_input(),
     )
@@ -202,6 +233,12 @@ async def candidate(
     if limit is None or limit.allowed_model_routes is None:
         return None
     files = await dispatch_files(connection, row.item, row.workspace_id, row.source, row.mandate)
+    routes = restrict_routes(limit.allowed_model_routes, files.routes)
+    if row.mandate != "mandate:" + row.source:
+        routes = restrict_routes(
+            routes,
+            await source_model_routes(connection, "mandate:" + row.source, work_item=row.item),
+        )
     blocked_reason = None
     images: tuple[str, ...] = ()
     try:
@@ -244,7 +281,7 @@ async def candidate(
         + "\nRevalidate this delivery using the current designated inputs."
         + acceptance_notes(passages)
         + files.instructions,
-        routes=restrict_routes(limit.allowed_model_routes, files.routes),
+        routes=routes,
         requires_tools=files.requires_tools,
         image_types=images,
         preferences=HyperExecutionPreferences.model_validate(row.execution_settings),

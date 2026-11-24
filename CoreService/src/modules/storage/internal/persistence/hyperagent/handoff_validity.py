@@ -6,6 +6,9 @@ from sqlalchemy.sql import ColumnElement, FromClause
 
 from zeekagent.domain.hyper_joint import HyperSourceVersion
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    retained_dependency,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
     file_rules,
@@ -85,12 +88,14 @@ local_grants = (
         handoffs.c.permitted_use == ["read"],
         dependencies.c.result_ref == handoffs.c.id,
         dependencies.c.status == "available",
+        dependencies.c.objective_id == objectives.c.id,
+        dependencies.c.upstream_id == producer.c.id,
+        dependencies.c.downstream_id == recipient.c.id,
         file_rules.c.status == "active",
         file_rules.c.version == granted_outputs.c.rule_version,
         file_rules.c.objective_id == objectives.c.id,
         inputs.c.objective_id == objectives.c.id,
         inputs.c.issuer_kind == "user",
-        inputs.c.input_revision == objectives.c.input_revision,
         file_rules.c.producer_workspace_id == source_workspace.c.id,
         file_rules.c.recipient_workspace_id == destination.c.id,
         file_rules.c.path == publications.c.path,
@@ -98,8 +103,21 @@ local_grants = (
         publications.c.version == granted_outputs.c.publication_version,
         publications.c.digest == handoffs.c.artifact_digest,
         publications.c.artifact_id == handoffs.c.artifact_ref,
-        objectives.c.input_revision == granted_outputs.c.input_revision,
-        objectives.c.input_revision == publications.c.input_revision,
+        (
+            (inputs.c.input_revision == objectives.c.input_revision)
+            & (objectives.c.input_revision == granted_outputs.c.input_revision)
+            & (objectives.c.input_revision == publications.c.input_revision)
+        )
+        | (
+            (retained_dependency(objectives.c.input_revision) == dependencies.c.id)
+            & (inputs.c.input_revision < objectives.c.input_revision)
+            & granted_outputs.c.input_revision.between(
+                inputs.c.input_revision, objectives.c.input_revision
+            )
+            & publications.c.input_revision.between(
+                inputs.c.input_revision, objectives.c.input_revision
+            )
+        ),
         objectives.c.intent != "stopped",
         objectives.c.review_required.is_(False),
         producer.c.intent != "stopped",

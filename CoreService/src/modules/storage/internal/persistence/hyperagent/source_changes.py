@@ -8,8 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    retained_dependency,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
+    file_rules,
     granted_outputs,
     publication_sources,
 )
@@ -31,6 +35,58 @@ from zeekagent.modules.storage.internal.persistence.transactions import Database
 RECHECK = "recheck_handoff"
 REVALIDATE = "revalidate_delivery"
 HISTORY_KEY = "hyper_source_history_v1"
+
+
+async def retain_pending_revalidation(
+    connection: AsyncConnection,
+    goal: str,
+    previous: int,
+    revision: int,
+    items: set[str],
+    epoch: str,
+    now: str,
+) -> None:
+    """Keep the unfinished propagation page and its already queued consumers on the same change."""
+    h, output, f, t = handoffs.c, granted_outputs.c, file_rules.c, transitions.c
+    old_file = (
+        select(h.id)
+        .select_from(
+            handoffs.join(granted_outputs, output.handoff_id == h.id).join(
+                file_rules, f.id == output.rule_id
+            )
+        )
+        .where(
+            f.objective_id == goal,
+            f.status == "active",
+            f.version == output.rule_version,
+            h.status == "superseded",
+            h.dependency_id == retained_dependency(revision),
+        )
+    )
+    page = (
+        (t.scope_kind == "handoff")
+        & (t.action == RECHECK)
+        & old_file.where(h.id == t.scope_id, output.publication_version == t.expected_version)
+        .correlate(transitions)
+        .exists()
+    )
+    consumer = (
+        (t.scope_kind == "work_item")
+        & (t.action == REVALIDATE)
+        & t.scope_id.in_(items)
+        & old_file.where(h.id == t.cause_ref).correlate(transitions).exists()
+    )
+    await connection.execute(
+        update(transitions)
+        .where(
+            t.objective_id == goal,
+            t.input_revision == previous,
+            t.database_epoch == epoch,
+            t.status.in_(("pending", "held")),
+            page | consumer,
+        )
+        .values(input_revision=revision, updated_at=now, version=t.version + 1)
+    )
 
 
 def replacement_record(

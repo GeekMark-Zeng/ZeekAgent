@@ -37,6 +37,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.native_bindings i
     ADOPTION_ACTION,
     ADOPTION_PREFIX,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    execution_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
     required_image_types,
 )
@@ -155,7 +158,7 @@ async def read_settings(conn: AsyncConnection, item_id: str, *, routes: bool) ->
                     .outerjoin(
                         inputs,
                         and_(
-                            inputs.c.id == x.source_input_id,
+                            inputs.c.id == execution_source(target_resolutions),
                             inputs.c.objective_id == g.id,
                             inputs.c.issuer_kind == "user",
                         ),

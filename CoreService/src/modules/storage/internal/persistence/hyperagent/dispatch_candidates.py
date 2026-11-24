@@ -11,10 +11,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    execution_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
     receiver_ceiling,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_epoch,
     current_task_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.session_destinations import is_busy
@@ -88,7 +92,7 @@ eligible = (
                 target_resolutions.c.work_item_id == work_items.c.id,
             ),
         )
-        .join(inputs, inputs.c.id == target_resolutions.c.source_input_id)
+        .join(inputs, inputs.c.id == execution_source(target_resolutions))
         .join(mandates, mandates.c.id == "mandate:" + inputs.c.id)
     )
     .where(
@@ -103,7 +107,12 @@ eligible = (
         target_resolutions.c.state == "registered",
         inputs.c.issuer_kind == "user",
         inputs.c.objective_id == objectives.c.id,
-        source_in_plan(inputs, work_items.c.input_revision),
+        source_in_plan(inputs, work_items.c.input_revision)
+        | (
+            (inputs.c.id != target_resolutions.c.source_input_id)
+            & (inputs.c.request_epoch == current_epoch())
+            & (inputs.c.input_revision < work_items.c.input_revision)
+        ),
         case(
             (
                 target_resolutions.c.basis == "existing_session",

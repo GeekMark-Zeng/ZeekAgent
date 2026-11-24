@@ -11,7 +11,14 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    retained_dependency,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
+    restore_input_floor,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 source, destination = workspaces.alias("file_source"), workspaces.alias("file_destination")
@@ -77,25 +84,36 @@ async def files_current(
     # Rules are created with the original input and can only be withdrawn afterwards.
     if not expected:
         return True
-    f = file_rules.c
+    f, u = file_rules.c, inputs.c
+    decision = inputs.alias("planning_source")
     rows = await conn.execute(
         select(f.id, f.version)
-        .where(f.input_id == source, f.status == "active")
-        .order_by(f.ordinal)
+        .select_from(
+            file_rules.join(inputs, u.id == f.input_id).join(
+                decision, decision.c.objective_id == f.objective_id
+            )
+        )
+        .where(
+            decision.c.id == source,
+            u.objective_id == decision.c.objective_id,
+            u.request_epoch == decision.c.request_epoch,
+            u.input_revision <= decision.c.input_revision,
+            u.input_revision >= restore_input_floor(decision.c.objective_id),
+            f.status == "active",
+        )
     )
-    return tuple(rows.tuples()) == expected
+    return set(rows.tuples()) == set(expected)
 
 
 async def original_rules(
-    connection: AsyncConnection, ids: Collection[str]
+    connection: AsyncConnection, ids: Collection[str], *, active_only: bool = False
 ) -> dict[str, list[HyperFileHandoffState]]:
     if not ids:
         return {}
-    rows = await connection.execute(
-        rule_rows.where(file_rules.c.input_id.in_(ids)).order_by(
-            file_rules.c.input_id, file_rules.c.ordinal
-        )
-    )
+    selection = rule_rows.where(file_rules.c.input_id.in_(ids))
+    if active_only:
+        selection = selection.where(file_rules.c.status == "active")
+    rows = await connection.execute(selection.order_by(file_rules.c.input_id, file_rules.c.ordinal))
     result: dict[str, list[HyperFileHandoffState]] = {}
     for row in rows.mappings():
         result.setdefault(row.input_id, []).append(
@@ -116,10 +134,23 @@ async def release_file_pins(connection: AsyncConnection, rule_ids: Collection[st
         )
 
 
-async def supersede_rules(connection: AsyncConnection, objective: str, now: str) -> None:
+async def supersede_rules(
+    connection: AsyncConnection, objective: str, now: str, *, stale_for: int | None = None
+) -> None:
+    match = (file_rules.c.objective_id == objective) & (file_rules.c.status == "active")
+    if stale_for is not None:
+        match = (
+            match
+            & file_rules.c.input_id.in_(
+                select(inputs.c.id).where(
+                    inputs.c.objective_id == objective, inputs.c.input_revision < stale_for
+                )
+            )
+            & retained_dependency(stale_for).is_(None)
+        )
     ids = await connection.scalars(
         update(file_rules)
-        .where(file_rules.c.objective_id == objective, file_rules.c.status == "active")
+        .where(match)
         .values(status="superseded", version=file_rules.c.version + 1, updated_at=now)
         .returning(file_rules.c.id)
     )

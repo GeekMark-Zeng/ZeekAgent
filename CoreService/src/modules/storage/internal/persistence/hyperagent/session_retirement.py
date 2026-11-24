@@ -6,6 +6,9 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence.cleanup_references import identities
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    retained_for_item,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     release_file_pins,
 )
@@ -136,10 +139,21 @@ async def retire_session_bindings(tx: Transaction, session_ids: list[str]) -> No
         )
         .where(publications.c.work_item_id.in_(owned))
     )
+    continued_files = (
+        select(file_rules.c.id)
+        .select_from(
+            work_items.join(file_rules, file_rules.c.objective_id == work_items.c.objective_id)
+        )
+        .where(
+            work_items.c.id.in_(owned),
+            file_rules.c.status == "active",
+            retained_for_item(work_items.c.input_revision, work_items.c.id),
+        )
+    )
     retired_rules = await tx.connection.scalars(
         update(file_rules)
         .where(
-            file_rules.c.id.in_(retired_grants.union(pending_files)),
+            file_rules.c.id.in_(retired_grants.union(pending_files, continued_files)),
             file_rules.c.status == "active",
         )
         .values(status="revoked", version=file_rules.c.version + 1, updated_at=now)

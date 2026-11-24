@@ -15,6 +15,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching import (
     matching_publications,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_membership import (
+    retained_for_item,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_routes import restrict_routes
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
@@ -61,6 +64,14 @@ async def attach_publications(
         identifier = "hgrant_" + content_digest(
             [edge.id, rule.id, rule.version, output.id, output.version, revision]
         ).removeprefix("sha256:")
+        if rule.bound == edge.id and (
+            edge.issued_rule,
+            edge.issued_rule_version,
+            edge.issued_file,
+            edge.issued_version,
+        ) == (rule.id, rule.version, output.id, output.version):
+            # Native reads already reference this immutable handoff.
+            continue
         if edge.result_ref == identifier:
             continue
         if await connection.scalar(select(handoffs.c.id).where(handoffs.c.id == identifier)):
@@ -195,7 +206,10 @@ async def publish_outputs(tx: Transaction, run: Run) -> None:
                     and_(
                         file_rules.c.objective_id == work_items.c.objective_id,
                         file_rules.c.producer_workspace_id == work_items.c.workspace_id,
-                        file_rules.c.input_id == mandates.c.issuer_ref,
+                        (file_rules.c.input_id == mandates.c.issuer_ref)
+                        | retained_for_item(
+                            work_items.c.input_revision, work_items.c.id, producer_only=True
+                        ),
                     ),
                 )
             )

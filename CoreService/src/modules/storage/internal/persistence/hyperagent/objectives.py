@@ -955,7 +955,8 @@ class ObjectiveJournal:
                     }
                 settings_only = bool(routed and not work and not native)
                 if not routed:
-                    await supersede_rules(connection, objective_id, now)
+                    if body.file_handoffs:
+                        await supersede_rules(connection, objective_id, now)
                     await control_deliveries(connection, objective_id, "supersede", now)
                     await connection.execute(
                         update(transitions)
