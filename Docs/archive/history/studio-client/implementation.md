@@ -5,6 +5,12 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 输入期间候选工作区发生变化
+
+在 Windows 打包客户端输入“我指的是支”后，另一客户端把同一问题的候选改为「Dispatch」。继续补全“我指的是支付主线”并点击发送，界面保留完整草稿，服务端仍是第 1 版指令。明确点击「作为新指令发送」后才产生第 2 版。退出并重新打开后两份原话均可查，既有的七次工作区执行保留，本次没有新建工作区执行。规划请求分别在首次创建和明确发新指令时产生，两次均使用本机模型，最大输出均为 128,000 Token。回归另覆盖回执丢失后再次变更候选并重试，重试沿用原请求的操作和提交键。[工作区回答回归](../../../../StudioClient/tests/hyperagent-workspace-reply.test.tsx)
+
+同一包中，两个名为 `project` 的目录分别列出实际成果「Prepare edition data」和「Publish the edition service」。切到第二个工作区后，第一个工作区的成果收起；返回「所有工作区」后，两项专属成果均已退出显示。原图和服务核对结果在本机 `.dev/studio-client/tmp/workspace-reply-race-pqy06veh/`。[客户端行为](../../../design/studio-client/hyperagent-ui.md)
+
 ## 2026-11-24 切换工作区时清除旧成果
 
 在目录中展开主线项目的近期成果，再选择同名实验项目时，旧版会保留主线的展开内容，同时展示实验项目的会话。原因是右侧的用途与成果区、会话区用了相同的 React 标识。现按工作区身份一起切换右侧详情。回归先复现了两个来源同屏，再核对切换后只剩新工作区的成果，返回「所有工作区」后关闭单个项目的结果入口。[同名工作区切换](../../../../StudioClient/tests/hyperagent-directory.test.tsx)

@@ -48,6 +48,8 @@ type Draft = {
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
+const changedQuestion =
+  "The workspace choices changed while you were typing. Choose a current question or send a new instruction.";
 const unclearReceiverSettings = "Choose one explicit setting for the addressed work item.";
 
 function draftPermission(value: unknown): Draft["permission"] {
@@ -591,7 +593,7 @@ export function ObjectiveConversation({
     if (
       !reply &&
       target?.action === "answer" &&
-      error === selectQuestion &&
+      (error === selectQuestion || error === changedQuestion) &&
       !nextDraft.text
     ) {
       nextDraft = { text: draft.text, key: "", recipient: target };
@@ -624,7 +626,7 @@ export function ObjectiveConversation({
     setError("");
     textarea.current?.focus();
   }
-  async function submit() {
+  async function submit(asNewInstruction = false) {
     if (
       busy.current ||
       !canSend ||
@@ -648,22 +650,26 @@ export function ObjectiveConversation({
       return;
     }
     const canAnswer = !draft.fromResult && !draft.files?.length;
-    const automaticReply = canAnswer && single && question === draft.question && isOfferedAnswer(draft.text, single)
+    // A retry must replay the original operation, even if the displayed question has changed.
+    const matchQuestion = canAnswer && !asNewInstruction && !draft.key;
+    const automaticReply = matchQuestion && single && question === draft.question && isOfferedAnswer(draft.text, single)
       ? workspaceReply(single, "answer")
       : undefined;
-    const recipient = (canAnswer && draft.recipient) || reply || automaticReply;
-    if (
-      !recipient &&
-      canAnswer &&
-      pendingTargets.some((row) => isOfferedAnswer(draft.text, row))
-    ) {
-      setError(selectQuestion);
-      return;
+    const recipient = asNewInstruction ? undefined : (canAnswer && draft.recipient) || reply || automaticReply;
+    if (!recipient && matchQuestion) {
+      if (draft.question && question !== draft.question) {
+        setError(changedQuestion);
+        return;
+      }
+      if (pendingTargets.some((row) => isOfferedAnswer(draft.text, row))) {
+        setError(selectQuestion);
+        return;
+      }
     }
     const submission = {
       text: draft.text,
       key: draft.key || crypto.randomUUID(),
-      question: draft.question,
+      question: asNewInstruction ? undefined : draft.question,
       recipient,
       files: draft.files,
       fromResult: draft.fromResult,
@@ -874,7 +880,11 @@ export function ObjectiveConversation({
           {error && (
             <div role="alert" className="hyper-read-error">
               <span>{t(error)}</span>
-              {error !== selectQuestion && error !== unclearReceiverSettings && (
+              {error === changedQuestion ? (
+                <Button type="button" disabled={!canSend || sending} onClick={() => void submit(true)}>
+                  Send as a new instruction
+                </Button>
+              ) : error !== selectQuestion && error !== unclearReceiverSettings && (
                 <Button
                   type="submit"
                   disabled={!canSend || sending}
