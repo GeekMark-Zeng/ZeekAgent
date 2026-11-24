@@ -15,10 +15,12 @@ import { Localized, useTranslation } from "../../i18n";
 export function JobMonitor({
   id,
   onComplete,
+  onOpenSdkSettings,
   compact = false,
 }: {
   id: string;
   onComplete?: (result: RecordValue) => void;
+  onOpenSdkSettings?: () => void;
   compact?: boolean;
 }) {
   const { api, openAction, workspaceId, connected } = useClient();
@@ -103,6 +105,14 @@ export function JobMonitor({
               </p>
             );
           })}
+        {outcome === false && onOpenSdkSettings && records(result.diagnostics).some(
+          (item) => item.code === "dependency_unavailable" && (
+            record(item.details).reason === "sdk_runtime_not_installed" ||
+            item.message === "Install the locked SDK runtime before use."
+          ),
+        ) && (
+          <Button icon="settings" onClick={onOpenSdkSettings}>Open SDK settings</Button>
+        )}
         {job.error && <p className="error-panel">{job.error.message}</p>}
         {records(job.row.diagnostics).map((diagnostic, index) => (
           <p className="error-panel" key={`${diagnostic.code}:${index}`}>

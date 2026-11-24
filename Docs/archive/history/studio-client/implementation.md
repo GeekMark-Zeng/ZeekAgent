@@ -5,6 +5,12 @@ reviewed: 2026-11-25
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-25 从模型测试恢复缺失的 SDK
+
+隔离客户端两次模型测试均在本机加载指定 SDK 时失败。用随包锁定版本恢复后，同一配置的 OpenAI 模型测试通过。现在模型卡片会区分这项本地错误，并提供「打开 SDK 设置」入口。点击后切换到当前服务商的连接页，展开高级设置并将键盘焦点移到该处。安装由用户显式发起。模型卡片及连接编辑的 24 项界面回归和生产构建通过。[服务商与 SDK 使用说明](../../../guides/providers-and-models.md)
+
+在新 Windows 包创建一次性配置，只保留 OpenAI SDK 的锁定引用。第一次测试产生零次上游请求。通过包内安装器离线恢复 38 个锁定依赖后，同一连接的文本、工具调用续轮和结构化结果校验全部通过。四次请求都发往本机 Responses 测试端点，最大输出均为 128,000 Token。已授权的真实 OpenAI 对照结果单独收录。[八份实模交付与用量](../../verification/core-service/hyperagent-live-inventory-2026-11-24.md)
+
 ## 2026-11-25 局部验收结果实时进入已展开的清单
 
 两个工作区分别检查发布记录时，已展开的交付清单会把先完成的一项更新为「局部验收通过」，另一项仍显示等待。收到目标更新事件后，用户可以继续阅读当前清单。接收方原文和已核验的证据在重启后仍可读回。[清单交互回归](../../../../StudioClient/tests/hyperagent-status-view.test.tsx) · [服务端验收与恢复](../../../implementation/core-service/hyperagent.md#已验证的协调合同)

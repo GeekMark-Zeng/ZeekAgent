@@ -54,11 +54,11 @@ const definition = {
   fallback_model_refs: ["p1/second"],
 };
 
-function showConfiguredProvider() {
+function showConfiguredProvider(extraDefinition: Record<string, unknown> = {}) {
   const provider = {
     id: "p1",
     version: 7,
-    definition,
+    definition: { ...definition, ...extraDefinition },
     enabled: true,
     source: { scope: "user_zeek", scope_id: null, writable: true },
   };
@@ -137,6 +137,31 @@ it("keeps each model test result inside the model card that started it", async (
     expect(within(second).getByText(t("Unavailable"))).toBeTruthy(),
   );
   expect(within(first).getByText(t("Available"))).toBeTruthy();
+});
+
+it("opens this provider's SDK controls directly from a missing-runtime test result", async () => {
+  const reference = "sdk_" + "1".repeat(64);
+  const context = showConfiguredProvider({ integration_id: "chatopenai", sdk_runtime_ref: reference });
+  context.api.set("getJob", { path: { job_id: "sdk-test" } }, {
+    id: "sdk-test", kind: "provider_test", status: "succeeded",
+    result: { valid: false, diagnostics: [{
+      code: "dependency_unavailable", message: "The configured provider SDK is missing on this service host.",
+      details: { reason: "sdk_runtime_not_installed", integration_id: "chatopenai", sdk_runtime_ref: reference },
+    }] },
+  });
+  bridge.request.mockImplementation(async (operation, options) => ({
+    status: operation === "testProvider" ? 202 : 200,
+    headers: {},
+    data: operation === "testProvider" ? { job_id: "sdk-test" }
+      : context.api.snapshot(context.api.key(operation, options)).data ?? { items: [] },
+  }));
+  const card = within(screen.getByText("first").closest("article")!);
+  fireEvent.click(card.getByRole("button", { name: t("Test this model") }));
+  fireEvent.click(await card.findByRole("button", { name: t("Open SDK settings") }));
+  expect(screen.getByRole("tab", { name: t("Connection") }).getAttribute("aria-selected")).toBe("true");
+  const details = screen.getByText(t("Advanced integration")).closest("details")!;
+  expect(details.open).toBe(true);
+  expect(within(details).getByDisplayValue(reference)).toBeTruthy();
 });
 
 it("offers direct edit and delete actions without the provider operation menu or scope shortcut", () => {

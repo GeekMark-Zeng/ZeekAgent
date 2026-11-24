@@ -325,7 +325,7 @@ export function ProviderSettings({
                   )}
                   <Tabs
                     items={["Models", "Connection"]}
-                    value={tab}
+                      value={tab === "Provider SDK" ? "Connection" : tab}
                     onChange={(value) => {
                       setTab(value);
                       setEditor(null);
@@ -501,6 +501,7 @@ export function ProviderSettings({
                                 <JobMonitor
                                   key={modelJobs[`${id}/${text(model.name)}`]}
                                   id={modelJobs[`${id}/${text(model.name)}`]}
+                                  onOpenSdkSettings={inherited ? undefined : () => setTab("Provider SDK")}
                                 />
                               )}
                             </article>
@@ -515,6 +516,7 @@ export function ProviderSettings({
                         <ProviderConnection
                           key={`${id}:${tab}`}
                           provider={provider}
+                          showSdkSettings={tab === "Provider SDK"}
                           onDirtyChange={setConnectionDirty}
                         />
                       </fieldset>

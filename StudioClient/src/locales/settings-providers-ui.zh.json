@@ -1,4 +1,8 @@
 {
+  "Open SDK settings": "\u6253\u5f00 SDK \u8bbe\u7f6e",
+  "The configured provider SDK is missing on this service host. Install the matching SDK and retry.": "\u672c\u673a\u670d\u52a1\u7f3a\u5c11\u6b64\u8fde\u63a5\u6307\u5b9a\u7684 SDK\u3002\u8bf7\u5b89\u88c5\u5339\u914d\u7248\u672c\uff0c\u7136\u540e\u91cd\u65b0\u6d4b\u8bd5\u3002",
+  "Install the locked SDK runtime before use.": "\u670d\u52a1\u7aef\u7f3a\u5c11\u6b64\u8fde\u63a5\u6307\u5b9a\u7684 SDK\u3002\u8bf7\u5b89\u88c5\u5339\u914d\u7248\u672c\uff0c\u7136\u540e\u91cd\u65b0\u6d4b\u8bd5\u3002",
+  "The installed SDK manifest could not be verified.": "\u65e0\u6cd5\u6821\u9a8c\u5df2\u5b89\u88c5 SDK \u7684\u6e05\u5355\u3002",
   "Model test": "\u6a21\u578b\u6d4b\u8bd5",
   "Test timed out after {seconds} seconds.": "\u6d4b\u8bd5\u8d85\u65f6\uff08{seconds} \u79d2\uff09\u3002",
   "Structured": "\u7ed3\u6784\u5316\u8f93\u51fa",

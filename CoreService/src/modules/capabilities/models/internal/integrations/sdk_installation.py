@@ -48,7 +48,21 @@ class SDKInstaller:
         upgrade: bool = False,
         proxy: str | None = None,
     ) -> SDKRuntimePlan:
-        previous = await asyncio.to_thread(self.inspect, integration_id)
+        try:
+            previous = await asyncio.to_thread(self.inspect, integration_id)
+        except ServiceError as error:
+            if error.details.get("reason") != "sdk_runtime_not_installed":
+                raise
+            previous = None
+            if not upgrade:
+                frozen = await asyncio.to_thread(bundled_plan, integration_id, self.bundle_dir)
+                if frozen is None or frozen.reference != error.details["sdk_runtime_ref"]:
+                    raise
+                await self.environments.install(
+                    frozen, limits, wheelhouse=self.bundle_dir / "wheels"
+                )
+                # A concurrent selection must survive a restore of the original lock.
+                return frozen
         if previous is not None and not upgrade:
             return previous
         plan = (

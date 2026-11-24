@@ -125,9 +125,23 @@ class SDKEnvironments:
             if len(data) > 1024 * 1024:
                 raise ValueError("Manifest exceeds its limit.")
             plan = SDKRuntimePlan.model_validate_json(data)
+        except FileNotFoundError as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The configured provider SDK is missing on this service host. "
+                "Install the matching SDK and retry.",
+                503,
+                details={
+                    "reason": "sdk_runtime_not_installed",
+                    "integration_id": integration_id,
+                    "sdk_runtime_ref": reference,
+                },
+            ) from error
         except (OSError, ValueError) as error:
             raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE, "Install the locked SDK runtime before use.", 503
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The installed SDK manifest could not be verified.",
+                503,
             ) from error
         if (
             plan.reference != reference

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   record,
   text,
@@ -21,14 +21,23 @@ import { ProviderSelect } from "./ProviderSelect";
 export function ProviderConnection({
   provider,
   onDirtyChange,
+  showSdkSettings = false,
 }: {
   provider: RecordValue;
   onDirtyChange?: (dirty: boolean) => void;
+  showSdkSettings?: boolean;
 }) {
   const [base, setBase] = useState(provider);
   const [definition, setDefinition] = useState(record(provider.definition));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const advanced = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (showSdkSettings && advanced.current) {
+      advanced.current.open = true;
+      advanced.current.querySelector("summary")?.focus();
+    }
+  }, [showSdkSettings]);
   const dirty =
     JSON.stringify(definition) !== JSON.stringify(record(base.definition));
   useEffect(() => onDirtyChange?.(dirty || busy), [dirty, busy, onDirtyChange]);
@@ -173,7 +182,7 @@ export function ProviderConnection({
             </Button>
           </div>
         </section>
-        <details className="provider-create-advanced settings-section-card">
+        <details ref={advanced} className="provider-create-advanced settings-section-card">
           <summary>Advanced integration</summary>
           <p className="settings-section-description">
             Integration identifiers and SDK setup for providers that require a

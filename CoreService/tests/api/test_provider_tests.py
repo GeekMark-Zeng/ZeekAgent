@@ -164,6 +164,34 @@ async def wait_job(client, job_id, states=None):
             await asyncio.sleep(0.01)
 
 
+async def test_missing_pinned_sdk_points_to_local_setup_without_contacting_the_provider(service):
+    _, client, probe, provider = service
+    reference = "sdk_" + "1" * 64
+    updated = await client.patch(
+        f"/api/v1/providers/{provider['id']}",
+        headers={"If-Match": '"1"'},
+        json={
+            "definition": {
+                **provider["definition"],
+                "integration_id": "chatopenai",
+                "sdk_runtime_ref": reference,
+            }
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    accepted = await submit(client, provider, "missing-sdk")
+    assert accepted.status_code == 202, accepted.text
+    result = (await wait_job(client, accepted.json()["job_id"]))["result"]
+    assert result["valid"] is False
+    assert result["diagnostics"][0]["code"] == "dependency_unavailable"
+    assert result["diagnostics"][0]["details"] == {
+        "reason": "sdk_runtime_not_installed",
+        "integration_id": "chatopenai",
+        "sdk_runtime_ref": reference,
+    }
+    assert not probe.calls
+
+
 @pytest.mark.parametrize(
     "service", ["openai_chat", "openai_responses", "anthropic_messages"], indirect=True
 )

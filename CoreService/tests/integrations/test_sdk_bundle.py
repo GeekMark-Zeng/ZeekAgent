@@ -3,6 +3,7 @@
 import asyncio
 import json
 from importlib.resources import files
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -30,6 +31,51 @@ def fixture_bundle(tmp_path):
         json.dumps({"schema_version": 1, "plans": {plan.integration_id: plan.reference}})
     )
     return root, plan
+
+
+@pytest.mark.parametrize("same_lock", [True, False])
+async def test_explicit_install_restores_a_missing_selection_only_from_its_exact_bundle(
+    tmp_path, monkeypatch, same_lock
+):
+    bundle, plan = fixture_bundle(tmp_path)
+    installer = SDKInstaller(tmp_path / "fresh-profile", bundle_dir=bundle)
+    frozen = plan.reference if same_lock else "sdk_" + "1" * 64
+    selected = installer.environments.root / "selected" / f"{plan.integration_id}.json"
+    selected.parent.mkdir(parents=True)
+    original = json.dumps({"sdk_runtime_ref": frozen}).encode()
+    selected.write_bytes(original)
+    download = AsyncMock(side_effect=AssertionError("Restoring a frozen SDK must stay offline"))
+    install = AsyncMock(return_value=plan.reference)
+    monkeypatch.setattr(installer.resolver, "resolve", download)
+    monkeypatch.setattr(installer.environments, "install", install)
+    if same_lock:
+        result = await installer.install(plan.integration_id, InstallationSettings())
+        assert result.reference == frozen
+        install.assert_awaited_once_with(plan, InstallationSettings(), wheelhouse=bundle / "wheels")
+    else:
+        with pytest.raises(ServiceError):
+            await installer.install(plan.integration_id, InstallationSettings())
+        install.assert_not_awaited()
+    download.assert_not_awaited()
+    assert selected.read_bytes() == original
+
+
+async def test_explicit_upgrade_can_replace_a_missing_nonbundled_lock(tmp_path, monkeypatch):
+    bundle, plan = fixture_bundle(tmp_path)
+    installer = SDKInstaller(tmp_path / "fresh-profile", bundle_dir=bundle)
+    selected = installer.environments.root / "selected" / f"{plan.integration_id}.json"
+    selected.parent.mkdir(parents=True)
+    selected.write_text(json.dumps({"sdk_runtime_ref": "sdk_" + "1" * 64}))
+    resolve = AsyncMock(return_value=plan)
+    install = AsyncMock(return_value=plan.reference)
+    monkeypatch.setattr(installer.resolver, "resolve", resolve)
+    monkeypatch.setattr(installer.environments, "install", install)
+    limits = InstallationSettings()
+    result = await installer.install(plan.integration_id, limits, upgrade=True)
+    assert result.reference == plan.reference
+    resolve.assert_awaited_once_with(plan.integration_id, limits, proxy=None)
+    install.assert_awaited_once_with(plan, limits, proxy=None)
+    assert json.loads(selected.read_bytes())["sdk_runtime_ref"] == result.reference
 
 
 async def test_first_install_uses_the_offline_bundle_but_manual_upgrade_resolves_again(
