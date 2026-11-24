@@ -126,7 +126,9 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
     model = VersionedWorkspaces(tmp_path / "projects")
     model.reads_data = case != "offered-only"
     requested = list(model.requirements)
+    extra = []
     if case == "supporting-service":
+        extra = ["Optional: include a printed inventory cover."]
         requested.pop(1)
         model.claims.pop(1)
         requested[0] += f' Use the service in "{model.roots[1]}".'
@@ -146,7 +148,7 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
             headers=key("versioned"),
             json={
                 "database_epoch": epoch,
-                "text": "\n".join(requested),
+                "text": "\n".join([*requested, *extra]),
                 "execution_settings": {"permission_level": "workspace_full"},
                 "file_handoffs": [
                     {
@@ -166,6 +168,9 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
         path = f"{ROOT}/objectives/{goal}"
         first = await finished(app, client, goal, model)
         checks = (await client.get(path + "/requirements")).json()["items"]
+        if extra:
+            optional = checks.pop()
+            assert optional["text"] == extra[0] and optional["required"] is False
         if not model.reads_data:
             assert [item["state"] for item in checks] == ["local_verified"] * 3 + [
                 "joint_evidence_required"
@@ -186,6 +191,8 @@ async def test_three_workspaces_close_only_with_the_versions_actually_used(
         ]
         first_notice = (await client.get(path)).json()["completion"]
         if case == "supporting-service":
+            assert first_notice["unverified_optional_count"] == 1
+            assert first_notice["outcome_count"] == len(requested)
             # The already published service file remains usable while its owner starts a new run.
             # A plain reply from that run cannot substitute for its own accepted workspace delivery.
             model.skip_service_delivery = True

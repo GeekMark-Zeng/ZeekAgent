@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_native_reference import NativeRecipients, NativeReference
+from zeekagent.domain.hyper_optional import split_optional_ranges
 from zeekagent.domain.hyper_planning import HyperPlan
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.hyper_target_exclusions import explicitly_excluded, workspace_exclusions
@@ -421,6 +422,8 @@ class TargetJournal:
         plan: int,
         pins: dict[str, NativeReference],
         now: str,
+        *,
+        optional: list[tuple[int, int]],
     ) -> None:
         conn = tx.connection
         source = (
@@ -495,7 +498,9 @@ class TargetJournal:
                         participant_indices=[index],
                         joint_required=False,
                     )
-                    for start, end, _ in spans
+                    for start, end in split_optional_ranges(
+                        text, ((left, right) for left, right, _ in spans), optional
+                    )
                 ],
             )
             if row.work_item_id:

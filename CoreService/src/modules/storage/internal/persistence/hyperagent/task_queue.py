@@ -149,6 +149,10 @@ def task_state(check_files: bool = False) -> ColumnElement[str]:
         ),
         (~current_task_plan(), "awaiting_plan"),
         (
+            (objectives.c.closure == "completed") & work_items.c.session_id.is_(None),
+            "optional_deferred",
+        ),
+        (
             and_(
                 work_items.c.session_id.is_(None),
                 work_items.c.dispatch_state == "ready",

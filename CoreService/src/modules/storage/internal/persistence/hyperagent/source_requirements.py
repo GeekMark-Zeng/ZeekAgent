@@ -2,11 +2,12 @@
 
 from collections import defaultdict
 
-from sqlalchemy import delete, func, insert, or_, select, tuple_
+from sqlalchemy import case, delete, func, insert, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_optional import optional_quote_ranges
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_requirements import (
     HyperRequirement,
@@ -20,6 +21,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reportin
     work_from_record,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    has_optional,
+    optional_span,
+    required_targets,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
@@ -67,6 +73,7 @@ async def assign_sources(
             source_spans.c.start_offset,
             source_spans.c.end_offset,
             source_spans.c.joint_required,
+            optional_span().label("is_optional"),
         )
         .where(
             source_spans.c.objective_id == objective, source_spans.c.source_revision.in_(grouped)
@@ -89,7 +96,10 @@ async def assign_sources(
             boundaries.update(bound for span in record["ranges"] for bound in span)
         index = 0
         native_index = 0
-        for start, end, claim in source_passages(text, grouped[revision], boundaries):
+        aliases = optional_quote_ranges(
+            text, {(r.start_offset, r.end_offset) for r in prior if r.is_optional}
+        )
+        for start, end, claim in source_passages(text, grouped[revision], boundaries, aliases):
             while index < len(prior) and prior[index].end_offset <= start:
                 index += 1
             was_joint = (
@@ -152,6 +162,7 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
         .where(
             spans.objective_id == objective,
             spans.source_revision >= restore_input_floor(objective),
+            ~optional_span(),
             or_(
                 ~objectives.c.review_required,
                 ~scoped.where(scoped.selected_columns.id == spans.source_input_id)
@@ -163,17 +174,32 @@ def unassigned_required(objective: str) -> ColumnElement[int]:
         .correlate(objectives)
         .scalar_subquery()
     )
+    plan = (
+        select(objectives.c.input_revision)
+        .where(objectives.c.id == objective)
+        .correlate(None)
+        .scalar_subquery()
+    )
+    needed = required_targets(objective, plan)
     current_outcome = (
         select(plan_outcomes.c.proposal_index)
         .where(
             plan_outcomes.c.objective_id == requirements.c.objective_id,
             plan_outcomes.c.input_revision == objectives.c.input_revision,
             plan_outcomes.c.requirement_id == requirements.c.id,
+            case(
+                (
+                    has_optional(objective),
+                    plan_outcomes.c.proposal_index.in_(select(needed.c.proposal_index)),
+                ),
+                else_=true(),
+            ),
             ~select(spans.source_input_id)
             .where(
                 spans.objective_id == plan_outcomes.c.objective_id,
                 spans.plan_revision == plan_outcomes.c.input_revision,
                 spans.owner_index == plan_outcomes.c.proposal_index,
+                ~optional_span(),
             )
             .correlate(plan_outcomes)
             .exists(),
@@ -219,7 +245,7 @@ async def requirement_page(
         connection, "source_requirements", f"{objective}:{revision}:{manifest_version}"
     )
     spans = source_spans.c
-    statement = select(source_spans).where(
+    statement = select(source_spans, optional_span().label("is_optional")).where(
         spans.objective_id == objective, spans.source_revision >= restore_input_floor(objective)
     )
     if cursor:
@@ -300,6 +326,7 @@ async def requirement_page(
             start=row.start_offset,
             end=row.end_offset,
             text=original[row.source_input_id][row.start_offset : row.end_offset],
+            required=not row.is_optional,
             owner_task_id=owner.task_id if owner else None,
             participants=members,
             state="unassigned",

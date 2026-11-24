@@ -186,7 +186,7 @@ async def run_event(
             subject=event_type,
             source_id=activity_subject,
         )
-        if event_type == "run.finished" and run.status == "succeeded":
+        if event_type == "run.finished" and run.status in ("succeeded", "failed", "cancelled"):
             from zeekagent.modules.storage.internal.persistence.hyperagent import workspace_delivery
 
             await workspace_delivery.publish_workspace_delivery(

@@ -9,6 +9,7 @@ const statuses: Record<string, string> = {
   joint_verified: "Joint verification passed",
   evidence_stale: "Evidence needs rechecking",
   review_required: "Recovery review required",
+  optional_not_delivered: "Not delivered",
 };
 
 const reportFields: Record<string, string> = {
@@ -47,13 +48,16 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
         {page.rows.map(item => {
           const state = text(item.state);
           const verified = state === "local_verified" || state === "joint_verified";
+          const status = t(statuses[state] ?? "Source unavailable");
           const source = record(item.reply), file = record(item.file_version);
           const snapshot = text(item.snapshot_digest), summary = text(item.verification_summary);
           return (
             <li key={text(item.id)}>
               <div className="hyper-outcome-line">
                 <strong data-no-i18n>{text(item.requirement)}</strong>
-                <small data-verified={verified}>{t(statuses[state] ?? "Source unavailable")}</small>
+                <small data-verified={verified}>
+                  {item.required === false ? t("Optional · {status}").replace("{status}", status) : status}
+                </small>
               </div>
               {verified && <>
                 {summary ? <p data-no-i18n>{summary}</p> : includeLimits &&

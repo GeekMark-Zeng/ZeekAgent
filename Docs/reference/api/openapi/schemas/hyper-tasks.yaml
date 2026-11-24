@@ -147,6 +147,7 @@ HyperTaskDetail:
       - waiting_session
       - awaiting_revalidation
       - awaiting_plan
+      - optional_deferred
       - paused
       - stopped
       - detached
@@ -207,6 +208,7 @@ HyperTaskDetail:
       - waiting_session
       - awaiting_revalidation
       - awaiting_plan
+      - optional_deferred
       - paused
       - stopped
       - detached
@@ -389,6 +391,7 @@ HyperTaskSummary:
       - waiting_session
       - awaiting_revalidation
       - awaiting_plan
+      - optional_deferred
       - paused
       - stopped
       - detached
@@ -420,6 +423,7 @@ HyperTaskSummary:
       - waiting_session
       - awaiting_revalidation
       - awaiting_plan
+      - optional_deferred
       - paused
       - stopped
       - detached

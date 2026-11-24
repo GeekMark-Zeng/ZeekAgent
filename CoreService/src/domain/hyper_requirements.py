@@ -37,6 +37,7 @@ class HyperRequirement(StrictModel):
     start: int = Field(ge=0)
     end: PositiveInt
     text: str
+    required: bool = Field(default=True, exclude_if=lambda value: value)
     owner_task_id: str | None
     participants: list[HyperRequirementParticipant]
     state: Literal[

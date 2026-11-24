@@ -66,6 +66,7 @@ HyperTaskState = Literal[
     "waiting_session",
     "awaiting_revalidation",
     "awaiting_plan",
+    "optional_deferred",
     "paused",
     "stopped",
     "detached",

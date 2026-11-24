@@ -24,23 +24,28 @@ function Outcomes({ goal }: { goal: string }) {
     <>
       <PageMessage page={page} empty="No delivery requirements." />
       <ol className="hyper-requirement-list">
-        {page.rows.map((item) => (
-          <li key={text(item.id)}>
-            <p data-no-i18n>{text(item.text)}</p>
-            <small data-status={text(item.state)}>{t(labels[text(item.state)] ?? text(item.state))}</small>
-            {records(item.participants).map((person, index) => {
-              const id = text(person.task_id), key = text(item.id) + ":" + index;
-              const label = text(person.workspace_name) || text(person.outcome);
-              if (!id) return <span key={key} data-no-i18n>{label}</span>;
-              const open = key === expanded;
-              return (
-                <WorkItemLink key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
-                  role={id === item.owner_task_id ? "Acceptance owner" : undefined}
-                  open={open} onToggle={() => setExpanded(open ? "" : key)} />
-              );
-            })}
-          </li>
-        ))}
+        {page.rows.map((item) => {
+          const status = t(labels[text(item.state)] ?? text(item.state));
+          return (
+            <li key={text(item.id)}>
+              <p data-no-i18n>{text(item.text)}</p>
+              <small data-status={text(item.state)} data-optional={item.required === false || undefined}>
+                {item.required === false ? t("Optional · {status}").replace("{status}", status) : status}
+              </small>
+              {records(item.participants).map((person, index) => {
+                const id = text(person.task_id), key = text(item.id) + ":" + index;
+                const label = text(person.workspace_name) || text(person.outcome);
+                if (!id) return <span key={key} data-no-i18n>{label}</span>;
+                const open = key === expanded;
+                return (
+                  <WorkItemLink key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
+                    role={id === item.owner_task_id ? "Acceptance owner" : undefined}
+                    open={open} onToggle={() => setExpanded(open ? "" : key)} />
+                );
+              })}
+            </li>
+          );
+        })}
       </ol>
       <Pager page={page} />
     </>

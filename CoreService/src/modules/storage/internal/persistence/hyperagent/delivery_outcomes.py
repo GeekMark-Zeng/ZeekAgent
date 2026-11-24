@@ -127,6 +127,8 @@ async def outcome_page(
                     s.evidence,
                     s.plan_revision,
                     ref["proof_digest"].as_string().label("pinned_digest"),
+                    ref["required"].as_boolean().label("required"),
+                    ref["state"].as_string().label("published_state"),
                     ref["run_id"].as_string().label("run_id"),
                     ref["generation"].as_integer().label("generation"),
                     ref["message_id"].as_string().label("message_id"),
@@ -189,8 +191,11 @@ async def outcome_page(
         item = HyperDeliveryOutcome(
             id=f"{row.source_input_id}:{row.start_offset}:{row.end_offset}",
             requirement=row.requirement or "",
+            required=row.required is not False,
             state="review_required" if review else "evidence_stale",
         )
+        if not review and not item.required and row.published_state == "optional_not_delivered":
+            item.state = "optional_not_delivered"
         if row.position in verified:
             evidence = HyperRequirementEvidence.model_validate(row.evidence)
             item.state = "joint_verified" if evidence.joint else "local_verified"

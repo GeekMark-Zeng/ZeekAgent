@@ -8,6 +8,7 @@ export const activityLabels: Record<string, string> = {
   waiting_session: "Waiting for the selected session",
   awaiting_revalidation: "Waiting to verify updated inputs",
   awaiting_plan: "Awaiting a current plan",
+  optional_deferred: "Optional work deferred",
   registered: "Work item registered",
   paused: "Paused",
   stopped: "Stopped",
@@ -68,6 +69,7 @@ export function activityAppearance(state: string): {
     case "approved_waiting_capacity":
       return { icon: "clock", tone: "waiting" };
     case "paused":
+    case "optional_deferred":
     case "workspace_dispatch_paused":
     case "run_paused":
       return { icon: "pause", tone: "muted" };

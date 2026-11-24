@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from zeekagent.domain.hyper_source_text import unquoted_ranges
+from zeekagent.domain.hyper_source_text import prose_sentences
 from zeekagent.domain.models import StrictModel
 
 ReportField = Literal["outcomes", "versions", "verification", "limitations"]
@@ -79,11 +79,6 @@ _NOTE = re.compile(
     re.I,
 )
 _KEEP = re.compile(rf"keep\s+(?:the final coordination note\s+)?([\w.-]+)\s+in\s+{_REPORT}", re.I)
-# Quoted punctuation is part of the literal, not a new user instruction.
-_BOUNDARIES = re.compile(
-    r"""(?P<quoted>"[^"\r\n]*"|'[^'\r\n]*'|\x60+[^\x60\r\n]*\x60+|\u201c[^\u201d\r\n]*\u201d)"""
-    r"|(?P<end>[.;!?](?=\s|$)|[\u3002\uff01\uff1f\uff1b]|\r\n|[\r\n])"
-)
 
 
 def _request(sentence: str) -> HyperDeliveryReporting | None:
@@ -116,18 +111,10 @@ def report_passages(text: str) -> list[ReportPassage]:
     if not _REPORT_WORD.search(text):
         return []
     result = []
-    for left, right in unquoted_ranges(text):
-        start = left
-        for match in _BOUNDARIES.finditer(text, left, right):
-            if match["quoted"]:
-                continue
-            stop = match.start()
-            if match["end"] not in ("?", "!", "\uff1f", "\uff01"):
-                if request := _request(text[start:stop].strip()):
-                    result.append(ReportPassage(start, match.end(), request))
-            start = match.end()
-        if start < right and (request := _request(text[start:right].strip())):
-            result.append(ReportPassage(start, right, request))
+    for start, stop, end in prose_sentences(text):
+        if text[stop:end] not in ("?", "!", "\uff1f", "\uff01"):
+            if request := _request(text[start:stop].strip()):
+                result.append(ReportPassage(start, end, request))
     return result
 
 

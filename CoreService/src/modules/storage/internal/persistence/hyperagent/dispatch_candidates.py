@@ -95,6 +95,7 @@ eligible = (
         ready_for_dispatch,
         ~unmet_prerequisite(plan_outcomes.alias(), plan_edges, work_items),
         objectives.c.intent == "active",
+        objectives.c.closure == "open",
         current_task_plan(),
         workspaces.c.deleted_at.is_(None),
         workspaces.c.archived_at.is_(None),

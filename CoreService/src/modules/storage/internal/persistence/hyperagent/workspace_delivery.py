@@ -11,6 +11,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     routing_delivery,
     source_evidence,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import has_optional
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -29,7 +30,22 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 
 
 async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_reply: bool) -> None:
-    if not run.execution_limit or run.status != "succeeded":
+    if not run.execution_limit:
+        return
+    if run.status != "succeeded":
+        w, a = work_items.c, assignments.c
+        if run.status in ("failed", "cancelled") and await tx.connection.scalar(
+            select(w.id)
+            .join(assignments, a.work_item_id == w.id)
+            .where(
+                w.id == run.execution_limit.work_item_id,
+                a.run_id == run.id,
+                a.generation == run.generation,
+                a.status == "active",
+                has_optional(w.objective_id),
+            )
+        ):
+            await completion.publish_completion(tx, run.execution_limit.work_item_id)
         return
     current = await routing_delivery.settle_routing(tx, run)
     if current:

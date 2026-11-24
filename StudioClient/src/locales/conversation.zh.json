@@ -1,4 +1,8 @@
 {
+  "Optional · {status}": "\u53ef\u9009 \u00b7 {status}",
+  "Not delivered": "\u672a\u4ea4\u4ed8",
+  "{count} optional not delivered": "{count} \u9879\u53ef\u9009\u5185\u5bb9\u672a\u4ea4\u4ed8",
+  "Optional work deferred": "\u53ef\u9009\u5de5\u5355\u5df2\u6682\u7f13",
   "List Hyper Delivery Outcomes": "\u67e5\u770b\u4ea4\u4ed8\u6210\u679c\u53ca\u9a8c\u6536\u7248\u672c",
   "Verified outcomes": "\u5df2\u9a8c\u6536\u7684\u6210\u679c",
   "Source versions": "\u6765\u6e90\u7248\u672c",

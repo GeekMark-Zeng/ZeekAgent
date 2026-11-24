@@ -48,6 +48,7 @@ export function DeliveryReceipt({
   const open = expanded ?? current;
   const details = useId();
   const reporting = record(receipt.reporting);
+  const skipped = number(receipt.unverified_optional_count);
   const notes: string[] = Array.isArray(reporting.notes) ? reporting.notes : [];
   return (
     <section className="hyper-delivery-receipt" data-current={current}>
@@ -64,6 +65,7 @@ export function DeliveryReceipt({
           "{count}",
           String(number(receipt.outcome_count)),
         )}
+        {skipped > 0 && <> · {t("{count} optional not delivered").replace("{count}", String(skipped))}</>}
       </button>
       <div id={details}>{open && <DeliveryOutcomes goal={goal} receipt={text(receipt.id)} reporting={reporting} />}</div>
       {notes.map(note => <p className="hyper-report-note" key={note}>

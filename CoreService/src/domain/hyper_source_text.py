@@ -1,7 +1,7 @@
 """Locate original obligations by Unicode character offsets, independent of work-item prose."""
 
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -62,6 +62,10 @@ _ADDRESS = re.compile(
     rf"(?:{_FRESH_SESSION}|{_CONTINUE}|{_LABEL}|{_ASK}|{_REQUEST})"
 )
 _SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
+_PROSE_BOUNDARIES = re.compile(
+    r"""(?P<quoted>"[^"\r\n]*"|'[^'\r\n]*'|\x60+[^\x60\r\n]*\x60+|\u201c[^\u201d\r\n]*\u201d)"""
+    r"|(?P<end>[.;!?](?=\s|$)|[\u3002\uff01\uff1f\uff1b]|\r\n|[\r\n])"
+)
 _QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
 _LEADING_PATH = re.compile(rf"""^(?:{_PREFIX})?["'\x60\u201c]?(?:[a-z]:[\\/]|/|\\\\)""", re.I)
 TITLE_LIMIT = 120
@@ -118,6 +122,19 @@ def unquoted_ranges(text: str) -> Iterator[tuple[int, int]]:
             fence, start = "", line.end()
     if not fence and start < len(text):
         yield start, len(text)
+
+
+def prose_sentences(text: str) -> Iterator[tuple[int, int, int]]:
+    """Yield start, punctuation and end offsets outside quoted examples and code fences."""
+    for left, right in unquoted_ranges(text):
+        start = left
+        for match in _PROSE_BOUNDARIES.finditer(text, left, right):
+            if match["quoted"]:
+                continue
+            yield start, match.start(), match.end()
+            start = match.end()
+        if start < right:
+            yield start, right, right
 
 
 @dataclass(frozen=True)
@@ -195,6 +212,7 @@ def source_passages(
     text: str,
     assignments: Sequence[HyperSourceAssignment] = (),
     prior_boundaries: Iterable[int] = (),
+    quote_ranges: Mapping[tuple[int, int], tuple[int, int]] | None = None,
 ) -> list[tuple[int, int, HyperSourceAssignment | None]]:
     matches: list[tuple[int, int, HyperSourceAssignment]] = []
     for assignment in assignments:
@@ -216,6 +234,15 @@ def source_passages(
     matches.sort(key=lambda match: match[0])
     if any(previous[1] > current[0] for previous, current in pairwise(matches)):
         raise ValueError("source_quotes_overlap")
+    if quote_ranges:
+        for index, (start, end, assignment) in enumerate(matches):
+            extent = quote_ranges.get((start, end))
+            if (
+                extent
+                and (index == 0 or matches[index - 1][1] <= extent[0])
+                and (index + 1 == len(matches) or extent[1] <= matches[index + 1][0])
+            ):
+                matches[index] = (*extent, assignment)
     # Preserve user line breaks and previously distinguished obligations during replanning.
     # Unquoted words always remain visible, including a shared result missing from every task.
     cuts = {0, len(text), *prior_boundaries}

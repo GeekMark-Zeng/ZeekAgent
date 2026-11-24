@@ -967,7 +967,7 @@
 .hyper-report-note { overflow-wrap: anywhere; white-space: pre-wrap; }
 .hyper-report-note strong { margin-inline-end: 4px; }
 .hyper-report-ack small { color: var(--muted); }
-.hyper-requirement-list small[data-status="unassigned"],
+.hyper-requirement-list small[data-status="unassigned"]:not([data-optional]),
 .hyper-requirement-list small[data-status="evidence_stale"],
 .hyper-requirement-list small[data-status="review_required"],
 .hyper-requirement-list small[data-status="joint_evidence_required"] { color: var(--amber); }

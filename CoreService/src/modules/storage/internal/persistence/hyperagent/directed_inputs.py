@@ -13,6 +13,7 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES, HyperReportReference
 from zeekagent.domain.hyper_objectives import HyperInputDelivery
+from zeekagent.domain.hyper_optional import split_optional_ranges
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id
 from zeekagent.domain.tool_permissions import narrower_permission
@@ -339,11 +340,12 @@ async def queue_recipients(
     resolved: dict[str, ExecutionOwner],
     selected: HyperReportReference | None,
     restarting: frozenset[str] = frozenset(),
+    optional: list[tuple[int, int]],
 ) -> None:
     for target, ranges in recipients.items():
         passages = tuple(
             ReceiverPassage(source, revision, start, end, text[start:end], True, False)
-            for start, end in ranges
+            for start, end in split_optional_ranges(text, ranges, optional)
         )
         scopes = [
             ResultScope(result=o.result, selected=bool(selected and selected.id == ref))

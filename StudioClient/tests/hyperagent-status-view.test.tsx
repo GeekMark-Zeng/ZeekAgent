@@ -10,6 +10,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { DeliveryChecklist } from "../src/features/hyperagent/DeliveryChecklist";
+import { DeliveryReceipt } from "../src/features/hyperagent/DeliveryReceipt";
 import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
@@ -24,6 +26,24 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.resetAllMocks();
+});
+
+it("separates optional work without a receipt from the verified delivery count", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: { items: op === "listHyperRequirements"
+      ? [{ id: "cover", text: "Add a cover", required: false, state: "unassigned", participants: [] }]
+      : [{ id: "cover", requirement: "Add a cover", required: false, state: "optional_not_delivered" }] },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <DeliveryReceipt goal="release" current receipt={{ id: "notice", outcome_count: 2, unverified_optional_count: 1 }} />
+    <DeliveryChecklist goal="release" revision="1" />
+  </ClientTestContext></PreferencesProvider>);
+  expect(await screen.findByText("Optional · Not delivered")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /2 verified outcomes.*1 optional not delivered/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open final reply" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Delivery checklist" }));
+  expect(await screen.findByText("Optional · No acceptance owner")).toBeTruthy();
 });
 
 it("opens the verified workspace reply from the final summary and loads historical outcomes on demand", async () => {

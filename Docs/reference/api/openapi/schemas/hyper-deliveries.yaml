@@ -27,12 +27,17 @@ HyperDeliveryOutcome:
     requirement:
       title: Requirement
       type: string
+    required:
+      type: boolean
+      default: true
+      title: Required
     state:
       enum:
       - local_verified
       - joint_verified
       - evidence_stale
       - review_required
+      - optional_not_delivered
       title: State
       type: string
     reply:
@@ -132,6 +137,11 @@ HyperFinalNotice:
       type: integer
       minimum: 1.0
       title: Outcome Count
+    unverified_optional_count:
+      type: integer
+      minimum: 0.0
+      default: 0
+      title: Unverified Optional Count
     published_at:
       type: string
       format: date-time

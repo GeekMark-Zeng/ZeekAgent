@@ -33,6 +33,7 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectivePage,
     HyperObjectiveSummary,
 )
+from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_reporting import project_ranges, project_text, report_passages
@@ -66,6 +67,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     adoptions,
     delivery_reporting,
     native_bindings,
+    optional_sources,
     plan_extensions,
     session_destinations,
 )
@@ -522,6 +524,7 @@ class ObjectiveJournal:
         reporting = report_passages(body.text)
         report_ranges = [(p.start, p.end) for p in reporting]
         work_text = project_text(body.text, report_ranges)
+        optional = optional_ranges(work_text)
         work_body = body.model_copy(update={"text": work_text}) if reporting else body
         report_only = bool(reporting and not work_text.strip())
         if report_only and (reviewed or body.file_handoffs):
@@ -1024,6 +1027,7 @@ class ObjectiveJournal:
             )
             if routed:
                 assert self.planning and lookup
+                await optional_sources.record_optional(connection, input_id, optional)
                 config, config_revision = await selection(connection)
                 if not config.can_dispatch or hold_reason == "recovery_review_required":
                     raise ServiceError(
@@ -1057,6 +1061,7 @@ class ObjectiveJournal:
                     resolved=resolved,
                     selected=chosen,
                     restarting=restarting,
+                    optional=optional,
                 )
                 if native:
                     await plan_extensions.record_extension(
@@ -1091,7 +1096,7 @@ class ObjectiveJournal:
                         now=now,
                     )
                     await self.planning.targets.append_native(
-                        tx, objective_id, input_id, plan_revision, native, now
+                        tx, objective_id, input_id, plan_revision, native, now, optional=optional
                     )
                 if identity is None:
                     await record_global_route(
@@ -1108,7 +1113,13 @@ class ObjectiveJournal:
             else:
                 await record_rules(connection, objective_id, input_id, body.file_handoffs, now)
                 await record_source(
-                    connection, objective_id, input_id, revision, work_text, reporting=report_ranges
+                    connection,
+                    objective_id,
+                    input_id,
+                    revision,
+                    work_text,
+                    reporting=report_ranges,
+                    optional=optional,
                 )
                 transition_id = new_id("transition")
                 await connection.execute(

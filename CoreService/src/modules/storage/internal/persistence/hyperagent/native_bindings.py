@@ -1,9 +1,11 @@
 """Persist the ordinary task identity seen at input and the placement that may use it."""
 
 from collections import defaultdict
+from typing import Any
 
 from sqlalchemy import and_, case, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.hyper_native_reference import (
     NativeRecipients,
@@ -110,7 +112,7 @@ async def bind(
     )
 
 
-def target_binding():
+def target_binding() -> Select[tuple[Any, ...]]:
     pin = transitions.alias("original_native_input")
     link = transitions.c
     return (
@@ -127,7 +129,7 @@ def target_binding():
     )
 
 
-def original_reference():
+def original_reference() -> ColumnElement[str]:
     binding = target_binding()
     return (
         binding.with_only_columns(binding.selected_columns.original_ref)

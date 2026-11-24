@@ -1055,6 +1055,10 @@ HyperRequirement:
     text:
       type: string
       title: Text
+    required:
+      type: boolean
+      default: true
+      title: Required
     owner_task_id:
       anyOf:
       - type: string

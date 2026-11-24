@@ -171,6 +171,7 @@ class HyperFinalNotice(StrictModel):
     input_revision: PositiveInt
     requirements_revision: PositiveInt
     outcome_count: PositiveInt
+    unverified_optional_count: int = Field(default=0, ge=0, exclude_if=lambda value: not value)
     published_at: datetime
     joint_reports: list[HyperFinalReport] = Field(default_factory=list, exclude_if=lambda v: not v)
     reporting: HyperDeliveryReporting | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -179,7 +180,14 @@ class HyperFinalNotice(StrictModel):
 class HyperDeliveryOutcome(StrictModel):
     id: str
     requirement: str
-    state: Literal["local_verified", "joint_verified", "evidence_stale", "review_required"]
+    required: bool = Field(default=True, exclude_if=lambda value: value)
+    state: Literal[
+        "local_verified",
+        "joint_verified",
+        "evidence_stale",
+        "review_required",
+        "optional_not_delivered",
+    ]
     reply: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     check: str | None = Field(default=None, exclude_if=lambda v: v is None)
     verification_summary: str | None = Field(default=None, exclude_if=lambda v: v is None)

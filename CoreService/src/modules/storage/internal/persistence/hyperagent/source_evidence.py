@@ -5,10 +5,22 @@ from collections.abc import Sequence
 from functools import cache
 from typing import Any, cast
 
-from sqlalchemy import and_, bindparam, func, or_, select, tuple_, update
+from sqlalchemy import (
+    JSON,
+    and_,
+    bindparam,
+    case,
+    false,
+    func,
+    or_,
+    select,
+    tuple_,
+    type_coerce,
+    update,
+)
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import ColumnElement, Select
+from sqlalchemy.sql import ColumnElement, FromClause, Select
 
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
@@ -33,6 +45,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report 
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
 from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import accepted_joint
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import optional_span
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import extension_plan
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
@@ -468,28 +481,49 @@ def evidence_page_query(check_joint: bool) -> Select[tuple[Any, ...]]:
     )
 
 
-@cache
-def delivery_sources(check_joint: bool) -> Select[tuple[Any, ...]]:
-    """Read the ordered proofs only if every source in this snapshot is still valid."""
-    candidate = source_spans.alias("delivery_source")
-    s, c = source_spans.c, candidate.c
-    goal: ColumnElement[str] = bindparam("source_objective")
-    live = (
+def live_source(table: FromClause, check_joint: bool) -> ColumnElement[bool]:
+    s, c = source_spans.c, table.c
+    return (
         live_evidence_query(check_joint)
         .where(s.source_input_id == c.source_input_id, s.start_offset == c.start_offset)
-        .correlate(candidate)
+        .correlate(table)
         .exists()
     )
+
+
+@cache
+def delivery_sources(check_joint: bool, with_optional: bool = False) -> Select[tuple[Any, ...]]:
+    """Return pinned outcomes only after verifying all mandatory sources in this snapshot."""
+    goal: ColumnElement[str] = bindparam("source_objective")
+    candidate = source_spans.alias("delivery_source")
+    c = candidate.c
     floor = restore_input_floor(goal)
-    stale = (
-        select(c.start_offset)
-        .where(c.objective_id == goal, c.source_revision >= floor, ~live)
-        .correlate(None)
-        .exists()
+    stale = select(c.start_offset).where(
+        c.objective_id == goal, c.source_revision >= floor, ~live_source(candidate, check_joint)
     )
+    published = source_spans.alias("published_source")
+    s = published.c
+    optional = optional_span(published) if with_optional else false()
+    proof: ColumnElement[Any] = s.evidence
+    if with_optional:
+        stale = stale.where(~optional_span(candidate))
+        proof = type_coerce(
+            case(
+                (~optional, s.evidence),
+                (s.evidence.is_not(None) & live_source(published, check_joint), s.evidence),
+            ),
+            JSON,
+        )
     return (
-        select(s.source_input_id, s.source_revision, s.start_offset, s.end_offset, s.evidence)
-        .where(s.objective_id == goal, s.source_revision >= floor, ~stale)
+        select(
+            s.source_input_id,
+            s.source_revision,
+            s.start_offset,
+            s.end_offset,
+            optional.label("is_optional"),
+            proof.label("evidence"),
+        )
+        .where(s.objective_id == goal, s.source_revision >= floor, ~stale.correlate(None).exists())
         .order_by(s.source_revision, s.start_offset)
     )
 

@@ -2,6 +2,7 @@
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.sql import ColumnElement
+from sqlalchemy.sql.selectable import CTE
 
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import (
     consumptions,
@@ -49,7 +50,9 @@ def recipient_has_read(
     )
 
 
-def incomplete_handoffs(objective: str, revision: int) -> ColumnElement[bool]:
+def incomplete_handoffs(
+    objective: str, revision: int, necessary: CTE | None = None
+) -> ColumnElement[bool]:
     edge, dependency = plan_edges.c, dependencies.c
     onward = plan_edges.alias("onward_edge")
     output = dependencies.alias("onward_delivery")
@@ -64,7 +67,7 @@ def incomplete_handoffs(objective: str, revision: int) -> ColumnElement[bool]:
         .correlate(granted_outputs, dependencies)
         .exists()
     )
-    forwarded_without_input = (
+    forwarded = (
         select(onward.c.id)
         .select_from(
             onward.join(output, output.c.id == onward.c.dependency_id).join(
@@ -78,9 +81,12 @@ def incomplete_handoffs(objective: str, revision: int) -> ColumnElement[bool]:
             ~recorded,
         )
         .correlate(plan_edges, dependencies)
-        .exists()
     )
-    return (
+    if necessary is not None:
+        forwarded = forwarded.where(
+            onward.c.downstream_index.in_(select(necessary.c.proposal_index))
+        )
+    missing = (
         select(edge.id)
         .select_from(plan_edges.outerjoin(dependencies, dependency.id == edge.dependency_id))
         .where(
@@ -89,11 +95,13 @@ def incomplete_handoffs(objective: str, revision: int) -> ColumnElement[bool]:
             or_(
                 dependency.status.is_distinct_from("available"),
                 ~recipient_has_read(dependency.downstream_id, dependency.result_ref),
-                forwarded_without_input,
+                forwarded.exists(),
             ),
         )
-        .exists()
     )
+    if necessary is not None:
+        missing = missing.where(edge.downstream_index.in_(select(necessary.c.proposal_index)))
+    return missing.exists()
 
 
 def unread_inputs() -> ColumnElement[bool]:

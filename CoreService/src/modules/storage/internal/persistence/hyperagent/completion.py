@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.events import EventDraft
@@ -26,6 +27,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_batches im
     supersede_stages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    has_optional,
+    optional_span,
+    required_targets,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     incomplete_handoffs,
 )
@@ -55,7 +61,9 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     s, t = source_spans.c, target_resolutions.c
     current = (
         await connection.execute(
-            select(objectives.c.input_revision, objectives.c.requirements_revision)
+            select(
+                objectives.c.input_revision, objectives.c.requirements_revision, has_optional(goal)
+            )
             .join(
                 inputs,
                 (inputs.c.objective_id == objectives.c.id)
@@ -72,36 +80,50 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     ).first()
     if not current:
         return None
-    revision, requirements_revision = current
+    revision, requirements_revision, with_optional = current
+    necessary = required_targets(goal, revision) if with_optional else None
     floor = restore_input_floor(goal)
-    # A partial plan is the common case. Only read the evidence set once every source has a receipt.
-    missing = (
-        select(s.source_input_id)
-        .where(
-            s.objective_id == goal,
-            s.source_revision >= floor,
-            or_(s.evidence.is_(None), s.plan_revision.is_distinct_from(revision)),
+    # Most active plans still have missing receipts. Keep those checks ahead of reading proofs.
+    missing = select(s.source_input_id).where(
+        s.objective_id == goal,
+        s.source_revision >= floor,
+        or_(s.evidence.is_(None), s.plan_revision.is_distinct_from(revision)),
+    )
+    unassigned = select(t.proposal_index).where(
+        t.objective_id == goal, t.input_revision == revision, t.work_item_id.is_(None)
+    )
+    pending = select(transitions.c.id).where(
+        transitions.c.objective_id == goal,
+        transitions.c.database_epoch == await database_epoch(connection),
+        or_(
+            transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
+            transitions.c.input_revision == revision,
+        ),
+        transitions.c.status.in_(("pending", "held", "leased")),
+    )
+    planned = select(t.work_item_id).where(t.objective_id == goal, t.input_revision == revision)
+    if necessary is not None:
+        needed = select(necessary.c.proposal_index)
+        missing = missing.where(~optional_span())
+        unassigned = unassigned.where(t.proposal_index.in_(needed))
+        planned = planned.where(t.proposal_index.in_(needed))
+        unstarted_extras = (
+            select(t.work_item_id)
+            .join(work_items, work_items.c.id == t.work_item_id)
+            .where(
+                t.objective_id == goal,
+                t.input_revision == revision,
+                t.proposal_index.not_in(needed),
+                work_items.c.session_id.is_(None),
+            )
         )
-        .exists()
-    )
-    unassigned = (
-        select(t.proposal_index)
-        .where(t.objective_id == goal, t.input_revision == revision, t.work_item_id.is_(None))
-        .exists()
-    )
-    pending = (
-        select(transitions.c.id)
-        .where(
-            transitions.c.objective_id == goal,
-            transitions.c.database_epoch == await database_epoch(connection),
+        pending = pending.where(
             or_(
-                transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
-                transitions.c.input_revision == revision,
-            ),
-            transitions.c.status.in_(("pending", "held", "leased")),
+                transitions.c.scope_kind != "work_item",
+                transitions.c.status == "leased",
+                transitions.c.scope_id.not_in(unstarted_extras),
+            )
         )
-        .exists()
-    )
     unfinished = (
         select(assignments.c.id)
         .select_from(
@@ -112,7 +134,9 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         .where(work_items.c.objective_id == goal, occupies_seat)
         .exists()
     )
-    if await connection.scalar(select(or_(missing, unassigned, pending, unfinished))):
+    if await connection.scalar(
+        select(or_(missing.exists(), unassigned.exists(), pending.exists(), unfinished))
+    ):
         return None
     joint_sources = (
         select(s.start_offset)
@@ -120,33 +144,50 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         .exists()
     )
     incomplete, joint_required = (
-        await connection.execute(select(incomplete_handoffs(goal, revision), joint_sources))
+        await connection.execute(
+            select(incomplete_handoffs(goal, revision, necessary), joint_sources)
+        )
     ).one()
     if incomplete:
         return None
     refs = []
     verified = set()
     joint_suppliers = set()
-    reports = {}
+    reports: dict[str, dict[str, str]] = {}
+    optional_reports: dict[str, dict[str, str]] = {}
+    undelivered = 0
     last_source_revision = None
-    sources = delivery_sources(check_joint=joint_required)
+    sources = delivery_sources(check_joint=joint_required, with_optional=with_optional)
     async with connection.stream(sources, {"source_objective": goal}) as result:
         async for page in result.mappings().partitions(200):
             for row in page:
                 proof = row.evidence
-                verified.add(proof["task_id"])
+                ref = {
+                    "source": row.source_input_id,
+                    "start": row.start_offset,
+                    "end": row.end_offset,
+                }
+                if row.is_optional:
+                    ref["required"] = False
+                    if not proof:
+                        ref["state"] = "optional_not_delivered"
+                        refs.append(ref)
+                        undelivered += 1
+                        continue
+                else:
+                    verified.add(proof["task_id"])
                 if joint := proof.get("joint"):
-                    joint_suppliers.add(joint["source"]["producer_task_id"])
-                    reports[joint["report_artifact_id"]] = {
+                    if not row.is_optional:
+                        joint_suppliers.add(joint["source"]["producer_task_id"])
+                    destination = optional_reports if row.is_optional else reports
+                    destination[joint["report_artifact_id"]] = {
                         "task_id": proof["task_id"],
                         "process_id": joint["process_id"],
                         "artifact_id": joint["report_artifact_id"],
                     }
                 refs.append(
                     {
-                        "source": row.source_input_id,
-                        "start": row.start_offset,
-                        "end": row.end_offset,
+                        **ref,
                         "run_id": proof["run_id"],
                         "generation": proof["generation"],
                         "message_id": proof["message_id"],
@@ -155,13 +196,10 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                     }
                 )
             last_source_revision = page[-1].source_revision
-    if last_source_revision is None:
+    if last_source_revision is None or undelivered == len(refs):
         return None
-    planned = await connection.scalars(
-        select(t.work_item_id).where(t.objective_id == goal, t.input_revision == revision)
-    )
-    required = set(planned)
-    if not required or not (verified | joint_suppliers) <= required:
+    required = set(await connection.scalars(planned))
+    if (not required and not with_optional) or not (verified | joint_suppliers) <= required:
         return None
     supporting = []
     if extra := required - verified:
@@ -238,13 +276,36 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                     "reply": report.delivery.model_dump(mode="json"),
                 }
             )
-    return {
+    manifest = {
         "input_revision": last_source_revision,
         "requirements_revision": requirements_revision,
         "outcomes": refs,
         "supporting": supporting,
         "joint_reports": list(reports.values()),
     }
+    if with_optional:
+        manifest["optional"] = {
+            "undelivered": undelivered,
+            "joint_reports": [
+                report for key, report in optional_reports.items() if key not in reports
+            ],
+        }
+    return manifest
+
+
+def delivery_key(manifest: dict[str, Any]) -> str:
+    if "optional" not in manifest or not any(r.get("required", True) for r in manifest["outcomes"]):
+        return content_digest(manifest)
+    # Pin optional results as observed at publication. Changes to them cannot revoke a valid
+    # mandatory delivery or generate a second final notice for the same required versions.
+    scope = {name: value for name, value in manifest.items() if name != "optional"}
+    scope["outcomes"] = [
+        {k: row[k] for k in ("source", "start", "end", "required")}
+        if row.get("required") is False
+        else row
+        for row in manifest["outcomes"]
+    ]
+    return content_digest(scope)
 
 
 async def publish_completion(tx: Transaction, work_item: str) -> None:
@@ -258,7 +319,7 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
     if not manifest:
         return
     now = utc_now().isoformat()
-    signature = content_digest(manifest)
+    signature = delivery_key(manifest)
     revision = manifest["input_revision"]
     if reporting := await goal_reporting(connection, goal):
         # Presentation instructions do not change the identity of the accepted evidence.
@@ -325,7 +386,7 @@ async def current_completion(connection: AsyncConnection, goal: str) -> HyperFin
                     notifications.c.purpose == "final",
                     notifications.c.subject_kind == "objective",
                     notifications.c.subject_id == goal,
-                    notifications.c.batch_key == content_digest(manifest),
+                    notifications.c.batch_key == delivery_key(manifest),
                     notifications.c.status == "published",
                 )
             )
@@ -333,23 +394,29 @@ async def current_completion(connection: AsyncConnection, goal: str) -> HyperFin
         .mappings()
         .first()
     )
-    return (
-        HyperFinalNotice.model_validate(dict(row) | {"joint_reports": row.joint_reports or []})
-        if row
-        else None
-    )
+    return final_notice(row) if row else None
 
 
 _n = notifications.c
+_optional_count = func.coalesce(_n.source_refs["optional"]["undelivered"].as_integer(), 0)
 _notice_projection = select(
     _n.id,
     _n.created_at.label("published_at"),
     _n.source_refs["input_revision"].as_integer().label("input_revision"),
     _n.source_refs["requirements_revision"].as_integer().label("requirements_revision"),
-    func.json_array_length(_n.source_refs, "$.outcomes").label("outcome_count"),
+    (func.json_array_length(_n.source_refs, "$.outcomes") - _optional_count).label("outcome_count"),
+    _optional_count.label("unverified_optional_count"),
     _n.source_refs["joint_reports"].label("joint_reports"),
+    _n.source_refs["optional"]["joint_reports"].label("optional_reports"),
     _n.source_refs["reporting"].label("reporting"),
 )
+
+
+def final_notice(row: RowMapping) -> HyperFinalNotice:
+    values = dict(row)
+    extra = values.pop("optional_reports") or []
+    values["joint_reports"] = [*(values["joint_reports"] or []), *extra]
+    return HyperFinalNotice.model_validate(values)
 
 
 async def historical_completions(
@@ -372,8 +439,6 @@ async def historical_completions(
     )
     by_revision: dict[int, list[HyperFinalNotice]] = {}
     for row in rows.mappings():
-        notice = HyperFinalNotice.model_validate(
-            dict(row) | {"joint_reports": row.joint_reports or []}
-        )
+        notice = final_notice(row)
         by_revision.setdefault(notice.input_revision, []).append(notice)
     return by_revision
