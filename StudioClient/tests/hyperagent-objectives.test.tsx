@@ -1034,9 +1034,10 @@ it("translates the workspace question and receipt while preserving the supplied 
   expect(screen.getByText("/main/Ledger")).toBeTruthy();
 });
 
-it.each(["normal", "lost response", "navigate and edit", "two questions"])(
+it.each(["normal", "lost response", "navigate and edit", "two questions", "natural reply", "natural two questions"])(
   "keeps a workspace answer tied to its displayed question (%s)",
   async (scenario) => {
+    const answer = scenario.startsWith("natural") ? "\u652f\u4ed8\u4e3b\u7ebf\u90a3\u4e2a" : "2";
     const choice = {
       id: "choice-a",
       version: 3,
@@ -1046,7 +1047,7 @@ it.each(["normal", "lost response", "navigate and edit", "two questions"])(
       state: "needs_choice",
       candidates: [
         { id: "a", name: "ledger", root_path: "/main/ledger" },
-        { id: "b", name: "ledger", root_path: "/lab/ledger" },
+        { id: "b", name: "ledger", root_path: "/lab/ledger", aliases: ["\u652f\u4ed8\u4e3b\u7ebf"] },
       ],
     };
     let registered = false;
@@ -1078,10 +1079,10 @@ it.each(["normal", "lost response", "navigate and edit", "two questions"])(
                   state: "registered",
                   work_item_id: "item",
                   workspace: choice.candidates[1],
-                  answer_text: "2",
+                  answer_text: answer,
                 }
               : choice,
-            ...(scenario === "two questions"
+            ...(scenario.endsWith("two questions")
               ? [{ ...choice, id: "choice-b", outcome: "Check receipts" }]
               : []),
           ],
@@ -1114,10 +1115,10 @@ it.each(["normal", "lost response", "navigate and edit", "two questions"])(
     await screen.findAllByText("/lab/ledger");
     fireEvent.change(
       screen.getByRole("textbox", { name: "Message HyperAgent" }),
-      { target: { value: "2" } },
+      { target: { value: answer } },
     );
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    if (scenario === "two questions") {
+    if (scenario.endsWith("two questions")) {
       await screen.findByText("Choose which question to answer.");
       expect(
         bridge.request.mock.calls.some(
@@ -1135,7 +1136,7 @@ it.each(["normal", "lost response", "navigate and edit", "two questions"])(
             name: "Message HyperAgent",
           }) as HTMLTextAreaElement
         ).value,
-      ).toBe("2");
+      ).toBe(answer);
       fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     }
     if (scenario === "navigate and edit") {
@@ -1190,7 +1191,7 @@ it.each(["normal", "lost response", "navigate and edit", "two questions"])(
         {
           path: { objective_id: "o", resolution_id: "choice-a" },
           headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
-          body: { database_epoch: "epoch", text: "2" },
+          body: { database_epoch: "epoch", text: answer },
         },
       ),
     );

@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 在原分工中回答工作区选择
+
+在 Windows 包的协调对话中，通过 Computer Use 输入“支付主线那个”。测试任务有二十项分工，十九项已登记，退款事项的两个候选目录都叫 `project`。发送后工单数由 19 变为 20。展开原退款事项看到了 `main/project` 和答复原文。重启后问题编号、原输入、工作区和工单编号与提交回执一致。整个过程只有最初的一次本机规划请求，输出上限为 128,000 Token。该轮关闭自动派工以单独验证归属，实际创建的工作区 Run 为零。原图和核对结果在本机 `.dev/studio-client/tmp/clarify-frozen-8enwr6ei/`。[桌面对话回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx) · [工作区选择规则](../../../implementation/core-service/hyperagent.md#从分工建议到工作区工单)
+
 ## 2026-11-24 继续指定的可选工单
 
 在工单详情点击「启动可选工单」，桌面端提交所选工单的标识、已显示的版本和当前数据库代次。封面与地图同时暂缓时，启动封面只恢复它及其实际前置工作。重新分工沿用原工作区时，详情显示「上次分工已确认」及完整路径。服务使用三个隔离工作区验证了定向续办、重复提交、等待文件授权以及开始前停止，先前交付的清单仍能独立查看。[工单控制回归](../../../../StudioClient/tests/hyperagent-task-controls.test.tsx) · [工作区归属与验收规则](../../../implementation/core-service/hyperagent.md#对照原话查看验收)

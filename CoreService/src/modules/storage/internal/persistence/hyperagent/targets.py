@@ -33,7 +33,6 @@ from zeekagent.domain.hyper_workspace_registration import (
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import canonical_json, utc_now
-from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
     adoptions,
@@ -821,17 +820,18 @@ class TargetJournal:
                     return choice_receipt(row)
                 answer_text = body.reference
             else:
-                choice = self.policy.answer(body.text, row.candidates)
-                if choice is None:
+                resolved = self.policy.answer(body.text, row.candidates)
+                if resolved is None:
                     raise ServiceError(
                         ErrorCode.INVALID_REQUEST,
                         "Choose a workspace from the offered candidates.",
                         422,
                     )
+                choice, matched_aliases = resolved
                 await self.require_live(tx.connection, [choice])
-                if any(label_key(alias) == label_key(body.text) for alias in choice.aliases):
+                for matched_alias in matched_aliases:
                     exact = self.policy.exact(
-                        body.text.strip(), await lookup(tx.connection, body.text.strip())
+                        matched_alias, await lookup(tx.connection, matched_alias)
                     )
                     if not exact or exact[0].id != choice.id:
                         raise ServiceError(

@@ -8,6 +8,11 @@ from typing import Literal
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.hyper_targets import TargetBasis
+from zeekagent.domain.hyper_workspace_reply import (
+    described_position,
+    reference_forms,
+    reserved_position,
+)
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.workspace_profile import label_key
 
@@ -70,34 +75,60 @@ def resolve_workspace(
     return WorkspaceMatch("clarify" if matches else "unavailable", matches)
 
 
+def _literal_choices(
+    term: str, offered: tuple[WorkspaceCandidate, ...]
+) -> set[tuple[WorkspaceCandidate, str | None]]:
+    position = reserved_position(term, len(offered))
+    if position is not None:
+        return {(offered[position - 1], None)} if 1 <= position <= len(offered) else set()
+    matches: set[tuple[WorkspaceCandidate, str | None]] = {
+        (c, None) for c in offered if c.id == term
+    }
+    if matches:
+        return matches
+    if os.path.isabs(term):
+        path = os.path.normcase(term)
+        matches.update((c, None) for c in offered if os.path.normcase(c.root_path) == path)
+        if matches:
+            return matches
+    key = label_key(term)
+    for candidate in offered:
+        alias = next((name for name in candidate.aliases if label_key(name) == key), None)
+        if alias is not None or key == label_key(candidate.name):
+            matches.add((candidate, alias))
+    return matches
+
+
+def _frozen_answer(
+    text: str, offered: tuple[WorkspaceCandidate, ...]
+) -> tuple[WorkspaceCandidate, tuple[str, ...]] | None:
+    raw = text.strip()
+    matches = _literal_choices(raw, offered)
+    if not matches and reserved_position(raw, len(offered)) is None:
+        for term in reference_forms(raw):
+            literal = _literal_choices(term, offered)
+            if literal:
+                matches.update(literal)
+            elif (
+                position := described_position(term, len(offered))
+            ) is not None and 1 <= position <= len(offered):
+                matches.add((offered[position - 1], None))
+    candidates = {workspace for workspace, _ in matches}
+    if len(candidates) != 1:
+        return None
+    return candidates.pop(), tuple(sorted({alias for _, alias in matches if alias is not None}))
+
+
 def answer_workspace_choice(
     answer_text: str,
     offered: tuple[WorkspaceCandidate, ...],
     current: tuple[WorkspaceCandidate, ...],
 ) -> WorkspaceCandidate | None:
     """The answer applies to this frozen choice, not a fresh directory search."""
-    answer = answer_text.strip()
-    match: WorkspaceCandidate | None
-    if answer.isascii() and answer.isdecimal():
-        if len(answer) > len(str(len(offered))):
-            return None
-        ordinal = int(answer)
-        if not 1 <= ordinal <= len(offered):
-            return None
-        match = offered[ordinal - 1]
-    else:
-        match = resolve_workspace(answer, offered).selected
-        if match is None and answer:
-            key = label_key(answer)
-            named = tuple(
-                c
-                for c in offered
-                if label_key(c.name) == key or any(label_key(a) == key for a in c.aliases)
-            )
-            if len(named) == 1:
-                match = named[0]
-    if match is None:
+    choice = _frozen_answer(answer_text, offered)
+    if choice is None:
         return None
+    match, _ = choice
     live = next((c for c in current if c.id == match.id), None)
     if live is None or live != match:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The workspace choice changed.", 409)
@@ -153,12 +184,9 @@ class WorkspaceTargetSelection:
 
     def answer(
         self, text: str, offered: list[HyperWorkspaceSummary]
-    ) -> HyperWorkspaceSummary | None:
-        candidates = self.candidates(offered)
-        answer = text.strip()
-        if len(offered) == 2:
-            answer = {"former": "1", "latter": "2", "\u524d\u8005": "1", "\u540e\u8005": "2"}.get(
-                answer.casefold(), answer
-            )
-        result = answer_workspace_choice(answer, candidates, candidates)
-        return next((row for row in offered if result and row.id == result.id), None)
+    ) -> tuple[HyperWorkspaceSummary, tuple[str, ...]] | None:
+        result = _frozen_answer(text, self.candidates(offered))
+        if result is None:
+            return None
+        selected, aliases = result
+        return next(row for row in offered if row.id == selected.id), aliases

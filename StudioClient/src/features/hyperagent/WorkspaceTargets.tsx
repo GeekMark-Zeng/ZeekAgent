@@ -11,6 +11,7 @@ import { Button, Glyph } from "../../ui";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
 import { WorkspacePurposeBasis } from "./WorkspacePurposeBasis";
 import { ExistingTaskPicker } from "./ExistingTaskPicker";
+import { choiceReferences, refersToPosition } from "./workspace-choice-text";
 
 function labelKey(value: string) {
   return value
@@ -46,23 +47,17 @@ export function workspaceReply(
 }
 
 export function isOfferedAnswer(value: string, row: RecordValue): boolean {
-  const answer = labelKey(value);
-  if (!answer || row.state !== "needs_choice" || row.existing_task_required) return false;
+  if (!value.trim() || row.state !== "needs_choice" || row.existing_task_required) return false;
   const choices = records(row.candidates);
-  if (
-    choices.length === 2 &&
-    ["former", "latter", "\u524d\u8005", "\u540e\u8005"].includes(answer)
-  )
-    return true;
-  return choices.some((candidate, index) =>
-    [
-      String(index + 1),
-      text(candidate.id),
-      text(candidate.name),
-      text(candidate.root_path),
-      ...confirmedAliases(candidate),
-    ].some((alias) => labelKey(alias) === answer),
-  );
+  const terms = new Set<string>();
+  for (const form of choiceReferences(value)) {
+    const term = labelKey(form);
+    if (refersToPosition(term, choices.length)) return true;
+    terms.add(term);
+  }
+  return choices.some((candidate) => [
+    text(candidate.id), text(candidate.name), text(candidate.root_path), ...confirmedAliases(candidate),
+  ].some((reference) => reference && terms.has(labelKey(reference))));
 }
 
 function RegisteredTarget({

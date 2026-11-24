@@ -149,3 +149,36 @@ def test_an_ordinal_addresses_the_displayed_position_even_if_another_workspace_h
     offered = (numeric, other)
     assert answer_workspace_choice("2", offered, offered) == other
     assert answer_workspace_choice(numeric.root_path, offered, offered) == numeric
+
+
+@pytest.mark.parametrize(
+    "reply,expected",
+    [
+        ("Ledger one", "lab"),
+        ("I meant the 'Ledger one' workspace", "lab"),
+        ("I mean 'Ledger one'.", "lab"),
+        ("Select Ledger one", None),
+        ("Don't select Ledger", None),
+        ("Use Ledger to prepare another report", None),
+        ("\u7b2c2\u4e2a", "lab"),
+        ("\u7b2c\u4e09\u4e2a", None),
+        ("the former", "main"),
+    ],
+)
+def test_workspace_choices_require_a_single_complete_reference(reply, expected):
+    from zeekagent.modules.hyperagent.api.targets import WorkspaceCandidate, answer_workspace_choice
+
+    offered = (
+        WorkspaceCandidate("main", 1, "Ledger", "/main/ledger"),
+        WorkspaceCandidate("lab", 1, "Ledger one", "/lab/ledger"),
+    )
+    choice = answer_workspace_choice(reply, offered, offered)
+    assert (choice.id if choice else None) == expected
+
+
+def test_two_valid_readings_of_a_reply_can_identify_the_same_workspace():
+    from zeekagent.modules.hyperagent.api.targets import WorkspaceCandidate, answer_workspace_choice
+
+    main = WorkspaceCandidate("main", 1, "Ledger one", "/main/ledger", ("Ledger",))
+    other = WorkspaceCandidate("lab", 1, "Prototype", "/lab/project")
+    assert answer_workspace_choice("Please choose Ledger one", (main, other), (main, other)) == main

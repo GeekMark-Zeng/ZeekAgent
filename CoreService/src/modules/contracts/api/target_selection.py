@@ -17,4 +17,6 @@ class TargetSelection(Protocol):
 
     def answer(
         self, text: str, offered: list[HyperWorkspaceSummary]
-    ) -> HyperWorkspaceSummary | None: ...
+    ) -> tuple[HyperWorkspaceSummary, tuple[str, ...]] | None:
+        """Return the frozen choice and the aliases the live directory must confirm."""
+        ...

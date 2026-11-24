@@ -199,6 +199,51 @@ async def test_description_suggests_candidates_and_a_changed_profile_invalidates
         ]
 
 
+@pytest.mark.parametrize("collision", [False, True], ids=["unique-choice", "new-name-collision"])
+async def test_conversational_reply_keeps_the_original_question_and_rechecks_its_alias(
+    tmp_path, collision
+):
+    main_alias = "\u652f\u4ed8\u4e3b\u7ebf"
+    raw_answer = main_alias + "\u90a3\u4e2a"
+    proposal = {"outcome": "Verify the original refund", "workspace_reference": "project"}
+    async with planner(tmp_path, [proposal]) as (_, client, calls, _, release):
+        main = await profile(client, tmp_path / "main" / "project", aliases=[main_alias])
+        await profile(client, tmp_path / "lab" / "project", aliases=["Payments lab"])
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(client, epoch, "Check the refund for project.", "original")
+        release.set()
+        assert (await wait_plan(client, goal, "proposed"))["work_item_count"] == 0
+        (question,) = (await placements(client, goal))["items"]
+        assert len(question["candidates"]) == 2
+        endpoint = f"{ROOT}/objectives/{goal}/target-resolutions/{question['id']}/answer"
+        if collision:
+            await profile(client, tmp_path / "other" / "project", name=main_alias)
+            rejected = await client.post(
+                endpoint,
+                headers=edit("collision", question),
+                json={"database_epoch": epoch, "text": raw_answer},
+            )
+            assert rejected.status_code == 409, rejected.text
+            assert (await placements(client, goal))["items"] == [question]
+            index = next(i for i, w in enumerate(question["candidates"]) if w["id"] == main["id"])
+            raw_answer = ("the first one", "the second one")[index]
+        options = dict(
+            headers=edit("reply", question), json={"database_epoch": epoch, "text": raw_answer}
+        )
+        answered = await client.post(endpoint, **options)
+        assert answered.status_code == 200, answered.text
+        receipt = answered.json()
+        assert (
+            receipt["id"] == question["id"]
+            and receipt["source_input_id"] == question["source_input_id"]
+        )
+        assert receipt["outcome"] == proposal["outcome"] and receipt["answer_text"] == raw_answer
+        assert receipt["workspace"]["id"] == main["id"] and receipt["basis"] == "user_choice"
+        assert (await client.post(endpoint, **options)).json() == receipt
+        state = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+        assert (state["input_revision"], state["work_item_count"], len(calls)) == (1, 1, 1)
+
+
 async def test_pending_model_plan_cannot_transfer_a_reassigned_alias_to_the_new_owner(tmp_path):
     alias = "Main ledger"
     async with planner(tmp_path, [{"outcome": "Inspect totals", "workspace_reference": alias}]) as (
