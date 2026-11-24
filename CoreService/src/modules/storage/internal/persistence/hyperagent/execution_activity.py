@@ -1,7 +1,7 @@
 """Project the actual bound run separately from the user's intent and dispatch receipt."""
 
-from sqlalchemy import and_, case, func, literal, or_, select
-from sqlalchemy.sql import ColumnElement, FromClause
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.sql import ColumnElement, FromClause, Select
 
 from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
@@ -27,8 +27,8 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.startup_recovery import pending_startup
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
-_queued_needs_slot = and_(needs_resume_slot, native_claim_candidate("queued"))
-_continuation_needs_slot = and_(needs_resume_slot, native_claim_candidate("continuation"))
+_queued_candidate = native_claim_candidate("queued")
+_continuation_candidate = native_claim_candidate("continuation")
 
 
 def with_execution(source: FromClause) -> FromClause:
@@ -122,6 +122,35 @@ def dispatch_lease() -> ColumnElement[bool]:
     )
 
 
+def _bound_capacity_activity(continuation: Select[tuple[str]]) -> ColumnElement[str]:
+    """Check the shared seat once for a bound run, then distinguish its native queue."""
+    resume = continuation.exists()
+    # User answers can be plain text. Only object signals carry an approval identity.
+    signals = func.json_each(run_continuations.c.payload, "$.resume_values").table_valued(
+        "type", "value"
+    )
+    signal = case((signals.c.type == "object", signals.c.value), else_="{}")
+    approved = continuation.where(
+        select(1)
+        .select_from(signals)
+        .where(
+            func.json_extract(signal, "$.approval_id").is_not(None),
+            func.json_extract(signal, "$.status") == "approved",
+        )
+        .correlate(run_continuations)
+        .exists()
+    )
+    resume_reason = case(
+        (and_(runs.c.status == "waiting_approval", approved.exists()), "approved_waiting_capacity"),
+        else_="resume_waiting_capacity",
+    )
+    wait = case(
+        (resume, case((_continuation_candidate, resume_reason))),
+        (and_(runs.c.status == "queued", _queued_candidate), "waiting_capacity"),
+    )
+    return case((and_(or_(runs.c.status == "queued", resume), needs_resume_slot), wait))
+
+
 def activity(
     dispatch_state: ColumnElement[str],
     *,
@@ -141,37 +170,6 @@ def activity(
         run_continuations.c.status == "queued",
     )
     resume = continuation.exists()
-    slot_waits: list[tuple[ColumnElement[bool], str]] = []
-    queued: ColumnElement[str] = literal("queued")
-    if full:
-        queued = case((_queued_needs_slot, "waiting_capacity"), else_="queued")
-        # The admission job replaces its pending marker with the native checkpoint signals.
-        # A question can carry plain text, so extract fields only from an object signal.
-        signals = func.json_each(run_continuations.c.payload, "$.resume_values").table_valued(
-            "type", "value"
-        )
-        signal = case((signals.c.type == "object", signals.c.value), else_="{}")
-        approved = continuation.where(
-            select(1)
-            .select_from(signals)
-            .where(
-                func.json_extract(signal, "$.approval_id").is_not(None),
-                func.json_extract(signal, "$.status") == "approved",
-            )
-            .correlate(run_continuations)
-            .exists()
-        )
-        slot_waits.extend(
-            [
-                (
-                    and_(status == "waiting_approval", _continuation_needs_slot, approved.exists()),
-                    "approved_waiting_capacity",
-                ),
-                (and_(resume, _continuation_needs_slot), "resume_waiting_capacity"),
-            ]
-        )
-    if candidate is not None:
-        slot_waits.append((and_(dispatch_state == "ready", candidate), "waiting_capacity"))
     review_activity = (
         select(
             case(
@@ -196,6 +194,34 @@ def activity(
         )
         .correlate(runs)
         .scalar_subquery()
+    )
+    fresh_wait = (
+        [(and_(dispatch_state == "ready", candidate), "waiting_capacity")]
+        if candidate is not None
+        else []
+    )
+    ordinary = case(
+        *fresh_wait,
+        (resume, "resume_queued"),
+        (status == "waiting_approval", func.coalesce(review_activity, status)),
+        (status == "paused", "run_paused"),
+        (
+            status == "queued",
+            func.coalesce(
+                select(
+                    case(
+                        (working_copies.c.status.in_(FAILED_COPY), "dispatch_blocked"),
+                        (working_copies.c.status == "preparing", "preparing_workspace"),
+                    )
+                )
+                .where(working_copies.c.id == sessions.c.working_copy_id)
+                .correlate(sessions)
+                .scalar_subquery(),
+                "queued",
+            ),
+        ),
+        (status.is_not(None), status),
+        else_=dispatch_state,
     )
     return case(
         (work_items.c.management_state == "detached", "detached"),
@@ -261,25 +287,5 @@ def activity(
             and_(dispatch_state == "ready", status.is_(None), leased),
             "preparing_workspace",
         ),
-        *slot_waits,
-        (resume, "resume_queued"),
-        (status == "waiting_approval", func.coalesce(review_activity, status)),
-        (status == "paused", "run_paused"),
-        (
-            status == "queued",
-            func.coalesce(
-                select(
-                    case(
-                        (working_copies.c.status.in_(FAILED_COPY), "dispatch_blocked"),
-                        (working_copies.c.status == "preparing", "preparing_workspace"),
-                    )
-                )
-                .where(working_copies.c.id == sessions.c.working_copy_id)
-                .correlate(sessions)
-                .scalar_subquery(),
-                queued,
-            ),
-        ),
-        (status.is_not(None), status),
-        else_=dispatch_state,
+        else_=func.coalesce(_bound_capacity_activity(continuation), ordinary) if full else ordinary,
     )
