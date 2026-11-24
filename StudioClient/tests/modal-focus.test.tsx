@@ -29,6 +29,11 @@ it("contains keyboard focus and restores the trigger when Escape closes a modal"
   trigger.focus();
   fireEvent.click(trigger);
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  for (const composition of [{ isComposing: true }, { keyCode: 229 }]) {
+    expect(fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape", ...composition })).toBe(true);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  }
   screen.getByText("Done").focus();
   fireEvent.keyDown(document, { key: "Tab" });
   expect(document.activeElement).toBe(screen.getByRole("textbox"));

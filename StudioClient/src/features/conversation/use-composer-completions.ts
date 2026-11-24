@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
+import { isInputMethodKey } from "../shared/input-method";
 import {
   catalogCompletion,
   completionToken,
@@ -157,8 +158,7 @@ export function useComposerCompletions({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       !open ||
-      event.nativeEvent.isComposing ||
-      event.nativeEvent.keyCode === 229 ||
+      isInputMethodKey(event.nativeEvent) ||
       event.shiftKey ||
       event.altKey ||
       event.ctrlKey ||

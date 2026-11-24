@@ -14,6 +14,28 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("keeps an IME candidate in the coordination draft until the user sends the committed text", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const submissions: string[] = [];
+  bridge.request.mockImplementation(async (operation, args) => {
+    if (operation === "createHyperObjective") submissions.push(args.body.text);
+    return { status: 200, headers: {}, data: operation === "createHyperObjective"
+      ? { objective_id: "port", input_id: "note", input_revision: 1 } : { items: [] } };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ObjectiveConversation id="" epoch="ime" scope="local" detail={{}} canSend
+      select={vi.fn()} clearFocus={vi.fn()} />
+  </ClientTestContext></PreferencesProvider>);
+  const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "ni" } });
+  expect(fireEvent.keyDown(editor, { key: "Enter", isComposing: true })).toBe(true);
+  expect(fireEvent.keyDown(editor, { key: "Enter", keyCode: 229 })).toBe(true);
+  expect(submissions).toEqual([]);
+  fireEvent.change(editor, { target: { value: "\u4f60\u597d" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(submissions).toEqual(["\u4f60\u597d"]));
+});
+
 it("keeps the text usable and reports when local draft storage is full", () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [] } });

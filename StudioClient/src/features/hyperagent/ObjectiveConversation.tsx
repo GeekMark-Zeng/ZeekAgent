@@ -9,6 +9,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { GoalControl } from "../conversation/GoalControl";
 import { goalCommand } from "../conversation/goal-command";
 import { MenuSelect } from "../shared/MenuSelect";
+import { isInputMethodKey } from "../shared/input-method";
 import { CopyTextButton } from "../shared/CopyTextButton";
 import { Pager, useCursorPage } from "../shared/CursorPage";
 import { CoordinatorModel } from "./CoordinatorModel";
@@ -953,7 +954,7 @@ export function ObjectiveConversation({
               if (
                 e.key === "Enter" &&
                 !e.shiftKey &&
-                !e.nativeEvent.isComposing
+                !isInputMethodKey(e.nativeEvent)
               ) {
                 e.preventDefault();
                 void submit();

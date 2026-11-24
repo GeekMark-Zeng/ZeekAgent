@@ -88,6 +88,21 @@ it("closes on outside interaction without making a selection", () => {
   expect(select).not.toHaveBeenCalled();
 });
 
+it("keeps IME selection keys in the menu search field until the candidate is committed", () => {
+  const { select } = show(true);
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  const field = screen.getByRole("textbox", { name: "Search models" });
+  fireEvent.change(field, { target: { value: "Plan" } });
+  for (const key of ["ArrowDown", "Escape", "Enter"]) {
+    expect(fireEvent.keyDown(field, { key, keyCode: 229 })).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("listbox")).toBeTruthy();
+  }
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(select).toHaveBeenCalledWith("plan");
+});
+
 it("opens to the bottom right of the anchor when that space is available", () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {

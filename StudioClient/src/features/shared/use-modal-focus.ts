@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { isInputMethodKey } from "./input-method";
 const focusable =
   'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
 export function useModalFocus(
@@ -22,9 +23,8 @@ export function useModalFocus(
     first?.focus();
     const key = (event: KeyboardEvent) => {
       if (
-        [...document.querySelectorAll('[aria-modal="true"]')].at(-1) !==
-          panel ||
-        event.defaultPrevented
+        event.defaultPrevented || isInputMethodKey(event) ||
+        [...document.querySelectorAll('[aria-modal="true"]')].at(-1) !== panel
       )
         return;
       if (event.key === "Escape") {

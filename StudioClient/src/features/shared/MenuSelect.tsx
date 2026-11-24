@@ -13,6 +13,7 @@ import { useTranslation } from "../../i18n";
 import { Glyph, type IconName } from "../../ui";
 import { MenuGlyph, uniqueMenuIcons, type MenuIcon } from "./MenuGlyph";
 import { useMenuSurface } from "./use-menu-surface";
+import { isInputMethodKey } from "./input-method";
 import { TooltipLayer } from "../../TooltipLayer";
 
 export interface MenuOption {
@@ -184,7 +185,7 @@ export function MenuSelect({
     if (disabled && open) close();
   }, [disabled, open]);
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isInputMethodKey(event.nativeEvent)) return;
     if (
       ["ArrowDown", "ArrowUp", "Home", "End", "Tab", "Enter", " "].includes(
         event.key,

@@ -17,6 +17,7 @@ import {
 } from "../../bridge/channel-client";
 import { IconButton, Badge, Button } from "../../ui";
 import { Localized } from "../../i18n";
+import { isInputMethodKey } from "../shared/input-method";
 import { ComposerSettings } from "./ComposerSettings";
 import { ComposerWorkspace } from "./ComposerWorkspace";
 import { DraftSessionCreation } from "./draft-session";
@@ -553,8 +554,7 @@ export function Composer({
               if (
                 e.key === "Enter" &&
                 !e.shiftKey &&
-                !e.nativeEvent.isComposing &&
-                e.nativeEvent.keyCode !== 229
+                !isInputMethodKey(e.nativeEvent)
               ) {
                 e.preventDefault();
                 void send();
