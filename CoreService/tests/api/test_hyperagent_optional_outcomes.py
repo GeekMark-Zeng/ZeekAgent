@@ -18,6 +18,7 @@ from tests.api.test_hyperagent_dispatch import (
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_planning import accepted, planner, wait_plan
 from tests.api.test_hyperagent_receiver_instructions import dispatched
+from tests.api.test_hyperagent_task_controls import change as control_task
 from tests.api.test_hyperagent_workspace_policy import change, policy_url
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_adaptive_verification import submission
@@ -295,6 +296,12 @@ async def test_a_closed_goal_defers_unstarted_extras_and_still_requires_a_live_d
         task = (await client.get(f"{ROOT}/tasks/{rows[0]['id']}")).json()
         assert task["workspace_id"] == held_space["id"] and task["activity"] == "optional_deferred"
         assert not task.get("session_id") and not task.get("run_id")
+        stopped = await control_task(
+            client, f"{ROOT}/tasks/{task['id']}", "stop", epoch, "decline-cover"
+        )
+        assert stopped.status_code == 202, stopped.text
+        after_stop = (await client.get(path)).json()
+        assert after_stop["closure"] == "completed" and after_stop["completion"] == notice
         resumed = await change(client, held_space["id"], held, "inherit", "resume-extra")
         assert resumed.status_code == 200
         assert await app.state.dispatcher.managed.journal.reserve(5) is None

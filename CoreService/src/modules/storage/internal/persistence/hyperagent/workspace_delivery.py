@@ -1,8 +1,8 @@
 """Apply native workspace receipts after success or an explicit resumption of follow-up."""
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import TERMINAL_STATUSES, Run
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
     completion,
@@ -11,7 +11,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     routing_delivery,
     source_evidence,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import has_optional
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    RECHECK_COMPLETION,
+    has_optional,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -30,51 +33,67 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 
 
 async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_reply: bool) -> None:
-    if not run.execution_limit:
+    limit = run.execution_limit
+    if not limit or run.status not in TERMINAL_STATUSES:
         return
-    if run.status != "succeeded":
-        w, a = work_items.c, assignments.c
-        if run.status in ("failed", "cancelled") and await tx.connection.scalar(
-            select(w.id)
-            .join(assignments, a.work_item_id == w.id)
-            .where(
-                w.id == run.execution_limit.work_item_id,
-                a.run_id == run.id,
-                a.generation == run.generation,
-                a.status == "active",
-                has_optional(w.objective_id),
-            )
-        ):
-            await completion.publish_completion(tx, run.execution_limit.work_item_id)
-        return
-    current = await routing_delivery.settle_routing(tx, run)
+    current = run.status == "succeeded" and await routing_delivery.settle_routing(tx, run)
     if current:
         await handoff_publication.publish_outputs(tx, run)
         await source_evidence.publish_evidence(tx, run)
-    await notice_batches.record_workspace_reply(tx, run, announce=announce_reply)
-    if current:
-        await completion.publish_completion(tx, run.execution_limit.work_item_id)
+    if run.status == "succeeded":
+        await notice_batches.record_workspace_reply(tx, run, announce=announce_reply)
+    # A settled optional execution can unblock an already verified delivery even when the
+    # workspace submitted no usable proof. Its status alone never supplies that proof.
+    w, a = work_items.c, assignments.c
+    if current or await tx.connection.scalar(
+        select(w.id)
+        .join(assignments, a.work_item_id == w.id)
+        .join(objectives, objectives.c.id == w.objective_id)
+        .where(
+            w.id == limit.work_item_id,
+            w.session_id == run.session_id,
+            w.input_revision == objectives.c.input_revision,
+            a.input_revision == w.input_revision,
+            a.run_id == run.id,
+            a.generation == run.generation,
+            a.run_limit_ref == limit.id,
+            or_(
+                and_(a.status == "active", w.management_state == "managed"),
+                and_(a.status == "detached", w.management_state == "detached"),
+            ),
+            has_optional(w.objective_id),
+        )
+    ):
+        await completion.publish_completion(tx, limit.work_item_id)
 
 
 async def settle_resumed_delivery(database: Database) -> bool:
     t, w, g, a = transitions.c, work_items.c, objectives.c, assignments.c
+    current = and_(t.input_revision == w.input_revision, current_task_plan(), g.intent == "active")
     next_receipt = (
-        select(t.id, t.scope_id, t.cause_ref, t.database_epoch)
+        select(
+            t.id,
+            t.scope_id,
+            t.cause_ref,
+            t.database_epoch,
+            t.action,
+            current.label("current_scope"),
+            w.management_state,
+        )
         .select_from(
             transitions.join(work_items, w.id == t.scope_id).join(
                 objectives, g.id == w.objective_id
             )
         )
         .where(
-            t.action == "settle_delivery",
+            t.action.in_(("settle_delivery", RECHECK_COMPLETION)),
             t.scope_kind == "work_item",
             t.status == "pending",
             t.objective_id == g.id,
-            t.input_revision == w.input_revision,
-            current_task_plan(),
-            w.management_state == "managed",
-            w.intent == "active",
-            g.intent == "active",
+            or_(
+                t.action == RECHECK_COMPLETION,
+                and_(current, w.management_state == "managed", w.intent == "active"),
+            ),
         )
         .order_by(t.created_at, t.id)
         .limit(1)
@@ -85,33 +104,40 @@ async def settle_resumed_delivery(database: Database) -> bool:
         return False
     async with database.transaction() as tx:
         conn = tx.connection
-        item = (
-            await conn.execute(
-                next_receipt.where(t.id == receipt, t.database_epoch == await database_epoch(conn))
-            )
-        ).first()
+        item = (await conn.execute(next_receipt.where(t.id == receipt))).first()
         if not item:
             return False
-        data = await conn.scalar(
-            select(runs.c.snapshot_json)
-            .join(assignments, a.run_id == runs.c.id)
-            .where(
-                a.work_item_id == item.scope_id,
-                a.status == "active",
-                a.generation == runs.c.generation,
-                runs.c.id == item.cause_ref,
-                runs.c.status == "succeeded",
-            )
+        same_epoch = item.database_epoch == await database_epoch(conn)
+        recheck = (
+            same_epoch
+            and item.action == RECHECK_COMPLETION
+            and item.current_scope
+            and item.management_state == "detached"
         )
+        data = None
+        if same_epoch and item.action == "settle_delivery":
+            data = await conn.scalar(
+                select(runs.c.snapshot_json)
+                .join(assignments, a.run_id == runs.c.id)
+                .where(
+                    a.work_item_id == item.scope_id,
+                    a.status == "active",
+                    a.generation == runs.c.generation,
+                    runs.c.id == item.cause_ref,
+                    runs.c.status == "succeeded",
+                )
+            )
         await conn.execute(
             update(transitions)
             .where(t.id == receipt)
             .values(
-                status="accepted" if data else "superseded",
+                status="accepted" if data or recheck else "superseded",
                 updated_at=utc_now().isoformat(),
                 version=t.version + 1,
             )
         )
         if data:
             await publish_workspace_delivery(tx, Run.model_validate(data), announce_reply=True)
+        elif recheck:
+            await completion.publish_completion(tx, item.scope_id)
     return True

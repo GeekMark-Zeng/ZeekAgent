@@ -22,6 +22,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisi
     retain_detached_run,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    RECHECK_COMPLETION,
+    has_optional,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     task_plan_revision,
     task_requires_review,
@@ -505,13 +509,20 @@ async def control_task(
                             "run_limit_unverified",
                             "The original execution permission needs review.",
                         )
-            if bound and (
-                action == "pause"
-                and bound.status == "queued"
-                or action == "resume"
-                and bound.status == "succeeded"
-            ):
-                release = action == "pause"
+            settlement = None
+            if bound:
+                if action == "pause" and bound.status == "queued":
+                    settlement = "release_dispatch_slot"
+                elif action == "resume" and bound.status == "succeeded":
+                    settlement = "settle_delivery"
+                elif action == "detach" and await conn.scalar(
+                    select(has_optional(item.objective_id))
+                ):
+                    # A detached checkpoint stays in the user's session and may never emit
+                    # another event. Recheck the objective outside this control transaction.
+                    settlement = RECHECK_COMPLETION
+            if bound and settlement:
+                release = settlement == "release_dispatch_slot"
                 statement = sqlite_insert(transitions).values(
                     id=new_id("hcontrol"),
                     objective_id=item.objective_id,
@@ -521,7 +532,7 @@ async def control_task(
                     expected_version=next_version,
                     input_revision=item.input_revision,
                     database_epoch=body.database_epoch,
-                    action="release_dispatch_slot" if release else "settle_delivery",
+                    action=settlement,
                     status="accepted" if release else "pending",
                     created_at=now,
                     updated_at=now,
@@ -566,7 +577,9 @@ async def control_task(
                 update(objectives)
                 .where(g.id == item.objective_id)
                 .values(
-                    closure="open",
+                    # Closing the parent already checked every required workspace. Restricting
+                    # an unstarted extra cannot invalidate that delivery or admit its siblings.
+                    closure=g.closure if not item.session_id and action != "resume" else "open",
                     version=g.version + 1,
                     updated_at=now,
                 )

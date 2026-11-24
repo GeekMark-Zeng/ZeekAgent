@@ -21,6 +21,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 _KIND = "optional_outcomes"
 _PREFIX = "optional-outcomes:"
 _PAGE_CHARS = 1024
+RECHECK_COMPLETION = "recheck_optional_completion"
 
 
 async def record_optional(

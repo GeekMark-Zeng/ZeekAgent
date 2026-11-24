@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperFinalNotice
 from zeekagent.domain.hyper_tasks import HyperTaskDetail
+from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.fork_tables import copy_snapshot_cursors
@@ -28,6 +29,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_batches im
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    RECHECK_COMPLETION,
     has_optional,
     optional_span,
     required_targets,
@@ -95,6 +97,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     pending = select(transitions.c.id).where(
         transitions.c.objective_id == goal,
         transitions.c.database_epoch == await database_epoch(connection),
+        transitions.c.action != RECHECK_COMPLETION,
         or_(
             transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
             transitions.c.input_revision == revision,
@@ -124,6 +127,15 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                 transitions.c.scope_id.not_in(unstarted_extras),
             )
         )
+    # A checkpoint can release its execution slot while the original managed Run still
+    # owns an unanswered question, an approval, a pause or a recovery decision.
+    current_run = (
+        (work_items.c.input_revision == revision)
+        & (work_items.c.management_state == "managed")
+        & assignments.c.status.in_(("active", "review_required"))
+        & (assignments.c.generation == runs.c.generation)
+        & runs.c.status.not_in(TERMINAL_STATUSES)
+    )
     unfinished = (
         select(assignments.c.id)
         .select_from(
@@ -131,7 +143,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                 runs, runs.c.id == assignments.c.run_id
             )
         )
-        .where(work_items.c.objective_id == goal, occupies_seat)
+        .where(work_items.c.objective_id == goal, or_(occupies_seat, current_run))
         .exists()
     )
     if await connection.scalar(
