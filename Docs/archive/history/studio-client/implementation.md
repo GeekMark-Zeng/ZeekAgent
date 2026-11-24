@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 切换工作区时清除旧成果
+
+在目录中展开主线项目的近期成果，再选择同名实验项目时，旧版会保留主线的展开内容，同时展示实验项目的会话。原因是右侧的用途与成果区、会话区用了相同的 React 标识。现按工作区身份一起切换右侧详情。回归先复现了两个来源同屏，再核对切换后只剩新工作区的成果，返回「所有工作区」后关闭单个项目的结果入口。[同名工作区切换](../../../../StudioClient/tests/hyperagent-directory.test.tsx)
+
 ## 2026-11-24 在原分工中回答工作区选择
 
 在 Windows 包的协调对话中，通过 Computer Use 输入“支付主线那个”。测试任务有二十项分工，十九项已登记，退款事项的两个候选目录都叫 `project`。发送后工单数由 19 变为 20。展开原退款事项看到了 `main/project` 和答复原文。重启后问题编号、原输入、工作区和工单编号与提交回执一致。整个过程只有最初的一次本机规划请求，输出上限为 128,000 Token。该轮关闭自动派工以单独验证归属，实际创建的工作区 Run 为零。原图和核对结果在本机 `.dev/studio-client/tmp/clarify-frozen-8enwr6ei/`。[桌面对话回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx) · [工作区选择规则](../../../implementation/core-service/hyperagent.md#从分工建议到工作区工单)

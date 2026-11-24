@@ -173,14 +173,14 @@ function Directory({ startTask }: NewSessionTask) {
             <Glyph name="users" />
             <h2>Workspace agents</h2>
           </header>
-          <div className="hyper-directory-list">
+          <div className="hyper-directory-list" key={selected}>
             {selected && (
-              <div key={selected} className="hyper-workspace-facts">
-                <WorkspacePurposeBasis workspaceId={selected}/>
+              <div className="hyper-workspace-facts">
+                <WorkspacePurposeBasis workspaceId={selected} />
                 <WorkspaceRecentWork workspaceId={selected} />
               </div>
             )}
-            <Agents key={selected} workspaceId={selected} startTask={startTask} />
+            <Agents workspaceId={selected} startTask={startTask} />
           </div>
         </section>
       </div>

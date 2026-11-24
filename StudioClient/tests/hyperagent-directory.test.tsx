@@ -90,6 +90,46 @@ it("browses globally, advances one page, and only changes the session on explici
   expect(context.selectSession).toHaveBeenCalledWith("s2");
 });
 
+it("shows recent results only for the selected workspace after switching between same-named directories", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const workspaces = ["main", "lab"].map(id => ({ id, name: "Project", root_path: "/" + id, version: 1 }));
+  bridge.request.mockImplementation(async (operation, options) => {
+    let items;
+    if (operation === "listHyperWorkspaces") items = workspaces;
+    else if (operation === "listHyperAgents") {
+      const workspace = options.query.workspace_id || "all";
+      items = [{ session_id: workspace, workspace_id: workspace, session_title: workspace + " session" }];
+    } else if (operation === "listHyperWorkspaceActivity") {
+      const id = options.path.workspace_id;
+      items = [{ id, kind: "report", summary: id + " handover", occurred_at: "2026-11-24T08:00:00Z" }];
+    } else throw Error("Unexpected directory request " + operation);
+    return { status: 200, headers: {}, data: { items, next_cursor: null } };
+  });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <HyperAgentDirectory />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(await screen.findByText("/main"));
+  const details = within(screen.getByRole("region", { name: "Workspace agents" }));
+  fireEvent.click(await details.findByRole("button", { name: "Recent workspace results" }));
+  await details.findByText("main handover");
+  fireEvent.click(screen.getByText("/lab"));
+  await details.findByRole("button", { name: /lab session/ });
+  expect(details.queryByText("main handover")).toBeNull();
+  const recent = details.getByRole("button", { name: "Recent workspace results" });
+  expect(recent.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(recent);
+  await details.findByText("lab handover");
+  fireEvent.click(screen.getByRole("button", { name: "All workspaces" }));
+  await details.findByRole("button", { name: /all session/ });
+  expect(details.queryByText("lab handover")).toBeNull();
+  expect(details.queryByRole("button", { name: "Recent workspace results" })).toBeNull();
+});
+
 it("starts at the first page after a new connection to the same endpoint", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
