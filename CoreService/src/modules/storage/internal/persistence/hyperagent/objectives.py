@@ -179,6 +179,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.target_directory 
     current_alias_cutoff,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import WorkItemQueue
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    retain_deferred_tasks,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.workspace_registration import (
     PreparedDirectory,
     WorkspaceRegistrationJournal,
@@ -964,6 +967,8 @@ class ObjectiveJournal:
                         )
                     )
                 control_epoch = row["control_epoch"]
+                if row["closure"] == "completed" and not settings_only:
+                    await retain_deferred_tasks(connection, objective_id, now)
                 version = await tx.update_versioned(
                     objectives,
                     objective_id,

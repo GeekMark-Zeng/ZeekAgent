@@ -1,10 +1,12 @@
 """Keep user-declared optional source ranges independent of model plans and workspace reports."""
 
 from collections import defaultdict
+from collections.abc import Collection
+from typing import Any
 
-from sqlalchemy import String, case, cast, func, insert, select, true
+from sqlalchemy import String, case, cast, func, insert, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import ColumnElement, FromClause
+from sqlalchemy.sql import ColumnElement, FromClause, Select
 from sqlalchemy.sql.selectable import CTE
 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
@@ -16,6 +18,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_spans,
     target_resolutions,
     transitions,
+    work_items,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    DEFERRED,
+    readiness_values,
 )
 
 _KIND = "optional_outcomes"
@@ -115,10 +122,27 @@ def optional_span(table: FromClause = source_spans) -> ColumnElement[bool]:
     )
 
 
-def required_targets(goal: str, revision: int | ColumnElement[int]) -> CTE:
+def with_prerequisites(
+    goal: str, revision: int | ColumnElement[int], roots: Select[tuple[Any, ...]]
+) -> CTE:
+    e = plan_edges.c
+    needed = roots.cte("required_work", recursive=True)
+    return needed.union(
+        select(e.upstream_index)
+        .join(needed, needed.c.proposal_index == e.downstream_index)
+        .where(e.objective_id == goal, e.input_revision == revision)
+    )
+
+
+def required_targets(
+    goal: str, revision: int | ColumnElement[int], *, include_new_requests: bool = False
+) -> CTE:
     """An optional task remains necessary if a required or unattributed task depends on it."""
-    s, t, e = source_spans.c, target_resolutions.c, plan_edges.c
+    s, t = source_spans.c, target_resolutions.c
     members = func.json_each(s.participant_indices).table_valued("value")
+    optional = optional_span()
+    if include_new_requests:
+        optional = optional & (s.source_revision < revision)
     purely_optional = (
         select(members.c.value)
         .select_from(source_spans.join(members, true()))
@@ -128,19 +152,48 @@ def required_targets(goal: str, revision: int | ColumnElement[int]) -> CTE:
             s.source_revision >= restore_input_floor(goal),
         )
         .group_by(members.c.value)
-        .having(func.min(case((optional_span(), 1), else_=0)) == 1)
+        .having(func.min(case((optional, 1), else_=0)) == 1)
     )
-    necessary = (
-        select(t.proposal_index)
+    necessary = select(t.proposal_index).where(
+        t.objective_id == goal,
+        t.input_revision == revision,
+        t.proposal_index.not_in(purely_optional),
+    )
+    return with_prerequisites(goal, revision, necessary)
+
+
+async def activate_deferred(
+    conn: AsyncConnection,
+    goal: str,
+    revision: int,
+    now: str,
+    requested: Collection[str] | None = None,
+) -> None:
+    """Reopen only explicitly requested work and its actual prerequisite chain."""
+    if requested is not None and not requested:
+        return
+    if not await conn.scalar(select(has_optional(goal))):
+        return
+    w, t = work_items.c, target_resolutions.c
+    deferred = (
+        (w.objective_id == goal)
+        & (w.input_revision == revision)
+        & (w.dispatch_state == DEFERRED)
+        & w.session_id.is_(None)
+        & (w.management_state == "managed")
+    )
+    if not await conn.scalar(select(w.id).where(deferred).limit(1)):
+        return
+    plan = select(t.work_item_id).where(t.objective_id == goal, t.input_revision == revision)
+    if requested is None:
+        needed = required_targets(goal, revision, include_new_requests=True)
+    else:
+        roots = plan.with_only_columns(t.proposal_index).where(t.work_item_id.in_(requested))
+        needed = with_prerequisites(goal, revision, roots)
+    await conn.execute(
+        update(work_items)
         .where(
-            t.objective_id == goal,
-            t.input_revision == revision,
-            t.proposal_index.not_in(purely_optional),
+            deferred, w.id.in_(plan.where(t.proposal_index.in_(select(needed.c.proposal_index))))
         )
-        .cte("required_work", recursive=True)
-    )
-    return necessary.union(
-        select(e.upstream_index)
-        .join(necessary, necessary.c.proposal_index == e.downstream_index)
-        .where(e.objective_id == goal, e.input_revision == revision)
+        .values(**readiness_values(now), version=w.version + 1, updated_at=now)
     )

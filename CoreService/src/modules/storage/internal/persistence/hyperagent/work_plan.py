@@ -1,5 +1,7 @@
 """Versioned delivery requirements and prerequisite edges, including as-yet unassigned outcomes."""
 
+from typing import Any
+
 from sqlalchemy import JSON, and_, bindparam, case, func, insert, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
@@ -14,6 +16,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     inputs,
+    objectives,
     plan_edges,
     plan_outcomes,
     requirements,
@@ -22,7 +25,60 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     work_items,
 )
 
-UNSTARTED = ("registered", "ready", "waiting_dependency")
+QUEUE_STATES = ("registered", "ready", "waiting_dependency")
+DEFERRED = "optional_deferred"
+UNSTARTED = (*QUEUE_STATES, DEFERRED)
+START_DEFERRED = "start_deferred_work"
+
+
+async def retain_deferred_tasks(
+    connection: AsyncConnection, goal: str, now: str, *, except_task: str | None = None
+) -> None:
+    """Remember which unstarted items were left out of an accepted delivery."""
+    g, w = objectives.c, work_items.c
+    completed_plan = select(g.input_revision).where(g.id == goal, g.closure == "completed")
+    pending = update(work_items).where(
+        w.objective_id == goal,
+        w.input_revision == completed_plan.scalar_subquery(),
+        w.session_id.is_(None),
+        w.management_state == "managed",
+        w.dispatch_state.in_(QUEUE_STATES),
+    )
+    if except_task is not None:
+        pending = pending.where(w.id != except_task)
+    await connection.execute(
+        pending.values(
+            dispatch_state=DEFERRED,
+            ready_since=None,
+            version=w.version + 1,
+            updated_at=now,
+        )
+    )
+
+
+def requested_start_pending(goal: str, revision: int, epoch: str) -> ColumnElement[bool]:
+    """Wait for the user's explicit start until it binds a Run or the user ends it."""
+    t, w = transitions.c, work_items.c
+    return (
+        select(t.id)
+        .select_from(transitions.join(work_items, w.id == t.scope_id))
+        .where(
+            t.objective_id == goal,
+            t.database_epoch == epoch,
+            t.input_revision == revision,
+            t.scope_kind == "work_item",
+            t.action == "resume",
+            t.status == "accepted",
+            t.reason == START_DEFERRED,
+            w.objective_id == goal,
+            w.input_revision == revision,
+            w.management_state == "managed",
+            w.intent != "stopped",
+            w.session_id.is_(None),
+            w.dispatch_state != DEFERRED,
+        )
+        .exists()
+    )
 
 
 def node_at(table: FromClause, index: str) -> ColumnElement[bool]:
@@ -38,6 +94,7 @@ async def reusable_requirement(
     row: HyperTargetResolution,
     workspace: HyperWorkspaceSummary | None,
     settings: dict[str, object],
+    bound_item: str | None,
 ) -> tuple[str, str | None] | None:
     """Reuse at most one untouched responsibility per node in this revision."""
     available = (
@@ -55,6 +112,8 @@ async def reusable_requirement(
         requirements.c.expected_outcome == row.outcome,
         available,
     )
+    if bound_item is not None:
+        matching = matching.where(requirements.c.owner_item_id == bound_item)
     if workspace:
         same_source_settings = (
             inputs.c.execution_settings == settings
@@ -102,6 +161,8 @@ async def reusable_requirement(
         ).first()
         if owned:
             return owned[0], owned[1]
+    if bound_item is not None:
+        return None
     old = plan_outcomes.alias("previous_node")
     unassigned = await connection.scalar(
         matching.join(old, old.c.requirement_id == requirements.c.id)
@@ -129,9 +190,11 @@ async def requirement_for(
     row: HyperTargetResolution,
     workspace: HyperWorkspaceSummary | None,
     settings: dict[str, object],
+    *,
+    bound_item: str | None = None,
 ) -> tuple[str, str | None]:
     if row.input_revision > 1:
-        prior = await reusable_requirement(connection, row, workspace, settings)
+        prior = await reusable_requirement(connection, row, workspace, settings, bound_item)
         if prior:
             return prior
     return await create_requirement(connection, row), None
@@ -253,6 +316,14 @@ async def bind_dependencies(
         await handoff_publication.attach_publications(connection, objective, revision)
 
 
+def readiness_values(now: str) -> dict[str, ColumnElement[Any]]:
+    prerequisite = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
+    return {
+        "dispatch_state": case((prerequisite, "waiting_dependency"), else_="ready"),
+        "ready_since": case((prerequisite, None), else_=now),
+    }
+
+
 async def refresh_readiness(
     connection: AsyncConnection, objective: str, revision: int, *, item: str | None = None
 ) -> None:
@@ -262,22 +333,20 @@ async def refresh_readiness(
         & (plan_outcomes.c.requirement_id == work_items.c.goal_ref)
     )
     known = select(literal(1)).select_from(plan_outcomes).where(node).exists()
-    prerequisite = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
-    state = case((prerequisite, "waiting_dependency"), else_="ready")
     now = utc_now().isoformat()
+    values = readiness_values(now)
     change = (
         update(work_items)
         .where(
             work_items.c.objective_id == objective,
             work_items.c.input_revision == revision,
-            work_items.c.dispatch_state.in_(UNSTARTED),
+            work_items.c.dispatch_state.in_(QUEUE_STATES),
             work_items.c.session_id.is_(None),
             known,
-            work_items.c.dispatch_state != state,
+            work_items.c.dispatch_state != values["dispatch_state"],
         )
         .values(
-            dispatch_state=state,
-            ready_since=case((prerequisite, None), else_=now),
+            **values,
             updated_at=now,
             version=work_items.c.version + 1,
         )

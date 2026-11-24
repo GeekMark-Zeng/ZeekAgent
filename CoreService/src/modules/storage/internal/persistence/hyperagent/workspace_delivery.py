@@ -79,6 +79,7 @@ async def settle_resumed_delivery(database: Database) -> bool:
             t.action,
             current.label("current_scope"),
             w.management_state,
+            w.intent,
         )
         .select_from(
             transitions.join(work_items, w.id == t.scope_id).join(
@@ -112,7 +113,7 @@ async def settle_resumed_delivery(database: Database) -> bool:
             same_epoch
             and item.action == RECHECK_COMPLETION
             and item.current_scope
-            and item.management_state == "detached"
+            and (item.management_state == "detached" or item.intent in ("paused", "stopped"))
         )
         data = None
         if same_epoch and item.action == "settle_delivery":

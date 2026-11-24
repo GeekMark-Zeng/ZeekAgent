@@ -48,6 +48,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources import (
     require_memories,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    activate_deferred,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
     link_directories,
 )
@@ -807,6 +810,13 @@ class PlanningJournal:
             )
             added_requirement = True
         if result.plan:
+            if decision["input_revision"] > 1:
+                await activate_deferred(
+                    tx.connection,
+                    result.objective_id,
+                    decision["input_revision"],
+                    utc_now().isoformat(),
+                )
             await bind_receiver_settings(
                 tx.connection, decision["cause_ref"], decision["input_revision"]
             )

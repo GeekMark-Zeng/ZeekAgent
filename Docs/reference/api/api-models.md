@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.159; 515 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.160; 515 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -591,7 +591,7 @@ Additional properties: false. Conditional definitions: none.
 | state | yes | `"needs_reference" \| "needs_choice" \| "registered"` |  |
 | candidates | yes | `Array<Schemas["HyperWorkspaceSummary"]>` |  |
 | workspace | yes | `(Schemas["HyperWorkspaceSummary"] \| null)` |  |
-| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| "existing_session" \| null)` |  |
+| basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| "existing_session" \| "binding" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
 | instruction_received | no | `boolean` | default: false |

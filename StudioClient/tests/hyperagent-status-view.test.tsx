@@ -264,6 +264,7 @@ it("keeps the registered recipient visible and discloses its path and original a
               id: "a",
               state: "registered",
               outcome: "Verify the release",
+              basis: "binding",
               workspace: { name: "Atlas", root_path: "C:/Atlas" },
               instruction_received: false,
               answer_text: "1",
@@ -286,6 +287,7 @@ it("keeps the registered recipient visible and discloses its path and original a
   expect((await screen.findByText("C:/Atlas")).closest("details")?.open).toBe(
     true,
   );
+  expect(screen.getByText("Confirmed in the previous plan")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Continue an existing task" }),
   ).toBeTruthy();

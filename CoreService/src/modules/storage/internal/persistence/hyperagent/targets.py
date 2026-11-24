@@ -44,6 +44,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     publish_subject,
     subject_changed,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.previous_placements import (
+    previous_workspaces,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     check_on_lookup,
 )
@@ -285,6 +288,7 @@ class TargetJournal:
         now = utc_now().isoformat()
         if plan.dependencies is None:
             raise ValueError("An admitted plan must declare its prerequisites.")
+        previous = await previous_workspaces(tx.connection, source, plan, self.policy)
         requirement_ids = []
         designated = {
             rule[key]
@@ -344,6 +348,12 @@ class TargetJournal:
                     offered, selection = [], None
                 cache[reference] = offered, selection
             offered, selection = cache[reference]
+            prior_placement = (
+                previous.get(index) if not bound and not offered and not selection else None
+            )
+            if prior_placement:
+                workspace = prior_placement.workspace
+                offered, selection = [workspace], (workspace, "binding")
             row = HyperTargetResolution(
                 id=new_id("htarget"),
                 version=1,
@@ -370,6 +380,7 @@ class TargetJournal:
                     row,
                     selection[0] if selection and index not in continuations else None,
                     source["execution_settings"] or {},
+                    bound_item=prior_placement.item if prior_placement else None,
                 )
             requirement_ids.append(requirement_id)
             if (

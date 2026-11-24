@@ -107,6 +107,7 @@ function RegisteredTarget({
               {t("Matched confirmed alias")} · {text(row.workspace_reference)}
             </small>
           )}
+          {row.basis === "binding" && <small>{t("Confirmed in the previous plan")}</small>}
           {!!row.adoption_run_id && (
             <small>
               {t(

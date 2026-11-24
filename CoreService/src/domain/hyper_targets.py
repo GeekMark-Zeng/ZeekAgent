@@ -10,7 +10,7 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString
 
 TargetBasis = Literal[
-    "id", "path", "alias", "user_choice", "native_task", "native_run", "existing_session"
+    "id", "path", "alias", "user_choice", "native_task", "native_run", "existing_session", "binding"
 ]
 
 

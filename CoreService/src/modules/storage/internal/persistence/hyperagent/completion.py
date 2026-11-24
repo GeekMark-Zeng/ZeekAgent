@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_objectives import HyperFinalNotice
@@ -55,6 +56,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     work_items,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_queue import task_rows
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    requested_start_pending,
+    retain_deferred_tasks,
+)
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction, database_epoch
 
@@ -94,9 +99,10 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     unassigned = select(t.proposal_index).where(
         t.objective_id == goal, t.input_revision == revision, t.work_item_id.is_(None)
     )
+    epoch = await database_epoch(connection)
     pending = select(transitions.c.id).where(
         transitions.c.objective_id == goal,
-        transitions.c.database_epoch == await database_epoch(connection),
+        transitions.c.database_epoch == epoch,
         transitions.c.action != RECHECK_COMPLETION,
         or_(
             transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
@@ -146,9 +152,15 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         .where(work_items.c.objective_id == goal, or_(occupies_seat, current_run))
         .exists()
     )
-    if await connection.scalar(
-        select(or_(missing.exists(), unassigned.exists(), pending.exists(), unfinished))
-    ):
+    blockers: list[ColumnElement[bool]] = [
+        missing.exists(),
+        unassigned.exists(),
+        pending.exists(),
+        unfinished,
+    ]
+    if with_optional:
+        blockers.append(requested_start_pending(goal, revision, epoch))
+    if await connection.scalar(select(or_(*blockers))):
         return None
     joint_sources = (
         select(s.start_offset)
@@ -370,6 +382,8 @@ async def publish_completion(tx: Transaction, work_item: str) -> None:
         .values(closure="completed", version=objectives.c.version + 1, updated_at=now)
         .returning(objectives.c.version)
     )
+    if updated and "optional" in manifest:
+        await retain_deferred_tasks(connection, goal, now)
     await supersede_stages(tx, goal, now, published)
     if published:
         await signal(tx, "hyper.notification.published", goal, published, revision)

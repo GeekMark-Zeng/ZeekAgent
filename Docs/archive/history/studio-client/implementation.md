@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 继续指定的可选工单
+
+在工单详情点击「启动可选工单」，桌面端提交所选工单的标识、已显示的版本和当前数据库代次。封面与地图同时暂缓时，启动封面只恢复它及其实际前置工作。重新分工沿用原工作区时，详情显示「上次分工已确认」及完整路径。服务使用三个隔离工作区验证了定向续办、重复提交、等待文件授权以及开始前停止，先前交付的清单仍能独立查看。[工单控制回归](../../../../StudioClient/tests/hyperagent-task-controls.test.tsx) · [工作区归属与验收规则](../../../implementation/core-service/hyperagent.md#对照原话查看验收)
+
 ## 2026-11-24 从指定目录到原生项目验收
 
 最终 Windows x64 程序在独立配置和本机模型回放下接受两条项目指令。第一条指定一个尚未注册、已有说明文件的目录，工单在只读权限下读出文件内容并完成验收。第二条同时要求创建空工作区并写一份说明，工单取得原指令授予的工作区写权限，写入后读取原文件，再由 Chromium 重新打开。浏览器对中文和字面标记给出了真实可见性回执。两条指令各产生一个原生会话、一个成功的 Run 和一份正式完成通知。重启后，工作区、原话回执及完成状态逐项匹配。回放模型的输出上限为 128,000 Token。[回归用例](../../../../CoreService/tests/api/test_hyperagent_project_directory.py) · [项目入口](../../../guides/studio-client.md#在-hyperagent-对话中注册目录)

@@ -15,6 +15,7 @@ from zeekagent.domain.hyper_tasks import (
     TaskManagement,
 )
 from zeekagent.domain.mutations import MutationResult
+from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
@@ -24,6 +25,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisi
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     RECHECK_COMPLETION,
+    activate_deferred,
     has_optional,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
@@ -47,6 +49,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.task_continuations import (
     CONTINUE,
     request_checkpoint,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import (
+    DEFERRED,
+    QUEUE_STATES,
+    START_DEFERRED,
+    readiness_values,
+    retain_deferred_tasks,
 )
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_access import read_run_access
@@ -254,6 +263,7 @@ async def controlled_item(
         select(
             work_items,
             g.intent.label("parent_intent"),
+            g.closure.label("parent_closure"),
             task_plan_revision().label("revision"),
             task_requires_review().label("review_required"),
             workspaces.c.archived_at.label("archived"),
@@ -291,6 +301,7 @@ async def set_task_priority(
             item.management_state != "managed"
             or item.intent != "active"
             or item.closure != "open"
+            or item.parent_closure == "completed"
             or item.session_id is not None
             or item.dispatch_state not in ("ready", "waiting_dependency")
             or await tx.connection.scalar(
@@ -436,7 +447,16 @@ async def control_task(
             action
         ]
         management: TaskManagement = "detached" if action == "detach" else item.management_state
-        changed = item.intent != desired or item.management_state != management
+        # Older deliveries recorded this state on the parent only. Capture their other
+        # deferred work before an explicit command can reopen the goal.
+        legacy_deferred = (
+            item.parent_closure == "completed"
+            and item.input_revision == item.revision
+            and not item.session_id
+            and item.dispatch_state in QUEUE_STATES
+        )
+        start_deferred = action == "resume" and (item.dispatch_state == DEFERRED or legacy_deferred)
+        changed = start_deferred or item.intent != desired or item.management_state != management
         if (
             not changed
             and action == "resume"
@@ -459,6 +479,8 @@ async def control_task(
             now = utc_now().isoformat()
             if action == "resume":
                 await validate_resume(tx, item, bound)
+            if item.parent_closure == "completed":
+                await retain_deferred_tasks(conn, item.objective_id, now, except_task=identity)
             if action == "detach" and item.session_id:
                 if not bound:
                     raise conflict(
@@ -486,8 +508,18 @@ async def control_task(
                     "intent": desired,
                     "control_epoch": epoch,
                     "updated_at": now,
+                    **(readiness_values(now) if start_deferred else {}),
+                    **(
+                        {"dispatch_state": DEFERRED, "ready_since": None}
+                        if legacy_deferred and not start_deferred
+                        else {}
+                    ),
                 },
             )
+            if start_deferred:
+                await activate_deferred(
+                    conn, item.objective_id, item.input_revision, now, [identity]
+                )
             if bound and action == "resume":
                 if bound.status in {"failed", "cancelled", "paused"}:
                     await request_checkpoint(
@@ -515,20 +547,25 @@ async def control_task(
                     settlement = "release_dispatch_slot"
                 elif action == "resume" and bound.status == "succeeded":
                     settlement = "settle_delivery"
-                elif action == "detach" and await conn.scalar(
-                    select(has_optional(item.objective_id))
-                ):
-                    # A detached checkpoint stays in the user's session and may never emit
-                    # another event. Recheck the objective outside this control transaction.
+            if (
+                action in ("stop", "detach")
+                and (not bound or action == "detach")
+                or action != "resume"
+                and bound
+                and bound.status in TERMINAL_STATUSES
+            ):
+                if await conn.scalar(select(has_optional(item.objective_id))):
+                    # A stopped queue entry or detached checkpoint may never emit a terminal event.
                     settlement = RECHECK_COMPLETION
-            if bound and settlement:
+            if settlement:
                 release = settlement == "release_dispatch_slot"
+                subject = bound.id if bound else content_digest([body.database_epoch, key])
                 statement = sqlite_insert(transitions).values(
                     id=new_id("hcontrol"),
                     objective_id=item.objective_id,
                     scope_kind="run" if release else "work_item",
-                    scope_id=bound.id if release else identity,
-                    cause_ref=identity if release else bound.id,
+                    scope_id=subject if release else identity,
+                    cause_ref=identity if release else subject,
                     expected_version=next_version,
                     input_revision=item.input_revision,
                     database_epoch=body.database_epoch,
@@ -568,6 +605,7 @@ async def control_task(
                     input_revision=item.input_revision,
                     database_epoch=body.database_epoch,
                     action=action,
+                    reason=START_DEFERRED if start_deferred else None,
                     status="accepted",
                     created_at=now,
                     updated_at=now,
@@ -580,6 +618,7 @@ async def control_task(
                     # Closing the parent already checked every required workspace. Restricting
                     # an unstarted extra cannot invalidate that delivery or admit its siblings.
                     closure=g.closure if not item.session_id and action != "resume" else "open",
+                    requirements_revision=g.requirements_revision + int(start_deferred),
                     version=g.version + 1,
                     updated_at=now,
                 )

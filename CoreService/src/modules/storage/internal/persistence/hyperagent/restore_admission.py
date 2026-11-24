@@ -34,6 +34,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
     work_items,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.work_plan import UNSTARTED
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 RESUME = "resume_after_restore"
@@ -137,7 +138,7 @@ async def scoped_root(
         live["intent"] != "active"
         or live["management_state"] != "managed"
         or live["closure"] != "open"
-        or live["dispatch_state"] not in ("registered", "ready", "waiting_dependency")
+        or live["dispatch_state"] not in UNSTARTED
         or live["session_id"]
         or live["development_id"]
         or task_scope_digest(live) != receipt.backup.scope_digest

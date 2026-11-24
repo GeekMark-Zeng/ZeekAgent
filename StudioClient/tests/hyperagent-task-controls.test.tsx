@@ -96,6 +96,37 @@ const run = {
   },
 };
 
+it("starts only the selected deferred work item using its observed version", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue({
+    status: 200, headers: {}, data: { database_epoch: "epoch", enabled: true },
+  });
+  const deferred = {
+    ...task,
+    session_id: null,
+    run_id: null,
+    state: "optional_deferred",
+    activity: "optional_deferred",
+  };
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext({})}>
+        <TaskControls task={deferred} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const start = await screen.findByRole("button", { name: "Start optional work" });
+  await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(start);
+  await waitFor(() => {
+    const request = bridge.request.mock.calls.find(([operation]) => operation === "resumeHyperTask");
+    expect(request?.[1]).toMatchObject({
+      path: { task_id: "item" }, headers: { "If-Match": '"4"' },
+      body: { objective_id: "objective", database_epoch: "epoch" },
+    });
+  });
+});
+
 it("opens only the active browser belonging to the work item's run and generation", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const client = clientContext();

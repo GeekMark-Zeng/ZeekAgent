@@ -31,6 +31,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_setting
     RESTART,
     read_settings,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
+    activate_deferred,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
 )
@@ -388,6 +391,9 @@ async def queue_recipients(
                 for p in passages
             ],
         )
+    await activate_deferred(
+        conn, objective, plan_revision, now, {target.item for target in recipients}
+    )
 
 
 async def control_deliveries(

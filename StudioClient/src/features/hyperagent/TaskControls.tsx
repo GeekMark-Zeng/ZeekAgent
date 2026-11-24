@@ -70,6 +70,7 @@ export function TaskControls({
     confirmation?.subject === subject ? confirmation.action : null;
   const canControl = managed && epoch && number(task.version) > 0;
   const stopped = task.intent === "stopped";
+  const deferred = task.activity === "optional_deferred";
   const objectiveStopped = task.objective_intent === "stopped";
   const settledAfterStop = objectiveStopped &&
     ["execution_finished", "execution_failed", "stopped"].includes(text(task.activity));
@@ -197,7 +198,7 @@ export function TaskControls({
               </>
             ) : (
               <>
-                {!locked && !stopped && task.intent === "active" && (
+                {!locked && !stopped && !deferred && task.intent === "active" && (
                   <button
                     type="button"
                     className="text-button"
@@ -208,7 +209,7 @@ export function TaskControls({
                   </button>
                 )}
                 {!locked &&
-                  (task.intent === "paused" ||
+                  (deferred || task.intent === "paused" ||
                     stopped ||
                     task.activity === "execution_failed" ||
                     (task.activity === "review_required" &&
@@ -220,7 +221,8 @@ export function TaskControls({
                       disabled={!canControl || pending || state.row.enabled === false}
                       onClick={() => void send("resumeHyperTask")}
                     >
-                      <Glyph name="play" size={13} /> Resume follow-up
+                      <Glyph name="play" size={13} />
+                      {deferred ? t("Start optional work") : t("Resume follow-up")}
                     </button>
                   )}
                 {!stopped && !locked && (
