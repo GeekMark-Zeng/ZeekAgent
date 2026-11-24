@@ -34,7 +34,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import occupies_seat
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
-    current_evidence,
+    delivery_sources,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -114,58 +114,49 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     )
     if await connection.scalar(select(or_(missing, unassigned, pending, unfinished))):
         return None
-    if await connection.scalar(select(incomplete_handoffs(goal, revision))):
-        return None
-    rows = (
-        (
-            await connection.execute(
-                select(
-                    s.source_input_id,
-                    s.source_revision,
-                    s.start_offset,
-                    s.end_offset,
-                    s.plan_revision,
-                    s.evidence,
-                )
-                .where(s.objective_id == goal, s.source_revision >= floor)
-                .order_by(s.source_revision, s.start_offset)
-            )
-        )
-        .mappings()
-        .all()
+    joint_sources = (
+        select(s.start_offset)
+        .where(s.objective_id == goal, s.source_revision >= floor, s.joint_required)
+        .exists()
     )
-    if not rows:
+    incomplete, joint_required = (
+        await connection.execute(select(incomplete_handoffs(goal, revision), joint_sources))
+    ).one()
+    if incomplete:
         return None
-    for index in range(0, len(rows), 200):
-        page = rows[index : index + 200]
-        if len(await current_evidence(connection, goal, revision, page)) != len(page):
-            return None
     refs = []
     verified = set()
     joint_suppliers = set()
     reports = {}
-    for row in rows:
-        proof = row.evidence
-        verified.add(proof["task_id"])
-        if joint := proof.get("joint"):
-            joint_suppliers.add(joint["source"]["producer_task_id"])
-            reports[joint["report_artifact_id"]] = {
-                "task_id": proof["task_id"],
-                "process_id": joint["process_id"],
-                "artifact_id": joint["report_artifact_id"],
-            }
-        refs.append(
-            {
-                "source": row.source_input_id,
-                "start": row.start_offset,
-                "end": row.end_offset,
-                "run_id": proof["run_id"],
-                "generation": proof["generation"],
-                "message_id": proof["message_id"],
-                "process_ids": proof["process_ids"],
-                "proof_digest": content_digest(proof),
-            }
-        )
+    last_source_revision = None
+    sources = delivery_sources(check_joint=joint_required)
+    async with connection.stream(sources, {"source_objective": goal}) as result:
+        async for page in result.mappings().partitions(200):
+            for row in page:
+                proof = row.evidence
+                verified.add(proof["task_id"])
+                if joint := proof.get("joint"):
+                    joint_suppliers.add(joint["source"]["producer_task_id"])
+                    reports[joint["report_artifact_id"]] = {
+                        "task_id": proof["task_id"],
+                        "process_id": joint["process_id"],
+                        "artifact_id": joint["report_artifact_id"],
+                    }
+                refs.append(
+                    {
+                        "source": row.source_input_id,
+                        "start": row.start_offset,
+                        "end": row.end_offset,
+                        "run_id": proof["run_id"],
+                        "generation": proof["generation"],
+                        "message_id": proof["message_id"],
+                        "process_ids": proof["process_ids"],
+                        "proof_digest": content_digest(proof),
+                    }
+                )
+            last_source_revision = page[-1].source_revision
+    if last_source_revision is None:
+        return None
     planned = await connection.scalars(
         select(t.work_item_id).where(t.objective_id == goal, t.input_revision == revision)
     )
@@ -248,7 +239,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
                 }
             )
     return {
-        "input_revision": max(row.source_revision for row in rows),
+        "input_revision": last_source_revision,
         "requirements_revision": requirements_revision,
         "outcomes": refs,
         "supporting": supporting,

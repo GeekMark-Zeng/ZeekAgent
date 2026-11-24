@@ -431,9 +431,6 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             )
         )
         .where(
-            tuple_(spans.source_input_id, spans.start_offset).in_(
-                bindparam("span_keys", expanding=True)
-            ),
             spans.objective_id == bindparam("source_objective"),
             objectives.c.intent == "active",
             current_task_plan(),
@@ -463,6 +460,40 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
     )
 
 
+@cache
+def evidence_page_query(check_joint: bool) -> Select[tuple[Any, ...]]:
+    s = source_spans.c
+    return live_evidence_query(check_joint).where(
+        tuple_(s.source_input_id, s.start_offset).in_(bindparam("span_keys", expanding=True))
+    )
+
+
+@cache
+def delivery_sources(check_joint: bool) -> Select[tuple[Any, ...]]:
+    """Read the ordered proofs only if every source in this snapshot is still valid."""
+    candidate = source_spans.alias("delivery_source")
+    s, c = source_spans.c, candidate.c
+    goal: ColumnElement[str] = bindparam("source_objective")
+    live = (
+        live_evidence_query(check_joint)
+        .where(s.source_input_id == c.source_input_id, s.start_offset == c.start_offset)
+        .correlate(candidate)
+        .exists()
+    )
+    floor = restore_input_floor(goal)
+    stale = (
+        select(c.start_offset)
+        .where(c.objective_id == goal, c.source_revision >= floor, ~live)
+        .correlate(None)
+        .exists()
+    )
+    return (
+        select(s.source_input_id, s.source_revision, s.start_offset, s.end_offset, s.evidence)
+        .where(s.objective_id == goal, s.source_revision >= floor, ~stale)
+        .order_by(s.source_revision, s.start_offset)
+    )
+
+
 async def current_evidence(
     connection: AsyncConnection, objective: str, revision: int | None, rows: Sequence[RowMapping]
 ) -> set[tuple[str, int]]:
@@ -474,7 +505,7 @@ async def current_evidence(
     if not keys:
         return set()
     result = await connection.execute(
-        live_evidence_query(check_joint=any(r.evidence and r.evidence.get("joint") for r in rows)),
+        evidence_page_query(check_joint=any(r.evidence and r.evidence.get("joint") for r in rows)),
         {"source_objective": objective, "span_keys": keys},
     )
     return {(source, offset) for source, offset in result}
