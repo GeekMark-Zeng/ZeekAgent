@@ -20,7 +20,7 @@ from tests.runtime.test_file_tools import tool_stream
 
 
 @asynccontextmanager
-async def deliveries(root, *, extra_line="", pause=False):
+async def deliveries(root, *, extra_line="", pause=False, followups=()):
     names = ("North", "South")
     paths = [root / name / "release" for name in names]
     requirements = [f'Inspect the release note in "{path}".' for path in paths]
@@ -34,10 +34,15 @@ async def deliveries(root, *, extra_line="", pause=False):
     ]
     gate = asyncio.Event()
     counts = Counter()
+    received = {}
 
     async def respond(body):
         context = json.dumps(body["messages"])
         (index,) = [i for i, p in enumerate(plans) if p["outcome"] in context]
+        additions = [line for line in followups if line in context]
+        if additions and additions != received.get(index):
+            received[index] = additions
+            counts[index] = 0
         counts[index] += 1
         if counts[index] == 1:
             if pause:
@@ -46,9 +51,11 @@ async def deliveries(root, *, extra_line="", pause=False):
         if counts[index] == 2:
             evidence = submission(paths=["release.txt"])
             evidence["report"]["summary"] = f"{names[index]} release checked on Windows only."
-            evidence["report"]["acceptance_items"][0].update(
-                requirement=requirements[index], evidence_kind="inspection"
-            )
+            item = evidence["report"]["acceptance_items"][0]
+            evidence["report"]["acceptance_items"] = [
+                {**item, "requirement": line, "evidence_kind": "inspection"}
+                for line in [requirements[index], *received.get(index, [])]
+            ]
             return tool_stream([("submit_verification", evidence)])
         return chat_stream()
 
@@ -245,9 +252,20 @@ async def test_one_addressed_project_receives_only_work_and_never_the_adjacent_f
 ):
     from tests.api.test_hyperagent_directed_inputs import native_inputs, send, source_record
 
-    async with deliveries(tmp_path, pause=True) as (_, client, goal, epoch, work, gate, _, calls):
+    followups = []
+    async with deliveries(tmp_path, pause=True, followups=followups) as (
+        app,
+        client,
+        goal,
+        epoch,
+        work,
+        gate,
+        initial,
+        calls,
+    ):
         target, sibling = work
         line = f"For {target['id']}: inspect release.txt once more."
+        followups.append(line)
         full = line + ' In the final summary, include the note "ONLY_AT_COORDINATOR".'
         response = await send(client, goal, epoch, full, "two-intents")
         original = await source_record(client, goal, response)
@@ -257,11 +275,18 @@ async def test_one_addressed_project_receives_only_work_and_never_the_adjacent_f
         assert [entry["work_item_id"] for entry in original["deliveries"]] == [target["id"]]
         gate.set()
         for task in work:
-            await wait_status(client, task["run_id"], "succeeded")
+            await wait_status(
+                client, task["run_id"], "succeeded", database=app.state.connections.business
+            )
         (received,) = await native_inputs(client, target["run_id"])
         assert received["input"]["content_blocks"][0]["text"] == line
         assert not await native_inputs(client, sibling["run_id"])
         assert all("ONLY_AT_COORDINATOR" not in call for call in calls)
+        outcomes = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        assert {row["text"] for row in outcomes if row["state"] == "local_verified"} == {
+            *initial,
+            line,
+        }
 
 
 async def test_restoring_a_delivery_keeps_outcomes_without_private_source_links(

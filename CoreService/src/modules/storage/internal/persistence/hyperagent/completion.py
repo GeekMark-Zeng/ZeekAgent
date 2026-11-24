@@ -346,18 +346,36 @@ def delivery_key(manifest: dict[str, Any]) -> str:
     return content_digest(scope)
 
 
-async def publish_completion(tx: Transaction, work_item: str) -> None:
+async def publish_completion(
+    tx: Transaction, work_item: str, *, evidence_changed: bool = False
+) -> None:
     goal = await tx.connection.scalar(
         select(work_items.c.objective_id).where(work_items.c.id == work_item)
     )
     if goal:
-        await publish_goal_completion(tx, goal)
+        await publish_goal_completion(tx, goal, evidence_changed=evidence_changed)
 
 
-async def publish_goal_completion(tx: Transaction, goal: str) -> None:
+async def publish_goal_completion(
+    tx: Transaction, goal: str, *, evidence_changed: bool = False
+) -> None:
     connection = tx.connection
     manifest = await delivery_manifest(connection, goal)
     if not manifest:
+        if evidence_changed:
+            # A partial result changes the visible checklist even while a peer is still waiting.
+            version = await connection.scalar(
+                update(objectives)
+                .where(objectives.c.id == goal)
+                .values(version=objectives.c.version + 1, updated_at=utc_now().isoformat())
+                .returning(objectives.c.version)
+            )
+            await tx.append_event(
+                EventDraft(
+                    type="hyper.objective.changed",
+                    payload={"objective_id": goal, "version": version},
+                )
+            )
         return
     now = utc_now().isoformat()
     signature = delivery_key(manifest)
@@ -394,7 +412,9 @@ async def publish_goal_completion(tx: Transaction, goal: str) -> None:
         .where(
             objectives.c.id == goal,
             latest_input(objectives.c.id) == revision,
-            true() if published is not None else objectives.c.closure != "completed",
+            true()
+            if published is not None or evidence_changed
+            else objectives.c.closure != "completed",
         )
         .values(closure="completed", version=objectives.c.version + 1, updated_at=now)
         .returning(objectives.c.version)

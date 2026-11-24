@@ -23,8 +23,71 @@ from tests.api.test_hyperagent_workspace_policy import change, policy_url
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
+from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.storage.api.run_access import read_run_model_routes
+from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
+from zeekagent.modules.storage.internal.persistence.hyperagent import workspace_delivery
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import mandates
+
+
+async def test_an_older_owner_does_not_reappear_while_a_third_plan_is_pending(tmp_path):
+    paths = [tmp_path / name / "project" for name in ("North", "West", "East")]
+    lines = [f'Inspect the {p.parent.name} release record in "{p}".' for p in paths]
+    deciding, finish = asyncio.Event(), asyncio.Event()
+    revisions = iter(enumerate(paths, start=1))
+
+    async def plan(_):
+        revision, path = next(revisions)
+        if revision == 3:
+            deciding.set()
+            await finish.wait()
+        return {
+            "summary": "Review the new release",
+            "dependencies": [],
+            "proposals": [
+                {"outcome": path.parent.name + " release", "workspace_reference": str(path)}
+            ],
+            "source_assignments": [
+                {
+                    "input_revision": revision,
+                    "quote": lines[revision - 1],
+                    "owner_index": 0,
+                    "participant_indices": [0],
+                }
+            ],
+        }
+
+    async with dispatch_service(tmp_path, [], planning_reply=plan, hold_execution=True) as (
+        app,
+        client,
+        release,
+        invoked,
+        _,
+    ):
+        for path in paths:
+            await register(client, path, path.parent.name)
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, lines[0], "north")
+        try:
+            (first,) = await dispatched(client, goal, 1)
+            await asyncio.wait_for(invoked.wait(), 10)
+            run = await app.state.runs.get(first["run_id"])
+            review = RunDeliveryContext(app.state.connections.business, run)
+
+            async def local_criteria():
+                _, criteria = await review.outcomes(check_name="acceptance")
+                return [c.partition("\n")[2] for c in criteria if c.startswith("criterion:")]
+
+            assert await local_criteria() == [lines[0]]
+            await send(client, goal, epoch, lines[1], "west")
+            await wait_plan(client, goal, "proposed")
+            assert await local_criteria() == []
+            await send(client, goal, epoch, lines[2], "east")
+            await asyncio.wait_for(deciding.wait(), 10)
+            assert await local_criteria() == []
+        finally:
+            finish.set()
+            release.set()
 
 
 @pytest.mark.parametrize("route", ["name", "repeat-path", "add-workspace"])
@@ -220,7 +283,9 @@ async def test_a_replanned_instruction_withdrawn_before_delivery_shows_why_it_is
         assert len((await client.get("/api/v1/sessions")).json()["items"]) == 1
 
 
-async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across_restart(tmp_path):
+async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across_restart(
+    tmp_path, monkeypatch
+):
     paths = [tmp_path / name / "project" for name in ("North", "West")]
     original, addition = [f'Inspect the release record in "{path}".' for path in paths]
     proposals = [
@@ -234,6 +299,14 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
     finalizing, deciding, finish, publish = (asyncio.Event() for _ in range(4))
     plan_count = 0
     native_calls = Counter()
+    first_boot = True
+    settle = workspace_delivery.settle_resumed_delivery
+
+    async def settle_after_restart(database):
+        # Leave the durable evidence recheck pending when the first service exits.
+        return False if first_boot else await settle(database)
+
+    monkeypatch.setattr(workspace_delivery, "settle_resumed_delivery", settle_after_restart)
 
     async def plan(_message):
         nonlocal plan_count
@@ -286,18 +359,34 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
             assert first["workspace_id"] == north["id"]
             await send(client, goal, epoch, addition, "second-workspace")
             await asyncio.wait_for(deciding.wait(), 15)
+            active = await app.state.runs.get(first["run_id"])
+            context, criteria = await RunDeliveryContext(
+                app.state.connections.business, active
+            ).outcomes(check_name="acceptance")
+            assert [c.partition("\n")[2] for c in criteria if c.startswith("criterion:")] == [
+                original
+            ]
+            assert addition not in context
             finish.set()
             await wait_status(
                 client, first["run_id"], "succeeded", database=app.state.connections.business
             )
             publish.set()
             await wait_plan(client, goal, "proposed")
+            url = f"{ROOT}/objectives/{goal}"
+            before = (await client.get(url)).json()
+            first_check = (await client.get(url + "/requirements")).json()["items"][0]
+            assert first_check["state"] == "awaiting_evidence"
+            scope = EventScope()
+            cursor = await EventLog(app.state.connections.business).start(
+                scope, cursor=None, initial="tail"
+            )
         finally:
             finish.set()
             publish.set()
 
+    first_boot = False
     async with service() as (app, client, *_):
-        url = f"{ROOT}/objectives/{goal}"
         async with asyncio.timeout(12):
             while True:
                 changed = app.state.connections.business.events_committed
@@ -306,6 +395,29 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
                     break
                 await changed.wait()
         assert first_check["evidence"]["run_id"] == first["run_id"]
+        refreshed = (await client.get(url)).json()
+        assert refreshed["version"] > before["version"] and refreshed["closure"] == "open"
+        assert refreshed["requirements_revision"] == before["requirements_revision"]
+        log = EventLog(app.state.connections.business)
+        batch = await log.read(scope, cursor)
+        assert [
+            e.payload["version"]
+            for e in batch.events
+            if e.type == "hyper.objective.changed" and e.payload["objective_id"] == goal
+        ] == [refreshed["version"]]
+        completed_run = await app.state.runs.get(first["run_id"])
+        async with app.state.connections.business.transaction() as tx:
+            await workspace_delivery.publish_workspace_delivery(
+                tx, completed_run, announce_reply=False
+            )
+        assert (await client.get(url)).json()["version"] == refreshed["version"]
+        assert (await client.get(url + "/requirements")).json()["items"][0] == first_check
+        replayed = (await log.read(scope, batch.cursor)).events
+        assert not any(
+            e.type in {"hyper.objective.changed", "hyper.notification.published"}
+            and e.payload.get("objective_id") == goal
+            for e in replayed
+        )
         assert (
             await change(client, west["id"], hold, "inherit", "release-west")
         ).status_code == 200

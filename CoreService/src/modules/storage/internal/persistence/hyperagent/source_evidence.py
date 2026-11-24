@@ -248,7 +248,7 @@ def verified_items(run: Run, snapshot_id: str) -> dict[EvidenceKey, EvidenceProo
     }
 
 
-def source_claims(item_id: str, session_id: str) -> Select[Any]:
+def source_claims(item_id: str, session_id: str, *, plan_scope: ColumnElement[bool]) -> Select[Any]:
     targets, spans = target_resolutions.c, source_spans.c
     received = inputs.alias("received_followup")
     return (
@@ -278,7 +278,7 @@ def source_claims(item_id: str, session_id: str) -> Select[Any]:
         .where(
             work_items.c.id == item_id,
             work_items.c.session_id == session_id,
-            current_task_plan(),
+            plan_scope,
             work_items.c.intent == "active",
             work_items.c.management_state == "managed",
             objectives.c.intent == "active",
@@ -299,13 +299,17 @@ def source_claims(item_id: str, session_id: str) -> Select[Any]:
     )
 
 
-async def publish_evidence(tx: Transaction, run: Run) -> None:
+async def publish_evidence(tx: Transaction, run: Run) -> bool:
     limit = run.execution_limit
     if not limit or run.status != "succeeded":
-        return
-    claimed = (await tx.connection.execute(source_claims(limit.work_item_id, run.session_id))).all()
+        return False
+    claimed = (
+        await tx.connection.execute(
+            source_claims(limit.work_item_id, run.session_id, plan_scope=current_task_plan())
+        )
+    ).all()
     if not claimed:
-        return
+        return False
     row = (
         (
             await tx.connection.execute(
@@ -321,7 +325,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
         .one_or_none()
     )
     if row is None:
-        return
+        return False
     task = HyperTaskDetail.model_validate(row)
     report = await execution_report(tx.connection, task)
     if (
@@ -333,10 +337,10 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
         or not report.checks
         or any(c.status != "passed" for c in report.checks if c.required)
     ):
-        return
+        return False
     matches = verified_items(run, report.verification_snapshot_id)
     if not matches:
-        return
+        return False
     originals = await original_texts(
         tx.connection, claimed[0].objective_id, {claim.source_input_id for claim in claimed}
     )
@@ -381,7 +385,9 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             process_ids=processes,
         )
         proof = evidence.model_dump(mode="json")
-        if row.evidence == {k: v for k, v in proof.items() if k != "summary_digest"}:
+        if row.evidence == proof or row.evidence == {
+            k: v for k, v in proof.items() if k != "summary_digest"
+        }:
             # An older receipt attested to the check and versions but not to the report prose.
             continue
         updates.append(
@@ -402,6 +408,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             .values(evidence=bindparam("proof")),
             updates,
         )
+    return bool(updates)
 
 
 @cache

@@ -2,16 +2,21 @@
 
 from sqlalchemy import and_, func, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.runs import Run
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
     messages,
+    session_messages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import optional_span
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    current_epoch,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import source_claims
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
@@ -20,9 +25,39 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacemen
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
+    mandates,
     objectives,
     source_spans,
+    transitions,
+    work_items,
 )
+from zeekagent.modules.storage.internal.persistence.run_tables import run_inputs, runs
+
+
+def admitted_plan() -> ColumnElement[bool]:
+    # Published delivery uses the objective's current plan. An already running receiver
+    # keeps its local obligations while the next coordinator decision is still pending.
+    g, w, t = objectives.c, work_items.c, transitions.c
+    decisions = (
+        select(t.id)
+        .where(
+            t.objective_id == g.id,
+            t.scope_kind == "objective",
+            t.scope_id == g.id,
+            t.action == "coordinate_input",
+            t.database_epoch == current_epoch(),
+        )
+        .correlate(objectives, work_items)
+    )
+    pending = decisions.where(t.input_revision == g.input_revision, t.status == "pending").exists()
+    superseded = decisions.where(
+        t.input_revision > w.input_revision,
+        t.input_revision < g.input_revision,
+        t.status == "proposed",
+    ).exists()
+    return (w.input_revision == g.input_revision) | (
+        (w.input_revision < g.input_revision) & pending & ~superseded
+    )
 
 
 async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[AssignedOutcome]:
@@ -31,36 +66,67 @@ async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[
         return []
     s, a = source_spans.c, assignments.c
     claims = (
-        source_claims(limit.work_item_id, run.session_id)
+        source_claims(limit.work_item_id, run.session_id, plan_scope=admitted_plan())
         .where(
             ~objectives.c.review_required,
             s.source_revision >= restore_input_floor(s.objective_id),
             ~optional_span(),
             replacement_source().is_(None),
             select(a.id)
+            .join(mandates, mandates.c.id == limit.mandate_id)
             .where(
                 a.work_item_id == limit.work_item_id,
                 a.run_id == run.id,
                 a.generation == run.generation,
                 a.run_limit_ref == limit.id,
+                a.status == "active",
+                mandates.c.status == "active",
+                mandates.c.version == limit.mandate_revision,
             )
             .exists(),
         )
         .subquery()
     )
     owned, original, msg, version = claims.c, inputs.c, messages.c, message_versions.c
+    # New turns cite the original directly. Steering cites its native input first and
+    # its original second; verify the applied input and this recipient's delivery together.
+    command = inputs.alias("delivered_source_command")
+    applied = (
+        select(run_inputs.c.id)
+        .select_from(
+            run_inputs.join(runs, runs.c.id == run_inputs.c.run_id).join(
+                command, command.c.run_input_id == run_inputs.c.id
+            )
+        )
+        .where(
+            run_inputs.c.id == msg.source_ids[0].as_string(),
+            run_inputs.c.status == "applied",
+            runs.c.session_id == run.session_id,
+            runs.c.turn_id == msg.turn_id,
+            command.c.work_item_id == limit.work_item_id,
+            command.c.objective_id == owned.objective_id,
+            command.c.parent_input_id == owned.source_input_id,
+            command.c.issuer_kind == "coordinator",
+            command.c.delivery_state == "delivered",
+        )
+        .correlate(claims, messages)
+        .exists()
+    )
     blocks = func.json_each(version.snapshot_json["content_blocks"]).table_valued("value")
     text = func.json_extract(blocks.c.value, "$.text")
     statement = (
         select(owned.source_input_id, owned.start_offset, owned.end_offset, text)
         .select_from(
             claims.join(inputs, original.id == owned.source_input_id)
+            .join(session_messages, session_messages.c.session_id == run.session_id)
             .join(
                 messages,
                 and_(
+                    msg.id == session_messages.c.message_id,
                     msg.owner_session_id == run.session_id,
                     msg.role == "user",
-                    msg.source_ids[0].as_string() == owned.source_input_id,
+                    (msg.source_ids[0].as_string() == owned.source_input_id)
+                    | ((msg.source_ids[1].as_string() == owned.source_input_id) & applied),
                 ),
             )
             .join(

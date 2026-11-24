@@ -1,9 +1,11 @@
 """Verify a managed report against the original outcomes actually assigned to its recipient."""
 
+import asyncio
 import json
 import re
 
 from tests.api.test_hyperagent_delivery_summary import deliveries
+from tests.api.test_hyperagent_directed_inputs import send, source_record
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, wait_status
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_planning import accepted
@@ -80,6 +82,85 @@ async def test_primary_report_can_bind_the_same_inspected_file_after_a_paraphras
             for message in responses[2]
             if message.get("role") == "tool"
         )
+
+
+async def test_followup_delivered_during_execution_requires_evidence_in_the_same_run(tmp_path):
+    project = tmp_path / "project"
+    original = f'Inspect the release note in "{project}".'
+    addition = f'For "{project}": verify the release date as well.'
+    proposal = {"outcome": "Check the release note", "workspace_reference": str(project)}
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    started, release = asyncio.Event(), asyncio.Event()
+    inspected, submissions = False, []
+
+    async def respond(body):
+        nonlocal inspected
+        messages = body["messages"]
+        if "verify the release date as well" not in json.dumps(messages):
+            started.set()
+            await release.wait()
+            return chat_stream()
+        if not inspected:
+            inspected = True
+            return tool_stream([("read_file", {"path": "release.txt"})])
+        feedback = next((m["content"] for m in reversed(messages) if m["role"] == "tool"), "")
+        if not submissions or len(submissions) == 1 and "has not been bound" in feedback:
+            texts = [original, addition] if submissions else [original]
+            proof = submission(paths=["release.txt"])
+            item = proof["report"]["acceptance_items"][0]
+            proof["report"]["acceptance_items"] = [
+                {**item, "requirement": t, "evidence_kind": "inspection"} for t in texts
+            ]
+            submissions.append(texts)
+            return tool_stream([("submit_verification", proof)])
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [proposal],
+        source_assignments=[claim],
+        main_reply=respond,
+        verification_requested=True,
+    ) as (app, client, *_):
+        await profile(client, project, aliases=["Harbor"])
+        (project / "release.txt").write_text("Release 3, dated 24 November.", encoding="utf-8")
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, original, "release-with-date")
+        try:
+            (task,) = await dispatched(client, goal, 1)
+            await asyncio.wait_for(started.wait(), 10)
+            added = await send(client, goal, epoch, addition, "followup-date")
+            (delivery,) = (await source_record(client, goal, added))["deliveries"]
+            assert delivery["state"] == "pending"
+            pending = await app.state.runs.get(task["run_id"])
+            _, before = await RunDeliveryContext(app.state.connections.business, pending).outcomes(
+                check_name="acceptance"
+            )
+            assert [c.partition("\n")[2] for c in before if c.startswith("criterion:")] == [
+                original
+            ]
+        finally:
+            release.set()
+        await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        (delivery,) = (await source_record(client, goal, added))["deliveries"]
+        assert delivery["state"] == "delivered"
+        run = await app.state.runs.get(task["run_id"])
+        _, criteria = await RunDeliveryContext(app.state.connections.business, run).outcomes(
+            check_name="acceptance"
+        )
+        assert [c.partition("\n")[2] for c in criteria if c.startswith("criterion:")] == [
+            original,
+            addition,
+        ]
+        assert submissions == [[original], [original, addition]]
+        goal_path = f"{ROOT}/objectives/{goal}"
+        outcomes = (await client.get(goal_path + "/requirements")).json()["items"]
+        assert [(row["text"], row["state"], row["evidence"]["run_id"]) for row in outcomes] == [
+            (text, "local_verified", run.id) for text in (original, addition)
+        ]
+        assert (await client.get(goal_path)).json()["closure"] == "completed"
 
 
 async def test_goal_signs_the_original_from_a_paraphrased_independent_inspection(tmp_path):

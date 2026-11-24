@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-24
+reviewed: 2026-11-25
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-25 局部验收结果实时进入已展开的清单
+
+两个工作区分别检查发布记录时，已展开的交付清单会把先完成的一项更新为「局部验收通过」，另一项仍显示等待。收到目标更新事件后，用户可以继续阅读当前清单。接收方原文和已核验的证据在重启后仍可读回。[清单交互回归](../../../../StudioClient/tests/hyperagent-status-view.test.tsx) · [服务端验收与恢复](../../../implementation/core-service/hyperagent.md#已验证的协调合同)
 
 ## 2026-11-24 从旧交付要求打开用户的替换指令
 

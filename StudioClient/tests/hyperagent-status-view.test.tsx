@@ -28,6 +28,38 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("updates an open checklist when one workspace verifies its outcome", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  let verified = false;
+  bridge.request.mockImplementation(async () => ({
+    status: 200, headers: {}, data: { items: [
+      { id: "north", text: "Inspect North",
+        state: verified ? "local_verified" : "awaiting_evidence", participants: [] },
+      { id: "west", text: "Inspect West", state: "awaiting_evidence", participants: [] },
+    ] },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <DeliveryChecklist goal="release" revision="2:2" />
+  </ClientTestContext></PreferencesProvider>);
+  const checklist = screen.getByRole("button", { name: "Delivery checklist" });
+  fireEvent.click(checklist);
+  const north = (await screen.findByText("Inspect North")).closest("li")!;
+  const west = screen.getByText("Inspect West").closest("li")!;
+  expect(within(north).getByText("Awaiting verification evidence")).toBeTruthy();
+  const updates = new EventRefresh(context.api);
+  try {
+    verified = true;
+    updates.accept({ type: "hyper.objective.changed", payload: { objective_id: "release", version: 9 },
+      sequence: 1, event_id: "partial-proof", timestamp: "" });
+    expect(await within(north).findByText("Local verification passed")).toBeTruthy();
+    expect(within(west).getByText("Awaiting verification evidence")).toBeTruthy();
+    expect(checklist.getAttribute("aria-expanded")).toBe("true");
+  } finally {
+    updates.dispose();
+  }
+});
+
 it("opens the exact user correction for a replaced requirement", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const correction = "Replace the winter receipt with a delivery receipt.";

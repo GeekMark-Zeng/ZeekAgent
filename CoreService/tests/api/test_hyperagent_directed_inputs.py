@@ -21,6 +21,7 @@ from tests.api.test_hyperagent_receiver_instructions import dispatched
 from tests.api.test_hyperagent_task_controls import change
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.storage.api.run_access import read_run_model_routes
 from zeekagent.modules.storage.api.task_scope_admission import TaskScopeDenied, file_admission
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import mandates
@@ -175,7 +176,7 @@ async def test_named_recipient_lines_are_separate_even_when_sent_as_one_message(
             for n, line in enumerate(initial)
         ],
         hold_execution=True,
-    ) as (_, client, release, _, calls):
+    ) as (app, client, release, _, calls):
         for name, path in zip(names, paths, strict=True):
             await register(client, path, name)
         epoch = await allow_dispatch(client)
@@ -196,6 +197,13 @@ async def test_named_recipient_lines_are_separate_even_when_sent_as_one_message(
             await wait_status(client, item["run_id"], "succeeded")
             (delivered,) = await native_inputs(client, item["run_id"])
             assert [b["text"] for b in delivered["input"]["content_blocks"]] == [lines[n]]
+            run = await app.state.runs.get(item["run_id"])
+            review = RunDeliveryContext(app.state.connections.business, run)
+            _, criteria = await review.outcomes(check_name="acceptance")
+            assert [c.partition("\n")[2] for c in criteria if c.startswith("criterion:")] == [
+                initial[n],
+                lines[n],
+            ]
         assert all("PARCELS_701" not in call or "INVOICES_256" not in call for call in calls)
 
 

@@ -44,9 +44,10 @@ async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_repl
     if not limit or run.status not in TERMINAL_STATUSES:
         return
     current = run.status == "succeeded" and await routing_delivery.settle_routing(tx, run)
+    evidence_changed = False
     if current:
         await handoff_publication.publish_outputs(tx, run)
-        await source_evidence.publish_evidence(tx, run)
+        evidence_changed = await source_evidence.publish_evidence(tx, run)
     if run.status == "succeeded":
         await notice_batches.record_workspace_reply(tx, run, announce=announce_reply)
     # A settled optional execution can unblock an already verified delivery even when the
@@ -71,7 +72,9 @@ async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_repl
             has_optional(w.objective_id),
         )
     ):
-        await completion.publish_completion(tx, limit.work_item_id)
+        await completion.publish_completion(
+            tx, limit.work_item_id, evidence_changed=evidence_changed
+        )
 
 
 async def settle_resumed_delivery(database: Database) -> bool:
@@ -186,8 +189,10 @@ async def settle_resumed_delivery(database: Database) -> bool:
         if data and retained:
             run = Run.model_validate(data)
             await handoff_publication.publish_outputs(tx, run)
-            await source_evidence.publish_evidence(tx, run)
-            await completion.publish_completion(tx, item.scope_id)
+            evidence_changed = await source_evidence.publish_evidence(tx, run)
+            await completion.publish_completion(
+                tx, item.scope_id, evidence_changed=evidence_changed
+            )
         elif data:
             await publish_workspace_delivery(tx, Run.model_validate(data), announce_reply=True)
         elif recheck:
