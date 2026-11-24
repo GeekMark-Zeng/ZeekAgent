@@ -1,4 +1,8 @@
-"""Record and retrieve original user passages without duplicating their containing messages."""
+"""Coordinate input intake and preserve the original user passages and receipts."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
@@ -11,6 +15,30 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_spans,
     transitions,
 )
+
+
+class InputPreparation:
+    """Wait for the first commit per request, then allow independent database replay checks."""
+
+    def __init__(self) -> None:
+        self._pending: dict[tuple[str, str, str], asyncio.Future[bool]] = {}
+
+    @asynccontextmanager
+    async def for_request(self, path: str, epoch: str, key: str) -> AsyncIterator[None]:
+        scope = (path, epoch, key)
+        while (pending := self._pending.get(scope)) is not None:
+            if await asyncio.shield(pending):
+                yield
+                return
+        outcome: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        self._pending[scope] = outcome
+        committed = False
+        try:
+            yield
+            committed = True
+        finally:
+            del self._pending[scope]
+            outcome.set_result(committed)
 
 
 async def previous_submission(

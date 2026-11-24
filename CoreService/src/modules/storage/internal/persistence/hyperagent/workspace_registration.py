@@ -229,20 +229,6 @@ class WorkspaceRegistrationJournal:
         self.inspect = inspect
         self.registered = registered
 
-    async def already_submitted(self, objective: str | None, key: str) -> bool:
-        source = select(inputs.c.id).where(
-            inputs.c.issuer_kind == "user", inputs.c.client_request_id == key
-        )
-        if objective:
-            source = source.where(inputs.c.objective_id == objective)
-        else:
-            source = source.join(objectives, objectives.c.id == inputs.c.objective_id).where(
-                objectives.c.client_request_id == key,
-                inputs.c.input_revision == 1,
-            )
-        async with self.database.engine.connect() as connection:
-            return bool(await connection.scalar(source.limit(1)))
-
     async def prepare_command(
         self, objective: str | None, body: HyperInputSubmit, command: DirectoryInstruction
     ) -> PreparedDirectory:

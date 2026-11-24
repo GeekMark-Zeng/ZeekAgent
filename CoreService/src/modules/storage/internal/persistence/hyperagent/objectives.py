@@ -3,6 +3,7 @@
 from functools import partial
 from typing import Any, Literal
 
+from pydantic import JsonValue
 from sqlalchemy import case, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -159,6 +160,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
     issue_source_mandate,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import (
+    InputPreparation,
     previous_submission,
     record_source,
 )
@@ -296,6 +298,7 @@ class ObjectiveJournal:
         self.registrations = registrations
         self.target_policy = target_policy
         self.task_queue = task_queue
+        self._input_preparation = InputPreparation()
         self.settings_control: addressed_settings.SettingsControl | None = None
 
     async def epoch(self) -> str:
@@ -591,16 +594,7 @@ class ObjectiveJournal:
 
         async def locate(
             connection: AsyncConnection,
-            *,
-            preparing: bool = False,
         ) -> tuple[str | None, dict[str, ExecutionOwner], dict[str, NativeReference], list[str]]:
-            if (
-                preparing
-                and (await previous_submission(connection, identity, key, route_marker))[0]
-                is not None
-            ):
-                # A durable receipt can outlive its original model, permission and replay cache.
-                return None, {}, {}, []
             target = identity
             resolved: dict[str, ExecutionOwner] = {}
             native: dict[str, NativeReference] = {}
@@ -643,9 +637,14 @@ class ObjectiveJournal:
             nonlocal lookup, snapshot, roots, capture, edits
             if report_only:
                 return
+            if not reviewed:
+                async with self.database.engine.connect() as connection:
+                    existing, _ = await previous_submission(connection, identity, key, route_marker)
+                if existing is not None:
+                    # Only the commit path may replay the receipt or reject changed parameters.
+                    return
             if command and self.registrations:
-                if not await self.registrations.already_submitted(identity, key):
-                    capture = await self.registrations.prepare_command(identity, work_body, command)
+                capture = await self.registrations.prepare_command(identity, work_body, command)
                 return
             if reviewed and identity:
                 roots = await verify_review_roots(
@@ -692,7 +691,7 @@ class ObjectiveJournal:
                     work_body,
                     lookup,
                     self.settings_control,
-                    partial(locate, preparing=True),
+                    locate,
                 )
 
         async def accept(tx: Transaction) -> MutationResult:
@@ -1154,41 +1153,35 @@ class ObjectiveJournal:
                 return await control_receipt(connection, objective_id, plan_view)
             return receipt(objective_id, input_id, revision, version)
 
-        result = await self.database.mutate(
-            "POST",
-            path,
-            key,
-            {
-                "database_epoch": body.database_epoch,
-                "content_digest": digest,
-                "execution_settings": settings,
-                **({"plan_view": plan_view} if reviewed and plan_view != "full" else {}),
-                **(
-                    {
-                        "restore_review": reviewed[0].model_dump(
-                            mode="json", exclude={"remaining_instruction"}
-                        )
-                    }
-                    if reviewed
-                    else {}
-                ),
-                **(
-                    {"continue_from": chosen.model_dump(mode="json", exclude={"workspace_name"})}
-                    if chosen
-                    else {}
-                ),
-                **(
-                    {"file_handoffs": [r.model_dump(mode="json") for r in body.file_handoffs]}
-                    if body.file_handoffs
-                    else {}
-                ),
-            },
-            accept,
-            expected_database_epoch=body.database_epoch,
-            semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
-            prepare=prepare if self.planning or kind or command else None,
-            response_projection=include_saved_plan if reviewed and plan_view == "full" else None,
-        )
+        request: dict[str, JsonValue] = {
+            "database_epoch": body.database_epoch,
+            "content_digest": digest,
+            "execution_settings": settings,
+        }
+        if reviewed:
+            request["restore_review"] = reviewed[0].model_dump(
+                mode="json", exclude={"remaining_instruction"}
+            )
+            if plan_view != "full":
+                request["plan_view"] = plan_view
+        if chosen:
+            request["continue_from"] = chosen.model_dump(mode="json", exclude={"workspace_name"})
+        if body.file_handoffs:
+            request["file_handoffs"] = [rule.model_dump(mode="json") for rule in body.file_handoffs]
+        async with self._input_preparation.for_request(path, body.database_epoch, key):
+            result = await self.database.mutate(
+                "POST",
+                path,
+                key,
+                request,
+                accept,
+                expected_database_epoch=body.database_epoch,
+                semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
+                prepare=prepare if self.planning or kind or command else None,
+                response_projection=include_saved_plan
+                if reviewed and plan_view == "full"
+                else None,
+            )
         if span and self.preferences:
             await self.preferences.settle()
         return result
