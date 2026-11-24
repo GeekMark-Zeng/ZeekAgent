@@ -3,7 +3,12 @@
 from typing import Any
 
 from zeekagent.domain.serialization import content_digest
-from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
+from zeekagent.domain.verification import (
+    AcceptanceEvidence,
+    VerificationCheck,
+    VerificationReport,
+    inspection_key,
+)
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 
 
@@ -54,6 +59,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             continue
         previous = ledger.get(name, {})
         entry = dict(entry)
+        inspections = dict(entry.get("inspections", {}))
         origin = entry.pop("followup_omissions", {})
         recheck = (
             set(origin["ids"])
@@ -194,6 +200,15 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                             "This retained requirement needs current evidence after input changes."
                         ),
                     )
+                elif value.get("evidence_kind") == "inspection":
+                    key = inspection_key(value["requirement"], value["evidence"])
+                    if proof := previous.get("inspections", {}).get(key):
+                        inspections[key] = proof
+                    elif previous.get("assigned_sources"):
+                        value.update(
+                            status="blocked",
+                            evidence="Reinspect the cited files at the current snapshot.",
+                        )
             items[identity] = value
         if len(items) > 64:
             # Keep the frozen ledger rather than silently evicting required outcomes.
@@ -236,6 +251,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             updated["user_answer"] = None
         reports[name] = {
             **entry,
+            **({"inspections": inspections} if inspections else {}),
             "report": VerificationReport.model_validate(updated).model_dump(mode="json"),
         }
         ledger[name] = reports[name]

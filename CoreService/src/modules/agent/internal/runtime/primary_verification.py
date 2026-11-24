@@ -28,6 +28,7 @@ from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     observed_dependencies,
     validate_receipts,
 )
+from zeekagent.modules.agent.internal.runtime.verification_inspections import verify_inspections
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
     independent_reasons,
@@ -167,7 +168,10 @@ async def precheck_primary_receipts(
             ),
             snapshot_store=parent.mutations.writes.store if parent.mutations else None,
         )
-        checked = require_source_evidence(checked, await assigned_sources(parent))
+        checked, inspections = await verify_inspections(
+            parent, checked, parent.observer.invocation_id, snapshot
+        )
+        checked = require_source_evidence(checked, await assigned_sources(parent), inspections)
         if checked.status != "passed":
             reason = checked.summary
         elif requires_rendered_evidence(
@@ -344,7 +348,10 @@ async def primary_evidence(
         snapshot_store=parent.mutations.writes.store if parent.mutations else None,
     )
     sources = await assigned_sources(parent)
-    report = require_source_evidence(report, sources)
+    report, inspections = await verify_inspections(
+        parent, report, parent.observer.invocation_id, snapshot, manifest=after
+    )
+    report = require_source_evidence(report, sources, inspections)
     if report.status != "passed":
         return PrimaryEvidenceDecision(reasons=["main_receipts_invalid"], rejected_report=report)
     executed_paths: set[str] = set()
@@ -391,6 +398,7 @@ async def primary_evidence(
         evidence={
             "name": check.name,
             "required": True,
+            **({"inspections": inspections} if inspections else {}),
             **({"assigned_sources": {s.criterion_id: s.label for s in sources}} if sources else {}),
             "report": report.model_dump(mode="json"),
             "snapshot": snapshot,

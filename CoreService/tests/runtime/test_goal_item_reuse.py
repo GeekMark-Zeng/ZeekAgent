@@ -13,7 +13,8 @@ from zeekagent.modules.agent.internal.runtime.verification_graph import build_ve
 
 class FinalBackend(PolicyBackend):
     async def evidence_current(self, item, snapshot):
-        return await verification_stage.VerificationStage.evidence_current(self, item, snapshot)
+        stage = SimpleNamespace(parent=self.parent, snapshots=PipelineSnapshots(self.parent))
+        return await verification_stage.VerificationStage.evidence_current(stage, item, snapshot)
 
 
 class ModuleBackend(PolicyBackend, PipelineSnapshots):

@@ -47,6 +47,7 @@ from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     retained_verification_reports,
     verification_handoff,
 )
+from zeekagent.modules.agent.internal.runtime.verification_inspections import verify_inspections
 from zeekagent.modules.agent.internal.runtime.verification_items import (
     collect_dependencies,
     omitted_goal_outcomes,
@@ -577,6 +578,7 @@ class VerificationStage:
                 prefix + "Read retained_verification_reports in the fixed context." + suffix
             )
         failure: dict[str, Any] | None = None
+        inspections: dict[str, list[str]] = {}
         omissions: list[str] = []
         if saved is not None:
             instructions = saved.contract.task
@@ -682,8 +684,16 @@ class VerificationStage:
                         "summary": "No direct file or process evidence supports this check.",
                     }
                 )
+            report, inspections = await verify_inspections(
+                self.parent,
+                report,
+                result["invocation_id"],
+                state["snapshot"],
+                inline_paths=inline_paths,
+                artifact=artifact,
+            )
             report = collect_dependencies(report, paths, directories, observed=observed)
-            report = require_source_evidence(report, sources)
+            report = require_source_evidence(report, sources, inspections)
             if claimed_status in {"passed", "failed"} and report.status == "blocked":
                 failure = {
                     **result,
@@ -740,6 +750,7 @@ class VerificationStage:
         return {
             "name": check.name,
             "required": check.required,
+            **({"inspections": inspections} if inspections else {}),
             **({"assigned_sources": source_labels} if sources else {}),
             "check_digest": content_digest(check.model_dump(mode="json")),
             "report": report.model_dump(mode="json"),
@@ -787,7 +798,9 @@ class VerificationStage:
                 # has to prove every current source before the full verification can close.
                 if not item.get("retained_item"):
                     verified = require_source_evidence(
-                        VerificationReport.model_validate(item["report"]), sources
+                        VerificationReport.model_validate(item["report"]),
+                        sources,
+                        item.get("inspections", {}),
                     )
                     if verified.status != "passed":
                         return False

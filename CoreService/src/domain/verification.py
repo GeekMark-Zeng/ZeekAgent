@@ -9,9 +9,15 @@ from zeekagent.domain.agent_reports import AgentReport
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.processes import CommandInput
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification_coverage import BehaviorScenario, CoverageId, CoverageRequirement
 
 Text = Annotated[str, Field(min_length=1, max_length=32768)]
+
+
+def inspection_key(requirement: str, evidence: str) -> str:
+    """Identify the observation across criterion binding and dependency-scope collection."""
+    return content_digest([requirement, evidence])
 
 
 class VerificationCheck(StrictModel):

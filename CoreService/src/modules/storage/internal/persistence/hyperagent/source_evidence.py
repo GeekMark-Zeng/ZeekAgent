@@ -28,6 +28,7 @@ from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
 from zeekagent.domain.hyper_tasks import HyperTaskDetail
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import inspection_key
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
     sessions,
@@ -214,6 +215,7 @@ def verified_items(run: Run, snapshot_id: str) -> dict[EvidenceKey, EvidenceProo
             continue
         summary = report.get("summary")
         summary_digest = content_digest(summary) if isinstance(summary, str) and summary else None
+        inspections = entry.get("inspections", {})
         recorded = {
             identifier
             for receipt in receipts
@@ -234,7 +236,16 @@ def verified_items(run: Run, snapshot_id: str) -> dict[EvidenceKey, EvidenceProo
                 not isinstance(identifiers, list)
                 or not all(isinstance(i, str) and i in recorded for i in identifiers)
                 or not identifiers
-                and (item.get("evidence_kind") != "inspection" or not item.get("dependency_paths"))
+                and (
+                    item.get("evidence_kind") != "inspection"
+                    or not isinstance(observation := item.get("evidence"), str)
+                    or not isinstance(inspections, dict)
+                    or not isinstance(
+                        paths := inspections.get(inspection_key(text, observation)), list
+                    )
+                    or not paths
+                    or not all(isinstance(path, str) and path for path in paths)
+                )
             ):
                 continue
             proof = (name, digest, cast(list[str], identifiers), summary_digest)

@@ -1,6 +1,7 @@
 """Index prior source observations only when both immutable manifests still match."""
 
 import json
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from sqlalchemy import select
@@ -12,10 +13,10 @@ from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.transactions import Database
 
 
-def observed_sources(records: list[dict[str, Any]]) -> set[tuple[str, int, str]]:
+def observed_sources(records: Iterable[Mapping[str, Any]]) -> set[tuple[str, int, str]]:
     result: set[tuple[str, int, str]] = set()
     for record in records:
-        diagnostics = record.get("diagnostics", [])
+        diagnostics = record.get("diagnostics") or []
         if record.get("kind") != "observed" or any(
             item.get("code")
             in {"context_compressed", "context_summary_reused", "context_manual_summary_applied"}
@@ -29,10 +30,49 @@ def observed_sources(records: list[dict[str, Any]]) -> set[tuple[str, int, str]]
         }
         result.update(
             (source["id"], source["version"], source["digest"])
-            for source in record.get("message_sources", [])
+            for source in record.get("message_sources") or []
             if source["id"] not in previewed
         )
     return result
+
+
+async def visible_tool_messages(
+    database: Database, session_id: str, invocation_id: str, tool_names: set[str]
+) -> list[Message]:
+    snapshot = contexts.c.snapshot_json
+    async with database.engine.connect() as connection:
+        values = await connection.scalars(
+            message_view(session_id, invocation_id=invocation_id, role="tool")
+        )
+        candidates = {
+            (value["id"], value["version"], value["content_digest"]): value
+            for value in values
+            if any(block.get("tool_name") in tool_names for block in value["content_blocks"])
+        }
+        if not candidates:
+            return []
+        query = (
+            select(
+                snapshot["kind"].as_string().label("kind"),
+                snapshot["diagnostics"].label("diagnostics"),
+                snapshot["message_sources"].label("message_sources"),
+            )
+            .where(
+                contexts.c.session_id == session_id,
+                contexts.c.invocation_id == invocation_id,
+                snapshot["kind"].as_string() == "observed",
+            )
+            .order_by(contexts.c.ordinal.desc())
+            .execution_options(yield_per=4)
+        )
+        messages = []
+        async with connection.stream(query) as records:
+            async for row in records.mappings():
+                for key in observed_sources([dict(row)]).intersection(candidates):
+                    messages.append(Message.model_validate(candidates.pop(key)))
+                if not candidates:
+                    break
+        return messages
 
 
 async def unchanged_review_sources(
@@ -49,25 +89,10 @@ async def unchanged_review_sources(
     unchanged = {path: entry for path, entry in left.items() if right.get(path) == entry}
     if not unchanged:
         return []
-    async with database.engine.connect() as connection:
-        values = await connection.scalars(
-            message_view(session_id, invocation_id=invocation_id, role="tool")
-        )
-        messages = [Message.model_validate(value) for value in values]
-        records = list(
-            await connection.scalars(
-                select(contexts.c.snapshot_json).where(
-                    contexts.c.session_id == session_id,
-                    contexts.c.invocation_id == invocation_id,
-                )
-            )
-        )
-    visible = observed_sources(records)
+    messages = await visible_tool_messages(database, session_id, invocation_id, {"read_file"})
     ranges: dict[tuple[str, int], list[tuple[int, int]]] = {}
     observed: dict[str, dict[str, Any]] = {}
     for message in messages:
-        if (message.id, message.version, message.content_digest) not in visible:
-            continue
         for block in message.content_blocks:
             if (
                 block.type != "tool_result"

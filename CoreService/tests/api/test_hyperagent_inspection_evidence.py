@@ -1,0 +1,153 @@
+"""A managed inspection must have observed the source it cites at the verified snapshot."""
+
+import pytest
+
+from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, wait_status
+from tests.api.test_hyperagent_objectives import ROOT, key
+from tests.api.test_hyperagent_planning import accepted, document
+from tests.api.test_hyperagent_receiver_instructions import dispatched
+from tests.api.test_hyperagent_workspace_profiles import profile
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_adaptive_verification import submission
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_pipeline import schema_name
+
+
+async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_it(tmp_path):
+    original = "Inspect release.txt in Harbor."
+    proposal = {"outcome": "Check the release note", "workspace_reference": "Harbor"}
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    actions, feedback = [], []
+
+    async def respond(body):
+        if not actions:
+            actions.append("read other")
+            return tool_stream([("read_file", {"path": "other.txt"})])
+        last = next((m["content"] for m in reversed(body["messages"]) if m["role"] == "tool"), "")
+        if actions[-1].startswith("read "):
+            actions.append("submit")
+            proof = submission(paths=["release.txt"])
+            proof["report"]["acceptance_items"][0].update(
+                requirement=original,
+                evidence_kind="inspection",
+                evidence="Checked the release record.",
+            )
+            return tool_stream([("submit_verification", proof)])
+        if len(actions) == 2:
+            feedback.append(last)
+            if "release.txt" in last and "recorded" not in last:
+                actions.append("read release")
+                return tool_stream([("read_file", {"path": "release.txt"})])
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [proposal],
+        source_assignments=[claim],
+        main_reply=respond,
+        verification_requested=True,
+    ) as (app, client, *_):
+        project = tmp_path / "project"
+        await profile(client, project, aliases=["Harbor"])
+        (project / "release.txt").write_text("Release 3.", encoding="utf-8")
+        (project / "other.txt").write_text("An unrelated record.", encoding="utf-8")
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, original, "inspect-source")
+        (task,) = await dispatched(client, goal, 1)
+        await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        path = f"{ROOT}/objectives/{goal}"
+        assert actions == ["read other", "submit", "read release", "submit"], feedback
+        (outcome,) = (await client.get(path + "/requirements")).json()["items"]
+        assert outcome["state"] == "local_verified" and not outcome["evidence"]["process_ids"]
+        assert (await client.get(path)).json()["closure"] == "completed"
+
+
+@pytest.mark.parametrize("inspected", ["other.txt", "release.txt"])
+async def test_goal_requires_its_own_inspection_even_when_the_owner_read_both_files(
+    tmp_path, inspected
+):
+    original = "Inspect release.txt in Harbor."
+    proposal = {"outcome": "Check the release note", "workspace_reference": "Harbor"}
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    config = document()
+    config["settings"]["pipeline"] = {
+        "verification": {
+            "checks": [
+                {
+                    "name": "acceptance",
+                    "stage": "review",
+                    "requires_process": False,
+                    "instructions": "Inspect the requested release note.",
+                }
+            ]
+        }
+    }
+    owner_reads, reviewer_reads = [], []
+
+    async def respond(body):
+        if schema_name(body) == "VerificationReport":
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                reviewer_reads.append(inspected)
+                calls = [("list_directory", {"path": "."})] if inspected == "release.txt" else []
+                return tool_stream([*calls, ("read_file", {"path": inspected})])
+            report = submission(paths=["release.txt"])["report"]
+            report["acceptance_items"][0].update(requirement=original, evidence_kind="inspection")
+            return json_stream(report)
+        if not owner_reads and any(
+            t["function"]["name"] == "read_file" for t in body.get("tools", [])
+        ):
+            owner_reads.extend(["other.txt", "release.txt"])
+            return tool_stream([("read_file", {"path": path}) for path in owner_reads])
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [proposal],
+        config=config,
+        source_assignments=[claim],
+        main_reply=respond,
+        verification_requested=True,
+    ) as (app, client, *_):
+        project = tmp_path / "project"
+        await profile(client, project, aliases=["Harbor"])
+        for name in ("other.txt", "release.txt"):
+            (project / name).write_text(name, encoding="utf-8")
+        epoch = await allow_dispatch(client)
+        result = await client.post(
+            ROOT + "/objectives",
+            headers=key("inspect-goal"),
+            json={
+                "database_epoch": epoch,
+                "text": original,
+                "execution_settings": {
+                    "verification_strategy": "goal",
+                    "permission_level": "workspace_full",
+                },
+            },
+        )
+        assert result.status_code == 202, result.text
+        goal = result.json()["objective_id"]
+        (task,) = await dispatched(client, goal, 1)
+        run = await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        entry = next(p for p in reversed(run["phases"]) if p["phase"] == "verify")["details"][
+            "reports"
+        ]["acceptance"]
+        path = f"{ROOT}/objectives/{goal}"
+        (outcome,) = (await client.get(path + "/requirements")).json()["items"]
+        assert owner_reads == ["other.txt", "release.txt"] and reviewer_reads
+        if inspected == "release.txt":
+            assert entry["report"]["status"] == "passed", entry["report"]
+            assert outcome["state"] == "local_verified"
+            assert (await client.get(path)).json()["closure"] == "completed"
+        else:
+            assert entry["report"]["status"] == "blocked", entry["report"]
+            assert any(
+                "release.txt" in row["evidence"] for row in entry["report"]["acceptance_items"]
+            )
+            assert outcome["state"] != "local_verified"
+            assert (await client.get(path)).json()["closure"] != "completed"

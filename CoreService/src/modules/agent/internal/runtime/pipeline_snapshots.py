@@ -158,7 +158,7 @@ class PipelineSnapshots:
                 "capture_config_digest": configuration_digest,
             }
 
-    async def manifest(self, snapshot: dict[str, Any]) -> FileManifest:
+    async def manifest_reference(self, snapshot: dict[str, Any]) -> SnapshotBlob:
         async with self.tools.journal.database.engine.connect() as connection:
             saved = await connection.scalar(
                 select(file_snapshots.c.snapshot_json).where(
@@ -167,9 +167,12 @@ class PipelineSnapshots:
             )
         if saved is None or saved["manifest"]["digest"] != snapshot["digest"]:
             raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Pipeline evidence is missing.", 409)
+        return SnapshotBlob.model_validate(saved["manifest"])
+
+    async def manifest(self, snapshot: dict[str, Any]) -> FileManifest:
+        reference = await self.manifest_reference(snapshot)
         assert self.tools.mutations is not None
         store = self.tools.mutations.writes.store
-        reference = SnapshotBlob.model_validate(saved["manifest"])
         return await owned_thread(
             lambda: store.verify(reference),
             CaptureControl(self.tools.settings.working_copies.prepare_timeout_seconds),

@@ -4,7 +4,7 @@ from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome, OutcomeRequirement
-from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport, inspection_key
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
 if TYPE_CHECKING:
@@ -56,7 +56,7 @@ def review_criteria(
 
 
 def require_source_evidence(
-    report: VerificationReport, sources: list[AssignedOutcome]
+    report: VerificationReport, sources: list[AssignedOutcome], inspections: dict[str, list[str]]
 ) -> VerificationReport:
     if report.status != "passed" or not sources:
         return report
@@ -65,7 +65,13 @@ def require_source_evidence(
         item
         for item in report.acceptance_items
         if item.status == "passed"
-        and (item.process_ids or (item.evidence_kind == "inspection" and item.dependency_paths))
+        and (
+            item.process_ids
+            or (
+                item.evidence_kind == "inspection"
+                and inspections.get(inspection_key(item.requirement, item.evidence))
+            )
+        )
     ]
     labels = {item.requirement for item in proven}
     bindings = {(item.criterion_id, item.requirement) for item in proven}

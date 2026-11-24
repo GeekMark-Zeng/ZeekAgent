@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_retained_review_handoff import reviewed_task
 from zeekagent.domain.acceptance_outcomes import OutcomeRequirement
@@ -13,10 +14,52 @@ from zeekagent.domain.verification import (
     AcceptanceEvidence,
     VerificationCheck,
     VerificationSettings,
+    inspection_key,
 )
-from zeekagent.modules.agent.internal.runtime.goal_progress import retain_obligations
+from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key, retain_obligations
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+
+
+@pytest.mark.parametrize("case", ["current", "legacy", "changed", "broad"])
+async def test_goal_carries_only_authenticated_unchanged_file_inspections(case):
+    snapshot = {"digest": "snapshot", "capture_config_digest": "policy"}
+    old = submission(paths=["guide.md"])["report"]
+    item = old["acceptance_items"][0]
+    item.update(requirement="Inspect the guide.", evidence_kind="inspection")
+    identity = criterion_key("review", item["requirement"])
+    proof = inspection_key(item["requirement"], item["evidence"])
+    previous = {
+        "snapshot": snapshot,
+        "report": old,
+        "policy_strategy": "goal",
+        "assigned_sources": {identity: item["requirement"]},
+    }
+    if case != "legacy":
+        previous["inspections"] = {proof: ["guide.md"]}
+    if case == "broad":
+        item["dependency_paths"] = old["dependency_paths"] = []
+    current = submission(paths=["release.md"])["report"]
+    current["acceptance_items"][0]["requirement"] = "Inspect the release."
+    changes = ["guide.md"] if case == "changed" else []
+    result = await retain_obligations(
+        SimpleNamespace(
+            changed=AsyncMock(return_value=changes), evidence_current=AsyncMock(return_value=True)
+        ),
+        {
+            "snapshot": snapshot,
+            "reports": {"review": {"snapshot": snapshot, "report": current}},
+            "goal_obligations": {"review": previous},
+        },
+    )
+    entry = result["reports"]["review"]
+    (retained,) = [
+        row for row in entry["report"]["acceptance_items"] if row["criterion_id"] == identity
+    ]
+    if case == "current":
+        assert retained["status"] == "passed" and entry["inspections"][proof] == ["guide.md"]
+    else:
+        assert retained["status"] == "blocked" and proof not in entry.get("inspections", {})
 
 
 @pytest.mark.parametrize(
