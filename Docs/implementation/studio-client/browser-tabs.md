@@ -59,6 +59,8 @@ reviewed: 2026-11-24
 
 Windows 将每次验证的原网页放在工作台拥有的独立原生窗口中，按所选标签的边界裁切。一个源窗口在切换时长时间无响应，Studio 会回收该执行的进程树，再展示用户选择的工作区。其他正在验证的页面仍可继续；原工作区会收到需要核对进度的故障记录。[实际窗口位置、接管和无响应切换](../../../CoreService/tests/integrations/test_recyclable_browser_host.py)
 
+用 Chromium 的 `--force-device-scale-factor` 启动 Studio 时，工作区验证窗口沿用同一数值。常规启动时两个进程都按 Windows 的显示比例布局。页面内缩放与应用显示比例可以叠加，原始验证视口保持自身尺寸。[三档显示比例的窗口核对](../../verification/concurrency.md#独立验证窗口的显示缩放)
+
 自动操作在后台执行时，原网页仍会绘制 Canvas 和动画。宿主只在动作执行期间以零透明度维持原生绘制，鼠标穿透，键盘焦点留给用户。动作结算后收起窗口。用户打开实时标签时看到的是同一页，因此同场景的输入、存储和视口仍然连续。Studio 意外退出后，下一次启动会按原进程和目录身份回收废弃的私有配置。[后台绘制与回收](../../../StudioClient/desktop/browser/worker-presentation.ts)
 
 如果在使用其他窗口时预览被收起，当前窗口继续接收输入。下次返回 Studio 时，宿主根据当时显示的页面恢复键盘焦点。已收起网页的输入会回到 Studio；期间重新打开并获得焦点的网页可以继续输入。多次后台收起共用一次窗口激活检查。[窗口焦点处理](../../../StudioClient/desktop/browser/window-lifecycle.ts)

@@ -32,6 +32,23 @@ def owned_sources(studio):
     return sources
 
 
+def physical_window_bounds(studio, source):
+    import ctypes
+
+    import win32gui
+
+    set_context = ctypes.WinDLL("user32", use_last_error=True).SetThreadDpiAwarenessContext
+    set_context.argtypes, set_context.restype = [ctypes.c_void_p], ctypes.c_void_p
+    previous = set_context(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    if not previous:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return win32gui.ClientToScreen(studio, (0, 0)), win32gui.GetWindowRect(source)
+    finally:
+        if not set_context(previous):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
 def preview_commands(root):
     serial = 0
 
@@ -197,7 +214,10 @@ async def test_drained_verification_exits_with_its_partition_while_studio_remain
     assert list((root / "scratch").iterdir()) == []
 
 
-async def test_original_worker_window_tracks_the_zoomed_panel_and_manual_step_boundary(tmp_path):
+@pytest.mark.parametrize("device_scale", [None, 1.25, 1.5])
+async def test_original_worker_window_tracks_the_zoomed_panel_and_manual_step_boundary(
+    tmp_path, device_scale
+):
     import win32gui
 
     viewing, release = asyncio.Event(), asyncio.Event()
@@ -207,7 +227,9 @@ async def test_original_worker_window_tracks_the_zoomed_panel_and_manual_step_bo
             viewing.set()
             await release.wait()
 
-    async with browser_workspace(tmp_path, checkpoint=hold_page, isolated_pages=True) as (
+    async with browser_workspace(
+        tmp_path, checkpoint=hold_page, isolated_pages=True, device_scale=device_scale
+    ) as (
         _,
         verify,
         root,
@@ -224,9 +246,16 @@ async def test_original_worker_window_tracks_the_zoomed_panel_and_manual_step_bo
             shown = await command("show")
             assert shown["url"].endswith("/index.html") and shown["control"] == "automatic"
             assert win32gui.IsWindowVisible(hwnd)
-            left, top = win32gui.ClientToScreen(studio["handle"], (0, 0))
-            x, y, right, bottom = win32gui.GetWindowRect(hwnd)
-            assert (x - left, y - top, right - x, bottom - y) == (43, 53, 360, 240)
+            (left, top), (x, y, right, bottom) = physical_window_bounds(studio["handle"], hwnd)
+            scale = studio["displayScale"]
+            if device_scale:
+                assert scale == device_scale
+            if scale == 1:
+                assert (x - left, y - top, right - x, bottom - y) == (43, 53, 360, 240)
+            expected = shown["expectedScreenBounds"]
+            assert (x, y, right - x, bottom - y) == tuple(
+                expected[k] for k in ("x", "y", "width", "height")
+            )
             await command("inspect")
             release.set()
             async with asyncio.timeout(2):

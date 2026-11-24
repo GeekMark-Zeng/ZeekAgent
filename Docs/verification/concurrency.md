@@ -223,6 +223,12 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 两侧的原始记录分别在本机 `.dev/studio-client/tmp/hyperagent-ime-20261123/owned-popup-direct/source.json` 和同目录的 `focus.jsonl`。各方案的汇总在 `.dev/studio-client/reports/hyperagent-ime-20261123/comparison.json`，同进程与跨进程子窗口的原图在 `.dev/studio-client/screenshots/hyperagent-ime-20261123/`。
 
+### 独立验证窗口的显示缩放
+
+2026 年 11 月 24 日，在 Windows 上把 Studio 的页面内缩放固定为 150%，并按默认、125%、150% 三种应用显示比例打开同一个工作区验证页。修复前，应用比例设为 150% 时，独立窗口左边缘落在 Studio 内容区起点左侧 136 个物理像素，预期位置在右侧约 64 像素。网页实际只有 360 × 240 像素，预期为 540 × 360 像素。原因是 Studio 使用了显式设置的设备缩放比例，另启的浏览器进程仍使用系统比例。
+
+修复后，监督程序只向验证进程传递该数值选项。三档测试均由 Studio 将预期网页矩形转换为屏幕像素，再在每显示器 DPI 感知的测试线程中用 Win32 独立读取原窗口。四条边均精确匹配，隐藏再打开后仍是原执行和原窗口。此测试使用同一块显示器上的应用比例，跨物理显示器移动另需多屏设备核对。[Windows 窗口回归](../../CoreService/tests/integrations/test_recyclable_browser_host.py) · [Electron 屏幕坐标](https://www.electronjs.org/docs/latest/api/screen#screendiptoscreenrectwindow-rect-windows) · [Windows 窗口矩形](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowrect)
+
 #### 工作台缩放时的原网页预览
 
 复现时，工作台放大到 150%，验证区域的逻辑尺寸为 240 × 160 CSS 像素。原宿主仍按 240 × 160 放置网页和输入遮罩，还漏掉了工作台内容视图的左、上偏移。修复后，两者在窗口内共同占用 360 × 240 个设备无关像素。工作台滚动 60 × 50 CSS 像素时，原网页移动 90 × 75 个设备无关像素；Chromium 中读取的验证视口始终为 1,280 × 720。滚动时保持同一页面及其人工检查状态，超出工作台边界的显示请求会收起该页。

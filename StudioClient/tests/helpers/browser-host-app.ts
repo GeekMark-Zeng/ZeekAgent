@@ -1,4 +1,4 @@
-import { app, BaseWindow, Menu, session, webContents, WebContentsView, type WebContents } from "electron";
+import { app, BaseWindow, Menu, screen, session, webContents, WebContentsView, type WebContents } from "electron";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -63,6 +63,7 @@ void app
     if (process.argv.includes("--isolated-pages")) {
       await writeFile(join(root, "studio-window.json"), JSON.stringify({
         pid: process.pid, handle: Number(window.getNativeWindowHandle().readBigUInt64LE()),
+        displayScale: screen.getDisplayMatching(window.getBounds()).scaleFactor,
       }));
     }
     let openedPages = 0;

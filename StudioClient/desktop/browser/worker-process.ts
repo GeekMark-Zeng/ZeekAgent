@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
+import { app } from "electron";
 import type { StudioWindow } from "../main/window";
 import { BrowserWorkerPipe } from "./worker-pipe";
 
@@ -36,9 +37,13 @@ export async function launchBrowserWorker(
   event: (name: string, value: unknown) => void,
   releasePage: () => void,
 ) {
+  // A user-supplied display scale changes the screen coordinate system of this process.
+  // Without an override, both processes follow Windows as the window moves between displays.
+  const scale = Number(app.commandLine.getSwitchValue("force-device-scale-factor"));
   const args = [
     "-I", "-u", runtime.supervisor, "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
     "--profile", profile,
+    ...(Number.isFinite(scale) && scale > 0 ? ["--device-scale-factor", String(scale)] : []),
     ...(runtime.developmentApp ? ["--development-app", runtime.developmentApp] : []),
   ];
   const path = "\\\\.\\pipe\\zeek-browser-" + randomBytes(24).toString("hex");

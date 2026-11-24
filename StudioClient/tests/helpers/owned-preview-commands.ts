@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { screen } from "electron";
 import type { BrowserHost } from "../../desktop/browser/host";
 import type { StudioWindow } from "../../desktop/main/window";
 
@@ -27,7 +28,11 @@ export function ownedPreviewCommands(root: string, window: StudioWindow, host: B
       else if (action !== "state") throw new Error("Unknown preview test command.");
       const current = host.state().executions.find(entry => entry.id === page.id);
       const output = join(root, `preview-result-${serial}`);
-      await writeFile(output + ".tmp", JSON.stringify(current || {}));
+      const origin = window.getContentBounds();
+      const expectedScreenBounds = action === "show" ? screen.dipToScreenRect(null, {
+        x: origin.x + 43, y: origin.y + 53, width: 360, height: 240,
+      }) : undefined;
+      await writeFile(output + ".tmp", JSON.stringify({ ...current, expectedScreenBounds }));
       await rename(output + ".tmp", output + ".json");
     } finally {
       busy = false;

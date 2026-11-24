@@ -2,6 +2,7 @@
 
 import argparse
 import ctypes
+import math
 import os
 import subprocess
 import sys
@@ -65,7 +66,7 @@ def bind_source(owner, source, studio_pid, worker_pid):
         raise RuntimeError("Unable to bind the original browser window to Studio.")
 
 
-def supervise(owner, profile, development_app):
+def supervise(owner, profile, development_app, device_scale_factor):
     studio_pid = os.getppid()
     if win32process.GetWindowThreadProcessId(owner)[1] != studio_pid:
         raise RuntimeError("The Studio window must belong to this launcher's parent.")
@@ -84,6 +85,8 @@ def supervise(owner, profile, development_app):
     if development_app:
         command.append(str(development_app))
     command.extend(["--zeek-browser-worker", f"--user-data-dir={profile}"])
+    if device_scale_factor is not None:
+        command.append(f"--force-device-scale-factor={device_scale_factor}")
     child = subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,
@@ -114,13 +117,18 @@ if __name__ == "__main__":
     parser.add_argument("--owner", type=int, required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--development-app", type=Path)
+    parser.add_argument("--device-scale-factor", type=float)
     args = parser.parse_args()
+    if args.device_scale_factor is not None and not (
+        math.isfinite(args.device_scale_factor) and args.device_scale_factor > 0
+    ):
+        parser.error("A display scale override must be a positive finite number.")
     if not args.profile.is_absolute() or (
         args.development_app and not args.development_app.is_absolute()
     ):
         parser.error("Browser runtime locations must be absolute.")
     try:
-        supervise(args.owner, args.profile, args.development_app)
+        supervise(args.owner, args.profile, args.development_app, args.device_scale_factor)
     except Exception as error:  # noqa: BLE001 - only the category and OS error code cross this boundary
         sys.stderr.write(
             f"BROWSER_FAILURE {type(error).__name__} {getattr(error, 'winerror', 0) or 0}\n"

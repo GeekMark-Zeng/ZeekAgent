@@ -54,6 +54,7 @@ async def browser_process(
     observe_resources=False,
     isolated_pages=False,
     resource_group=None,
+    device_scale=None,
 ):
     studio = REPOSITORY / "StudioClient"
     root.mkdir()
@@ -87,6 +88,7 @@ async def browser_process(
         *(["--background-replay"] if background else []),
         *(["--observe-resources"] if observe_resources else []),
         *(["--isolated-pages"] if isolated_pages else []),
+        *([f"--force-device-scale-factor={device_scale}"] if device_scale else []),
     ]
     if resource_group is None:
         browser = await asyncio.create_subprocess_exec(
@@ -127,6 +129,7 @@ async def paired_browser(
     observe_resources=False,
     isolated_pages=True,
     resource_group=None,
+    device_scale=None,
 ):
     port = listener.getsockname()[1]
     async with (
@@ -141,6 +144,7 @@ async def paired_browser(
             observe_resources=observe_resources,
             isolated_pages=isolated_pages,
             resource_group=resource_group,
+            device_scale=device_scale,
         ) as process,
     ):
         yield process.pid

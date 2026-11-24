@@ -294,6 +294,7 @@ async def browser_workspace(
     isolated_pages=False,
     resource_group=None,
     observe_resources=True,
+    device_scale=None,
 ):
     site = tmp_path / "snapshot"
     site.mkdir()
@@ -338,6 +339,7 @@ async def browser_workspace(
                 observe_resources=observe_resources,
                 isolated_pages=isolated_pages,
                 resource_group=resource_group,
+                device_scale=device_scale,
             ),
         ):
             host = app.state.browser_host
