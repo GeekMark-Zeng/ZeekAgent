@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 区分协调与执行菜单中的七个图标
+
+查看阶段汇报、核对交付、定位原文件、查看工作区接单策略、列出和查看待核对操作，以及浏览原始截图，都有各自的图标。此前七组动作使用了相同的资源与动作图形；同时出现在菜单时，重复图标会被隐藏。已在深浅主题下按实际菜单尺寸检查七个入口，全菜单渲染回归也逐一比较了图形。[菜单图标回归](../../../../StudioClient/tests/menu-icons.test.tsx)
+
 ## 2026-11-24 后台执行期间按发生变化的任务刷新
 
 当一个工作区开始或结束一次模型、工具或执行图尝试时，其他会话和目标曾跟着刷新。旧构建在同时打开长会话、8 万行 Diff 和 20 张工单时发出 3,438 次桌面 HTTP 请求，后台任务在测试的 90 秒排空期限内成功 10 项。按实际 Run 和执行实例刷新后，相同条件的两轮分别发出 1,154、1,166 次请求，每轮 20 项全部验收通过。工单详情从点击到可见的 p95 从 312.1 毫秒降到 157.4 和 156.8 毫秒。[完整指标与原图位置](../../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开) · [事件回归](../../../../StudioClient/tests/agent-event-refresh.test.ts)
