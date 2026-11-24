@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import exists, func, select
 
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.runs import Run
 from zeekagent.domain.task_constraints import TaskConstraintState
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
@@ -28,6 +29,14 @@ class RunDeliveryFacts:
 class RunDeliveryQueries:
     def __init__(self, database: Database) -> None:
         self._database = database
+
+    async def assigned_outcomes(self, run: Run) -> list[AssignedOutcome]:
+        if not run.execution_limit or not run.execution_limit.source_passages_verified:
+            return []
+        from zeekagent.modules.storage.internal.persistence.hyperagent import native_source_outcomes
+
+        async with self._database.engine.connect() as connection:
+            return await native_source_outcomes.native_source_outcomes(connection, run)
 
     async def read(
         self, run: Run, check_name: str | None, *, include_reports: bool = True

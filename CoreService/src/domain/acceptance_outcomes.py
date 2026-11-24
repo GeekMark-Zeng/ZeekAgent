@@ -1,10 +1,35 @@
 """User-result obligations, selected before implementation and frozen in each check."""
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.serialization import content_digest
+
+
+@dataclass(frozen=True, slots=True)
+class AssignedOutcome:
+    """A verifier's immutable reference to an original passage owned by this work item."""
+
+    input_id: str
+    start: int
+    end: int
+    text: str
+
+    @property
+    def criterion_id(self) -> str:
+        digest = content_digest([self.input_id, self.start, self.end, self.text])
+        return "criterion:" + digest.removeprefix("sha256:")
+
+    @property
+    def label(self) -> str:
+        if len(self.text) <= 2048:
+            return self.text
+        # AcceptanceEvidence has a bounded label. The review context carries the full passage.
+        return f"{self.text[:256]}\u2026 [{self.input_id}:{self.start}:{self.end}]"
+
 
 OutcomeKind = Literal[
     "behavior",

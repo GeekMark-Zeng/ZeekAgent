@@ -81,6 +81,8 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             if value.get("name") == name
             for item in VerificationCheck.model_validate(value).outcome_requirements
         }
+        # Only the native review stage can publish this recipient's authenticated source slots.
+        declared.update(entry.get("assigned_sources", {}))
         items: dict[str, dict[str, Any]] = {}
         service_coverage = coverage_identities(
             {**value, "criterion_id": identity} for identity, value in known.items()
@@ -161,6 +163,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                     # outcome's receipts without inheriting unrelated checks or their verdict.
                     item_entry = {
                         **previous,
+                        "retained_item": True,
                         "report": {
                             **previous["report"],
                             "status": "passed",

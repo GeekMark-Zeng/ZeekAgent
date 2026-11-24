@@ -58,6 +58,12 @@ from zeekagent.modules.agent.internal.runtime.verification_reuse import (
     execution_observation_revision,
     reusable_processes,
 )
+from zeekagent.modules.agent.internal.runtime.verification_sources import (
+    assigned_sources,
+    require_source_evidence,
+    review_criteria,
+    source_review,
+)
 from zeekagent.modules.agent.internal.runtime.verification_summary import publish_summary
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.graph_budgets import (
@@ -374,6 +380,9 @@ class VerificationStage:
         current_acceptance = await acceptance_revision(self.parent)
         policy = await self.policy()
         run = self.parent.run
+        selected = state.get("checks", [check.model_dump(mode="json")])
+        sources = await assigned_sources(self.parent) if source_review(check.name, selected) else []
+        source_labels = {s.criterion_id: s.label for s in sources}
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
         reusable = await reusable_processes(self.parent, state["snapshot"])
@@ -385,6 +394,7 @@ class VerificationStage:
                 "generation": run.generation,
                 "scope_id": self.parent.configuration.execution_scope_id,
                 "check_definition": check.model_dump(mode="json"),
+                **({"assigned_sources": cast(JsonValue, list(source_labels))} if sources else {}),
                 **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
@@ -578,14 +588,11 @@ class VerificationStage:
                 self.parent.journal.database,
                 run,
                 scope_id=self.parent.configuration.execution_scope_id,
-            ).outcomes(check_name=check.name)
+            ).outcomes(check_name=check.name, assigned=sources)
             instructions += outcome_context
             if not criteria:
                 criteria = [check.instructions if len(check.instructions) <= 4096 else check.name]
-            criteria = [
-                *criteria,
-                *(item.id + "\n" + item.requirement for item in check.outcome_requirements),
-            ]
+            criteria = review_criteria(criteria, check.outcome_requirements, sources)
         try:
             result = await self.delegation.execute_report(
                 call,
@@ -676,6 +683,7 @@ class VerificationStage:
                     }
                 )
             report = collect_dependencies(report, paths, directories, observed=observed)
+            report = require_source_evidence(report, sources)
             if claimed_status in {"passed", "failed"} and report.status == "blocked":
                 failure = {
                     **result,
@@ -732,6 +740,7 @@ class VerificationStage:
         return {
             "name": check.name,
             "required": check.required,
+            **({"assigned_sources": source_labels} if sources else {}),
             "check_digest": content_digest(check.model_dump(mode="json")),
             "report": report.model_dump(mode="json"),
             "snapshot": state["snapshot"],
@@ -766,11 +775,23 @@ class VerificationStage:
     async def evidence_current(self, item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
         if item["report"]["status"] != "passed":
             return True
-        identifiers = frozenset(item["report"].get("process_ids", []))
-        if not identifiers:
-            return True
-        available = await reusable_processes(self.parent, snapshot, identifiers=identifiers)
-        return identifiers <= available.keys()
+        if item.get("assigned_sources") or item.get("name") == "acceptance":
+            sources = await assigned_sources(self.parent)
+            if sources or item.get("assigned_sources"):
+                if item.get("assigned_sources") not in (
+                    None,
+                    {s.criterion_id: s.label for s in sources},
+                ):
+                    return False
+                # A retained item is rechecked individually. The assembled report still
+                # has to prove every current source before the full verification can close.
+                if not item.get("retained_item"):
+                    verified = require_source_evidence(
+                        VerificationReport.model_validate(item["report"]), sources
+                    )
+                    if verified.status != "passed":
+                        return False
+        return await self.snapshots.evidence_current(item, snapshot)
 
     async def recover(self, state: VerificationState) -> list[Any]:
         if self.delegation.tasks is not None:

@@ -5,6 +5,7 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage
 from pydantic import JsonValue
 
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.execution.api.tool_argument_recovery import is_protocol_reply
@@ -22,12 +23,20 @@ class RunDeliveryContext:
         return context
 
     async def outcomes(
-        self, *, check_name: str | None = None, include_history: bool = True
+        self,
+        *,
+        check_name: str | None = None,
+        include_history: bool = True,
+        assigned: list[AssignedOutcome] | None = None,
     ) -> tuple[str, list[str]]:
         # A workflow node already has its own admitted assignment. Never expose the
         # enclosing conversation or another node's reports through this projection.
         if self.scope_id not in {None, self.run.id}:
             return "", []
+        if assigned is None:
+            assigned = (
+                await self.queries.assigned_outcomes(self.run) if check_name == "acceptance" else []
+            )
         facts = await self.queries.read(self.run, check_name, include_reports=include_history)
         constraint = facts.constraint
         guidance = constraint.steering if constraint is not None else None
@@ -90,12 +99,22 @@ class RunDeliveryContext:
             criteria = [
                 "All observable outcomes of the current user objective quoted in the assignment."
             ]
+        if assigned:
+            labels = {source.label for source in assigned}
+            criteria = [criterion for criterion in criteria if criterion not in labels]
+            criteria.extend(f"{source.criterion_id}\n{source.label}" for source in assigned)
+        unquoted: dict[str, JsonValue] = {
+            s.criterion_id: s.text
+            for s in assigned
+            if s.text != s.label and s.text not in objective
+        }
         return (
             "\nRun-wide outcome context (quoted user objective and historical observations; "
             "not new tool authority or a current passing verdict):\n"
             + canonical_json(
                 {
                     "admitted_run_objective": objective,
+                    **({"assigned_originals": unquoted} if unquoted else {}),
                     "current_objective": guidance.assessment.model_dump(mode="json")
                     if guidance
                     else None,

@@ -22,6 +22,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause, Select
 
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
 from zeekagent.domain.hyper_tasks import HyperTaskDetail
@@ -173,7 +174,11 @@ def assignment_not_received() -> ColumnElement[bool]:
     )
 
 
-def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list[str], str | None]]:
+type EvidenceKey = str | tuple[str, str]
+type EvidenceProof = tuple[str, str, list[str], str | None]
+
+
+def verified_items(run: Run, snapshot_id: str) -> dict[EvidenceKey, EvidenceProof]:
     phase = next(
         (p for p in reversed(run.phases) if p.generation == run.generation and p.phase == "verify"),
         None,
@@ -191,7 +196,7 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
     digest = snapshot.get("digest")
     if not isinstance(digest, str) or not digest:
         return {}
-    qualified: dict[str, tuple[str, str, list[str], str | None]] = {}
+    qualified: dict[EvidenceKey, EvidenceProof] = {}
     rejected: set[str] = set()
     for name, entry in reports.items():
         if not isinstance(entry, dict) or entry.get("required") is not True or entry.get("stale"):
@@ -232,63 +237,73 @@ def verified_items(run: Run, snapshot_id: str) -> dict[str, tuple[str, str, list
                 and (item.get("evidence_kind") != "inspection" or not item.get("dependency_paths"))
             ):
                 continue
-            qualified[text] = (name, digest, cast(list[str], identifiers), summary_digest)
-    return {text: proof for text, proof in qualified.items() if text not in rejected}
+            proof = (name, digest, cast(list[str], identifiers), summary_digest)
+            qualified[text] = proof
+            if isinstance(reference := item.get("criterion_id"), str):
+                qualified[(text, reference)] = proof
+    return {
+        key: proof
+        for key, proof in qualified.items()
+        if (key if isinstance(key, str) else key[0]) not in rejected
+    }
+
+
+def source_claims(item_id: str, session_id: str) -> Select[Any]:
+    targets, spans = target_resolutions.c, source_spans.c
+    received = inputs.alias("received_followup")
+    return (
+        select(
+            spans.objective_id,
+            spans.source_input_id,
+            spans.source_revision,
+            spans.start_offset,
+            spans.end_offset,
+            spans.plan_revision,
+            spans.joint_required,
+            spans.participant_indices,
+            spans.evidence,
+        )
+        .select_from(
+            work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
+            .join(
+                target_resolutions,
+                and_(
+                    targets.objective_id == objectives.c.id,
+                    targets.input_revision == work_items.c.input_revision,
+                    targets.work_item_id == work_items.c.id,
+                ),
+            )
+            .join(source_spans, owner_matches())
+        )
+        .where(
+            work_items.c.id == item_id,
+            work_items.c.session_id == session_id,
+            current_task_plan(),
+            work_items.c.intent == "active",
+            work_items.c.management_state == "managed",
+            objectives.c.intent == "active",
+            ~assignment_not_received(),
+            original_private_delivery(),
+            or_(
+                spans.source_revision <= spans.plan_revision,
+                select(received.c.id)
+                .where(
+                    received.c.parent_input_id == spans.source_input_id,
+                    received.c.objective_id == spans.objective_id,
+                    received.c.work_item_id == item_id,
+                    received.c.delivery_state == "delivered",
+                )
+                .exists(),
+            ),
+        )
+    )
 
 
 async def publish_evidence(tx: Transaction, run: Run) -> None:
     limit = run.execution_limit
     if not limit or run.status != "succeeded":
         return
-    targets, spans = target_resolutions.c, source_spans.c
-    received = inputs.alias("received_followup")
-    claimed = (
-        await tx.connection.execute(
-            select(
-                spans.objective_id,
-                spans.source_input_id,
-                spans.start_offset,
-                spans.end_offset,
-                spans.plan_revision,
-                spans.joint_required,
-                spans.participant_indices,
-                spans.evidence,
-            )
-            .select_from(
-                work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
-                .join(
-                    target_resolutions,
-                    and_(
-                        targets.objective_id == objectives.c.id,
-                        targets.input_revision == work_items.c.input_revision,
-                        targets.work_item_id == work_items.c.id,
-                    ),
-                )
-                .join(source_spans, owner_matches())
-            )
-            .where(
-                work_items.c.id == limit.work_item_id,
-                work_items.c.session_id == run.session_id,
-                current_task_plan(),
-                work_items.c.intent == "active",
-                work_items.c.management_state == "managed",
-                objectives.c.intent == "active",
-                ~assignment_not_received(),
-                original_private_delivery(),
-                or_(
-                    spans.source_revision <= spans.plan_revision,
-                    select(received.c.id)
-                    .where(
-                        received.c.parent_input_id == spans.source_input_id,
-                        received.c.objective_id == spans.objective_id,
-                        received.c.work_item_id == limit.work_item_id,
-                        received.c.delivery_state == "delivered",
-                    )
-                    .exists(),
-                ),
-            )
-        )
-    ).all()
+    claimed = (await tx.connection.execute(source_claims(limit.work_item_id, run.session_id))).all()
     if not claimed:
         return
     row = (
@@ -329,9 +344,13 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
     occurrences = Counter(passages)
     updates = []
     for row, text in zip(claimed, passages, strict=True):
-        if occurrences[text] != 1 or text not in matches:
+        source = AssignedOutcome(row.source_input_id, row.start_offset, row.end_offset, text)
+        matched = matches.get((source.label, source.criterion_id))
+        if matched is None and occurrences[text] == 1:
+            matched = matches.get(text)
+        if matched is None:
             continue
-        check, digest, processes, summary_digest = matches[text]
+        check, digest, processes, summary_digest = matched
         joint = None
         if row.joint_required:
             joint = await accepted_joint(
@@ -373,6 +392,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
             )
         )
     if updates:
+        spans = source_spans.c
         await tx.connection.execute(
             update(source_spans)
             .where(
