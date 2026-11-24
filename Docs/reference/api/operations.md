@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.161; 234 operations, 188 paths, 518 models.
+Generated from OpenAPI 1.0.0-rc.162; 235 operations, 189 paths, 520 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -245,3 +245,4 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="gethyperlatestprogressreport"></a>getHyperLatestProgressReport | GET | `/api/v1/hyperagent/objectives/{objective_id}/latest-progress-report` | HyperAgent |
 | <a id="ensurehyperworkspace"></a>ensureHyperWorkspace | POST | `/api/v1/hyperagent/workspace-registrations` | HyperAgent |
 | <a id="listhyperdeliveryoutcomes"></a>listHyperDeliveryOutcomes | GET | `/api/v1/hyperagent/objectives/{objective_id}/deliveries/{delivery_id}/outcomes` | HyperAgent |
+| <a id="listhypercontextinputpassages"></a>listHyperContextInputPassages | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/inputs/{input_id}/passages` | HyperAgent |

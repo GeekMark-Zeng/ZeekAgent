@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.161
+  version: 1.0.0-rc.162
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -90,6 +90,8 @@ paths:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context
   /api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1{receipt_id}~1sources
+  /api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/inputs/{input_id}/passages:
+    $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1{receipt_id}~1inputs~1{input_id}~1passages
   /api/v1/hyperagent/objectives/{objective_id}/context/clear:
     $ref: ./paths/hyper-context.yaml#/~1api~1v1~1hyperagent~1objectives~1{objective_id}~1context~1clear
   /api/v1/hyperagent/objectives/{objective_id}/deliveries/{delivery_id}/outcomes:
@@ -1377,6 +1379,8 @@ components:
     HyperPlanningRange: {$ref: './schemas/hyper-objectives.yaml#/HyperPlanningRange'}
     HyperPlanningWindowSource: {$ref: './schemas/hyper-objectives.yaml#/HyperPlanningWindowSource'}
     HyperPlanningWindow: {$ref: './schemas/hyper-objectives.yaml#/HyperPlanningWindow'}
+    HyperContextPassage: {$ref: './schemas/hyper-context.yaml#/HyperContextPassage'}
+    HyperContextInputPassages: {$ref: './schemas/hyper-context.yaml#/HyperContextInputPassages'}
   parameters:
     IfMatch:
       $ref: ./parameters/request.yaml#/IfMatch

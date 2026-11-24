@@ -20,6 +20,12 @@ from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
 from zeekagent.modules.storage.internal.application.jobs import JobLease
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
+    context_unavailable as unavailable,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
+    has_published_window,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import (
     context_decisions,
     context_sources,
@@ -44,10 +50,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.transactions import Database, database_epoch
-
-
-def unavailable() -> ServiceError:
-    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination context not found.", 404)
 
 
 async def record_context(
@@ -222,6 +224,7 @@ async def source_page(
                 d.input_revision,
                 d.provider_id,
                 d.endpoint_ref,
+                has_published_window().label("segmented_plan"),
                 g.review_required,
                 g.input_revision.label("current_plan"),
             )
@@ -354,6 +357,10 @@ async def source_page(
             )
             if item.kind == "file_handoff":
                 item.available = item.available and rules.get(item.resource_id) == item.version
+            elif item.kind == "user_input":
+                item.has_planning_passages = bool(
+                    owner.segmented_plan and item.included and item.available
+                )
     return HyperContextSources(
         items=items,
         next_cursor=scope.encode(str(rows[limit - 1].ordinal)) if len(rows) > limit else None,

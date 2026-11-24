@@ -16,6 +16,7 @@ export const operationIconPlans = {
   createHyperObjective: ["coordinationObjectives", "create"],
   getHyperObjectiveContext: ["coordinationContext", "read"],
   listHyperContextSources: ["coordinationContext", "list"],
+  listHyperContextInputPassages: ["coordinationContext", "content"],
   clearHyperObjectiveContext: ["coordinationContext", "clear"],
   getHyperObjective: ["coordinationObjectives", "read"],
   listHyperObjectives: ["coordinationObjectives", "list"],

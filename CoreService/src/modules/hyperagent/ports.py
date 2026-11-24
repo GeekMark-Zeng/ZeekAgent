@@ -2,7 +2,11 @@
 
 from typing import Literal, Protocol
 
-from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
+from zeekagent.domain.hyper_context import (
+    HyperContextInputPassages,
+    HyperContextSources,
+    HyperObjectiveContext,
+)
 from zeekagent.domain.hyper_handoffs import HyperHandoffFileSource
 from zeekagent.domain.hyper_inquiries import (
     HyperInquiryReceipt,
@@ -190,6 +194,9 @@ class ObjectiveJournalPort(Protocol):
     async def context_sources(
         self, identity: str, receipt: str, limit: int, cursor: str | None
     ) -> HyperContextSources: ...
+    async def context_input_passages(
+        self, identity: str, receipt: str, source: str, limit: int, cursor: str | None
+    ) -> HyperContextInputPassages: ...
     async def clear_context(
         self, identity: str, body: HyperEpochRequest, key: str, version: int
     ) -> MutationResult: ...

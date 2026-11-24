@@ -13,6 +13,7 @@ export function useCursorPage(
     | "getHyperRestoreReview"
     | "listHyperRestoreFiles"
     | "listHyperContextSources"
+    | "listHyperContextInputPassages"
     | "listHyperWorkspaces"
     | "listHyperAdoptionCandidates"
     | "listHyperTargetResolutions"

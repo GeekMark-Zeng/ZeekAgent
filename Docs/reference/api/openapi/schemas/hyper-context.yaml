@@ -12,6 +12,7 @@ HyperMemoryRetrieval:
     usage: {$ref: '../openapi.yaml#/components/schemas/Usage'}
 HyperContextSource:
   properties:
+    has_planning_passages: {type: boolean, default: false}
     kind:
       type: string
       enum:
@@ -189,6 +190,27 @@ HyperObjectiveContext:
   - context_epoch
   - items
   title: HyperObjectiveContext
+HyperContextPassage:
+  type: object
+  additionalProperties: false
+  required: [start, end, text]
+  properties:
+    start: {type: integer, minimum: 0}
+    end: {type: integer, minimum: 0}
+    text: {type: string}
+HyperContextInputPassages:
+  type: object
+  additionalProperties: false
+  required: [input_id, input_revision, mode, items]
+  properties:
+    input_id: {type: string}
+    input_revision: {type: integer, minimum: 1}
+    mode: {type: string, enum: [full, excerpts]}
+    original_differs: {type: boolean, default: false}
+    items:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperContextPassage'}
+    next_cursor: {type: [string, 'null']}
 HyperContextSources:
   properties:
     items:

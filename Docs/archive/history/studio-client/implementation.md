@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 在决策依据中打开最终规划实际收到的原话
+
+早期输入有数千字时，界面先列出实际发给最终规划的原文片段。需要核对上下文时可展开完整原话，长段落使用局部滚动。关闭来源或离开后释放客户端的片段缓存。用升级前生成的两份历史回执，在 Windows 发行包中完成了默认摘录、按需展开和零模型调用验收。[回放记录](../../../verification/concurrency.md#协调历史达到模型物理窗口)
+
 ## 2026-11-24 在协调回执显示长历史规划的具体阻塞原因
 
 当一轮规划所需的原话摘录合计仍超出模型输入窗口，协调回执会说明容量问题。模型的引用无法与本轮原话核对时，回执会指出引用问题。两个原因均随界面语言显示。作业契约同时支持读取输入修订、原文指纹和分段范围，旧作业沿用原有回执。[规划回执](../../../../StudioClient/src/features/hyperagent/PlanReceipt.tsx) · [服务端验收](../../../verification/concurrency.md#协调历史达到模型物理窗口)

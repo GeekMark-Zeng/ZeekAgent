@@ -235,5 +235,6 @@ export interface Operations {
   getHyperLatestProgressReport: { path: { "objective_id": string }; query: {  }; body: never; response: Schemas["HyperLatestProgressReport"] };
   ensureHyperWorkspace: { path: {  }; query: {  }; body: Schemas["HyperWorkspaceRegistration"]; response: Schemas["JobAccepted"] };
   listHyperDeliveryOutcomes: { path: { "objective_id": string; "delivery_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperDeliveryOutcomePage"] };
+  listHyperContextInputPassages: { path: { "objective_id": string; "receipt_id": string; "input_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperContextInputPassages"] };
 }
 export type OperationId = keyof Operations;

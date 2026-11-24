@@ -182,7 +182,8 @@ export class CoreApi {
         this.queries.delete(key);
         if (operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
           operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
-          operation === "listHyperContextSources" || operation === "getHyperMemory" ||
+          operation === "listHyperContextSources" || operation === "listHyperContextInputPassages" ||
+          operation === "getHyperMemory" ||
           (operation === "listHyperObjectiveInputs" && options.query?.input_revision !== undefined)) {
           this.evict(operation, options);
         }

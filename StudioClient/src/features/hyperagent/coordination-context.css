@@ -20,3 +20,8 @@
 .hyper-basis-clear { padding-block-start: 8px; }
 .hyper-basis-clear > div { display: flex; flex-wrap: wrap; gap: 5px; }
 .hyper-basis-clear p { margin: 0 0 8px; }
+.hyper-planning-passages { margin: 4px 0 4px 12px; }
+.hyper-planning-passages > small { display: block; margin-block-end: 4px; }
+.hyper-passage-scroll { max-block-size: min(36vh, 20rem); overflow: auto; overscroll-behavior: contain; }
+.hyper-passage-scroll > .hyper-basis-quote { margin-inline-start: 0; }
+.hyper-planning-passages > .text-button { margin-block-start: 5px; }

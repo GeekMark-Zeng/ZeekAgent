@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.161; 518 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.162; 520 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -6178,6 +6178,7 @@ Additional properties: false. Conditional definitions: none.
 | end_offset | no | `(number \| null)` |  |
 | report | no | `(Schemas["HyperReportReference"] \| null)` |  |
 | retrieval_method | no | `("keyword" \| "semantic" \| null)` |  |
+| has_planning_passages | no | `boolean` | default: false |
 
 ## HyperContextDecision
 
@@ -6850,3 +6851,26 @@ Additional properties: false. Conditional definitions: none.
 | context_epoch | yes | `number` | minimum: 0 |
 | sources | yes | `Array<Schemas["HyperPlanningWindowSource"]>` |  |
 | latest_sent_in_full | no | `boolean` | default: false |
+
+## HyperContextPassage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| start | yes | `number` | minimum: 0 |
+| end | yes | `number` | minimum: 0 |
+| text | yes | `string` |  |
+
+## HyperContextInputPassages
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| mode | yes | `"full" \| "excerpts"` |  |
+| original_differs | no | `boolean` | default: false |
+| items | yes | `Array<Schemas["HyperContextPassage"]>` |  |
+| next_cursor | no | `string \| null` |  |

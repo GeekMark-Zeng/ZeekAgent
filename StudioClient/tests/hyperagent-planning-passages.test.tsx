@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { CoordinationBasis } from "../src/features/hyperagent/CoordinationContext";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
+const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("opens only the verified passages and loads the complete original on demand", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperObjectiveContext") return reply({ context_epoch: 1, items: [
+      { id: "receipt", model_ref: "desk/ledger", kind: "planning", source_count: 1 },
+    ] });
+    if (op === "listHyperContextSources") return reply({ items: [
+      { kind: "user_input", resource_id: "original", input_id: "original", input_revision: 1,
+        version: 1, included: true, available: true, has_planning_passages: true },
+    ] });
+    if (op === "listHyperContextInputPassages") return reply(options.query.cursor
+      ? { input_id: "original", input_revision: 1, mode: "excerpts", items: [{ start: 38, end: 45, text: "Deliver" }] }
+      : { input_id: "original", input_revision: 1, mode: "excerpts", items: [{ start: 0, end: 6, text: "Ledger" }],
+        next_cursor: "second-passage" });
+    if (op === "listHyperObjectiveInputs") return reply({ items: [
+      { id: "original", input_revision: 1, text: "Ledger with unrelated archived notes. Deliver" },
+    ] });
+    return reply({ items: [] });
+  });
+  const context = clientContext();
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <CoordinationBasis goal="harbor" decision="original" />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Decision sources" }));
+  fireEvent.click(await screen.findByRole("button", { name: /desk\/ledger/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Original instruction/ }));
+  expect(await screen.findByText("Ledger", { selector: "blockquote" })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperObjectiveInputs")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(await screen.findByText("Deliver", { selector: "blockquote" })).toBeTruthy();
+  expect(bridge.request).toHaveBeenCalledWith("listHyperContextInputPassages", expect.objectContaining({
+    path: { objective_id: "harbor", receipt_id: "receipt", input_id: "original" },
+    query: expect.objectContaining({ cursor: "second-passage" }),
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "View complete instruction" }));
+  expect(await screen.findByText("Ledger with unrelated archived notes. Deliver")).toBeTruthy();
+  const page = context.api.key("listHyperContextInputPassages", {
+    path: { objective_id: "harbor", receipt_id: "receipt", input_id: "original" },
+    query: { limit: 50, cursor: "second-passage" },
+  });
+  expect(context.api.snapshot(page).data).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /Original instruction/ }));
+  await waitFor(() => expect(context.api.snapshot(page).data).toBeUndefined());
+});

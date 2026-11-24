@@ -47,6 +47,39 @@ function OriginalInput({ goal, source }: { goal: string; source: RecordValue }) 
   return <p>{t("Source unavailable")}</p>;
 }
 
+function PlanningPassages({ goal, receipt, source }: { goal: string; receipt: string; source: RecordValue }) {
+  const t = useTranslation();
+  const originalPanel = useId();
+  const [showOriginal, setShowOriginal] = useState(false);
+  const page = useCoordinationPage("listHyperContextInputPassages", {}, {
+    objective_id: goal, receipt_id: receipt, input_id: text(source.input_id),
+  });
+  const excerpts = page.row.mode === "excerpts";
+  return <div className="hyper-planning-passages">
+    <PageMessage page={page} empty="Read as background while preparing the plan." />
+    {page.loaded && !page.error && <>
+      {page.rows.length > 0 && <>
+        <small>{t(excerpts ? "Excerpts sent for final planning" : "Complete input sent for final planning")}</small>
+        <div className="hyper-passage-scroll">
+          {page.rows.map(row => <blockquote key={String(row.start)} className="hyper-basis-quote" data-no-i18n>
+            {text(row.text)}
+          </blockquote>)}
+        </div>
+      </>}
+      <Pager page={page} />
+      {(excerpts || page.row.original_differs === true) && <>
+        <button className="text-button" type="button" aria-expanded={showOriginal} aria-controls={originalPanel}
+          onClick={() => setShowOriginal(!showOriginal)}>
+          <Glyph name={showOriginal ? "caret" : "chevron"} size={12} />{t("View complete instruction")}
+        </button>
+        <div id={originalPanel} className="hyper-passage-scroll">
+          {showOriginal && <OriginalInput goal={goal} source={source} />}
+        </div>
+      </>}
+    </>}
+  </div>;
+}
+
 function Sources({ goal, receipt }: { goal: string; receipt: string }) {
   const t = useTranslation();
   const page = useCoordinationPage("listHyperContextSources", {}, { objective_id: goal, receipt_id: receipt });
@@ -79,6 +112,8 @@ function Sources({ goal, receipt }: { goal: string; receipt: string }) {
               <Glyph name={open ? "caret" : "chevron"} size={12} />{title}
             </button>
             {open && (source.kind === "memory" ? <CoordinationMemorySource source={source} />
+              : source.kind === "user_input" && source.has_planning_passages === true
+                ? <PlanningPassages goal={goal} receipt={receipt} source={source} />
               : <OriginalInput goal={goal} source={source} />)}
           </>}
         </li>;

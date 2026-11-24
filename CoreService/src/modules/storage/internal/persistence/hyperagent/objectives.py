@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.coordination_memories import explicit_preference
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
-from zeekagent.domain.hyper_context import HyperContextSources, HyperObjectiveContext
+from zeekagent.domain.hyper_context import (
+    HyperContextInputPassages,
+    HyperContextSources,
+    HyperObjectiveContext,
+)
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import (
     READ_ONLY_STATES,
@@ -78,6 +82,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.context_control i
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal import (
     context_page,
     source_page,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
+    input_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_outcomes import outcome_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
@@ -251,6 +258,13 @@ class ObjectiveJournal:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await source_page(connection, identity, receipt, limit, cursor)
+
+    async def context_input_passages(
+        self, identity: str, receipt: str, source: str, limit: int, cursor: str | None
+    ) -> HyperContextInputPassages:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            return await input_passages(connection, identity, receipt, source, limit, cursor)
 
     async def clear_context(
         self, identity: str, body: HyperEpochRequest, key: str, version: int

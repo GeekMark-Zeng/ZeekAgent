@@ -13,6 +13,7 @@ from zeekagent.domain.coordination_memories import (
 )
 from zeekagent.domain.hyper_context import (
     HyperContextClearReceipt,
+    HyperContextInputPassages,
     HyperContextSources,
     HyperObjectiveContext,
 )
@@ -444,6 +445,24 @@ async def context_sources(
     cursor: Cursor = None,
 ) -> HyperContextSources:
     return await coordinator.objectives.context_sources(objective_id, receipt_id, limit, cursor)
+
+
+@router.get(
+    "/objectives/{objective_id}/context/{receipt_id}/inputs/{input_id}/passages",
+    operation_id="listHyperContextInputPassages",
+    summary="Read the exact passages of one original used in the final planning request",
+)
+async def context_input_passages(
+    objective_id: str,
+    receipt_id: str,
+    input_id: str,
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+) -> HyperContextInputPassages:
+    return await coordinator.objectives.context_input_passages(
+        objective_id, receipt_id, input_id, limit, cursor
+    )
 
 
 @router.post(

@@ -518,4 +518,6 @@ export interface Schemas {
   HyperPlanningRange: import("./models/HyperPlanningRange").HyperPlanningRange;
   HyperPlanningWindowSource: import("./models/HyperPlanningWindowSource").HyperPlanningWindowSource;
   HyperPlanningWindow: import("./models/HyperPlanningWindow").HyperPlanningWindow;
+  HyperContextPassage: import("./models/HyperContextPassage").HyperContextPassage;
+  HyperContextInputPassages: import("./models/HyperContextInputPassages").HyperContextInputPassages;
 }

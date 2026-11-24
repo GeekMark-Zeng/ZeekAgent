@@ -9,7 +9,9 @@ from zeekagent.domain.hyper_objectives import HyperEpochRequest
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.application.jobs import JobService
-from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal import unavailable
+from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
+    context_unavailable as unavailable,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inquiries,
     objectives,
