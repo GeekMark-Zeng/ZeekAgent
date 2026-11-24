@@ -20,7 +20,7 @@ CONTINUE_TASK = "continue_restored_task"
 CHOICE_PREFIX = "restore-choice:"
 
 
-def reviewed_tasks(goal: str) -> ColumnElement[bool]:
+def reviewed_tasks(goal: str | ColumnElement[str]) -> ColumnElement[bool]:
     t = transitions.c
     return (
         select(t.id)
@@ -45,7 +45,7 @@ def current_epoch() -> ColumnElement[str]:
     )
 
 
-def continued_sources(goal: str) -> Select[tuple[str]]:
+def continued_sources(goal: str | ColumnElement[str]) -> Select[tuple[str]]:
     source, ticket, item = (
         inputs.alias("review_source"),
         transitions.alias("source_choice"),

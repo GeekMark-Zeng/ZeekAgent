@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import Select, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_restore import (
@@ -150,7 +151,7 @@ async def record_comparisons(
     return content_digest([[goal, digest] for goal, digest in sorted(digests)]) if digests else None
 
 
-def restore_for(goal: str) -> Select[Any]:
+def restore_for(goal: str | ColumnElement[str]) -> Select[Any]:
     envelope = service_meta.c.value_json
     report = envelope["report"]
     held = func.json_each(report["held_objective_ids"]).table_valued("value")

@@ -25,7 +25,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-11-23 | c4564e87f366 |
-| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-24 | da1550b6d509 |
+| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-24 | 3b6c907ef2b4 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-11-07 | 09ba433dd2b3 |
 | [当前系统架构](design/architecture/system.md) | current | 2026-11-06 | a63407c48874 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -61,11 +61,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-24 | 91a1ba82002e |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-24 | 8161fad48352 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-22 | d8758095ef0e |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-11-22 | c3b9356dca3a |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-24 | aff09caf5a45 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-24 | 2ded228f0feb |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

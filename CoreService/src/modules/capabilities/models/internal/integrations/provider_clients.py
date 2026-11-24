@@ -410,6 +410,17 @@ async def provider_clients(
         if before_send is not None:
             await before_send()
 
+    request_authority: Callable[[httpx2.Request], Awaitable[None]] | None = before_request
+
+    async def authorize_in_scope(request: httpx2.Request) -> None:
+        if request_authority is not None:
+            await request_authority(request)
+            if request_authority is not None:
+                return
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The provider request scope has closed.", 403
+        )
+
     sync_http: httpx2.Client | None = None
     async_http: httpx2.AsyncClient | None = None
 
@@ -432,7 +443,7 @@ async def provider_clients(
             trust_env=False,
             timeout=timeout_seconds,
             transport=effective_transport,
-            event_hooks={"request": [before_request]},
+            event_hooks={"request": [authorize_in_scope]},
         )
 
     try:
@@ -523,6 +534,9 @@ async def provider_clients(
                 )
             )
     finally:
+        # SDK objects can outlive their request scope. Detach its job, credentials and sources
+        # before the first await in cleanup, including when a request is waiting for authority.
+        request_authority = None
         with CancelScope(shield=True):
             if sync_http is not None:
                 sync_http.close()

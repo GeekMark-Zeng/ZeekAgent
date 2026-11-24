@@ -1,14 +1,15 @@
 """Publish independently acknowledged decisions from committed, host-owned resources."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import JsonValue
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.events import EventDraft, StoredEvent
-from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.hyper_targets import HyperTargetResolution
+from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import notifications
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
 
@@ -26,6 +27,22 @@ def subject_id(goal: str, kind: str, subject: str, refs: dict[str, JsonValue]) -
     return notice_id(goal, kind, subject, task, generation)
 
 
+def notification_event(
+    event: Literal["hyper.notification.published", "hyper.notification.changed"],
+    goal: str,
+    notice: str,
+    revision: int,
+) -> EventDraft:
+    return EventDraft(
+        type=event,
+        payload={
+            "objective_id": goal,
+            "notification_id": notice,
+            "semantic_revision": revision,
+        },
+    )
+
+
 async def signal(
     tx: Transaction,
     event: Literal["hyper.notification.published", "hyper.notification.changed"],
@@ -33,15 +50,48 @@ async def signal(
     notice: str,
     revision: int,
 ) -> None:
-    await tx.append_event(
-        EventDraft(
-            type=event,
-            payload={
-                "objective_id": goal,
-                "notification_id": notice,
-                "semantic_revision": revision,
-            },
+    await tx.append_event(notification_event(event, goal, notice, revision))
+
+
+def subject_values(
+    goal: str, kind: str, subject: str, revision: int, refs: dict[str, JsonValue], now: str
+) -> dict[str, Any]:
+    identity = subject_id(goal, kind, subject, refs)
+    return dict(
+        id=identity,
+        objective_id=goal,
+        purpose=kind,
+        subject_kind=kind,
+        subject_id=subject,
+        priority=1,
+        batch_key=identity,
+        first_received_at=now,
+        max_due_at=now,
+        status="published",
+        created_at=now,
+        semantic_revision=revision,
+        source_refs=refs,
+        due_at=now,
+        updated_at=now,
+    )
+
+
+async def publish_new_choices(tx: Transaction, choices: list[HyperTargetResolution]) -> None:
+    # Each resolution has just been inserted with a fresh primary key in this transaction.
+    notices = [
+        subject_values(
+            row.objective_id, "workspace_choice", row.id, row.version, {}, utc_now().isoformat()
         )
+        for row in choices
+    ]
+    await tx.connection.execute(insert(notifications), notices)
+    await tx.append_events(
+        [
+            notification_event(
+                "hyper.notification.published", n["objective_id"], n["id"], n["semantic_revision"]
+            )
+            for n in notices
+        ]
     )
 
 
@@ -54,35 +104,28 @@ async def publish_subject(
     refs: dict[str, JsonValue],
     instant: datetime,
 ) -> None:
-    identity = subject_id(goal, kind, subject, refs)
     now = instant.isoformat()
     n = notifications.c
-    values = dict(semantic_revision=revision, source_refs=refs, due_at=now, updated_at=now)
+    values = subject_values(goal, kind, subject, revision, refs, now)
     accepted = await tx.connection.scalar(
         insert(notifications)
-        .values(
-            id=identity,
-            objective_id=goal,
-            purpose=kind,
-            subject_kind=kind,
-            subject_id=subject,
-            priority=1,
-            batch_key=identity,
-            first_received_at=now,
-            max_due_at=now,
-            status="published",
-            created_at=now,
-            **values,
-        )
+        .values(**values)
         .on_conflict_do_update(
             index_elements=[n.id],
-            set_={**values, "created_at": now, "version": n.version + 1},
+            set_=dict(
+                semantic_revision=revision,
+                source_refs=refs,
+                due_at=now,
+                updated_at=now,
+                created_at=now,
+                version=n.version + 1,
+            ),
             where=n.semantic_revision < revision,
         )
         .returning(n.id)
     )
     if accepted:
-        await signal(tx, "hyper.notification.published", goal, identity, revision)
+        await signal(tx, "hyper.notification.published", goal, accepted, revision)
 
 
 async def subject_changed(

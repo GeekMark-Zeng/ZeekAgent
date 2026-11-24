@@ -2,7 +2,9 @@
 
 import asyncio
 import urllib.request
+import weakref
 
+import httpx2
 import pytest
 
 from tests.integrations.test_models import binding
@@ -14,6 +16,59 @@ from zeekagent.modules.capabilities.models.internal.integrations.provider_client
 from zeekagent.modules.capabilities.models.internal.integrations.provider_network import (
     provider_proxy,
 )
+
+
+async def test_closed_sdk_client_releases_the_finished_jobs_authorization(credentials):
+    calls = []
+
+    async def authorize():
+        calls.append(True)
+
+    auth = weakref.ref(authorize)
+    transport = httpx2.MockTransport(
+        lambda _: httpx2.Response(200, json={"object": "list", "data": []})
+    )
+    async with provider_clients(
+        binding("openai_chat").provider,
+        None,
+        credentials,
+        authorize,
+        discovery=True,
+        transport=transport,
+    ) as clients:
+        assert (await clients.async_.models.list()).data == []
+    del authorize
+    assert clients.http.is_closed and calls == [True]
+    assert auth() is None, "Keeping the closed SDK must not keep the finished job alive"
+
+
+async def test_closing_the_request_scope_during_authorization_cancels_the_pending_send(credentials):
+    entered, release = asyncio.Event(), asyncio.Event()
+    sent = []
+
+    async def authorize():
+        entered.set()
+        await release.wait()
+
+    async def receive(request):
+        sent.append(request.url.path)
+        return httpx2.Response(200)
+
+    provider = binding("openai_chat").provider
+    async with provider_clients(
+        provider,
+        None,
+        credentials,
+        authorize,
+        discovery=True,
+        transport=httpx2.MockTransport(receive),
+    ) as clients:
+        pending = asyncio.create_task(clients.http.get(provider.base_url + "/models"))
+        await asyncio.wait_for(entered.wait(), 2)
+    release.set()
+    with pytest.raises(ServiceError) as rejected:
+        await pending
+    assert rejected.value.status_code == 403 and not sent
 
 
 async def test_model_discovery_reaches_the_configured_endpoint_through_the_system_proxy(

@@ -180,7 +180,7 @@ async def assign_sources(
     await connection.execute(insert(source_spans), values)
 
 
-def unassigned_required(objective: str) -> ColumnElement[int]:
+def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[int]:
     spans, targets = source_spans.c, target_resolutions.c
     scoped = continued_sources(objective)
     owner = (

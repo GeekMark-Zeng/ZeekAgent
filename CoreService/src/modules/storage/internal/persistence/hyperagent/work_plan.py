@@ -1,10 +1,26 @@
 """Versioned delivery requirements and prerequisite edges, including as-yet unassigned outcomes."""
 
+from collections import defaultdict, deque
+from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import JSON, and_, bindparam, case, func, insert, literal, or_, select, update
+from sqlalchemy import (
+    JSON,
+    Integer,
+    Select,
+    String,
+    and_,
+    bindparam,
+    case,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import ColumnElement, FromClause
+from sqlalchemy.sql import ColumnElement, FromClause, Update
 
 from zeekagent.domain.hyper_planning import HyperPlanDependency
 from zeekagent.domain.hyper_targets import HyperTargetResolution
@@ -12,6 +28,9 @@ from zeekagent.domain.hyperagent import HyperWorkspaceSummary
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     unmet_prerequisite,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.placement_rows import (
+    requirement_values,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
@@ -29,6 +48,7 @@ QUEUE_STATES = ("registered", "ready", "waiting_dependency")
 DEFERRED = "optional_deferred"
 UNSTARTED = (*QUEUE_STATES, DEFERRED)
 START_DEFERRED = "start_deferred_work"
+REQUIREMENT_PAGE = 32
 
 
 async def retain_deferred_tasks(
@@ -89,100 +109,175 @@ def node_at(table: FromClause, index: str) -> ColumnElement[bool]:
     )
 
 
-async def reusable_requirement(
-    connection: AsyncConnection,
-    row: HyperTargetResolution,
-    workspace: HyperWorkspaceSummary | None,
-    settings: dict[str, object],
-    bound_item: str | None,
-) -> tuple[str, str | None] | None:
-    """Reuse at most one untouched responsibility per node in this revision."""
+@lru_cache(maxsize=2)
+def reusable_queries(has_settings: bool) -> tuple[Select[tuple[Any, ...]], Select[tuple[Any, ...]]]:
+    objective = bindparam("current_goal", type_=String)
+    revision = bindparam("current_revision", type_=Integer)
+    r, w, u = requirements.c, work_items.c, inputs.c
     available = (
         ~select(plan_outcomes.c.requirement_id)
         .where(
-            plan_outcomes.c.objective_id == row.objective_id,
-            plan_outcomes.c.input_revision == row.input_revision,
-            plan_outcomes.c.requirement_id == requirements.c.id,
+            plan_outcomes.c.objective_id == objective,
+            plan_outcomes.c.input_revision == revision,
+            plan_outcomes.c.requirement_id == r.id,
         )
         .correlate(requirements)
         .exists()
     )
-    matching = select(requirements.c.id).where(
-        requirements.c.objective_id == row.objective_id,
-        requirements.c.expected_outcome == row.outcome,
-        available,
+    names = func.json_each(bindparam("matching_outcomes", type_=JSON)).table_valued("value")
+    matching = select(r.id, r.expected_outcome).where(
+        r.objective_id == objective, r.expected_outcome.in_(select(names.c.value)), available
     )
-    if bound_item is not None:
-        matching = matching.where(requirements.c.owner_item_id == bound_item)
-    if workspace:
-        same_source_settings = (
-            inputs.c.execution_settings == settings
-            if settings
-            else or_(
-                inputs.c.execution_settings.is_(None),
-                inputs.c.execution_settings == JSON.NULL,
-                inputs.c.execution_settings == {},
-            )
+    same_settings = (
+        u.execution_settings == bindparam("source_settings", type_=JSON)
+        if has_settings
+        else or_(
+            u.execution_settings.is_(None),
+            u.execution_settings == JSON.NULL,
+            u.execution_settings == {},
         )
-        owned = (
-            await connection.execute(
-                matching.add_columns(work_items.c.id)
-                .join(work_items, work_items.c.id == requirements.c.owner_item_id)
-                .join(
-                    inputs,
-                    and_(
-                        inputs.c.id == requirements.c.source_input_id,
-                        inputs.c.objective_id == requirements.c.objective_id,
-                    ),
-                )
-                .where(
-                    work_items.c.workspace_id == workspace.id,
-                    work_items.c.input_revision < row.input_revision,
-                    work_items.c.intent == "active",
-                    work_items.c.management_state == "managed",
-                    work_items.c.session_id.is_(None),
-                    ~select(target_resolutions.c.id)
-                    .where(
-                        target_resolutions.c.objective_id == work_items.c.objective_id,
-                        target_resolutions.c.work_item_id == work_items.c.id,
-                        target_resolutions.c.input_revision == work_items.c.input_revision,
-                        target_resolutions.c.basis == "existing_session",
-                    )
-                    .exists(),
-                    ~select(transitions.c.id)
-                    .where(transitions.c.id == "adopt:" + work_items.c.id)
-                    .exists(),
-                    work_items.c.dispatch_state.in_(UNSTARTED),
-                    same_source_settings,
-                )
-                .order_by(work_items.c.input_revision.desc(), work_items.c.id)
-                .limit(1)
+    )
+    owned = (
+        matching.add_columns(w.id, w.workspace_id)
+        .join(work_items, w.id == r.owner_item_id)
+        .join(inputs, (u.id == r.source_input_id) & (u.objective_id == r.objective_id))
+        .where(
+            w.input_revision < revision,
+            w.intent == "active",
+            w.management_state == "managed",
+            w.session_id.is_(None),
+            w.dispatch_state.in_(UNSTARTED),
+            same_settings,
+            ~select(target_resolutions.c.id)
+            .where(
+                target_resolutions.c.objective_id == w.objective_id,
+                target_resolutions.c.work_item_id == w.id,
+                target_resolutions.c.input_revision == w.input_revision,
+                target_resolutions.c.basis == "existing_session",
             )
-        ).first()
-        if owned:
-            return owned[0], owned[1]
-    if bound_item is not None:
-        return None
+            .exists(),
+            ~select(transitions.c.id).where(transitions.c.id == "adopt:" + w.id).exists(),
+        )
+        .order_by(w.input_revision.desc(), w.id)
+    )
     old = plan_outcomes.alias("previous_node")
-    unassigned = await connection.scalar(
-        matching.join(old, old.c.requirement_id == requirements.c.id)
+    t = target_resolutions.c
+    unassigned = (
+        matching.add_columns(t.workspace_reference)
+        .join(old, old.c.requirement_id == r.id)
         .join(
             target_resolutions,
-            and_(
-                target_resolutions.c.objective_id == old.c.objective_id,
-                target_resolutions.c.input_revision == old.c.input_revision,
-                target_resolutions.c.proposal_index == old.c.proposal_index,
-            ),
+            (t.objective_id == old.c.objective_id)
+            & (t.input_revision == old.c.input_revision)
+            & (t.proposal_index == old.c.proposal_index),
         )
         .where(
-            requirements.c.owner_item_id.is_(None),
-            old.c.input_revision < row.input_revision,
-            target_resolutions.c.workspace_reference == row.workspace_reference,
+            r.owner_item_id.is_(None),
+            old.c.input_revision < revision,
         )
         .order_by(old.c.input_revision.desc(), old.c.proposal_index)
-        .limit(1)
     )
-    return (unassigned, None) if unassigned else None
+    return owned, unassigned
+
+
+type OutcomeGroups = dict[str | None, dict[str, str | deque[str]]]
+
+
+def remember_requirement(
+    groups: OutcomeGroups, scope: str | None, outcome: str, requirement: str
+) -> None:
+    # Most outcomes are unique. Allocate an ordered queue only for genuine alternatives.
+    named = groups.setdefault(scope, {})
+    current = named.get(outcome)
+    if current is None:
+        named[outcome] = requirement
+    elif isinstance(current, str):
+        named[outcome] = deque((current, requirement))
+    else:
+        current.append(requirement)
+
+
+class AvailableRequirements:
+    """Reserve each eligible old responsibility at most once while building the new plan."""
+
+    def __init__(self) -> None:
+        self.used: set[str] = set()
+        self.assigned_items: set[str] = set()
+        self.owned: OutcomeGroups = {}
+        self.item_for: dict[str, str] = {}
+        self.by_item: dict[tuple[str, str, str], list[str]] = defaultdict(list)
+        self.unassigned: OutcomeGroups = {}
+
+    @classmethod
+    async def load(
+        cls,
+        connection: AsyncConnection,
+        objective: str,
+        revision: int,
+        settings: dict[str, object],
+        outcomes: set[str],
+        bound_items: set[str] | None = None,
+    ) -> "AvailableRequirements":
+        result = cls()
+        if revision == 1:
+            return result
+        owned, unassigned = reusable_queries(bool(settings))
+        params = {
+            "current_goal": objective,
+            "current_revision": revision,
+            "matching_outcomes": sorted(outcomes),
+            "source_settings": settings,
+        }
+        async with connection.stream(owned, params) as rows:
+            async for page in rows.partitions(REQUIREMENT_PAGE):
+                for requirement, outcome, item, workspace in page:
+                    remember_requirement(result.owned, workspace, outcome, requirement)
+                    result.item_for[requirement] = item
+                    if bound_items and item in bound_items:
+                        result.by_item[outcome, workspace, item].append(requirement)
+        async with connection.stream(unassigned, params) as rows:
+            async for page in rows.partitions(REQUIREMENT_PAGE):
+                for requirement, outcome, reference in page:
+                    remember_requirement(result.unassigned, reference, outcome, requirement)
+        return result
+
+    def record(self, requirement: str, item: str | None) -> None:
+        self.used.add(requirement)
+        if item:
+            self.assigned_items.add(item)
+
+    def next_for(
+        self, groups: OutcomeGroups, scope: str | None, outcome: str
+    ) -> tuple[str, str | None] | None:
+        named = groups.get(scope)
+        while named and (current := named.get(outcome)) is not None:
+            if isinstance(current, str):
+                requirement = current
+                del named[outcome]
+            else:
+                requirement = current.popleft()
+                if not current:
+                    del named[outcome]
+            item = self.item_for.get(requirement)
+            if requirement not in self.used and (item is None or item not in self.assigned_items):
+                return requirement, item
+        return None
+
+    def take(
+        self,
+        row: HyperTargetResolution,
+        workspace: HyperWorkspaceSummary | None,
+        bound_item: str | None,
+    ) -> tuple[str, str | None] | None:
+        if bound_item is not None:
+            if workspace and bound_item not in self.assigned_items:
+                for requirement in self.by_item.get((row.outcome, workspace.id, bound_item), ()):
+                    if requirement not in self.used:
+                        return requirement, bound_item
+            return None
+        if workspace and (owned := self.next_for(self.owned, workspace.id, row.outcome)):
+            return owned
+        return self.next_for(self.unassigned, row.workspace_reference, row.outcome)
 
 
 async def requirement_for(
@@ -190,31 +285,17 @@ async def requirement_for(
     row: HyperTargetResolution,
     workspace: HyperWorkspaceSummary | None,
     settings: dict[str, object],
-    *,
-    bound_item: str | None = None,
 ) -> tuple[str, str | None]:
-    if row.input_revision > 1:
-        prior = await reusable_requirement(connection, row, workspace, settings, bound_item)
-        if prior:
-            return prior
-    return await create_requirement(connection, row), None
+    available = await AvailableRequirements.load(
+        connection, row.objective_id, row.input_revision, settings, {row.outcome}
+    )
+    return available.take(row, workspace, None) or (await create_requirement(connection, row), None)
 
 
 async def create_requirement(connection: AsyncConnection, row: HyperTargetResolution) -> str:
-    identifier, now = new_id("requirement"), utc_now().isoformat()
+    identifier = new_id("requirement")
     await connection.execute(
-        insert(requirements).values(
-            id=identifier,
-            objective_id=row.objective_id,
-            source_input_id=row.source_input_id,
-            input_revision=row.input_revision,
-            expected_outcome=row.outcome,
-            required=True,
-            participant_refs=[],
-            evidence_refs=[],
-            created_at=now,
-            updated_at=now,
-        )
+        insert(requirements), requirement_values(row, identifier, utc_now().isoformat())
     )
     return identifier
 
@@ -316,7 +397,7 @@ async def bind_dependencies(
         await handoff_publication.attach_publications(connection, objective, revision)
 
 
-def readiness_values(now: str) -> dict[str, ColumnElement[Any]]:
+def readiness_values(now: str | ColumnElement[str]) -> dict[str, ColumnElement[Any]]:
     prerequisite = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
     return {
         "dispatch_state": case((prerequisite, "waiting_dependency"), else_="ready"),
@@ -324,22 +405,21 @@ def readiness_values(now: str) -> dict[str, ColumnElement[Any]]:
     }
 
 
-async def refresh_readiness(
-    connection: AsyncConnection, objective: str, revision: int, *, item: str | None = None
-) -> None:
+@lru_cache(maxsize=2)
+def readiness_update(single_item: bool) -> Update:
     node = (
         (plan_outcomes.c.objective_id == work_items.c.objective_id)
         & (plan_outcomes.c.input_revision == work_items.c.input_revision)
         & (plan_outcomes.c.requirement_id == work_items.c.goal_ref)
     )
     known = select(literal(1)).select_from(plan_outcomes).where(node).exists()
-    now = utc_now().isoformat()
+    now = bindparam("ready_at", type_=String)
     values = readiness_values(now)
     change = (
         update(work_items)
         .where(
-            work_items.c.objective_id == objective,
-            work_items.c.input_revision == revision,
+            work_items.c.objective_id == bindparam("ready_goal"),
+            work_items.c.input_revision == bindparam("ready_revision"),
             work_items.c.dispatch_state.in_(QUEUE_STATES),
             work_items.c.session_id.is_(None),
             known,
@@ -351,9 +431,18 @@ async def refresh_readiness(
             version=work_items.c.version + 1,
         )
     )
+    return change.where(work_items.c.id == bindparam("ready_item")) if single_item else change
+
+
+async def refresh_readiness(
+    connection: AsyncConnection, objective: str, revision: int, *, item: str | None = None
+) -> None:
+    params: dict[str, object] = dict(
+        ready_goal=objective, ready_revision=revision, ready_at=utc_now().isoformat()
+    )
     if item is not None:
-        change = change.where(work_items.c.id == item)
-    await connection.execute(change)
+        params["ready_item"] = item
+    await connection.execute(readiness_update(item is not None), params)
 
 
 async def publish_edges(

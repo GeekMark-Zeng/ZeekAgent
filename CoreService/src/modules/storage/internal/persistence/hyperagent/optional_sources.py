@@ -123,7 +123,9 @@ def optional_span(table: FromClause = source_spans) -> ColumnElement[bool]:
 
 
 def with_prerequisites(
-    goal: str, revision: int | ColumnElement[int], roots: Select[tuple[Any, ...]]
+    goal: str | ColumnElement[str],
+    revision: int | ColumnElement[int],
+    roots: Select[tuple[Any, ...]],
 ) -> CTE:
     e = plan_edges.c
     needed = roots.cte("required_work", recursive=True)
@@ -135,7 +137,10 @@ def with_prerequisites(
 
 
 def required_targets(
-    goal: str, revision: int | ColumnElement[int], *, include_new_requests: bool = False
+    goal: str | ColumnElement[str],
+    revision: int | ColumnElement[int],
+    *,
+    include_new_requests: bool = False,
 ) -> CTE:
     """An optional task remains necessary if a required or unattributed task depends on it."""
     s, t = source_spans.c, target_resolutions.c

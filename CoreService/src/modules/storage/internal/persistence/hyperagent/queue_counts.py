@@ -24,7 +24,7 @@ _TRIGGERS = {
 }
 
 
-def work_item_count(objective: str) -> ColumnElement[int]:
+def work_item_count(objective: str | ColumnElement[str]) -> ColumnElement[int]:
     count = select(totals.c.total).where(totals.c.objective_id == objective).scalar_subquery()
     return func.coalesce(count, 0)
 

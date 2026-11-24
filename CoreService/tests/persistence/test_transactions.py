@@ -1,12 +1,15 @@
 """Persistent transaction, idempotency, event, and snapshot behavior."""
 
 import asyncio
+import sqlite3
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from sqlalchemy import delete, func, insert, select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -129,6 +132,152 @@ async def test_concurrent_retries_return_one_committed_resource_and_event(databa
             select(tables.service_meta.c.value_json).where(tables.service_meta.c.key == "sample")
         ) == {"value": 1}
     assert database.changed.is_set()
+
+
+@pytest.mark.parametrize("cancel", [False, True], ids=["commit-failure", "cancel-before-commit"])
+async def test_next_writer_sees_a_rolled_back_large_mutation_and_the_original_can_retry(
+    database, monkeypatch, cancel
+):
+    at_commit, release = asyncio.Event(), asyncio.Event()
+    original_commit = AsyncConnection.commit
+    selected = None
+
+    async def controlled_commit(connection):
+        if connection is selected:
+            at_commit.set()
+            await release.wait()
+            raise OperationalError("COMMIT", {}, RuntimeError("Storage write failed"))
+        await original_commit(connection)
+
+    async def large(transaction):
+        nonlocal selected
+        selected = transaction.connection
+        await transaction.prepare_bulk_write()
+        return await create_record(transaction)
+
+    missing = select(tables.service_meta.c.key).where(tables.service_meta.c.key == "sample")
+
+    async def follow(transaction):
+        assert await transaction.connection.scalar(missing) is None
+        return MutationResult(status_code=200, body={"observed": "rolled_back"}, headers={})
+
+    monkeypatch.setattr(AsyncConnection, "commit", controlled_commit)
+    first = asyncio.create_task(database.mutate("POST", "/resources", "large", {}, large))
+    await asyncio.wait_for(at_commit.wait(), 2)
+    second = asyncio.create_task(database.mutate("POST", "/resources", "following", {}, follow))
+    try:
+        async with database.engine.connect() as reader:
+            assert await reader.scalar(missing) is None and not second.done()
+        if cancel:
+            first.cancel()
+        release.set()
+        with pytest.raises(asyncio.CancelledError if cancel else ServiceError):
+            await first
+        assert (await asyncio.wait_for(second, 2)).body == {"observed": "rolled_back"}
+    finally:
+        release.set()
+        await asyncio.gather(first, second, return_exceptions=True)
+    retried = await database.mutate("POST", "/resources", "large", {}, create_record)
+    assert retried.status_code == 201
+    assert await database.mutate("POST", "/resources", "large", {}, create_record) == retried
+    async with database.engine.connect() as reader:
+        assert await reader.scalar(select(func.count()).select_from(tables.events)) == 1
+        assert await reader.scalar(select(func.count()).select_from(tables.idempotency)) == 2
+
+
+@pytest.mark.parametrize(
+    "cache,threshold",
+    [(-1000, 2), (4096, 0), (-4096, 100000)],
+    ids=["automatic-checkpoint", "manual-checkpoint", "below-threshold"],
+)
+async def test_large_commits_restore_pool_policy_and_respect_manual_checkpointing(
+    database, cache, threshold
+):
+    async def settings(connection):
+        values = []
+        for name in ("main.cache_size", "wal_autocheckpoint", "main.synchronous", "foreign_keys"):
+            values.append((await connection.exec_driver_sql("PRAGMA " + name)).scalar_one())
+        return tuple(values)
+
+    async with database.engine.connect() as connection:
+        await connection.exec_driver_sql(f"PRAGMA main.cache_size={cache}")
+        await connection.exec_driver_sql(f"PRAGMA wal_autocheckpoint={threshold}")
+        before = await settings(connection)
+        await connection.exec_driver_sql("PRAGMA main.wal_checkpoint(TRUNCATE)")
+        physical = (await connection.get_raw_connection()).driver_connection
+    async with database.transaction() as transaction:
+        await transaction.prepare_bulk_write()
+        await transaction.prepare_bulk_write()
+        during = await settings(transaction.connection)
+        assert during == (
+            cache if cache > 0 else -8192,
+            0 if sqlite3.sqlite_version_info >= (3, 51) else threshold,
+            *before[2:],
+        )
+        await create_record(transaction)
+    async with database.engine.connect() as connection:
+        assert (await connection.get_raw_connection()).driver_connection is physical
+        assert await settings(connection) == before
+        if sqlite3.sqlite_version_info >= (3, 51):
+            busy, frames, copied = (
+                await connection.exec_driver_sql("PRAGMA main.wal_checkpoint(NOOP)")
+            ).one()
+            assert busy == 0 and frames > 0
+            assert copied == (frames if threshold == 2 else 0)
+        assert (await connection.exec_driver_sql("PRAGMA foreign_key_check")).all() == []
+        assert await connection.scalar(select(func.count()).select_from(tables.events)) == 1
+
+
+async def test_a_pinned_reader_keeps_its_snapshot_during_a_large_commit(database):
+    count = select(func.count()).select_from(tables.events)
+    async with database.engine.connect() as reader:
+        await reader.exec_driver_sql("BEGIN")
+        assert await reader.scalar(count) == 0
+        async with database.transaction() as tx:
+            await tx.connection.exec_driver_sql("PRAGMA wal_autocheckpoint=1")
+            await tx.prepare_bulk_write()
+            await create_record(tx)
+        assert await reader.scalar(count) == 0
+        async with database.engine.connect() as current:
+            assert await current.scalar(count) == 1
+            busy, frames, copied = (
+                await current.exec_driver_sql("PRAGMA main.wal_checkpoint(PASSIVE)")
+            ).one()
+            assert busy == 0 and frames > copied
+        await reader.rollback()
+        busy, frames, copied = (
+            await reader.exec_driver_sql("PRAGMA main.wal_checkpoint(PASSIVE)")
+        ).one()
+        assert busy == 0 and frames == copied
+
+
+async def test_failed_policy_restoration_discards_only_the_connection_after_durable_commit(
+    database, monkeypatch
+):
+    driver_sql = AsyncConnection.exec_driver_sql
+    original_physical = None
+
+    async def fail_restore(connection, statement, *args, **kwargs):
+        if statement == "PRAGMA main.cache_size=-1111":
+            raise OperationalError(statement, {}, RuntimeError("Connection lost during cleanup"))
+        return await driver_sql(connection, statement, *args, **kwargs)
+
+    async def save(transaction):
+        nonlocal original_physical
+        connection = transaction.connection
+        original_physical = (await connection.get_raw_connection()).driver_connection
+        await driver_sql(connection, "PRAGMA main.cache_size=-1111")
+        await transaction.prepare_bulk_write()
+        return await create_record(transaction)
+
+    monkeypatch.setattr(AsyncConnection, "exec_driver_sql", fail_restore)
+    first = await database.mutate("POST", "/resources", "committed", {}, save)
+    assert first.status_code == 201 and database.changed.is_set()
+    assert await database.mutate("POST", "/resources", "committed", {}, save) == first
+    async with database.engine.connect() as current:
+        assert (await current.get_raw_connection()).driver_connection is not original_physical
+        assert await current.scalar(select(func.count()).select_from(tables.events)) == 1
+        assert (await current.exec_driver_sql("PRAGMA wal_autocheckpoint")).scalar_one() > 0
 
 
 @pytest.mark.parametrize(

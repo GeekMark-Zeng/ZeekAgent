@@ -1,12 +1,11 @@
 """Atomic intake, query and control of user-owned coordination objectives."""
 
 from functools import partial
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import JsonValue
-from sqlalchemy import case, func, insert, select, update
+from sqlalchemy import case, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.coordination_memories import explicit_preference
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -112,6 +111,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import 
     record_inquiry,
     record_local_input,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.objective_details import (
+    OBJECTIVE_FIELDS,
+    control_receipt,
+    has_reviewed_tasks,
+    missing,
+    objective_detail,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
     display_titles,
 )
@@ -120,17 +126,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     frozen_model,
     include_saved_plan,
     input_decisions,
-    latest_decision,
     planning_fields,
     planning_receipt,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands import apply_alias
-from zeekagent.modules.storage.internal.persistence.hyperagent.queue_counts import work_item_count
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
     capture_receiver_settings,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
-    directory_objective_status,
     registration_history,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
@@ -145,10 +148,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_reviews import (
     read_review,
-    restore_for,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
-    reviewed_tasks,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import admit_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_materials import (
@@ -168,7 +167,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs imp
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     requirement_page,
-    unassigned_required,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
@@ -193,64 +191,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 )
 
 ROOT = "/api/v1/hyperagent/objectives"
-DERIVED_SUMMARY_FIELDS: dict[str, ColumnElement[Any]] = {
-    "input_revision": func.coalesce(
-        latest_input(objectives.c.id), objectives.c.input_revision
-    ).label("input_revision"),
-    "directory_status": directory_objective_status().label("directory_status"),
-}
-OBJECTIVE_FIELDS = [
-    DERIVED_SUMMARY_FIELDS[name] if name in DERIVED_SUMMARY_FIELDS else objectives.c[name]
-    for name in HyperObjectiveSummary.model_fields
-]
 CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
-
-
-def missing() -> ServiceError:
-    return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
-
-
-def has_reviewed_tasks(identity: str) -> ColumnElement[bool]:
-    return case((objectives.c.review_required, reviewed_tasks(identity)), else_=False).label(
-        "has_reviewed_tasks"
-    )
-
-
-async def objective_detail(
-    connection: AsyncConnection, identity: str, *, plan_view: PlanView = "full"
-) -> HyperObjectiveDetail:
-    detail = select(
-        *OBJECTIVE_FIELDS,
-        unassigned_required(identity).label("unassigned_required"),
-        work_item_count(identity).label("work_item_count"),
-        restore_for(identity).scalar_subquery().label("restore_id"),
-        has_reviewed_tasks(identity),
-        *planning_fields(plan_view),
-    ).select_from(latest_decision())
-    row = (
-        (await connection.execute(detail.where(objectives.c.id == identity)))
-        .mappings()
-        .one_or_none()
-    )
-    if row is None:
-        raise missing()
-    notice = (
-        await current_completion(connection, identity) if row["closure"] == "completed" else None
-    )
-    titles = await display_titles(connection, {identity: row["title"]})
-    return HyperObjectiveDetail.model_validate(
-        {
-            **{name: row[name] for name in HyperObjectiveSummary.model_fields},
-            "title": titles[identity],
-            "unassigned_required": row["unassigned_required"],
-            "work_item_count": row["work_item_count"],
-            "completion": notice,
-            "closure": "open" if row["closure"] == "completed" and not notice else row["closure"],
-            "planning": planning_receipt(row),
-            "restore_id": row["restore_id"],
-            "has_reviewed_tasks": row["has_reviewed_tasks"],
-        }
-    )
 
 
 def receipt(objective_id: str, input_id: str, revision: int, version: int) -> MutationResult:
@@ -261,19 +202,6 @@ def receipt(objective_id: str, input_id: str, revision: int, version: int) -> Mu
         status_code=202,
         body=value.model_dump(mode="json"),
         headers={"Location": f"{ROOT}/{objective_id}", "ETag": f'"{version}"'},
-    )
-
-
-async def control_receipt(
-    conn: AsyncConnection, identity: str, plan_view: PlanView
-) -> MutationResult:
-    detail = await objective_detail(conn, identity, plan_view="summary")
-    if plan_view == "full" and detail.planning is not None:
-        detail.planning.summary = None
-    return MutationResult(
-        status_code=202,
-        body=detail.model_dump(mode="json"),
-        headers={"ETag": f'"{detail.version}"'},
     )
 
 

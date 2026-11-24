@@ -1,9 +1,10 @@
 """Read bounded candidate snapshots from the local directory, without accessing project files."""
 
 import os
+from functools import lru_cache
 from typing import Any
 
-from sqlalchemy import Select, case, func, or_, select, union
+from sqlalchemy import JSON, Select, bindparam, case, func, literal, or_, select, union
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -150,6 +151,88 @@ async def live_candidates(
         for w in snapshots
         if not w.recent_match or proofs.get((w.id, w.recent_match.task_id)) == w.recent_match
     ]
+
+
+@lru_cache(maxsize=1)
+def candidate_batch() -> Select[tuple[Any, ...]]:
+    rows = func.json_each(bindparam("lookup_keys", type_=JSON)).table_valued("value")
+    refs = select(
+        func.json_extract(rows.c.value, "$[0]").label("ref"),
+        func.json_extract(rows.c.value, "$[1]").label("path"),
+        func.json_extract(rows.c.value, "$[2]").label("name"),
+    ).cte("requested_workspaces")
+    w, a, r = workspaces.c, workspace_aliases.c, refs.c
+    root = w.canonical_root.collate("NOCASE") if os.name == "nt" else w.canonical_root
+    live = w.archived_at.is_(None) & w.deleted_at.is_(None)
+    # An ID takes precedence over any directory name or alias with the same spelling.
+    matches = union(
+        select(r.ref, w.id.label("workspace"), literal(0).label("priority"))
+        .join_from(refs, workspaces, w.id == r.ref)
+        .where(live),
+        select(r.ref, w.id, literal(1)).join_from(refs, workspaces, root == r.path).where(live),
+        select(r.ref, w.id, literal(1))
+        .join_from(refs, workspaces, w.display_name_key == r.name)
+        .where(live),
+        select(r.ref, a.workspace_id, literal(1)).join_from(
+            refs, workspace_aliases, a.alias_key == r.name
+        ),
+    ).subquery()
+    summaries = workspace_summaries()
+    candidates = (
+        summaries.join_from(workspaces, matches, matches.c.workspace == w.id)
+        .add_columns(
+            matches.c.ref,
+            matches.c.priority,
+            func.row_number()
+            .over(partition_by=matches.c.ref, order_by=(matches.c.priority, w.id))
+            .label("rank"),
+        )
+        .subquery()
+    )
+    return (
+        select(candidates)
+        .where(candidates.c.rank <= MAX_OFFERED + 1)
+        .order_by(candidates.c.ref, candidates.c.rank)
+    )
+
+
+async def exact_candidates(
+    connection: AsyncConnection, references: set[str]
+) -> dict[str, list[HyperWorkspaceSummary]]:
+    """Resolve a plan's distinct references against the current directory in one snapshot."""
+    if len(references) < 2:
+        return {ref: await lookup(connection, ref) for ref in references}
+    keys: list[tuple[str, str | None, str | None]] = []
+    for ref in references:
+        if os.path.isabs(ref):
+            keys.append((ref, ref.replace("/", os.sep) if os.name == "nt" else ref, None))
+        else:
+            keys.append((ref, None, label_key(ref)))
+    result: dict[str, list[HyperWorkspaceSummary]] = {ref: [] for ref in references}
+    exact_ids = set()
+    query = candidate_batch()
+    fields = set(query.selected_columns.keys()) - {"ref", "priority", "rank"}
+    for row in (await connection.execute(query, {"lookup_keys": keys})).mappings():
+        if row.ref in exact_ids:
+            continue
+        if row.priority == 0:
+            exact_ids.add(row.ref)
+        result[row.ref].append(
+            HyperWorkspaceSummary.model_validate({field: row[field] for field in fields})
+        )
+    return result
+
+
+async def planning_hints(
+    connection: AsyncConnection, references: set[str]
+) -> dict[str, list[HyperWorkspaceSummary]]:
+    matches = await exact_candidates(connection, references)
+    for reference, found in matches.items():
+        if not os.path.isabs(reference):
+            if not found:
+                found = await suggested_workspaces(connection, reference)
+            matches[reference] = found if len(found) <= MAX_OFFERED else []
+    return matches
 
 
 async def lookup(

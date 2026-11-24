@@ -33,6 +33,54 @@ def edit(token, row):
     return {**key(token), "If-Match": f'"{row["version"]}"'}
 
 
+async def test_one_plan_distinguishes_ids_from_duplicate_names_and_original_paths(tmp_path):
+    proposals = []
+    async with planner(tmp_path, proposals) as (_, client, _, _, release):
+        north = tmp_path / "north" / "app"
+        first = await register(client, north, "Project")
+        second = await register(client, tmp_path / "south" / "app", "Project")
+        label = await register(client, tmp_path / "label" / "app", second["id"])
+        profile = "/api/v1/workspaces/" + label["id"]
+        saved = await client.patch(
+            profile, headers={"If-Match": f'"{label["version"]}"'}, json={"aliases": ["Outbound"]}
+        )
+        assert saved.status_code == 200
+        references = ["Project", str(north), second["id"], "Outbound", "Late alias", "Missing team"]
+        proposals.extend(
+            {"outcome": f"Check manifest {i}", "workspace_reference": ref}
+            for i, ref in enumerate(references)
+        )
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(
+            client, epoch, "Review " + ", ".join(f'"{r}"' for r in references), "mixed"
+        )
+        updated = await client.patch(
+            profile,
+            headers={"If-Match": saved.headers["etag"]},
+            json={"aliases": ["Outbound", "Late alias"]},
+        )
+        assert updated.status_code == 200
+        release.set()
+        detail = await wait_plan(client, goal, "proposed")
+        assert detail["work_item_count"] == 3
+        choice, path, identity, alias, late, missing = (await placements(client, goal))["items"]
+        assert choice["state"] == "needs_choice"
+        assert {c["id"] for c in choice["candidates"]} == {first["id"], second["id"]}
+        assert (path["basis"], path["workspace"]["id"]) == ("path", first["id"])
+        assert (identity["basis"], identity["workspace"]["id"]) == ("id", second["id"])
+        assert (alias["basis"], alias["workspace"]["id"]) == ("alias", label["id"])
+        assert late["state"] == "needs_choice" and [w["id"] for w in late["candidates"]] == [
+            label["id"]
+        ]
+        assert missing["state"] == "needs_reference"
+        notices = (await client.get(ROOT + "/notifications", params={"objective_id": goal})).json()
+        assert {n["subject_id"] for n in notices["items"]} == {
+            choice["id"],
+            late["id"],
+            missing["id"],
+        }
+
+
 async def test_exact_original_path_registers_only_its_outcome_and_keeps_the_delivery_open(tmp_path):
     path = tmp_path / "\u00dcberblick" / "app"
     other_path = tmp_path / "internal" / "app"

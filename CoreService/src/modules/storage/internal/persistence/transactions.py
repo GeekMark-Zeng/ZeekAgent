@@ -3,9 +3,10 @@
 import asyncio
 import re
 import sqlite3
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from datetime import datetime
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -21,8 +22,10 @@ from zeekagent.domain.events import EventDraft, StoredEvent
 from zeekagent.domain.hyper_objectives import StartupRecoveryProgress
 from zeekagent.domain.mutations import MutationResult as MutationResult
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
+from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.storage.internal.persistence import tables as tables
 from zeekagent.modules.storage.internal.persistence.maintenance_gate import MaintenanceGate
+from zeekagent.modules.storage.internal.persistence.sqlite_bulk_write import BulkWriteSettings
 
 
 def expected_version(if_match: str | None) -> int:
@@ -31,6 +34,16 @@ def expected_version(if_match: str | None) -> int:
     if not re.fullmatch(r'"[1-9][0-9]*"', if_match):
         raise ServiceError(ErrorCode.INVALID_REQUEST, "If-Match must be a strong resource ETag.")
     return int(if_match[1:-1])
+
+
+def event_values(draft: EventDraft, epoch: str, timestamp: datetime) -> dict[str, Any]:
+    return dict(
+        **draft.model_dump(mode="json", exclude={"payload"}),
+        event_id=new_id("evt"),
+        epoch=epoch,
+        payload_json=draft.payload,
+        committed_at=timestamp.isoformat(),
+    )
 
 
 class Transaction:
@@ -42,6 +55,12 @@ class Transaction:
         self.may_unblock_jobs = False
         self.notification_schedule_changed = False
         self.profile_schedule_changed = False
+        self.bulk_write: BulkWriteSettings | None = None
+
+    async def prepare_bulk_write(self) -> None:
+        if self.bulk_write is None:
+            self.bulk_write = BulkWriteSettings()
+            await self.bulk_write.prepare(self.connection)
 
     async def update_versioned(
         self,
@@ -76,26 +95,26 @@ class Transaction:
     async def append_event(self, draft: EventDraft) -> StoredEvent:
         epoch = await database_epoch(self.connection)
         timestamp = utc_now()
-        event_id = new_id("evt")
-        values = draft.model_dump(mode="json", exclude={"payload"})
+        values = event_values(draft, epoch, timestamp)
         result = await self.connection.execute(
-            insert(tables.events)
-            .values(
-                **values,
-                event_id=event_id,
-                epoch=epoch,
-                payload_json=draft.payload,
-                committed_at=timestamp.isoformat(),
-            )
-            .returning(tables.events.c.sequence)
+            insert(tables.events).values(**values).returning(tables.events.c.sequence)
         )
         self.has_events = True
         return StoredEvent(
             **draft.model_dump(),
             sequence=int(result.scalar_one()),
-            event_id=event_id,
+            event_id=values["event_id"],
             timestamp=timestamp,
         )
+
+    async def append_events(self, drafts: Sequence[EventDraft]) -> None:
+        """Commit ordered events together when the caller does not need individual sequences."""
+        if drafts:
+            epoch, timestamp = await database_epoch(self.connection), utc_now()
+            await self.connection.execute(
+                insert(tables.events), [event_values(draft, epoch, timestamp) for draft in drafts]
+            )
+            self.has_events = True
 
 
 Mutation = Callable[[Transaction], Awaitable[MutationResult]]
@@ -173,58 +192,78 @@ class Database:
         self.profile_queue_changed = asyncio.Event()
         self._write_lock = asyncio.Lock()
         self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
-        self._writer_token: object | None = None
+        self._active_writers: set[object] = set()
+        self._finishing_commits: set[asyncio.Event] = set()
         self.may_have_managed_work = True
         self.startup_recovery: StartupRecoveryProgress | None = None
 
     @asynccontextmanager
+    async def _write_turn(self) -> AsyncIterator[Callable[[], None]]:
+        await self._write_lock.acquire()
+        marker = object()
+        self._active_writers.add(marker)
+        scope = _write_scopes.set((*_write_scopes.get(), marker))
+        released = False
+
+        def release() -> None:
+            nonlocal released
+            if not released:
+                released = True
+                self._write_lock.release()
+
+        try:
+            yield release
+        finally:
+            release()
+            self._active_writers.remove(marker)
+            _write_scopes.reset(scope)
+
+    @asynccontextmanager
     async def native_checkpoint_write(self) -> AsyncIterator[None]:
         """Order a native-connection transaction without opening a business transaction."""
-        if self._writer_token is not None and self._writer_token in _write_scopes.get():
+        if not self._active_writers.isdisjoint(_write_scopes.get()):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "Native checkpoint writes cannot nest inside an active business write.",
                 409,
             )
-        async with self._write_lock:
-            marker = object()
-            self._writer_token = marker
-            scope = _write_scopes.set((*_write_scopes.get(), marker))
-            try:
-                yield
-            finally:
-                self._writer_token = None
-                _write_scopes.reset(scope)
+        async with self._write_turn():
+            # Native savers keep their original gate through commit and cleanup.
+            for finished in tuple(self._finishing_commits):
+                await finished.wait()
+            yield
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Transaction]:
-        if self._writer_token is not None and self._writer_token in _write_scopes.get():
+        if not self._active_writers.isdisjoint(_write_scopes.get()):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "Nested write transactions are not supported; reuse the active transaction.",
                 409,
             )
-        async with self._write_lock:
-            marker = object()
-            self._writer_token = marker
-            scope = _write_scopes.set((*_write_scopes.get(), marker))
-            try:
-                async with self._write_transaction() as transaction:
-                    yield transaction
-            finally:
-                self._writer_token = None
-                _write_scopes.reset(scope)
+        async with self._write_turn() as release, self._write_transaction(release) as transaction:
+            yield transaction
 
     @asynccontextmanager
-    async def _write_transaction(self) -> AsyncIterator[Transaction]:
+    async def _write_transaction(self, release: Callable[[], None]) -> AsyncIterator[Transaction]:
         async with self.engine.connect() as connection:
             transaction = Transaction(connection)
+            finishing = None
+            committed = False
             try:
                 await self._begin_write(connection)
                 yield transaction
+                if transaction.bulk_write is not None:
+                    # The next business writer must acquire SQLite BEGIN IMMEDIATE. It cannot
+                    # observe half a plan, and need not wait for the previous WAL checkpoint.
+                    finishing = asyncio.Event()
+                    self._finishing_commits.add(finishing)
+                    release()
                 await connection.commit()
+                committed = True
+                self._notify_committed(transaction)
             except OperationalError as exc:
-                await connection.rollback()
+                await complete_cleanup(connection.rollback())
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "Storage could not complete the transaction.",
@@ -232,24 +271,36 @@ class Database:
                     retryable=True,
                 ) from exc
             except BaseException:
-                await connection.rollback()
+                await complete_cleanup(connection.rollback())
                 raise
-            if transaction.may_enable_managed_work:
-                self.may_have_managed_work = True
-            if transaction.may_unblock_runs:
-                # A worker woken before commit could scan the old state and go back to sleep.
-                self.run_queue_changed.set()
-            if transaction.may_unblock_jobs:
-                self.job_queue_changed.set()
-            if transaction.notification_schedule_changed:
-                self.notification_queue_changed.set()
-            if transaction.profile_schedule_changed:
-                self.profile_queue_changed.set()
-            if transaction.has_events:
-                self.changed.set()
-                notification = self.events_committed
-                self.events_committed = asyncio.Event()
-                notification.set()
+            finally:
+                try:
+                    if transaction.bulk_write is not None:
+                        await complete_cleanup(
+                            transaction.bulk_write.finish(connection, committed=committed)
+                        )
+                finally:
+                    if finishing is not None:
+                        self._finishing_commits.remove(finishing)
+                        finishing.set()
+
+    def _notify_committed(self, transaction: Transaction) -> None:
+        if transaction.may_enable_managed_work:
+            self.may_have_managed_work = True
+        if transaction.may_unblock_runs:
+            # A worker woken before commit could scan the old state and go back to sleep.
+            self.run_queue_changed.set()
+        if transaction.may_unblock_jobs:
+            self.job_queue_changed.set()
+        if transaction.notification_schedule_changed:
+            self.notification_queue_changed.set()
+        if transaction.profile_schedule_changed:
+            self.profile_queue_changed.set()
+        if transaction.has_events:
+            self.changed.set()
+            notification = self.events_committed
+            self.events_committed = asyncio.Event()
+            notification.set()
 
     @staticmethod
     async def _begin_write(connection: AsyncConnection) -> None:

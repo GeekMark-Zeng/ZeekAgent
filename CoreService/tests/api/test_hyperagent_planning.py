@@ -95,7 +95,7 @@ async def test_global_selection_is_versioned_persistent_and_never_uses_a_workspa
 
 
 @asynccontextmanager
-async def planner(root, proposals=None, *, dependencies=(), source_assignments=None):
+async def planner(root, proposals=None, *, dependencies=(), source_assignments=None, settings=None):
     write(root, document())
     calls = []
     entered, release = asyncio.Event(), asyncio.Event()
@@ -119,7 +119,9 @@ async def planner(root, proposals=None, *, dependencies=(), source_assignments=N
         )
 
     first_start = not (root / "zeek.db").exists()
-    app = create_app(AppSettings(data_dir=root), model_transport=httpx2.MockTransport(respond))
+    app = create_app(
+        settings or AppSettings(data_dir=root), model_transport=httpx2.MockTransport(respond)
+    )
     async with app.router.lifespan_context(app), open_local(app) as client:
         try:
             if first_start:

@@ -352,6 +352,27 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 在 `CoreService` 目录设置环境变量 `ZEEK_LOAD_TEST=1`，单独运行 `.venv/Scripts/python.exe -m pytest tests/runtime/test_hyperagent_refill_load.py --junitxml=../.dev/core-service/tmp/refill.xml` 可复测当前版本。报告记录各段 p95／p99、工作区主模型峰值和持久事件速率。[原生负载用例](../../CoreService/tests/runtime/test_hyperagent_refill_load.py) · [权限与优先级回归](../../CoreService/tests/api/test_hyperagent_priority.py)
 
+### 发布千项分工时停止另一目标
+
+在 Windows 本机回环 HTTP 服务登记 100 个工作区。协调模型的固定响应包含 1,000 项指向具体工作区的建议、一项等待指定工作区的建议，以及首项到末项的一条前置依赖。服务开始把计划写入业务库时，通过 HTTP 停止另一个已有工单的目标，计到收到 202 回执，再读取目标确认停止已持久化。首次分工和重新分工各自测量。逐页读取全部选择记录，核对 1,000 个不同工单、末项仍在等待上游，以及重新分工沿用的全部工单编号。
+
+原实现逐项访问业务库，也反复查询同一份目录。改成批量写入后，一份中间构建仍有三次停止耗时 431–451 ms。三次均与 282–290 ms 的 Python 全代垃圾回收重合，期间没有单条 SQL 超过 25 ms。另在独立进程统计对象，一次回收涉及 61,145 个对象，其中有 2,002 个已完成分工的建议对象。继续追踪创建位置，可选要求和还原权限的查询每次读取目标详情都重新构造了大量 SQL 表达式。服务现复用参数化的查询结构，每次仍读取当前目标的要求、权限和还原记录。分工在一个事务中分批写入，关闭的 SDK 客户端及时释放作业授权回调。响应时间对照使用默认垃圾回收配置。[受管请求的关闭行为](../implementation/core-service/provider-runtime.md#独立-sdk-与受控传输)
+
+积累到约两万项登记时还测到另一段等待。SQLite 默认会在触发自动检查点的写入线程中，把 WAL 的页回写到主库。隔离测量将两段工作分别计时，千项事务提交耗时 10–27 ms，回写一次最高约 57 ms。发布至少 256 项时，发送方在执行完全部业务写入后交出应用写锁，下一位写入者仍须取得 SQLite 的写锁。大事务原子提交并通知执行器后，原连接按原阈值做被动检查点，再归还连接池。原生任务检查点写入仍等到两步都结束。该路径只在本连接可用页缓存较小时临时调到 8 MiB，保留原同步等级、外键、忙等待和手动检查点设置。持有旧快照的读者可以继续读取旧版本，剩余页由后续检查点回写。[SQLite WAL 的提交与检查点](https://sqlite.org/wal.html#performance_considerations) · [被动检查点](https://sqlite.org/pragma.html#pragma_wal_checkpoint) · [连接页缓存](https://sqlite.org/pragma.html#pragma_cache_size)
+
+计时使用同一台设备、同一 Python 测试环境和默认垃圾回收设置。两次分别从旧版和最终 Windows 包加载服务源码、启动回环 HTTP 服务，各自登记 100 个工作区，每组停止 21 个独立目标。新工单一次绑定一批数据，由 SQLite 在同一条语句内登记。按时间排序的登记编号使同一批写入集中在相邻索引页。最终包服务源码树的 SHA-256 为 `efcade6da28e9df05d5f51ecbc8e49dd8dd743aed1cc32e075675d09b023f78b`。表中各项单位为毫秒。[SQLite 登记实现](../../CoreService/src/modules/storage/internal/persistence/hyperagent/placement_rows.py) · [UUID 的索引顺序](https://www.rfc-editor.org/rfc/rfc9562.html#section-6.11)
+
+| 发布期间的操作 | 旧版停止 p95 | 最终包停止 p95 | 旧版最长停止 | 最终包最长停止 | 最终包分工写入 p95 |
+|---|---:|---:|---:|---:|---:|
+| 首次登记 1,000 个工单 | 1,930.53 | 175.27 | 2,146.78 | 437.92 | 118.43 |
+| 给同一目标重新分工 | 3,390.15 | 162.93 | 3,540.32 | 199.27 | 129.34 |
+
+两组停止接受的 p95 均达到 300 ms 指标。首次登记有一次耗时 437.92 ms，该正式样本没有启用逐语句跟踪，无法单独归因。计时终点是服务已持久接受停止并返回回执。正在执行的外部工具安全退出所需的时间另计。本机报告位于 `.dev/core-service/tmp/` 下的 `hyper-pub-load-cpkbzlrz/report.xml` 和 `hyper-pub-load-wrh6m_25/report.xml`。
+
+将旧版实测库复制到独立目录后，用最终包给其中一个目标追加要求。原 1,000 个 UUIDv4 工单全部沿用原编号，新增一个 UUIDv7 工单，未指明工作区的一项仍等待选择，SQLite 外键核对通过。另启动同一桌面包及随包服务，在四个测试工作区验证分工调整、文件交接和重启。共完成 7 次执行，实际读取 4 次交接文件。新增工作区时，原三个工作区没有重复调用模型。56 次请求均发往本机固定响应服务，输出上限均为 128,000 Token。桌面记录保存在本机 `.dev/studio-client/tmp/joint-file-plan-ns48stq7/result.json`。[工作区之间的文件交付](../implementation/core-service/hyperagent.md#指定文件和接收者)
+
+在 `CoreService` 目录设置环境变量 `ZEEK_LOAD_TEST=1`，运行 `.venv/Scripts/python.exe -m pytest tests/runtime/test_hyperagent_plan_publication_load.py -o junit_family=legacy --junitxml=../.dev/core-service/tmp/publication.xml`。每组使用 21 个独立目标，XML 同时保留发布处理时间与停止请求时间，p95 取按耗时排序的第 20 个样本。[原生 HTTP 回归](../../CoreService/tests/runtime/test_hyperagent_plan_publication_load.py)
+
 ### HyperAgent 大队列冷读与停止
 
 修改前的基线为 `0b40190`。在同一台 Windows 设备上，从一次真实的协调受理和工作区登记生成隔离样本，按相同结构扩为 100、1,000、10,000 个独立工单。每项均有需求、工作区定位与计划节点，原规划作业也保存对应数量的建议。每档各做 21 轮，按目标和有效活动 `ready` 筛选，每页 50 项。将 21 个耗时从小到大排序，取第 20 个为 p95。每次读取前关闭 SQLite 连接池并清空 SQLAlchemy 的编译缓存。操作系统文件缓存保留。运行时复用的 SQL 结构只由布尔条件决定，权限、游标、绑定的 Run 和状态每次在当前事务中求值。[可重复的规模与语义回归](../../CoreService/tests/api/test_hyperagent_queue_scale.py)
