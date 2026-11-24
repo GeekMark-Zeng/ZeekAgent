@@ -17,9 +17,12 @@ def prepare_coordination_context(
     route: CoordinationRoute,
     purpose: CoordinationPurpose,
     materials: tuple[CoordinationMaterial, ...],
+    *,
+    dependencies: tuple[CoordinationRoute, ...] = (),
 ) -> CoordinationContext:
     fragments: list[str] = []
     manifest: list[CoordinationManifestEntry] = []
+    destinations = (route, *dependencies)
     for material in materials:
         if not material.sources or any(
             source.objective_id != identity.objective_id
@@ -30,7 +33,11 @@ def prepare_coordination_context(
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "Unverified source for this coordination goal.", 403
             )
-        permitted = all(source.policy.permits(route, purpose) for source in material.sources)
+        permitted = all(
+            source.policy.permits(destination, purpose)
+            for source in material.sources
+            for destination in destinations
+        )
         if material.required and not permitted:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,

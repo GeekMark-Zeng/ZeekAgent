@@ -252,7 +252,7 @@ async def extraction_source(conn: AsyncConnection, lease: JobLease) -> Experienc
     routes = {
         k: v
         for k, v in row.allowed_model_routes.items()
-        if live.get(k) == v and model.routes.get(k) == v
+        if live.get(k) == v and model.coordination_routes.get(k) == v
     }
     if not routes:
         raise unavailable()

@@ -13,7 +13,7 @@ from zeekagent.domain.hyper_inquiries import (
     ProposedAcceptanceOwner,
     ProposedDependencyChange,
 )
-from zeekagent.domain.hyper_planning import HyperPlan, HyperPlanningWindow
+from zeekagent.domain.hyper_planning import HyperModelFallback, HyperPlan, HyperPlanningWindow
 from zeekagent.domain.hyper_workspace_registration import (
     DirectoryInspection,
     WorkspaceRegistrationJobResult,
@@ -82,6 +82,9 @@ class ApprovalContinuationJobResult(StrictModel):
 
 
 class HyperCoordinationJobResult(StrictModel):
+    fallback: HyperModelFallback | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     history_window: HyperPlanningWindow | None = Field(default=None, exclude_if=lambda v: v is None)
     memory_retrieval: HyperMemoryRetrieval | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -102,6 +105,9 @@ class HyperCoordinationJobResult(StrictModel):
 
 
 class HyperReviewJobResult(StrictModel):
+    fallback: HyperModelFallback | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     memory_retrieval: HyperMemoryRetrieval | None = Field(
         default=None, exclude_if=lambda v: v is None
     )

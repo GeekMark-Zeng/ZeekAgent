@@ -117,8 +117,8 @@ async def admit_review(
     epoch = await database_epoch(conn)
     if report_id and model:
         # Only an unstarted round with the same route and controls may collect more reports.
-        queued = await conn.scalar(
-            select(q.id)
+        rounds = await conn.execute(
+            select(q.id, q.model_snapshot)
             .join(jobs, jobs.c.id == q.job_id)
             .where(
                 q.objective_id == goal,
@@ -134,7 +134,14 @@ async def admit_review(
                 jobs.c.payload_json["context_epoch"].as_integer() == parent.context_epoch,
                 jobs.c.payload_json["database_epoch"].as_string() == epoch,
             )
-            .limit(1)
+        )
+        queued = next(
+            (
+                row.id
+                for row in rounds
+                if FrozenCoordinationModel.model_validate(row.model_snapshot) == model
+            ),
+            None,
         )
         if queued:
             await conn.execute(
@@ -481,7 +488,7 @@ async def publish_review(
             if data.signature != result._source_signature:
                 raise stale()
             for provider, endpoint in result._checked_routes.items():
-                if model.routes.get(provider) != endpoint:
+                if model.coordination_routes.get(provider) != endpoint:
                     raise stale()
                 permit_materials(data, CoordinationRoute(provider, endpoint))
                 await require_memories(

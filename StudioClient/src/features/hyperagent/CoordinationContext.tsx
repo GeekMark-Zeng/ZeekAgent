@@ -201,17 +201,42 @@ function Decisions({ goal, decision, cleared }: {
   </div>;
 }
 
-export function CoordinationBasis({ goal, decision, epoch = 0 }: { goal: string; decision?: string; epoch?: number }) {
+const fallbackReasons: Record<string, string> = {
+  model_service_unavailable: "The selected provider was temporarily unavailable.",
+  model_rate_limited: "The selected provider reached its request limit.",
+  model_connection_failed: "The connection to the selected provider failed.",
+  sdk_worker_connection_failed: "The connection to the selected provider failed.",
+  model_timeout: "The selected model did not respond in time.",
+  sdk_worker_timeout: "The selected model did not respond in time.",
+  required_source_route_denied: "The required sources did not authorize the selected route.",
+};
+
+export function CoordinationBasis({ goal, decision, epoch = 0, fallback }: {
+  goal: string; decision?: string; epoch?: number; fallback?: unknown;
+}) {
   const t = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [cleared, setCleared] = useState(0);
+  const switched = record(fallback);
   return <section className="hyper-source-checklist hyper-basis">
     <button type="button" aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
       <Glyph name={open ? "caret" : "chevron"} size={13} />
       <strong>{t(decision ? "Decision sources" : "Coordination context")}</strong>
     </button>
-    <div id={id}>{open && <Decisions key={[goal, decision, Math.max(epoch, cleared)].join(":")}
-      goal={goal} decision={decision} cleared={setCleared} />}</div>
+    <div id={id}>{open && <>
+      {!!switched.model_ref && <div className="hyper-fallback-route">
+        <span>{t("Fallback model")}</span>
+        <span className="hyper-fallback-models">
+          <bdi data-no-i18n>{text(switched.from_model_ref)}</bdi>
+          <span aria-hidden="true">→</span>
+          <bdi data-no-i18n>{text(switched.model_ref)}</bdi>
+        </span>
+        <small>{t(fallbackReasons[text(switched.reason)]
+          || "The selected model could not complete the request.")}</small>
+      </div>}
+      <Decisions key={[goal, decision, Math.max(epoch, cleared)].join(":")}
+        goal={goal} decision={decision} cleared={setCleared} />
+    </>}</div>
   </section>;
 }

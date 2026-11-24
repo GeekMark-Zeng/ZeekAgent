@@ -114,3 +114,27 @@ async def test_source_read_as_background_has_no_final_excerpts(tmp_path):
         view = await client.get(f"{uri}/inputs/{inputs[2]['input_id']}/passages")
         assert view.status_code == 200
         assert view.json()["mode"] == "excerpts" and view.json()["items"] == []
+
+
+async def test_fallback_rereads_history_and_only_its_completed_plan_owns_the_excerpts(tmp_path):
+    async with window_service(tmp_path, failover=True) as (client, calls, _, _):
+        goal, path, _, _ = await append_correction(client)
+        plan = (await wait_plan(client, goal, ("proposed", "blocked")))["planning"]
+        assert plan["status"] == "proposed" and plan["model_ref"] == "second/test-model", plan
+        assert {host for host, _, prompt in calls if "Source pages:\n" in prompt} == {
+            "first.example.test",
+            "second.example.test",
+        }
+        assert {cap for _, cap, _ in calls} == {128_000}
+        records = (await client.get(path + "/context")).json()["items"]
+        receipts = [r for r in records if r["job_id"] == plan["job_id"]]
+        assert len(receipts) == 2
+        for receipt in receipts:
+            uri = f"{path}/context/{receipt['id']}"
+            source = (await client.get(uri + "/sources")).json()["items"][0]
+            excerpts = await client.get(f"{uri}/inputs/{source['input_id']}/passages")
+            if receipt["model_ref"] == plan["model_ref"]:
+                assert source["has_planning_passages"] and excerpts.status_code == 200
+                assert [span["text"] for span in excerpts.json()["items"]] == [PRODUCER, OLD]
+            else:
+                assert not source.get("has_planning_passages") and excerpts.status_code == 404

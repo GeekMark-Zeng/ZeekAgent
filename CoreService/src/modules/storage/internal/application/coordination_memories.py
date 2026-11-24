@@ -177,7 +177,10 @@ class CoordinationMemoryJournal:
             tx,
             memory,
             epoch,
-            model.model_dump(mode="json", include={"config_revision", "routes", "index_route"})
+            {
+                **model.model_dump(mode="json", include={"config_revision", "index_route"}),
+                "routes": dict(model.coordination_routes),
+            }
             if model
             else {},
         )
@@ -517,7 +520,7 @@ class CoordinationMemoryJournal:
                     previous = policy.get("routes", {})
                     policy["routes"] = {
                         k: v
-                        for k, v in (binding.routes if binding else {}).items()
+                        for k, v in (binding.coordination_routes if binding else {}).items()
                         if previous.get(k) == v
                     }
                     index = binding.index_route if binding else None

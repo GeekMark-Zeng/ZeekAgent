@@ -327,7 +327,9 @@ export function InquiryResponse({
           )}
         </p>
       )}
-      {!progress && !!inquiry.id && <CoordinationBasis goal={goal} decision={text(inquiry.id)} />}
+      {!progress && !!inquiry.id && (
+        <CoordinationBasis goal={goal} decision={text(inquiry.id)} fallback={inquiry.fallback} />
+      )}
       {dependencies.length > 0 && (
         <section className="hyper-assigned-outcomes">
           <strong>{t("Updated dependencies")}</strong>

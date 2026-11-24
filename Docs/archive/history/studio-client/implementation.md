@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 在分工和汇报分析中识别实际接手的备用模型
+
+协调答复的署名使用完成本轮的模型。展开「决策依据」可查看首选模型、备用模型、切换原因及每条请求自己的来源。Windows 发行包使用两个本机 HTTP 端点实测首选返回 503，随后核对备用模型的署名、中文原因和一项已授权来源。[发行包验证](../../../verification/concurrency.md#协调模型故障切换与资料授权)
+
 ## 2026-11-24 在决策依据中打开最终规划实际收到的原话
 
 早期输入有数千字时，界面先列出实际发给最终规划的原文片段。需要核对上下文时可展开完整原话，长段落使用局部滚动。关闭来源或离开后释放客户端的片段缓存。用升级前生成的两份历史回执，在 Windows 发行包中完成了默认摘录、按需展开和零模型调用验收。[回放记录](../../../verification/concurrency.md#协调历史达到模型物理窗口)

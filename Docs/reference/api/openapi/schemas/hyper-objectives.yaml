@@ -804,8 +804,21 @@ HyperProposal:
   - outcome
   - workspace_reference
   title: HyperProposal
+HyperModelFallback:
+  type: object
+  additionalProperties: false
+  required: [from_model_ref, model_ref, provider_id, endpoint_ref, reason]
+  properties:
+    from_model_ref: {type: string, minLength: 1}
+    model_ref: {type: string, minLength: 1}
+    provider_id: {type: string, minLength: 1}
+    provider_name: {anyOf: [{type: string}, {type: 'null'}]}
+    endpoint_ref: {type: string, minLength: 1}
+    reason: {type: string, minLength: 1}
 HyperPlanningReceipt:
   properties:
+    fallback:
+      anyOf: [{$ref: '../openapi.yaml#/components/schemas/HyperModelFallback'}, {type: 'null'}]
     responded_at:
       anyOf:
       - type: string
@@ -900,6 +913,8 @@ HyperPlanningWindow:
     latest_sent_in_full: {type: boolean, default: false}
 HyperCoordinationJobResult:
   properties:
+    fallback:
+      anyOf: [{$ref: '../openapi.yaml#/components/schemas/HyperModelFallback'}, {type: 'null'}]
     history_window:
       anyOf:
       - {$ref: '../openapi.yaml#/components/schemas/HyperPlanningWindow'}

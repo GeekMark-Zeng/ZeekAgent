@@ -354,7 +354,7 @@ function ObjectiveTurn({
     model = text(inquiry.model_ref);
     instant = text(inquiry.responded_at);
   }
-  const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} /> : null;
+  const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} fallback={plan.fallback} /> : null;
   return (
     <article className="hyper-turn">
       {!issuedByAgent && <UserInstruction row={row} status={deliveryLabel(text(row.delivery_state))} />}
@@ -402,7 +402,11 @@ function ObjectiveTurn({
             {children}
           </PlanReceipt>
           {basis}
-          <CoordinatorSignature model={model} provider={text(plan.provider_name)} instant={instant} />
+          <CoordinatorSignature
+            model={model}
+            provider={text(plan.provider_name || record(inquiry.fallback).provider_name)}
+            instant={instant}
+          />
         </div>
       )}
       {!hasResponse && basis}

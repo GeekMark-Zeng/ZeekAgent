@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.162; 520 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.163; 521 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -434,6 +434,7 @@ Additional properties: false. Conditional definitions: none.
 | plan | no | `(Schemas["HyperPlan"] \| null)` |  |
 | summary | no | `(string \| null)` |  |
 | responded_at | no | `(string \| null)` |  |
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
 
 ## ApprovalContinuationJobResult
 
@@ -464,6 +465,7 @@ Additional properties: false. Conditional definitions: none.
 | usage | no | `Schemas["Usage"]` |  |
 | memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
 | history_window | no | `(Schemas["HyperPlanningWindow"] \| null)` |  |
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
 
 ## HyperState
 
@@ -5965,6 +5967,7 @@ Additional properties: false. Conditional definitions: none.
 | assignments | no | `Array<Schemas["HyperAcceptanceAssignment"]>` |  |
 | dependency_changes | no | `Array<Schemas["HyperDependencyChange"]>` |  |
 | responded_at | no | `(string \| null)` |  |
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
 
 ## HyperReviewJobResult
 
@@ -5979,6 +5982,7 @@ Additional properties: false. Conditional definitions: none.
 | reason | no | `(string \| null)` |  |
 | usage | no | `Schemas["Usage"]` |  |
 | memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
 
 ## HyperProfileEdit
 
@@ -6197,6 +6201,8 @@ Additional properties: false. Conditional definitions: none.
 | context_epoch | yes | `number` | minimum: 1 |
 | source_count | yes | `number` | minimum: 0 |
 | prepared_at | yes | `string` | format: "date-time" |
+| provider_id | yes | `string` |  |
+| endpoint_ref | yes | `string` |  |
 
 ## HyperObjectiveContext
 
@@ -6874,3 +6880,16 @@ Additional properties: false. Conditional definitions: none.
 | original_differs | no | `boolean` | default: false |
 | items | yes | `Array<Schemas["HyperContextPassage"]>` |  |
 | next_cursor | no | `string \| null` |  |
+
+## HyperModelFallback
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| from_model_ref | yes | `string` | minLength: 1 |
+| model_ref | yes | `string` | minLength: 1 |
+| provider_id | yes | `string` | minLength: 1 |
+| provider_name | no | `(string \| null)` |  |
+| endpoint_ref | yes | `string` | minLength: 1 |
+| reason | yes | `string` | minLength: 1 |

@@ -31,14 +31,40 @@ def has_published_window() -> ColumnElement[bool]:
     endpoints = func.json_each(t.coordinator_binding_snapshot, "$.routes").table_valued(
         "key", "value"
     )
+    alternatives = func.json_each(t.coordinator_binding_snapshot, "$.fallbacks").table_valued(
+        "value"
+    )
+    routes = func.json_each(alternatives.c.value, "$.routes").table_valued("key", "value")
+    primary = (
+        (t.coordinator_binding_snapshot["provider_id"].as_string() == d.provider_id)
+        & (t.coordinator_binding_snapshot["model_ref"].as_string() == d.model_ref)
+        & select(endpoints.c.key)
+        .where(endpoints.c.key == d.provider_id, endpoints.c.value == d.endpoint_ref)
+        .correlate(transitions, context_decisions)
+        .exists()
+    )
+    accepted_fallback = (
+        select(alternatives.c.value)
+        .select_from(alternatives.join(routes, true()))
+        .where(
+            func.json_extract(alternatives.c.value, "$.model_ref") == d.model_ref,
+            func.json_extract(alternatives.c.value, "$.provider_id") == d.provider_id,
+            routes.c.key == d.provider_id,
+            routes.c.value == d.endpoint_ref,
+        )
+        .correlate(transitions, context_decisions)
+        .exists()
+    )
     result = j.snapshot_json
+    fallback = (
+        (func.json_extract(result, "$.result.fallback.model_ref") == d.model_ref)
+        & (func.json_extract(result, "$.result.fallback.provider_id") == d.provider_id)
+        & (func.json_extract(result, "$.result.fallback.endpoint_ref") == d.endpoint_ref)
+        & accepted_fallback
+    )
     return (
         select(j.id)
-        .select_from(
-            jobs.join(transitions, t.id == j.payload_json["transition_id"].as_string()).join(
-                endpoints, true()
-            )
-        )
+        .select_from(jobs.join(transitions, t.id == j.payload_json["transition_id"].as_string()))
         .where(
             d.kind == "planning",
             j.id == d.job_id,
@@ -53,9 +79,7 @@ def has_published_window() -> ColumnElement[bool]:
             func.json_extract(result, "$.result.history_window.context_epoch") == d.context_epoch,
             func.json_extract(result, "$.result.history_window.database_epoch")
             == j.payload_json["database_epoch"].as_string(),
-            func.json_extract(t.coordinator_binding_snapshot, "$.provider_id") == d.provider_id,
-            endpoints.c.key == d.provider_id,
-            endpoints.c.value == d.endpoint_ref,
+            primary | fallback,
         )
         .correlate(context_decisions)
         .exists()

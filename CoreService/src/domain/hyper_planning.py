@@ -73,12 +73,26 @@ class HyperPlanningWindow(StrictModel):
     latest_sent_in_full: bool = False
 
 
+class HyperModelFallback(StrictModel):
+    """The accepted selection and the route that actually completed a coordination decision."""
+
+    from_model_ref: NonemptyString
+    model_ref: NonemptyString
+    provider_id: NonemptyString
+    provider_name: str | None = None
+    endpoint_ref: NonemptyString
+    reason: NonemptyString
+
+
 class HyperPlanningReceipt(StrictModel):
     input_revision: PositiveInt
     status: Literal["queued", "planning", "proposed", "blocked", "held", "cancelled", "superseded"]
     job_id: str | None
     model_ref: str | None
     provider_name: str | None = None
+    fallback: HyperModelFallback | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     responded_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)
     reason: str | None = None
     plan: HyperPlan | None = None

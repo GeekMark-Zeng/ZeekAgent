@@ -1,16 +1,23 @@
 """Infer optional lessons from a published report through its permitted routes."""
 
+from functools import partial
 from math import ceil
 
 from zeekagent.domain.coordination_memories import PreparedReportLessons, ReportLessons
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import HyperExperienceJobResult
 from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.contracts.api.context_limits import ContextInputLimit
-from zeekagent.modules.contracts.api.coordinator_models import freeze_model
+from zeekagent.modules.contracts.api.coordinator_models import freeze_model, freeze_route
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
+from zeekagent.modules.service.internal.application.hyper_model_routes import (
+    CoordinationAttempt,
+    WithdrawnFallback,
+    may_try_next_route,
+)
 from zeekagent.modules.service.internal.application.hyper_planning import CoordinatorWorker
 from zeekagent.modules.service.internal.application.settings import SettingsService
 from zeekagent.modules.storage.api.coordination_memories import (
@@ -42,28 +49,39 @@ async def extract_experience(
             return result
         lookup = await worker.journal.load_models()
         selected = choice.extraction_model_ref
-        binding = lookup(selected) if selected else await worker.binding(source.origin_model)
-        candidates = [binding]
-        for name in binding.provider.fallback_model_refs:
-            fallback = lookup(name)
-            if all(existing.model_ref != fallback.model_ref for existing in candidates):
-                candidates.append(fallback)
+        accepted = (
+            freeze_model(lookup(selected), source.origin_model.config_revision, "explicit", lookup)
+            if selected
+            else source.origin_model
+        )
+        candidates: list[tuple[CoordinationAttempt, ModelBinding]] = []
+        for route in (accepted, *accepted.fallbacks):
+            if route.routes.items() <= source.routes.items():
+                attempt = CoordinationAttempt(accepted, route, worker.journal.load_models)
+                try:
+                    candidates.append((attempt, attempt.resolve(lookup)))
+                except WithdrawnFallback:
+                    continue
+        if not candidates:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "No accepted extraction route can receive this report.",
+                403,
+            )
         used: dict[str, str] = {}
-        checked: dict[tuple[str, str], ModelBinding] = {}
+        checked: dict[tuple[str, str, str], tuple[CoordinationAttempt, ModelBinding]] = {}
 
-        def permitted_routes(actual: ModelBinding) -> dict[str, str]:
-            return freeze_model(actual, source.origin_model.config_revision, "explicit").routes
-
-        async def authorize(actual: ModelBinding) -> None:
+        async def authorize(attempt: CoordinationAttempt, actual: ModelBinding) -> None:
             await worker.policy.authorize_coordinator(actual)
             await worker.memory_settings()
             await settings.get(source.report.workspace_id)
             async with journal.db.engine.connect() as conn:
                 await conn.exec_driver_sql("BEGIN")
                 current = await extraction_source(conn, lease)
-                routes = permitted_routes(actual)
+                routes = freeze_route(actual).routes
                 if (
                     current != source
+                    or not routes.items() <= attempt.route.routes.items()
                     or not routes.items() <= current.routes.items()
                     or not await extraction_settings_current(
                         conn, source.report.workspace_id, selected
@@ -72,24 +90,12 @@ async def extract_experience(
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED, "The report extraction route changed.", 403
                     )
-                used.update(routes)
-                checked[(actual.provider_resource_id or "", actual.profile.name)] = actual
+            await attempt.recheck_fallback()
+            used.update(routes)
+            checked[
+                (attempt.route.model_ref, actual.provider_resource_id or "", actual.profile.name)
+            ] = (attempt, actual)
 
-        configuration = worker.configuration(binding, int(str(lease.payload["context_epoch"])))
-        configuration.fallback_bindings = [
-            item
-            for item in candidates[1:]
-            if permitted_routes(item).items() <= source.routes.items()
-        ]
-        native = StructuredJobModel(
-            ModelFactory(
-                worker.credentials,
-                authorize,
-                transport=worker.transport,
-                data_dir=worker.settings.data_dir,
-            ),
-            worker.capacity,
-        )
         instructions = (
             "Infer reusable coordination lessons from this published workspace report. Include "
             "the content and an exact, unique supporting quote for each lesson. Omit transient "
@@ -98,12 +104,7 @@ async def extract_experience(
         )
         model_key = content_digest(
             {
-                "models": [
-                    freeze_model(
-                        item, source.origin_model.config_revision, "explicit"
-                    ).binding_digest
-                    for item in [binding, *configuration.fallback_bindings]
-                ],
+                "models": [attempt.route.binding_digest for attempt, _ in candidates],
                 "report": source.report.model_dump(mode="json"),
                 "summary_digest": content_digest(source.summary),
                 "source_routes": dict(source.routes),
@@ -115,13 +116,38 @@ async def extract_experience(
             result.reason = "experience_source_changed"
             return result
         used.update(draft.routes)
+        position = 0
+
+        async def read_part(part: str) -> tuple[ReportLessons, Usage]:
+            nonlocal position
+            while True:
+                attempt, binding = candidates[position]
+                try:
+                    await attempt.recheck_fallback()
+                    native = StructuredJobModel(
+                        ModelFactory(
+                            worker.credentials,
+                            partial(authorize, attempt),
+                            transport=worker.transport,
+                            data_dir=worker.settings.data_dir,
+                        ),
+                        worker.capacity,
+                    )
+                    return await native.generate(
+                        ReportLessons,
+                        worker.configuration(binding, int(str(lease.payload["context_epoch"]))),
+                        instructions + canonical_json({"report": part}),
+                    )
+                except Exception as error:
+                    if position + 1 >= len(candidates) or not may_try_next_route(error):
+                        raise
+                    position += 1
+
         remaining = [source.summary[draft.offset :]]
         while remaining:
             part = remaining.pop()
             try:
-                output, usage = await native.generate(
-                    ReportLessons, configuration, instructions + canonical_json({"report": part})
-                )
+                output, usage = await read_part(part)
             except ContextInputLimit as error:
                 # The native observer rejected this input before the provider received it.
                 if len(part) <= 1:
@@ -145,8 +171,8 @@ async def extract_experience(
             if remaining:
                 async with journal.db.transaction() as tx:
                     await save_lessons(tx, lease, source, draft, selected)
-        for actual in tuple(checked.values()):
-            await authorize(actual)
+        for attempt, actual in tuple(checked.values()):
+            await authorize(attempt, actual)
         await journal.suggest(lease, source, draft.lessons, used, selected, result)
     except ServiceError as error:
         if error.status_code >= 500:

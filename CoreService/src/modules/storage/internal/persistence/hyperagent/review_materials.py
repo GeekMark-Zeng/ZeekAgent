@@ -91,7 +91,10 @@ async def review_materials(
         )
     original = FrozenCoordinationModel.model_validate(origin.coordinator_binding_snapshot)
     result = ReviewMaterials(
-        material(goal, "user_input", origin.id, revision, origin.text, original.routes), []
+        material(
+            goal, "user_input", origin.id, revision, origin.text, original.coordination_routes
+        ),
+        [],
     )
     p, w, r = workspace_reports.c, work_items.c, runs.c
     replacement = newer_report_exists()

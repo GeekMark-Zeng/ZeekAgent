@@ -10,6 +10,21 @@ vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("explains the accepted model change inside the decision sources", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue(reply({ context_epoch: 1, items: [] }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <CoordinationBasis goal="harbor" decision="plan" fallback={{
+      from_model_ref: "desk/planner", model_ref: "local/standby", reason: "model_service_unavailable",
+    }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.queryByText("desk/planner")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Decision sources" }));
+  expect(await screen.findByText("desk/planner")).toBeTruthy();
+  expect(screen.getByText("local/standby")).toBeTruthy();
+  expect(screen.getByText("The selected provider was temporarily unavailable.")).toBeTruthy();
+});
+
 it("opens only the verified passages and loads the complete original on demand", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async (op, options) => {

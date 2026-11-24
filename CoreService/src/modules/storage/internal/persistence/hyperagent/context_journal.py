@@ -17,7 +17,7 @@ from zeekagent.domain.hyper_context import (
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
-from zeekagent.modules.contracts.api.coordinator_models import FrozenCoordinationModel
+from zeekagent.modules.contracts.api.coordinator_models import FrozenModelRoute
 from zeekagent.modules.storage.internal.application.jobs import JobLease
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
@@ -162,7 +162,7 @@ class ContextRecorder:
         self.recorded: set[tuple[str, CoordinationRoute]] = set()
 
     async def record(
-        self, actual: ModelBinding, frozen: FrozenCoordinationModel, route: CoordinationRoute
+        self, actual: ModelBinding, frozen: FrozenModelRoute, route: CoordinationRoute
     ) -> bool:
         model = (
             frozen.model_ref

@@ -57,6 +57,8 @@ class HyperContextDecision(StrictModel):
     job_id: str
     kind: Literal["planning", "report_review"]
     model_ref: str
+    provider_id: str
+    endpoint_ref: str
     input_revision: PositiveInt
     requirements_revision: PositiveInt
     control_epoch: PositiveInt

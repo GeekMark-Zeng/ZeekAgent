@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import JSON, case, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -187,6 +187,17 @@ async def inquiry_receipts(
                     inquiries,
                     jobs.c.status.label("job_status"),
                     jobs.c.updated_at.label("job_updated_at"),
+                    case(
+                        (
+                            (inquiries.c.status == "answered")
+                            & (
+                                func.json_type(inquiries.c.model_snapshot, "$.fallbacks") == "array"
+                            ),
+                            func.json_extract(
+                                jobs.c.snapshot_json, "$.result.fallback", type_=JSON
+                            ),
+                        )
+                    ).label("fallback"),
                     objectives.c.review_required,
                     objectives.c.input_revision.label("plan_revision"),
                 )
@@ -288,7 +299,8 @@ async def inquiry_receipts(
             status=state,
             snapshot=r.snapshot,
             reason=reason,
-            model_ref=(r.model_snapshot or {}).get("model_ref"),
+            model_ref=(r.fallback or r.model_snapshot or {}).get("model_ref"),
+            fallback=r.fallback,
             responded_at=r.job_updated_at
             if state == "answered" and r.job_status == "succeeded"
             else None,

@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from copy import deepcopy
 
 import httpx2
 import pytest
@@ -31,11 +32,18 @@ def history(tag, *clauses):
 
 
 @asynccontextmanager
-async def window_service(root, *, defect=None, hold=False, read_all=False, second_copy=False):
+async def window_service(
+    root, *, defect=None, hold=False, read_all=False, second_copy=False, failover=False
+):
     config = inventory_configuration()
     config["providers"]["first"]["definition"]["model_profiles"][0].update(
         context_window_kind="shared", context_window_tokens=132_096
     )
+    if failover:
+        second = deepcopy(config["providers"]["first"])
+        second["definition"].update(name="second", base_url="https://second.example.test/v1")
+        config["providers"]["second"] = second
+        config["providers"]["first"]["definition"]["fallback_model_refs"] = ["second/test-model"]
     write(root, config)
     calls, started, release = [], asyncio.Event(), asyncio.Event()
 
@@ -43,6 +51,13 @@ async def window_service(root, *, defect=None, hold=False, read_all=False, secon
         payload = json.loads(request.content)
         prompt = next(m["content"] for m in payload["messages"] if m["role"] == "user")
         calls.append((request.url.host, payload["max_completion_tokens"], prompt))
+        if (
+            failover
+            and request.url.host == "first.example.test"
+            and "Earlier user text may be supplied as exact excerpts" in prompt
+            and CHANGE in prompt
+        ):
+            return httpx2.Response(503)
         if "Source pages:\n" in prompt:
             reading = json.loads(prompt.split("Source pages:\n")[1])
             pages = reading["pages"]

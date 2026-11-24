@@ -61,21 +61,30 @@ class ModelLookup:
 LoadUserModels = Callable[[], Awaitable[ModelLookup]]
 
 
-class FrozenCoordinationModel(StrictModel):
+class FrozenModelRoute(StrictModel):
     model_ref: str
     provider_id: str
     provider_name: str | None = None
     model_name: str
-    config_revision: PositiveInt
-    source: Literal["explicit", "user_default"]
     binding_digest: str
     routes: dict[str, str]
+
+
+class FrozenCoordinationModel(FrozenModelRoute):
+    config_revision: PositiveInt
+    source: Literal["explicit", "user_default"]
     index_route: CoordinationIndexRoute | None = Field(default=None, exclude_if=lambda v: v is None)
+    fallbacks: tuple[FrozenModelRoute, ...] = Field(default=(), exclude_if=lambda v: not v)
+
+    @property
+    def coordination_routes(self) -> dict[str, str]:
+        """Global input grants do not change the routes issued to workspace execution."""
+        if not self.fallbacks:
+            return self.routes
+        return {k: v for route in (self, *self.fallbacks) for k, v in route.routes.items()}
 
 
-def freeze_model(
-    binding: ModelBinding, revision: int, source: Literal["explicit", "user_default"]
-) -> FrozenCoordinationModel:
+def freeze_route(binding: ModelBinding) -> FrozenModelRoute:
     routes = {}
     profiles: list[JsonValue] = []
     for label, item in [(None, binding), *sorted(binding.dependencies.items())]:
@@ -92,15 +101,41 @@ def freeze_model(
             ]
         )
     assert binding.provider_resource_id is not None
-    return FrozenCoordinationModel(
+    return FrozenModelRoute(
         model_ref=binding.model_ref,
         provider_id=binding.provider_resource_id,
         provider_name=binding.provider.name,
         model_name=binding.profile.name,
-        config_revision=revision,
-        source=source,
         binding_digest=content_digest(profiles),
         routes=routes,
+    )
+
+
+def freeze_model(
+    binding: ModelBinding,
+    revision: int,
+    source: Literal["explicit", "user_default"],
+    lookup: ModelLookup | None = None,
+) -> FrozenCoordinationModel:
+    primary = freeze_route(binding)
+    alternatives: list[FrozenModelRoute] = []
+    seen = {(primary.provider_id, primary.model_name)}
+    for name in binding.provider.fallback_model_refs if lookup else ():
+        assert lookup is not None
+        try:
+            candidate = lookup(name)
+        except ServiceError:
+            # An unavailable optional destination acquires no grant at intake.
+            continue
+        identity = (candidate.provider_resource_id or "", candidate.profile.name)
+        if identity not in seen:
+            alternatives.append(freeze_route(candidate))
+            seen.add(identity)
+    return FrozenCoordinationModel(
+        **primary.model_dump(),
+        config_revision=revision,
+        source=source,
+        fallbacks=tuple(alternatives),
     )
 
 

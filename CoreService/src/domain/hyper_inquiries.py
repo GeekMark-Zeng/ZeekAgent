@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from zeekagent.domain.hyper_planning import HyperModelFallback
 from zeekagent.domain.hyper_requirements import HyperRequirementParticipant
 from zeekagent.domain.models import PositiveInt, StrictModel
 
@@ -135,6 +136,9 @@ class HyperLatestProgressReport(StrictModel):
 
 class HyperInquiryReceipt(StrictModel):
     id: str
+    fallback: HyperModelFallback | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     kind: InquiryKind
     snapshot: HyperProgressSnapshot
     status: Literal["recorded", "queued", "running", "answered", "blocked", "superseded"]

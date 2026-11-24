@@ -86,6 +86,14 @@ def test_each_model_route_rechecks_every_source_of_a_required_summary():
     )
     assert approved.fragments == ("Public findings",)
     assert [entry.included for entry in approved.sources] == [False, True]
+    delegated = prepare_coordination_context(
+        job, local, "coordinate", (replace(combined, required=False), remote), dependencies=(cloud,)
+    )
+    assert delegated.fragments == ("Public findings",)
+    assert [entry.included for entry in delegated.sources] == [False, True]
+    with pytest.raises(ServiceError) as delegated_block:
+        prepare_coordination_context(job, local, "coordinate", (combined,), dependencies=(cloud,))
+    assert delegated_block.value.details["reason"] == "required_source_route_denied"
     for route, purpose in [
         (replace(cloud, endpoint_ref="other"), "coordinate"),
         (cloud, "memory_extraction"),

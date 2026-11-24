@@ -103,6 +103,8 @@ HyperContextSource:
   title: HyperContextSource
 HyperContextDecision:
   properties:
+    provider_id: {type: string}
+    endpoint_ref: {type: string}
     id:
       type: string
       title: Id
@@ -153,6 +155,8 @@ HyperContextDecision:
   - job_id
   - kind
   - model_ref
+  - provider_id
+  - endpoint_ref
   - input_revision
   - requirements_revision
   - control_epoch

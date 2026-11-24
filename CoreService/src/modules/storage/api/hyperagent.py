@@ -73,6 +73,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs impor
     ReviewJournal as ReviewJournal,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import (
+    ReviewRequest as ReviewRequest,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.review_jobs import (
     publish_review as publish_review,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import (

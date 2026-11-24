@@ -132,6 +132,7 @@ def frozen_model(
         resolve_pinned(config.model_ref, config.provider_id, lookup),
         revision,
         "explicit" if config.model_ref else "user_default",
+        lookup,
     )
     model.index_route = lookup.index_route
     return model
@@ -207,6 +208,16 @@ def planning_fields(view: PlanView) -> tuple[ColumnElement[Any], ...]:
         transitions.c.coordinator_binding_snapshot["provider_name"]
         .as_string()
         .label("provider_name"),
+        case(
+            (
+                proposed
+                & (
+                    func.json_type(transitions.c.coordinator_binding_snapshot, "$.fallbacks")
+                    == "array"
+                ),
+                func.json_extract(snapshot, "$.result.fallback", type_=JSON),
+            )
+        ).label("planning_fallback"),
         jobs.c.status.label("job_status"),
         jobs.c.updated_at.label("job_updated_at"),
         (
@@ -239,6 +250,7 @@ def planning_fields(view: PlanView) -> tuple[ColumnElement[Any], ...]:
 
 def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
     status, reason = row["status"], row["reason"]
+    fallback = row["planning_fallback"]
     if row["planning_model"] is None and status != "blocked":
         return None
     if status == "pending":
@@ -251,8 +263,9 @@ def planning_receipt(row: RowMapping) -> HyperPlanningReceipt | None:
         status=status,
         reason=reason,
         job_id=row["job_id"],
-        model_ref=row["planning_model"],
-        provider_name=row["provider_name"],
+        model_ref=fallback["model_ref"] if fallback else row["planning_model"],
+        provider_name=fallback["provider_name"] if fallback else row["provider_name"],
+        fallback=fallback,
         responded_at=(
             row["job_updated_at"]
             if status == "proposed" and row["job_status"] == "succeeded"
@@ -599,9 +612,13 @@ class PlanningJournal:
                     tx, decision, "blocked", str(error.details.get("reason") or error.code.value)
                 )
                 return
-            if not candidate.routes.items() <= allowed.routes.items():
+            grants = allowed.coordination_routes.items()
+            if not candidate.routes.items() <= grants:
                 await self.record_state(tx, decision, "blocked", "required_source_route_denied")
                 return
+            candidate.fallbacks = tuple(
+                r for r in candidate.fallbacks if r.routes.items() <= grants
+            )
             if candidate.index_route != allowed.index_route:
                 candidate.index_route = None
             await tx.connection.execute(
