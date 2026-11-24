@@ -336,12 +336,15 @@ def delivery_key(manifest: dict[str, Any]) -> str:
 
 
 async def publish_completion(tx: Transaction, work_item: str) -> None:
-    connection = tx.connection
-    goal = await connection.scalar(
+    goal = await tx.connection.scalar(
         select(work_items.c.objective_id).where(work_items.c.id == work_item)
     )
-    if not goal:
-        return
+    if goal:
+        await publish_goal_completion(tx, goal)
+
+
+async def publish_goal_completion(tx: Transaction, goal: str) -> None:
+    connection = tx.connection
     manifest = await delivery_manifest(connection, goal)
     if not manifest:
         return

@@ -194,6 +194,8 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 工单状态查询优化会影响服务内存，因此在保留上述基线的同时，对 `86b2b84` 的 Windows 正式包启动了独立的全天回放。两轮各用自己的服务、浏览器进程和测试库，使用同一负载、五个名额和原有期限。首次配对时，Git 导出的 SDK 文件与随包文件换行不同，宿主在任何工单执行前拒绝了配对。测试端换用随包原件并逐文件核对后成功配对。首批十个 Run 在 20.03 秒内完成，峰值五个名额，随后首个空闲分钟的新增模型请求为零。全天内存结论须从完整回放的最后六小时取样。冻结清单位于本机 `.dev/core-service/reports/hyperagent-evidence-capacity-86b2b84/frozen-build.json`，逐批记录位于 `.dev/core-service/tmp/hs-86b2b84-24h-verified-run/test_wall_clock_replay_converg0/replay.jsonl`。
 
+2026 年 11 月 24 日按用户安排延期全天验收，两轮进程均已停止。基线最后一次排空采样在 18.35 小时，共 221 批。查询优化版在 1.43 小时，共 17 批。两份逐批记录均已保留，本轮全天资源判定为待验。
+
 ### 独立验证进程的原生预览实验
 
 本机 Electron 45.0.0 支持按既有页面身份获取 WebContents，并由原生视图接管。在启用沙箱的空白测试页上复用产品现有的单页调试通道，Chromium 156 对 `Target.createBrowserContext` 返回 `Not allowed`。这条通道不能提供可单独销毁的新浏览器上下文。结果保存在本机 `.dev/studio-client/reports/hyperagent-owned-context-20261123/result.json`。[Electron 原生视图接口](https://www.electronjs.org/docs/latest/api/web-contents-view)
@@ -441,6 +443,12 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 另一个用例在后续修订中替换旧的收据要求，并让交付工单使用台账工单保留的标识。最终建议保留了新收据和上游依赖，回执中的原文位置逐项匹配。在模型返回虚构原话、引用确实存在但未交给最终规划的文字、全部必要原文确实放不下、以及读取途中停止目标四种情况下，均未发布部分方案或创建工单。另用单条长消息核对了重复原话的第二次出现，以及后文点名回查前文第 100 条注释。这组测试使用隔离服务和本机固定模型响应，验证真实请求装配、容量、版本和发布边界。[分段规划回归](../../CoreService/tests/api/test_hyperagent_planning_windows.py) · [原生容量检查](../../CoreService/src/modules/execution/internal/runtime/job_models.py)
 
 在 Windows 发行包上另测了历史回执。先用本机模型生成两次规划，再从实际桌面输入框追加一条简短要求，第 3 次输入也收到分工。旧版「决策依据」在第 1 条来源下展示全部 9,051 个字符，包括第 100 条归档注释，而送入最终规划的摘录只有 47 和 27 个字符。新发行包重开同一份隔离档案，Computer Use 在第 3 次规划下读到了这两段完整原文，点击「查看完整原话」才显示第 100、271 条注释和结尾。完整原话在独立滚动区展开，编辑区保持可见。接口也逐页核验了第 2、3 次规划的旧回执，重新打开至退出期间的模型请求为零。验收包 ASAR 的 SHA-256 为 `f0fb90f55be550a78da968581b04f4fa417c253c4d664e374d2e390eb7ec1ade`。[桌面来源呈现](../../StudioClient/src/features/hyperagent/CoordinationContext.tsx)
+
+#### 旧交付清单中的参考资料
+
+从旧版 Windows 客户端留下的隔离样本复制测试库。三条用户原话分别为 9,051、9,088、54 个字符，数据库按旧规则显示 549 项未分配。其中 544 项来自两组带编号的历史注释。修复后的桌面包连续两次打开副本，均显示 5 项，五项原文的身份和位置逐一匹配。三条完整输入逐字相同，原库仍显示 549 项，两次启动期间模型端点均收到零次请求。这个样本仍有真实要求未分配，目标维持开放。
+
+另用两个有原生 Run 和正式检查的工作区验证结案。两项检查都通过且剩余内容为参考数据时，旧库恢复后发布一张最终回执，再次重启沿用同一张回执。保留一条未验证的跨区要求时，目标继续开放。人为阻住一个目标的历史核对时，服务可以启动并读取另一个目标。Windows 包的两次读取结果、原文摘要和构建指纹保存在本机 `.dev/core-service/tmp/inventory-records-zgioh1gy/result.json`。[交付和启动回归](../../CoreService/tests/api/test_hyperagent_reference_outcomes.py)
 
 ### 协调模型故障切换与资料授权
 

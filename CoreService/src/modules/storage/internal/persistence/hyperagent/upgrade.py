@@ -11,7 +11,7 @@ from sqlalchemy import Table
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.schema import CreateColumn, CreateIndex, CreateTable
 
-from zeekagent.domain.hyper_source_text import source_passages
+from zeekagent.domain.hyper_reference_data import outcome_passages
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.workspace_profile import PROFILE_CHECK_INTERVAL, RECENT_WORK_PERIOD, label_key
 from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
@@ -195,7 +195,7 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
             "(objective_id,source_input_id,source_revision,start_offset,end_offset,"
             "participant_indices,joint_required) "
             "VALUES (?,?,?,?,?,'[]',0)",
-            ((objective, source, version, start, end) for start, end, _ in source_passages(text)),
+            ((objective, source, version, start, end) for start, end, _ in outcome_passages(text)),
         )
     schedule_existing_activity(target)
     target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))

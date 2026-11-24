@@ -140,6 +140,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.profile_commands 
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_settings import (
     capture_receiver_settings,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.reference_recovery import (
+    ReferenceInventory,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
     registration_history,
 )
@@ -239,6 +242,7 @@ class ObjectiveJournal:
         self.target_policy = target_policy
         self.task_queue = task_queue
         self._input_preparation = InputPreparation()
+        self.reference_inventory = ReferenceInventory(database)
         self.settings_control: addressed_settings.SettingsControl | None = None
 
     async def epoch(self) -> str:
@@ -272,6 +276,7 @@ class ObjectiveJournal:
         return await clear_context(self.database, identity, body, key, version)
 
     async def get(self, identity: str, plan_view: PlanView = "full") -> HyperObjectiveDetail:
+        await self.reference_inventory.ensure(identity)
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await objective_detail(connection, identity, plan_view=plan_view)
@@ -291,6 +296,7 @@ class ObjectiveJournal:
     async def source_requirements(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRequirementPage:
+        await self.reference_inventory.ensure(identity)
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await requirement_page(connection, identity, limit, cursor)

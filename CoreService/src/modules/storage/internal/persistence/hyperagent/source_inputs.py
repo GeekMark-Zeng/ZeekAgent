@@ -9,7 +9,7 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.hyper_optional import optional_ranges
-from zeekagent.domain.hyper_source_text import source_passages
+from zeekagent.domain.hyper_reference_data import outcome_passages
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     record_optional,
 )
@@ -96,6 +96,13 @@ async def record_source(
         optional = optional_ranges(original)
     await record_optional(connection, source, optional)
     boundaries = [point for extent in [*(reporting or []), *optional] for point in extent]
+    passages = outcome_passages(
+        original,
+        prior_boundaries=boundaries,
+        protected=[(0, len(original))] if owner_index is not None else (),
+    )
+    if not passages:
+        return
     await connection.execute(
         insert(source_spans),
         [
@@ -110,7 +117,7 @@ async def record_source(
                 participant_indices=[owner_index] if owner_index is not None else [],
                 joint_required=False,
             )
-            for start, end, _ in source_passages(original, prior_boundaries=boundaries)
+            for start, end, _ in passages
         ],
     )
 

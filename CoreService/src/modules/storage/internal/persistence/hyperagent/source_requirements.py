@@ -10,13 +10,13 @@ from sqlalchemy.sql import ColumnElement
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_optional import optional_quote_ranges
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
+from zeekagent.domain.hyper_reference_data import outcome_passages
 from zeekagent.domain.hyper_requirements import (
     HyperRequirement,
     HyperRequirementEvidence,
     HyperRequirementPage,
     HyperRequirementParticipant,
 )
-from zeekagent.domain.hyper_source_text import source_passages
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     reporting_records,
     work_from_record,
@@ -111,7 +111,11 @@ async def assign_sources(
         aliases = optional_quote_ranges(
             text, {(r.start_offset, r.end_offset) for r in prior if r.is_optional}
         )
-        for start, end, claim in source_passages(text, grouped[revision], boundaries, aliases):
+        protected = [(r.start_offset, r.end_offset) for r in prior]
+        protected.extend((start, end) for start, end, _ in fixed)
+        for start, end, claim in outcome_passages(
+            text, grouped[revision], boundaries, aliases, protected=protected
+        ):
             while index < len(prior) and prior[index].end_offset <= start:
                 index += 1
             was_joint = (
@@ -177,7 +181,8 @@ async def assign_sources(
             source_spans.c.objective_id == objective, source_spans.c.source_revision.in_(grouped)
         )
     )
-    await connection.execute(insert(source_spans), values)
+    if values:
+        await connection.execute(insert(source_spans), values)
 
 
 def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[int]:

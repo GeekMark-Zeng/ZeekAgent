@@ -198,6 +198,7 @@ def create_app(
         maintenance: asyncio.Task[None] | None = None
         notice_worker: asyncio.Task[None] | None = None
         profile_worker: asyncio.Task[None] | None = None
+        reference_worker: asyncio.Task[None] | None = None
         dispatcher: RunDispatcher | None = None
         job_dispatcher: JobDispatcher | None = None
         driver: RunDriver | None = None
@@ -695,8 +696,15 @@ def create_app(
             if start_executor:
                 notice_worker = asyncio.create_task(publish_notifications(connections.business))
                 profile_worker = asyncio.create_task(maintain_profiles(connections.business))
+            inventory = app.state.hyperagent.objectives.reference_inventory
+            if await inventory.pending():
+                reference_worker = asyncio.create_task(inventory.run())
             yield
         finally:
+            if reference_worker is not None:
+                reference_worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await reference_worker
             if profile_worker is not None:
                 profile_worker.cancel()
                 with suppress(asyncio.CancelledError):

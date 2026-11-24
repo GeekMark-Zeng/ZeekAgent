@@ -174,6 +174,14 @@ async def test_long_history_preserves_latest_correction_and_original_dependency(
             {"upstream_index": 0, "downstream_index": 1, "required_result": PRODUCER}
         ]
         assert detail["work_item_count"] == 0
+        checklist = (await client.get(path + "/requirements")).json()
+        assert [(r["input_revision"], r["text"]) for r in checklist["items"]] == [
+            (1, PRODUCER),
+            (1, OLD),
+            (2, CHANGE),
+            (2, HANDOFF),
+        ]
+        assert not checklist.get("next_cursor")
         inputs = (await client.get(path + "/inputs")).json()["items"]
         assert sorted(
             (r["input_revision"], r["text"]) for r in inputs if r["issuer_kind"] == "user"
@@ -267,6 +275,8 @@ async def test_later_pages_of_a_long_message_can_refer_back_to_a_specific_earlie
         assert [
             (c["input_revision"], c["owner_index"]) for c in citations if c["quote"] == ARCHIVE
         ] == [(1, 1)]
+        rows = (await client.get(f"{ROOT}/objectives/{identity}/requirements")).json()["items"]
+        assert [r["text"] for r in rows if "annotation 100:" in r["text"]] == [ARCHIVE]
 
 
 async def test_history_reads_keep_final_report_notes_out_of_planning_requests(tmp_path):
