@@ -60,6 +60,45 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
   };
 }
 
+it("refreshes new sessions and fork trees without reloading unrelated history or provider catalogs", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listSessions");
+  api.watch("listHyperAgents");
+  api.watch("listProviders", { query: { scope: "user" } });
+  api.watch("listWorkspaces");
+  api.watch("getWorkspaceAvailability", { path: { workspace_id: "ledger" } });
+  api.watch("getHyperNotificationPreferences");
+  api.watch("getSessionTree", { path: { session_id: "parent" } });
+  for (const session_id of ["new-a", "new-b", "history"]) {
+    api.watch("getSessionContextWindow", { path: { session_id } });
+  }
+  api.watch("getRun", { path: { run_id: "older-run" } });
+  api.set("getRun", { path: { run_id: "older-run" } }, { id: "older-run", session_id: "history" });
+  api.watch("listApprovals");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const session_id of ["new-a", "new-b"]) queue.accept({
+    ...event("configuration.changed", { resource_kind: "session", resource_id: session_id, version: 1 }),
+    session_id, run_id: undefined,
+  });
+  queue.accept(event("approval.request", {}));
+  vi.advanceTimersByTime(250);
+  const requested = read.mock.calls.map(([op, opts]) => [op, opts?.path?.session_id || ""]);
+  expect(requested).toContainEqual(["listSessions", ""]);
+  expect(requested).toContainEqual(["listHyperAgents", ""]);
+  expect(requested.filter(([op]) => op === "listApprovals")).toEqual([["listApprovals", ""]]);
+  expect(requested).toContainEqual(["getSessionTree", "parent"]);
+  expect(requested.filter(([op]) => op === "getSessionContextWindow").sort()).toEqual([
+    ["getSessionContextWindow", "new-a"], ["getSessionContextWindow", "new-b"],
+  ]);
+  expect(requested.map(([op]) => op)).not.toContain("getRun");
+  expect(requested.filter(([op]) => [
+    "listProviders", "listWorkspaces", "getWorkspaceAvailability", "getHyperNotificationPreferences",
+  ].includes(String(op)))).toEqual([]);
+  queue.dispose();
+});
+
 it.each([
   ["attempt.started", "model", ["listAttempts", "getRunOutputRate"]],
   ["attempt.finished", "model", ["listAttempts", "getRunOutputRate", "getRun", "listInvocations", "getInvocation"]],

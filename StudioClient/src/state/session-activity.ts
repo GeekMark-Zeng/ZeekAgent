@@ -14,6 +14,7 @@ const terminal = new Set(["succeeded", "failed", "cancelled"]);
 
 export class SessionActivityRegistry {
   private entries = new Map<string, SessionActivity>();
+  private liveRuns = new Set<string>();
   private listeners = new Set<() => void>();
   private viewed = "";
   private key = "";
@@ -28,6 +29,7 @@ export class SessionActivityRegistry {
     const key = `zeek-studio-session-activity:${scope}`;
     if (key === this.key) return;
     this.key = key;
+    this.resetStream();
     this.entries.clear();
     try {
       for (const value of JSON.parse(localStorage.getItem(key) || "[]").slice(
@@ -64,6 +66,12 @@ export class SessionActivityRegistry {
     const entry = this.entries.get(id);
     return entry && !terminal.has(entry.status) ? entry.runId : "";
   }
+  resetStream() {
+    this.liveRuns.clear();
+  }
+  hasLiveRun(session: string, run: string) {
+    return this.liveRuns.has(run) && this.pendingRun(session) === run;
+  }
   accept(event: ServiceEvent) {
     if (
       !event.session_id ||
@@ -99,6 +107,9 @@ export class SessionActivityRegistry {
     )
       return;
     const finished = terminal.has(status);
+    if (previous && !sameRun) this.liveRuns.delete(previous.runId);
+    if (finished) this.liveRuns.delete(runId);
+    else if (live) this.liveRuns.add(runId);
     const newResult =
       finished &&
       (live || !!previous) &&
@@ -120,8 +131,11 @@ export class SessionActivityRegistry {
     if (JSON.stringify(next) === JSON.stringify(previous)) return;
     this.entries.delete(sessionId);
     this.entries.set(sessionId, next);
-    if (this.entries.size > 500)
-      this.entries.delete(this.entries.keys().next().value!);
+    if (this.entries.size > 500) {
+      const oldest = this.entries.values().next().value!;
+      this.liveRuns.delete(oldest.runId);
+      this.entries.delete(oldest.sessionId);
+    }
     this.publish();
   }
   private publish() {

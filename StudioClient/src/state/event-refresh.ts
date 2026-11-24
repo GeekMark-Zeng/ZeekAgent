@@ -186,6 +186,13 @@ export class EventRefresh {
         this.pending.set(JSON.stringify([operation, workspace_id]), { operation, scope: { workspace_id } });
     }
     const coordinationMemory = event.type === "memory.changed" && event.payload.namespace === "coordination";
+    const createdSession = event.type === "configuration.changed" && event.payload.resource_kind === "session" &&
+      event.payload.version === 1 && event.payload.resource_id === event.session_id ? event.session_id : undefined;
+    if (createdSession) {
+      const sessions = this.pending.get("created-sessions")?.scope?.createdSessions;
+      if (sessions) sessions.add(createdSession);
+      else this.pending.set("created-sessions", { scope: { createdSessions: new Set([createdSession]) } });
+    }
     const reminders = event.type === "configuration.changed" && event.payload.resource_kind === "hyper_notification_preferences";
     if (reminders) {
       this.pending.set("getHyperNotificationPreferences", { operation: "getHyperNotificationPreferences" });
@@ -197,7 +204,8 @@ export class EventRefresh {
       : event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
-        : reminders || intake || profileChange || profileBatch ? [] : attemptUpdates ?? operations[event.type];
+        : reminders || intake || profileChange || profileBatch || createdSession
+          ? [] : attemptUpdates ?? operations[event.type];
     if (selected) {
       for (const operation of selected) {
         if (coordinationMemory && typeof event.payload.memory_id === "string") {
@@ -276,10 +284,12 @@ export class EventRefresh {
     this.changedRuns.clear();
     const pending = [...this.pending.values()];
     this.pending.clear();
-    if (pending.some((item) => !item.operation)) this.api.refresh();
-    else
+    if (pending.some((item) => !item.operation && !item.scope)) this.api.refresh();
+    else {
+      const refreshed = new Set<string>();
       for (const { operation, scope } of pending)
-        this.api.refresh(operation, scope);
+        this.api.refresh(operation, scope, refreshed);
+    }
   }
   dispose() {
     clearTimeout(this.timer);

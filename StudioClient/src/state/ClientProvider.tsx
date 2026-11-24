@@ -122,6 +122,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           stop = subscribe({ exclude_deltas: true }, (event) => {
             if (signal.aborted) return;
             if (event.type === "stream_state") {
+              api.sessionActivity.resetStream();
               if (event.state === "connected") {
                 setConnected(true);
                 setConnectionError(null);

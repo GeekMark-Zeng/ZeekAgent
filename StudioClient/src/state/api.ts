@@ -27,6 +27,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id" | "invocat
   reminderCounts?: boolean;
   contextDecisions?: Set<string>;
   memory_id?: string;
+  createdSessions?: Set<string>;
 };
 
 export const runOperationQueries = [
@@ -42,6 +43,21 @@ export interface QueryState {
   loaded: boolean;
 }
 const empty: QueryState = { loading: false, loaded: false };
+
+const unchangedBySessionCreation = new Set<OperationId>([
+  "listProviders", "listWorkspaces", "getWorkspaceAvailability", "getHyperNotificationPreferences",
+]);
+
+function affectedBySessionCreation(
+  operation: OperationId, options: RequestOptions, state: QueryState | undefined, sessions: Set<string>,
+) {
+  // Forking adds a child to an already open parent's tree.
+  if (operation === "getSessionTree") return true;
+  if (unchangedBySessionCreation.has(operation)) return false;
+  const owner = text(options.path?.session_id || options.query?.session_id ||
+    (operation === "getRun" ? record(state?.data).session_id : undefined));
+  return !owner || sessions.has(owner);
+}
 
 function showsReportFrom(operation: OperationId, state: QueryState | undefined, taskId: string) {
   if (operation !== "getHyperReportReview" && operation !== "listHyperObjectiveInputs") return true;
@@ -90,7 +106,7 @@ export class CoreApi {
       if (lastRun) await this.read("getRun", { path: { run_id: lastRun } }, true);
       return;
     }
-    if (pending?.runId === active) return;
+    if (pending?.runId === active || this.sessionActivity.hasLiveRun(sessionId, active)) return;
     const probe = { runId: active };
     this.listedRunReads.set(sessionId, probe);
     try {
@@ -224,6 +240,7 @@ export class CoreApi {
     for (const listener of this.listeners) listener();
   }
   clear() {
+    this.sessionActivity.resetStream();
     this.epoch++;
     this.listedRunReads.clear();
     this.sessionStarts.clear();
@@ -320,9 +337,10 @@ export class CoreApi {
       loading: false,
     });
   }
-  refresh(operation?: OperationId, scope?: RefreshScope) {
+  refresh(operation?: OperationId, scope?: RefreshScope, refreshed?: Set<string>) {
     for (const [key, query] of this.queries)
       if (
+        !refreshed?.has(key) &&
         (operation ||
           ![
             "getWorkspaceGitChanges",
@@ -333,6 +351,9 @@ export class CoreApi {
             "getHyperObjectiveProgress",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
+        (!scope?.createdSessions || affectedBySessionCreation(
+          query.operation, query.options, this.cache.get(key), scope.createdSessions,
+        )) &&
         (query.operation !== "getInvocation" || !scope?.invocation_id ||
           query.options.path?.invocation_id === scope.invocation_id) &&
         (!scope?.reminderCounts || query.options.query?.include_reminder_count === true) &&
@@ -361,8 +382,10 @@ export class CoreApi {
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];
           }))
-      )
+      ) {
+        refreshed?.add(key);
         void this.read(query.operation, query.options, true).catch(() => {});
+      }
   }
   async mutate(operation: OperationId, options: RequestOptions = {}) {
     const epoch = this.epoch;

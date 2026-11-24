@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 收窄后台新会话对其他窗口的刷新
+
+五个工作区并行创建会话时，长会话窗口曾同步重读服务商、目录状态和自己的上下文。现在依据新会话身份刷新相关记录，分叉树仍会更新其他已打开的父节点。同时到达的审批和状态事件按实际查询去重。连接中断后重新读取活动执行，完成未读的处理沿用持久状态。[事件作用范围](../../../implementation/studio-client/electron-host.md) · [双窗口回放](../../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开)
+
 ## 2026-11-24 在分工和汇报分析中识别实际接手的备用模型
 
 协调答复的署名使用完成本轮的模型。展开「决策依据」可查看首选模型、备用模型、切换原因及每条请求自己的来源。Windows 发行包使用两个本机 HTTP 端点实测首选返回 503，随后核对备用模型的署名、中文原因和一项已授权来源。[发行包验证](../../../verification/concurrency.md#协调模型故障切换与资料授权)

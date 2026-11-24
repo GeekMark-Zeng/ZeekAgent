@@ -7,6 +7,28 @@ afterEach(() => {
   bridge.request.mockReset();
 });
 
+it("uses the live run status across inventory refreshes and verifies it again after a stream gap", async () => {
+  const api = new CoreApi();
+  let fetches = 0;
+  bridge.request.mockImplementation(async op => {
+    if (op === "listSessions") return { data: { items: [{ id: "ledger", active_run_id: "work" }] } };
+    fetches += 1;
+    return { data: { id: "work", session_id: "ledger", status: "paused", version: 7, generation: 1 } };
+  });
+  api.sessionActivity.accept({
+    event_id: "latest", sequence: 12, timestamp: "2026-11-24T08:00:00Z", type: "run.status",
+    session_id: "ledger", run_id: "work", generation: 1, payload: { status: "running", version: 6 },
+  });
+  await api.read("listSessions");
+  await api.read("listSessions", { query: { workspace_id: "harbor" } });
+  expect(fetches).toBe(0);
+  expect(api.sessionActivity.snapshot("ledger")?.status).toBe("running");
+  api.sessionActivity.resetStream();
+  await api.read("listSessions", {}, true);
+  await vi.waitFor(() => expect(api.sessionActivity.snapshot("ledger")?.status).toBe("paused"));
+  expect(fetches).toBe(1);
+});
+
 it("reconciles a session that finishes before its first status probe returns", async () => {
   const api = new CoreApi();
   let release!: () => void;
