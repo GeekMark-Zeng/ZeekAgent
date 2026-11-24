@@ -96,6 +96,14 @@ async def finished(app, client, goal, model, previous=None):
             assert not model.errors, model.errors
             rows = page["items"]
             assert not any(r["activity"] == "execution_failed" for r in rows), rows
+            for row in rows:
+                if row["activity"] == "review_required":
+                    task = (await client.get(f"{ROOT}/tasks/{row['id']}")).json()
+                    execution = task.get("execution") or {}
+                    assert not execution.get("has_unknown_operations"), (
+                        row["outcome"],
+                        execution.get("reason"),
+                    )
             if len(rows) == 3 and all(r["activity"] == "execution_finished" for r in rows):
                 details = {}
                 for row in rows:

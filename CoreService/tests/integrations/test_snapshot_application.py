@@ -3,6 +3,8 @@
 import asyncio
 import json
 import sys
+import tempfile
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -27,7 +29,10 @@ async def test_an_interrupted_wsgi_response_cannot_deliver_a_partial_success(tmp
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Native snapshot isolation requires Windows")
-async def test_snapshot_service_receives_save_and_reopen_in_one_owned_instance(tmp_path):
+@pytest.mark.parametrize("nested_profile", [False, True], ids=["default-profile", "nested-profile"])
+async def test_snapshot_service_receives_save_and_reopen_in_one_owned_instance(
+    tmp_path, nested_profile
+):
     from zeekagent.modules.capabilities.browser.api.snapshot_application import SnapshotApplication
 
     root = tmp_path / "snapshot"
@@ -45,7 +50,11 @@ async def test_snapshot_service_receives_save_and_reopen_in_one_owned_instance(t
         "    return [json.dumps(records.get(environ['PATH_INFO'].split('/')[-1])).encode()]\n",
         encoding="utf-8",
     )
-    async with SnapshotApplication(root, tmp_path / "data", "ledger.py", "/api", ()) as service:
+    data = tmp_path / "data"
+    if nested_profile:
+        while len(str(data)) < 165:
+            data /= "workspace-profile"
+    async with SnapshotApplication(root, data, "ledger.py", "/api", ()) as service:
         saved = await service.request(
             "POST", "/api/records", "application/json", b'{"name":"dock"}'
         )
@@ -56,6 +65,42 @@ async def test_snapshot_service_receives_save_and_reopen_in_one_owned_instance(t
         with pytest.raises(ValueError):
             await service.request("GET", "/unrelated/7", "", b"")
     assert sorted(p.name for p in root.iterdir()) == ["ledger.py"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Native snapshot isolation requires Windows")
+@pytest.mark.parametrize(
+    "external_profile", [True, False], ids=["separate-profile", "no-private-root"]
+)
+async def test_snapshot_service_keeps_its_temporary_profile_outside_the_source(
+    tmp_path, monkeypatch, external_profile
+):
+    from zeekagent.modules.capabilities.browser.api.snapshot_application import SnapshotApplication
+
+    root = tmp_path / "snapshot"
+    root.mkdir()
+    (root / "app.py").write_text(
+        "import json, os\ndef application(env, start):\n"
+        "    start('200 OK', [('Content-Type', 'application/json')])\n"
+        "    paths = [os.environ['ZEEK_VALIDATION_SCRATCH'], os.environ['TEMP']]\n"
+        "    return [json.dumps(paths).encode()]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(root))
+    profile = (tmp_path if external_profile else root) / "data"
+    service = SnapshotApplication(root, profile, "app.py", "/api", ())
+    if external_profile:
+        async with service:
+            response = await service.request("GET", "/api/temp", "", b"")
+            assert response.status == 200
+            scratch, system_temp = map(Path, json.loads(response.body))
+            assert profile in scratch.parents and system_temp.is_relative_to(scratch)
+            assert await asyncio.to_thread(scratch.is_dir)
+        assert not await asyncio.to_thread(scratch.exists)
+    else:
+        with pytest.raises(ValueError, match="private stdio directory overlaps"):
+            async with service:
+                pytest.fail("A private writable directory was unavailable")
+    assert [path.name for path in root.iterdir()] == ["app.py"]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Native snapshot isolation requires Windows")

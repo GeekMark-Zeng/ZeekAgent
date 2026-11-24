@@ -5,6 +5,7 @@ import queue
 import tempfile
 import threading
 from collections.abc import Awaitable, Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, cast
@@ -44,7 +45,7 @@ class NativeStdioChannel:
     ):
         self.spec, self.max_bytes = spec, max_bytes
         self.process: NativeProcess | None = None
-        self.directory: tempfile.TemporaryDirectory[str] | None = None
+        self.directories = ExitStack()
         self.frames: queue.Queue[tuple[int, bytes]] = queue.Queue(maxsize=16)
         self.readers: list[threading.Thread] = []
         self.closed = False
@@ -72,18 +73,36 @@ class NativeStdioChannel:
         root = spec.root.resolve(strict=True)
         denied = tuple(path.resolve(strict=True) for path in spec.denied_paths)
         runtime = tuple(path.resolve(strict=True) for path in spec.runtime_paths)
-        parent = (spec.data_dir / spec.directory_name).resolve()
+        profile = spec.data_dir.resolve()
+        parent = (profile / spec.directory_name).resolve()
         if any(
             path.is_relative_to(blocked) for path in (root, parent, *runtime) for blocked in denied
         ):
             raise ValueError("The isolated stdio runtime or snapshot overlaps a denied workspace.")
+        # Windows tools use the scratch path for their profile as well as TEMP. Keep it
+        # independent of the nested policy path and grant only the unique child directory.
+        candidates = (Path(tempfile.gettempdir()).resolve(strict=True), profile)
+        parents = [
+            path
+            for path in candidates
+            if not any(path.is_relative_to(source) for source in (root, *runtime, *denied))
+        ]
+        if not parents:
+            raise ValueError("The private stdio directory overlaps a source or runtime directory.")
+        scratch_parent = min(parents, key=lambda path: len(str(path)))
         parent.mkdir(parents=True, exist_ok=True)
-        self.directory = tempfile.TemporaryDirectory(prefix="native-", dir=parent)
-        owned = Path(self.directory.name).resolve(strict=True)
+        directory = self.directories.enter_context(
+            tempfile.TemporaryDirectory(prefix="native-", dir=parent)
+        )
+        owned = Path(directory).resolve(strict=True)
         if owned.parent != parent:
+            raise ValueError("The isolated stdio policy directory escaped its owner.")
+        scratch = self.directories.enter_context(
+            tempfile.TemporaryDirectory(prefix="zeek-stdio-", dir=scratch_parent)
+        )
+        self.scratch = Path(scratch).resolve(strict=True)
+        if self.scratch.parent != scratch_parent:
             raise ValueError("The isolated stdio scratch escaped its owner.")
-        self.scratch = owned / "scratch"
-        self.scratch.mkdir()
         policy = cast(
             dict[str, Any],
             workspace_policy(
@@ -155,9 +174,8 @@ class NativeStdioChannel:
             await joined_thread(self.process.close)
         for reader in self.readers:
             await joined_thread(reader.join, 5)
-        if self.directory is not None:
-            try:
-                if self.collect is not None and self.scratch is not None:
-                    await self.collect(self.scratch)
-            finally:
-                await joined_thread(self.directory.cleanup)
+        try:
+            if self.collect is not None and self.scratch is not None:
+                await self.collect(self.scratch)
+        finally:
+            await joined_thread(self.directories.close)

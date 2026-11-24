@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-23
+reviewed: 2026-11-24
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
@@ -111,6 +111,12 @@ flowchart TD
 ```
 
 ## 宿主通信与隔离边界
+
+Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进程。旧实现把子进程的配置根目录放在服务数据目录的多层子目录中，Windows 容器还会在该路径下追加 `Packages\sandbox.{GUID}\AC\Temp`。本机同一份服务在 141 字符数据目录中能保存记录，在 151 字符目录中则等不到首个回执。三工作区场景下，页面已经收到点击，随后因未显示「已保存」而进入结果待核对。
+
+服务现从系统临时目录和应用数据目录中选择较短且位于只读源、运行时和禁止路径之外的位置，为每次执行创建独立的可写临时目录。策略文件单独保存在应用数据目录。进程退出后先收集产物，再回收本次执行的临时目录。相同的 151 字符路径修复后在 0.253 秒返回 HTTP 201，保留了原请求期限。三进程并行下，实际读取、仅提供文件和辅助服务三种交付换版用例均通过。[原生通道和目录回收](../../../CoreService/src/modules/capabilities/processes/internal/integrations/native_stdio.py) · [保存、重开与目录边界回归](../../../CoreService/tests/integrations/test_snapshot_application.py) · [三工作区换版回归](../../../CoreService/tests/api/test_hyperagent_version_chain.py)
+
+三工作区验收遇到待核对工单时，会读取该工单的原生执行状态。若服务已经确认有结果未知的操作，验收立即报出具体工单和原因。用原失败库的副本回放，从开始查询到报出页面工单耗时 0.323 秒，早先会等待 90 秒。成功库副本在 0.560 秒内读回了三份真实执行回执。
 
 `service/bootstrap.py` 将 `DesktopBrowserHost` 注入 `ProcessService`；能力模块没有导入桌面实现或依赖 UI 组件。桌面主进程通过内建服务的私有 stdin 传递随机配对密钥，服务启动参数、日志、模型及 renderer 均不携带该密钥。专用路由位于 `service/internal/api/browser_hosts.py`，不进入 OpenAPI／普通操作目录；网页 Origin、错误密钥、旧 epoch、重复领取或冲突报告均拒绝。
 
