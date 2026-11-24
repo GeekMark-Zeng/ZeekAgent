@@ -3,6 +3,16 @@
 from zeekagent.domain.file_snapshots import FileManifest
 
 
+def changed_paths_and_parents(changed: list[str]) -> set[str]:
+    """A changed entry invalidates a dependency on that entry or any containing directory."""
+    result: set[str] = set()
+    for path in changed:
+        while path and path not in result:
+            result.add(path)
+            path = path.rpartition("/")[0]
+    return result
+
+
 def closed_manifest(manifest: FileManifest, paths: list[str]) -> FileManifest | None:
     """Select exact files and complete directory trees, including empty directories."""
     indexed = {entry.path: entry for entry in manifest.files}

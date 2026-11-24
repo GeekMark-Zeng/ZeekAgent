@@ -23,6 +23,7 @@ from zeekagent.domain.verification import (
     enforce_check_requirement,
 )
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
@@ -175,10 +176,8 @@ def invalidated(report: VerificationReport, changed: list[str]) -> bool:
     if not changed:
         return False
     dependencies = set(report.dependency_paths) | set(report.affected_paths)
-    return not report.dependency_paths or any(
-        path == dependency or path.startswith(dependency + "/")
-        for path in changed
-        for dependency in dependencies
+    return not report.dependency_paths or not dependencies.isdisjoint(
+        changed_paths_and_parents(changed)
     )
 
 

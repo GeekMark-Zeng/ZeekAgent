@@ -10,6 +10,7 @@ from zeekagent.domain.verification import (
     inspection_key,
 )
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
+from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
 
 
 def criterion_key(check: str, requirement: str) -> str:
@@ -152,10 +153,12 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
             ):
                 items[identity] = value
         missing = known.keys() - items.keys()
-        differences = (
-            await backend.changed(previous["snapshot"], state["snapshot"])
+        changed_scope = (
+            changed_paths_and_parents(
+                await backend.changed(previous["snapshot"], state["snapshot"])
+            )
             if any(known[identity]["status"] == "passed" for identity in missing)
-            else []
+            else set()
         )
         validation: dict[tuple[str, ...], bool] = {}
         for identity in missing:
@@ -189,7 +192,7 @@ async def retain_obligations(backend: Any, state: dict[str, Any]) -> dict[str, A
                     not value["dependency_paths"]
                     or previous.get("verification_executor") == "main"
                     or previous.get("policy_strategy") != "goal"
-                    or set(differences) & set(value["dependency_paths"])
+                    or not changed_scope.isdisjoint(value["dependency_paths"])
                     or previous["snapshot"].get("capture_config_digest")
                     != state["snapshot"].get("capture_config_digest")
                     or not validation[receipt_ids]

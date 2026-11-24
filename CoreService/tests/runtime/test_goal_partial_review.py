@@ -21,7 +21,9 @@ from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import Pipeline
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 
-@pytest.mark.parametrize("case", ["current", "legacy", "changed", "broad"])
+@pytest.mark.parametrize(
+    "case", ["current", "legacy", "changed", "nested_change", "similar_directory", "broad"]
+)
 async def test_goal_carries_only_authenticated_unchanged_file_inspections(case):
     snapshot = {"digest": "snapshot", "capture_config_digest": "policy"}
     old = submission(paths=["guide.md"])["report"]
@@ -39,9 +41,15 @@ async def test_goal_carries_only_authenticated_unchanged_file_inspections(case):
         previous["inspections"] = {proof: ["guide.md"]}
     if case == "broad":
         item["dependency_paths"] = old["dependency_paths"] = []
+    if case in {"nested_change", "similar_directory"}:
+        item["dependency_paths"] = old["dependency_paths"] = ["guide.md", "release"]
     current = submission(paths=["release.md"])["report"]
     current["acceptance_items"][0]["requirement"] = "Inspect the release."
-    changes = ["guide.md"] if case == "changed" else []
+    changes = {
+        "changed": ["guide.md"],
+        "nested_change": ["release/notes/update.md"],
+        "similar_directory": ["release-draft/notes/update.md"],
+    }.get(case, [])
     result = await retain_obligations(
         SimpleNamespace(
             changed=AsyncMock(return_value=changes), evidence_current=AsyncMock(return_value=True)
@@ -56,7 +64,7 @@ async def test_goal_carries_only_authenticated_unchanged_file_inspections(case):
     (retained,) = [
         row for row in entry["report"]["acceptance_items"] if row["criterion_id"] == identity
     ]
-    if case == "current":
+    if case in {"current", "similar_directory"}:
         assert retained["status"] == "passed" and entry["inspections"][proof] == ["guide.md"]
     else:
         assert retained["status"] == "blocked" and proof not in entry.get("inspections", {})
