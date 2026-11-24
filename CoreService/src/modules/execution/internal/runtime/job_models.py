@@ -1,6 +1,7 @@
 """Managed native structured model calls for durable jobs without phantom chat messages."""
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
@@ -83,6 +84,7 @@ class StructuredJobModel:
         *,
         image_blocks: list[dict[str, Any]] | None = None,
         output_policy: OutputBudgetPolicy | None = None,
+        on_usage: Callable[[Usage], None] | None = None,
     ) -> tuple[T, Usage]:
         assert configuration.model_binding is not None
         limit = configuration.execution_limit
@@ -137,3 +139,5 @@ class StructuredJobModel:
                 return value, observer.usage
         finally:
             await complete_cleanup(scope.cancel())
+            if on_usage is not None and observer.observations:
+                on_usage(observer.usage)

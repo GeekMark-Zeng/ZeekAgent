@@ -12,16 +12,22 @@ def validate_plan(plan: HyperPlanningOutput) -> None:
     validate_dependencies(len(plan.proposals), plan.dependencies)
 
 
-def validate_source_assignments(plan: HyperPlanningOutput, originals: dict[int, str]) -> None:
-    grouped: dict[int, list[HyperSourceAssignment]] = {}
-    for claim in plan.source_assignments or []:
+def invalid_participant_rows(plan: HyperPlanningOutput) -> list[int]:
+    invalid = []
+    for index, claim in enumerate(plan.source_assignments or []):
         indices = set(claim.participant_indices)
         if (
             len(indices) != len(claim.participant_indices)
             or any(index >= len(plan.proposals) for index in indices)
             or (claim.owner_index is not None and claim.owner_index not in indices)
         ):
-            raise invalid_plan("invalid_source_participants")
+            invalid.append(index)
+    return invalid
+
+
+def validate_source_quotes(plan: HyperPlanningOutput, originals: dict[int, str]) -> None:
+    grouped: dict[int, list[HyperSourceAssignment]] = {}
+    for claim in plan.source_assignments or []:
         if claim.input_revision not in originals:
             raise invalid_plan("source_input_missing")
         grouped.setdefault(claim.input_revision, []).append(claim)
@@ -30,3 +36,9 @@ def validate_source_assignments(plan: HyperPlanningOutput, originals: dict[int, 
             source_passages(originals[revision], claims)
         except ValueError as error:
             raise invalid_plan(str(error)) from error
+
+
+def validate_source_assignments(plan: HyperPlanningOutput, originals: dict[int, str]) -> None:
+    if invalid_participant_rows(plan):
+        raise invalid_plan("invalid_source_participants")
+    validate_source_quotes(plan, originals)

@@ -32,7 +32,7 @@ from zeekagent.modules.contracts.api.provider_identity import activation_digest
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
-from zeekagent.modules.hyperagent.api.plans import validate_plan, validate_source_assignments
+from zeekagent.modules.hyperagent.api.plans import validate_plan
 from zeekagent.modules.memory.api.coordination import CoordinationIndexQuery, recall_preferences
 from zeekagent.modules.memory.api.semantic_memory import SemanticMemoryIndex
 from zeekagent.modules.service.internal.application.hyper_context import (
@@ -43,6 +43,9 @@ from zeekagent.modules.service.internal.application.hyper_model_routes import (
     CoordinationAttempt,
     decision_failure,
     run_decision,
+)
+from zeekagent.modules.service.internal.application.hyper_plan_participants import (
+    checked_participants,
 )
 from zeekagent.modules.service.internal.application.hyper_planning_history import plan_from_history
 from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
@@ -258,7 +261,13 @@ class CoordinatorWorker:
                 str(lease.payload["database_epoch"]),
             )
         validate_plan(plan)
-        validate_source_assignments(plan, {source.revision: source.work for source in sources})
+        plan = await checked_participants(
+            native,
+            configuration,
+            plan,
+            {source.revision: source.work for source in sources},
+            result,
+        )
         for checked in checked_bindings.values():
             await self.policy.authorize_coordinator(checked)
         await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)
