@@ -182,6 +182,9 @@ async def test_long_history_preserves_latest_correction_and_original_dependency(
             (2, HANDOFF),
         ]
         assert not checklist.get("next_cursor")
+        replaced = checklist["items"][1]
+        assert replaced["state"] == "replaced"
+        assert replaced["replacement_input_id"] == checklist["items"][2]["source_input_id"]
         inputs = (await client.get(path + "/inputs")).json()["items"]
         assert sorted(
             (r["input_revision"], r["text"]) for r in inputs if r["issuer_kind"] == "user"

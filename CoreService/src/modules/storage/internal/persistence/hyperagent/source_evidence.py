@@ -61,6 +61,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
     private_to_original_recipient,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    replacement_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -537,7 +540,11 @@ def live_source(table: FromClause, check_joint: bool) -> ColumnElement[bool]:
 
 
 @cache
-def delivery_sources(check_joint: bool, with_optional: bool = False) -> Select[tuple[Any, ...]]:
+def delivery_sources(
+    check_joint: bool,
+    with_optional: bool = False,
+    with_replacements: bool = False,
+) -> Select[tuple[Any, ...]]:
     """Return pinned outcomes only after verifying all mandatory sources in this snapshot."""
     goal: ColumnElement[str] = bindparam("source_objective")
     candidate = source_spans.alias("delivery_source")
@@ -559,7 +566,9 @@ def delivery_sources(check_joint: bool, with_optional: bool = False) -> Select[t
             ),
             JSON,
         )
-    return (
+    if with_replacements:
+        stale = stale.where(replacement_source(candidate).is_(None))
+    query = (
         select(
             s.source_input_id,
             s.source_revision,
@@ -571,6 +580,7 @@ def delivery_sources(check_joint: bool, with_optional: bool = False) -> Select[t
         .where(s.objective_id == goal, s.source_revision >= floor, ~stale.correlate(None).exists())
         .order_by(s.source_revision, s.start_offset)
     )
+    return query.where(replacement_source(published).is_(None)) if with_replacements else query
 
 
 async def current_evidence(

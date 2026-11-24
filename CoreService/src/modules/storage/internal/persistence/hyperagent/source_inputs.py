@@ -1,7 +1,7 @@
 """Coordinate input intake and preserve the original user passages and receipts."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
 from sqlalchemy import insert, select
@@ -91,11 +91,13 @@ async def record_source(
     owner_index: int | None = None,
     reporting: list[tuple[int, int]] | None = None,
     optional: list[tuple[int, int]] | None = None,
+    extra_boundaries: Sequence[int] = (),
 ) -> None:
     if optional is None:
         optional = optional_ranges(original)
     await record_optional(connection, source, optional)
     boundaries = [point for extent in [*(reporting or []), *optional] for point in extent]
+    boundaries.extend(extra_boundaries)
     passages = outcome_passages(
         original,
         prior_boundaries=boundaries,

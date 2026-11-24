@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 从旧交付要求打开用户的替换指令
+
+交付清单会标出旧要求由第几次用户指令替换。展开该行才读取对应的原始消息。协调方案仍把旧要求指派为验收项时，规划回执会说明原因。Windows 正式包中已点开第 2 次指令，并核对旁边的新成果显示局部验收通过。本机原图为 `.dev/studio-client/screenshots/hyperagent-amendment-20261124/replaced-outcome.jpg`。[用户操作](../../../guides/studio-client.md#替换一项交付要求) · [桌面回归](../../../../StudioClient/tests/hyperagent-status-view.test.tsx)
+
 ## 2026-11-24 收窄后台新会话对其他窗口的刷新
 
 五个工作区并行创建会话时，长会话窗口曾同步重读服务商、目录状态和自己的上下文。现在依据新会话身份刷新相关记录，分叉树仍会更新其他已打开的父节点。同时到达的审批和状态事件按实际查询去重。连接中断后重新读取活动执行，完成未读的处理沿用持久状态。[事件作用范围](../../../implementation/studio-client/electron-host.md) · [双窗口回放](../../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开)

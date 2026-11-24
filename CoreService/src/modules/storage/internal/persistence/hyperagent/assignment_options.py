@@ -27,6 +27,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
     source_model_routes,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    replacement_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     mandates,
@@ -217,6 +220,7 @@ async def eligible_gaps(
             s.source_revision <= revision,
             u.input_revision == s.source_revision,
             u.issuer_kind == "user",
+            replacement_source().is_(None),
             (s.owner_index.is_(None) & s.evidence.is_(None))
             | (s.owner_index.is_not(None) & reported_joint),
             or_(s.plan_revision == revision, s.plan_revision.is_(None)),

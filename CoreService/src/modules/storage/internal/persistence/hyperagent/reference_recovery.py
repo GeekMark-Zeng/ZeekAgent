@@ -21,6 +21,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources 
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    historical_replacements,
+    record_replacements,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     notifications,
@@ -32,7 +36,7 @@ from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
-_MARKER = "hyper_reference_inventory_v1"
+_MARKER = "hyper_outcome_inventory_v2"
 _DONE = -1
 _s = source_spans.c
 _unowned = (
@@ -143,6 +147,7 @@ async def _repair(database: Database, goal: str, version: int) -> bool:
     changes: dict[str, list[Extent]] = {}
     # Classify immutable originals outside the writer lock. Only fetch messages with unowned rows.
     async with database.engine.connect() as conn:
+        await conn.exec_driver_sql("BEGIN")
         original = (
             select(u.id, u.input_revision, u.text, u.content_digest)
             .where(
@@ -159,7 +164,8 @@ async def _repair(database: Database, goal: str, version: int) -> bool:
                 if records and content_digest(text) == digest:
                     if unused := await _unused(conn, goal, source, revision, text, records):
                         changes[source] = unused
-    if not changes:
+        replacements = await historical_replacements(conn, goal)
+    if not (changes or replacements):
         return True
     g = objectives.c
     async with database.transaction() as tx:
@@ -175,6 +181,7 @@ async def _repair(database: Database, goal: str, version: int) -> bool:
         )
         if changed is None:
             return False
+        await record_replacements(tx.connection, replacements)
         for source, spans in changes.items():
             for index in range(0, len(spans), 250):
                 await tx.connection.execute(
@@ -239,7 +246,8 @@ class ReferenceInventory:
                             g.id == goal,
                             g.position.between(self.after + 1, self._last),
                             g.closure == "open",
-                            select(_s.start_offset)
+                            (g.input_revision > 1)
+                            | select(_s.start_offset)
                             .where(_s.objective_id == g.id, _unowned)
                             .exists(),
                         )
@@ -260,7 +268,8 @@ class ReferenceInventory:
                         .where(
                             g.position.between(self.after + 1, self._last),
                             g.closure == "open",
-                            select(_s.start_offset)
+                            (g.input_revision > 1)
+                            | select(_s.start_offset)
                             .where(_s.objective_id == g.id, _unowned)
                             .exists(),
                         )

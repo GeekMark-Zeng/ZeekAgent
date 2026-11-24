@@ -94,7 +94,10 @@ async def test_quoting_one_reference_value_retains_only_that_obligation_across_r
         assert after[0]["state"] == "unassigned"
         assert after[-1]["text"] == "Also export the receipt."
     with closing(sqlite3.connect(tmp_path / "zeek.db")) as old, old:
-        old.execute("DELETE FROM zeek_service_meta WHERE key='hyper_reference_inventory_v1'")
+        old.execute(
+            "DELETE FROM zeek_service_meta WHERE key IN (?, ?)",
+            ("hyper_reference_inventory_v1", "hyper_outcome_inventory_v2"),
+        )
     recovered = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
     async with recovered.router.lifespan_context(recovered), open_local(recovered) as client:
         assert (await client.get(url + "/requirements")).json()["items"] == after
@@ -156,7 +159,10 @@ async def test_existing_verified_work_settles_once_when_legacy_reference_rows_ar
         previous = (await client.get(url + "/requirements")).json()["items"]
         assert [r["state"] for r in previous] == ["local_verified", "local_verified", "unassigned"]
     with closing(sqlite3.connect(tmp_path / "zeek.db")) as old, old:
-        old.execute("DELETE FROM zeek_service_meta WHERE key='hyper_reference_inventory_v1'")
+        old.execute(
+            "DELETE FROM zeek_service_meta WHERE key IN (?, ?)",
+            ("hyper_reference_inventory_v1", "hyper_outcome_inventory_v2"),
+        )
     receipts = []
     for _ in range(2):
         recovered = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
@@ -223,7 +229,10 @@ async def test_opening_studio_can_read_other_goals_during_legacy_inventory_repai
         await wait_plan(client, other, "proposed")
         source = (await client.get(f"{ROOT}/objectives/{goal}/inputs")).json()["items"][0]["id"]
     with closing(sqlite3.connect(tmp_path / "zeek.db")) as old, old:
-        old.execute("DELETE FROM zeek_service_meta WHERE key='hyper_reference_inventory_v1'")
+        old.execute(
+            "DELETE FROM zeek_service_meta WHERE key IN (?, ?)",
+            ("hyper_reference_inventory_v1", "hyper_outcome_inventory_v2"),
+        )
         old.execute(
             "INSERT INTO zeek_hyper_source_spans "
             "(objective_id,source_input_id,source_revision,start_offset,end_offset,participant_indices,"

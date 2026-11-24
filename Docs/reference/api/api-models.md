@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.163; 521 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.164; 521 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -367,9 +367,11 @@ Additional properties: false. Conditional definitions: none.
 | text | yes | `string` |  |
 | owner_task_id | yes | `(string \| null)` |  |
 | participants | yes | `Array<Schemas["HyperRequirementParticipant"]>` |  |
-| state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required"` |  |
+| state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "replaced"` |  |
 | evidence | no | `(Schemas["HyperRequirementEvidence"] \| null)` |  |
 | required | no | `boolean` | default: true |
+| replacement_input_id | no | `(string \| null)` |  |
+| replacement_input_revision | no | `(number \| null)` |  |
 
 ## HyperRequirementPage
 

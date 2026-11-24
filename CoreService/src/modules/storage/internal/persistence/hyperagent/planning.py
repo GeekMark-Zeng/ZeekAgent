@@ -86,6 +86,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
     issue_source_mandate,
     latest_verification_choice,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    allocates_replaced_work,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     assign_sources,
 )
@@ -816,6 +819,13 @@ class PlanningJournal:
             )
         ):
             result.plan, result.reason = None, "native_recipient_unclear"
+        if result.plan and await allocates_replaced_work(
+            tx.connection,
+            decision["objective_id"],
+            decision["input_revision"],
+            result.plan.source_assignments or [],
+        ):
+            result.plan, result.reason = None, "source_requirement_replaced"
         added_requirement, retained = (
             await self.targets.from_plan(
                 tx,

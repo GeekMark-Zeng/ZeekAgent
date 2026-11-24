@@ -39,6 +39,7 @@ from zeekagent.domain.hyper_objectives import (
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.hyper_profile_commands import alias_command
+from zeekagent.domain.hyper_replacements import requested_replacements
 from zeekagent.domain.hyper_reporting import project_ranges, project_text, report_passages
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_restore import (
@@ -174,6 +175,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs imp
     InputPreparation,
     previous_submission,
     record_source,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    ReplacementScope,
+    record_replacements,
+    replacement_records,
+    resolve_replacements,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     requirement_page,
@@ -481,6 +488,8 @@ class ObjectiveJournal:
         report_ranges = [(p.start, p.end) for p in reporting]
         work_text = project_text(body.text, report_ranges)
         optional = optional_ranges(work_text)
+        corrections = requested_replacements(work_text) if identity and not reviewed else []
+        correction_scope: ReplacementScope | None = None
         work_body = body.model_copy(update={"text": work_text}) if reporting else body
         report_only = bool(reporting and not work_text.strip())
         if report_only and (reviewed or body.file_handoffs):
@@ -593,7 +602,7 @@ class ObjectiveJournal:
             return target, resolved, native, managed
 
         async def prepare() -> None:
-            nonlocal lookup, snapshot, roots, capture, edits
+            nonlocal lookup, snapshot, roots, capture, edits, correction_scope
             if report_only:
                 return
             if not reviewed:
@@ -602,6 +611,12 @@ class ObjectiveJournal:
                 if existing is not None:
                     # Only the commit path may replay the receipt or reject changed parameters.
                     return
+            if identity and corrections:
+                async with self.database.engine.connect() as connection:
+                    await connection.exec_driver_sql("BEGIN")
+                    correction_scope = await resolve_replacements(
+                        connection, identity, body.database_epoch, corrections
+                    )
             if command and self.registrations:
                 capture = await self.registrations.prepare_command(identity, work_body, command)
                 return
@@ -765,6 +780,7 @@ class ObjectiveJournal:
             routed = {}
             work: addressed_settings.Recipients = {}
             settings_only = False
+            changes = []
             plan_revision = 1
             if target is None:
                 await connection.execute(
@@ -902,6 +918,21 @@ class ObjectiveJournal:
                         for owner, ranges in work.items()
                     }
                 settings_only = bool(routed and not work and not native)
+                if corrections and not routed and not row["review_required"] and target == identity:
+                    scope = correction_scope
+                    if not scope or (scope.plan, scope.manifest) != (
+                        plan_revision,
+                        row["requirements_revision"],
+                    ):
+                        scope = await resolve_replacements(
+                            connection,
+                            target,
+                            body.database_epoch,
+                            corrections,
+                            through=plan_revision,
+                        )
+                    if scope:
+                        changes = scope.changes
                 if not routed:
                     if body.file_handoffs:
                         await supersede_rules(connection, objective_id, now)
@@ -932,7 +963,7 @@ class ObjectiveJournal:
                         "closure": row["closure"] if settings_only else "open",
                         "updated_at": now,
                         "requirements_revision": row["requirements_revision"]
-                        + int(bool(routed) and not settings_only),
+                        + int((bool(routed) and not settings_only) or bool(changes)),
                     },
                 )
                 if self.planning and not row["review_required"] and not routed:
@@ -1079,6 +1110,15 @@ class ObjectiveJournal:
                     work_text,
                     reporting=report_ranges,
                     optional=optional,
+                    extra_boundaries=[
+                        bound for edit in corrections for bound in (edit.start, edit.end)
+                    ],
+                )
+                await record_replacements(
+                    connection,
+                    replacement_records(
+                        objective_id, input_id, revision, body.database_epoch, digest, now, changes
+                    ),
                 )
                 transition_id = new_id("transition")
                 await connection.execute(
@@ -1147,7 +1187,7 @@ class ObjectiveJournal:
                 accept,
                 expected_database_epoch=body.database_epoch,
                 semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
-                prepare=prepare if self.planning or kind or command else None,
+                prepare=prepare if self.planning or kind or command or corrections else None,
                 response_projection=include_saved_plan
                 if reviewed and plan_view == "full"
                 else None,

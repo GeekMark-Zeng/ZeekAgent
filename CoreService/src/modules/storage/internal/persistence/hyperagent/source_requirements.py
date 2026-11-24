@@ -34,6 +34,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
     continued_sources,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    has_replacements,
+    replacement_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     objectives,
@@ -187,6 +191,9 @@ async def assign_sources(
 
 def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[int]:
     spans, targets = source_spans.c, target_resolutions.c
+    still_required = case(
+        (has_replacements(objective), replacement_source().is_(None)), else_=true()
+    )
     scoped = continued_sources(objective)
     owner = (
         select(targets.work_item_id)
@@ -206,6 +213,7 @@ def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[in
             spans.objective_id == objective,
             spans.source_revision >= restore_input_floor(objective),
             ~optional_span(),
+            still_required,
             or_(
                 ~objectives.c.review_required,
                 ~scoped.where(scoped.selected_columns.id == spans.source_input_id)
@@ -243,6 +251,7 @@ def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[in
                 spans.plan_revision == plan_outcomes.c.input_revision,
                 spans.owner_index == plan_outcomes.c.proposal_index,
                 ~optional_span(),
+                still_required,
             )
             .correlate(plan_outcomes)
             .exists(),
@@ -278,17 +287,22 @@ async def requirement_page(
                 objectives.c.input_revision,
                 objectives.c.requirements_revision,
                 objectives.c.review_required,
+                has_replacements(objective),
             ).where(objectives.c.id == objective)
         )
     ).first()
     if not version:
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
-    revision, manifest_version, review_required = version
+    revision, manifest_version, review_required, amended = version
     scope = await DirectoryCursor.for_query(
         connection, "source_requirements", f"{objective}:{revision}:{manifest_version}"
     )
     spans = source_spans.c
-    statement = select(source_spans, optional_span().label("is_optional")).where(
+    statement = select(
+        source_spans,
+        optional_span().label("is_optional"),
+        (replacement_source() if amended else literal(None)).label("replacement"),
+    ).where(
         spans.objective_id == objective, spans.source_revision >= restore_input_floor(objective)
     )
     if cursor:
@@ -309,6 +323,22 @@ async def requirement_page(
     if not page:
         return HyperRequirementPage(items=[], next_cursor=None)
     original = await original_texts(connection, objective, {row.source_input_id for row in page})
+    replacement_ids = {row.replacement for row in page if row.replacement}
+    revisions = (
+        dict(
+            (
+                await connection.execute(
+                    select(inputs.c.id, inputs.c.input_revision).where(
+                        inputs.c.objective_id == objective, inputs.c.id.in_(replacement_ids)
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+        if replacement_ids
+        else {}
+    )
     readmitted: set[str] = set()
     if review_required:
         scoped = continued_sources(objective)
@@ -389,6 +419,11 @@ async def requirement_page(
                 item.state = "evidence_stale"
         if review_required and row.source_input_id not in readmitted:
             item.state, item.evidence = "review_required", None
+        elif row.replacement in revisions:
+            item.state, item.evidence, item.required = "replaced", None, False
+            item.owner_task_id, item.participants = None, []
+            item.replacement_input_id = row.replacement
+            item.replacement_input_revision = revisions[row.replacement]
         items.append(item)
     last = page[-1]
     next_cursor = (

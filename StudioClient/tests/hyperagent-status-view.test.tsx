@@ -28,6 +28,34 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("opens the exact user correction for a replaced requirement", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const correction = "Replace the winter receipt with a delivery receipt.";
+  bridge.request.mockImplementation(async (op, options) => {
+    let items: Record<string, unknown>[] = [];
+    if (op === "listHyperRequirements") {
+      items = [{ id: "winter", text: "Publish the winter receipt.", state: "replaced", required: false,
+        replacement_input_id: "edit-receipt", replacement_input_revision: 2, participants: [] }];
+    } else if (op === "listHyperObjectiveInputs" && options.path.objective_id === "ledger" &&
+      options.query.input_revision === 2) {
+      items = [{ id: "edit-receipt", input_revision: 2, text: correction }];
+    }
+    return { status: 200, headers: {}, data: { items } };
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext({})}>
+    <DeliveryChecklist goal="ledger" revision="2:2" />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Delivery checklist" }));
+  const replaced = (await screen.findByText("Publish the winter receipt.")).closest("li")!;
+  expect(replaced.textContent).toContain("Replaced by instruction 2");
+  expect(replaced.textContent).not.toContain("Optional");
+  const view = within(replaced).getByRole("button", { name: "View replacement instruction" });
+  expect(view.getAttribute("aria-expanded")).toBe("false");
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperObjectiveInputs")).toBe(false);
+  fireEvent.click(view);
+  expect(await within(replaced).findByText(correction)).toBeTruthy();
+});
+
 it("separates optional work without a receipt from the verified delivery count", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async op => ({

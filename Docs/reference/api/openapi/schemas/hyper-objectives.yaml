@@ -1132,7 +1132,19 @@ HyperRequirement:
       - joint_verified
       - evidence_stale
       - review_required
+      - replaced
       title: State
+    replacement_input_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Replacement Input Id
+    replacement_input_revision:
+      anyOf:
+      - type: integer
+        minimum: 1.0
+      - type: 'null'
+      title: Replacement Input Revision
     evidence:
       anyOf:
       - $ref: '../openapi.yaml#/components/schemas/HyperRequirementEvidence'

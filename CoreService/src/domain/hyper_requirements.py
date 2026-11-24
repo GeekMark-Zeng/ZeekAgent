@@ -49,7 +49,12 @@ class HyperRequirement(StrictModel):
         "joint_verified",
         "evidence_stale",
         "review_required",
+        "replaced",
     ]
+    replacement_input_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    replacement_input_revision: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     evidence: HyperRequirementEvidence | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

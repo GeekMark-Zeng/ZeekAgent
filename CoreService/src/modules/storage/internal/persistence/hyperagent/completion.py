@@ -48,6 +48,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.seats import occu
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
     delivery_sources,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
+    has_replacements,
+    replacement_source,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
@@ -72,7 +76,10 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     current = (
         await connection.execute(
             select(
-                objectives.c.input_revision, objectives.c.requirements_revision, has_optional(goal)
+                objectives.c.input_revision,
+                objectives.c.requirements_revision,
+                has_optional(goal),
+                has_replacements(goal),
             )
             .join(
                 inputs,
@@ -90,7 +97,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     ).first()
     if not current:
         return None
-    revision, requirements_revision, with_optional = current
+    revision, requirements_revision, with_optional, with_replacements = current
     necessary = required_targets(goal, revision) if with_optional else None
     floor = restore_input_floor(goal)
     # Most active plans still have missing receipts. Keep those checks ahead of reading proofs.
@@ -99,6 +106,8 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         s.source_revision >= floor,
         or_(s.evidence.is_(None), s.plan_revision.is_distinct_from(revision)),
     )
+    if with_replacements:
+        missing = missing.where(replacement_source().is_(None))
     unassigned = select(t.proposal_index).where(
         t.objective_id == goal, t.input_revision == revision, t.work_item_id.is_(None)
     )
@@ -165,14 +174,14 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         blockers.append(requested_start_pending(goal, revision, epoch))
     if await connection.scalar(select(or_(*blockers))):
         return None
-    joint_sources = (
-        select(s.start_offset)
-        .where(s.objective_id == goal, s.source_revision >= floor, s.joint_required)
-        .exists()
+    joint_query = select(s.start_offset).where(
+        s.objective_id == goal, s.source_revision >= floor, s.joint_required
     )
+    if with_replacements:
+        joint_query = joint_query.where(replacement_source().is_(None))
     incomplete, joint_required = (
         await connection.execute(
-            select(incomplete_handoffs(goal, revision, necessary), joint_sources)
+            select(incomplete_handoffs(goal, revision, necessary), joint_query.exists())
         )
     ).one()
     if incomplete:
@@ -184,7 +193,9 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     optional_reports: dict[str, dict[str, str]] = {}
     undelivered = 0
     last_source_revision = None
-    sources = delivery_sources(check_joint=joint_required, with_optional=with_optional)
+    sources = delivery_sources(
+        check_joint=joint_required, with_optional=with_optional, with_replacements=with_replacements
+    )
     async with connection.stream(sources, {"source_objective": goal}) as result:
         async for page in result.mappings().partitions(200):
             for row in page:

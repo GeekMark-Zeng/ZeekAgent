@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { records, text } from "../../state/records";
+import { number, records, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { CoordinationInstruction } from "./CoordinationMemorySource";
 import { WorkItemLink } from "./WorkItemLink";
 
 const labels: Record<string, string> = {
@@ -15,6 +16,22 @@ const labels: Record<string, string> = {
   evidence_stale: "Evidence needs rechecking",
   review_required: "Recovery review required",
 };
+
+function ReplacementInstruction({ goal, source, revision }: { goal: string; source: string; revision: number }) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return <>
+    <button type="button" className="text-button" aria-expanded={open} aria-controls={id}
+      aria-label={t("View replacement instruction")} onClick={() => setOpen(!open)}>
+      <Glyph name={open ? "caret" : "chevron"} size={12} />
+      {t("Replaced by instruction {revision}").replace("{revision}", String(revision))}
+    </button>
+    <div id={id} className="hyper-passage-scroll">
+      {open && <CoordinationInstruction basis={{ objective_id: goal, input_id: source, input_revision: revision }} />}
+    </div>
+  </>;
+}
 
 function Outcomes({ goal }: { goal: string }) {
   const page = useCoordinationPage("listHyperRequirements", {}, { objective_id: goal });
@@ -29,9 +46,11 @@ function Outcomes({ goal }: { goal: string }) {
           return (
             <li key={text(item.id)}>
               <p data-no-i18n>{text(item.text)}</p>
-              <small data-status={text(item.state)} data-optional={item.required === false || undefined}>
+              {item.state === "replaced" ? <ReplacementInstruction goal={goal}
+                source={text(item.replacement_input_id)} revision={number(item.replacement_input_revision)} />
+              : <small data-status={text(item.state)} data-optional={item.required === false || undefined}>
                 {item.required === false ? t("Optional · {status}").replace("{status}", status) : status}
-              </small>
+              </small>}
               {records(item.participants).map((person, index) => {
                 const id = text(person.task_id), key = text(item.id) + ":" + index;
                 const label = text(person.workspace_name) || text(person.outcome);
