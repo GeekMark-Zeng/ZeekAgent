@@ -75,6 +75,13 @@
   overflow: auto;
   background: var(--base);
 }
+.browser-panel-error {
+  margin: 0;
+  padding: 2px 14px 8px;
+  color: var(--red);
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-small, 12px);
+}
 .browser-panel-empty {
   display: flex;
   height: 100%;

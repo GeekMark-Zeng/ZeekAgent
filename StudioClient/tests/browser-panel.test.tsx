@@ -18,7 +18,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderPreview(zoomFactor = () => 1) {
+function renderPreview(zoomFactor = () => 1, display = vi.fn().mockResolvedValue(undefined)) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -48,7 +48,7 @@ function renderPreview(zoomFactor = () => 1) {
     toJSON: () => ({}),
   });
   const id = "a".repeat(48);
-  const display = vi.fn().mockResolvedValue(undefined);
+  const inspect = vi.fn().mockResolvedValue(undefined);
   window.zeekDesktop = {
     browser: {
       zoomFactor,
@@ -76,7 +76,7 @@ function renderPreview(zoomFactor = () => 1) {
         ],
       }),
       display,
-      inspect: vi.fn(),
+      inspect,
       onChanged: () => () => {},
     },
   } as never;
@@ -91,8 +91,65 @@ function renderPreview(zoomFactor = () => 1) {
       />
     </PreferencesProvider>,
   );
-  return { display, id, panelBounds, surface: container.querySelector<HTMLDivElement>(".browser-panel-surface")! };
+  const surface = container.querySelector<HTMLDivElement>(".browser-panel-surface")!;
+  return { display, inspect, id, panelBounds, surface };
 }
+
+it("keeps a live page visible beside a toolbar tooltip and hides it when the tooltip covers the page", async () => {
+  const { id, surface, display } = renderPreview();
+  const placement = { sessionId: "s1", executionId: id, rectangle: { x: 100, y: 100, width: 300, height: 200 } };
+  await waitFor(() => expect(display).toHaveBeenCalledWith(expect.objectContaining(placement)));
+  const tip = document.createElement("div");
+  tip.setAttribute("role", "tooltip");
+  let bounds = new DOMRect(10, 20, 60, 30);
+  tip.getBoundingClientRect = () => bounds;
+  document.body.append(tip);
+  surface.scrollLeft = 20;
+  fireEvent.scroll(surface);
+  try {
+    await waitFor(() => expect(display).toHaveBeenLastCalledWith({ ...placement, offset: { x: 20, y: 0 } }));
+    bounds = new DOMRect(90, 110, 60, 30);
+    tip.style.left = "90px";
+    await waitFor(() => expect(display).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessionId: "s1", executionId: id, rectangle: undefined,
+    })));
+  } finally {
+    tip.remove();
+  }
+  await waitFor(() => expect(display).toHaveBeenLastCalledWith({ ...placement, offset: { x: 20, y: 0 } }));
+});
+
+it("waits for native placement before inspection and shows a rejection beside the live page", async () => {
+  let acknowledge!: () => void;
+  const placed = new Promise<void>(resolve => { acknowledge = resolve; });
+  const { display, inspect, id } = renderPreview(() => 1, vi.fn().mockReturnValue(placed));
+  const button = await screen.findByRole("button", { name: "Inspect manually" }) as HTMLButtonElement;
+  await waitFor(() => expect(display).toHaveBeenCalledWith(expect.objectContaining({
+    rectangle: expect.any(Object), executionId: id,
+  })));
+  expect(button.disabled).toBe(true);
+  acknowledge();
+  await waitFor(() => expect(button.disabled).toBe(false));
+  inspect.mockRejectedValueOnce(new Error("This inspection has ended."));
+  fireEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toBe("This inspection has ended.");
+  fireEvent.click(button);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(inspect).toHaveBeenLastCalledWith({ sessionId: "s1", executionId: id }, false);
+});
+
+it("clears a failed placement after the host displays the resized page", async () => {
+  let attempts = 0;
+  const display = vi.fn(async ({ rectangle }) => {
+    if (rectangle && ++attempts === 1) throw new Error("Window bounds changed.");
+  });
+  renderPreview(() => 1, display);
+  expect((await screen.findByRole("alert")).textContent).toBe("Window bounds changed.");
+  fireEvent(window, new Event("resize"));
+  await waitFor(() => expect(attempts).toBe(2));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect((screen.getByRole("button", { name: "Inspect manually" }) as HTMLButtonElement).disabled).toBe(false);
+});
 
 it("hides native preview while docking or showing a modal and restores only the owning session", async () => {
   const { display, id } = renderPreview();

@@ -229,6 +229,14 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 修复后，监督程序只向验证进程传递该数值选项。三档测试均由 Studio 将预期网页矩形转换为屏幕像素，再在每显示器 DPI 感知的测试线程中用 Win32 独立读取原窗口。四条边均精确匹配，隐藏再打开后仍是原执行和原窗口。此测试使用同一块显示器上的应用比例，跨物理显示器移动另需多屏设备核对。[Windows 窗口回归](../../CoreService/tests/integrations/test_recyclable_browser_host.py) · [Electron 屏幕坐标](https://www.electronjs.org/docs/latest/api/screen#screendiptoscreenrectwindow-rect-windows) · [Windows 窗口矩形](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowrect)
 
+### 从独立工作区网页返回协调草稿
+
+在 125% 应用显示比例的 Windows 包上，工作区原网页位于窗口右侧，左侧工具提示的右边缘约为 118 CSS 像素，网页左边缘约为 1,075 CSS 像素。早期客户端仍会收起网页，用户可以点击「手动检查」，宿主随后拒绝。复测时保留同一提示，最终包继续显示网页，接管状态从「等待当前步骤结束」转为「手动检查中」。覆盖页面的提示、模态对话框和停靠拖动分别有隐藏与恢复回归。[桌面面板测试](../../StudioClient/tests/browser-panel.test.tsx)
+
+同一包使用临时用户目录和本机模型。工作区调用浏览器输入工具写入“你”，在该页实际进入手动检查后切回协调台。测试通过 Chromium 的组合输入接口向真实草稿传入 `zi` 并提交“子”，随后发送输入法标记的回车。Windows UI Automation 分别从工作区输入框、协调输入框、重新展示的原工作区输入框读到“你、子、你”。返回时核对到原窗口句柄、执行编号和进程。关闭并重新打开 Studio 后，协调草稿仍是“子”，新建目标数为零。手动检查结束后，原浏览器执行按预期要求重新验收，另一次独立自动验证通过。五次模型请求均仅发往本机，输出上限为 128,000 Token。[Windows 控件读取方式](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/obtaining-ui-automation-elements)
+
+本轮输入由测试驱动，覆盖正式程序的组合输入、切换和持久化。上一轮物理键盘操作的记录仍只确认网页侧选择“你”并撤回未选的 `hao`。本轮草稿原图保存在本机 `.dev/studio-client/tmp/hyperagent-composition-b896e6e2fa/studio-draft.png`。
+
 #### 工作台缩放时的原网页预览
 
 复现时，工作台放大到 150%，验证区域的逻辑尺寸为 240 × 160 CSS 像素。原宿主仍按 240 × 160 放置网页和输入遮罩，还漏掉了工作台内容视图的左、上偏移。修复后，两者在窗口内共同占用 360 × 240 个设备无关像素。工作台滚动 60 × 50 CSS 像素时，原网页移动 90 × 75 个设备无关像素；Chromium 中读取的验证视口始终为 1,280 × 720。滚动时保持同一页面及其人工检查状态，超出工作台边界的显示请求会收起该页。

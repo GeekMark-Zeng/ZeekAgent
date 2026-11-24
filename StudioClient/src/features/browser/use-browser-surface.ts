@@ -1,6 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import type { BrowserRectangle } from "../../../desktop/browser/tab-contract";
 
+const transientOverlays = '[role="tooltip"], .toast-region .toast';
+
 export function useBrowserSurface(
   surface: RefObject<HTMLDivElement | null>,
   visible: boolean,
@@ -21,9 +23,6 @@ export function useBrowserSurface(
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        const obstructed = !!document.querySelector(
-          '[aria-modal="true"], [role="dialog"], [role="tooltip"], .menu-surface, .toast-region .toast',
-        );
         const rect = element.getBoundingClientRect();
         const left = rect.left + element.clientLeft;
         const top = rect.top + element.clientTop;
@@ -31,6 +30,12 @@ export function useBrowserSurface(
         const y = Math.max(0, Math.ceil(top));
         const width = Math.floor(Math.min(rect.right, left + element.clientWidth, window.innerWidth)) - x;
         const height = Math.floor(Math.min(rect.bottom, top + element.clientHeight, window.innerHeight)) - y;
+        const obstructed = document.querySelector('[aria-modal="true"], [role="dialog"], .menu-surface') ||
+          [...document.querySelectorAll(transientOverlays)].some(overlay => {
+            const box = overlay.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && box.right > x && box.left < x + width &&
+              box.bottom > y && box.top < y + height && getComputedStyle(overlay).visibility !== "hidden";
+          });
         const rectangle =
           visible && !dragging && !obstructed && width > 0 && height > 0
             ? { x, y, width, height }
@@ -47,12 +52,15 @@ export function useBrowserSurface(
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
-    const mutations = new MutationObserver(update);
+    const mutations = new MutationObserver(changes => {
+      if (changes.some(change => change.attributeName !== "style" ||
+        (change.target instanceof Element && change.target.closest('[role="tooltip"], .toast-region')))) update();
+    });
     mutations.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["aria-modal", "class"],
+      attributeFilter: ["aria-modal", "class", "role", "hidden", "style"],
     });
     const dragStart = (event: PointerEvent) => {
       if (

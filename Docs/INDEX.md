@@ -84,7 +84,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-24 | 1a74525159a9 |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-24 | 6d2a0d21204f |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-21 | 9607a71274d4 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-13 | e2295c566c84 |
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-24 | 2c17a22c32ac |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-24 | 44a1a9db476e |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

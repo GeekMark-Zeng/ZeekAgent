@@ -32,7 +32,11 @@ export function AgentBrowserPanel({
   const surface = useRef<HTMLDivElement>(null);
   const state = useVerificationBrowserState(sessionId);
   const [background, setBackground] = useState(false);
-  const [error, setError] = useState("");
+  const [inspectionError, setInspectionError] = useState("");
+  const [placementError, setPlacementError] = useState("");
+  const error = inspectionError || placementError;
+  const [presented, setPresented] = useState("");
+  const placement = useRef(0);
   const zoom = useSyncExternalStore(onStudioResize, readStudioZoom);
   const execution = state?.executions.find(
     (item) => item.id === executionId && item.session_id === sessionId &&
@@ -52,15 +56,20 @@ export function AgentBrowserPanel({
   }, [execution?.title, execution?.url, execution?.entry_path, onTitle, t]);
   const display = useCallback(
     (rectangle?: BrowserRectangle, offset?: { x: number; y: number }) => {
-      if (!sessionId) return;
-      void window.zeekDesktop?.browser
-        ?.display({
-          sessionId,
-          executionId,
-          rectangle,
-          offset,
-        })
-        .catch((error) => setError(error.message));
+      const revision = ++placement.current;
+      if (!rectangle) setPresented("");
+      const browser = window.zeekDesktop?.browser;
+      if (!sessionId || !browser) return;
+      void browser.display({ sessionId, executionId, rectangle, offset }).then(() => {
+        if (revision !== placement.current) return;
+        setPresented(rectangle ? executionId : "");
+        setPlacementError("");
+      }, error => {
+        if (revision === placement.current) {
+          setPresented("");
+          setPlacementError(error.message);
+        }
+      });
     },
     [sessionId, executionId],
   );
@@ -95,15 +104,17 @@ export function AgentBrowserPanel({
             {!background && visible && (
               <button
                 className="button secondary"
-                disabled={execution.control === "requested"}
-                onClick={() =>
+                disabled={execution.control === "requested" ||
+                  (execution.control !== "manual" && presented !== executionId)}
+                onClick={() => {
+                  setInspectionError("");
                   void window.zeekDesktop?.browser
                     ?.inspect(
                       { sessionId, executionId },
                       execution.control === "manual",
                     )
-                    .catch((error) => setError(error.message))
-                }
+                    .catch((error) => setInspectionError(error.message));
+                }}
               >
                 {t(
                   execution.control === "manual"
@@ -121,6 +132,7 @@ export function AgentBrowserPanel({
       <div className="browser-panel-status" role="status">
         {t(execution ? "Browser verification" : "Verification finished")}
       </div>
+      {error && <p className="browser-panel-error" role="alert">{t(error)}</p>}
       <div className="browser-panel-surface" ref={surface}>
         {execution && !background && (
           <div
@@ -141,7 +153,7 @@ export function AgentBrowserPanel({
                   : "Verification finished",
               )}
             </strong>
-            {!!(error || state?.error) && <p>{error || state?.error}</p>}
+            {!!state?.error && !error && <p>{state.error}</p>}
           </div>
         )}
       </div>
