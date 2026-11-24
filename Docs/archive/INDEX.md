@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-24 | aa7244828039 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-24 | 80a67cd86cc9 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -337,7 +337,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [从已有执行与工作区结果继续](verification/core-service/hyperagent-execution-references-2026-11-22.md) | historical | 2026-11-22 | 47005fc9544c |
 | [同一份离线库存修复的四组回放](verification/core-service/hyperagent-inventory-replay-2026-11-22.md) | historical | 2026-11-22 | fd39b77d6566 |
 | [全局目标、数据库恢复与桌面验收](verification/core-service/hyperagent-objectives-review-2026-11-21.md) | historical | 2026-11-21 | e2f111475898 |
-| [HyperAgent 最终 Windows 包同题对照](verification/core-service/hyperagent-packaged-inventory-2026-11-23.md) | historical | 2026-11-24 | 579cad3bed8d |
+| [HyperAgent 最终 Windows 包同题对照](verification/core-service/hyperagent-packaged-inventory-2026-11-23.md) | historical | 2026-11-24 | 1422519fa83f |
 | [三个工作区在同一目标下交接、失败和停止](verification/core-service/hyperagent-three-workspace-stop-2026-11-22.md) | historical | 2026-11-22 | 713026507906 |
 | [一句话复杂开发任务：综合性能验收](verification/core-service/integrated-performance-2026-10-22.md) | historical | 2026-10-22 | cbfdd9e7a167 |
 | [简短记账需求：普通与 Goal 对照](verification/core-service/ledger-pair-2026-11-08.md) | historical | 2026-11-08 | 94277818a56a |
