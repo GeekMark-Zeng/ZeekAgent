@@ -5,6 +5,10 @@ reviewed: 2026-11-24
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-24 后台执行期间按发生变化的任务刷新
+
+当一个工作区开始或结束一次模型、工具或执行图尝试时，其他会话和目标曾跟着刷新。旧构建在同时打开长会话、8 万行 Diff 和 20 张工单时发出 3,438 次桌面 HTTP 请求，后台任务在测试的 90 秒排空期限内成功 10 项。按实际 Run 和执行实例刷新后，相同条件的两轮分别发出 1,154、1,166 次请求，每轮 20 项全部验收通过。工单详情从点击到可见的 p95 从 312.1 毫秒降到 157.4 和 156.8 毫秒。[完整指标与原图位置](../../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开) · [事件回归](../../../../StudioClient/tests/agent-event-refresh.test.ts)
+
 ## 2026-11-24 输入期间候选工作区发生变化
 
 在 Windows 打包客户端输入“我指的是支”后，另一客户端把同一问题的候选改为「Dispatch」。继续补全“我指的是支付主线”并点击发送，界面保留完整草稿，服务端仍是第 1 版指令。明确点击「作为新指令发送」后才产生第 2 版。退出并重新打开后两份原话均可查，既有的七次工作区执行保留，本次没有新建工作区执行。规划请求分别在首次创建和明确发新指令时产生，两次均使用本机模型，最大输出均为 128,000 Token。回归另覆盖回执丢失后再次变更候选并重试，重试沿用原请求的操作和提交键。[工作区回答回归](../../../../StudioClient/tests/hyperagent-workspace-reply.test.tsx)

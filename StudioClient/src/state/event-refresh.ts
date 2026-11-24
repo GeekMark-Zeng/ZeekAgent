@@ -2,7 +2,14 @@ import type { OperationId } from "../contracts/operation-types";
 import type { ServiceEvent } from "../bridge/protocol";
 import { runOperationQueries, workspaceIntakeQueries, type CoreApi, type RefreshScope } from "./api";
 
+const modelAttempts: Partial<Record<string, readonly OperationId[]>> = {
+  "attempt.started": ["listAttempts", "getRunOutputRate"],
+  "attempt.finished": ["listAttempts", "getRunOutputRate", "getRun", "listInvocations", "getInvocation"],
+};
+
 const operations: Record<string, readonly OperationId[]> = {
+  "attempt.started": ["listAttempts"],
+  "attempt.finished": ["listAttempts"],
   "run.recovery.changed": runOperationQueries,
   "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask", "getHyperLatestProgressReport"],
   "hyper.context.recorded": ["getHyperObjectiveContext"],
@@ -184,12 +191,13 @@ export class EventRefresh {
       this.pending.set("getHyperNotificationPreferences", { operation: "getHyperNotificationPreferences" });
       this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
     }
+    const attemptUpdates = event.payload.kind === "model" ? modelAttempts[event.type] : undefined;
     const selected = coordinationMemory
       ? (["listHyperMemories", "getHyperMemory", "listHyperContextSources"] as const)
       : event.type === "configuration.changed" &&
       event.payload.resource_kind === "hyperagent"
         ? ["getHyperAgent" as const]
-        : reminders || intake || profileChange || profileBatch ? [] : operations[event.type];
+        : reminders || intake || profileChange || profileBatch ? [] : attemptUpdates ?? operations[event.type];
     if (selected) {
       for (const operation of selected) {
         if (coordinationMemory && typeof event.payload.memory_id === "string") {
@@ -205,6 +213,9 @@ export class EventRefresh {
           operation === "listHyperObjectives"
         ) {
           this.pending.set(operation, { operation });
+        } else if (operation === "getInvocation" && event.invocation_id) {
+          const invocation_id = event.invocation_id;
+          this.pending.set(JSON.stringify([operation, invocation_id]), { operation, scope: { invocation_id } });
         } else if (
           typeof event.payload.objective_id === "string" &&
           event.type.startsWith("hyper.")

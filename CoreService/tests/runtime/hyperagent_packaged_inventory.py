@@ -58,7 +58,7 @@ def inventory_provider(replay, proposals, owners, observations, traffic):
 
 
 @asynccontextmanager
-async def status_events(client):
+async def status_events(client, *, event_types=None):
     # Subscribe before making changes. Capture the current pulse before each authoritative read.
     pulse = asyncio.Event()
     async with client.stream(
@@ -70,6 +70,8 @@ async def status_events(client):
             nonlocal pulse
             async for line in stream.aiter_lines():
                 if line.startswith("data:"):
+                    if event_types is not None and json.loads(line[5:])["type"] not in event_types:
+                        continue
                     previous, pulse = pulse, asyncio.Event()
                     previous.set()
             raise RuntimeError(

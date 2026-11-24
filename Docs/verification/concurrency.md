@@ -373,6 +373,28 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 在 `CoreService` 目录设置环境变量 `ZEEK_LOAD_TEST=1`，运行 `.venv/Scripts/python.exe -m pytest tests/runtime/test_hyperagent_plan_publication_load.py -o junit_family=legacy --junitxml=../.dev/core-service/tmp/publication.xml`。每组使用 21 个独立目标，XML 同时保留发布处理时间与停止请求时间，p95 取按耗时排序的第 20 个样本。[原生 HTTP 回归](../../CoreService/tests/runtime/test_hyperagent_plan_publication_load.py)
 
+### 二十项工单与长会话及大型 Diff 同时打开
+
+2026 年 11 月 24 日，在 Windows 11、AMD Ryzen AI 9 HX 470、24 个逻辑处理器、系统可见内存约 62 GiB 的机器上，打开两个 1,305 × 1,050 的 Studio 窗口。一个由正常的托管服务提供 240 轮历史对话，同时打开前后版本各 40,000 行的文件差异。另一个通过外部连接模式访问同一服务，展示分属五个工作区的 20 张真实工单。这轮使用独立数据库、只读工作区权限和本机模型，五个任务在途时开始测量。另一个全天回放同期运行。
+
+两个窗口都运行生产主进程、preload 和 React 包。专用 Electron 测试入口负责发送原生鼠标事件和记录渲染时间。启动时逐字节比对发行包中 58 个客户端文件以及 1,481 个服务源码文件，并检查两个渲染器的沙箱和 Node 隔离。每轮点开 20 张不同工单，再回访 4 张。计时从可信指针事件开始，到页面实际展开或对应详情出现后的下一渲染帧结束。历史窗口同时滚动对话和 Diff，跨页读回第一个删除行、最后一个新增行的确切正文。页面中共有 480 条历史消息以及创建样本差异的另外一条消息。
+
+| 现场指标 | 修复前 | 修复后第一轮 | 修复后第二轮 |
+|---|---:|---:|---:|
+| 工单展开反馈 p95（ms） | 68.0 | 66.9 | 66.6 |
+| 工单完整详情 p95（ms） | 312.1 | 157.4 | 156.8 |
+| 工单完整详情最大值（ms） | 531.5 | 281.3 | 280.5 |
+| 同期完成的 Diff 首尾切换 | 22 | 23 | 23 |
+| 长会话窗口／协调窗口完成的 HTTP 请求 | 2,319／1,119 | 791／363 | 804／362 |
+| 切回原工作区后至目标持久结案 | 90 秒期限内未结案 | 70.64 秒 | 70.55 秒 |
+| 成功的工作区 Run／正式最终通知 | 10／0 | 20／1 | 20／1 |
+
+修复前，工作区内模型、工具或执行图的每次尝试开始和结束都会触发全部已订阅查询刷新。仅长会话窗口就重读了 105 次服务商列表。现在尝试变更只刷新对应 Run 的尝试记录。模型尝试另刷新本次输出速率，结束时更新该 Run 和对应执行实例的用量。多个并发实例仍各自取得最新记录。四个定向回归先复现了其他会话、其他目标和无关执行实例被重读，再核对修复后的实际请求范围。[事件刷新回归](../../StudioClient/tests/agent-event-refresh.test.ts)
+
+切到另一工作区并返回时，五个在途任务、派工回执和数据库代次均保持原身份。第二轮还直接核对了托管监督进程和服务进程的 PID。每轮修复后各有 20 次读取文件和 20 次正式验收提交成功，5 个名额全部归还，只有一份最终通知。实际收到的 81 次本机模型请求均指定 128,000 Token 的最大输出，其中只有一次协调规划。表中 HTTP 计数覆盖两个窗口从连接到退出的完整观察期，基线在排空期限到达时停止，数字没有按相同成功任务数折算。
+
+复现时，在 `CoreService` 设置 `ZEEK_HYPER_STUDIO_LOAD=1`、`STUDIO_LIVE_RUNTIME=1`，将 `ZEEK_HYPER_COMPARE_STUDIO` 指向与当前构建一致的 Windows 发行包 exe，然后运行 `.venv/Scripts/python.exe -m pytest -qs tests/runtime/test_hyperagent_studio_workload.py`。本机汇总在 `.dev/studio-client/reports/hyperagent-mixed-ui-20261124/comparison.json`，其中逐轮列出隔离目录和原图。修复后桌面 ASAR 的 SHA-256 为 `02b96c41cb740805740e139b2fe541b7684f2157f5750f27c1c6a7a0779c13e4`。[可重复混合负载](../../CoreService/tests/runtime/test_hyperagent_studio_workload.py)
+
 ### HyperAgent 大队列冷读与停止
 
 修改前的基线为 `0b40190`。在同一台 Windows 设备上，从一次真实的协调受理和工作区登记生成隔离样本，按相同结构扩为 100、1,000、10,000 个独立工单。每项均有需求、工作区定位与计划节点，原规划作业也保存对应数量的建议。每档各做 21 轮，按目标和有效活动 `ready` 筛选，每页 50 项。将 21 个耗时从小到大排序，取第 20 个为 p95。每次读取前关闭 SQLite 连接池并清空 SQLAlchemy 的编译缓存。操作系统文件缓存保留。运行时复用的 SQL 结构只由布尔条件决定，权限、游标、绑定的 Run 和状态每次在当前事务中求值。[可重复的规模与语义回归](../../CoreService/tests/api/test_hyperagent_queue_scale.py)

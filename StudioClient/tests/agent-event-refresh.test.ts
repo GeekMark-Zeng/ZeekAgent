@@ -60,6 +60,39 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
   };
 }
 
+it.each([
+  ["attempt.started", "model", ["listAttempts", "getRunOutputRate"]],
+  ["attempt.finished", "model", ["listAttempts", "getRunOutputRate", "getRun", "listInvocations", "getInvocation"]],
+  ["attempt.started", "tool", ["listAttempts"]],
+  ["attempt.finished", "graph", ["listAttempts"]],
+] as const)("refreshes only the affected readers for %s (%s)", (type, kind, expected) => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const run_id of ["r1", "another"]) {
+    for (const op of ["listAttempts", "getRunOutputRate", "getRun", "listInvocations"] as const) {
+      api.watch(op, { path: { run_id } });
+    }
+  }
+  for (const invocation_id of ["worker-a", "worker-b", "unrelated"]) {
+    api.watch("getInvocation", { path: { invocation_id } });
+  }
+  api.watch("listMessages", { path: { session_id: "long-history" } });
+  api.watch("listHyperTasks", { query: { objective_id: "another-board" } });
+  api.watch("listSessions");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (const invocation_id of ["worker-a", "worker-b"]) {
+    queue.accept({ ...event(type, { kind }), invocation_id });
+  }
+  vi.advanceTimersByTime(250);
+  const requested = read.mock.calls.map(([op, opts]) => [op, opts?.path?.run_id || opts?.path?.invocation_id]);
+  const matching = expected.flatMap((op) =>
+    op === "getInvocation" ? [[op, "worker-a"], [op, "worker-b"]] : [[op, "r1"]],
+  );
+  expect(requested.sort()).toEqual(matching.sort());
+  queue.dispose();
+});
+
 it("refreshes open workspace intake and queue views when another client pauses new dispatches", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

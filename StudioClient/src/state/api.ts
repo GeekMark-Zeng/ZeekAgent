@@ -18,7 +18,7 @@ import {
   snapshotExpired,
 } from "./resource-errors";
 
-export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id"> & {
+export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id" | "invocation_id"> & {
   operation_id?: string;
   objective_id?: string;
   task_id?: string;
@@ -332,6 +332,8 @@ export class CoreApi {
             "getHyperObjectiveProgress",
           ].includes(query.operation)) &&
         (!operation || query.operation === operation) &&
+        (query.operation !== "getInvocation" || !scope?.invocation_id ||
+          query.options.path?.invocation_id === scope.invocation_id) &&
         (!scope?.reminderCounts || query.options.query?.include_reminder_count === true) &&
         (!scope?.directorySearch || !!query.options.query?.query) &&
         (!scope?.workspace_id || query.operation !== "getHyperTask" ||
