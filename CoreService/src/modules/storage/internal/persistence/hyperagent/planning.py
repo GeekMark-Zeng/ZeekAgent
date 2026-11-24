@@ -51,6 +51,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.memory_sources im
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     activate_deferred,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_continuations import (
+    continue_native_work,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
     link_directories,
 )
@@ -786,7 +789,7 @@ class PlanningJournal:
             )
         ):
             result.plan, result.reason = None, "native_recipient_unclear"
-        added_requirement = (
+        added_requirement, retained = (
             await self.targets.from_plan(
                 tx,
                 decision,
@@ -796,7 +799,7 @@ class PlanningJournal:
                 native,
             )
             if result.plan
-            else False
+            else (False, {})
         )
         if result.plan and result._project_directories:
             await link_directories(tx, decision, result._project_directories, self.registrations)
@@ -807,6 +810,7 @@ class PlanningJournal:
                 decision["input_revision"],
                 result.plan.source_assignments or [],
                 native.passages,
+                retained=retained,
             )
             added_requirement = True
         if result.plan:
@@ -823,6 +827,8 @@ class PlanningJournal:
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )
+        if retained:
+            await continue_native_work(tx, decision, retained)
         if result.plan:
             tx.may_unblock_runs = True
         version = await tx.connection.scalar(

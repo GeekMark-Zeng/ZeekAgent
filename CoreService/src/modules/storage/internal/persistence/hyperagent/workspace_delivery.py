@@ -15,6 +15,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources 
     RECHECK_COMPLETION,
     has_optional,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    RECHECK as RECHECK_PLAN,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -53,7 +59,7 @@ async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_repl
             w.id == limit.work_item_id,
             w.session_id == run.session_id,
             w.input_revision == objectives.c.input_revision,
-            a.input_revision == w.input_revision,
+            assignment_in_plan(w.input_revision),
             a.run_id == run.id,
             a.generation == run.generation,
             a.run_limit_ref == limit.id,
@@ -77,6 +83,8 @@ async def settle_resumed_delivery(database: Database) -> bool:
             t.cause_ref,
             t.database_epoch,
             t.action,
+            t.expected_version,
+            t.input_revision,
             current.label("current_scope"),
             w.management_state,
             w.intent,
@@ -87,12 +95,12 @@ async def settle_resumed_delivery(database: Database) -> bool:
             )
         )
         .where(
-            t.action.in_(("settle_delivery", RECHECK_COMPLETION)),
+            t.action.in_(("settle_delivery", RECHECK_COMPLETION, RECHECK_PLAN)),
             t.scope_kind == "work_item",
             t.status == "pending",
             t.objective_id == g.id,
             or_(
-                t.action == RECHECK_COMPLETION,
+                t.action.in_((RECHECK_COMPLETION, RECHECK_PLAN)),
                 and_(current, w.management_state == "managed", w.intent == "active"),
             ),
         )
@@ -116,8 +124,17 @@ async def settle_resumed_delivery(database: Database) -> bool:
             and (item.management_state == "detached" or item.intent in ("paused", "stopped"))
         )
         data = None
-        if same_epoch and item.action == "settle_delivery":
-            data = await conn.scalar(
+        retained = item.action == RECHECK_PLAN
+        if same_epoch and (
+            item.action == "settle_delivery"
+            or (
+                retained
+                and item.current_scope
+                and item.management_state == "managed"
+                and item.intent == "active"
+            )
+        ):
+            candidate = (
                 select(runs.c.snapshot_json)
                 .join(assignments, a.run_id == runs.c.id)
                 .where(
@@ -128,6 +145,11 @@ async def settle_resumed_delivery(database: Database) -> bool:
                     runs.c.status == "succeeded",
                 )
             )
+            if retained:
+                candidate = candidate.where(
+                    a.generation == item.expected_version, assignment_in_plan(item.input_revision)
+                )
+            data = await conn.scalar(candidate)
         await conn.execute(
             update(transitions)
             .where(t.id == receipt)
@@ -137,7 +159,10 @@ async def settle_resumed_delivery(database: Database) -> bool:
                 version=t.version + 1,
             )
         )
-        if data:
+        if data and retained:
+            await source_evidence.publish_evidence(tx, Run.model_validate(data))
+            await completion.publish_completion(tx, item.scope_id)
+        elif data:
             await publish_workspace_delivery(tx, Run.model_validate(data), announce_reply=True)
         elif recheck:
             await completion.publish_completion(tx, item.scope_id)

@@ -35,6 +35,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources 
     optional_span,
     required_targets,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    RECHECK as RECHECK_PLAN,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.prerequisite_reads import (
     incomplete_handoffs,
 )
@@ -105,7 +108,7 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
         transitions.c.database_epoch == epoch,
         transitions.c.action != RECHECK_COMPLETION,
         or_(
-            transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery")),
+            transitions.c.action.not_in(("recheck_handoff", "revalidate_delivery", RECHECK_PLAN)),
             transitions.c.input_revision == revision,
         ),
         transitions.c.status.in_(("pending", "held", "leased")),

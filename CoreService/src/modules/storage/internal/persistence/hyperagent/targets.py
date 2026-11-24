@@ -45,6 +45,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
     subject_changed,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.previous_placements import (
+    PriorPlacement,
     previous_workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
@@ -259,7 +260,7 @@ class TargetJournal:
         hints: dict[str, list[HyperWorkspaceSummary]],
         project_directories: dict[str, DirectoryInspection],
         native: NativeRecipients,
-    ) -> bool:
+    ) -> tuple[bool, dict[int, PriorPlacement]]:
         source = (
             (
                 await tx.connection.execute(
@@ -289,6 +290,7 @@ class TargetJournal:
         if plan.dependencies is None:
             raise ValueError("An admitted plan must declare its prerequisites.")
         previous = await previous_workspaces(tx.connection, source, plan, self.policy)
+        retained: dict[int, PriorPlacement] = {}
         requirement_ids = []
         designated = {
             rule[key]
@@ -349,9 +351,16 @@ class TargetJournal:
                 cache[reference] = offered, selection
             offered, selection = cache[reference]
             prior_placement = (
-                previous.get(index) if not bound and not offered and not selection else None
+                previous.get(index) if not bound and index not in continuations else None
             )
-            if prior_placement:
+            if prior_placement and prior_placement.needs_confirmation:
+                if selection and selection[0].id == prior_placement.workspace.id:
+                    offered, selection = [], None
+                prior_placement = None
+            if prior_placement and (offered or selection):
+                if not selection or selection[0].id != prior_placement.workspace.id:
+                    prior_placement = None
+            elif prior_placement:
                 workspace = prior_placement.workspace
                 offered, selection = [workspace], (workspace, "binding")
             row = HyperTargetResolution(
@@ -374,6 +383,12 @@ class TargetJournal:
                 requirement_id, prior_owner = pending.requirement, pending.prior_owner
             elif pin and pin.new_session_task:
                 requirement_id, prior_owner = await create_requirement(tx.connection, row), None
+            elif (
+                prior_placement
+                and prior_placement.native
+                and prior_placement.requirement not in inherited
+            ):
+                requirement_id, prior_owner = prior_placement.requirement, prior_placement.item
             else:
                 requirement_id, prior_owner = await requirement_for(
                     tx.connection,
@@ -417,13 +432,20 @@ class TargetJournal:
                     require_original=index in continuations or requirement_id in inherited,
                 )
             await store_outcome(tx, row, requirement_id, now)
-        return await publish_edges(
+            if (
+                prior_placement
+                and prior_placement.native
+                and row.work_item_id == prior_placement.item
+            ):
+                retained[index] = prior_placement
+        changed = await publish_edges(
             tx.connection,
             source["objective_id"],
             source["input_revision"],
             requirement_ids,
             plan.dependencies,
         )
+        return changed, retained
 
     async def append_native(
         self,

@@ -13,6 +13,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -124,7 +127,7 @@ async def replace_assignment(
         await tx.connection.execute(
             select(
                 a.id,
-                a.input_revision,
+                w.input_revision,
                 w.settings_revision,
                 g.id.label("objective"),
                 g.control_epoch,
@@ -154,7 +157,7 @@ async def replace_assignment(
                     transitions.c.expected_version == w.settings_revision,
                 )
                 .exists(),
-                a.input_revision == w.input_revision,
+                assignment_in_plan(w.input_revision),
                 a.settings_revision <= w.settings_revision,
                 current_task_plan(),
                 w.session_id == run.session_id,

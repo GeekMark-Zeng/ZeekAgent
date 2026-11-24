@@ -40,6 +40,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_instruction,
     receiver_passages,
@@ -137,7 +140,8 @@ def pending_tickets() -> Select[tuple[str, str, str]]:
             ~g.review_required,
             a.status == "active",
             a.generation == r.generation,
-            a.input_revision == w.input_revision,
+            # Let resolve_input record a hold if authority was withdrawn after enqueueing.
+            assignment_in_plan(w.input_revision, require_active_grant=False),
             w.session_id == r.session_id,
             w.development_id.is_not(None),
             dispatch_allowed(),

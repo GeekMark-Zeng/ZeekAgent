@@ -17,6 +17,8 @@ from tests.api.test_hyperagent_workspace_policy import policy_url
         "same",
         "ambiguous-name",
         "two-names",
+        "two-paths",
+        "independent-duty",
         "unaddressed-addition",
         "changed-scope",
         "stopped",
@@ -78,6 +80,8 @@ async def test_inherited_placement_requires_the_original_responsibility_and_a_cu
         addition = {
             "changed-scope": f'Use only the workspace at "{south}" for the North review.',
             "two-names": "Inspect the North and South autumn editions.",
+            "two-paths": f'Inspect the ledgers in "{north}" and "{south}".',
+            "independent-duty": f'Start a new independent task in "{north}" to inspect totals.',
             "partial-quote": "North supplied the files, but South should review them.",
             "unaddressed-addition": "Inspect the new edition.",
         }.get(case, "Inspect the North autumn edition.")

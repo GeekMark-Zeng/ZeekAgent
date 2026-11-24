@@ -25,6 +25,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     published_sources,
     valid_grants,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     handoffs,
@@ -71,7 +74,7 @@ class HandoffReader:
                 assignments.c.generation == run.generation,
                 assignments.c.run_limit_ref == limit.id,
                 assignments.c.status == "active",
-                assignments.c.input_revision == valid_grants.c.input_revision,
+                assignment_in_plan(valid_grants.c.input_revision),
                 assignments.c.config_digest == runs.c.snapshot_json["config_digest"].as_string(),
                 invocations.c.id == self.invocation_id,
                 invocations.c.generation == run.generation,

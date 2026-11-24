@@ -1,8 +1,9 @@
 """Keep original outcomes independent from the coordinator's allocation of work."""
 
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
-from sqlalchemy import case, delete, func, insert, or_, select, true, tuple_
+from sqlalchemy import case, delete, func, insert, literal, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -42,6 +43,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     target_resolutions,
 )
 
+if TYPE_CHECKING:
+    from zeekagent.modules.storage.internal.persistence.hyperagent.previous_placements import (
+        PriorPlacement,
+    )
+
 
 async def assign_sources(
     connection: AsyncConnection,
@@ -49,6 +55,8 @@ async def assign_sources(
     plan_revision: int,
     claims: list[HyperSourceAssignment],
     native_passages: list[tuple[int, int, int]] | None = None,
+    *,
+    retained: dict[int, "PriorPlacement"] | None = None,
 ) -> None:
     grouped: dict[int, list[HyperSourceAssignment]] = defaultdict(list)
     if native_passages:
@@ -73,6 +81,9 @@ async def assign_sources(
             source_spans.c.start_offset,
             source_spans.c.end_offset,
             source_spans.c.joint_required,
+            source_spans.c.owner_index,
+            source_spans.c.plan_revision,
+            source_spans.c.evidence if retained else literal(None).label("evidence"),
             optional_span().label("is_optional"),
         )
         .where(
@@ -121,6 +132,22 @@ async def assign_sources(
                 participants = [index for index in participants if index not in named_receivers]
                 if owner in named_receivers:
                     owner = None
+            proof = None
+            placement = retained.get(owner) if retained and owner is not None else None
+            if placement and placement.native and index < len(prior):
+                previous = prior[index]
+                if (
+                    previous.evidence
+                    and not was_joint
+                    and participants == [owner]
+                    and (previous.plan_revision, previous.owner_index)
+                    == (placement.revision, placement.index)
+                    and (previous.start_offset, previous.end_offset) == (start, end)
+                    and previous.evidence.get("task_id") == placement.item
+                    and previous.evidence.get("run_id") == placement.native.run
+                    and previous.evidence.get("generation") == placement.native.generation
+                ):
+                    proof = previous.evidence
             values.append(
                 dict(
                     objective_id=objective,
@@ -132,6 +159,7 @@ async def assign_sources(
                     owner_index=owner,
                     participant_indices=participants,
                     joint_required=was_joint or len(participants) > 1,
+                    evidence=proof,
                 )
             )
     await connection.execute(

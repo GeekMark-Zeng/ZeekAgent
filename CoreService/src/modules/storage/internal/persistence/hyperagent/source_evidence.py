@@ -392,16 +392,31 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         .exists()
     )
     command = inputs.alias("accepted_work_item_input")
+    receipt = transitions.alias("accepted_instruction_receipt")
     withdrawn_input = (
-        select(command.c.id)
-        .where(
-            command.c.work_item_id == work_items.c.id,
-            command.c.parent_input_id == inputs.c.id,
-            command.c.objective_id == inputs.c.objective_id,
-            command.c.delivery_state == "delivered",
-            ~select(mandates.c.id).where(active_input_mandate(command)).correlate(command).exists(),
+        select(receipt.c.id)
+        .select_from(
+            receipt.join(command, command.c.id == receipt.c.cause_ref)
+            .join(inputs, inputs.c.id == command.c.parent_input_id)
+            .outerjoin(mandates, active_input_mandate(command))
         )
-        .correlate(inputs, work_items)
+        .where(
+            receipt.c.scope_kind == "work_item",
+            receipt.c.scope_id == work_items.c.id,
+            receipt.c.action == "deliver_input",
+            receipt.c.status == "delivered",
+            receipt.c.objective_id == work_items.c.objective_id,
+            command.c.work_item_id == receipt.c.scope_id,
+            command.c.objective_id == receipt.c.objective_id,
+            command.c.objective_id == inputs.c.objective_id,
+            command.c.issuer_kind == "coordinator",
+            command.c.delivery_state == "delivered",
+            inputs.c.issuer_kind == "user",
+            inputs.c.input_revision >= restore_input_floor(work_items.c.objective_id),
+            or_(~objectives.c.review_required, inputs.c.id == spans.source_input_id),
+            mandates.c.id.is_(None),
+        )
+        .correlate(work_items, objectives, source_spans)
         .exists()
     )
     withdrawn = (
@@ -416,16 +431,10 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
                 & (inputs.c.input_revision <= spans.plan_revision)
                 & ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists(),
                 (inputs.c.delivery_state == "addressed")
-                & or_(
-                    (inputs.c.id != t.source_input_id) & withdrawn_input,
-                    (inputs.c.id == t.source_input_id)
-                    & (
-                        extension_plan(inputs).is_distinct_from(spans.plan_revision)
-                        | ~select(mandates.c.id)
-                        .where(active_source_mandate)
-                        .correlate(inputs)
-                        .exists()
-                    ),
+                & (inputs.c.id == t.source_input_id)
+                & (
+                    extension_plan(inputs).is_distinct_from(spans.plan_revision)
+                    | ~select(mandates.c.id).where(active_source_mandate).correlate(inputs).exists()
                 ),
             ),
         )
@@ -466,6 +475,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             == runs.c.snapshot_json["execution_limit"]["mandate_revision"].as_integer(),
             ~unsettled_work,
             ~lost,
+            ~withdrawn_input,
             ~withdrawn,
             ~assignment_not_received(),
             or_(~spans.joint_required, current_joint) if check_joint else ~spans.joint_required,

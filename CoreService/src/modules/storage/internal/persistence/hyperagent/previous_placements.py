@@ -2,17 +2,22 @@
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import func, literal, or_, select, union_all
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.hyper_planning import HyperPlan, HyperSourceAssignment
-from zeekagent.domain.hyper_source_text import addressed_ranges, prose_sentences, source_passages
+from zeekagent.domain.hyper_source_text import (
+    addressed_ranges,
+    native_execution_reference,
+    prose_sentences,
+    requests_independent_task,
+    source_passages,
+)
 from zeekagent.domain.hyper_target_exclusions import workspace_exclusions
 from zeekagent.domain.hyperagent import HyperWorkspaceSummary
-from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.contracts.api.target_selection import TargetSelection
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
@@ -20,6 +25,12 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     workspace_aliases,
     workspace_binding_revision,
     workspaces,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activity import (
+    with_execution,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
@@ -32,6 +43,8 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
     mandates,
+    objectives,
+    plan_edges,
     source_spans,
     target_resolutions,
     work_items,
@@ -44,11 +57,23 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 # An instruction naming a new destination goes through the current-input selector.
 _NEW_SCOPE = re.compile(
     r"\b(?:instead|only|elsewhere|reassign|transfer|redirect|switch|move|different|another|"
-    r"delegate|send|forward|share|assign)\b|\b(?:workspace|session|hitem)_[a-z0-9]+|"
-    r"[a-z]:[\\/]|(?<![\w/])/(?![\s/])|\\\\|"
+    r"delegate|send|forward|share|assign)\b|\b(?:session|hitem)_[a-z0-9]+|"
     r"\u6539\u6d3e|\u6539\u4e3a|\u8f6c\u4ea4|\u6539\u7528|\u6362\u5230|\u53ea\u5728|\u4ec5\u9650|\u53d1\u7ed9",
     re.IGNORECASE,
 )
+_EXPLICIT_WORKSPACE = re.compile(
+    r"\bworkspace_[a-z0-9]+|[a-z]:[\\/]|(?<![\w/:])/(?![\s/])|\\\\", re.I
+)
+
+
+@dataclass(frozen=True)
+class NativeBinding:
+    assignment: str
+    run: str
+    generation: int
+    status: str
+    session: str
+    control_epoch: int
 
 
 @dataclass(frozen=True)
@@ -56,7 +81,11 @@ class PriorPlacement:
     item: str
     outcome: str
     workspace: HyperWorkspaceSummary
-    started: bool
+    requirement: str
+    revision: int
+    index: int
+    native: NativeBinding | None
+    needs_confirmation: bool = False
 
 
 def _exact_passages(
@@ -113,27 +142,24 @@ async def _confirmed_spans(
         .correlate(None)
         .scalar_subquery()
     )
-    # A live execution must be addressed through the original task.
-    settled = (
-        select(a.id)
-        .select_from(
-            assignments.join(runs, runs.c.id == a.run_id).join(
-                sessions, sessions.c.id == runs.c.session_id
-            )
-        )
+    valid_execution = (
+        (a.status == "active")
+        & assignment_in_plan(w.input_revision)
+        & (a.settings_revision <= w.settings_revision)
+        & sessions.c.archived_at.is_(None)
+        & select(mandates.c.id)
         .where(
-            a.work_item_id == w.id,
-            a.generation == runs.c.generation,
-            a.status == "active",
-            runs.c.status.in_(TERMINAL_STATUSES),
-            ~unsettled_work,
-            sessions.c.id == w.session_id,
-            sessions.c.workspace_id == ws.id,
-            sessions.c.deleted_at.is_(None),
-            sessions.c.archived_at.is_(None),
+            mandates.c.id == runs.c.snapshot_json["execution_limit"]["mandate_id"].as_string(),
+            mandates.c.objective_id == w.objective_id,
+            mandates.c.version == a.mandate_revision,
+            mandates.c.status == "active",
         )
-        .correlate(work_items, workspaces)
+        .correlate(runs, work_items, assignments)
         .exists()
+        & (
+            runs.c.status.in_(("queued", "running", "waiting_input", "waiting_approval", "paused"))
+            | ((runs.c.status == "succeeded") & ~unsettled_work)
+        )
     )
     rows = await conn.execute(
         select(
@@ -143,17 +169,28 @@ async def _confirmed_spans(
             t.outcome,
             t.workspace,
             w.id,
+            w.goal_ref,
+            w.input_revision,
+            t.proposal_index,
+            a.id.label("assignment"),
+            runs.c.id.label("run"),
+            runs.c.generation,
+            runs.c.status,
             w.session_id,
+            w.control_epoch,
         )
         .select_from(
-            source_spans.join(
-                target_resolutions,
-                (t.objective_id == s.objective_id)
-                & (t.input_revision == s.plan_revision)
-                & (t.proposal_index == s.owner_index),
+            with_execution(
+                source_spans.join(
+                    target_resolutions,
+                    (t.objective_id == s.objective_id)
+                    & (t.input_revision == s.plan_revision)
+                    & (t.proposal_index == s.owner_index),
+                )
+                .join(work_items, w.id == t.work_item_id)
+                .join(workspaces, ws.id == w.workspace_id)
+                .join(objectives, objectives.c.id == w.objective_id)
             )
-            .join(work_items, w.id == t.work_item_id)
-            .join(workspaces, ws.id == w.workspace_id)
         )
         .where(
             s.objective_id == goal,
@@ -168,7 +205,7 @@ async def _confirmed_spans(
             w.input_revision == prior,
             w.management_state == "managed",
             w.intent == "active",
-            or_(w.session_id.is_(None), settled),
+            or_(w.session_id.is_(None), valid_execution),
             ws.archived_at.is_(None),
             ws.deleted_at.is_(None),
             t.workspace["id"].as_string() == ws.id,
@@ -184,7 +221,19 @@ async def _confirmed_spans(
             row.id,
             row.outcome,
             HyperWorkspaceSummary.model_validate(row.workspace),
-            row.session_id is not None,
+            row.goal_ref,
+            row.input_revision,
+            row.proposal_index,
+            NativeBinding(
+                row.assignment,
+                row.run,
+                row.generation,
+                row.status,
+                row.session_id,
+                row.control_epoch,
+            )
+            if row.assignment
+            else None,
         )
         for row in rows
     }
@@ -227,6 +276,77 @@ async def _mentioned_labels(
     return owners, eligible
 
 
+async def _native_scope_changes(
+    conn: AsyncConnection,
+    goal: str,
+    plan: HyperPlan,
+    chosen: dict[int, PriorPlacement],
+    matches: Counter[int],
+) -> set[int]:
+    """A native task keeps its scope only when all prior duties and incoming edges still agree."""
+    native = {i: row for i, row in chosen.items() if row.native is not None}
+    if not native:
+        return set()
+    prior = next(iter(native.values())).revision
+    s, e = source_spans.c, plan_edges.c
+    affected = {p.index for p in native.values()}
+    before: Counter[int] = Counter()
+    for participants in await conn.scalars(
+        select(s.participant_indices).where(s.objective_id == goal, s.plan_revision == prior)
+    ):
+        before.update(i for i in participants if i in affected)
+    previous_edges: dict[int, set[tuple[int, str]]] = defaultdict(set)
+    for upstream, downstream, result in await conn.execute(
+        select(e.upstream_index, e.downstream_index, e.required_result).where(
+            e.objective_id == goal, e.input_revision == prior, e.downstream_index.in_(affected)
+        )
+    ):
+        previous_edges[downstream].add((upstream, result))
+    now_edges: dict[int, set[tuple[int, str]]] = defaultdict(set)
+    for edge in plan.dependencies or []:
+        if edge.downstream_index in native:
+            upstream = chosen.get(edge.upstream_index)
+            now_edges[edge.downstream_index].add(
+                (upstream.index if upstream else -1, edge.required_result.strip())
+            )
+    return {
+        i
+        for i, p in native.items()
+        if before[p.index] != matches[i] or previous_edges[p.index] != now_edges[i]
+    }
+
+
+def _same_recipient(
+    clause: str,
+    prior: HyperWorkspaceSummary,
+    live: HyperWorkspaceSummary,
+    owners: dict[str, set[str]],
+    eligible: dict[str, set[str]],
+    policy: TargetSelection,
+) -> bool:
+    if requests_independent_task(clause):
+        return False
+    names = {name for name in owners if policy.mentioned(name, clause, identity=True, alias=True)}
+    stable = {label_key(n) for n in (prior.name, *prior.aliases)}
+    identity = any(
+        policy.mentioned(ref, clause, identity=True) for ref in (live.id, live.root_path)
+    )
+    for _, _, reference in addressed_ranges(clause):
+        exact = policy.exact(reference, [live])
+        if (not exact or exact[1] not in ("id", "path")) and label_key(
+            reference
+        ) not in names & stable:
+            return False
+    markers = _EXPLICIT_WORKSPACE.findall(clause)
+    if markers:
+        # The user may repeat a known path instead of a unique display name. A second
+        # destination in the same clause still needs a selection.
+        return identity and len(markers) == 1 and all(live.id in owners[n] for n in names)
+    return {ws for n in names for ws in owners[n]} == {live.id} and any(
+        live.id in eligible[n] for n in names & stable
+    )
+
+
 async def previous_workspaces(
     conn: AsyncConnection, source: RowMapping, plan: HyperPlan, policy: TargetSelection
 ) -> dict[int, PriorPlacement]:
@@ -236,7 +356,10 @@ async def previous_workspaces(
         or not plan.source_assignments
         or _NEW_SCOPE.search(message)
         or workspace_exclusions(message)
-        or any(addressed_ranges(message))
+        or any(
+            native_execution_reference(ref) or ref.startswith("hitem_")
+            for _, _, ref in addressed_ranges(message)
+        )
     ):
         return {}
     historical: dict[int, list[HyperSourceAssignment]] = defaultdict(list)
@@ -258,11 +381,14 @@ async def previous_workspaces(
         proposal = plan.proposals[index]
         if index in chosen and chosen[index].item != match.item:
             invalid.add(index)
-        if match.outcome != proposal.outcome or (match.started and index not in fresh):
+        if match.outcome != proposal.outcome:
             invalid.add(index)
         if ref := proposal.workspace_reference:
             stated = policy.exact(ref.strip(), [match.workspace])
-            if not stated or stated[1] not in ("id", "path"):
+            known_label = label_key(ref) in {
+                label_key(n) for n in (match.workspace.name, *match.workspace.aliases)
+            }
+            if not known_label and (not stated or stated[1] not in ("id", "path")):
                 invalid.add(index)
         chosen[index] = match
         counts[index] += 1
@@ -285,6 +411,14 @@ async def previous_workspaces(
             part = message[left:right]
             sentences.add((left + len(part) - len(part.lstrip()), left + len(part.rstrip())))
     fresh_claims = [claim for claim in plan.source_assignments if claim.input_revision == revision]
+    # An unassigned destination must not be mistaken for an unrelated addition.
+    try:
+        unallocated_identity = any(
+            not claim and _EXPLICIT_WORKSPACE.search(message[left:right])
+            for left, right, claim in source_passages(message, fresh_claims)
+        )
+    except ValueError:
+        unallocated_identity = True
     complete = Counter(
         claim.owner_index
         for start, end, claim in _exact_passages(message, fresh_claims)
@@ -297,22 +431,20 @@ async def previous_workspaces(
     )
     verified: dict[int, PriorPlacement] = {}
     for index, placement in chosen.items():
-        if complete[index] != len(fresh[index]):
-            continue
         workspace = live[placement.workspace.id]
-        stable_labels = {
-            label_key(n) for n in (placement.workspace.name, *placement.workspace.aliases)
-        }
-        for clause in fresh[index]:
-            labels = {
-                name for name in owners if policy.mentioned(name, clause, identity=True, alias=True)
-            }
-            if {owner for label in labels for owner in owners[label]} != {workspace.id} or not any(
-                workspace.id in eligible[label] for label in labels & stable_labels
-            ):
-                break
-        else:
-            verified[index] = PriorPlacement(
-                placement.item, placement.outcome, workspace, placement.started
+        if (
+            not unallocated_identity
+            and complete[index] == len(fresh[index])
+            and all(
+                _same_recipient(clause, placement.workspace, workspace, owners, eligible, policy)
+                for clause in fresh[index]
             )
-    return verified
+        ):
+            verified[index] = replace(placement, workspace=workspace)
+    changed = await _native_scope_changes(conn, source["objective_id"], plan, verified, counts)
+    return {
+        i: verified[i]
+        if i in verified and i not in changed
+        else replace(p, needs_confirmation=True)
+        for i, p in chosen.items()
+    }

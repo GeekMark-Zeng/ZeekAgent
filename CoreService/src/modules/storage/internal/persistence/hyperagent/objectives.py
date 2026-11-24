@@ -476,6 +476,11 @@ class ObjectiveJournal:
                 connection,
                 identity,
                 [row.id for row in rows[:limit] if row.delivery_state == ADDRESSED],
+                [
+                    row.id
+                    for row in rows[:limit]
+                    if row.delivery_state == "proposed" and row.input_revision > 1
+                ],
             )
             changes = await addressed_settings.settings_history(
                 connection,

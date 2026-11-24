@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from inspect import isawaitable
 
 import httpx2
 import pytest
@@ -92,6 +93,8 @@ async def dispatch_service(
         seen.append(content)
         if "Propose the outcomes" in content:
             plan = planning_reply(content) if planning_reply else None
+            if isawaitable(plan):
+                plan = await plan
             data = json_stream(
                 plan
                 or {

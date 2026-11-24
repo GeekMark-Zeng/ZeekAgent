@@ -13,6 +13,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables im
     granted_outputs,
     publication_sources,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     dependencies,
@@ -206,7 +209,7 @@ async def reconcile_source_page(database: Database, page_size: int) -> bool:
                 w.management_state == "managed",
                 w.intent != "stopped",
                 a.status == "active",
-                a.input_revision == revision,
+                assignment_in_plan(revision),
                 consumptions.c.session_id == w.session_id,
                 runs.c.session_id == w.session_id,
             )

@@ -15,6 +15,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     stale_execution_input,
     unmet_prerequisite,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
@@ -100,7 +103,7 @@ async def current_checkpoint(conn: AsyncConnection, item: str, epoch: str) -> Ta
                 g.intent == "active",
                 current_task_plan(),
                 a.status == "active",
-                a.input_revision == w.input_revision,
+                assignment_in_plan(w.input_revision),
                 a.settings_revision <= w.settings_revision,
                 a.generation == r.generation,
                 a.config_digest == r.snapshot_json["config_digest"].as_string(),

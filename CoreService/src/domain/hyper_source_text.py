@@ -108,6 +108,10 @@ def native_execution_reference(label: str) -> bool:
     return _NATIVE_ID.fullmatch(label) is not None
 
 
+def requests_independent_task(text: str) -> bool:
+    return any(_FRESH_ACTION.search(text, left, right) for left, right in unquoted_ranges(text))
+
+
 def unquoted_ranges(text: str) -> Iterator[tuple[int, int]]:
     """Return original prose outside Markdown block quotes and fenced examples."""
     start, fence = 0, ""

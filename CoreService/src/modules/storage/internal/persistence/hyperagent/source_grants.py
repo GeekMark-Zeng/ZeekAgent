@@ -1,7 +1,9 @@
 """Resolve the model routes shared by all original inputs that contributed to a plan."""
 
+from collections.abc import Mapping
+
 from pydantic import JsonValue
-from sqlalchemy import and_, bindparam, insert, or_, select, union_all
+from sqlalchemy import JSON, and_, bindparam, case, func, insert, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
@@ -78,13 +80,20 @@ async def latest_verification_choice(
 
 _origin = inputs.alias("dispatch_input")
 _issued = mandates.alias("dispatch_mandate")
-active_source_mandate = and_(
-    mandates.c.id == "mandate:" + inputs.c.id,
-    mandates.c.objective_id == inputs.c.objective_id,
-    mandates.c.issuer_ref == inputs.c.id,
-    mandates.c.revocation_epoch == inputs.c.control_epoch,
-    mandates.c.status == "active",
-)
+
+
+def source_grant_for(source: FromClause, grant: FromClause) -> ColumnElement[bool]:
+    u, m = source.c, grant.c
+    return and_(
+        m.id == "mandate:" + u.id,
+        m.objective_id == u.objective_id,
+        m.issuer_ref == u.id,
+        m.revocation_epoch == u.control_epoch,
+        m.status == "active",
+    )
+
+
+active_source_mandate = source_grant_for(inputs, mandates)
 _contributing_routes = (
     select(mandates.c.allowed_model_routes)
     .select_from(
@@ -140,12 +149,27 @@ def active_input_mandate(command: FromClause) -> ColumnElement[bool]:
 
 
 _command = inputs.alias("received_command")
+_parent_grant = mandates.alias("received_plan_authority")
+_no_parent = literal(None, type_=JSON(none_as_null=True))
+_from_planning = (inputs.c.delivery_state != "addressed") | plan_extensions.extension_plan(
+    inputs
+).is_not(None)
 _received_routes = (
-    select(mandates.c.allowed_model_routes)
+    select(
+        mandates.c.allowed_model_routes,
+        case(
+            (
+                _from_planning,
+                func.coalesce(_parent_grant.c.allowed_model_routes, literal({}, type_=JSON)),
+            ),
+            else_=_no_parent,
+        ),
+    )
     .select_from(
         transitions.join(_command, _command.c.id == transitions.c.cause_ref)
         .join(inputs, inputs.c.id == _command.c.parent_input_id)
         .outerjoin(mandates, active_input_mandate(_command))
+        .outerjoin(_parent_grant, source_grant_for(inputs, _parent_grant))
     )
     .where(
         transitions.c.scope_kind == "work_item",
@@ -160,26 +184,25 @@ _received_routes = (
 )
 
 
+def restrict_routes(prior: dict[str, str] | None, allowed: Mapping[str, str]) -> dict[str, str]:
+    if prior is None:
+        return dict(allowed)
+    return {key: value for key, value in prior.items() if allowed.get(key) == value}
+
+
 async def source_model_routes(
     connection: AsyncConnection, mandate: str, *, work_item: str | None = None
 ) -> dict[str, str]:
-    sources = (
-        union_all(_contributing_routes, _received_routes) if work_item else _contributing_routes
-    )
-    grants = await connection.scalars(sources, {"mandate": mandate, "item": work_item})
+    roots = _contributing_routes.add_columns(_no_parent)
+    sources = union_all(roots, _received_routes) if work_item else roots
+    entries = await connection.execute(sources, {"mandate": mandate, "item": work_item})
+    # A standalone addressed message has one per-recipient grant. An excerpt of a
+    # planning input must also respect the original user's current route grant.
     common: dict[str, str] | None = None
-    for allowed in grants:
-        if not allowed:
-            return {}
-        common = (
-            dict(allowed)
-            if common is None
-            else {
-                provider: digest
-                for provider, digest in common.items()
-                if allowed.get(provider) == digest
-            }
-        )
+    for child, parent in entries:
+        common = restrict_routes(common, child or {})
+        if parent is not None:
+            common = restrict_routes(common, parent)
         if not common:
             return {}
     return common or {}

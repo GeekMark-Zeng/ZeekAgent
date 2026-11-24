@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -33,6 +33,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_setting
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     activate_deferred,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    PREFIX as RETAINED_PREFIX,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_notes,
@@ -430,10 +433,10 @@ async def control_deliveries(
 
 
 async def delivery_rows(
-    conn: AsyncConnection, objective: str, sources: list[str]
+    conn: AsyncConnection, objective: str, sources: list[str], replanned: list[str]
 ) -> dict[str, list[HyperInputDelivery]]:
     result: dict[str, list[HyperInputDelivery]] = defaultdict(list)
-    if not sources:
+    if not sources and not replanned:
         return result
     t, i, w, g = transitions.c, inputs.c, work_items.c, objectives.c
     rows = await conn.execute(
@@ -473,7 +476,11 @@ async def delivery_rows(
             t.objective_id == objective,
             i.objective_id == objective,
             t.action == DELIVER,
-            i.parent_input_id.in_(sources),
+            i.parent_input_id.in_([*sources, *replanned]),
+            or_(
+                i.parent_input_id.in_(sources),
+                i.client_request_id.startswith("acceptance:" + RETAINED_PREFIX),
+            ),
         )
         .order_by(workspaces.c.display_name, w.id)
     )

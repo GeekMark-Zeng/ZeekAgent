@@ -21,6 +21,7 @@ from tests.api.test_hyperagent_dispatch import (
 )
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_planning import accepted, wait_plan
+from tests.api.test_hyperagent_targets import placements
 from tests.api.test_hyperagent_task_controls import change as control_task
 from tests.api.test_hyperagent_workspace_policy import change, policy_url
 from tests.integrations.test_models import chat_stream
@@ -51,6 +52,15 @@ class DeferredRelease:
 
     async def task(self, index):
         return (await self.client.get(f"{ROOT}/tasks/{self.tasks[index]['id']}")).json()
+
+    async def wait_for_run(self, index):
+        async with asyncio.timeout(15):
+            while True:
+                changed = self.db.events_committed
+                task = await self.task(index)
+                if task.get("run_id"):
+                    return task
+                await changed.wait()
 
     async def control_cover(self, name):
         return await control_task(
@@ -206,13 +216,7 @@ async def test_starting_optional_work_releases_its_prerequisite_but_waits_for_a_
         assert (await scope.task(1))["state"] == "waiting_dependency"
         assert (await scope.task(2))["activity"] == "workspace_dispatch_paused"
         await scope.open_workspaces()
-        async with asyncio.timeout(15):
-            while True:
-                changed = scope.db.events_committed
-                upstream = await scope.task(2)
-                if upstream.get("run_id"):
-                    break
-                await changed.wait()
+        upstream = await scope.wait_for_run(2)
         await wait_status(scope.client, upstream["run_id"], "succeeded", database=scope.db)
         cover = await scope.task(1)
         assert cover["state"] == "waiting_dependency" and not cover.get("run_id")
@@ -235,6 +239,7 @@ async def test_a_revised_plan_starts_the_requested_cover_and_leaves_the_independ
     tmp_path,
 ):
     async with deferred_release(tmp_path) as scope:
+        before = await scope.task(0)
         new = ["Recheck the shipping edition for autumn.", "Inspect the autumn cover."]
         for index, text in enumerate(new):
             scope.claims.append(
@@ -246,6 +251,8 @@ async def test_a_revised_plan_starts_the_requested_cover_and_leaves_the_independ
         submitted = await scope.submit("\n".join(new))
         assert submitted.status_code == 202
         await wait_plan(scope.client, scope.goal, "proposed")
+        assigned = (await placements(scope.client, scope.goal))["items"]
+        assert assigned[0]["work_item_id"] == before["id"]
         assert (await scope.task(1))["activity"] == "workspace_dispatch_paused"
         assert (await scope.task(2))["activity"] == "optional_deferred"
         await scope.open_workspaces()
@@ -253,3 +260,49 @@ async def test_a_revised_plan_starts_the_requested_cover_and_leaves_the_independ
         assert final["id"] != scope.original["id"]
         assert (final["outcome_count"], final["unverified_optional_count"]) == (4, 1)
         assert scope.calls[2] == 0 and not (await scope.task(2)).get("run_id")
+        after = await scope.task(0)
+        assert (after["session_id"], after["development_id"]) == (
+            before["session_id"],
+            before["development_id"],
+        )
+        assert after["run_id"] != before["run_id"]
+        assert len((await scope.client.get("/api/v1/sessions")).json()["items"]) == 2
+
+
+@pytest.mark.parametrize("archive_shipping", [False, True], ids=["live", "source-archived"])
+async def test_new_cover_in_a_full_replan_keeps_the_original_verified_shipping_run(
+    tmp_path, archive_shipping
+):
+    async with deferred_release(tmp_path) as scope:
+        before = await scope.task(0)
+        initial = (await scope.client.get(scope.path + "/requirements")).json()["items"][0]
+        assert initial["state"] == "local_verified"
+        edition = "Inspect the autumn cover."
+        scope.claims.append(
+            dict(input_revision=2, quote=edition, owner_index=1, participant_indices=[1])
+        )
+        scope.checks[1].append(edition)
+        assert (await scope.submit(edition)).status_code == 202
+        await wait_plan(scope.client, scope.goal, "proposed")
+        assigned = (await placements(scope.client, scope.goal))["items"]
+        assert assigned[0]["work_item_id"] == before["id"]
+        check = (await scope.client.get(scope.path + "/requirements")).json()["items"][0]
+        assert check["state"] == "local_verified" and check["evidence"] == initial["evidence"]
+        if archive_shipping:
+            workspace = "/api/v1/workspaces/" + before["workspace_id"]
+            version = (await scope.client.get(workspace)).headers["etag"]
+            archived = await scope.client.patch(
+                workspace, json={"archived": True}, headers={"If-Match": version}
+            )
+            assert archived.status_code == 200
+        await scope.open_workspaces()
+        if archive_shipping:
+            active = await scope.wait_for_run(1)
+            await wait_status(scope.client, active["run_id"], "succeeded", database=scope.db)
+            check = (await scope.client.get(scope.path + "/requirements")).json()["items"][0]
+            assert check["state"] == "evidence_stale" and not check.get("evidence")
+            assert (await scope.client.get(scope.path)).json()["closure"] == "open"
+        else:
+            final = await scope.final()
+            assert (final["outcome_count"], final["unverified_optional_count"]) == (3, 1)
+        assert (await scope.task(0))["run_id"] == before["run_id"] and scope.calls[0] == 3

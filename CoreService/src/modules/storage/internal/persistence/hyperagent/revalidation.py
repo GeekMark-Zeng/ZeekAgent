@@ -21,6 +21,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
+from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
+    assignment_in_plan,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_images import (
     required_image_types,
 )
@@ -142,7 +145,7 @@ _eligible = (
         w.dispatch_state == "awaiting_revalidation",
         a.status == "active",
         a.generation == runs.c.generation,
-        a.input_revision == w.input_revision,
+        assignment_in_plan(w.input_revision),
         a.settings_revision <= w.settings_revision,
         runs.c.status.in_(("succeeded", "failed"))
         | (
@@ -200,7 +203,7 @@ async def candidate(
         return None
     files = await dispatch_files(connection, row.item, row.workspace_id, row.source, row.mandate)
     blocked_reason = None
-    images = ()
+    images: tuple[str, ...] = ()
     try:
         images = await required_image_types(connection, row.run_id)
         passages = await receiver_passages(

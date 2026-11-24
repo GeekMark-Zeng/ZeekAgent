@@ -1,6 +1,5 @@
 """Apply source routing restrictions to actual reads and the conversation that retains them."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -21,6 +20,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_matching 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    restrict_routes as restrict_routes,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
@@ -93,12 +95,6 @@ async def visible_file_history(connection: AsyncConnection, session_id: str, run
     ):
         return False
     return bool(await connection.scalar(conversation_reads(session_id, run_id).limit(1)))
-
-
-def restrict_routes(prior: dict[str, str] | None, allowed: Mapping[str, str]) -> dict[str, str]:
-    if prior is None:
-        return dict(allowed)
-    return {key: value for key, value in prior.items() if allowed.get(key) == value}
 
 
 @dataclass(frozen=True)
