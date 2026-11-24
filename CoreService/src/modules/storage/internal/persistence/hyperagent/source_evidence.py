@@ -57,6 +57,8 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unse
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_input_mandate,
     active_source_mandate,
+    direct_command,
+    private_to_original_recipient,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import original_texts
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -79,6 +81,37 @@ def owner_matches() -> ColumnElement[bool]:
         s.objective_id == t.objective_id,
         s.plan_revision == t.input_revision,
         s.owner_index == t.proposal_index,
+    )
+
+
+def original_private_delivery() -> ColumnElement[bool]:
+    """A new plan number alone cannot acknowledge a recipient's private instruction."""
+    s, p = source_spans.c, target_resolutions.c
+    command = inputs.alias("private_command")
+    ticket = transitions.alias("private_delivery_ticket")
+    return ~private_to_original_recipient(s.source_input_id, p.source_input_id) | (
+        select(command.c.id)
+        .select_from(
+            command.join(ticket, ticket.c.cause_ref == command.c.id).join(
+                mandates, active_input_mandate(command)
+            )
+        )
+        .where(
+            command.c.parent_input_id == s.source_input_id,
+            command.c.input_revision == s.source_revision,
+            command.c.work_item_id == p.work_item_id,
+            command.c.objective_id == s.objective_id,
+            direct_command(command),
+            command.c.delivery_state == "delivered",
+            ticket.c.status == "delivered",
+            ticket.c.scope_kind == "work_item",
+            ticket.c.scope_id == p.work_item_id,
+            ticket.c.action == "deliver_input",
+            ticket.c.objective_id == s.objective_id,
+            ticket.c.database_epoch == command.c.request_epoch,
+        )
+        .correlate(source_spans, target_resolutions)
+        .exists()
     )
 
 
@@ -238,6 +271,7 @@ async def publish_evidence(tx: Transaction, run: Run) -> None:
                 work_items.c.management_state == "managed",
                 objectives.c.intent == "active",
                 ~assignment_not_received(),
+                original_private_delivery(),
                 or_(
                     spans.source_revision <= spans.plan_revision,
                     select(received.c.id)
@@ -478,6 +512,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             ~withdrawn_input,
             ~withdrawn,
             ~assignment_not_received(),
+            original_private_delivery(),
             or_(~spans.joint_required, current_joint) if check_joint else ~spans.joint_required,
         )
     )

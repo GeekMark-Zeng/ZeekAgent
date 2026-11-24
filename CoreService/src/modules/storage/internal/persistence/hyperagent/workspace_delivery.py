@@ -24,6 +24,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership i
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     current_task_plan,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     objectives,
@@ -76,6 +77,22 @@ async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_repl
 async def settle_resumed_delivery(database: Database) -> bool:
     t, w, g, a = transitions.c, work_items.c, objectives.c, assignments.c
     current = and_(t.input_revision == w.input_revision, current_task_plan(), g.intent == "active")
+    awaiting_effect = (
+        select(runs.c.id)
+        .join(assignments, a.run_id == runs.c.id)
+        .where(
+            runs.c.id == t.cause_ref,
+            a.work_item_id == w.id,
+            a.status == "active",
+            a.generation == t.expected_version,
+            a.generation == runs.c.generation,
+            runs.c.status == "succeeded",
+            unsettled_work,
+            assignment_in_plan(t.input_revision),
+        )
+        .correlate(work_items, transitions)
+        .exists()
+    )
     next_receipt = (
         select(
             t.id,
@@ -99,6 +116,13 @@ async def settle_resumed_delivery(database: Database) -> bool:
             t.scope_kind == "work_item",
             t.status == "pending",
             t.objective_id == g.id,
+            ~and_(
+                t.action == RECHECK_PLAN,
+                current,
+                w.management_state == "managed",
+                w.intent == "active",
+                awaiting_effect,
+            ),
             or_(
                 t.action.in_((RECHECK_COMPLETION, RECHECK_PLAN)),
                 and_(current, w.management_state == "managed", w.intent == "active"),

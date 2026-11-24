@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import or_, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import Select
+from sqlalchemy.sql import ColumnElement, Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
@@ -25,7 +25,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assigned_passages
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
     ADDRESSED,
     DELIVER,
-    followup_instruction,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
     execution_owner,
@@ -42,9 +41,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
     assignment_in_plan,
+    continued_instruction,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
     acceptance_instruction,
+    followup_instruction,
     receiver_passages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
@@ -195,6 +196,7 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
                 t.id,
                 t.database_epoch,
                 t.input_revision,
+                t.coordinator_binding_snapshot,
                 i.id.label("command"),
                 i.text.label("instruction"),
                 i.content_digest.label("command_digest"),
@@ -336,6 +338,12 @@ async def resolve_input(conn: AsyncConnection, ticket: str) -> DirectedInput:
         instruction = acceptance_instruction(passages, released=bool(release))
     else:
         passages = await addressed_passages(conn, row)
+        binding = row.coordinator_binding_snapshot or {}
+        if "source_ranges" in binding and (
+            binding.get("source_digest") != row.content_digest
+            or binding["source_ranges"] != [[p.start, p.end] for p in passages]
+        ):
+            raise changed("source_revision_changed")
         instruction = followup_instruction(passages, scopes)
     if (
         not passages
@@ -388,6 +396,8 @@ async def addressed_passages(conn: AsyncConnection, row: Row[Any]) -> tuple[Rece
             s.source_revision == row.source_revision,
             s.plan_revision == row.input_revision,
             s.owner_index == row.proposal_index,
+            ~s.joint_required,
+            s.participant_indices == [row.proposal_index],
         )
         .order_by(s.start_offset)
     )
@@ -400,13 +410,21 @@ async def addressed_passages(conn: AsyncConnection, row: Row[Any]) -> tuple[Rece
     )
 
 
+def can_start_followup() -> ColumnElement[bool]:
+    # Replanning preserves the native checkpoint. Only a clean finish opens its next turn.
+    return (runs.c.status == "succeeded") | (
+        runs.c.status.in_(("failed", "cancelled")) & ~continued_instruction()
+    )
+
+
 async def terminal_ticket(database: Database) -> str | None:
     busy = runs.alias("other_session_run")
     async with database.engine.connect() as conn:
         ticket: str | None = await conn.scalar(
-            _pending.join(sessions, sessions.c.id == work_items.c.session_id)
+            _pending.with_only_columns(transitions.c.id)
+            .join(sessions, sessions.c.id == work_items.c.session_id)
             .where(
-                runs.c.status.in_(("succeeded", "failed", "cancelled")),
+                can_start_followup(),
                 sessions.c.active_run_id.is_(None),
                 ~unsettled_work,
                 ~select(busy.c.id)
@@ -427,7 +445,7 @@ async def validate_turn(tx: Transaction, expected: DirectedInput) -> None:
     live = (
         await conn.execute(
             _pending.with_only_columns(
-                runs.c.id, runs.c.status, unsettled_work.label("busy")
+                runs.c.id, can_start_followup().label("can_start"), unsettled_work.label("busy")
             ).where(transitions.c.id == expected.ticket)
         )
     ).one_or_none()
@@ -441,11 +459,7 @@ async def validate_turn(tx: Transaction, expected: DirectedInput) -> None:
             409,
             retryable=True,
         )
-    if (
-        live.status not in {"succeeded", "failed", "cancelled"}
-        or live.busy
-        or await resolve_input(conn, expected.ticket) != expected
-    ):
+    if not live.can_start or live.busy or await resolve_input(conn, expected.ticket) != expected:
         raise changed("execution_scope_changed")
 
 

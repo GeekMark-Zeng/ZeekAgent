@@ -434,7 +434,7 @@ class TargetJournal:
             await store_outcome(tx, row, requirement_id, now)
             if (
                 prior_placement
-                and prior_placement.native
+                and (prior_placement.native or prior_placement.private)
                 and row.work_item_id == prior_placement.item
             ):
                 retained[index] = prior_placement

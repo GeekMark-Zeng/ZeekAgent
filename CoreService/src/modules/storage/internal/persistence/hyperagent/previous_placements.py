@@ -32,10 +32,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.execution_activit
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership import (
     assignment_in_plan,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.private_passages import (
+    PrivateDelivery,
+    original_deliveries,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     active_source_mandate,
 )
@@ -86,6 +89,7 @@ class PriorPlacement:
     index: int
     native: NativeBinding | None
     needs_confirmation: bool = False
+    private: tuple[PrivateDelivery, ...] = ()
 
 
 def _exact_passages(
@@ -156,10 +160,6 @@ async def _confirmed_spans(
         )
         .correlate(runs, work_items, assignments)
         .exists()
-        & (
-            runs.c.status.in_(("queued", "running", "waiting_input", "waiting_approval", "paused"))
-            | ((runs.c.status == "succeeded") & ~unsettled_work)
-        )
     )
     rows = await conn.execute(
         select(
@@ -178,6 +178,11 @@ async def _confirmed_spans(
             runs.c.status,
             w.session_id,
             w.control_epoch,
+            (
+                (w.management_state == "managed")
+                & (w.intent == "active")
+                & or_(w.session_id.is_(None), valid_execution)
+            ).label("can_retain"),
         )
         .select_from(
             with_execution(
@@ -203,9 +208,6 @@ async def _confirmed_spans(
             t.source_input_id.in_(authorized),
             w.objective_id == goal,
             w.input_revision == prior,
-            w.management_state == "managed",
-            w.intent == "active",
-            or_(w.session_id.is_(None), valid_execution),
             ws.archived_at.is_(None),
             ws.deleted_at.is_(None),
             t.workspace["id"].as_string() == ws.id,
@@ -232,8 +234,9 @@ async def _confirmed_spans(
                 row.session_id,
                 row.control_epoch,
             )
-            if row.assignment
+            if row.assignment and row.can_retain
             else None,
+            needs_confirmation=not row.can_retain,
         )
         for row in rows
     }
@@ -282,9 +285,10 @@ async def _native_scope_changes(
     plan: HyperPlan,
     chosen: dict[int, PriorPlacement],
     matches: Counter[int],
+    private_items: set[str],
 ) -> set[int]:
     """A native task keeps its scope only when all prior duties and incoming edges still agree."""
-    native = {i: row for i, row in chosen.items() if row.native is not None}
+    native = {i: row for i, row in chosen.items() if row.native or row.item in private_items}
     if not native:
         return set()
     prior = next(iter(native.values())).revision
@@ -312,7 +316,8 @@ async def _native_scope_changes(
     return {
         i
         for i, p in native.items()
-        if before[p.index] != matches[i] or previous_edges[p.index] != now_edges[i]
+        if before[p.index] != matches[i] + sum(len(receipt.ranges) for receipt in p.private)
+        or previous_edges[p.index] != now_edges[i]
     }
 
 
@@ -433,7 +438,8 @@ async def previous_workspaces(
     for index, placement in chosen.items():
         workspace = live[placement.workspace.id]
         if (
-            not unallocated_identity
+            not placement.needs_confirmation
+            and not unallocated_identity
             and complete[index] == len(fresh[index])
             and all(
                 _same_recipient(clause, placement.workspace, workspace, owners, eligible, policy)
@@ -441,7 +447,21 @@ async def previous_workspaces(
             )
         ):
             verified[index] = replace(placement, workspace=workspace)
-    changed = await _native_scope_changes(conn, source["objective_id"], plan, verified, counts)
+    private = (
+        await original_deliveries(
+            conn,
+            source["objective_id"],
+            next(iter(verified.values())).revision,
+            source["request_epoch"],
+            {p.item for p in verified.values()},
+        )
+        if verified
+        else {}
+    )
+    verified = {i: replace(p, private=tuple(private.get(p.item, ()))) for i, p in verified.items()}
+    changed = await _native_scope_changes(
+        conn, source["objective_id"], plan, verified, counts, set(private)
+    )
     return {
         i: verified[i]
         if i in verified and i not in changed

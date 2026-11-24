@@ -40,6 +40,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reportin
     reporting_records,
     work_from_record,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
+    control_deliveries,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import (
     files_current,
     original_rules,
@@ -53,6 +56,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources 
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_continuations import (
     continue_native_work,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.private_passages import (
+    retain_deliveries,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.project_directories import (
     link_directories,
@@ -815,11 +821,22 @@ class PlanningJournal:
             added_requirement = True
         if result.plan:
             if decision["input_revision"] > 1:
+                now = utc_now().isoformat()
+                await retain_deliveries(
+                    tx.connection, result.objective_id, decision["input_revision"], retained, now
+                )
+                await control_deliveries(
+                    tx.connection,
+                    result.objective_id,
+                    "supersede",
+                    now,
+                    before_plan=decision["input_revision"],
+                )
                 await activate_deferred(
                     tx.connection,
                     result.objective_id,
                     decision["input_revision"],
-                    utc_now().isoformat(),
+                    now,
                 )
             await bind_receiver_settings(
                 tx.connection, decision["cause_ref"], decision["input_revision"]
@@ -827,8 +844,8 @@ class PlanningJournal:
         await self.record_state(
             tx, decision, "proposed" if result.plan else "blocked", result.reason
         )
-        if retained:
-            await continue_native_work(tx, decision, retained)
+        if native_work := {index: p for index, p in retained.items() if p.native}:
+            await continue_native_work(tx, decision, native_work)
         if result.plan:
             tx.may_unblock_runs = True
         version = await tx.connection.scalar(

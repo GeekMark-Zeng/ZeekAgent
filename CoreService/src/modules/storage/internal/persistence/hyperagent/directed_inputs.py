@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, insert, or_, select, update
+from sqlalchemy import case, func, insert, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -15,7 +15,7 @@ from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES, HyperReportRef
 from zeekagent.domain.hyper_objectives import HyperInputDelivery
 from zeekagent.domain.hyper_optional import split_optional_ranges
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
-from zeekagent.domain.serialization import canonical_json, content_digest, new_id
+from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
@@ -38,8 +38,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.plan_membership i
     PREFIX as RETAINED_PREFIX,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
-    acceptance_notes,
+    followup_instruction,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import direct_command
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
     inputs,
@@ -216,15 +218,6 @@ async def addressed_recipients(
     return result
 
 
-def followup_instruction(passages: tuple[ReceiverPassage, ...], scopes: list[ResultScope]) -> str:
-    text = "Apply the accompanying user request to this work item." + acceptance_notes(passages)
-    if scopes:
-        text += "\nReferenced workspace results: " + canonical_json(
-            [s.model_dump(mode="json") for s in scopes]
-        )
-    return text
-
-
 async def queue_delivery(
     conn: AsyncConnection,
     target: Recipient,
@@ -243,6 +236,7 @@ async def queue_delivery(
     index_route: dict[str, str] | None = None,
     parent_hold: str | None = None,
     pair_restart: bool = False,
+    source_pin: tuple[str, list[tuple[int, int]]] | None = None,
 ) -> None:
     command = new_id("hinput")
     await conn.execute(
@@ -285,6 +279,8 @@ async def queue_delivery(
     )
     ticket = new_id("hdelivery")
     binding: dict[str, Any] = {"index_route": index_route} if index_route else {}
+    if source_pin is not None:
+        binding["source_digest"], binding["source_ranges"] = source_pin
     if pair_restart:
         t, d = transitions.c, setting_changes.c
         restart = (
@@ -348,6 +344,7 @@ async def queue_recipients(
     restarting: frozenset[str] = frozenset(),
     optional: list[tuple[int, int]],
 ) -> None:
+    digest = content_digest(text)
     for target, ranges in recipients.items():
         passages = tuple(
             ReceiverPassage(source, revision, start, end, text[start:end], True, False)
@@ -375,6 +372,7 @@ async def queue_recipients(
             parent_hold=parent_hold,
             request_key="deliver:" + source + ":" + target.item,
             pair_restart=target.item in restarting,
+            source_pin=(digest, [(p.start, p.end) for p in passages]),
             scope_refs=[s.model_dump(mode="json") for s in scopes],
         )
         await conn.execute(
@@ -400,7 +398,13 @@ async def queue_recipients(
 
 
 async def control_deliveries(
-    conn: AsyncConnection, objective: str, action: str, now: str, *, item: str | None = None
+    conn: AsyncConnection,
+    objective: str,
+    action: str,
+    now: str,
+    *,
+    item: str | None = None,
+    before_plan: int | None = None,
 ) -> None:
     t = transitions.c
     match: ColumnElement[bool]
@@ -418,6 +422,17 @@ async def control_deliveries(
             else ("superseded", "source_revision_changed")
         )
     affected = [t.objective_id == objective, t.action == DELIVER, match]
+    if action == "supersede":
+        if before_plan is None:
+            # The new objective revision fences delivery while its planner chooses recipients.
+            affected.append(
+                ~select(inputs.c.id)
+                .where(inputs.c.id == t.cause_ref, direct_command(inputs))
+                .correlate(transitions)
+                .exists()
+            )
+        else:
+            affected.append(t.input_revision < before_plan)
     if item:
         affected.extend((t.scope_kind == "work_item", t.scope_id == item))
     await conn.execute(
@@ -447,11 +462,18 @@ async def delivery_rows(
             target_resolutions.c.outcome,
             workspaces.c.display_name,
             t.status,
+            t.input_revision.label("ticket_plan"),
+            g.input_revision.label("current_plan"),
             t.reason,
             w.intent,
             g.intent.label("parent_intent"),
             w.session_id,
             runs.c.status.label("run_state"),
+            case(
+                ((t.status == "pending") & (runs.c.status == "succeeded"), unsettled_work),
+                else_=False,
+            ).label("unsettled"),
+            i.client_request_id.startswith("acceptance:" + RETAINED_PREFIX).label("continued"),
             mandates.c.scope_refs,
         )
         .select_from(
@@ -486,10 +508,17 @@ async def delivery_rows(
     )
     for row in rows:
         state, reason = row.status, row.reason
-        if state == "pending" and "paused" in (row.intent, row.parent_intent):
+        if state == "pending" and row.ticket_plan != row.current_plan:
+            state, reason = "held", "source_revision_changed"
+        elif state == "pending" and "paused" in (row.intent, row.parent_intent):
             state, reason = "held", "paused"
         elif state == "pending" and row.session_id is None:
             reason = "awaiting_assignment"
+        elif state == "pending" and (
+            (row.run_state == "succeeded" and row.unsettled)
+            or (row.continued and row.run_state in {"failed", "cancelled"})
+        ):
+            reason = "recovery_required"
         elif state == "pending" and row.run_state in {
             "waiting_input",
             "waiting_approval",

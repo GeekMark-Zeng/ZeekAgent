@@ -148,6 +148,30 @@ def active_input_mandate(command: FromClause) -> ColumnElement[bool]:
     )
 
 
+def private_to_original_recipient(
+    source_id: ColumnElement[str], placement_source: str | ColumnElement[str]
+) -> ColumnElement[bool]:
+    """An addressed message reaches its named work item through its own delivery grant."""
+    original = inputs.alias("addressed_origin")
+    return (source_id != placement_source) & (
+        select(original.c.id)
+        .where(
+            original.c.id == source_id,
+            original.c.issuer_kind == "user",
+            original.c.delivery_state == "addressed",
+        )
+        .correlate_except(original)
+        .exists()
+    )
+
+
+def direct_command(command: FromClause) -> ColumnElement[bool]:
+    c = command.c
+    return (c.issuer_kind == "coordinator") & (
+        c.client_request_id == "deliver:" + c.parent_input_id + ":" + c.work_item_id
+    )
+
+
 _command = inputs.alias("received_command")
 _parent_grant = mandates.alias("received_plan_authority")
 _no_parent = literal(None, type_=JSON(none_as_null=True))

@@ -18,6 +18,18 @@ RECHECK = "recheck_plan_evidence"
 PREFIX = "continued-assignment:"
 
 
+def continued_instruction() -> ColumnElement[bool]:
+    return (
+        select(inputs.c.id)
+        .where(
+            inputs.c.id == transitions.c.cause_ref,
+            inputs.c.client_request_id.startswith("acceptance:" + PREFIX),
+        )
+        .correlate(transitions)
+        .exists()
+    )
+
+
 def assignment_in_plan(
     revision: int | ColumnElement[int], *, require_active_grant: bool = True
 ) -> ColumnElement[bool]:

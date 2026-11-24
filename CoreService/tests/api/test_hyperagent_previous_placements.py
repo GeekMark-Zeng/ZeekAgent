@@ -22,6 +22,7 @@ from tests.api.test_hyperagent_workspace_policy import policy_url
         "unaddressed-addition",
         "changed-scope",
         "stopped",
+        "stopped-path",
         "no-source",
         "planning-without-dispatch",
         "disabled-on-replan",
@@ -60,7 +61,7 @@ async def test_inherited_placement_requires_the_original_responsibility_and_a_cu
         await wait_plan(client, goal, "proposed")
         old = (await placements(client, goal))["items"][0]
         assert old["workspace"]["id"] == first["id"] and old["work_item_id"]
-        if case == "stopped":
+        if case in {"stopped", "stopped-path"}:
             stopped = await change(
                 client, f"{ROOT}/tasks/{old['work_item_id']}", "stop", epoch, "stop"
             )
@@ -78,6 +79,7 @@ async def test_inherited_placement_requires_the_original_responsibility_and_a_cu
         if case == "changed-outcome":
             plans[0]["outcome"] = "Prepare an unrelated publication"
         addition = {
+            "stopped-path": f'Inspect the autumn ledger in "{north}".',
             "changed-scope": f'Use only the workspace at "{south}" for the North review.',
             "two-names": "Inspect the North and South autumn editions.",
             "two-paths": f'Inspect the ledgers in "{north}" and "{south}".',

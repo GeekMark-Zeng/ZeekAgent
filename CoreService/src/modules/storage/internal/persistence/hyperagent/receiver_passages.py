@@ -20,10 +20,14 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reportin
     work_from_record,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_references import (
+    ResultScope,
     execution_owner,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules
 from zeekagent.modules.storage.internal.persistence.hyperagent.plan_extensions import source_in_plan
+from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+    private_to_original_recipient,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     dependencies,
     inputs,
@@ -106,7 +110,10 @@ async def receiver_passages(
     ).one()
     participants = func.json_each(s.participant_indices).table_valued("value")
     this_plan = (s.objective_id == source.objective_id, s.plan_revision == source.plan)
-    filters = [*this_plan]
+    filters = [
+        *this_plan,
+        ~private_to_original_recipient(s.source_input_id, target.source_input_id),
+    ]
     if assigned_ranges is not None:
         filters.append(tuple_(s.source_input_id, s.start_offset, s.end_offset).in_(assigned_ranges))
     rows = (
@@ -385,6 +392,15 @@ def acceptance_notes(passages: tuple[ReceiverPassage, ...]) -> str:
         "evidence in acceptance_items. A joint outcome requires the actual participants together:\n"
         + canonical_json(duties)
     )
+
+
+def followup_instruction(passages: tuple[ReceiverPassage, ...], scopes: list[ResultScope]) -> str:
+    text = "Apply the accompanying user request to this work item." + acceptance_notes(passages)
+    if scopes:
+        text += "\nReferenced workspace results: " + canonical_json(
+            [s.model_dump(mode="json") for s in scopes]
+        )
+    return text
 
 
 def acceptance_instruction(passages: tuple[ReceiverPassage, ...], *, released: bool = False) -> str:
