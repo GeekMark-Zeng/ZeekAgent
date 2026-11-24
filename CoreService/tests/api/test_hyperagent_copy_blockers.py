@@ -68,6 +68,7 @@ async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queu
         assert blocked["activity"] == "dispatch_blocked"
         (notice,) = (await page(client, objective_id=goal))["items"]
         assert notice["purpose"] == "blocked" and notice["state"] == "pending"
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == [notice]
         assert notice["source"]["session_id"] == item["session_id"]
         assert notice["source"]["label"] == failed.diagnostics[0].message
         assert (await read(client, notice, epoch, "seen-blocker")).status_code == 200
@@ -91,6 +92,7 @@ async def test_failed_copy_releases_the_seat_and_repair_reuses_the_original_queu
         )
         assert [row["id"] for row in waiting.json()["items"]] == [item["id"]]
         (history,) = (await page(client, objective_id=goal))["items"]
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
         assert (
             history["id"] == notice["id"]
             and history["state"] == "resolved"

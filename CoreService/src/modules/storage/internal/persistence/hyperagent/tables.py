@@ -427,6 +427,9 @@ _n = notifications.c
 notification_indexes = (
     Index("ix_hyper_notice_page", _n.created_at, _n.id, sqlite_where=_n.status == "published"),
     Index(
+        "ix_hyper_notice_subject", _n.purpose, _n.subject_id, sqlite_where=_n.status == "published"
+    ),
+    Index(
         "ix_hyper_goal_notice_page",
         _n.objective_id,
         _n.created_at,

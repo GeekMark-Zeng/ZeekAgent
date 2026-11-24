@@ -34,6 +34,30 @@ function setup(language = "en") {
 }
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("keeps a read but unanswered approval in the pending view and leaves resolved notifications in history", async () => {
+  const pending = { ...entry("waiting"), read_revision: 3 };
+  const resolved = { ...entry("settled"), state: "resolved", source: null };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
+    if (op === "listHyperNotifications") return ok({
+      items: options.query.limit === 0 ? [] : options.query.pending_only ? [pending] : [resolved, pending],
+      unread_count: 0,
+    });
+    return ok({ items: [] });
+  });
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: /Coordination notifications/ }));
+  expect(await screen.findByText("Resolved")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Awaiting action" }));
+  await waitFor(() => expect(screen.queryByText("Resolved")).toBeNull());
+  const row = (await screen.findByText("Review waiting")).closest("li")!;
+  expect(row.getAttribute("data-unread")).toBe("false");
+  expect(within(row).getByRole("button", { name: "Review approval" })).toBeTruthy();
+  expect(bridge.request.mock.calls).toContainEqual([
+    "listHyperNotifications", expect.objectContaining({ query: { limit: 50, pending_only: true } }),
+  ]);
+});
+
 it("identifies the requesting workspace when a decision notification opens its original report", async () => {
   const source = {kind:"workspace_report",id:"report",version:1,task_id:"work",workspace_id:"west",
     workspace_name:"West ledger",session_id:"chat",run_id:"run",generation:2,digest:"digest"};

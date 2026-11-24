@@ -114,16 +114,17 @@ function StageSources({ stage }: { stage: RecordValue }) {
 }
 
 type OpenObjective = (goal: string, focus: NoticeFocus) => void;
+type NoticeFilter = "all" | "unread" | "pending";
 
 function NoticeList({
   goal,
-  unread,
+  filter,
   epoch,
   openStage,
   openObjective,
 }: {
   goal: string;
-  unread: boolean;
+  filter: NoticeFilter;
   epoch: string;
   openStage: (row: RecordValue) => void;
   openObjective: OpenObjective;
@@ -132,7 +133,8 @@ function NoticeList({
   const client = useClient();
   const page = useCoordinationPage("listHyperNotifications", {
     ...(goal && { objective_id: goal }),
-    ...(unread && { unread_only: true }),
+    ...(filter === "unread" && { unread_only: true }),
+    ...(filter === "pending" && { pending_only: true }),
   });
   const { preferences } = usePreferences();
   const dateFormat = useMemo(
@@ -195,7 +197,9 @@ function NoticeList({
       <PageMessage
         page={page}
         empty={
-          unread
+          filter === "pending"
+            ? "No pending notifications."
+            : filter === "unread"
             ? "No unread notifications."
             : "No coordination notifications yet."
         }
@@ -320,7 +324,7 @@ export function NotificationInbox({
   openObjective: OpenObjective;
 }) {
   const t = useTranslation();
-  const [unread, setUnread] = useState(false);
+  const [filter, setFilter] = useState<NoticeFilter>("all");
   const [onlyGoal, setOnlyGoal] = useState(false);
   const [stage, setStage] = useState<RecordValue | null>(null);
   return (
@@ -348,11 +352,14 @@ export function NotificationInbox({
       ) : (
         <>
           <div className="hyper-notice-filters">
-            <Button aria-pressed={!unread} onClick={() => setUnread(false)}>
+            <Button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               {t("All notifications")}
             </Button>
-            <Button aria-pressed={unread} onClick={() => setUnread(true)}>
+            <Button aria-pressed={filter === "unread"} onClick={() => setFilter("unread")}>
               {t("Unread")}
+            </Button>
+            <Button aria-pressed={filter === "pending"} onClick={() => setFilter("pending")}>
+              {t("Awaiting action")}
             </Button>
             {goal && (
               <label>
@@ -366,9 +373,9 @@ export function NotificationInbox({
             )}
           </div>
           <NoticeList
-            key={JSON.stringify([onlyGoal && goal, unread])}
+            key={JSON.stringify([onlyGoal && goal, filter])}
             goal={onlyGoal ? goal : ""}
-            unread={unread}
+            filter={filter}
             epoch={epoch}
             openStage={setStage}
             openObjective={openObjective}

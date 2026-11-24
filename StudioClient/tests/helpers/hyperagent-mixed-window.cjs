@@ -1,5 +1,6 @@
 // Test entry point for the unmodified production renderer, preload, service and Electron main bundle.
 const { app, BaseWindow, screen } = require("electron");
+const { checkPackagedStudio } = require("./check-packaged-studio.cjs");
 const fs = require("node:fs/promises");
 const { writeFileSync } = require("node:fs");
 const http = require("node:http");
@@ -50,25 +51,6 @@ const exists = async (pathname) => {
 const signal = async (name) => {
   while (!(await exists(file(name)))) await sleep(40);
 };
-async function checkBundle() {
-  const files = ["dist-desktop/main.cjs", "dist-desktop/preload.cjs"];
-  async function collect(folder) {
-    for (const entry of await fs.readdir(path.join(shipped, folder), { withFileTypes: true })) {
-      const name = path.posix.join(folder, entry.name);
-      if (entry.isDirectory()) await collect(name);
-      else files.push(name);
-    }
-  }
-  await collect("dist");
-  for (const name of files) {
-    const [built, packed] = await Promise.all([
-      fs.readFile(path.join(studio, name)),
-      fs.readFile(path.join(shipped, name)),
-    ]);
-    if (!built.equals(packed)) throw Error("Studio differs from the packaged application: " + name);
-  }
-  return files.length;
-}
 async function run(contents) {
   const window = BaseWindow.getAllWindows().find((candidate) => candidate.studioContents === contents);
   if (!window) throw Error("Expected a Studio-owned window");
@@ -93,7 +75,7 @@ async function run(contents) {
   await mark(role + "-ready", {
     endpoint: bridge.endpoint,
     window: window.getBounds(),
-    bundleFiles: await checkBundle(),
+    bundleFiles: await checkPackagedStudio(studio, shipped),
     sandbox: app.getAppMetrics().find((entry) => entry.pid === contents.getOSProcessId())?.sandboxed,
     rendererNode: await contents.executeJavaScript("[typeof process, typeof require]"),
     electron: process.versions.electron,

@@ -27,6 +27,13 @@
       schema:
         type: boolean
         default: false
+    - name: pending_only
+      in: query
+      required: false
+      description: Return only currently actionable approvals, questions, workspace choices and execution blockers. Reading a notification leaves its native decision pending.
+      schema:
+        type: boolean
+        default: false
     - name: limit
       in: query
       required: false

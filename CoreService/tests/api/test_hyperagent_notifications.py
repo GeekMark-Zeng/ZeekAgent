@@ -63,6 +63,10 @@ async def test_choice_keeps_its_receipt_for_identical_candidates_and_links_to_on
         first, second = (await placements(client, goal))["items"]
         notice = next(n for n in (await page(client))["items"] if n["subject_id"] == second["id"])
         assert (await read(client, notice, epoch, "read-second")).status_code == 200
+        assert {n["subject_id"] for n in (await page(client, pending_only=True))["items"]} == {
+            first["id"],
+            second["id"],
+        }
         listing = (await placements(client, goal, resolution_id=second["id"]))["items"]
         assert [r["id"] for r in listing] == [second["id"]]
         endpoint = f"{ROOT}/objectives/{goal}/target-resolutions"
@@ -105,8 +109,8 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         (work,) = await dispatched(client, goal, 1)
         await asyncio.wait_for(invoked.wait(), 8)
         native = await app.state.runs.get(work["run_id"])
-        a = await request_approval(app, native, "entry-a")
         b = await request_approval(app, native, "entry-b")
+        a = await request_approval(app, native, "entry-a")
         assert (await request_approval(app, native, "entry-a")).id == a.id
         before = len(model_calls)
         result = await page(client, objective_id=goal)
@@ -144,6 +148,19 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         assert (await read(client, first, "old-database", "read-one")).status_code == 409
         unread = await page(client, objective_id=goal, unread_only=True)
         assert [r["id"] for r in unread["items"]] == [second["id"]]
+        pending = await page(client, objective_id=goal, pending_only=True, limit=1)
+        assert pending["unread_count"] == 1
+        pending_next = await page(
+            client, objective_id=goal, pending_only=True, limit=1, cursor=pending["next_cursor"]
+        )
+        assert {pending["items"][0]["id"], pending_next["items"][0]["id"]} == {
+            first["id"],
+            second["id"],
+        }
+        mixed = await client.get(
+            f"{ROOT}/notifications", params={"objective_id": goal, "cursor": pending["next_cursor"]}
+        )
+        assert mixed.status_code == 400
         assert (await client.get(f"/api/v1/approvals/{a.id}")).json()["status"] == "pending"
         approved = await decide(client, a)
         assert approved.status_code == 200, approved.text
@@ -152,9 +169,13 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         assert (
             again[second["id"]]["state"] == "pending" and again[second["id"]]["read_revision"] == 0
         )
+        outstanding = await page(client, objective_id=goal, pending_only=True, limit=1)
+        assert [row["id"] for row in outstanding["items"]] == [second["id"]]
+        assert outstanding["next_cursor"] is None
         assert len(model_calls) == before
         rejected = await decide(client, b, decision="reject", key="other-review")
         assert rejected.status_code == 200, rejected.text
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
         release.set()
 
 
@@ -199,6 +220,7 @@ async def test_nearby_workspace_replies_share_one_stage_with_both_original_messa
                     break
                 await committed.wait()
         (stage,) = items
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
         assert (
             stage["purpose"] == "stage"
             and stage["source_count"] == 2
@@ -258,12 +280,14 @@ async def test_native_question_is_actionable_before_acknowledgement_and_survives
             and restored["read_revision"] == notice["semantic_revision"]
         )
         assert restored["state"] == "pending"
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == [restored]
         await answer(client, task["run_id"], question, "September")
         await wait_status(client, task["run_id"], "succeeded")
         seen = next(
             n for n in (await page(client, objective_id=goal))["items"] if n["id"] == notice["id"]
         )
         assert seen["state"] == "resolved" and seen["source"] is None
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
 
 
 async def test_startup_recovers_missing_notices_only_for_unanswered_workspace_choices(tmp_path):
@@ -407,6 +431,7 @@ async def test_activated_backup_preserves_read_history_and_fences_old_notificati
         (held,) = result["items"]
         assert held["id"] == notice["id"] and result["unread_count"] == 0
         assert held["state"] == "review_required" and held["source"] is None
+        assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
         assert (await page(client, objective_id=goal, unread_only=True))["items"] == []
         stale = await read(client, notice, epoch, "receipt")
         assert (

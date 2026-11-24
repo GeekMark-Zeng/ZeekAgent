@@ -5,6 +5,10 @@ reviewed: 2026-11-25
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-25 在协调通知中找回已读待办
+
+铃铛新增「待处理」筛选。读过的审批与问题继续保留各自的原会话入口，已答复、已结算、已过期或归属失效的事项从这个列表移出。列表与服务使用同一套原生状态判断。[使用方法](../../../guides/studio-client.md#调整协调提醒) · [正式桌面资源中的双审批计时](../../../verification/concurrency.md#普通事件积压时显示两笔审批)
+
 ## 2026-11-25 从模型测试恢复缺失的 SDK
 
 隔离客户端两次模型测试均在本机加载指定 SDK 时失败。用随包锁定版本恢复后，同一配置的 OpenAI 模型测试通过。现在模型卡片会区分这项本地错误，并提供「打开 SDK 设置」入口。点击后切换到当前服务商的连接页，展开高级设置并将键盘焦点移到该处。安装由用户显式发起。模型卡片及连接编辑的 24 项界面回归和生产构建通过。[服务商与 SDK 使用说明](../../../guides/providers-and-models.md)

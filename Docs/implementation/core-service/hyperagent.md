@@ -19,7 +19,7 @@ reviewed: 2026-11-25
 
 | 入口 | 行为 |
 |---|---|
-| `GET /api/v1/hyperagent/notifications` | 按发布时间从新到旧列出协调通知。支持 `objective_id`、`unread_only` 和游标。活动栏用 `limit=0&include_reminder_count=true` 在同一快照读取全部未读数和按偏好计算的标记数。 |
+| `GET /api/v1/hyperagent/notifications` | 按发布时间从新到旧列出协调通知。支持按目标、未读状态及待处理状态筛选并使用游标翻页。活动栏用 `limit=0&include_reminder_count=true` 在同一快照读取全部未读数和按偏好计算的标记数。 |
 | `GET/PATCH …/notification-preferences` | 读取或修改用户的进度显示与阶段提醒偏好。PATCH 可只传一个开关，并提交数据库代次、强 ETag 和幂等键。 |
 | `GET …/objectives/{id}/latest-progress-report` | 检查工单归属、当前运行代次、授权和依赖，返回一份最多 180 个字符的进度摘录和原文引用。没有符合条件的活动汇报时返回空引用。 |
 | `GET …/objectives/{id}/reviews/{review_id}` | 读取工作区汇报的来源和分析。服务已补派验收时，另返回原始要求、负责工单、参与工单和触发汇报。 |
@@ -104,6 +104,8 @@ reviewed: 2026-11-25
 候选与原报告的处理回执在同一事务登记，正文写入复用现有记忆 Store 的恢复日志。整份报告超出所选模型实际输入容量时，服务分段处理到报告结尾，各段沿用模型原有的输出上限。每段完成后保存原文位置、候选和用量，中断后从已保存的位置继续，最终引用定位到完整报告。已经完成提取的汇报在 Store 重试时复用原回执。接口 `POST /api/v1/hyperagent/memories/{id}/confirm` 使用数据库代次、版本 ETag 和幂等键，可安全重试。全局提取任务列表可以查看这次提取及模型用量，按工作区会话筛选时仅显示该会话自己的任务。[服务与恢复回归](../../../CoreService/tests/api/test_hyperagent_experience.py) · [桌面交互回归](../../../StudioClient/tests/coordination-memories.test.tsx)
 
 ## 协调通知与原记录
+
+`pending_only=true` 根据原记录列出仍可处理的审批、问题、工作区选择及执行阻塞。服务在分页前核对有效归属、代次、审批期限和处理状态；页内来源与未读计数共用这次只读快照。切换筛选条件时从第一页读取。各窗口的待办列表会随原记录变化刷新，标为已读只影响未读筛选。[通知与恢复回归](../../../CoreService/tests/api/test_hyperagent_notifications.py)
 
 提醒偏好在本机服务的 SQLite 中按用户保存，使用独立修订。修改偏好只通知桌面刷新对应设置与标记计数，协调模型、工单和已读回执各自保留原有修订。普通进度默认收在工单详情。用户启用对话预览后，只为当前正在看的目标读取最新摘录。展开时用汇报 ID、版本、摘要、Run 和代次核验原文，阅读中的原文固定到所选版本。
 
@@ -575,6 +577,8 @@ Windows x64 客户端的打包验收先让 North 核对发布记录，再用一�
 服务只为能够核实原归属、执行历史和依赖声明的工单提供单项继续。依赖上游交付、需要联合验收或有文件交接的工单仍显示待核对。即使另一个目标的 Run 已经结束，只要它在同一工作区内仍有未结算的进程或未释放的子任务租约，该工作区也要等待核对。已停止的目标保留停止决定。单项验收成功后，交付清单显示该项已验证，总体继续显示待核对。暂停后再次继续或重启应用，只有用户已确认的工单可进入调度。还原期间在目标对话中补充的文字保留在历史中，其他工作区不会收到这些文字。[单项恢复与正式验收回归](../../../CoreService/tests/api/test_hyperagent_restore_tasks.py) · [跨目标资源核对回归](../../../CoreService/tests/api/test_hyperagent_restore_peers.py)
 
 ## 已验证的协调合同
+
+2026-11-25 在当前实现上重新验证了十工作区共享五席、满席时获批工单等待普通会话让位、三工作区分别成功／失败／停止后重启恢复，以及实际服务返回另一条同名记录时阻止联合交付。最后一例在接收工作区修复页面、重新取得浏览器证据后才结案。[容量回归](../../../CoreService/tests/api/test_hyperagent_capacity.py) · [停止与恢复](../../../CoreService/tests/api/test_hyperagent_three_workspace_lifecycle.py) · [同名记录联调](../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
 
 目录阶段的全量结果和失败节点见[原生目录与并发回归](../../archive/verification/core-service/hyperagent-directory-review-2026-11-20.md)。后续目标受理、数据库恢复和完整桌面重启见[目标对话验收](../../archive/verification/core-service/hyperagent-objectives-review-2026-11-21.md)。
 

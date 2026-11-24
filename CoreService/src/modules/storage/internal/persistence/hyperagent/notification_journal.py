@@ -19,7 +19,10 @@ from zeekagent.domain.hyper_notifications import (
 from zeekagent.domain.serialization import canonical_json, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
-from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import resolve_sources
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import (
+    pending_subjects,
+    resolve_sources,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.notification_preferences import (
     includes_stage_badge,
     read_preferences,
@@ -78,14 +81,18 @@ class NotificationJournal:
         limit: int,
         cursor: str | None,
         include_reminder_count: bool = False,
+        pending_only: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = []
         if objective is not None:
             filters.append(n.objective_id == objective)
-        unread_filter = (n.status == "published") & (n.read_revision < n.semantic_revision)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
+            now = utc_now()
+            if pending_only:
+                filters.append(n.id.in_(pending_subjects(now, objective)))
+            unread_filter = (n.status == "published") & (n.read_revision < n.semantic_revision)
             restore = (
                 await conn.execute(
                     select(
@@ -98,12 +105,15 @@ class NotificationJournal:
             legacy = restore is not None and restore[0] is None
             if legacy:
                 # Older restores marked the parent goal and kept its notices published.
-                unread_filter &= (
+                current_goal = (
                     ~select(g.id)
                     .where(g.id == n.objective_id, g.review_required.is_(True))
                     .correlate(notifications)
                     .exists()
                 )
+                unread_filter &= current_goal
+                if pending_only:
+                    filters.append(current_goal)
             counts = (
                 select(func.count().label("unread"))
                 .select_from(notifications)
@@ -128,7 +138,11 @@ class NotificationJournal:
                     items=[], unread_count=unread_count, reminder_count=reminder_count
                 )
             scope = await DirectoryCursor.for_query(
-                conn, "notifications", canonical_json([objective, unread])
+                conn,
+                "notifications",
+                canonical_json(
+                    [objective, unread, "pending"] if pending_only else [objective, unread]
+                ),
             )
             if unread:
                 filters.append(unread_filter)
@@ -184,7 +198,7 @@ class NotificationJournal:
             for row in rows[:limit]:
                 if not row.review_required:
                     groups[row.purpose].append(row.id)
-            sources = await resolve_sources(conn, groups)
+            sources = await resolve_sources(conn, groups, now=now)
             titles = await display_titles(conn, {r.objective_id: r.title for r in rows[:limit]})
         items = []
         for row in rows[:limit]:

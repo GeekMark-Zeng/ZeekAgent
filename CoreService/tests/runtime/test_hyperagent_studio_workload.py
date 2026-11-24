@@ -114,13 +114,22 @@ class LedgerLoad:
 
 
 async def milestone(root, name, *groups):
+    marker = root / f"{name}.json"
     async with asyncio.timeout(60):
-        while not (root / f"{name}.json").is_file():
+        while True:
+            try:
+                return json.loads(marker.read_bytes())
+            except FileNotFoundError:
+                pass
+            except PermissionError as exc:
+                # A newly renamed receipt can be visible before Windows releases the sharing lock.
+                code = getattr(exc, "winerror", None)
+                if sys.platform != "win32" or code not in (None, 5, 32, 33):
+                    raise
             for failure in root.glob("*-failure.json"):
                 raise AssertionError(failure.read_text(encoding="utf-8"))
             assert all(group.returncode is None for group in groups), "Studio exited early"
             await asyncio.sleep(0.05)
-    return json.loads((root / f"{name}.json").read_bytes())
 
 
 @asynccontextmanager

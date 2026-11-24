@@ -1152,6 +1152,17 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 
 本地首版完成的定义是：用户能从全局入口指挥所有本地工作区 Agent，提交涉及一个或多个工作区的目标，协调责任和依赖，处理等待，安全停止或继续，在重启后找回正确执行，查看各工作区交付与总体汇总。整个过程中 HyperAgent 不属于任何工作区，不亲自执行项目工作，所有实际操作都有明确的工作区 Agent 身份。
 
+截至 2026-11-25，本地首版的实现及实测可从下表核对。24 小时稳定性复测按用户决定延期。
+
+| 用户可以做什么 | 对应实测 |
+|---|---|
+| 在全局入口提交目标、澄清工作区，并由指定工作区执行 | [目标受理与桌面重启](../../archive/verification/core-service/hyperagent-objectives-review-2026-11-21.md)、[派工与指令归属](../../implementation/core-service/hyperagent.md#工作区实际收到了什么) |
+| 并行执行工单，调整优先级，停止或继续原运行 | [三工作区的独立失败、停止与恢复](../../archive/verification/core-service/hyperagent-three-workspace-stop-2026-11-22.md)、[十工作区共享五席](../../../CoreService/tests/api/test_hyperagent_capacity.py) |
+| 查看待办并回到原会话逐笔办理审批 | [双审批与积压计时](../../verification/concurrency.md#普通事件积压时显示两笔审批)、[已读、结算和重启回归](../../../CoreService/tests/api/test_hyperagent_notifications.py) |
+| 按用户授权交接文件，检查独立交付与跨工作区联调 | [实际服务与页面组合](../../implementation/core-service/hyperagent.md#核对服务和页面的真实组合)、[上游换版期间的交付回归](../../../CoreService/tests/api/test_hyperagent_version_chain.py) |
+| 普通重启后继续，激活旧备份后核对归属与未知操作 | [启动核对与控制](../../implementation/core-service/hyperagent.md#普通重启期间查看和停止工单)、[旧备份核对与续办](../../implementation/core-service/hyperagent.md#核对从旧备份还原的目标) |
+| 从总体目标查到各工作区原答复、证据及未满足的要求 | [修复后的 Windows 包同题回放](../../archive/verification/core-service/hyperagent-packaged-inventory-2026-11-23.md#sdk-恢复目录验收和待办修复后的-windows-包)、[八份真实模型任务中的漏检与规划受阻](../../archive/verification/core-service/hyperagent-live-inventory-2026-11-24.md) |
+
 ## 16. 首版验收与对照方案
 
 ### 16.1 行为和恢复测试
@@ -1227,6 +1238,8 @@ L1 起就提供可操作的本地界面；后续阶段逐步补全状态与原�
 测试可以使用确定性执行夹具覆盖长时间调度，不需要通过重复付费模型调用制造负载。模型与浏览器真实链路另用代表性任务验证，不能用夹具结果代替真实交付质量。
 
 五个工作区共 20 张工单、480 条历史消息与 8 万行 Diff 的双窗口实测已完成两轮。工单展开反馈 p95 分别为 66.9、66.6 毫秒，对应详情显示 p95 为 157.4、156.8 毫秒。切换当前工作区后原来的五项执行继续，每轮 20 个工单全部正式结案。[构建、前后对照与复现命令](../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开)
+
+同一受管 Run 的双审批已在桌面待办列表测量。各 100 张审批卡从原事务提交至可点击的 p95，在空闲时为 302 毫秒，插入 2,048 条普通事件时为 291 毫秒。积压组 p99 为 355 毫秒，峰值为 468 毫秒，18 对审批的两张卡均在积压发完前显示。[分段、积压年龄与复现方式](../../verification/concurrency.md#普通事件积压时显示两笔审批)
 
 ### 16.3 原生 HyperAgent 与现有执行的对照
 

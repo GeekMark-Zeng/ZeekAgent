@@ -1,10 +1,11 @@
 """Resolve notification links in a read snapshot against their original owners and revisions."""
 
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, case, func, literal, select
+from sqlalchemy import and_, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import Select
+from sqlalchemy.sql import CompoundSelect, Select
 
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationMember,
@@ -176,45 +177,161 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
     return query
 
 
+def choice_sources() -> Select[tuple[Any, ...]]:
+    n, g, t = notifications.c, objectives.c, target_resolutions.c
+    return (
+        select(
+            n.id,
+            t.id.label("target"),
+            t.version,
+            t.outcome,
+            t.state,
+            t.workspace,
+            and_(
+                t.input_revision == g.input_revision, t.state != "registered", g.intent == "active"
+            ).label("actionable"),
+        )
+        .select_from(
+            notifications.join(objectives, g.id == n.objective_id).join(
+                target_resolutions, (t.objective_id == g.id) & (t.id == n.subject_id)
+            )
+        )
+        .where(~g.review_required, n.purpose == "workspace_choice")
+    )
+
+
+def bound_notice(kind: str, now: datetime) -> Select[tuple[Any, ...]]:
+    n, g, a, q = notifications.c, objectives.c, approvals.c, run_questions.c
+    query = _bound
+    if kind == "question":
+        query = query.join(
+            run_questions,
+            (q.id == n.subject_id) & (q.run_id == runs.c.id) & (q.generation == runs.c.generation),
+        ).add_columns(
+            q.version.label("source_version"),
+            func.substr(q.prompt, 1, 160).label("label"),
+            (q.status == "pending").label("pending"),
+        )
+    elif kind == "approval":
+        query = query.join(
+            approvals,
+            (a.id == n.subject_id)
+            & (a.run_id == runs.c.id)
+            & (a.snapshot_json["generation"].as_integer() == runs.c.generation),
+        ).add_columns(
+            a.version.label("source_version"),
+            a.snapshot_json["normalized_action"]["tool"].as_string().label("label"),
+            and_(
+                a.status == "pending",
+                a.request_version == n.semantic_revision,
+                ~due_reviews(now),
+            ).label("pending"),
+        )
+    elif kind == "workspace_report":
+        p = workspace_reports.c
+        query = query.join(
+            workspace_reports,
+            (p.id == n.subject_id)
+            & (p.work_item_id == work_items.c.id)
+            & (p.objective_id == g.id)
+            & (p.run_id == runs.c.id)
+            & (p.generation == runs.c.generation)
+            & (p.version == n.semantic_revision),
+        ).add_columns(
+            p.version.label("source_version"),
+            p.content_digest.label("digest"),
+            literal(None).label("label"),
+            literal(False).label("pending"),
+        )
+    elif kind == "blocked":
+        c = working_copies.c
+        copy_subject = n.source_refs["copy_id"].as_string()
+        diagnostics = func.json_each(c.snapshot_json, "$.diagnostics").table_valued("value")
+        diagnostic = (
+            select(func.json_extract(diagnostics.c.value, "$.message"))
+            .where(func.json_extract(diagnostics.c.value, "$.severity") == "error")
+            .limit(1)
+            .correlate(working_copies)
+            .scalar_subquery()
+        )
+        query = (
+            query.outerjoin(
+                working_copies,
+                (c.id == copy_subject)
+                & (c.id == n.subject_id)
+                & (c.id == sessions.c.working_copy_id)
+                & (c.session_id == work_items.c.session_id),
+            )
+            .where(copy_subject.is_(None) | c.id.is_not(None))
+            .add_columns(
+                c.id.label("copy_id"),
+                func.coalesce(c.version, runs.c.version).label("source_version"),
+                func.substr(
+                    case(
+                        (c.id.is_not(None), diagnostic),
+                        else_=runs.c.snapshot_json["reason"].as_string(),
+                    ),
+                    1,
+                    160,
+                ).label("label"),
+                case(
+                    (
+                        c.id.is_not(None),
+                        and_(runs.c.status == "queued", c.status.in_(FAILED_COPY)),
+                    ),
+                    else_=runs.c.status.in_(("failed", "recovery_required")),
+                ).label("pending"),
+            )
+        )
+    else:
+        query = stage_sources(current=False)
+    if kind in {"question", "approval", "blocked"}:
+        available = and_(
+            assignments.c.status == "active",
+            g.intent != "stopped",
+            work_items.c.intent != "stopped",
+        )
+        if kind in {"question", "approval"}:
+            available = and_(available, runs.c.status.not_in(TERMINAL_STATUSES))
+        query = query.add_columns(
+            and_(available, query.selected_columns.pending).label("actionable")
+        )
+    return query.where(n.purpose == kind)
+
+
+def pending_subjects(now: datetime, objective: str | None) -> CompoundSelect[tuple[Any, ...]]:
+    n = notifications.c
+    candidates = [
+        choice_sources(),
+        *(bound_notice(kind, now) for kind in ("question", "approval", "blocked")),
+    ]
+    filters = [n.status == "published"]
+    if objective is not None:
+        filters.append(n.objective_id == objective)
+    return union_all(
+        *(
+            query.with_only_columns(n.id)
+            .where(query.selected_columns.actionable, *filters)
+            .correlate(None)
+            for query in candidates
+        )
+    )
+
+
 async def resolve_sources(
     conn: AsyncConnection,
     identifiers: dict[str, list[str]],
+    *,
+    now: datetime | None = None,
 ) -> dict[str, HyperNotificationMember]:
     result: dict[str, HyperNotificationMember] = {}
-    n, g, t, a, q = (
-        notifications.c,
-        objectives.c,
-        target_resolutions.c,
-        approvals.c,
-        run_questions.c,
-    )
+    n = notifications.c
+    now = now or utc_now()
     choices = identifiers.get("workspace_choice")
     if choices:
-        rows = await conn.execute(
-            select(
-                n.id,
-                t.id.label("target"),
-                t.version,
-                t.outcome,
-                t.state,
-                t.workspace,
-                t.input_revision,
-                g.input_revision.label("plan"),
-                g.intent,
-            )
-            .select_from(
-                notifications.join(objectives, g.id == n.objective_id).join(
-                    target_resolutions, (t.objective_id == g.id) & (t.id == n.subject_id)
-                )
-            )
-            .where(n.id.in_(choices), ~g.review_required)
-        )
+        rows = await conn.execute(choice_sources().where(n.id.in_(choices)))
         for row in rows:
-            pending = (
-                row.input_revision == row.plan
-                and row.state != "registered"
-                and row.intent == "active"
-            )
+            pending = row.actionable
             state: NoticeState = (
                 "resolved" if row.state == "registered" else "pending" if pending else "unavailable"
             )
@@ -236,104 +353,14 @@ async def resolve_sources(
         ids = identifiers.get(kind)
         if not ids:
             continue
-        query = _bound.where(n.id.in_(ids))
-        if kind == "question":
-            query = query.join(
-                run_questions,
-                (q.id == n.subject_id)
-                & (q.run_id == runs.c.id)
-                & (q.generation == runs.c.generation),
-            ).add_columns(
-                q.version.label("source_version"),
-                func.substr(q.prompt, 1, 160).label("label"),
-                (q.status == "pending").label("pending"),
-            )
-        elif kind == "approval":
-            query = query.join(
-                approvals,
-                (a.id == n.subject_id)
-                & (a.run_id == runs.c.id)
-                & (a.snapshot_json["generation"].as_integer() == runs.c.generation),
-            ).add_columns(
-                a.version.label("source_version"),
-                a.snapshot_json["normalized_action"]["tool"].as_string().label("label"),
-                and_(
-                    a.status == "pending",
-                    a.request_version == n.semantic_revision,
-                    ~due_reviews(utc_now()),
-                ).label("pending"),
-            )
-        elif kind == "workspace_report":
-            p = workspace_reports.c
-            query = query.join(
-                workspace_reports,
-                (p.id == n.subject_id)
-                & (p.work_item_id == work_items.c.id)
-                & (p.objective_id == g.id)
-                & (p.run_id == runs.c.id)
-                & (p.generation == runs.c.generation)
-                & (p.version == n.semantic_revision),
-            ).add_columns(
-                p.version.label("source_version"),
-                p.content_digest.label("digest"),
-                literal(None).label("label"),
-                literal(False).label("pending"),
-            )
-        elif kind == "blocked":
-            c = working_copies.c
-            copy_subject = n.source_refs["copy_id"].as_string()
-            diagnostics = func.json_each(c.snapshot_json, "$.diagnostics").table_valued("value")
-            diagnostic = (
-                select(func.json_extract(diagnostics.c.value, "$.message"))
-                .where(func.json_extract(diagnostics.c.value, "$.severity") == "error")
-                .limit(1)
-                .correlate(working_copies)
-                .scalar_subquery()
-            )
-            query = (
-                query.outerjoin(
-                    working_copies,
-                    (c.id == copy_subject)
-                    & (c.id == n.subject_id)
-                    & (c.id == sessions.c.working_copy_id)
-                    & (c.session_id == work_items.c.session_id),
-                )
-                .where(copy_subject.is_(None) | c.id.is_not(None))
-                .add_columns(
-                    c.id.label("copy_id"),
-                    func.coalesce(c.version, runs.c.version).label("source_version"),
-                    func.substr(
-                        case(
-                            (c.id.is_not(None), diagnostic),
-                            else_=runs.c.snapshot_json["reason"].as_string(),
-                        ),
-                        1,
-                        160,
-                    ).label("label"),
-                    case(
-                        (
-                            c.id.is_not(None),
-                            and_(runs.c.status == "queued", c.status.in_(FAILED_COPY)),
-                        ),
-                        else_=runs.c.status.in_(("failed", "recovery_required")),
-                    ).label("pending"),
-                )
-            )
-        else:
-            query = stage_sources(current=False).where(n.id.in_(ids))
+        query = bound_notice(kind, now).where(n.id.in_(ids))
         for row in (await conn.execute(query)).mappings():
             delivered = kind in {"stage_result", "workspace_report"}
-            available = row.binding == "active" and "stopped" not in (
-                row.goal_intent,
-                row.item_intent,
-            )
-            if kind in {"question", "approval"} and row.run_state in TERMINAL_STATUSES:
-                available = False
             state = "resolved"
             if delivered:
                 state = "recorded"
             elif row.pending:
-                state = "pending" if available else "unavailable"
+                state = "pending" if row.actionable else "unavailable"
             source = None
             if state in {"pending", "recorded"}:
                 source = HyperNotificationSource.model_validate(

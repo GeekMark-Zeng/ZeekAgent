@@ -263,11 +263,12 @@ async def list_notifications(
     objective_id: str | None = None,
     unread_only: bool = False,
     include_reminder_count: bool = False,
+    pending_only: bool = False,
     limit: Annotated[int, Query(ge=0, le=200)] = 50,
     cursor: Cursor = None,
 ) -> HyperNotificationPage:
     return await coordinator.notifications.page(
-        objective_id, unread_only, limit, cursor, include_reminder_count
+        objective_id, unread_only, limit, cursor, include_reminder_count, pending_only
     )
 
 
