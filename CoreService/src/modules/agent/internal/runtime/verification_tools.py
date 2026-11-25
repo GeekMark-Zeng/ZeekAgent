@@ -23,6 +23,7 @@ from zeekagent.modules.agent.internal.runtime.verification_routes import (
     PROSE_SUFFIXES,
     sensitive_path,
 )
+from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
 from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 
 if TYPE_CHECKING:
@@ -76,7 +77,7 @@ def verification_ready(
     return ready
 
 
-def advertise_verification_tools(
+async def advertise_verification_tools(
     request: ModelRequest[Any], source: "FileToolMiddleware"
 ) -> ModelRequest[Any]:
     owner = {
@@ -95,19 +96,23 @@ def advertise_verification_tools(
         and known_independent_review(request.state.get("intent"), messages, owner)
     )
     intent = request.state.get("intent")
-    scoped_inspection = bool(
+    limit = source.run.execution_limit
+    scoped = bool(limit and limit.source_passages_verified)
+    inspection_requested = (
         isinstance(intent, dict)
         and intent.get("needs_verification") is True
         and intent.get("intent") == "question"
-        and source.run.execution_limit
-        and source.run.execution_limit.source_passages_verified
     )
-    if (
-        report_owner != "collection"
-        and not independent
-        and verification_ready(messages, owner, scoped_inspection=scoped_inspection)
-    ):
-        return request
+    if report_owner != "collection" and not independent:
+        if verification_ready(messages, owner, scoped_inspection=scoped and inspection_requested):
+            return request
+        if (
+            scoped
+            and not inspection_requested
+            and verification_ready(messages, owner, scoped_inspection=True)
+            and await assigned_sources(source)
+        ):
+            return request
     updated = request.override(
         tools=[
             tool
@@ -240,8 +245,10 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
             description="Submit primary-agent outcome evidence for a bounded acceptance unit. "
             "This tool is only for documentation, presentation or localized changes with all "
             "required current outcomes verified; cite successful run_validation/run_browser "
-            "receipts for behavior. Documentation-only changes can use source inspection "
-            "without process receipts; do not run commands merely to populate process_ids. "
+            "receipts for behavior. For an assigned read-only source review, bind each original "
+            "requirement to the file content you actually read. Use evidence_kind=inspection, "
+            "include the read paths and cite the relevant passages. Source-only evidence does "
+            "not need process receipts; do not run commands merely to populate process_ids. "
             "Any supplied receipt must still be relevant and valid for these inputs. "
             "Rendered UI needs a passing browser assertion "
             "and screenshot in the cited receipt. Judge uncertainty against the requested scope; "

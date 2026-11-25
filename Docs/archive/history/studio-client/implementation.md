@@ -5,6 +5,20 @@ reviewed: 2026-11-26
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-26 只读发布交接的正式验收
+
+自动验收依据执行代次实际收到的原文要求选取检查。`needs_verification=false` 无法跳过已经分配的必需项。普通策略可先提交当轮实际读取的证据，缺少有效报告时由服务安排复核。定向回归覆盖问答与研究分类、读错文件后的补证，以及独立验收不能借用主任务并未交给验收员的读取结果。涉及原文归属、普通策略与 Goal 的 42 项定向用例通过。[服务行为与证据要求](../../../implementation/core-service/hyperagent.md#已验证的协调合同)
+
+使用 Windows 隔离测试包、OpenAI Responses `gpt-6-luna` 和原三条提示词重跑。前两项目标在同一条新会话，第三项在另一个新会话。每个目标均只有一条用户输入，工作区均为只读。保留前一版客户端界面，包内 1,493 个 Python 源文件逐一核对为本次源码。三份 `Release-Docs` 原文摘要一致。
+
+| 目标 | 实测正式验收 | 未结案原因 |
+| --- | --- | --- |
+| 会话操作清单 | 「新建目标」和「重启恢复」取得正式证据 | 规划拆为四张工单，四段原文未绑定，其中包括连接词和标点。「新建会话」验收未通过，汇总工单等待前置交付。 |
+| 旧库升级与回退 | 分类为 `research` 且 `needs_verification=false`，运行时安排了复核 | 验收员读到旧库版本、离线升级命令、原库回退目录和历史 ID 的保留说明，但以资料还缺少具体回退步骤或命令判定未通过。 |
+| 工作区登记 | 工单完成读取，正式检查未启动 | 分工只有一张工单，原文已列入计划，但该条验收的 `owner_index` 是 `null`。确认工作区后依然缺少已授权的验收负责人。 |
+
+三项目标都保留为开放状态。客户端分别导出了三份 Markdown 阶段报告，第一份记录了两条局部通过及其证据链接。实测确认了已分配的只读要求可以进入正式验收，也定位了原文分工与判定范围的剩余阻塞。
+
 ## 2026-11-26 单候选工作区确认和 HyperAgent 会话标题
 
 唯一候选工作区可在分工方案上一键确认。客户端提交候选的稳定标识、分工版本和幂等键，连接重试重放同一确认，原有消息草稿独立保存。会话侧栏使用首个目标的任务摘要，并在方案生成后更新。专项回归覆盖版本化确认、响应丢失后的重试、摘要更新及目标之间的标题归属。[使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告) · [客户端回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx) · [服务端回归](../../../../CoreService/tests/api/test_hyperagent_conversations.py)

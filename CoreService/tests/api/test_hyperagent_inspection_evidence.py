@@ -10,11 +10,14 @@ from tests.api.test_hyperagent_workspace_profiles import profile
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 
 
-async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_it(tmp_path):
+@pytest.mark.parametrize("classification", ["question", "research"])
+async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_it(
+    tmp_path, classification
+):
     original = "Inspect release.txt in Harbor."
     proposal = {"outcome": "Check the release note", "workspace_reference": "Harbor"}
     claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
@@ -26,6 +29,10 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
             return tool_stream([("read_file", {"path": "other.txt"})])
         last = next((m["content"] for m in reversed(body["messages"]) if m["role"] == "tool"), "")
         if actions[-1].startswith("read "):
+            if not any(
+                t["function"]["name"] == "submit_verification" for t in body.get("tools", [])
+            ):
+                return chat_stream()
             actions.append("submit")
             proof = submission(paths=["release.txt"])
             proof["report"]["acceptance_items"][0].update(
@@ -46,7 +53,7 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
         [proposal],
         source_assignments=[claim],
         main_reply=respond,
-        verification_requested=True,
+        intent_reply=lambda _: decision(classification),
     ) as (app, client, *_):
         project = tmp_path / "project"
         await profile(client, project, aliases=["Harbor"])
@@ -55,14 +62,78 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
         epoch = await allow_dispatch(client)
         goal = await accepted(client, epoch, original, "inspect-source")
         (task,) = await dispatched(client, goal, 1)
-        await wait_status(
+        run = await wait_status(
             client, task["run_id"], "succeeded", database=app.state.connections.business
         )
+        assert run["execution_limit"]["permission_level"] == "workspace_readonly"
+        verify = next(p for p in reversed(run["phases"]) if p["phase"] == "verify")
+        assert verify["status"] == "completed", verify
+        assert verify["details"]["verification_executor"] == "main"
         path = f"{ROOT}/objectives/{goal}"
         assert actions == ["read other", "submit", "read release", "submit"], feedback
         (outcome,) = (await client.get(path + "/requirements")).json()["items"]
         assert outcome["state"] == "local_verified" and not outcome["evidence"]["process_ids"]
         assert (await client.get(path)).json()["closure"] == "completed"
+
+
+@pytest.mark.parametrize("inspected", ["release.txt", "other.txt"])
+async def test_readonly_source_requirement_schedules_review_without_a_primary_report(
+    tmp_path, inspected
+):
+    original = "Inspect release.txt in Harbor."
+    proposal = {"outcome": "Check the release note", "workspace_reference": "Harbor"}
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    owner_reads = False
+
+    async def respond(body):
+        nonlocal owner_reads
+        if schema_name(body) == "VerificationReport":
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                return tool_stream([("read_file", {"path": inspected})])
+            report = submission(paths=["release.txt"])["report"]
+            report["acceptance_items"][0].update(
+                requirement=original, evidence_kind="inspection", evidence="Release 3 at line 1."
+            )
+            return json_stream(report)
+        if not owner_reads and any(
+            t["function"]["name"] == "read_file" for t in body.get("tools", [])
+        ):
+            owner_reads = True
+            return tool_stream(
+                [("read_file", {"path": name}) for name in ("release.txt", "other.txt")]
+            )
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path, [proposal], source_assignments=[claim], main_reply=respond
+    ) as (app, client, *_):
+        project = tmp_path / "project"
+        await profile(client, project, aliases=["Harbor"])
+        (project / "release.txt").write_text("Release 3.", encoding="utf-8")
+        (project / "other.txt").write_text("An unrelated record.", encoding="utf-8")
+        goal = await accepted(client, await allow_dispatch(client), original, "inspect-review")
+        (task,) = await dispatched(client, goal, 1)
+        run = await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        verify = next(p for p in reversed(run["phases"]) if p["phase"] == "verify")
+        assert verify["status"] != "skipped", verify
+        entry = verify["details"]["reports"]["acceptance"]
+        path = f"{ROOT}/objectives/{goal}"
+        (outcome,) = (await client.get(path + "/requirements")).json()["items"]
+        if inspected == "release.txt":
+            assert verify["status"] == "completed"
+            assert entry["report"]["status"] == "passed" and not entry["receipts"]
+            assert list(entry["inspections"].values()) == [["release.txt"]]
+            assert outcome["state"] == "local_verified"
+            assert (await client.get(path)).json()["closure"] == "completed"
+        else:
+            assert entry["report"]["status"] == "blocked"
+            assert any(
+                "release.txt" in row["evidence"] for row in entry["report"]["acceptance_items"]
+            )
+            assert outcome["state"] != "local_verified"
+            assert (await client.get(path)).json()["closure"] != "completed"
 
 
 @pytest.mark.parametrize("inspected", ["other.txt", "release.txt"])

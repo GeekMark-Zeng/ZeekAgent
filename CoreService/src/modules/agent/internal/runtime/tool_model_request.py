@@ -61,7 +61,7 @@ async def prepare_tool_request(
             ]
         )
     request = await source.execution_preflight.apply(source, request)
-    request = advertise_verification_tools(request, source)
+    request = await advertise_verification_tools(request, source)
     if not needs_tool_lookup(list(request.messages)):
         request = request.override(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]

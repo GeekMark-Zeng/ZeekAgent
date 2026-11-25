@@ -2,6 +2,7 @@
 
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from langchain.agents.middleware import ModelRequest
@@ -11,6 +12,7 @@ from langchain_core.tools import StructuredTool
 
 from tests.runtime.test_intent_pipeline import decision
 from zeekagent.domain.errors import ServiceError
+from zeekagent.modules.agent.internal.runtime import verification_tools
 from zeekagent.modules.agent.internal.runtime.verification_context import (
     primary_finalization_scope,
     verification_repair_scope,
@@ -22,7 +24,7 @@ from zeekagent.modules.agent.internal.runtime.verification_tools import (
 
 
 @pytest.mark.parametrize("reason", ["explicit", "risk", "sensitive", "regression", "deleted"])
-def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
+async def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
     intent = {
         **decision("question"),
         "independent_verification": reason == "explicit",
@@ -33,7 +35,7 @@ def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
     receipt = {"before_file_artifact_id": "old-file" if reason == "regression" else None}
     request, source = prepared_request(intent, name, path, receipt)
 
-    advertised = advertise_verification_tools(request, source)
+    advertised = await advertise_verification_tools(request, source)
 
     assert [tool.name for tool in advertised.tools] == ["read_file"]
     assert "Independent verification is already required" in advertised.system_message.text
@@ -41,11 +43,22 @@ def test_known_independent_route_omits_the_unused_primary_report_schema(reason):
 
 
 @pytest.mark.parametrize(
-    "case", ["requested", "not_requested", "ordinary", "wrong_path", "other_invocation", "failed"]
+    "case",
+    [
+        "requested",
+        "assigned",
+        "not_requested",
+        "ordinary",
+        "wrong_path",
+        "other_invocation",
+        "failed",
+    ],
 )
-def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(case):
+async def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(case, monkeypatch):
     intent = decision("question")
-    intent["needs_verification"] = case != "not_requested"
+    intent["needs_verification"] = case == "requested"
+    assigned = AsyncMock(return_value=["Assigned requirement"] if case == "assigned" else [])
+    monkeypatch.setattr(verification_tools, "assigned_sources", assigned)
     request, source = prepared_request(
         intent,
         "read_file",
@@ -64,12 +77,15 @@ def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(case):
     if case == "failed":
         read.status = "error"
     request = request.override(messages=request.messages[:2])
-    offered = [tool.name for tool in advertise_verification_tools(request, source).tools]
-    assert ("submit_verification" in offered) == (case == "requested")
+    offered = await advertise_verification_tools(request, source)
+    assert ("submit_verification" in [t.name for t in offered.tools]) == (
+        case in {"requested", "assigned"}
+    )
+    assert assigned.await_count == (1 if case in {"assigned", "not_requested"} else 0)
 
 
 @pytest.mark.parametrize("case", ["ordinary", "new_test", "other_invocation", "failed", "forged"])
-def test_unproven_or_unrelated_observations_do_not_force_independent_review(case):
+async def test_unproven_or_unrelated_observations_do_not_force_independent_review(case):
     path = (
         "tests/new_test.py"
         if case == "new_test"
@@ -88,7 +104,7 @@ def test_unproven_or_unrelated_observations_do_not_force_independent_review(case
     elif case == "forged":
         mutation.additional_kwargs = {}
 
-    advertised = advertise_verification_tools(request, source)
+    advertised = await advertise_verification_tools(request, source)
 
     assert "submit_verification" in [tool.name for tool in advertised.tools]
     assert advertised.system_message is None
@@ -99,7 +115,7 @@ async def test_collection_owns_stale_direct_submissions_only_during_its_repair()
     submit = registered_submission()
     with primary_finalization_scope():
         assert "submit_verification" in [
-            tool.name for tool in advertise_verification_tools(request, owner).tools
+            tool.name for tool in (await advertise_verification_tools(request, owner)).tools
         ]
         with primary_finalization_scope(collect_report=True):
             with pytest.raises(
@@ -107,21 +123,21 @@ async def test_collection_owns_stale_direct_submissions_only_during_its_repair()
             ):
                 await submit(None, {})
         assert "submit_verification" in [
-            tool.name for tool in advertise_verification_tools(request, owner).tools
+            tool.name for tool in (await advertise_verification_tools(request, owner)).tools
         ]
 
 
 @pytest.mark.parametrize("checks", [[], [{"instructions": "Review the repaired interface."}]])
-def test_pending_independent_review_owns_the_report_with_no_root_intent(checks):
+async def test_pending_independent_review_owns_the_report_with_no_root_intent(checks):
     request, owner = prepared_request(None, "edit_file", "styles.css", {})
 
     with verification_repair_scope(checks):
-        advertised = advertise_verification_tools(request, owner)
+        advertised = await advertise_verification_tools(request, owner)
         assert [tool.name for tool in advertised.tools] == ["read_file"]
         assert "Independent verification" in advertised.system_message.text
         with primary_finalization_scope():
-            assert advertise_verification_tools(request, owner).tools == request.tools
-    assert advertise_verification_tools(request, owner).tools == request.tools
+            assert (await advertise_verification_tools(request, owner)).tools == request.tools
+    assert (await advertise_verification_tools(request, owner)).tools == request.tools
 
 
 async def test_stale_submission_cannot_preempt_a_scheduled_independent_report():

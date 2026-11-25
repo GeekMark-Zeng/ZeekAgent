@@ -132,9 +132,25 @@ def retained_delivery_epoch(task: AgentTask, process: Process, operation: Operat
 
 
 def select_checks(
-    settings: VerificationSettings, changed: list[str], *, requested: bool
+    settings: VerificationSettings,
+    changed: list[str],
+    *,
+    requested: bool,
+    source_inspection: bool = False,
 ) -> list[VerificationCheck]:
     checks = list(settings.checks)
+    if settings.automatic and not checks and requested and not changed and source_inspection:
+        return [
+            VerificationCheck(
+                name="acceptance",
+                stage="review",
+                instructions="Verify each assigned original requirement against the relevant "
+                "content read from the fixed workspace snapshot. For each source-only result "
+                "cite the observed paths and passages with evidence_kind=inspection. "
+                "Keep any required behavior without execution evidence, and any source that "
+                "cannot be inspected, blocked.",
+            )
+        ]
     if settings.automatic and not checks and (changed or requested):
         documentation_only = bool(changed) and all(
             path.endswith((".md", ".txt", ".rst")) for path in changed

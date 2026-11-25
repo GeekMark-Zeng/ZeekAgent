@@ -13,9 +13,11 @@ if TYPE_CHECKING:
 
 async def assigned_sources(parent: "FileToolMiddleware") -> list[AssignedOutcome]:
     run = parent.run
-    if not getattr(run, "execution_limit", None) or parent.configuration.execution_scope_id not in (
-        None,
-        run.id,
+    limit = getattr(run, "execution_limit", None)
+    if (
+        not limit
+        or not limit.source_passages_verified
+        or parent.configuration.execution_scope_id not in (None, run.id)
     ):
         return []
     return await RunDeliveryQueries(parent.journal.database).assigned_outcomes(run)

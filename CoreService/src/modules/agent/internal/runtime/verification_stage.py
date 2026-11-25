@@ -948,10 +948,23 @@ class VerificationStage:
         )
 
         required_reasons = required_independent_reasons(intent, before, after, changed)
+        assigned_requirements = not changed and bool(await assigned_sources(self.parent))
+        execution_limit = self.parent.run.execution_limit
         checks = select_checks(
             self.settings,
             changed,
-            requested=intent.needs_verification or intent.independent_verification,
+            requested=(
+                assigned_requirements
+                or intent.needs_verification
+                or intent.independent_verification
+            ),
+            source_inspection=(
+                assigned_requirements
+                and execution_limit is not None
+                and execution_limit.permission_level == "workspace_readonly"
+                and not required_reasons
+                and all(item.kind == "documentation" for item in intent.acceptance_outcomes)
+            ),
         )
         if self.settings.automatic or intent.independent_verification:
             checks = enforce_independent_check(checks, changed, required_reasons)
