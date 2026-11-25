@@ -553,6 +553,8 @@ export function ObjectiveConversation({
   });
   const hasInstruction = !!draft.text.trim() && draft.text.trim() !== sessionPrompt;
   const [sending, setSending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmationError, setConfirmationError] = useState<{ id: string; version: number; message: string }>();
   const [savingModel, setSavingModel] = useState(false);
   const [error, setError] = useState("");
   const [latest, setLatest] = useState(0);
@@ -653,6 +655,47 @@ export function ObjectiveConversation({
     setError("");
     textarea.current?.focus();
   }
+  async function sendWorkspaceChoice(recipient: WorkspaceReply, submission: Draft) {
+    const answer = recipient.action === "answer";
+    const response = await api.mutate(answer ? "answerHyperTargetResolution" : "resolveHyperTarget", {
+      path: { objective_id: id, ...(answer && { resolution_id: recipient.id }) },
+      headers: { "Idempotency-Key": submission.key, "If-Match": `"${recipient.version}"` },
+      body: answer
+        ? { database_epoch: epoch, text: submission.text }
+        : { database_epoch: epoch, resolution_id: recipient.id, reference: submission.text },
+    });
+    const accepted = record(response.data);
+    const waitingForTask = accepted.state === "needs_choice" && accepted.existing_task_required === true
+      && !!record(accepted.workspace).id && accepted.work_item_id === null;
+    if (accepted.id !== recipient.id || accepted.objective_id !== id ||
+        (answer && !waitingForTask && (accepted.state !== "registered" || !accepted.work_item_id))) {
+      throw Error("Invalid workspace receipt.");
+    }
+  }
+  async function confirmWorkspace(recipient: WorkspaceReply, workspaceId: string) {
+    if (busy.current || !canSend || !acceptChoices || savingModel) return;
+    const submissionSlot = JSON.stringify([draftSlot(recipient), "confirm"]);
+    const prior = readDraft(submissionSlot);
+    const key = prior.text === workspaceId ? prior.key : "";
+    const submission = { text: workspaceId, key: key || crypto.randomUUID() };
+    busy.current = true;
+    saveDraft(submissionSlot, submission);
+    setConfirmationError(undefined);
+    setConfirming(true);
+    try {
+      await sendWorkspaceChoice(recipient, submission);
+      if (readDraft(submissionSlot).key === submission.key) saveDraft(submissionSlot, { text: "", key: "" });
+    } catch (failure) {
+      if (alive.current) setConfirmationError({
+        id: recipient.id,
+        version: recipient.version,
+        message: failure instanceof Error ? failure.message : String(failure),
+      });
+    } finally {
+      busy.current = false;
+      if (alive.current) setConfirming(false);
+    }
+  }
   async function submit(asNewInstruction = false) {
     if (
       busy.current ||
@@ -711,37 +754,7 @@ export function ObjectiveConversation({
     setError("");
     try {
       if (recipient) {
-        const answer = recipient.action === "answer";
-        const response = await api.mutate(
-          answer ? "answerHyperTargetResolution" : "resolveHyperTarget",
-          {
-            path: {
-              objective_id: id,
-              ...(answer && { resolution_id: recipient.id }),
-            },
-            headers: {
-              "Idempotency-Key": submission.key,
-              "If-Match": `"${recipient.version}"`,
-            },
-            body: answer
-              ? { database_epoch: epoch, text: submission.text }
-              : {
-                  database_epoch: epoch,
-                  resolution_id: recipient.id,
-                  reference: submission.text,
-                },
-          },
-        );
-        const accepted = record(response.data);
-        const waitingForTask = accepted.state === "needs_choice" && accepted.existing_task_required === true
-          && !!record(accepted.workspace).id && accepted.work_item_id === null;
-        if (
-          accepted.id !== recipient.id ||
-          accepted.objective_id !== id ||
-          (answer && !waitingForTask &&
-            (accepted.state !== "registered" || !accepted.work_item_id))
-        )
-          throw Error("Invalid workspace receipt.");
+        await sendWorkspaceChoice(recipient, submission);
         if (readDraft(slot).key === submission.key)
           saveDraft(slot, { text: "", key: "" });
         if (alive.current) {
@@ -813,7 +826,7 @@ export function ObjectiveConversation({
               epoch={epoch}
               onLatest={latest}
               revision={revision}
-              canSelectOriginal={canSend && acceptChoices && !sending}
+              canSelectOriginal={canSend && acceptChoices && !sending && !confirming}
               focusedTargetRevision={focusedTargetRevision}
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
@@ -856,9 +869,13 @@ export function ObjectiveConversation({
                         canSend &&
                         detail.intent === "active" &&
                         !detail.review_required &&
-                        !sending
+                        !sending &&
+                        !confirming &&
+                        !savingModel
                       }
                       choose={chooseReply}
+                      confirm={(recipient, workspaceId) => void confirmWorkspace(recipient, workspaceId)}
+                      confirmationError={confirmationError}
                       adoptionScope={{objective: id, epoch}}
                     />
                     {cursor || targetPage.row.next_cursor ? (
@@ -1078,6 +1095,7 @@ export function ObjectiveConversation({
               disabled={
                 !canSend ||
                 sending ||
+                confirming ||
                 savingModel ||
                 !hasInstruction ||
                 !completeFiles(draft.files || [])

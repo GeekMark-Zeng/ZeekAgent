@@ -905,6 +905,10 @@ class PlanningJournal:
         await tx.append_event(
             EventDraft(
                 type="hyper.objective.changed",
-                payload={"objective_id": result.objective_id, "version": version},
+                payload={
+                    "objective_id": result.objective_id,
+                    "version": version,
+                    **({"plan_available": True} if result.plan else {}),
+                },
             )
         )

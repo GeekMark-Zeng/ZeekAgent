@@ -24,19 +24,42 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.objective_details
 from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
     display_titles,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning import input_decision
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     conversation_goals,
     conversations,
+    inputs,
     objectives,
+    transitions,
 )
+from zeekagent.modules.storage.internal.persistence.job_tables import plan_headings
 
+SUMMARY_TITLE_LIMIT = 64
 chat_fields = conversations.c
 memberships = conversation_goals.c
 goal_fields = objectives.c
+first_plan_summary = (
+    select(plan_headings.c.summary)
+    .select_from(
+        inputs.join(transitions, input_decision()).join(
+            plan_headings, plan_headings.c.id == transitions.c.job_id
+        )
+    )
+    .where(
+        inputs.c.objective_id == goal_fields.id,
+        inputs.c.issuer_kind == "user",
+        transitions.c.status == "proposed",
+    )
+    .order_by(inputs.c.input_revision)
+    .limit(1)
+    .correlate(objectives)
+    .scalar_subquery()
+)
 chat_query = select(
     chat_fields.id,
     goal_fields.title,
     goal_fields.id.label("origin"),
+    first_plan_summary.label("plan_summary"),
     chat_fields.latest_objective_id,
     chat_fields.objective_count,
     goal_fields.created_at,
@@ -117,7 +140,17 @@ async def record_activity(conn: AsyncConnection, goal: str, now: str) -> None:
 
 
 async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[HyperConversation]:
-    titles = await display_titles(conn, {row.origin: row.title for row in rows})
+    planned = {row.origin: " ".join((row.plan_summary or "").split()) for row in rows}
+    titles = await display_titles(
+        conn, {row.origin: row.title for row in rows if not planned[row.origin]}
+    )
+    for origin, summary in planned.items():
+        if summary:
+            titles[origin] = (
+                summary
+                if len(summary) <= SUMMARY_TITLE_LIMIT
+                else summary[: SUMMARY_TITLE_LIMIT - 1].rstrip() + "\u2026"
+            )
     return [
         HyperConversation(
             id=row.id,

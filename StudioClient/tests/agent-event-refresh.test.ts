@@ -306,6 +306,19 @@ it("coalesces objective changes without reading other objectives or project sess
   queue.dispose();
 });
 
+it("reloads visible conversation titles when the first plan arrives", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  api.watch("listHyperConversations");
+  api.watch("getHyperConversation", { path: { conversation_id: "handoff" } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.objective.changed", { objective_id: "release", version: 2, plan_available: true }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op]) => op).sort()).toEqual(["getHyperConversation", "listHyperConversations"]);
+  queue.dispose();
+});
+
 it("refreshes an active work item and its filtered queue without loading its neighbours", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

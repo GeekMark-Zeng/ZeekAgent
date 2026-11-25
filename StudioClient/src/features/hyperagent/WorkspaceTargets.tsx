@@ -156,11 +156,15 @@ export function WorkspaceTargets({
   rows,
   enabled,
   choose,
+  confirm,
+  confirmationError,
   adoptionScope,
 }: {
   rows: RecordValue[];
   enabled: boolean;
   choose?: (value: WorkspaceReply) => void;
+  confirm?: (target: WorkspaceReply, workspaceId: string) => void;
+  confirmationError?: { id: string; version: number; message: string };
   adoptionScope?: { objective: string; epoch: string };
 }) {
   const [open, setOpen] = useState("");
@@ -171,6 +175,7 @@ export function WorkspaceTargets({
         {rows.map((row) => {
           const registered = row.state === "registered";
           const choices = records(row.candidates);
+          const onlyWorkspace = row.state === "needs_choice" && choices.length === 1 ? text(choices[0].id) : "";
           const choiceKey = JSON.stringify([
             row.id,
             row.version,
@@ -281,7 +286,11 @@ export function WorkspaceTargets({
               )}
               {enabled && choose && (
                 <div className="hyper-target-actions">
-                  {choices.length > 0 && (
+                  {onlyWorkspace && confirm ? (
+                    <Button icon="check" primary onClick={() => confirm(workspaceReply(row, "answer"), onlyWorkspace)}>
+                      Confirm workspace
+                    </Button>
+                  ) : choices.length > 0 && (
                     <Button
                       icon="chat"
                       iconOnly={false}
@@ -298,6 +307,9 @@ export function WorkspaceTargets({
                     Look up workspace
                   </Button>
                 </div>
+              )}
+              {confirmationError && confirmationError.id === row.id && confirmationError.version === row.version && (
+                <p className="hyper-read-error" role="alert">{confirmationError.message}</p>
               )}
               {adoption}
             </section>

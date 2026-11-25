@@ -1,6 +1,7 @@
 """A coordination conversation groups independent objectives without sharing their receipts."""
 
 import asyncio
+import json
 import sqlite3
 from contextlib import closing
 
@@ -9,6 +10,7 @@ from sqlalchemy import delete
 from tests.api.test_hyperagent_delivery_summary import deliveries
 from tests.api.test_hyperagent_dispatch import wait_status
 from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
+from tests.api.test_hyperagent_planning import planner, wait_plan
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
@@ -22,6 +24,45 @@ async def submit(http, epoch, token, text, **query):
         headers=key(token),
         json={"database_epoch": epoch, "text": text},
     )
+
+
+async def test_conversation_title_uses_its_first_planned_task_summary(tmp_path):
+    def summary_for(payload):
+        context = json.dumps(payload["messages"])
+        if "workflow.md" in context:
+            return "  Check session\n workflows  "
+        if "upgrade.md" in context:
+            return "Review the offline database upgrade"
+        return "Check workspace registration"
+
+    async with planner(tmp_path, summary_for=summary_for) as (_, http, _, entered, release):
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        prefix = "Please read the release handoff documents in Release Docs, starting with "
+        original = prefix + "workflow.md."
+        response = await submit(http, epoch, "a", original, new_conversation=True)
+        first = response.json()["objective_id"]
+        chat = (await http.get(f"{ROOT}/objectives/{first}")).json()["conversation_id"]
+        chat_path = f"{ROOT}/conversations/{chat}"
+        await asyncio.wait_for(entered.wait(), 5)
+        assert (await http.get(chat_path)).json()["title"] == original
+        release.set()
+        detail = await wait_plan(http, first, "proposed")
+        assert detail["title"] == original
+        assert (await http.get(chat_path)).json()["title"] == "Check session workflows"
+
+        response = await submit(http, epoch, "b", prefix + "upgrade.md.", conversation_id=chat)
+        sibling = response.json()["objective_id"]
+        await wait_plan(http, sibling, "proposed")
+        response = await submit(
+            http, epoch, "c", prefix + "registration.md.", new_conversation=True
+        )
+        other = response.json()["objective_id"]
+        other_detail = await wait_plan(http, other, "proposed")
+        rows = (await http.get(f"{ROOT}/conversations")).json()["items"]
+        assert {row["id"]: row["title"] for row in rows} == {
+            chat: "Check session workflows",
+            other_detail["conversation_id"]: "Check workspace registration",
+        }
 
 
 async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp_path):

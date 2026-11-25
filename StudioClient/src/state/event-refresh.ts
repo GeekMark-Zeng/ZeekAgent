@@ -200,6 +200,10 @@ export class EventRefresh {
       this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
     }
     const attemptUpdates = event.payload.kind === "model" ? modelAttempts[event.type] : undefined;
+    if (event.type === "hyper.objective.changed" && event.payload.plan_available === true) {
+      this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
+      this.pending.set("getHyperConversation", { operation: "getHyperConversation" });
+    }
     const selected = coordinationMemory
       ? (["listHyperMemories", "getHyperMemory", "listHyperContextSources"] as const)
       : event.type === "configuration.changed" &&

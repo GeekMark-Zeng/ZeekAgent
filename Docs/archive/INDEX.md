@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-11-25
+reviewed: 2026-11-26
 ---
 
 # Archived Documentation Catalog
@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-25 | d26722136af9 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-11-26 | ffd43280c262 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service

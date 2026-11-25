@@ -13,6 +13,8 @@ reviewed: 2026-11-25
 
 提交首个目标使用 `POST …/objectives?new_conversation=true`，在已有会话新建目标使用 `POST …/objectives?conversation_id=…`。这两种请求始终要求新目标。继续已有目标使用其 `/inputs`。旧客户端无会话参数时保留显式接续原执行的行为。目标与会话归属在首条输入的同一事务内保存，重试键同时核对归属。模型上下文、权限和验收证据继续按各自目标核对。[会话、重试和历史迁移回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
 
+会话标题取首个目标最早一份已接受方案中的任务摘要，从既有的方案标题索引读取。方案尚未生成时显示首条指令的标题。客户端收到方案已生成事件时会刷新打开的会话列表和会话标题。[标题与目标归属回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
+
 `GET /api/v1/hyperagent` 返回用户级 `enabled` 和独立的 `dispatch_enabled`。全新数据库的两个开关均关闭。用户在设置中启用 HyperAgent 后可手动提交目标，自动派工另行开启。新建数据库时会在创建表的同一事务中保存关闭选择。首次引入协调功能的旧库升级也写入这一选择。已具备协调功能的旧库沿用既有设置，包括从未写入开关的旧版本所使用的隐式启用状态。修改开关使用同一路径的 PATCH，提交数据库代次、`If-Match` 和幂等键。[新装、旧库与重启回归](../../../CoreService/tests/api/test_hyperagent_activation.py)
 
 关闭时，服务在保存设置的事务内撤销正在规划、分析汇报、提炼经验的 Job 租约，保留其 ID 和已冻结的模型，并通知工作线程取消请求。排队中的工作保留在原队列。迟到的响应无法发布。派工预留、补充指令、重验、模型切换后的接续和检查点继续，在执行前核对当前启用代次。已绑定的原生 Run 继续遵循原有权限和停止操作，仍能写入真实汇报。服务重启后继续读取已保存的开关；恢复早期备份时，会保留同一用户后来作出的关闭决定。[服务验收用例](../../../CoreService/tests/api/test_hyperagent_activation.py)

@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-11-25
+reviewed: 2026-11-26
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-26 单候选工作区确认和 HyperAgent 会话标题
+
+唯一候选工作区可在分工方案上一键确认。客户端提交候选的稳定标识、分工版本和幂等键，连接重试重放同一确认，原有消息草稿独立保存。会话侧栏使用首个目标的任务摘要，并在方案生成后更新。专项回归覆盖版本化确认、响应丢失后的重试、摘要更新及目标之间的标题归属。[使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告) · [客户端回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx) · [服务端回归](../../../../CoreService/tests/api/test_hyperagent_conversations.py)
 
 ## 2026-11-25 在独立 HyperAgent 会话内开展多个目标
 

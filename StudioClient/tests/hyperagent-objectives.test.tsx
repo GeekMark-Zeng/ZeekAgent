@@ -1009,6 +1009,56 @@ it("translates the workspace question and receipt while preserving the supplied 
   expect(screen.getByText("/main/Ledger")).toBeTruthy();
 });
 
+it.each([false, true])("confirms the only workspace without sending the draft (retry: %s)", async (retry) => {
+  const workspace = { id: "workspace_release_docs", name: "Release Docs", root_path: "/release/docs" };
+  const choice = {
+    id: "choice", version: 4, source_input_id: "source", input_revision: 1,
+    outcome: "Read release notes", state: "needs_choice", candidates: [workspace],
+  };
+  const accepted = { ...choice, objective_id: "release", state: "registered", workspace, work_item_id: "work" };
+  let attempts = 0;
+  let registered = false;
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
+    if (op === "getHyperObjective") return reply({
+      id: "release", title: "Release review", intent: "active", input_revision: 1, planning: { status: "proposed" },
+    });
+    if (op === "listHyperObjectiveInputs") return reply({ items: [
+      { id: "source", text: "Read the release notes.", input_revision: 1, issuer_kind: "user" },
+    ] });
+    if (op === "listHyperTargetResolutions") return reply({ items: [registered ? accepted : choice] });
+    if (op === "answerHyperTargetResolution") {
+      attempts++;
+      if (retry && attempts === 1) throw Error("Lost confirmation response");
+      registered = true;
+      return reply(accepted);
+    }
+    return reply({ items: [] });
+  });
+  setup({ objectiveSource: { databaseEpoch: "epoch", objectiveId: "release", inputId: "source", revision: 1 } });
+  await screen.findByRole("button", { name: "Show full conversation" });
+  fireEvent.click(screen.getByRole("button", { name: "Show full conversation" }));
+  const confirm = await screen.findByRole("button", { name: "Confirm workspace" });
+  const draft = screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
+  fireEvent.change(draft, { target: { value: "Keep this as an unsent draft." } });
+  fireEvent.click(confirm);
+  if (retry) {
+    await screen.findByText("Lost confirmation response");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm workspace" }));
+  }
+  await screen.findByText("Work item registered");
+  expect(draft.value).toBe("Keep this as an unsent draft.");
+  expect(bridge.request.mock.calls.some(([op]) => op === "submitHyperObjectiveInput")).toBe(false);
+  const calls = bridge.request.mock.calls.filter(([op]) => op === "answerHyperTargetResolution");
+  expect(calls).toHaveLength(retry ? 2 : 1);
+  expect(calls[0][1]).toEqual({
+    path: { objective_id: "release", resolution_id: "choice" },
+    headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
+    body: { database_epoch: "epoch", text: workspace.id },
+  });
+  if (retry) expect(calls[1][1]).toEqual(calls[0][1]);
+});
+
 it.each(["normal", "lost response", "navigate and edit", "two questions", "natural reply", "natural two questions"])(
   "keeps a workspace answer tied to its displayed question (%s)",
   async (scenario) => {
@@ -1393,9 +1443,10 @@ it("retries the same global submission after a lost response and opens its durab
   expect(keys).toHaveLength(2);
 });
 
-it("keeps the new objective draft separate while browsing another objective and its directory", async () => {
+it("keeps the new conversation draft separate while browsing another objective and its directory", async () => {
   const other = {
     id: "other",
+    conversation_id: "receipt-chat",
     title: "Inspect receipts",
     version: 4,
     intent: "paused",
@@ -1403,10 +1454,13 @@ it("keeps the new objective draft separate while browsing another objective and 
     work_item_count: 0,
     unassigned_required: 1,
   };
+  const chat = { id: "receipt-chat", title: "Receipt audit", latest_objective_id: "other", objective_count: 1 };
   bridge.request.mockImplementation(async (operation) => {
     if (operation === "getHyperAgent")
       return reply({ database_epoch: "current" });
     if (operation === "listHyperObjectives") return reply({ items: [other] });
+    if (operation === "listHyperConversations") return reply({ items: [chat] });
+    if (operation === "getHyperConversation") return reply(chat);
     if (operation === "getHyperObjective") return reply(other);
     if (
       [
@@ -1435,7 +1489,7 @@ it("keeps the new objective draft separate while browsing another objective and 
     screen.getByRole("button", { name: "Objective conversation" }),
   );
   expect((editor() as HTMLTextAreaElement).value).toBe("A separate follow-up");
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
   expect((editor() as HTMLTextAreaElement).value).toBe("A new objective draft");
 });
 
