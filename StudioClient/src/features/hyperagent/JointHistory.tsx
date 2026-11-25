@@ -3,7 +3,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { ReportDownload } from "./DeliveryReceipt";
+import { AcceptanceReport, OriginalReportFile } from "./AcceptanceReport";
 import { BrowserReportLink } from "./BrowserReportLink";
 
 function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
@@ -70,10 +70,10 @@ function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
               {check.resource_confirmed === false && check.value_confirmed === true && (
                 <small>{t("The read could not be matched to the saved record.")}</small>
               )}
-              <ReportDownload
-                artifact={text(row.report_artifact_id)}
-                process={text(row.process_id)}
-              />
+              <AcceptanceReport source={{ kind: "joint", task, attempt: row }} />
+              <details className="hyper-report-originals"><summary>{t("Technical details")}</summary>
+                <OriginalReportFile artifact={text(row.report_artifact_id)} process={text(row.process_id)} />
+              </details>
               <BrowserReportLink task={task} report={row} />
             </li>
           );
@@ -84,8 +84,10 @@ function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
   );
 }
 
-export function JointHistory({ goal, task }: { goal: string; task: RecordValue }) {
-  const [open, setOpen] = useState(false);
+export function JointHistory({ goal, task, initiallyOpen = false }: {
+  goal: string; task: RecordValue; initiallyOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
   return (
     <Localized>

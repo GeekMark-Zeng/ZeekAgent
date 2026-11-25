@@ -61,15 +61,17 @@ export function CoordinatorSignature({
   provider?: string;
   instant?: string;
 }) {
+  const t = useTranslation();
   return (
     <footer className="hyper-signature" data-no-i18n>
       <Glyph name="tower" size={14} />
       <span>HyperAgent</span>
       {model && (
-        <span className="hyper-author-model" title={model}>
-          <span>{model.slice(model.indexOf("/") + 1)}</span>
+        <details className="hyper-author-model"><summary aria-label={t("Recorded model")} title={t("Recorded model")}>
+          <Glyph name="more" size={14} /></summary>
+          <span title={model}>{model.slice(model.indexOf("/") + 1)}</span>
           {provider && <> · {provider}</>}
-        </span>
+        </details>
       )}
       <MessageTime instant={instant} />
     </footer>

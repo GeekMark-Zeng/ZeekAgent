@@ -5,6 +5,10 @@ reviewed: 2026-11-25
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-25 以协调动作和交付要求组织 HyperAgent 工作台
+
+会话将实际分工、交接责任、最近一次联调结果和交付回执放在对应指令下。右栏默认打开交付清单，已读待办仍可办理。点击分工可查看工作区接收的指令、前置交付和联调记录。历史交付和当前阶段报告支持 Markdown 预览与完整导出。Windows 桌面验收在联调前打开清单，确认同名记录误读会自动显示失败步骤，修复后才显示三项通过。另核对了宽屏工单、窄屏抽屉、保存的报告，以及服务先交付文件、再由页面接手联合验收的顺序。[使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告) · [协调台交互回归](../../../../StudioClient/tests/hyperagent-coordination-review.test.tsx) · [跨工作区联调与撤权](../../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
+
 ## 2026-11-25 在协调通知中找回已读待办
 
 铃铛新增「待处理」筛选。读过的审批与问题继续保留各自的原会话入口，已答复、已结算、已过期或归属失效的事项从这个列表移出。列表与服务使用同一套原生状态判断。[使用方法](../../../guides/studio-client.md#调整协调提醒) · [正式桌面资源中的双审批计时](../../../verification/concurrency.md#普通事件积压时显示两笔审批)

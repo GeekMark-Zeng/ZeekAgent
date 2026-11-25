@@ -26,6 +26,13 @@ PurposeText = Annotated[
 ]
 
 
+class HyperProgressHighlight(StrictModel):
+    task_id: str
+    workspace_name: str
+    outcome: str
+    activity: str
+
+
 class HyperProgressSnapshot(StrictModel):
     captured_at: datetime
     plan_revision: PositiveInt
@@ -34,6 +41,12 @@ class HyperProgressSnapshot(StrictModel):
     review_required: bool
     unassigned_required: int = Field(ge=0)
     activities: dict[str, Annotated[int, Field(ge=0)]]
+    highlights: list[HyperProgressHighlight] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
+    delivery_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    delivery_revision: PositiveInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    verified_count: int | None = Field(default=None, ge=0, exclude_if=lambda v: v is None)
 
 
 class HyperWorkspaceReportInput(StrictModel):

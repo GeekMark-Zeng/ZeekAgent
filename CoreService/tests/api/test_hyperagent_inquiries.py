@@ -52,6 +52,14 @@ async def test_progress_question_returns_the_current_work_without_replacing_the_
         assert entry["delivery_state"] == "status_report", entry
         status = entry["inquiry"]["snapshot"]
         assert status["activities"] == {"running": 1} and status["closure"] == "open"
+        assert status["highlights"] == [
+            {
+                "task_id": task["id"],
+                "workspace_name": task["workspace_name"],
+                "outcome": "Review the ledger",
+                "activity": "running",
+            }
+        ]
         assert status["plan_revision"] == before["planning"]["input_revision"]
         assert status["captured_at"] and entry["text"] == question
         after = (await client.get(endpoint)).json()

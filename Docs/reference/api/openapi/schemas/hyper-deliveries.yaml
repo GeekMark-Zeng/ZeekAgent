@@ -21,6 +21,10 @@ HyperDeliveryReporting:
 HyperDeliveryOutcome:
   additionalProperties: false
   properties:
+    joint_check:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperJointCheck'
+      - type: 'null'
     id:
       title: Id
       type: string

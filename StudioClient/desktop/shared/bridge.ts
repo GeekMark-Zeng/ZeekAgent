@@ -76,6 +76,7 @@ export interface DesktopBridge {
     filename: string,
     onProgress?: Progress,
   ): Promise<TerminalEvent>;
+  saveVerificationMarkdown(id: string, markdown: string, revision: number): Promise<TerminalEvent>;
   openExternal(id: string, url: string): Promise<TerminalEvent>;
   listSystemFonts(id: string): Promise<TerminalEvent>;
   cancel(id: string): Promise<void>;

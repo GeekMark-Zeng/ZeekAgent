@@ -959,7 +959,7 @@
 .hyper-outcome-line, .hyper-outcome-sources, .hyper-report-ack {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
 }
-.hyper-outcome-line strong { flex: 1 1 16em; font-weight: 600; }
+.hyper-outcome-line .hyper-requirement-text { flex: 1 1 16em; margin: 0; font-weight: 600; }
 .hyper-outcome-line small[data-verified="true"], .hyper-report-ack > svg { color: var(--green); }
 .hyper-outcome-line small[data-verified="false"] { color: var(--muted); }
 .hyper-outcome-sources { margin-block-start: 5px; color: var(--muted); font-size: var(--font-size-sm, 12px); }

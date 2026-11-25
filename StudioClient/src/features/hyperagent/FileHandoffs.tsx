@@ -272,7 +272,10 @@ export function RecordedFiles({
   epoch: string;
 }) {
   const files = records(value);
+  const t = useTranslation();
   return files.length ? (
+    <section className="hyper-handoff-summary" aria-label={t("File handoffs")}>
+    <h4>{t("File handoffs")}</h4>
     <ul className="hyper-recorded-files">
       {files.map((file) => (
         <RecordedFile
@@ -283,5 +286,6 @@ export function RecordedFiles({
         />
       ))}
     </ul>
+    </section>
   ) : null;
 }

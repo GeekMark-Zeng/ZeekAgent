@@ -425,6 +425,22 @@ async def requirement_page(
             item.replacement_input_id = row.replacement
             item.replacement_input_revision = revisions[row.replacement]
         items.append(item)
+    pending_joint = [
+        item for item in items if item.state == "joint_evidence_required" and item.owner_task_id
+    ]
+    if pending_joint:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.joint_evidence import (
+            last_requirement_attempts,
+        )
+
+        observations = await last_requirement_attempts(
+            connection,
+            objective,
+            {(item.owner_task_id, item.text) for item in pending_joint if item.owner_task_id},
+        )
+        for item in pending_joint:
+            if item.owner_task_id:
+                item.last_joint_attempt = observations.get((item.owner_task_id, item.text))
     last = page[-1]
     next_cursor = (
         scope.encode(f"{last.source_revision}:{last.start_offset}") if len(rows) > limit else None

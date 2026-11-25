@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { AssignmentNavigation, PlanRequirements } from "./assignment-navigation";
+import { compactRequirement } from "./RequirementText";
 import { Localized, useTranslation } from "../../i18n";
 import {
   records,
@@ -71,29 +73,29 @@ function RegisteredTarget({
   const workspace = record(row.workspace);
   const [expanded, setExpanded] = useState(false);
   const received = row.instruction_received === true;
-  return (
-    <details
-      className="hyper-assignment"
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
-    >
-      <summary>
-        <Glyph name="folder" size={17} />
+  const nav = useContext(AssignmentNavigation);
+  const requirements = useContext(PlanRequirements);
+  const label = text(workspace.name) || text(row.workspace_reference) || text(workspace.root_path);
+  const task = text(row.work_item_id);
+  const requirement = text(requirements.find(item => item.owner_task_id === task &&
+    item.state !== "joint_evidence_required" && item.state !== "joint_verified" &&
+    records(item.participants).length <= 1)?.text);
+  const linked = !!nav && !!task;
+  const summary = <>
+        <Glyph name="folder" size={16} />
         <span className="hyper-assignment-main">
           <strong data-no-i18n>{text(row.outcome)}</strong>
           <small data-no-i18n>
-            {text(workspace.name) ||
-              text(row.workspace_reference) ||
-              text(workspace.root_path)}
+            {label}
           </small>
         </span>
         <span className="hyper-assignment-state" data-received={received}>
-          <Glyph name={received ? "success" : "check"} size={13} />
+          <Glyph name={received ? "right" : "clock"} size={12} />
           {t(received ? "Workspace received" : "Work item registered")}
         </span>
         <Glyph name="chevron" size={13} className="hyper-assignment-chevron" />
-      </summary>
-      {expanded && (
-        <div className="hyper-assignment-detail">
+  </>;
+  const details = expanded && <div className="hyper-assignment-detail">
           <code data-no-i18n>{text(workspace.root_path)}</code>
           {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)}
             newTask={row.basis === "existing_session"} />}
@@ -118,10 +120,26 @@ function RegisteredTarget({
             </small>
           )}
           {children}
-        </div>
-      )}
-    </details>
-  );
+        </div>;
+  if (linked) return <div className="hyper-assignment hyper-linked-assignment" data-selected={nav.selected === task}>
+    <button type="button" className="hyper-assignment-link" aria-label={text(row.outcome) + " · " + label}
+      onClick={() => nav.open({ id: task, workspace: label, outcome: text(row.outcome), requirement,
+        rootPath: text(workspace.root_path) })}>
+      {summary}
+      {requirement && requirement !== row.outcome && <span className="hyper-assignment-criterion"
+        title={requirement} data-no-i18n>{compactRequirement(requirement)}</span>}
+    </button>
+    {(children || row.original_execution_ref || row.answer_text || row.basis === "alias" || row.basis === "binding") ?
+    <details className="hyper-workspace-disclosure" onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary aria-label={t("Workspace details")} title={t("Workspace details")}>
+        <Glyph name="more" size={14} />
+      </summary>
+      {details}
+    </details> : null}
+  </div>;
+  return <details className="hyper-assignment" onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary>{summary}</summary>{details}
+  </details>;
 }
 
 function OriginalReference({ reference, newTask = false }: { reference: string; newTask?: boolean }) {

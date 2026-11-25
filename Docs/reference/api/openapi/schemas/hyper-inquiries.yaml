@@ -1,3 +1,13 @@
+HyperProgressHighlight:
+  properties:
+    task_id: {type: string, title: Task Id}
+    workspace_name: {type: string, title: Workspace Name}
+    outcome: {type: string, title: Outcome}
+    activity: {type: string, title: Activity}
+  additionalProperties: false
+  type: object
+  required: [task_id, workspace_name, outcome, activity]
+  title: HyperProgressHighlight
 HyperProgressSnapshot:
   properties:
     captured_at:
@@ -34,6 +44,19 @@ HyperProgressSnapshot:
         minimum: 0.0
       type: object
       title: Activities
+    highlights:
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperProgressHighlight'}
+      type: array
+      title: Highlights
+    delivery_id:
+      anyOf: [{type: string}, {type: 'null'}]
+      title: Delivery Id
+    delivery_revision:
+      anyOf: [{type: integer, minimum: 1.0}, {type: 'null'}]
+      title: Delivery Revision
+    verified_count:
+      anyOf: [{type: integer, minimum: 0.0}, {type: 'null'}]
+      title: Verified Count
   additionalProperties: false
   type: object
   required:

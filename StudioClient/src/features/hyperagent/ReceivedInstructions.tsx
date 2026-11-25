@@ -61,9 +61,9 @@ function Receipts({ task }: { task: RecordValue }) {
   );
 }
 
-export function ReceivedInstructions({ task }: { task: RecordValue }) {
+export function ReceivedInstructions({ task, initiallyOpen = false }: { task: RecordValue; initiallyOpen?: boolean }) {
   const t = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
   return (
     <section className="hyper-joint-history">

@@ -173,6 +173,7 @@ const bridge: DesktopBridge = {
     terminal("upload", id, { purpose, sessionId }, callback),
   downloadFile: (id, artifactId, filename, callback) =>
     terminal("download", id, { artifactId, filename }, callback),
+  saveVerificationMarkdown: (id, markdown, revision) => terminal("verificationMarkdown", id, { markdown, revision }),
   openExternal: (id, url) => terminal("external", id, { url }),
   listSystemFonts: async (id) => {
     try {

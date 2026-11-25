@@ -87,8 +87,9 @@ function Dependencies({ id, goal }: { id: string; goal: string }) {
   );
 }
 
-export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
+export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; goal: string; focused?: boolean }) {
   const client = useClient();
+  const t = useTranslation();
   const { api } = client;
   const id = text(row.id);
   const options = { path: { task_id: id }, query: { objective_id: goal } };
@@ -104,10 +105,7 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
       </Localized>
     );
   const preferences = record(info.row.requested_settings);
-  return (
-    <Localized>
-      <div className="hyper-task-detail">
-        {info.row.session_id && info.row.workspace_id ? <WorkspaceExecution task={info.row} /> : null}
+  const settings = <>
         {!!info.row.management_state && <TaskControls key={id} task={info.row} />}
         <div>
           <span>Source revision</span>
@@ -131,17 +129,18 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             <b>{text(preferences.permission_level)}</b>
           </div>
         ) : null}
+  </>;
+  return (
+    <Localized>
+      <div className="hyper-task-detail">
+        {focused && !!info.row.activity && <p className="hyper-focused-activity">
+          <Glyph name={activityAppearance(text(info.row.activity)).icon} size={14} />
+          {t(labels[text(info.row.activity)] || "Source unavailable")}</p>}
         {info.row.dispatch_reason ? (
           <p title={text(info.row.dispatch_reason)}>
             {dispatchReasons[text(info.row.dispatch_reason)] ??
               text(info.row.dispatch_reason)}
           </p>
-        ) : null}
-        {info.row.session_id && info.row.workspace_id ? (
-          <>
-            <ReceivedInstructions task={info.row} />
-            <TaskReports task={info.row} />
-          </>
         ) : null}
         {info.row.session_id && info.row.workspace_id ? (
           <button
@@ -155,13 +154,22 @@ export function TaskDetail({ row, goal }: { row: RecordValue; goal: string }) {
             Open workspace conversation
           </button>
         ) : null}
+        {info.row.session_id && info.row.workspace_id
+          ? <ReceivedInstructions task={info.row} initiallyOpen={focused} /> : null}
         {number(info.row.dependency_count ?? row.dependency_count) > 0 && (
           <><Dependencies
             key={String(info.row.input_revision) + ":" + number(info.row.dependency_revision)}
             id={id}
             goal={goal}
-          /><JointHistory goal={goal} task={info.row} /></>
+          /><JointHistory goal={goal} task={info.row} initiallyOpen={focused} /></>
         )}
+        {info.row.session_id && info.row.workspace_id ? <>
+          <WorkspaceExecution task={info.row} />
+          <TaskReports task={info.row} />
+        </> : null}
+        {focused ? <details className="hyper-objective-technical">
+          <summary>{t("Execution settings and controls")}</summary>
+          {settings}</details> : settings}
       </div>
     </Localized>
   );

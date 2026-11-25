@@ -11,6 +11,7 @@ const methods: Record<string, readonly string[]> = {
   directory: [],
   upload: ["purpose", "sessionId"],
   download: ["artifactId", "filename"],
+  verificationMarkdown: ["markdown", "revision"],
   external: ["url"],
   diagnostic: ["source", "category", "stack"],
   window: ["action"],
@@ -87,6 +88,11 @@ export function validateCall(value: unknown): IpcCall {
     string("filename", 512);
   }
   if (call.method === "external") string("url", 8192);
+  if (call.method === "verificationMarkdown") {
+    if (typeof call.args.markdown !== "string" || !call.args.markdown.startsWith("# ") ||
+        !Number.isSafeInteger(call.args.revision) || Number(call.args.revision) < 0)
+      throw failure("invalid_ipc", "Invalid verification report.");
+  }
   if (call.method === "menu") validateMenuRequest(call.args.request);
   if (call.method === "browsing") validateBrowserTabRequest(call.args.request);
   if (

@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+import { AssignmentNavigation } from "./assignment-navigation";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
@@ -241,6 +242,8 @@ export function InquiryResponse({
   const [expandedOwner, setExpandedOwner] = useState("");
   const status = text(inquiry.status);
   const progress = inquiry.kind === "status";
+  const navigation = useContext(AssignmentNavigation);
+  const highlights = records(snapshot.highlights);
   const title = t(progress ? "Recorded progress" : "Workspace report analysis");
   return (
     <section className="hyper-plan hyper-inquiry" aria-label={title}>
@@ -268,6 +271,23 @@ export function InquiryResponse({
                       : "Objective open",
             )}
           </p>
+          {highlights.length > 0 && <ul className="hyper-progress-highlights">
+            {highlights.map(item => <li key={text(item.task_id)}>
+              <small>
+                {text(item.workspace_name)} · {t(activityLabels[text(item.activity)] || "Source unavailable")}
+              </small>
+              {navigation ? <button type="button" className="text-button" onClick={() => navigation.open({
+                id: text(item.task_id), workspace: text(item.workspace_name), outcome: text(item.outcome),
+              })}><span data-no-i18n>{text(item.outcome)}</span><Glyph name="right" size={12} /></button>
+                : <span data-no-i18n>{text(item.outcome)}</span>}
+            </li>)}
+          </ul>}
+          {snapshot.delivery_id && typeof snapshot.verified_count === "number" &&
+            <p>{t("{count} verified outcomes").replace("{count}", String(snapshot.verified_count))}</p>}
+          {navigation && !!snapshot.delivery_id && !!snapshot.delivery_revision &&
+            <button className="text-button" type="button" onClick={() =>
+              navigation.delivery(text(snapshot.delivery_id), number(snapshot.delivery_revision))}>
+              {t("View recorded delivery")} <Glyph name="right" size={12} /></button>}
           <dl>
             {Object.entries(record(snapshot.activities)).map(
               ([state, count]) => (

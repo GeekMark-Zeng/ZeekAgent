@@ -28,6 +28,7 @@ import {
 import { validateIdentity } from "../transport/contract";
 import { ActivityRegistry } from "./activity";
 import { externalUrl, trustedAppUrl, validateCall } from "./validation";
+import { writeVerificationMarkdown } from "./verification-markdown";
 import {
   desktopProtocolVersion,
   type IpcCall,
@@ -371,6 +372,18 @@ export class DesktopHost {
               ),
             };
           }
+          if (method === "verificationMarkdown") {
+            const revision = Number(args.revision);
+            const selected = await dialog.showSaveDialog(this.window, {
+              defaultPath: revision ? `acceptance-report-v${revision}.md` : "acceptance-report.md",
+              filters: [{ name: "Markdown", extensions: ["md"] }],
+            });
+            assertCurrent();
+            if (selected.canceled || !selected.filePath)
+              throw failure("client_cancelled", "Client request cancelled. Service execution is unchanged.");
+            const bytes = await writeVerificationMarkdown(selected.filePath, String(args.markdown), signal);
+            return { type: "file_saved", request_id: id, path: selected.filePath, bytes };
+          }
           if (method === "download") {
             const selected = await dialog.showSaveDialog(this.window, {
               defaultPath: basename(String(args.filename)) || "artifact",
@@ -401,7 +414,7 @@ export class DesktopHost {
         },
         method === "service"
           ? requestLane((args.request as ServiceRequest).operation)
-          : ["upload", "download", "sdk"].includes(method)
+          : ["upload", "download", "sdk", "verificationMarkdown"].includes(method)
             ? "transfer"
             : "normal",
       )

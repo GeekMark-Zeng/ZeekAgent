@@ -1,6 +1,6 @@
 """Select only original acceptance passages delivered to the current native recipient."""
 
-from sqlalchemy import and_, func, select, true
+from sqlalchemy import and_, case, func, select, true
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -24,9 +24,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacemen
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
+    dependencies,
     inputs,
     mandates,
     objectives,
+    plan_edges,
     source_spans,
     transitions,
     work_items,
@@ -114,8 +116,31 @@ async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[
     )
     blocks = func.json_each(version.snapshot_json["content_blocks"]).table_valued("value")
     text = func.json_extract(blocks.c.value, "$.text")
+    # A participant waiting for this producer cannot contribute to joint verification yet.
+    members = func.json_each(owned.participant_indices).table_valued("value")
+    waiting_for_producer = (
+        select(dependencies.c.id)
+        .join(plan_edges, plan_edges.c.dependency_id == dependencies.c.id)
+        .join(members, members.c.value == plan_edges.c.downstream_index)
+        .where(
+            dependencies.c.objective_id == owned.objective_id,
+            dependencies.c.upstream_id == limit.work_item_id,
+            dependencies.c.status == "pending",
+            plan_edges.c.objective_id == owned.objective_id,
+            plan_edges.c.input_revision == owned.plan_revision,
+        )
+        .correlate(claims)
+        .exists()
+    )
     statement = (
-        select(owned.source_input_id, owned.start_offset, owned.end_offset, text)
+        select(
+            owned.source_input_id,
+            owned.start_offset,
+            owned.end_offset,
+            text,
+            owned.joint_required,
+            case((owned.joint_required, waiting_for_producer), else_=False).label("deferred"),
+        )
         .select_from(
             claims.join(inputs, original.id == owned.source_input_id)
             .join(session_messages, session_messages.c.session_id == run.session_id)
@@ -150,4 +175,12 @@ async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[
         .distinct()
         .order_by(owned.source_revision, owned.start_offset, owned.source_input_id)
     )
-    return [AssignedOutcome(*row) for row in await connection.execute(statement)]
+    rows = (await connection.execute(statement)).all()
+    # Publish only after the producer proves its own original duties. The objective still
+    # requires the outstanding joint proof, including its original participants and handoff.
+    has_local_duty = any(not row.joint_required for row in rows)
+    return [
+        AssignedOutcome(source, start, end, passage)
+        for source, start, end, passage, _, deferred in rows
+        if not (has_local_duty and deferred)
+    ]

@@ -51,7 +51,7 @@ const actions: Record<string, string> = {
   working_copy: "View workspace preparation",
 };
 
-function openWorkspace(client: ClientContext, source: RecordValue) {
+export function openNoticeWorkspace(client: ClientContext, source: RecordValue) {
   const kind = text(source.kind);
   const workspace = text(source.workspace_id);
   const session = text(source.session_id);
@@ -94,7 +94,7 @@ function StageSources({ stage }: { stage: RecordValue }) {
               {source.id ? (
                 <button
                   className="text-button"
-                  onClick={() => openWorkspace(client, source)}
+                  onClick={() => openNoticeWorkspace(client, source)}
                 >
                   <Glyph name="chat" size={16} />
                   <strong data-no-i18n>{text(source.workspace_name)}</strong>
@@ -240,7 +240,7 @@ function NoticeList({
             action = t("Open workspace report");
             open = () => openStage(row);
           } else if (source.session_id) {
-            open = () => openWorkspace(client, source);
+            open = () => openNoticeWorkspace(client, source);
           }
           return (
             <li key={id} data-unread={isUnread}>

@@ -20,6 +20,7 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import mandates, notifications
+from zeekagent.modules.storage.internal.persistence.tables import events
 
 JOINT = "Save a record through the actual service and reopen it from the page."
 SERVICE = """import json
@@ -388,6 +389,13 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                             ]:
                                 break
                             await changed.wait()
+                    if initial_owner == "service":
+                        assert earlier[0]["evidence"]["task_id"] == earlier[2]["owner_task_id"]
+                        assert earlier[0]["evidence"]["process_ids"] == [
+                            results["api"]["process_id"]
+                        ]
+                        assert not earlier[2].get("evidence")
+                        assert len(earlier[2]["participants"]) == 2
                     async with app.state.connections.engine.connect() as connection:
                         assert await connection.scalar(notice_count) == 0
                 finally:
@@ -399,8 +407,39 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                 assert "did not reopen the resource" in json.dumps(results["broken"]["browser"])
             partial = (await client.get(f"{ROOT}/objectives/{goal}")).json()
             assert partial["closure"] == "open" and not partial.get("completion")
+            requirements = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()[
+                "items"
+            ]
+            joint_requirement = next(item for item in requirements if item["text"] == JOINT)
+            assert joint_requirement["state"] == "joint_evidence_required"
+            observed = joint_requirement["last_joint_attempt"]
+            assert observed["process_id"] == results["broken"]["process_id"]
+            assert observed["check"]["status"] == "failed"
+            assert all(
+                "last_joint_attempt" not in item for item in requirements if item["text"] != JOINT
+            )
             async with app.state.connections.engine.connect() as connection:
                 assert await connection.scalar(notice_count) == 0
+                event = events.c
+                settled = await connection.scalar(
+                    select(event.sequence).where(
+                        event.type == "process.status",
+                        event.payload_json["status"].as_string() == "exited",
+                        event.payload_json["process_id"].as_string() == observed["process_id"],
+                    )
+                )
+                assert settled is not None
+                assert await connection.scalar(
+                    select(event.sequence)
+                    .where(
+                        event.sequence > settled,
+                        event.type == "hyper.task.changed",
+                        event.payload_json["objective_id"].as_string() == goal,
+                        event.payload_json["task_id"].as_string()
+                        == joint_requirement["owner_task_id"],
+                    )
+                    .limit(1)
+                ), "The open checklist never receives the settled joint observation"
         finally:
             continue_repair.set()
         async with asyncio.timeout(80):
@@ -516,6 +555,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         outcomes = (await client.get(outcomes_url)).json()["items"]
         released = outcomes[2]
         assert released["state"] == "joint_verified"
+        assert released["joint_check"] == joint["check"]
         assert released["file_version"] == {
             field: joint["source"][field]
             for field in (
@@ -563,6 +603,11 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             )
         ).json()["items"][0]
         assert readback["inquiry"]["snapshot"]["closure"] == "completed"
+        assert readback["inquiry"]["snapshot"]["delivery_id"] == report_id
+        assert (
+            readback["inquiry"]["snapshot"]["delivery_revision"]
+            == detail["completion"]["input_revision"]
+        )
         assert (await client.get(detail_url)).json()["completion"] == detail["completion"]
         if needs_decision:
             async with app.state.connections.business.transaction() as tx:

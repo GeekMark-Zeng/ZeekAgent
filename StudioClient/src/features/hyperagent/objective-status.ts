@@ -1,4 +1,4 @@
-import { record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../state/records";
 import type { IconName } from "../../ui";
 import { planStatus } from "./PlanReceipt";
 import { directoryStatuses } from "./directory-status";
@@ -17,6 +17,8 @@ export function objectiveStatus(
   if (view === "history")
     return { label: objective.closure === "open" ? "Awaiting delivery" : "", tone: "muted", icon: "chat" };
   const planning = text(record(objective.planning).status);
+  if (planning === "proposed" && number(objective.work_item_count) > 0)
+    return { label: "Tracking workspace assignments", tone: "active", icon: "branch" };
   const blocked = planning === "blocked";
   return {
     label: planStatus(planning) || "Awaiting coordination",

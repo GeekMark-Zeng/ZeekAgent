@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_joint import HyperJointAttempt, HyperJointAttemptPage
+from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import consumptions
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import valid_grants
@@ -18,6 +19,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 _process = processes.c.snapshot_json
 _op = operations.c.snapshot_json
@@ -69,6 +71,63 @@ def attempt(row: RowMapping) -> HyperJointAttempt:
     return HyperJointAttempt.model_validate(
         {name: row[name] for name in HyperJointAttempt.model_fields}
     )
+
+
+async def last_requirement_attempts(
+    conn: AsyncConnection, goal: str, requests: set[tuple[str, str]]
+) -> dict[tuple[str, str], HyperJointAttempt]:
+    if not requests:
+        return {}
+    a, w, r, s = assignments.c, work_items.c, runs.c, sessions.c
+    requirement = _check["requirement"].as_string()
+    scoped = (
+        _attempts.join(work_items, w.id == a.work_item_id)
+        .join(
+            runs,
+            (r.id == a.run_id) & (r.generation == a.generation) & (r.session_id == w.session_id),
+        )
+        .join(sessions, (s.id == w.session_id) & (s.workspace_id == w.workspace_id))
+        .join(workspaces, workspaces.c.id == w.workspace_id)
+        .join(
+            valid_grants,
+            (valid_grants.c.id == _source["handoff_id"].as_string())
+            & (valid_grants.c.recipient_item_id == w.id)
+            & (valid_grants.c.producer_item_id == _source["producer_task_id"].as_string())
+            & (valid_grants.c.publication_id == _source["publication_id"].as_string())
+            & (valid_grants.c.publication_version == _source["publication_version"].as_integer())
+            & (valid_grants.c.digest == _source["digest"].as_string()),
+        )
+        .join(
+            consumptions,
+            (consumptions.c.id == _source["receipt_id"].as_string())
+            & (consumptions.c.handoff_id == valid_grants.c.id)
+            & (consumptions.c.run_id == a.run_id)
+            & (consumptions.c.generation == a.generation),
+        )
+        .where(
+            w.objective_id == goal,
+            w.management_state == "managed",
+            a.status == "active",
+            s.deleted_at.is_(None),
+            s.archived_at.is_(None),
+            workspaces.c.deleted_at.is_(None),
+            workspaces.c.archived_at.is_(None),
+            tuple_(a.work_item_id, requirement).in_(requests),
+        )
+        .add_columns(a.work_item_id.label("owner"), requirement.label("requirement"))
+    )
+    if len(requests) == 1:
+        query = scoped.order_by(*_order).limit(1)
+    else:
+        ranked = scoped.add_columns(
+            func.row_number()
+            .over(partition_by=(a.work_item_id, requirement), order_by=_order)
+            .label("position")
+        ).subquery()
+        query = select(ranked).where(ranked.c.position == 1)
+    return {
+        (row.owner, row.requirement): attempt(row) for row in (await conn.execute(query)).mappings()
+    }
 
 
 async def accepted_joint(

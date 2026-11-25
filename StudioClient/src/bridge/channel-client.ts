@@ -123,6 +123,9 @@ export function nativeRequest(
           progress,
         );
         break;
+      case "verification_markdown":
+        result = bridge.saveVerificationMarkdown(id, args.markdown as string, args.revision as number);
+        break;
       case "open_external":
         result = bridge.openExternal(id, args.url as string);
         break;
@@ -237,4 +240,7 @@ export function downloadFile(
 }
 export function openExternal(url: string) {
   return nativeRequest("open_external", { url });
+}
+export function saveVerificationMarkdown(markdown: string, revision: number) {
+  return nativeRequest("verification_markdown", { markdown, revision });
 }

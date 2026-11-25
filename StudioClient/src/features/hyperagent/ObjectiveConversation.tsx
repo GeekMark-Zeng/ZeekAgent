@@ -17,6 +17,7 @@ import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./C
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
+import { CoordinationBlocker } from "./CoordinationAttention";
 import { ReportingAcknowledgment } from "./DeliveryOutcomes";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
 import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
@@ -208,6 +209,9 @@ export function InputHistory({
   pending,
   canSelectOriginal = false,
   focusedTargetRevision,
+  targets,
+  partialTargets,
+  liveUpdates = false,
 }: {
   id: string;
   epoch: string;
@@ -222,6 +226,9 @@ export function InputHistory({
   pending?: string;
   canSelectOriginal?: boolean;
   focusedTargetRevision?: number | null;
+  targets?: RecordValue[];
+  partialTargets?: boolean;
+  liveUpdates?: boolean;
 }) {
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
@@ -288,6 +295,8 @@ export function InputHistory({
           </p>
         )}
         {rows.map(row => <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
+          targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
+          partialTargets={partialTargets}
           currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
           {(focusedTargetRevision || revision) === row.input_revision ? children
             : row.additional_targets_plan_revision ? (
@@ -296,6 +305,7 @@ export function InputHistory({
                 expanded={row === rows.at(-1) || focus?.kind === "input"} />
             ) : undefined}
         </ObjectiveTurn>)}
+        {liveUpdates && !cursor && !focus && !!id && <CoordinationBlocker goal={id} />}
         {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending />}
       </Localized>
     </CoordinationViewport>
@@ -309,6 +319,8 @@ function ObjectiveTurn({
   currentCompletion,
   focus,
   onContinue,
+  targets,
+  partialTargets,
   children,
 }: {
   row: RecordValue;
@@ -317,6 +329,8 @@ function ObjectiveTurn({
   currentCompletion?: string;
   focus?: NoticeFocus;
   onContinue?: (source: RecordValue) => void;
+  targets?: RecordValue[];
+  partialTargets?: boolean;
   children?: ReactNode;
 }) {
   const { selectWorkspace, selectSession } = useClient();
@@ -357,7 +371,10 @@ function ObjectiveTurn({
   const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} fallback={plan.fallback} /> : null;
   return (
     <article className="hyper-turn">
-      {!issuedByAgent && <UserInstruction row={row} status={deliveryLabel(text(row.delivery_state))} />}
+      {!issuedByAgent && <UserInstruction row={row} status={
+        row.delivery_state === "proposed" && targets?.some(item => item.instruction_received)
+          ? "" : deliveryLabel(text(row.delivery_state))
+      } />}
       {hasResponse && (
         <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
           {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
@@ -397,10 +414,11 @@ function ObjectiveTurn({
               ))}
             </ul>
           )}
-          <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
-          <PlanReceipt receipt={plan} goal={id} input={text(row.id)} revision={number(row.input_revision)}>
+          <PlanReceipt receipt={plan} goal={id} input={text(row.id)} revision={number(row.input_revision)}
+            targets={targets} partial={partialTargets} handoffs={row.file_handoffs}>
             {children}
           </PlanReceipt>
+          <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
           {basis}
           <CoordinatorSignature
             model={model}
@@ -790,6 +808,9 @@ export function ObjectiveConversation({
               focusedTargetRevision={focusedTargetRevision}
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
+              targets={hasPlan && targetPage.loaded && !targetPage.error ? targetPage.rows : undefined}
+              partialTargets={!!cursor || !!targetPage.row.next_cursor || focus?.kind === "target"}
+              liveUpdates={detail.id === id && detail.intent === "active" && detail.closure !== "completed"}
               focus={focus}
               pending={sending ? draft.text : undefined}
               leading={<>

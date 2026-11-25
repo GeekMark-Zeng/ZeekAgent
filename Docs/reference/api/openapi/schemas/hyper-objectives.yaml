@@ -1086,6 +1086,10 @@ HyperRequirementParticipant:
   title: HyperRequirementParticipant
 HyperRequirement:
   properties:
+    last_joint_attempt:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
+      - type: 'null'
     id:
       type: string
       title: Id

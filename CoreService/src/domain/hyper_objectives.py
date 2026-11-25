@@ -8,7 +8,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
-from zeekagent.domain.hyper_joint import HyperSourceVersion
+from zeekagent.domain.hyper_joint import HyperJointCheck, HyperSourceVersion
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
@@ -178,6 +178,7 @@ class HyperFinalNotice(StrictModel):
 
 
 class HyperDeliveryOutcome(StrictModel):
+    joint_check: HyperJointCheck | None = Field(default=None, exclude_if=lambda v: v is None)
     id: str
     requirement: str
     required: bool = Field(default=True, exclude_if=lambda value: value)

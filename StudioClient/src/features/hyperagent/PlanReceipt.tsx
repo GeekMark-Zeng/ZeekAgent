@@ -1,9 +1,13 @@
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
+import { usePreferences } from "../../preferences";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { Pager } from "./CoordinationPage";
+import { PlanRequirements } from "./assignment-navigation";
+import { LastJointCheck } from "./LastJointCheck";
+import { RequirementText } from "./RequirementText";
 
 const planningReasons: Record<string, string> = {
   source_requirement_replaced: "The proposal assigns an outcome the user has already replaced.",
@@ -33,7 +37,8 @@ export function planStatus(value: string) {
   return "";
 }
 
-function ProposalList({ proposals }: { proposals: unknown[] }) {
+function ProposalList({ proposals, plan }: { proposals: unknown[]; plan: RecordValue }) {
+  const t = useTranslation();
   const [page, setPage] = useState(0);
   const size = 20;
   const last = Math.max(0, Math.ceil(proposals.length / size) - 1);
@@ -48,6 +53,12 @@ function ProposalList({ proposals }: { proposals: unknown[] }) {
           {!!row.workspace_reference && <small>
             <Glyph name="folder" size={13} /><span data-no-i18n>{text(row.workspace_reference)}</span>
           </small>}
+          {records(plan.source_assignments).filter(item => item.owner_index === start + offset).map((item, i) =>
+            <RequirementText key={i} value={text(item.quote)} />)}
+          {records(plan.dependencies).filter(edge => edge.downstream_index === start + offset).map((edge, i) =>
+            <small key={i}>{t("Required deliveries")} · <span data-no-i18n>
+              {text(record(proposals[Number(edge.upstream_index)]).outcome)} → {text(edge.required_result)}
+            </span></small>)}
         </li>;
       })}
     </ol>
@@ -77,40 +88,95 @@ function OriginalPlan({ goal, input, revision, job }: {
   const receipt = record(row?.planning);
   const proposals = record(receipt.plan).proposals;
   return receipt.job_id === job && Array.isArray(proposals) && proposals.length
-    ? <ProposalList proposals={proposals} /> : <p>{t("Source unavailable")}</p>;
+    ? <>{!!receipt.summary && <p data-no-i18n>{text(receipt.summary)}</p>}
+        <ProposalList proposals={proposals} plan={record(receipt.plan)} /></>
+    : <p>{t("Source unavailable")}</p>;
 }
 
-export function PlanReceipt({
-  receipt,
-  goal,
-  input,
-  revision,
-  children,
-}: {
+type PlanProps = {
   receipt: RecordValue;
   goal: string;
   input: string;
   revision: number;
+  targets?: RecordValue[];
+  partial?: boolean;
+  handoffs?: unknown;
   children?: ReactNode;
-}) {
+};
+
+function AssignedPlan(props: PlanProps) {
+  const requirements = useQuery("listHyperRequirements", {
+    path: { objective_id: props.goal }, query: { limit: 50 },
+  });
+  return <PlanView {...props} requirements={requirements.rows} />;
+}
+
+export function PlanReceipt(props: PlanProps) {
+  return props.targets?.length ? <AssignedPlan {...props} /> : <PlanView {...props} />;
+}
+
+function PlanView({
+  receipt,
+  goal,
+  input,
+  revision,
+  targets,
+  partial = false,
+  handoffs,
+  requirements = [],
+  children,
+}: PlanProps & { requirements?: RecordValue[] }) {
   const t = useTranslation();
+  const { preferences } = usePreferences();
   const [open, setOpen] = useState(false);
   const panel = useId();
   const plan = record(receipt.plan);
   const summary = text(receipt.summary) || text(plan.summary);
   const reason = text(receipt.reason);
-  if (!summary && receipt.status !== "blocked") return children ?? null;
-  const heading = t(summary ? "Proposed work" : "Coordination needs attention");
+  const assigned = targets?.filter(row => row.state === "registered" && row.instruction_received === true) ?? [];
+  const known = !!targets?.length;
+  const original = requirements.filter(item => item.source_input_id === input && item.state !== "replaced");
+  const joint = original.filter(item => records(item.participants).length > 1 ||
+    ["joint_verified", "joint_evidence_required"].includes(text(item.state)));
+  const jointOwner = joint.map(item => records(item.participants).find(person =>
+    person.task_id && person.task_id === item.owner_task_id)).find(Boolean);
+  const file = records(handoffs).find(file => jointOwner?.workspace_id &&
+    file.recipient_workspace_id === jointOwner.workspace_id && ["active", "revoked"].includes(text(file.status)));
+  const lead = file
+    ? t(file.status === "revoked"
+      ? "The file grant for {file} from {supplier} to {owner} was withdrawn."
+      : "{owner} is responsible for joint verification using {file} from {supplier}.")
+      .replace("{owner}", text(file.recipient_name)).replace("{file}", text(file.path))
+      .replace("{supplier}", text(file.producer_name))
+    : jointOwner?.workspace_name
+      ? t("{owner} is responsible for checking the workspaces together.")
+        .replace("{owner}", text(jointOwner.workspace_name))
+      : "";
+  if (!summary && !known && receipt.status !== "blocked") return children ?? null;
+  const workspaces = [...new Set(assigned.map(row => text(record(row.workspace).name) || text(row.workspace_reference))
+    .filter(Boolean))];
+  let heading = t(summary ? "Proposed work" : "Coordination needs attention");
+  if (known) {
+    if (assigned.length && !partial && assigned.length === targets.length &&
+        workspaces.length > 0 && workspaces.length <= 3)
+      heading = t("Assigned to {workspaces}").replace("{workspaces}",
+        new Intl.ListFormat(preferences.language, { type: "conjunction" }).format(workspaces));
+    else if (assigned.length) heading = t("Workspace assignments");
+    else if (targets.every(row => row.state === "registered")) heading = t("Work items registered");
+    else heading = t("Work allocation proposal");
+  }
+  const showPlan = !!summary || known;
   return (
     <section className="hyper-plan" data-proposal={!!summary} aria-label={heading}>
-      {summary && (
+      {summary && !known && (
         <p className="hyper-plan-summary" data-no-i18n>
           {summary}
         </p>
       )}
+      {!!lead && <p className="hyper-coordination-lead" data-no-i18n>{lead}</p>}
       <div className={summary ? "hyper-plan-panel" : undefined}>
         <header>
-          <Glyph name={summary ? "tower" : "warning"} size={16} />
+          <Glyph name={showPlan ? "branch" : "warning"} size={16} />
           <strong>{heading}</strong>
           {!!summary && !Array.isArray(plan.proposals) && (
             <button
@@ -126,11 +192,18 @@ export function PlanReceipt({
             </button>
           )}
         </header>
-        {summary ? (
+        {showPlan ? (
           <>
-            {!open && children}
+            {!open && <PlanRequirements.Provider value={original}>{children}</PlanRequirements.Provider>}
+            {!open && joint.length > 0 && <div className="hyper-plan-acceptance">
+              <strong><Glyph name="checklist" size={14} />{t("Joint acceptance")}</strong>
+              {joint.slice(0, 2).map(item => <div key={text(item.id)}>
+                <RequirementText value={text(item.text)} />
+                <LastJointCheck key={text(record(item.last_joint_attempt).process_id)} goal={goal} item={item} />
+              </div>)}
+            </div>}
             {Array.isArray(plan.proposals) ? (
-              children == null && <ProposalList proposals={plan.proposals} />
+              children == null && <ProposalList proposals={plan.proposals} plan={plan} />
             ) : (
               <div id={panel} hidden={!open}>
                 {open && (

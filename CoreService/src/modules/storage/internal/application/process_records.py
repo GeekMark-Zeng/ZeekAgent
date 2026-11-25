@@ -91,7 +91,7 @@ async def process_event(
     *,
     output: dict[str, Any] | None = None,
 ) -> None:
-    await transaction.append_event(
+    stored = await transaction.append_event(
         EventDraft(
             type="process.output" if output is not None else "process.status",
             run_id=run.id,
@@ -111,6 +111,27 @@ async def process_event(
             },
         )
     )
+    if (
+        output is None
+        and process.status == "exited"
+        and process.joint_browser is not None
+        and process.joint_browser.checks
+        and run.execution_limit is not None
+    ):
+        from zeekagent.modules.storage.internal.persistence.hyperagent.execution_events import (
+            report_event,
+        )
+
+        await report_event(
+            transaction,
+            stored,
+            work_item_id=run.execution_limit.work_item_id,
+            limit_id=run.execution_limit.id,
+            status=run.status,
+            version=process.version,
+            subject="joint_verification",
+            source_id=process.id,
+        )
 
 
 async def output_artifact(

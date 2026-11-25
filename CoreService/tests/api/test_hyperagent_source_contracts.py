@@ -5,8 +5,14 @@ import json
 import re
 
 from tests.api.test_hyperagent_delivery_summary import deliveries
+from tests.api.test_hyperagent_dependencies import link
 from tests.api.test_hyperagent_directed_inputs import send, source_record
-from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, wait_status
+from tests.api.test_hyperagent_dispatch import (
+    allow_dispatch,
+    dispatch_service,
+    register,
+    wait_status,
+)
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.api.test_hyperagent_planning import accepted
 from tests.api.test_hyperagent_receiver_instructions import dispatched
@@ -34,6 +40,43 @@ async def test_native_review_gets_a_bindable_original_requirement_only_for_its_o
             assert [label for _, _, label in bound] == [expected]
             assert re.fullmatch(r"criterion:[a-f0-9]{64}", bound[0][0])
             assert other not in context and not any(other in value for value in criteria)
+
+
+async def test_pending_participant_cannot_remove_the_producers_only_verification_duty(tmp_path):
+    service, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
+    joint = f'Save a record through "{service}" and reopen the same record from "{web}".'
+    local_web = f'For "{web}" check the ledger page.'
+    proposals = [
+        {"outcome": "Publish the ledger", "workspace_reference": str(service)},
+        {"outcome": "Open the ledger page", "workspace_reference": str(web)},
+    ]
+    claims = [
+        dict(input_revision=1, quote=joint, owner_index=0, participant_indices=[0, 1]),
+        dict(input_revision=1, quote=local_web, owner_index=1, participant_indices=[1]),
+    ]
+    async with dispatch_service(
+        tmp_path,
+        proposals,
+        dependencies=[link(0, 1)],
+        source_assignments=claims,
+        hold_execution=True,
+    ) as (app, client, _, invoked, _):
+        await register(client, service, "API")
+        await register(client, web, "Web")
+        goal = await accepted(
+            client, await allow_dispatch(client), joint + "\n" + local_web, "joint"
+        )
+        await asyncio.wait_for(invoked.wait(), 12)
+        checklist = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        requirement = next(row for row in checklist if row["text"] == joint)
+        producer = (await client.get(f"{ROOT}/tasks/{requirement['owner_task_id']}")).json()
+        assert producer["workspace_name"] == "API"
+        run = Run.model_validate((await client.get("/api/v1/runs/" + producer["run_id"])).json())
+        _, criteria = await RunDeliveryContext(app.state.connections.business, run).outcomes(
+            check_name="acceptance"
+        )
+        assert [c.partition("\n")[2] for c in criteria if c.startswith("criterion:")] == [joint]
+        assert requirement["state"] == "joint_evidence_required"
 
 
 async def test_primary_report_can_bind_the_same_inspected_file_after_a_paraphrase_is_rejected(

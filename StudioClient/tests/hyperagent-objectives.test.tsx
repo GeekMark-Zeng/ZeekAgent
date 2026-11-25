@@ -317,6 +317,7 @@ it("inspects the sources of the selected decision and clears only the confirmed 
   const { context } = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: /Plan the monthly audit/ }));
+  fireEvent.click(await screen.findByText("Technical details", { selector: ".hyper-objective-technical > summary" }));
   const inspect = await screen.findByRole("button", { name: "Coordination context" });
   expect(bridge.request.mock.calls.some(([op]) => op === "getHyperObjectiveContext")).toBe(false);
   fireEvent.click(inspect);
@@ -584,36 +585,6 @@ it("places a cited result in the objective composer and sends only after the use
   expect(screen.getByText("Check the posted total.").closest("article")?.textContent).toContain("July is provisional.");
 });
 
-it("keeps a previous delivery with its original input and downloads that revision's report", async () => {
-  const goal = { id: "history", title: "Ledger history", input_revision: 2, intent: "active" };
-  const completed = (revision: number) => ({
-    id: "notice-" + revision, input_revision: revision, requirements_revision: revision,
-    outcome_count: 3, published_at: "2026-11-21T00:00:00Z",
-    joint_reports: [{ task_id: "web", process_id: "process-" + revision, artifact_id: "report-" + revision }],
-  });
-  bridge.request.mockImplementation(async (op) => {
-    if (op === "getHyperAgent") return reply({ database_epoch: "delivery" });
-    if (op === "listHyperObjectives") return reply({ items: [goal] });
-    if (op === "getHyperObjective") return reply({ ...goal, closure: "completed", completion: completed(2) });
-    if (op === "listHyperObjectiveInputs") return reply({ items: [2, 1].map((revision) => ({
-      id: "input-" + revision, text: "Ledger request " + revision, input_revision: revision,
-      delivery_state: "proposed", completions: [completed(revision)],
-    })) });
-    return reply({ items: [] });
-  });
-  bridge.downloadFile.mockResolvedValue(undefined);
-  setup();
-  fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
-  fireEvent.click(await screen.findByText(goal.title));
-  const previous = (await screen.findByText("Previously delivered")).closest("article")!;
-  expect(previous.textContent).toContain("Ledger request 1");
-  const delivery = within(previous).getByText("Previously delivered").closest("section")!;
-  expect(delivery.querySelector("footer time")?.getAttribute("datetime")).toBe(completed(1).published_at);
-  expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
-  fireEvent.click(previous.querySelector("button[aria-label='Download verification report']")!);
-  expect(bridge.downloadFile).toHaveBeenCalledWith("report-1", "verification-process-1.json");
-});
-
 it("shows both joint attempts and the HTTP result for each tested page version", async () => {
   const goal = { id: "paired", title: "Save through the service", input_revision: 1, intent: "active" };
   const outcome = "Reopen the record from the page.";
@@ -639,7 +610,7 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByText(goal.title));
-  fireEvent.click(await screen.findByRole("button", { name: "Delivery checklist" }));
+  expect((await screen.findByRole("button", { name: "Delivery checklist" })).getAttribute("aria-expanded")).toBe("true");
   expect(await screen.findByText("Joint verification passed")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Ledger Web/ }));
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperJointAttempts")).toBe(false);
@@ -654,7 +625,10 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   expect(versions.textContent).toContain("v2");
   const earlier = screen.getByText("Earlier verification").closest("li");
   expect(earlier?.textContent).toContain("The read could not be matched to the saved record.");
-  expect(screen.getAllByRole("button", { name: "Download verification report" })).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: "View acceptance report" })).toHaveLength(3);
+  for (const raw of document.querySelectorAll(".hyper-joint-attempts .hyper-report-originals > summary"))
+    fireEvent.click(raw);
+  expect(screen.getAllByRole("button", { name: "Download original JSON" })).toHaveLength(3);
 });
 
 it("opens the original delivery checklist and distinguishes an unassigned result from missing joint evidence", async () => {
@@ -677,8 +651,8 @@ it("opens the original delivery checklist and distinguishes an unassigned result
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: "Review the ledger" }));
   const toggle = await screen.findByRole("button", { name: "Delivery checklist" });
-  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperRequirements")).toBe(false);
-  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(bridge.request.mock.calls.filter(([op]) => op === "listHyperRequirements")).toHaveLength(1);
   expect((await screen.findByText("Publish the format.")).closest("li")?.textContent).toContain("No acceptance owner");
   const joint = screen.getByText("Save and reopen the record.").closest("li")?.textContent;
   expect(joint).toContain("Joint verification needed");

@@ -10,6 +10,7 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_inquiries import (
     HyperDependencyChange,
     HyperInquiryReceipt,
+    HyperProgressHighlight,
     HyperProgressSnapshot,
     HyperReportReference,
     HyperReviewAdvice,
@@ -64,21 +65,65 @@ async def progress_snapshot(
     if row is None:
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
     visible = await queue.visible_rows(conn, details=False, check_files=True)
+    columns = visible.selected_columns
     tasks = (
-        visible.with_only_columns(visible.selected_columns.activity)
+        visible.with_only_columns(
+            columns.id, columns.workspace_name, columns.outcome, columns.activity
+        )
         .where(work_items.c.objective_id == goal)
         .subquery()
     )
-    states = await conn.execute(select(tasks.c.activity, func.count()).group_by(tasks.c.activity))
-    completed = row.closure == "completed" and await current_completion(conn, goal) is not None
+    c = tasks.c
+    ranked = select(
+        tasks,
+        func.count().over(partition_by=c.activity).label("total"),
+        func.row_number().over(partition_by=c.activity, order_by=c.id).label("position"),
+    ).subquery()
+    r = ranked.c
+    attention = (
+        "waiting_approval",
+        "waiting_input",
+        "dispatch_blocked",
+        "execution_failed",
+        "review_required",
+        "workspace_unavailable",
+        "session_unavailable",
+    )
+    priority = case(
+        (r.activity.in_(attention), 0), (r.activity == "execution_finished", 2), else_=1
+    )
+    states = (
+        (
+            await conn.execute(
+                select(ranked).where(r.position <= 3).order_by(priority, r.position, r.id)
+            )
+        )
+        .mappings()
+        .all()
+    )
+    completion = await current_completion(conn, goal) if row.closure == "completed" else None
     return HyperProgressSnapshot(
         captured_at=utc_now(),
         plan_revision=row.input_revision,
         intent=row.intent,
-        closure="completed" if completed else "open",
+        closure="completed" if completion else "open",
         review_required=row.review_required,
         unassigned_required=row.unassigned,
-        activities=dict(states.tuples().all()),
+        activities={item.activity: item.total for item in states},
+        highlights=[
+            HyperProgressHighlight(
+                task_id=item.id,
+                workspace_name=item.workspace_name,
+                outcome=item.outcome,
+                activity=item.activity,
+            )
+            for item in states[:3]
+        ]
+        if not row.review_required
+        else [],
+        delivery_id=completion.id if completion else None,
+        delivery_revision=completion.input_revision if completion else None,
+        verified_count=completion.outcome_count if completion else None,
     )
 
 

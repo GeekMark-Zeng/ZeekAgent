@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.165; 521 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.166; 522 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -372,6 +372,7 @@ Additional properties: false. Conditional definitions: none.
 | required | no | `boolean` | default: true |
 | replacement_input_id | no | `(string \| null)` |  |
 | replacement_input_revision | no | `(number \| null)` |  |
+| last_joint_attempt | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 
 ## HyperRequirementPage
 
@@ -5894,6 +5895,10 @@ Additional properties: false. Conditional definitions: none.
 | review_required | yes | `boolean` |  |
 | unassigned_required | yes | `number` | minimum: 0 |
 | activities | yes | `{ [key: string]: number }` |  |
+| highlights | no | `Array<Schemas["HyperProgressHighlight"]>` |  |
+| delivery_id | no | `(string \| null)` |  |
+| delivery_revision | no | `(number \| null)` |  |
+| verified_count | no | `(number \| null)` |  |
 
 ## HyperReviewAdvice
 
@@ -6816,6 +6821,7 @@ Additional properties: false. Conditional definitions: none.
 | process_ids | no | `Array<string>` |  |
 | file_version | no | `(Schemas["HyperSourceVersion"] \| null)` | default: null |
 | required | no | `boolean` | default: true |
+| joint_check | no | `(Schemas["HyperJointCheck"] \| null)` |  |
 
 ## HyperDeliveryOutcomePage
 
@@ -6895,3 +6901,14 @@ Additional properties: false. Conditional definitions: none.
 | provider_name | no | `(string \| null)` |  |
 | endpoint_ref | yes | `string` | minLength: 1 |
 | reason | yes | `string` | minLength: 1 |
+
+## HyperProgressHighlight
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| activity | yes | `string` |  |

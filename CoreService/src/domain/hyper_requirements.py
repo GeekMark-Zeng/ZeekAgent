@@ -31,6 +31,9 @@ class HyperRequirementEvidence(StrictModel):
 
 
 class HyperRequirement(StrictModel):
+    last_joint_attempt: HyperJointAttempt | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     id: str
     source_input_id: str
     input_revision: PositiveInt

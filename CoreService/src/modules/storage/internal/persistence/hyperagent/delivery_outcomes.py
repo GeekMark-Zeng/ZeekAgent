@@ -218,6 +218,7 @@ async def outcome_page(
             if text and content_digest(text) == evidence.summary_digest:
                 item.verification_summary = text
             if evidence.joint:
+                item.joint_check = evidence.joint.check
                 item.file_version = HyperSourceVersion.model_validate(
                     evidence.joint.source.model_dump(include=set(HyperSourceVersion.model_fields))
                 )

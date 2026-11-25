@@ -26,10 +26,15 @@ import {
 } from "./ObjectiveStatusDrawer";
 import { ObjectiveHistory } from "./ObjectiveHistory";
 import { objectiveStatus } from "./objective-status";
-import { WorkItemQueue } from "./WorkItemQueue";
+import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
+import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
+import { CoordinationAttention } from "./CoordinationAttention";
+import { AcceptanceReport } from "./AcceptanceReport";
+import { compactRequirement, RequirementText } from "./RequirementText";
 import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 import "./coordination-console.css";
+import "./coordination-review.css";
 
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
   return <div className="page-breadcrumb hyper-objective-heading">
@@ -48,6 +53,10 @@ function ObjectiveStatus({
   dispatchEnabled,
   enabled,
   capacity,
+  selected,
+  focusAttention,
+  back,
+  openObjective,
 }: {
   detail: RecordValue;
   loading: boolean;
@@ -55,6 +64,10 @@ function ObjectiveStatus({
   dispatchEnabled: boolean;
   enabled: boolean;
   capacity: unknown;
+  selected: AssignmentSelection | null;
+  focusAttention: number;
+  back: () => void;
+  openObjective: (id: string, focus: NoticeFocus) => void;
 }) {
   const t = useTranslation();
   const { api } = useClient();
@@ -64,6 +77,8 @@ function ObjectiveStatus({
   const intent = text(detail.intent);
   const status = objectiveStatus(detail, "detail");
   const canControl = !detail.review_required || detail.has_reviewed_tasks === true;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (selected) heading.current?.focus({ preventScroll: true }); }, [selected]);
   type Control =
     "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
   const request = useRef<{
@@ -113,9 +128,25 @@ function ObjectiveStatus({
           </p>
         ) : !detail.id ? (
           <p className="hyper-muted">Submit an objective to see its status.</p>
+        ) : selected ? (
+          <section className="hyper-focused-assignment" aria-label={t("Work item details")}>
+            <button type="button" className="text-button" onClick={back}>
+              <Glyph name="back" size={13} />{t("Back to requirements")}
+            </button>
+            <small data-no-i18n>{selected.workspace}</small>
+            <h3 ref={heading} tabIndex={-1} data-no-i18n>{selected.outcome}</h3>
+            {selected.requirement && selected.requirement !== selected.outcome &&
+              <RequirementText value={selected.requirement} />}
+            <TaskDetail key={selected.id} row={{ id: selected.id }} goal={text(detail.id)} focused />
+            {selected.rootPath && <details className="hyper-objective-technical">
+              <summary>{t("Workspace details")}</summary>
+              <code data-no-i18n>{selected.rootPath}</code></details>}
+          </section>
         ) : (
           <>
-            <h3 className="hyper-goal-name" data-no-i18n title={text(detail.title)}>{text(detail.title)}</h3>
+            <h3 className="hyper-goal-name" data-no-i18n title={text(detail.title)}>
+              {compactRequirement(text(detail.title))}
+            </h3>
             <p className="hyper-state" data-tone={status.tone}>
               <Glyph size={14} name={status.icon} /> {t(status.label)}
             </p>
@@ -160,6 +191,20 @@ function ObjectiveStatus({
                 )}
               </div>
             )}
+            <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} focusRequest={focusAttention} />
+            {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
+              goal={detail} epoch={epoch} enabled={enabled} />}
+            <DeliveryChecklist
+              key={text(detail.id)}
+              goal={text(detail.id)}
+              initiallyOpen
+              revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
+            />
+            {record(detail.completion).id
+              ? <AcceptanceReport source={{ kind: "delivery", goal: text(detail.id),
+                receipt: record(detail.completion), current: true }} />
+              : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
+            <details className="hyper-objective-technical"><summary>{t("Technical details")}</summary>
             <dl className="hyper-goal-metrics">
               <div>
                 <dt>Work items</dt>
@@ -171,15 +216,9 @@ function ObjectiveStatus({
               </div>
             </dl>
             <ExecutionCapacity snapshot={capacity} />
-            {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
-              goal={detail} epoch={epoch} enabled={enabled} />}
-            <DeliveryChecklist
-              key={text(detail.id)}
-              goal={text(detail.id)}
-              revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
-            />
             <CoordinationBasis key={text(detail.id) + ":context"} goal={text(detail.id)}
               epoch={number(detail.context_epoch)} />
+            </details>
             {number(detail.work_item_count) > 0 && (
               <WorkItemQueue
                 goal={text(detail.id)}
@@ -279,6 +318,20 @@ function Coordination({
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const [drawer, setDrawer] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<AssignmentSelection | null>(null);
+  const [focusAttention, setFocusAttention] = useState(0);
+  const sourceButton = useRef<HTMLElement | null>(null);
+  function inspectTask(item: AssignmentSelection) {
+    setFocusAttention(0);
+    sourceButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedTask(item);
+    if (compact) setDrawer(true);
+  }
+  function overview() {
+    setSelectedTask(null);
+    if (compact) setDrawer(true);
+    else if (sourceButton.current?.isConnected) sourceButton.current.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (!compact || view !== "conversation") setDrawer(false);
   }, [compact, view]);
@@ -296,6 +349,9 @@ function Coordination({
         api.evict("getHyperObjective", options);
   }, [api, id, visible]);
   function select(value: string, destination?: NoticeFocus, session = "") {
+    setSelectedTask(null);
+    setFocusAttention(0);
+    sourceButton.current = null;
     setFocus(destination);
     setId(value);
     setDraftSession(session);
@@ -323,6 +379,10 @@ function Coordination({
         enabled={enabled}
         dispatchEnabled={dispatchEnabled}
         capacity={capacity}
+        selected={selectedTask}
+        focusAttention={focusAttention}
+        back={overview}
+        openObjective={select}
       />
     );
   return (
@@ -337,7 +397,9 @@ function Coordination({
             <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
-              <span data-no-i18n>{selectedTitle || t(id ? "Objective history" : "New objective")}</span>
+              <span data-no-i18n title={selectedTitle}>
+                {compactRequirement(selectedTitle) || t(id ? "Objective history" : "New objective")}
+              </span>
               <Glyph name="down" size={13} />
             </button>
             {history && <ObjectiveHistory panelId={historyId} selected={id} select={(value, title) => {
@@ -395,6 +457,7 @@ function Coordination({
                 onClick={(event) => {
                   event.currentTarget.focus({ preventScroll: true });
                   setHistory(false);
+                  setSelectedTask(null);
                   setDrawer(true);
                 }}
               />
@@ -424,6 +487,13 @@ function Coordination({
         ) : view === "directory" ? (
           <HyperAgentDirectory startTask={session => select("", undefined, session)} />
         ) : (
+          <AssignmentNavigation.Provider value={{ open: inspectTask, selected: selectedTask?.id,
+            attention: () => {
+              setSelectedTask(null);
+              setFocusAttention(value => value + 1);
+              if (compact) setDrawer(true);
+            },
+            delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
               key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession])}
@@ -459,6 +529,7 @@ function Coordination({
               </ObjectiveStatusDrawer>
             )}
           </div>
+          </AssignmentNavigation.Provider>
         )}
       </div>
     </Localized>

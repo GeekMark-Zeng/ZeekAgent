@@ -1,0 +1,128 @@
+.hyper-response .hyper-plan-panel { max-inline-size: 72rem; }
+.hyper-message .hyper-coordination-lead { max-inline-size: 76ch; margin: 0 0 .65rem; line-height: 1.55; }
+.hyper-plan-panel > header { align-items: center; gap: .55rem; padding: .5rem .8rem; }
+.hyper-plan-panel > header > strong { flex: 1; }
+.hyper-linked-assignment { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 28px; }
+.hyper-assignment-link {
+  width: 100%; display: grid; grid-template-columns: 18px minmax(0, max-content) auto minmax(14px, 1fr);
+  align-items: center; gap: .2rem .65rem; padding: .62rem .8rem;
+  color: var(--text); background: transparent; border: 0; text-align: start; font: inherit; cursor: pointer;
+}
+.hyper-assignment-link > svg { color: var(--muted); }
+.hyper-assignment-link .hyper-assignment-main {
+  display: flex; flex-wrap: wrap; gap: .15rem .65rem; align-items: baseline;
+}
+.hyper-assignment-link .hyper-assignment-state { white-space: nowrap; color: var(--muted); font-size: .8em; }
+.hyper-assignment-link .hyper-assignment-state svg { color: var(--blue); }
+.hyper-assignment-link .hyper-assignment-chevron { justify-self: end; }
+.hyper-linked-assignment:is(:hover, :focus-within), .hyper-linked-assignment[data-selected="true"] {
+  background: var(--hover);
+}
+.hyper-assignment-link:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.hyper-assignment-criterion {
+  grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: .9em; line-height: 1.5; overflow-wrap: anywhere;
+}
+.hyper-workspace-disclosure > summary {
+  display: grid; place-items: center; min-height: 32px; cursor: pointer; color: var(--muted); list-style: none;
+}
+.hyper-workspace-disclosure > summary::-webkit-details-marker { display: none; }
+.hyper-workspace-disclosure > summary::before, .hyper-author-model > summary::before { content: none; }
+.hyper-linked-assignment:not(:has(.hyper-workspace-disclosure)) { grid-template-columns: minmax(0, 1fr); }
+.hyper-linked-assignment:has(.hyper-workspace-disclosure[open]) { grid-template-columns: 1fr; }
+.hyper-workspace-disclosure[open] > summary { position: absolute; inset: 0 0 auto auto; width: 28px; }
+.hyper-linked-assignment:has(.hyper-workspace-disclosure[open]) .hyper-assignment-link { padding-inline-end: 32px; }
+.hyper-plan-panel .hyper-plan-acceptance { margin: 0; padding: .65rem .85rem; border-top: 1px solid var(--line); }
+.hyper-plan-acceptance > strong, .hyper-attention-list h3, .hyper-report-reader > header > span {
+  display: flex; align-items: center; gap: .45rem;
+}
+.hyper-plan-acceptance > strong { font-size: .86em; color: var(--muted); }
+.hyper-plan-acceptance p { margin: .2rem 0 0; }
+.hyper-last-joint { margin-top: .35rem; font-size: .9em; }
+.hyper-last-joint > span { display: flex; align-items: baseline; gap: .35rem; overflow-wrap: anywhere; }
+.hyper-last-joint[data-failed="true"] > span { color: var(--amber); }
+.hyper-handoff-summary { max-width: 58rem; margin-block: .75rem; }
+.hyper-handoff-summary > h4 { font-size: .86em; margin: 0; color: var(--muted); }
+.hyper-handoff-summary .hyper-recorded-files { margin: .3rem 0; }
+.hyper-handoff-summary .hyper-recorded-files li { justify-content: flex-start; gap: .8rem; }
+.hyper-handoff-summary .hyper-recorded-files li > div {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem;
+}
+.hyper-progress-highlights { display: grid; gap: .4rem; list-style: none; }
+.hyper-inquiry .hyper-progress-highlights { padding: 0; }
+.hyper-progress-highlights li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+.hyper-attention-list, .hyper-coordination-blocker {
+  margin-block: .85rem; border-inline-start: 2px solid var(--amber); padding-inline-start: .7rem;
+}
+.hyper-coordination-blocker { display: flex; gap: .55rem; align-items: flex-start; max-inline-size: 58rem; }
+.hyper-coordination-blocker > svg, .hyper-attention-list h3 > svg { color: var(--amber); }
+.hyper-coordination-blocker p { margin: .2rem 0; overflow-wrap: anywhere; }
+.hyper-attention-list h3 { font-size: .94em; }
+.hyper-attention-list > button {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%;
+  border: 0; padding: .45rem .15rem; background: transparent; text-align: start; cursor: pointer; color: var(--text);
+}
+.hyper-attention-list > button > span { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.hyper-attention-list small, .hyper-focused-assignment > small { color: var(--muted); }
+.hyper-attention-list > button:is(:hover, :focus-visible) { color: var(--blue); }
+.hyper-objective-technical { margin-block: .8rem; border-block: 1px solid var(--line); padding-block: .55rem; }
+.hyper-objective-technical > summary, .hyper-report-originals > summary { color: var(--muted); cursor: pointer; }
+.hyper-objective-technical[open] > summary { color: var(--text); }
+.hyper-inspector .hyper-source-checklist { margin-block: 1rem .5rem; }
+.hyper-source-checklist .hyper-requirement-list { list-style: none; padding-inline: 0; margin: .45rem 0; }
+.hyper-requirement-list > li {
+  position: relative; padding: .65rem 0 .65rem 1rem; border-block-end: 1px solid var(--line);
+}
+.hyper-requirement-list > li::before {
+  content: ""; position: absolute; inset: 1.08rem auto auto 0; width: .42rem; height: .42rem;
+  border: 1px solid var(--muted); border-radius: 50%;
+}
+.hyper-requirement-list > :is([data-state="joint_verified"],[data-state="local_verified"])::before {
+  border-color: var(--green); background: var(--green);
+}
+.hyper-requirement-list > :is([data-state="evidence_stale"],[data-state="review_required"])::before {
+  border-color: var(--amber); background: var(--amber);
+}
+.hyper-requirement-list > li > p { margin: 0 0 .2rem; font-weight: 550; }
+.hyper-requirement-text .text-button { margin-inline-start: .35rem; padding: 0; font-size: .82em; }
+.hyper-focused-assignment { display: grid; align-content: start; gap: .45rem; }
+.hyper-focused-assignment > .text-button { justify-self: start; }
+.hyper-focused-assignment h3, .hyper-focused-criterion, .hyper-requirement-evidence { overflow-wrap: anywhere; }
+.hyper-focused-criterion { margin: 0; color: var(--muted); }
+.hyper-focused-assignment > .hyper-requirement-text { margin: 0; color: var(--muted); }
+.hyper-focused-assignment h3:focus { outline: none; }
+.hyper-focused-activity { display: flex; align-items: center; gap: .4rem; color: var(--blue); }
+.hyper-focused-assignment code { overflow-wrap: anywhere; }
+.hyper-focused-assignment .hyper-task-detail {
+  margin-inline-start: 0; border-inline-start: 0; padding-inline-start: 0;
+}
+.hyper-focused-assignment .hyper-objective-technical[open] > div { display: flex; justify-content: space-between; }
+.hyper-requirement-evidence p { margin: .3rem 0; }
+.hyper-open-report { color: var(--blue); }
+.hyper-report-originals { margin-block: .4rem; font-size: .88em; }
+.modal.hyper-report-reader {
+  width: min(780px, calc(100vw - 32px)); max-height: min(84vh, 900px); padding: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.hyper-report-reader > header, .hyper-report-reader > footer {
+  display: flex; align-items: center; justify-content: space-between; flex: none; padding: .65rem 1.25rem;
+}
+.hyper-report-reader > header { border-bottom: 1px solid var(--line); color: var(--muted); }
+.hyper-report-reader > footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.hyper-report-pager { display: flex; align-items: center; gap: .35rem; margin-inline-end: auto; }
+.hyper-author-model > summary { display: inline-flex; cursor: pointer; list-style: none; }
+.hyper-author-model[open] > span { margin-inline-start: .4rem; }
+.hyper-report-page { min-height: 0; overflow: auto; padding: 1rem clamp(1.25rem, 4vw, 3rem) 2rem; }
+.hyper-report-page .markdown-body { max-width: 72ch; margin-inline: auto; overflow-wrap: anywhere; }
+.hyper-report-page .markdown-body h2 { border-top: 1px solid var(--line); padding-top: .8rem; }
+.hyper-report-page .markdown-body table { width: 100%; font-size: .92em; }
+.hyper-report-page .markdown-body :is(td, th) { text-align: start; vertical-align: top; }
+.hyper-report-page .markdown-body th:first-child { min-width: 12ch; }
+@media (min-width: 620px) {
+  .hyper-report-page .markdown-body th { white-space: nowrap; }
+  .hyper-report-page .markdown-body :is(th, td):last-child { min-width: 8em; }
+}
+@media (max-width: 700px) {
+  .hyper-assignment-link { grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .hyper-assignment-link .hyper-assignment-state { grid-column: 2; justify-self: start; }
+  .hyper-assignment-link .hyper-assignment-chevron { grid-column: 3; grid-row: 1; }
+}
