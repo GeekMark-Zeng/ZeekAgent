@@ -63,6 +63,7 @@ from zeekagent.modules.agent.internal.runtime.verification_sources import (
     assigned_sources,
     require_source_evidence,
     review_criteria,
+    scoped_document_review,
     source_review,
 )
 from zeekagent.modules.agent.internal.runtime.verification_summary import publish_summary
@@ -383,10 +384,17 @@ class VerificationStage:
         run = self.parent.run
         selected = state.get("checks", [check.model_dump(mode="json")])
         sources = await assigned_sources(self.parent) if source_review(check.name, selected) else []
+        document = (
+            scoped_document_review(run, sources)
+            if not self.settings.checks
+            and not state["changed_paths"]
+            and not check.requires_process
+            else None
+        )
         source_labels = {s.criterion_id: s.label for s in sources}
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
-        reusable = await reusable_processes(self.parent, state["snapshot"])
+        reusable = {} if document else await reusable_processes(self.parent, state["snapshot"])
         key = content_digest(
             {
                 "check": check.name,
@@ -396,6 +404,7 @@ class VerificationStage:
                 "scope_id": self.parent.configuration.execution_scope_id,
                 "check_definition": check.model_dump(mode="json"),
                 **({"assigned_sources": cast(JsonValue, list(source_labels))} if sources else {}),
+                **({"document_criterion": document.criterion} if document else {}),
                 **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
@@ -513,6 +522,10 @@ class VerificationStage:
                 reusable,
                 replay_invocation_ids=state.get("replay_invocation_ids"),
             )
+            if document:
+                path = document.review.path
+                source_paths = [path] if path in source_paths else []
+                read_paths = [{"kind": "file", "path": path}] if source_paths else []
         context = (
             saved.contract.context
             if saved
@@ -583,6 +596,19 @@ class VerificationStage:
         if saved is not None:
             instructions = saved.contract.task
             criteria = saved.contract.acceptance_criteria
+        elif document:
+            criteria = [document.criterion]
+            instructions = (
+                "Independently check the requested document review against "
+                f"`{document.review.path}` from the fixed snapshot. The criterion contains the "
+                "exact subjects and citation instructions. Verify each subject against the source. "
+                "An unsupported requested subject cannot pass. Report extra information "
+                "or omissions outside that scope as notes if relevant. The delivered result is "
+                "a source-backed answer, so return it in user_answer with the actual citations. "
+                "Emit one acceptance item for the frozen criterion with evidence_kind=inspection, "
+                "the source path and observed passages. Do not invent process receipts."
+                + verification_handoff(state.get("messages", []), inspection=True)
+            )
         else:
             from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
@@ -613,6 +639,9 @@ class VerificationStage:
                 },
             )
             report = VerificationReport.model_validate(result["structured_result"])
+            claimed_status = report.status
+            if document:
+                report = document.bind_report(report)
             if policy.get("strategy") == "goal":
                 omissions = omitted_goal_outcomes(
                     report,
@@ -622,7 +651,6 @@ class VerificationStage:
                     configuration_digest=run.config_digest,
                     acceptance_revision=current_acceptance,
                 )
-            claimed_status = report.status
             if reusable and set(report.process_ids).intersection(reusable):
                 current = await self.capture()
                 refreshed = await reusable_processes(
@@ -948,7 +976,18 @@ class VerificationStage:
         )
 
         required_reasons = required_independent_reasons(intent, before, after, changed)
-        assigned_requirements = not changed and bool(await assigned_sources(self.parent))
+        sources = [] if changed else await assigned_sources(self.parent)
+        document = (
+            scoped_document_review(self.parent.run, sources)
+            if self.settings.automatic and not self.settings.checks
+            else None
+        )
+        if document:
+            # This check derives its criterion from the assigned source clause rather than
+            # treating inferred product changes as additional user requirements.
+            intent = intent.model_copy(update={"acceptance_outcomes": []})
+            state = {**state, "intent": intent.model_dump(mode="json")}
+        assigned_requirements = bool(sources)
         execution_limit = self.parent.run.execution_limit
         checks = select_checks(
             self.settings,
@@ -959,11 +998,14 @@ class VerificationStage:
                 or intent.independent_verification
             ),
             source_inspection=(
-                assigned_requirements
-                and execution_limit is not None
-                and execution_limit.permission_level == "workspace_readonly"
-                and not required_reasons
-                and all(item.kind == "documentation" for item in intent.acceptance_outcomes)
+                document is not None
+                or (
+                    assigned_requirements
+                    and execution_limit is not None
+                    and execution_limit.permission_level == "workspace_readonly"
+                    and not required_reasons
+                    and all(item.kind == "documentation" for item in intent.acceptance_outcomes)
+                )
             ),
         )
         if self.settings.automatic or intent.independent_verification:

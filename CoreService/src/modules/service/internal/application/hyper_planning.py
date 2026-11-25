@@ -32,7 +32,12 @@ from zeekagent.modules.contracts.api.provider_identity import activation_digest
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
-from zeekagent.modules.hyperagent.api.plans import validate_plan
+from zeekagent.modules.hyperagent.api.plans import (
+    bind_sole_source_owners,
+    document_review_plan,
+    require_single_receiver_coverage,
+    validate_plan,
+)
 from zeekagent.modules.memory.api.coordination import CoordinationIndexQuery, recall_preferences
 from zeekagent.modules.memory.api.semantic_memory import SemanticMemoryIndex
 from zeekagent.modules.service.internal.application.hyper_context import (
@@ -263,6 +268,10 @@ class CoordinatorWorker:
                 result,
                 str(lease.payload["database_epoch"]),
             )
+        original = sources[-1]
+        fresh_source = len(sources) == original.revision == 1 and original.work == original.text
+        if fresh_source and not original.file_rules:
+            plan = document_review_plan(plan, original.text)
         validate_plan(plan)
         plan = await checked_participants(
             native,
@@ -271,6 +280,9 @@ class CoordinatorWorker:
             {source.revision: source.work for source in sources},
             result,
         )
+        plan = bind_sole_source_owners(plan)
+        if fresh_source:
+            require_single_receiver_coverage(plan, original.text)
         for checked in checked_bindings.values():
             await self.policy.authorize_coordinator(checked)
         await self.verify_retrieval_setting(memory.sources, memory.semantic_workspaces)

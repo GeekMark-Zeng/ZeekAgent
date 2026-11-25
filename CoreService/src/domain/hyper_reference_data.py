@@ -65,6 +65,24 @@ _EACH_RECORD = re.compile(
     re.I,
 )
 _LINE = re.compile(r"[^\r\n]+")
+_SEPARATORS = " ,.;:!?\t\r\n\u3001\u3002\uff0c\uff1a\uff1b\uff01\uff1f"
+_CONNECTIVES = frozenset(
+    {
+        "",
+        "and",
+        "or",
+        "then",
+        "and then",
+        "\u548c",
+        "\u53ca",
+        "\u4e0e",
+        "\u4ee5\u53ca",
+        "\u6216",
+        "\u6216\u8005",
+        "\u5e76",
+        "\u5e76\u4e14",
+    }
+)
 
 
 def _past_fact(value: str) -> bool:
@@ -126,6 +144,22 @@ def outcome_passages(
 ) -> list[tuple[int, int, HyperSourceAssignment | None]]:
     """Keep actual claims and previously registered obligations, including partial field values."""
     passages = source_passages(text, assignments, prior_boundaries, quote_ranges)
+    if assignments:
+        # Preserve the original message; bare joiners between claims carry no separate outcome.
+        material = [
+            text[a:b].strip(_SEPARATORS).casefold() not in _CONNECTIVES for a, b, _ in passages
+        ]
+        passages = [
+            passage
+            for index, passage in enumerate(passages)
+            if material[index]
+            or (
+                passage[2] is not None
+                and not (
+                    0 < index < len(material) - 1 and material[index - 1] and material[index + 1]
+                )
+            )
+        ]
     records = reference_records(text)
     if not records:
         return passages

@@ -5,6 +5,20 @@ reviewed: 2026-11-26
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-26 发布交接的分工归属与复核范围
+
+服务把同一指定文档的核对保留为完整交付，派工前绑定验收责任。标点和连接词保留在原文，验收清单只记录实质要求。只读复核按用户列出的内容判断，验收证据必须来自实际读取的指定文档。回归用例确认，缺少显式要求的命令或引用错误文档时，验收受阻。单接收方的授权范围内有实质要求未指定负责人时，服务拦截派工。[服务行为与复核条件](../../../implementation/core-service/hyperagent.md#已验证的协调合同) · [定向回归](../../../../CoreService/tests/api/test_hyperagent_document_reviews.py)
+
+在 Windows 隔离客户端使用官方 OpenAI Responses 的 `gpt-6-luna` 重跑原三条提示词。前两项目标在同一条新会话，第三项在另一条新会话。每项目标只收到一条原始用户消息，确认的工作区均为只读 `Release-Docs`。更新私有服务运行时后恢复第一项目标的原分工，并用最终构建重新校验该分工。三个工单的执行和正式验收均在最终构建完成，包内 1,494 个 Python 源文件逐一匹配本次源码。三份资料的 SHA-256 在实测前后一致。
+
+| 目标 | 核对到的原文依据 | 正式验收 |
+| --- | --- | --- |
+| 会话操作清单 | 左栏加号与首条消息创建会话，工具栏入口新建独立目标，重启后恢复最近查看位置和各目标草稿 | 主任务证据通过，导出 `client-workflow-acceptance.md` |
+| 旧库升级与回退 | 旧库版本和离线升级命令、原库回退目录、历史目标及其记录 ID 的保留方式 | 主任务证据通过，导出 `offline-upgrade-acceptance.md`。资料只说明回退目录，具体回退命令未列入通过条件 |
+| 工作区登记 | 在目标对话登记已有目录，重复发送时复用原工作区 | 独立复核通过，导出 `workspace-registration-acceptance.md` |
+
+三个目标各有一张工单、一项已归属的必需交付和独立结案回执。三份 Markdown 均从客户端的正式验收报告导出，并与对应回执核对。旧库核对中的一次子任务读取受作用域限制，最终验收使用主任务实际读取该文档的证据。
+
 ## 2026-11-26 只读发布交接的正式验收
 
 自动验收依据执行代次实际收到的原文要求选取检查。`needs_verification=false` 无法跳过已经分配的必需项。普通策略可先提交当轮实际读取的证据，缺少有效报告时由服务安排复核。定向回归覆盖问答与研究分类、读错文件后的补证，以及独立验收不能借用主任务并未交给验收员的读取结果。涉及原文归属、普通策略与 Goal 的 42 项定向用例通过。[服务行为与证据要求](../../../implementation/core-service/hyperagent.md#已验证的协调合同)

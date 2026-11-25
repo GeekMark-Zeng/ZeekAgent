@@ -1,9 +1,12 @@
 """Carry the scoped original outcomes through native review and primary evidence admission."""
 
 from collections import Counter
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome, OutcomeRequirement
+from zeekagent.domain.hyper_document_review import DocumentReview, document_review
+from zeekagent.domain.runs import Run
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport, inspection_key
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
@@ -21,6 +24,57 @@ async def assigned_sources(parent: "FileToolMiddleware") -> list[AssignedOutcome
     ):
         return []
     return await RunDeliveryQueries(parent.journal.database).assigned_outcomes(run)
+
+
+@dataclass(frozen=True, slots=True)
+class ScopedDocumentReview:
+    original: AssignedOutcome
+    review: DocumentReview
+
+    @property
+    def criterion(self) -> str:
+        return f"{self.original.criterion_id}\n{self.review.request}"
+
+    def bind_report(self, report: VerificationReport) -> VerificationReport:
+        matching = [
+            row
+            for row in report.acceptance_items
+            if row.criterion_id in (None, self.original.criterion_id)
+            and row.requirement == self.review.request
+        ]
+        if report.status == "passed" and (
+            len(matching) != 1
+            or len(report.acceptance_items) != 1
+            or matching[0].evidence_kind != "inspection"
+            or self.review.path not in matching[0].dependency_paths
+        ):
+            reason = f"Bind the requested scope to an actual inspection of {self.review.path}."
+            return report.model_copy(
+                update={"status": "blocked", "user_answer": None, "summary": reason}
+            )
+        return report.model_copy(
+            update={
+                "acceptance_items": [
+                    row.model_copy(
+                        update={
+                            "requirement": self.original.label,
+                            "criterion_id": self.original.criterion_id,
+                        }
+                    )
+                    if row in matching
+                    else row
+                    for row in report.acceptance_items
+                ]
+            }
+        )
+
+
+def scoped_document_review(run: Run, sources: list[AssignedOutcome]) -> ScopedDocumentReview | None:
+    limit = run.execution_limit
+    if limit is None or limit.permission_level != "workspace_readonly" or len(sources) != 1:
+        return None
+    review = document_review(sources[0].text)
+    return ScopedDocumentReview(sources[0], review) if review else None
 
 
 def source_review(name: str, checks: list[dict[str, Any]]) -> bool:
@@ -75,14 +129,23 @@ def require_source_evidence(
             )
         )
     ]
-    labels = {item.requirement for item in proven}
-    bindings = {(item.criterion_id, item.requirement) for item in proven}
-    missing = [
-        s
-        for s in sources
-        if (s.criterion_id, s.label) not in bindings
-        and not (counts[s.text] == 1 and s.text in labels)
-    ]
+    missing = []
+    for source in sources:
+        review = document_review(source.text)
+        if not any(
+            item.requirement == source.label
+            and (
+                item.criterion_id == source.criterion_id
+                or (counts[source.text] == 1 and item.requirement == source.text)
+            )
+            and (
+                review is None
+                or review.path
+                in inspections.get(inspection_key(item.requirement, item.evidence), [])
+            )
+            for item in proven
+        ):
+            missing.append(source)
     if not missing:
         return report
     reason = "Current evidence has not been bound to the assigned original outcome."
