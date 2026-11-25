@@ -9,6 +9,10 @@ reviewed: 2026-11-26
 
 唯一候选工作区可在分工方案上一键确认。客户端提交候选的稳定标识、分工版本和幂等键，连接重试重放同一确认，原有消息草稿独立保存。会话侧栏使用首个目标的任务摘要，并在方案生成后更新。专项回归覆盖版本化确认、响应丢失后的重试、摘要更新及目标之间的标题归属。[使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告) · [客户端回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx) · [服务端回归](../../../../CoreService/tests/api/test_hyperagent_conversations.py)
 
+在 Windows 包 `78ee5f9` 中重新运行发布交接场景，使用 OpenAI Responses 和 `gpt-6-luna`，沿用原来的三条提示词和三份只读资料。两条会话分别显示「整理 HyperAgent 会话操作清单」和「核对工作区登记规则」。三个唯一候选均用一次点击派工。确认旧库任务时，未发送草稿保留在该目标，切换会话及重启后仍能找回。三份资料在启动前和退出后的哈希一致。
+
+三个工作区工单均完成读取和汇报，答复中的关键结论与各自原文一致。三个目标的正式验收仍显示「等待验收证据」。意图分类对两份核对返回 `question`、对一份返回 `research`，三份均为 `needs_verification=false`。工作区运行因此跳过验证阶段，现有只读核对路径未向模型提供正式验收提交工具。旧库任务的阶段报告已在客户端导出为 Markdown，显示 0 项可核验。[正式验收工具开放条件](../../../../CoreService/src/modules/agent/internal/runtime/verification_tools.py)
+
 ## 2026-11-25 在独立 HyperAgent 会话内开展多个目标
 
 协调台新增会话侧栏和窄屏会话抽屉。同一会话中可创建多个目标，点击目标会切换到各自的消息和验收清单。每条会话分别保存最近查看的位置及新目标草稿。数据库升级时按原目标建立会话，保留历史原话、工单及验收引用。[使用方法](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标) · [桌面交互回归](../../../../StudioClient/tests/hyperagent-conversations.test.tsx)
