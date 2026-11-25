@@ -34,6 +34,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_SETTING,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    CONVERSATION_TABLES,
     COORDINATION_TABLES,
     INITIAL_COORDINATION_TABLES,
     PLAN_TABLES,
@@ -105,10 +106,9 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
     target.execute(
         str(CreateIndex(memory_scope_index, if_not_exists=True).compile(dialect=sqlite.dialect()))
     )
-    if revision == "current-22":
-        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
-        return
-    if revision == "current-21":
+    if revision in {"current-22", "current-23"}:
+        pending = ()
+    elif revision == "current-21":
         pending = CONTEXT_TABLES
     elif revision == "current-20":
         pending = (run_grants, *CONTEXT_TABLES)
@@ -144,11 +144,25 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
     else:
         raise ValueError("Unsupported source revision for coordination upgrade.")
     dialect = sqlite.dialect()
-    for table in pending:
+    for table in (
+        *[table for table in pending if table not in CONVERSATION_TABLES],
+        *CONVERSATION_TABLES,
+    ):
         target.execute(str(CreateTable(table).compile(dialect=dialect)))
         for index in sorted(table.indexes, key=lambda value: str(value.name)):
             target.execute(str(CreateIndex(index).compile(dialect=dialect)))
-    if revision in {"current-20", "current-21"}:
+    # Give each legacy objective a conversation while preserving its evidence and original IDs.
+    target.execute(
+        "INSERT INTO zeek_hyper_conversations "
+        "(id,first_objective_id,latest_objective_id,objective_count,updated_at) "
+        "SELECT 'hchat_' || id,id,id,1,updated_at FROM zeek_hyper_objectives"
+    )
+    target.execute(
+        "INSERT INTO zeek_hyper_conversation_objectives "
+        "(position,objective_id,conversation_id,creation_mode) "
+        "SELECT position,id,'hchat_' || id,'automatic' FROM zeek_hyper_objectives"
+    )
+    if revision in {"current-20", "current-21", "current-22", "current-23"}:
         target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
         return
     for table, names in (

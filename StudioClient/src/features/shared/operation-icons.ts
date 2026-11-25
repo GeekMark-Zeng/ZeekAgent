@@ -14,6 +14,8 @@ export const operationIconPlans = {
   getHyperAgent: ["coordinationAgents", "read"],
   updateHyperAgent: ["coordinationAgents", "edit"],
   createHyperObjective: ["coordinationObjectives", "create"],
+  listHyperConversations: ["coordinationConversations", "list"],
+  getHyperConversation: ["coordinationConversations", "read"],
   getHyperObjectiveContext: ["coordinationContext", "read"],
   listHyperContextSources: ["coordinationContext", "list"],
   listHyperContextInputPassages: ["coordinationContext", "content"],

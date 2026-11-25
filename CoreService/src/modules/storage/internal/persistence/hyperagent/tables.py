@@ -49,6 +49,33 @@ objectives = Table(
     sqlite_autoincrement=True,
 )
 
+conversations = Table(
+    "zeek_hyper_conversations",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("first_objective_id", String, ForeignKey(objectives.c.id), nullable=False, unique=True),
+    Column("latest_objective_id", String, ForeignKey(objectives.c.id), nullable=False),
+    Column("objective_count", Integer, nullable=False),
+    Column("updated_at", String, nullable=False),
+    CheckConstraint("objective_count > 0"),
+)
+Index("ix_hyper_conversations_recent", conversations.c.updated_at, conversations.c.id)
+conversation_goals = Table(
+    "zeek_hyper_conversation_objectives",
+    metadata,
+    Column("position", Integer, primary_key=True),
+    Column("objective_id", String, ForeignKey(objectives.c.id), nullable=False, unique=True),
+    Column("conversation_id", String, ForeignKey(conversations.c.id), nullable=False),
+    Column("creation_mode", String, nullable=False),
+    CheckConstraint("creation_mode IN ('automatic','new','existing')"),
+)
+Index(
+    "ix_hyper_conversation_goals",
+    conversation_goals.c.conversation_id,
+    conversation_goals.c.position,
+)
+CONVERSATION_TABLES = (conversations, conversation_goals)
+
 work_items = Table(
     "zeek_hyper_work_items",
     metadata,
@@ -715,4 +742,5 @@ COORDINATION_TABLES = (
     *PROFILE_TABLES,
     run_grants,
     *CONTEXT_TABLES,
+    *CONVERSATION_TABLES,
 )

@@ -446,6 +446,10 @@ export class CoreApi {
     ) {
       const objective_id =
         options.path?.objective_id || text(record(response.data).objective_id);
+      if (operation === "createHyperObjective" || operation === "submitHyperObjectiveInput") {
+        this.refresh("listHyperConversations");
+        this.refresh("getHyperConversation");
+      }
       this.refresh("listHyperObjectives");
       this.refresh("getHyperObjective", { objective_id });
       this.refresh("getHyperRestoreReview", { objective_id });

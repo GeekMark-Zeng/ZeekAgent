@@ -38,7 +38,8 @@ const operations: Record<string, readonly OperationId[]> = {
     "getHyperWorkspaceProfile",
   ],
   "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective",
-    "listHyperObjectives", "listHyperObjectiveInputs", "getHyperReportReview"],
+    "listHyperObjectives", "listHyperConversations", "getHyperConversation",
+    "listHyperObjectiveInputs", "getHyperReportReview"],
   "hyper.task.changed": [
     "getHyperLatestProgressReport",
     "listHyperMemories", "getHyperMemory",
@@ -217,7 +218,8 @@ export class EventRefresh {
         // Neither inventory accepts run_id or session_id. One refresh covers all visible filters.
         if (
           operation === "getHyperAgent" || operation === "listSessions" ||
-          operation === "listHyperAgents" ||
+          operation === "listHyperAgents" || operation === "listHyperConversations" ||
+          operation === "getHyperConversation" ||
           operation === "listHyperObjectives"
         ) {
           this.pending.set(operation, { operation });

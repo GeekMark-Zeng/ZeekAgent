@@ -32,9 +32,17 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     unassigned_required,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import objectives
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    conversation_goals,
+    objectives,
+)
 
 DERIVED_SUMMARY_FIELDS: dict[str, ColumnElement[Any]] = {
+    "conversation_id": select(conversation_goals.c.conversation_id)
+    .where(conversation_goals.c.objective_id == objectives.c.id)
+    .correlate(objectives)
+    .scalar_subquery()
+    .label("conversation_id"),
     "input_revision": func.coalesce(
         latest_input(objectives.c.id), objectives.c.input_revision
     ).label("input_revision"),

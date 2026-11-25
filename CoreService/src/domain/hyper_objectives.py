@@ -127,6 +127,7 @@ class HyperInputReceipt(StrictModel):
 
 
 class HyperObjectiveSummary(StrictModel):
+    conversation_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
     directory_status: (
         Literal[
             "queued",
@@ -157,6 +158,20 @@ class HyperObjectiveSummary(StrictModel):
 
 class HyperObjectivePage(StrictModel):
     items: list[HyperObjectiveSummary]
+    next_cursor: str | None = None
+
+
+class HyperConversation(StrictModel):
+    id: str
+    title: str
+    latest_objective_id: str
+    objective_count: PositiveInt
+    created_at: datetime
+    updated_at: datetime
+
+
+class HyperConversationPage(StrictModel):
+    items: list[HyperConversation]
     next_cursor: str | None = None
 
 

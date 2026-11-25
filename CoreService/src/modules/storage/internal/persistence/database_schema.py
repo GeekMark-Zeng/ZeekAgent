@@ -95,7 +95,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.memory_tables import memory_scope_index
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-23"
+SCHEMA_REVISION = "current-24"
 UPGRADE_SOURCES = frozenset(
     {
         "current-11",
@@ -110,6 +110,7 @@ UPGRADE_SOURCES = frozenset(
         "current-20",
         "current-21",
         "current-22",
+        "current-23",
     }
 )
 schema_version = Table(

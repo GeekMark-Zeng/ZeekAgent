@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type HyperConversation = { "id": string; "title": string; "latest_objective_id": string; "objective_count": number; "created_at": string; "updated_at": string };

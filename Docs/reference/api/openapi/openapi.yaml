@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.166
+  version: 1.0.0-rc.167
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -78,6 +78,10 @@ paths:
     $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories~1{memory_id}~1forget
   /api/v1/hyperagent/memories/{memory_id}/confirm:
     $ref: ./paths/coordination-memories.yaml#/~1api~1v1~1hyperagent~1memories~1{memory_id}~1confirm
+  /api/v1/hyperagent/conversations:
+    $ref: ./paths/hyper-conversations.yaml#/~1api~1v1~1hyperagent~1conversations
+  /api/v1/hyperagent/conversations/{conversation_id}:
+    $ref: ./paths/hyper-conversations.yaml#/~1api~1v1~1hyperagent~1conversations~1{conversation_id}
   /api/v1/hyperagent/objectives:
     $ref: ./paths/hyper-objectives.yaml#/~1api~1v1~1hyperagent~1objectives
   /api/v1/hyperagent/objectives/{objective_id}:
@@ -489,6 +493,8 @@ components:
     HyperReviewJobResult: {$ref: './schemas/hyper-inquiries.yaml#/HyperReviewJobResult'}
     HyperExperienceJobResult: {$ref: './schemas/coordination-memories.yaml#/HyperExperienceJobResult'}
     HyperInputSummary: {$ref: './schemas/hyper-objectives.yaml#/HyperInputSummary'}
+    HyperConversation: {$ref: './schemas/hyper-objectives.yaml#/HyperConversation'}
+    HyperConversationPage: {$ref: './schemas/hyper-objectives.yaml#/HyperConversationPage'}
     HyperObjectiveDetail: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveDetail'}
     HyperObjectivePage: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectivePage'}
     HyperObjectiveSummary: {$ref: './schemas/hyper-objectives.yaml#/HyperObjectiveSummary'}

@@ -9,9 +9,10 @@ import { Pager } from "./CoordinationPage";
 import { QueryError } from "./ObjectiveConversation";
 import { objectiveStatus } from "./objective-status";
 
-export function ObjectiveHistory({ panelId, selected, select, close }: {
+export function ObjectiveHistory({ panelId, selected, select, close, conversation }: {
   panelId: string;
   selected: string;
+  conversation?: string;
   select: (id: string, title: string) => void;
   close: () => void;
 }) {
@@ -20,7 +21,9 @@ export function ObjectiveHistory({ panelId, selected, select, close }: {
   const { api } = useClient();
   const [trail, setTrail] = useState<string[]>([]);
   const cursor = trail.at(-1);
-  const options = { query: { limit: 30, ...(cursor && { cursor }) } };
+  const options = {
+    query: { limit: 30, ...(conversation && { conversation_id: conversation }), ...(cursor && { cursor }) },
+  };
   const key = api.key("listHyperObjectives", options);
   const page = useQuery("listHyperObjectives", options);
   useEffect(() => () => api.evict("listHyperObjectives", options), [api, key]);

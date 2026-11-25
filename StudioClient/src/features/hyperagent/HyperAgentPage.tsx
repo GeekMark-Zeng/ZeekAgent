@@ -25,6 +25,8 @@ import {
   useObjectiveLayout,
 } from "./ObjectiveStatusDrawer";
 import { ObjectiveHistory } from "./ObjectiveHistory";
+import { ConversationDrawer, ConversationNavigation } from "./ConversationNavigation";
+import { chatKey, readLocation, rememberLocation } from "./conversation-location";
 import { objectiveStatus } from "./objective-status";
 import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
@@ -35,6 +37,7 @@ import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./Notifica
 import "./objectives.css";
 import "./coordination-console.css";
 import "./coordination-review.css";
+import "./conversations.css";
 
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
   return <div className="page-breadcrumb hyper-objective-heading">
@@ -264,6 +267,10 @@ function Coordination({
   const { api, objectiveSource } = useClient();
   const origin = objectiveSource?.databaseEpoch === epoch ? objectiveSource : undefined;
   const selectionKey = JSON.stringify(["zeek-hyper-selection", scope, epoch]);
+  const selectedChatKey = chatKey(scope, epoch);
+  const [rememberedChat, setRememberedChat] = useState(() => {
+    try { return origin ? "" : localStorage.getItem(selectedChatKey) || ""; } catch { return ""; }
+  });
   const [id, setId] = useState(() => {
     if (origin) return origin.objectiveId;
     try {
@@ -317,6 +324,10 @@ function Coordination({
   const { unread, reminders } = useNoticeCounts();
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
+  const navigationLayout = useObjectiveLayout(1020);
+  const [chatDrawer, setChatDrawer] = useState(false);
+  const chatTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (!navigationLayout.compact) setChatDrawer(false); }, [navigationLayout.compact]);
   const [drawer, setDrawer] = useState(false);
   const [selectedTask, setSelectedTask] = useState<AssignmentSelection | null>(null);
   const [focusAttention, setFocusAttention] = useState(0);
@@ -338,24 +349,39 @@ function Coordination({
   const options = { path: { objective_id: id }, query: { plan_view: "summary" } };
   const visible = !!id && view === "conversation";
   const detail = useQuery("getHyperObjective", options, visible);
+  const confirmedChat = id && detail.row.id === id ? text(detail.row.conversation_id) : "";
+  const activeChat = confirmedChat || rememberedChat;
+  const chat = useQuery("getHyperConversation", { path: { conversation_id: activeChat } }, !!activeChat);
+  const chatTitle = chat.row.id === activeChat ? text(chat.row.title) : "";
+  useEffect(() => {
+    if (!confirmedChat) return;
+    setRememberedChat(confirmedChat);
+    try { localStorage.setItem(selectedChatKey, confirmedChat); } catch { /* Window-local selection still works. */ }
+    rememberLocation(chatKey(scope, epoch, confirmedChat), id);
+  }, [confirmedChat, selectedChatKey, scope, epoch, id]);
   const currentTitle = detail.row.id === id ? text(detail.row.title) : "";
   useEffect(() => {
     if (currentTitle) setKnownHeading({ id, title: currentTitle });
   }, [id, currentTitle]);
   const selectedTitle = currentTitle || (knownHeading.id === id ? knownHeading.title : "");
+  const emptyHeading = activeChat ? "New objective" : "New conversation";
   useEffect(() => {
     if (visible)
       return () =>
         api.evict("getHyperObjective", options);
   }, [api, id, visible]);
-  function select(value: string, destination?: NoticeFocus, session = "") {
+  function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
     setSelectedTask(null);
     setFocusAttention(0);
     sourceButton.current = null;
     setFocus(destination);
     setId(value);
     setDraftSession(session);
+    setRememberedChat(conversation);
+    if (conversation) rememberLocation(chatKey(scope, epoch, conversation), value, session);
     try {
+      if (conversation) localStorage.setItem(selectedChatKey, conversation);
+      else localStorage.removeItem(selectedChatKey);
       if (value) localStorage.setItem(selectionKey, value);
       else localStorage.removeItem(selectionKey);
       if (session) localStorage.setItem(sessionKey, session);
@@ -366,7 +392,18 @@ function Coordination({
     setView("conversation");
     setHistory(false);
     setDrawer(false);
+    setChatDrawer(false);
   }
+  const navigation = {
+    conversation: activeChat, objective: id,
+    newChat: () => select("", undefined, "", ""),
+    openChat: (row: RecordValue) => {
+      const conversation = text(row.id);
+      const location = readLocation(chatKey(scope, epoch, conversation));
+      select(location?.objective ?? text(row.latest_objective_id), undefined, location?.workspaceSession, conversation);
+    },
+    openGoal: (goal: string) => select(goal, undefined, "", activeChat),
+  };
   const status =
     detail.error && id ? (
       <QueryError message={detail.error.message} retry={detail.reload} />
@@ -387,8 +424,19 @@ function Coordination({
     );
   return (
     <Localized>
+      <div className="hyper-session-shell" ref={navigationLayout.ref} data-narrow={navigationLayout.compact !== false}>
+      {navigationLayout.compact === false && <ConversationNavigation {...navigation} />}
       <div ref={ref} className="hyper-console">
         <CoordinatorHeading>
+          {navigationLayout.compact && <button type="button" className="hyper-show-sessions"
+            ref={chatTrigger} aria-label={t("Open conversations")} title={t("Open conversations")}
+            aria-haspopup="dialog" aria-expanded={chatDrawer} onClick={() => setChatDrawer(true)}>
+            <Glyph name="sidebar" size={17} />
+          </button>}
+          {chatTitle && chatTitle !== selectedTitle && <>
+            <span aria-hidden="true" className="hyper-heading-slash">/</span>
+            <span className="hyper-chat-heading" title={chatTitle} data-no-i18n>{compactRequirement(chatTitle)}</span>
+          </>}
           <span aria-hidden="true" className="hyper-heading-slash">/</span>
           <div ref={historyAnchor} className="hyper-objective-picker" onBlur={event => {
             if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
@@ -398,13 +446,14 @@ function Coordination({
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
               <span data-no-i18n title={selectedTitle}>
-                {compactRequirement(selectedTitle) || t(id ? "Objective history" : "New objective")}
+                {compactRequirement(selectedTitle) || t(id ? "Objective history" : emptyHeading)}
               </span>
               <Glyph name="down" size={13} />
             </button>
-            {history && <ObjectiveHistory panelId={historyId} selected={id} select={(value, title) => {
+            {history && <ObjectiveHistory key={activeChat} conversation={activeChat}
+              panelId={historyId} selected={id} select={(value, title) => {
               setKnownHeading({ id: value, title });
-              select(value);
+              select(value, undefined, "", activeChat);
               historyTrigger.current?.focus();
             }} close={closeHistory} />}
           </div>
@@ -462,11 +511,11 @@ function Coordination({
                 }}
               />
             )}
-            <IconButton
-              icon="plus"
-              label="New objective"
-              onClick={() => select("")}
-            />
+            <button type="button" className="hyper-new-goal" aria-label={t("New objective")}
+              data-tooltip={compact ? t("New objective") : undefined}
+              disabled={!!id && !activeChat && !detail.loaded}
+              onClick={() => select("", undefined, "", activeChat)}
+            ><Glyph name="plus" size={15} /><span>{t("New objective")}</span></button>
           </div>
         </div>
         <div className="hyper-notices">
@@ -485,7 +534,7 @@ function Coordination({
         {view === "notifications" ? (
           <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
         ) : view === "directory" ? (
-          <HyperAgentDirectory startTask={session => select("", undefined, session)} />
+          <HyperAgentDirectory startTask={session => select("", undefined, session, activeChat)} />
         ) : (
           <AssignmentNavigation.Provider value={{ open: inspectTask, selected: selectedTask?.id,
             attention: () => {
@@ -496,8 +545,9 @@ function Coordination({
             delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession])}
+              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession, !id && activeChat])}
               id={id}
+              conversation={activeChat}
               draftSession={draftSession}
               scope={scope}
               epoch={epoch}
@@ -509,7 +559,7 @@ function Coordination({
                   !detail.error &&
                   detail.row.intent !== "stopped")
               }
-              select={select}
+              select={value => select(value, undefined, "", activeChat)}
               focus={focus}
               clearFocus={() => setFocus(undefined)}
             />
@@ -531,6 +581,9 @@ function Coordination({
           </div>
           </AssignmentNavigation.Provider>
         )}
+      </div>
+      {navigationLayout.compact && chatDrawer && <ConversationDrawer {...navigation}
+        close={() => { setChatDrawer(false); chatTrigger.current?.focus(); }} />}
       </div>
     </Localized>
   );

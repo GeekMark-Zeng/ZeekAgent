@@ -23,6 +23,8 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationSources,
 )
 from zeekagent.domain.hyper_objectives import (
+    HyperConversation,
+    HyperConversationPage,
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
@@ -214,7 +216,11 @@ class ObjectiveJournalPort(Protocol):
     async def delivery_outcomes(
         self, identity: str, delivery: str, limit: int, cursor: str | None
     ) -> HyperDeliveryOutcomePage: ...
-    async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage: ...
+    async def list(
+        self, limit: int, cursor: str | None, conversation: str | None = None
+    ) -> HyperObjectivePage: ...
+    async def conversations(self, limit: int, cursor: str | None) -> HyperConversationPage: ...
+    async def conversation(self, identity: str) -> HyperConversation: ...
     async def history(
         self,
         identity: str,
@@ -224,7 +230,13 @@ class ObjectiveJournalPort(Protocol):
         plan_view: PlanView = "full",
     ) -> HyperInputPage: ...
     async def submit(
-        self, identity: str | None, body: HyperInputSubmit, key: str
+        self,
+        identity: str | None,
+        body: HyperInputSubmit,
+        key: str,
+        *,
+        conversation: str | None = None,
+        new_conversation: bool = False,
     ) -> MutationResult: ...
     async def control(
         self,

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.166; 522 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.167; 524 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -166,6 +166,7 @@ Additional properties: false. Conditional definitions: none.
 | restore_id | no | `(string \| null)` |  |
 | has_reviewed_tasks | no | `boolean` | default: false |
 | directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
+| conversation_id | no | `(string \| null)` |  |
 
 ## HyperObjectivePage
 
@@ -195,6 +196,7 @@ Additional properties: false. Conditional definitions: none.
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
 | directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
+| conversation_id | no | `(string \| null)` |  |
 
 ## HyperModelPatch
 
@@ -6912,3 +6914,25 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | outcome | yes | `string` |  |
 | activity | yes | `string` |  |
+
+## HyperConversation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| title | yes | `string` |  |
+| latest_objective_id | yes | `string` |  |
+| objective_count | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+
+## HyperConversationPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperConversation"]>` |  |
+| next_cursor | no | `(string \| null)` |  |

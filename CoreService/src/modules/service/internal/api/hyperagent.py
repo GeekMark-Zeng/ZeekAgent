@@ -38,6 +38,8 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationSources,
 )
 from zeekagent.domain.hyper_objectives import (
+    HyperConversation,
+    HyperConversationPage,
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
@@ -748,11 +750,34 @@ async def withdraw_file(
     )
 
 
+@router.get(
+    "/conversations",
+    operation_id="listHyperConversations",
+    summary="Browse coordination conversations",
+)
+async def list_conversations(
+    coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperConversationPage:
+    return await coordinator.objectives.conversations(limit, cursor)
+
+
+@router.get(
+    "/conversations/{conversation_id}",
+    operation_id="getHyperConversation",
+    summary="Read a coordination conversation",
+)
+async def get_conversation(conversation_id: str, coordinator: Coordinator) -> HyperConversation:
+    return await coordinator.objectives.conversation(conversation_id)
+
+
 @router.get("/objectives", operation_id="listHyperObjectives", summary="Browse global objectives")
 async def list_objectives(
-    coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    conversation_id: Annotated[str | None, Query(min_length=1)] = None,
 ) -> HyperObjectivePage:
-    return await coordinator.objectives.list(limit, cursor)
+    return await coordinator.objectives.list(limit, cursor, conversation_id)
 
 
 @router.get(
@@ -841,9 +866,17 @@ async def get_objective(
     openapi_extra=IDEMPOTENT,
 )
 async def create_objective(
-    body: HyperInputSubmit, coordinator: Coordinator, key: IdempotencyKey
+    body: HyperInputSubmit,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    conversation_id: Annotated[str | None, Query(min_length=1)] = None,
+    new_conversation: bool = False,
 ) -> JSONResponse:
-    return mutation_response(await coordinator.objectives.submit(None, body, key))
+    return mutation_response(
+        await coordinator.objectives.submit(
+            None, body, key, conversation=conversation_id, new_conversation=new_conversation
+        )
+    )
 
 
 @router.get(

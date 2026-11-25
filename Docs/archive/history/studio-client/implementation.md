@@ -5,6 +5,10 @@ reviewed: 2026-11-25
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-25 在独立 HyperAgent 会话内开展多个目标
+
+协调台新增会话侧栏和窄屏会话抽屉。同一会话中可创建多个目标，点击目标会切换到各自的消息和验收清单。每条会话分别保存最近查看的位置及新目标草稿。数据库升级时按原目标建立会话，保留历史原话、工单及验收引用。[使用方法](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标) · [桌面交互回归](../../../../StudioClient/tests/hyperagent-conversations.test.tsx)
+
 ## 2026-11-25 以协调动作和交付要求组织 HyperAgent 工作台
 
 会话将实际分工、交接责任、最近一次联调结果和交付回执放在对应指令下。右栏默认打开交付清单，已读待办仍可办理。点击分工可查看工作区接收的指令、前置交付和联调记录。历史交付和当前阶段报告支持 Markdown 预览与完整导出。Windows 桌面验收在联调前打开清单，确认同名记录误读会自动显示失败步骤，修复后才显示三项通过。另核对了宽屏工单、窄屏抽屉、保存的报告，以及服务先交付文件、再由页面接手联合验收的顺序。[使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告) · [协调台交互回归](../../../../StudioClient/tests/hyperagent-coordination-review.test.tsx) · [跨工作区联调与撤权](../../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)

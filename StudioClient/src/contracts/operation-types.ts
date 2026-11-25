@@ -3,8 +3,8 @@ import type { Schemas } from "./models";
 export interface Operations {
   getHyperAgent: { path: {  }; query: {  }; body: never; response: Schemas["HyperState"] };
   updateHyperAgent: { path: {  }; query: {  }; body: Schemas["HyperModelPatch"]; response: Schemas["HyperState"] };
-  listHyperObjectives: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };
-  createHyperObjective: { path: {  }; query: {  }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
+  listHyperObjectives: { path: {  }; query: { "conversation_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };
+  createHyperObjective: { path: {  }; query: { "conversation_id"?: (string | null); "new_conversation"?: boolean }; body: Schemas["HyperInputSubmit"]; response: Schemas["HyperInputReceipt"] };
   getHyperObjective: { path: { "objective_id": string }; query: { "plan_view"?: "full" | "summary" }; body: never; response: Schemas["HyperObjectiveDetail"] };
   listHyperRequirements: { path: { "objective_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperRequirementPage"] };
   listHyperObjectiveInputs: { path: { "objective_id": string }; query: { "plan_view"?: "full" | "summary"; "limit"?: number; "cursor"?: (string | null); "input_revision"?: (number | null) }; body: never; response: Schemas["HyperInputPage"] };
@@ -236,5 +236,7 @@ export interface Operations {
   ensureHyperWorkspace: { path: {  }; query: {  }; body: Schemas["HyperWorkspaceRegistration"]; response: Schemas["JobAccepted"] };
   listHyperDeliveryOutcomes: { path: { "objective_id": string; "delivery_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperDeliveryOutcomePage"] };
   listHyperContextInputPassages: { path: { "objective_id": string; "receipt_id": string; "input_id": string }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperContextInputPassages"] };
+  listHyperConversations: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperConversationPage"] };
+  getHyperConversation: { path: { "conversation_id": string }; query: {  }; body: never; response: Schemas["HyperConversation"] };
 }
 export type OperationId = keyof Operations;

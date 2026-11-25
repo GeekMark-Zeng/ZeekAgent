@@ -522,4 +522,6 @@ export interface Schemas {
   HyperContextInputPassages: import("./models/HyperContextInputPassages").HyperContextInputPassages;
   HyperModelFallback: import("./models/HyperModelFallback").HyperModelFallback;
   HyperProgressHighlight: import("./models/HyperProgressHighlight").HyperProgressHighlight;
+  HyperConversation: import("./models/HyperConversation").HyperConversation;
+  HyperConversationPage: import("./models/HyperConversationPage").HyperConversationPage;
 }

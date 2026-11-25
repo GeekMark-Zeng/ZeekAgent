@@ -9,6 +9,8 @@ export function useCursorPage(
   operation:
     | "listRunUnknownOperations"
     | "listHyperMemories"
+    | "listHyperConversations"
+    | "listHyperObjectives"
     | "getHyperObjectiveContext"
     | "getHyperRestoreReview"
     | "listHyperRestoreFiles"

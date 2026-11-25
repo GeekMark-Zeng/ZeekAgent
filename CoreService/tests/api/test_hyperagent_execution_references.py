@@ -264,6 +264,11 @@ async def test_global_continuation_returns_to_the_owner_and_replays_after_the_so
         (item,) = await dispatched(client, goal, 1)
         path = ROOT + "/objectives"
         body = {"database_epoch": epoch, "text": f"Continue {item['run_id']}: recheck the total."}
+        chat = (await client.get(f"{path}/{goal}")).json()["conversation_id"]
+        for query in [{"new_conversation": True}, {"conversation_id": chat}]:
+            separate = await client.post(path, params=query, headers=key("separate"), json=body)
+            assert separate.status_code == 409
+        assert len((await client.get(f"{path}/{goal}/inputs")).json()["items"]) == 1
         results = await asyncio.gather(
             *(client.post(path, headers=key("from-home"), json=body) for _ in range(2))
         )

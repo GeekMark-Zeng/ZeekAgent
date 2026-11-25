@@ -40,6 +40,7 @@ import {
 type Draft = {
   text: string;
   key: string;
+  newConversation?: true;
   question?: string;
   recipient?: WorkspaceReply;
   files?: FileDraft[];
@@ -86,6 +87,7 @@ function readDraft(slot: string): Draft {
       ? {
           text: value.text,
           key: value.key,
+          newConversation: value.newConversation === true || undefined,
           question: text(value.question) || undefined,
           recipient,
           files: fileDrafts(value.files),
@@ -506,6 +508,7 @@ export function QueryError({
 
 export function ObjectiveConversation({
   id,
+  conversation = "",
   draftSession,
   scope,
   epoch,
@@ -517,6 +520,7 @@ export function ObjectiveConversation({
   clearFocus,
 }: {
   id: string;
+  conversation?: string;
   draftSession?: string;
   scope: string;
   epoch: string;
@@ -530,7 +534,8 @@ export function ObjectiveConversation({
   const { api, notice } = useClient();
   const t = useTranslation();
   const canSend = canDraft && coordinationEnabled;
-  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id, ...(draftSession ? [draftSession] : [])]);
+  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id,
+    ...(!id && conversation ? ["conversation", conversation] : []), ...(draftSession ? [draftSession] : [])]);
   const sessionPrompt = draftSession
     ? t("Start a new task in session {session}:").replace("{session}", draftSession)
     : "";
@@ -688,9 +693,11 @@ export function ObjectiveConversation({
         return;
       }
     }
-    const submission = {
+    const startsConversation = !id && !conversation && (!draft.key || draft.newConversation);
+    const submission: Draft = {
       text: draft.text,
       key: draft.key || crypto.randomUUID(),
+      newConversation: startsConversation || undefined,
       question: asNewInstruction ? undefined : draft.question,
       recipient,
       files: draft.files,
@@ -747,6 +754,8 @@ export function ObjectiveConversation({
         id ? "submitHyperObjectiveInput" : "createHyperObjective",
         {
           ...(id && { path: { objective_id: id } }),
+          ...(!id && conversation && { query: { conversation_id: conversation } }),
+          ...(submission.newConversation && { query: { new_conversation: true } }),
           headers: { "Idempotency-Key": submission.key },
           body: {
             database_epoch: epoch,
@@ -827,7 +836,7 @@ export function ObjectiveConversation({
                   <p role="status">{t("This workspace choice is no longer available.")}</p>}
                 {!id && !sending && <div className="hyper-intro">
                   <Glyph name="tower" size={34} />
-                  <h2>New objective</h2>
+                  <h2>{t(conversation ? "New objective in this conversation" : "New conversation")}</h2>
                   <p>What should the workspace agents work on together?</p>
                 </div>}
               </>}

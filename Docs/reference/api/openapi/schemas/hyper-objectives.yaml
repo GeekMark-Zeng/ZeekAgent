@@ -270,6 +270,11 @@ HyperInputSummary:
   title: HyperInputSummary
 HyperObjectiveDetail:
   properties:
+    conversation_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Conversation Id
     directory_status: &directory_status
       anyOf:
       - type: string
@@ -383,6 +388,11 @@ HyperObjectivePage:
   title: HyperObjectivePage
 HyperObjectiveSummary:
   properties:
+    conversation_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Conversation Id
     directory_status: *directory_status
     id:
       type: string
@@ -1501,3 +1511,54 @@ HyperDispatchEvent:
   - type
   - payload
   additionalProperties: true
+
+HyperConversation:
+  properties:
+    id:
+      type: string
+      title: Id
+    title:
+      type: string
+      title: Title
+    latest_objective_id:
+      type: string
+      title: Latest Objective Id
+    objective_count:
+      type: integer
+      minimum: 1.0
+      title: Objective Count
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+    updated_at:
+      type: string
+      format: date-time
+      title: Updated At
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - title
+  - latest_objective_id
+  - objective_count
+  - created_at
+  - updated_at
+  title: HyperConversation
+HyperConversationPage:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperConversation'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperConversationPage

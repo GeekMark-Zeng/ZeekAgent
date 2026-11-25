@@ -4,7 +4,7 @@ import { useTranslation } from "../../i18n";
 import { IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 
-export function useObjectiveLayout() {
+export function useObjectiveLayout(threshold = 760) {
   const ref = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState<boolean | null>(null);
   useLayoutEffect(() => {
@@ -12,7 +12,7 @@ export function useObjectiveLayout() {
     if (!node) return;
     const measure = () => {
       const width = node.getBoundingClientRect().width;
-      setCompact(width > 0 && width <= 760);
+      setCompact(width > 0 && width <= threshold);
     };
     measure();
     const observer =
@@ -25,7 +25,7 @@ export function useObjectiveLayout() {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [threshold]);
   return { ref, compact };
 }
 

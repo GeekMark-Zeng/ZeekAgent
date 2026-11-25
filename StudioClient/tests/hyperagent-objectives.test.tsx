@@ -711,6 +711,7 @@ it("submits only the designated file and both chosen workspace identities", asyn
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", {
+      query: { new_conversation: true },
       headers: { "Idempotency-Key": expect.any(String) },
       body: {
         database_epoch: "file-intake",

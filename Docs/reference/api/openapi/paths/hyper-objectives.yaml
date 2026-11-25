@@ -124,6 +124,16 @@
     summary: Browse global objectives
     operationId: listHyperObjectives
     parameters:
+    - name: conversation_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+        - type: 'null'
+        title: Conversation Id
+      description: The coordination conversation that owns these objectives.
     - name: limit
       in: query
       required: false
@@ -241,6 +251,24 @@
       '503':
         $ref: ../openapi.yaml#/components/responses/Error503
     parameters:
+    - name: conversation_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: string
+          minLength: 1
+        - type: 'null'
+        title: Conversation Id
+      description: Add an independent objective to this existing conversation.
+    - name: new_conversation
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+        title: New Conversation
+      description: Start a separate conversation with this objective. Mutually exclusive with conversation_id.
     - name: Idempotency-Key
       in: header
       required: true

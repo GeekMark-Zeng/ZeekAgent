@@ -25,6 +25,8 @@ from zeekagent.domain.hyper_inquiries import (
 )
 from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import (
+    HyperConversation,
+    HyperConversationPage,
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
@@ -34,7 +36,6 @@ from zeekagent.domain.hyper_objectives import (
     HyperIntent,
     HyperObjectiveDetail,
     HyperObjectivePage,
-    HyperObjectiveSummary,
 )
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_planning import PlanView
@@ -69,6 +70,7 @@ from zeekagent.modules.storage.internal.application.coordination_memories import
 from zeekagent.modules.storage.internal.persistence.hyperagent import (
     addressed_settings,
     adoptions,
+    conversations,
     delivery_reporting,
     native_bindings,
     optional_sources,
@@ -76,7 +78,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     session_destinations,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
-    current_completion,
     historical_completions,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_control import clear_context
@@ -120,14 +121,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import 
     record_local_input,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.objective_details import (
-    OBJECTIVE_FIELDS,
     control_receipt,
     has_reviewed_tasks,
     missing,
     objective_detail,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
-    display_titles,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import (
     PlanningJournal,
@@ -308,40 +305,22 @@ class ObjectiveJournal:
             await connection.exec_driver_sql("BEGIN")
             return await requirement_page(connection, identity, limit, cursor)
 
-    async def list(self, limit: int, cursor: str | None) -> HyperObjectivePage:
-        async with self.database.engine.connect() as connection:
-            await connection.exec_driver_sql("BEGIN")
-            scope = await DirectoryCursor.for_query(connection, "objectives", None)
-            statement = select(*OBJECTIVE_FIELDS, objectives.c.position)
-            if cursor:
-                statement = statement.where(objectives.c.position < int(scope.after(cursor)))
-            rows = (
-                (
-                    await connection.execute(
-                        statement.order_by(objectives.c.position.desc()).limit(limit + 1)
-                    )
-                )
-                .mappings()
-                .all()
-            )
-            titles = await display_titles(connection, {row.id: row.title for row in rows[:limit]})
-            items = []
-            for row in rows[:limit]:
-                item = HyperObjectiveSummary.model_validate(
-                    {name: row[name] for name in HyperObjectiveSummary.model_fields}
-                )
-                item.title = titles[row.id]
-                if item.closure == "completed" and not await current_completion(
-                    connection, item.id
-                ):
-                    item.closure = "open"
-                items.append(item)
-        return HyperObjectivePage(
-            items=items,
-            next_cursor=scope.encode(str(rows[limit - 1]["position"]))
-            if len(rows) > limit
-            else None,
-        )
+    async def list(
+        self, limit: int, cursor: str | None, conversation: str | None = None
+    ) -> HyperObjectivePage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await conversations.objective_page(conn, limit, cursor, conversation)
+
+    async def conversations(self, limit: int, cursor: str | None) -> HyperConversationPage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await conversations.chat_page(conn, limit, cursor)
+
+    async def conversation(self, identity: str) -> HyperConversation:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await conversations.get_chat(conn, identity)
 
     async def review(self, identity: str, review_id: str) -> HyperInquiryReceipt:
         async with self.database.engine.connect() as conn:
@@ -480,9 +459,17 @@ class ObjectiveJournal:
         body: HyperInputSubmit,
         key: str,
         *,
+        conversation: str | None = None,
+        new_conversation: bool = False,
         reviewed: tuple[HyperRestoreDecision, int] | None = None,
         plan_view: PlanView = "full",
     ) -> MutationResult:
+        if (identity and (conversation or new_conversation)) or (
+            conversation is not None and new_conversation
+        ):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "Choose one conversation for a new objective.", 422
+            )
         digest = content_digest(body.text)
         reporting = report_passages(body.text)
         report_ranges = [(p.start, p.end) for p in reporting]
@@ -588,6 +575,13 @@ class ObjectiveJournal:
             managed = [ref for ref in execution_refs if ref not in native]
             if managed and (target is None or native):
                 owner, resolved = await global_execution_goal(connection, managed)
+                if identity is None and (conversation or new_conversation):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "This execution has an objective. "
+                        "Open its original conversation to continue it.",
+                        409,
+                    )
                 if target is not None and owner != target:
                     raise unavailable()
                 target = owner
@@ -608,6 +602,8 @@ class ObjectiveJournal:
             if not reviewed:
                 async with self.database.engine.connect() as connection:
                     existing, _ = await previous_submission(connection, identity, key, route_marker)
+                    if existing is None and conversation:
+                        await conversations.require_chat(connection, conversation)
                 if existing is not None:
                     # Only the commit path may replay the receipt or reject changed parameters.
                     return
@@ -696,8 +692,16 @@ class ObjectiveJournal:
                     recorded = await delivery_reporting.selected_report(
                         connection, existing.objective_id, existing.id
                     )
+                same_conversation = identity is not None or await conversations.same_creation(
+                    connection,
+                    existing["objective_id"],
+                    conversation,
+                    new_conversation,
+                    routed=bool(prior_route),
+                )
                 if (
-                    existing["request_epoch"] != body.database_epoch
+                    not same_conversation
+                    or existing["request_epoch"] != body.database_epoch
                     or existing["content_digest"] != digest
                     or existing["execution_settings"] != settings
                     or bool(recorded) != bool(chosen)
@@ -726,6 +730,9 @@ class ObjectiveJournal:
                 )
 
             await require_activation(connection)
+            now = utc_now().isoformat()
+            if identity:
+                await conversations.record_activity(connection, identity, now)
             if kind and identity and snapshot:
                 source, revision, version = await record_inquiry(
                     tx, identity, body, key, kind, snapshot
@@ -741,7 +748,6 @@ class ObjectiveJournal:
                         references=references,
                     )
                 return receipt(identity, source, revision, version)
-            now = utc_now().isoformat()
             if reviewed and identity:
                 if roots != await admission_roots(connection, identity, *reviewed):
                     raise restore_conflict("workspace_changed")
@@ -795,6 +801,11 @@ class ObjectiveJournal:
                         updated_at=now,
                     )
                 )
+                await conversations.create_membership(
+                    connection, objective_id, conversation, new_conversation, now
+                )
+            elif identity is None:
+                await conversations.record_activity(connection, target, now)
             if report_only:
                 source, revision, version = await delivery_reporting.accept_reporting(
                     tx, objective_id, body, key, reporting, new_goal=target is None
@@ -1168,6 +1179,10 @@ class ObjectiveJournal:
             "content_digest": digest,
             "execution_settings": settings,
         }
+        if conversation:
+            request["conversation_id"] = conversation
+        if new_conversation:
+            request["new_conversation"] = True
         if reviewed:
             request["restore_review"] = reviewed[0].model_dump(
                 mode="json", exclude={"remaining_instruction"}

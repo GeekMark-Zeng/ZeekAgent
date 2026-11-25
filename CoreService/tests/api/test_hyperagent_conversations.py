@@ -1,0 +1,210 @@
+"""A coordination conversation groups independent objectives without sharing their receipts."""
+
+import asyncio
+import sqlite3
+from contextlib import closing
+
+from sqlalchemy import delete
+
+from tests.api.test_hyperagent_delivery_summary import deliveries
+from tests.api.test_hyperagent_dispatch import wait_status
+from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
+from zeekagent.config import AppSettings
+from zeekagent.modules.service.bootstrap import create_app
+from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.storage.internal.persistence.tables import idempotency
+
+
+async def submit(http, epoch, token, text, **query):
+    return await http.post(
+        ROOT + "/objectives",
+        params=query,
+        headers=key(token),
+        json={"database_epoch": epoch, "text": text},
+    )
+
+
+async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp_path):
+    settings = AppSettings(data_dir=tmp_path)
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        goals = [
+            (await submit(http, epoch, token, "Repeated title")).json()["objective_id"]
+            for token in ("a", "b")
+        ]
+        reply = (
+            await http.post(
+                f"{ROOT}/objectives/{goals[0]}/inputs",
+                headers=key("notes"),
+                json={"database_epoch": epoch, "text": "Keep the original notes."},
+            )
+        ).json()
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as database, database:
+        database.execute("DROP TABLE zeek_hyper_conversation_objectives")
+        database.execute("DROP TABLE zeek_hyper_conversations")
+        database.execute("UPDATE zeek_schema_version SET version_num='current-23'")
+    upgrade = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
+    assert (upgrade["source_revision"], upgrade["target_revision"]) == ("current-23", "current-24")
+    reopened = create_app(settings, start_executor=False)
+    async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
+        chats = (await http.get(ROOT + "/conversations")).json()["items"]
+        assert len({c["id"] for c in chats}) == 2
+        assert {c["latest_objective_id"] for c in chats} == set(goals)
+        for chat in chats:
+            rows = (
+                await http.get(ROOT + "/objectives", params={"conversation_id": chat["id"]})
+            ).json()["items"]
+            assert [r["id"] for r in rows] == [chat["latest_objective_id"]]
+            assert chat["objective_count"] == 1
+        messages = (await http.get(f"{ROOT}/objectives/{goals[0]}/inputs")).json()["items"]
+        assert (messages[0]["id"], messages[0]["text"]) == (
+            reply["input_id"],
+            "Keep the original notes.",
+        )
+
+
+async def test_chats_keep_independent_goals_and_followups_after_restart(tmp_path):
+    settings = AppSettings(data_dir=tmp_path)
+    first = create_app(settings, start_executor=False)
+    async with first.router.lifespan_context(first), open_local(first) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        created = await submit(http, epoch, "first", "Check the API.", new_conversation=True)
+        assert created.status_code == 202, created.text
+        one = created.json()["objective_id"]
+        chat = (await http.get(f"{ROOT}/objectives/{one}")).json()["conversation_id"]
+        other = (
+            await submit(http, epoch, "other", "Inspect billing.", new_conversation=True)
+        ).json()["objective_id"]
+        other_chat = (await http.get(f"{ROOT}/objectives/{other}")).json()["conversation_id"]
+        assert chat != other_chat
+        results = await asyncio.gather(
+            *(
+                submit(http, epoch, name, label, conversation_id=chat)
+                for name, label in [("web", "Check the page."), ("readme", "Check the guide.")]
+            )
+        )
+        assert all(r.status_code == 202 for r in results)
+        two, three = (r.json()["objective_id"] for r in results)
+        assert len({one, two, three}) == 3
+        follow = await http.post(
+            f"{ROOT}/objectives/{two}/inputs",
+            headers=key("follow"),
+            json={"database_epoch": epoch, "text": "Also inspect the chart."},
+        )
+        assert (follow.status_code, follow.json()["input_revision"]) == (202, 2)
+        assert (await http.get(f"{ROOT}/conversations/{chat}")).json()["latest_objective_id"] == two
+        stopped = await http.post(
+            f"{ROOT}/objectives/{one}/stop",
+            headers={**key("stop"), "If-Match": '"1"'},
+            json={"database_epoch": epoch},
+        )
+        assert stopped.status_code == 202, stopped.text
+    second = create_app(settings, start_executor=False)
+    async with second.router.lifespan_context(second), open_local(second) as http:
+        chats = (await http.get(ROOT + "/conversations")).json()["items"]
+        assert [(c["id"], c["title"], c["objective_count"]) for c in chats] == [
+            (chat, "Check the API.", 3),
+            (other_chat, "Inspect billing.", 1),
+        ]
+        first_page = (await http.get(ROOT + "/conversations", params={"limit": 1})).json()
+        last_page = (
+            await http.get(ROOT + "/conversations", params={"cursor": first_page["next_cursor"]})
+        ).json()
+        assert (
+            first_page["items"] + last_page["items"] == chats and last_page["next_cursor"] is None
+        )
+        path = ROOT + "/objectives"
+        page = (await http.get(path, params={"conversation_id": chat, "limit": 2})).json()
+        assert len(page["items"]) == 2 and page["next_cursor"]
+        older = (
+            await http.get(path, params={"conversation_id": chat, "cursor": page["next_cursor"]})
+        ).json()
+        goals = {g["id"]: g for g in page["items"] + older["items"]}
+        assert set(goals) == {one, two, three}
+        assert {g["conversation_id"] for g in goals.values()} == {chat}
+        assert (goals[one]["intent"], goals[two]["intent"]) == ("stopped", "active")
+        assert (
+            await http.get(
+                path, params={"conversation_id": other_chat, "cursor": page["next_cursor"]}
+            )
+        ).status_code == 400
+        for goal, expected in [
+            (one, ["Check the API."]),
+            (two, ["Also inspect the chart.", "Check the page."]),
+        ]:
+            history = (await http.get(f"{path}/{goal}/inputs")).json()["items"]
+            assert [row["text"] for row in history] == expected
+
+
+async def test_new_goal_retries_cannot_duplicate_or_move_it_to_another_chat(tmp_path):
+    app = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        chats = []
+        for token in ["A", "B"]:
+            goal = (await submit(http, epoch, token, "Same title")).json()["objective_id"]
+            chats.append((await http.get(f"{ROOT}/objectives/{goal}")).json()["conversation_id"])
+        responses = await asyncio.gather(
+            *(
+                submit(http, epoch, "retry", "New milestone", conversation_id=chats[0])
+                for _ in range(2)
+            )
+        )
+        assert [r.status_code for r in responses] == [202, 202]
+        assert responses[0].json() == responses[1].json()
+        async with app.state.connections.business.transaction() as tx:
+            await tx.connection.execute(delete(idempotency))
+        assert (
+            await submit(http, epoch, "retry", "New milestone", conversation_id=chats[0])
+        ).json() == responses[0].json()
+        for query in [{"conversation_id": chats[1]}, {"new_conversation": True}, {}]:
+            assert (await submit(http, epoch, "retry", "New milestone", **query)).status_code == 409
+        assert (
+            await submit(http, epoch, "absent", "Never created", conversation_id="missing")
+        ).status_code == 404
+        assert (
+            await submit(
+                http,
+                epoch,
+                "ambiguous",
+                "Never created",
+                conversation_id=chats[0],
+                new_conversation=True,
+            )
+        ).status_code == 422
+        assert [
+            (await http.get(f"{ROOT}/conversations/{chat}")).json()["objective_count"]
+            for chat in chats
+        ] == [2, 1]
+
+
+async def test_a_delivered_goal_keeps_its_own_evidence_when_the_same_chat_starts_another(tmp_path):
+    async with deliveries(tmp_path) as (_, http, goal, epoch, work, _, requirements, _):
+        for task in work:
+            await wait_status(http, task["run_id"], "succeeded")
+        path = ROOT + "/objectives/" + goal
+        original = (await http.get(path)).json()
+        assert original["closure"] == "completed"
+        receipt = original["completion"]["id"]
+        outcomes = f"/deliveries/{receipt}/outcomes"
+        before = (await http.get(path + outcomes)).json()
+        assert [r["requirement"] for r in before["items"]] == requirements
+        response = await submit(
+            http,
+            epoch,
+            "another-goal",
+            "Check the next release.",
+            conversation_id=original["conversation_id"],
+        )
+        assert response.status_code == 202, response.text
+        second = ROOT + "/objectives/" + response.json()["objective_id"]
+        sibling = (await http.get(second)).json()
+        assert sibling["id"] != goal and sibling["conversation_id"] == original["conversation_id"]
+        assert sibling["closure"] == "open" and not sibling.get("completion")
+        assert (await http.get(second + outcomes)).status_code == 404
+        assert (await http.get(path)).json()["completion"] == original["completion"]
+        assert (await http.get(path + outcomes)).json() == before

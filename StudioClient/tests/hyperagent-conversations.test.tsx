@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.resetAllMocks(); });
+const ok = (data: unknown) => ({ status: 200, headers: {}, data });
+interface Goal { id: string; conversation_id: string; title: string }
+
+function setup(context: Parameters<typeof clientContext>[0] = {}) {
+  const goals: Goal[] = [
+    { id: "api", conversation_id: "harbor", title: "Publish the service" },
+    { id: "page", conversation_id: "harbor", title: "Verify the page" },
+    { id: "pay", conversation_id: "billing", title: "Check invoices" },
+  ];
+  const chats = [
+    { id: "harbor", title: "Harbor ledger", latest_objective_id: "page", objective_count: 2 },
+    { id: "billing", title: "Billing audit", latest_objective_id: "pay", objective_count: 1 },
+  ];
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockImplementation(async (op, args) => {
+    const goal = goals.find(row => row.id === args.path?.objective_id);
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch", enabled: true });
+    if (op === "listHyperConversations") return ok({ items: chats });
+    if (op === "getHyperConversation") return ok(chats.find(row => row.id === args.path.conversation_id));
+    if (op === "listHyperObjectives") return ok({ items: goals.filter(row =>
+      !args.query?.conversation_id || row.conversation_id === args.query.conversation_id).slice().reverse() });
+    if (op === "getHyperObjective") return ok({ ...goal, intent: "active", input_revision: 1 });
+    if (op === "listHyperObjectiveInputs") return ok({ items: goal ? [
+      { id: goal.id + "-source", text: "Original: " + goal.title, input_revision: 1, issuer_kind: "user" }
+    ] : [] });
+    if (op === "createHyperObjective") {
+      const chat = args.query?.conversation_id || "fresh";
+      const row = { id: "added-" + goals.length, conversation_id: chat, title: args.body.text };
+      goals.push(row);
+      return ok({ objective_id: row.id, input_id: row.id + "-source" });
+    }
+    if (op === "submitHyperObjectiveInput") return ok({ objective_id: goal?.id, input_id: "follow" });
+    return ok({ items: [] });
+  });
+  const show = () => render(<PreferencesProvider><ClientTestContext value={clientContext(context)}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  return { view: show(), show };
+}
+
+const composer = () => screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
+const nav = () => screen.getByRole("navigation", { name: "HyperAgent conversations" });
+function write(value: string) { fireEvent.change(composer(), { target: { value } }); }
+function send() { fireEvent.keyDown(composer(), { key: "Enter" }); }
+
+it("keeps new goals, follow-ups and independent chats on their intended destinations", async () => {
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  expect(await screen.findByText("Original: Verify the page")).toBeTruthy();
+  fireEvent.click(within(nav()).getByRole("button", { name: "Publish the service" }));
+  expect(await screen.findByText("Original: Publish the service")).toBeTruthy();
+  write("Check the status"); send();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
+    expect.objectContaining({ path: { objective_id: "api" } })));
+  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  write("Check the docs"); send();
+  expect(await screen.findByText("Original: Check the docs")).toBeTruthy();
+  expect(bridge.request).toHaveBeenCalledWith("createHyperObjective",
+    expect.objectContaining({ query: { conversation_id: "harbor" } }));
+  fireEvent.click(within(nav()).getByRole("button", { name: "New conversation" }));
+  expect(screen.queryByText("Original: Check the docs")).toBeNull();
+  write("Start a separate audit"); send();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("createHyperObjective",
+    expect.objectContaining({ query: { new_conversation: true } })));
+});
+
+it("restores each chat's selected goal and unfinished new-goal draft after reopening the page", async () => {
+  const { view, show } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  await screen.findByText("Original: Verify the page");
+  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  write("Draft for Harbor");
+  fireEvent.click(within(nav()).getByRole("button", { name: "Billing audit" }));
+  await screen.findByText("Original: Check invoices");
+  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  expect(composer().value).toBe("");
+  write("Draft for billing");
+  fireEvent.click(within(nav()).getByRole("button", { name: "Harbor ledger" }));
+  expect(composer().value).toBe("Draft for Harbor");
+  view.unmount(); show();
+  await screen.findByRole("button", { name: "Harbor ledger" });
+  expect(composer().value).toBe("Draft for Harbor");
+  fireEvent.click(within(nav()).getByRole("button", { name: "Billing audit" }));
+  expect(composer().value).toBe("Draft for billing");
+});
+
+it("replays an unresolved first message from before conversations with its original request scope", async () => {
+  const slot = JSON.stringify(["zeek-hyper-draft", "http://127.0.0.1:8765", "epoch", ""]);
+  localStorage.setItem(slot, JSON.stringify({ key: "previous-request", text: "Recover this draft" }));
+  setup();
+  await screen.findByDisplayValue("Recover this draft");
+  send();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", {
+    headers: { "Idempotency-Key": "previous-request" },
+    body: { database_epoch: "epoch", text: "Recover this draft" },
+  }));
+});
+
+it("opens the original goal and its conversation from a workspace while another chat was last selected", async () => {
+  const scope = "http://127.0.0.1:8765";
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", scope, "epoch"]), "pay");
+  localStorage.setItem(JSON.stringify(["zeek-hyper-conversations", scope, "epoch", null]), "billing");
+  setup({ objectiveSource: { databaseEpoch: "epoch", objectiveId: "api", inputId: "api-source", revision: 1 } });
+  expect(await screen.findByText("Original: Publish the service")).toBeTruthy();
+  await waitFor(() => expect(within(nav()).getByRole("button", { name: "Harbor ledger" })
+    .getAttribute("aria-current")).toBe("true"));
+  expect(within(nav()).getByRole("button", { name: "Publish the service" }).getAttribute("aria-current")).toBe("true");
+  expect(screen.queryByText("Original: Check invoices")).toBeNull();
+});
