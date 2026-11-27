@@ -466,20 +466,22 @@ function Coordination({
           >
             <button
               aria-pressed={view === "conversation"}
+              title="Objective conversation"
               onClick={() => setView("conversation")}
             >
               <Glyph name="chat" />
-              Objective conversation
+              <span>Objective conversation</span>
             </button>
             <button
               aria-pressed={view === "directory"}
+              title="Workspace directory"
               onClick={() => {
                 setView("directory");
                 setHistory(false);
               }}
             >
               <Glyph name="folder" />
-              Workspace directory
+              <span>Workspace directory</span>
             </button>
           </div>
           <div className="hyper-toolbar-actions">

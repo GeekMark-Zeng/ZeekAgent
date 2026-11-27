@@ -167,17 +167,14 @@ function PlanView({
   }
   const showPlan = !!summary || known;
   return (
-    <section className="hyper-plan" data-proposal={!!summary} aria-label={heading}>
-      {summary && !known && (
-        <p className="hyper-plan-summary" data-no-i18n>
-          {summary}
-        </p>
-      )}
+    <section className="hyper-plan" aria-label={heading}>
       {!!lead && <p className="hyper-coordination-lead" data-no-i18n>{lead}</p>}
-      <div className={summary ? "hyper-plan-panel" : undefined}>
-        <header>
-          <Glyph name={showPlan ? "branch" : "warning"} size={16} />
-          <strong>{heading}</strong>
+      <div className={showPlan ? "hyper-plan-panel" : "hyper-plan-warning"}>
+        <header className="hyper-plan-header">
+          <strong className="hyper-plan-heading">
+            <Glyph name={showPlan ? "branch" : "warning"} size={16} />
+            {heading}
+          </strong>
           {!!summary && !Array.isArray(plan.proposals) && (
             <button
               type="button"
@@ -194,6 +191,9 @@ function PlanView({
         </header>
         {showPlan ? (
           <>
+            {summary && !known && !open && (
+              <p className="hyper-plan-summary" data-no-i18n>{summary}</p>
+            )}
             {!open && <PlanRequirements.Provider value={original}>{children}</PlanRequirements.Provider>}
             {!open && joint.length > 0 && <div className="hyper-plan-acceptance">
               <strong><Glyph name="checklist" size={14} />{t("Joint acceptance")}</strong>
@@ -203,9 +203,11 @@ function PlanView({
               </div>)}
             </div>}
             {Array.isArray(plan.proposals) ? (
-              children == null && <ProposalList proposals={plan.proposals} plan={plan} />
+              children == null && <div className="hyper-original-plan">
+                <ProposalList proposals={plan.proposals} plan={plan} />
+              </div>
             ) : (
-              <div id={panel} hidden={!open}>
+              <div id={panel} className="hyper-original-plan" hidden={!open}>
                 {open && (
                   <OriginalPlan goal={goal} input={input} revision={revision} job={text(receipt.job_id)} />
                 )}

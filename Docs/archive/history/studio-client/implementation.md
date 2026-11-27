@@ -5,6 +5,12 @@ reviewed: 2026-11-27
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-27 HyperAgent 目标对话布局
+
+工作区提示原先紧贴分工卡片左边，查找与接续操作分属两个容器。模型详情继承通用折叠面板的边线和内边距，在署名旁形成折角。分工卡片现在统一标题和内容的内边距，并把工作区操作排在同一组。决策依据独立展开，署名直接显示回复模型和时间。长模型名可悬停查看完整引用。
+
+在隔离 Electron 窗口用工作区测试数据复现并验收。覆盖深浅主题、360 至 1440 像素窗口、24 px 字号、无候选、单候选、多候选和已分配工单。核对原始建议、决策依据、查找工作区、接续已有任务及单候选确认的交互。[当前设计](../../../design/studio-client/hyperagent-ui.md#协调对话与工作区定位) · [定向回归](../../../../StudioClient/tests/hyperagent-objectives.test.tsx)
+
 ## 2026-11-27 旧库核对的子任务读取路径
 
 上一轮两次复核子任务的合同和执行绑定均授权读取 `offline-upgrade.md`。两次调用都请求 `Release-Docs/offline-upgrade.md`，权限校验拒绝了这个超范围路径。`Release-Docs` 是工作区名，文件位于隔离快照根目录。旧版工具说明沿用通用路径提示，拒绝回执未提供已授权的文件路径。

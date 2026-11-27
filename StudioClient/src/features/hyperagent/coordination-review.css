@@ -1,19 +1,8 @@
-.hyper-response .hyper-plan-panel { max-inline-size: 72rem; }
 .hyper-message .hyper-coordination-lead { max-inline-size: 76ch; margin: 0 0 .65rem; line-height: 1.55; }
-.hyper-plan-panel > header { align-items: center; gap: .55rem; padding: .5rem .8rem; }
-.hyper-plan-panel > header > strong { flex: 1; }
 .hyper-linked-assignment { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 28px; }
 .hyper-assignment-link {
-  width: 100%; display: grid; grid-template-columns: 18px minmax(0, max-content) auto minmax(14px, 1fr);
-  align-items: center; gap: .2rem .65rem; padding: .62rem .8rem;
-  color: var(--text); background: transparent; border: 0; text-align: start; font: inherit; cursor: pointer;
+  width: 100%; color: var(--text); background: transparent; border: 0; text-align: start; font: inherit;
 }
-.hyper-assignment-link > svg { color: var(--muted); }
-.hyper-assignment-link .hyper-assignment-main {
-  display: flex; flex-wrap: wrap; gap: .15rem .65rem; align-items: baseline;
-}
-.hyper-assignment-link .hyper-assignment-state { white-space: nowrap; color: var(--muted); font-size: .8em; }
-.hyper-assignment-link .hyper-assignment-state svg { color: var(--blue); }
 .hyper-assignment-link .hyper-assignment-chevron { justify-self: end; }
 .hyper-linked-assignment:is(:hover, :focus-within), .hyper-linked-assignment[data-selected="true"] {
   background: var(--hover);
@@ -22,16 +11,23 @@
 .hyper-assignment-criterion {
   grid-column: 2 / -1; min-width: 0; color: var(--muted); font-size: .9em; line-height: 1.5; overflow-wrap: anywhere;
 }
+.hyper-workspace-disclosure { padding: 0; border: 0; }
 .hyper-workspace-disclosure > summary {
   display: grid; place-items: center; min-height: 32px; cursor: pointer; color: var(--muted); list-style: none;
 }
 .hyper-workspace-disclosure > summary::-webkit-details-marker { display: none; }
-.hyper-workspace-disclosure > summary::before, .hyper-author-model > summary::before { content: none; }
+.hyper-workspace-disclosure > summary::before { content: none; }
 .hyper-linked-assignment:not(:has(.hyper-workspace-disclosure)) { grid-template-columns: minmax(0, 1fr); }
 .hyper-linked-assignment:has(.hyper-workspace-disclosure[open]) { grid-template-columns: 1fr; }
-.hyper-workspace-disclosure[open] > summary { position: absolute; inset: 0 0 auto auto; width: 28px; }
-.hyper-linked-assignment:has(.hyper-workspace-disclosure[open]) .hyper-assignment-link { padding-inline-end: 32px; }
-.hyper-plan-panel .hyper-plan-acceptance { margin: 0; padding: .65rem .85rem; border-top: 1px solid var(--line); }
+.hyper-workspace-disclosure[open] > summary {
+  position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 28px;
+}
+.hyper-linked-assignment:has(.hyper-workspace-disclosure[open]) .hyper-assignment-link {
+  padding-inline-end: calc(var(--hyper-plan-inset, 1rem) + 28px);
+}
+.hyper-plan-panel .hyper-plan-acceptance {
+  padding: .65rem var(--hyper-plan-inset); border-block-start: 1px solid var(--line-soft);
+}
 .hyper-plan-acceptance > strong, .hyper-attention-list h3, .hyper-report-reader > header > span {
   display: flex; align-items: center; gap: .45rem;
 }
@@ -109,8 +105,6 @@
 .hyper-report-reader > header { border-bottom: 1px solid var(--line); color: var(--muted); }
 .hyper-report-reader > footer { justify-content: flex-end; border-top: 1px solid var(--line); }
 .hyper-report-pager { display: flex; align-items: center; gap: .35rem; margin-inline-end: auto; }
-.hyper-author-model > summary { display: inline-flex; cursor: pointer; list-style: none; }
-.hyper-author-model[open] > span { margin-inline-start: .4rem; }
 .hyper-report-page { min-height: 0; overflow: auto; padding: 1rem clamp(1.25rem, 4vw, 3rem) 2rem; }
 .hyper-report-page .markdown-body { max-width: 72ch; margin-inline: auto; overflow-wrap: anywhere; }
 .hyper-report-page .markdown-body h2 { border-top: 1px solid var(--line); padding-top: .8rem; }
@@ -120,9 +114,4 @@
 @media (min-width: 620px) {
   .hyper-report-page .markdown-body th { white-space: nowrap; }
   .hyper-report-page .markdown-body :is(th, td):last-child { min-width: 8em; }
-}
-@media (max-width: 700px) {
-  .hyper-assignment-link { grid-template-columns: 16px minmax(0, 1fr) auto; }
-  .hyper-assignment-link .hyper-assignment-state { grid-column: 2; justify-self: start; }
-  .hyper-assignment-link .hyper-assignment-chevron { grid-column: 3; grid-row: 1; }
 }

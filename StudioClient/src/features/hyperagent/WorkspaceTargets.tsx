@@ -168,6 +168,7 @@ export function WorkspaceTargets({
   adoptionScope?: { objective: string; epoch: string };
 }) {
   const [open, setOpen] = useState("");
+  const chooseWorkspace = enabled ? choose : undefined;
   const pendingTaskCount = rows.filter((row) => row.existing_task_required === true).length;
   return (
     <Localized>
@@ -205,33 +206,20 @@ export function WorkspaceTargets({
               </section>
             );
           }
-          const adoption =
-            adoptionScope &&
-            enabled &&
-            row.basis !== "existing_session" &&
-            !row.instruction_received &&
-            (open === choiceKey ? (
-              <ExistingTaskPicker
-                key={choiceKey}
-                target={row}
-                {...adoptionScope}
-                close={() => setOpen("")}
-              />
-            ) : (
-              <Button
-                icon="branch"
-                iconOnly={false}
-                onClick={() => setOpen(choiceKey)}
-              >
-                {row.adoption_run_id
-                  ? "Change selected task"
-                  : "Continue an existing task"}
-              </Button>
-            ));
+          const canAdopt = adoptionScope && enabled && row.basis !== "existing_session" && !row.instruction_received;
+          const adoptionPanel = canAdopt && open === choiceKey && (
+            <ExistingTaskPicker key={choiceKey} target={row} {...adoptionScope} close={() => setOpen("")} />
+          );
+          const adoptionAction = canAdopt && !adoptionPanel && (
+            <Button type="button" icon="branch" iconOnly={false} className="hyper-adoption-action"
+              onClick={() => setOpen(choiceKey)}>
+              {row.adoption_run_id ? "Change selected task" : "Continue an existing task"}
+            </Button>
+          );
           if (registered)
             return (
               <RegisteredTarget key={text(row.id)} row={row}>
-                {adoption}
+                {adoptionPanel || adoptionAction}
               </RegisteredTarget>
             );
           return (
@@ -245,7 +233,7 @@ export function WorkspaceTargets({
                 <ol>
                   {choices.map((candidate) => (
                     <li key={text(candidate.id)}>
-                      <span data-no-i18n>{text(candidate.name)}</span>
+                      <strong data-no-i18n>{text(candidate.name)}</strong>
                       <span className="hyper-target-path" data-no-i18n>
                         {text(candidate.root_path)}
                       </span>
@@ -284,34 +272,40 @@ export function WorkspaceTargets({
                   Enter a more specific name or a full workspace path.
                 </small>
               )}
-              {enabled && choose && (
-                <div className="hyper-target-actions">
-                  {onlyWorkspace && confirm ? (
-                    <Button icon="check" primary onClick={() => confirm(workspaceReply(row, "answer"), onlyWorkspace)}>
-                      Confirm workspace
-                    </Button>
-                  ) : choices.length > 0 && (
+              {(chooseWorkspace || adoptionAction) && (
+                <div className="hyper-target-actions" role="group" aria-label="Workspace actions">
+                  {chooseWorkspace && <>
+                    {onlyWorkspace && confirm ? (
+                      <Button type="button" icon="check" primary
+                        onClick={() => confirm(workspaceReply(row, "answer"), onlyWorkspace)}>
+                        Confirm workspace
+                      </Button>
+                    ) : choices.length > 0 && (
+                      <Button
+                        type="button"
+                        icon="chat"
+                        iconOnly={false}
+                        onClick={() => chooseWorkspace(workspaceReply(row, "answer"))}
+                      >
+                        Reply to this question
+                      </Button>
+                    )}
                     <Button
-                      icon="chat"
+                      type="button"
+                      icon="search"
                       iconOnly={false}
-                      onClick={() => choose(workspaceReply(row, "answer"))}
+                      onClick={() => chooseWorkspace(workspaceReply(row, "lookup"))}
                     >
-                      Reply to this question
+                      Look up workspace
                     </Button>
-                  )}
-                  <Button
-                    icon="search"
-                    iconOnly={false}
-                    onClick={() => choose(workspaceReply(row, "lookup"))}
-                  >
-                    Look up workspace
-                  </Button>
+                  </>}
+                  {adoptionAction}
                 </div>
               )}
               {confirmationError && confirmationError.id === row.id && confirmationError.version === row.version && (
                 <p className="hyper-read-error" role="alert">{confirmationError.message}</p>
               )}
-              {adoption}
+              {adoptionPanel}
             </section>
           );
         })}

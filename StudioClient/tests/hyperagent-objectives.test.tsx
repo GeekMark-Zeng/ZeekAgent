@@ -188,8 +188,10 @@ it("copies only the original request and attributes the plan to its recorded mod
     await waitFor(() => expect(copied).toHaveBeenCalledWith(instruction));
     const agent = within(screen.getByRole("log")).getByRole("group", { name: "HyperAgent" });
     expect(within(agent).getByText("Inspect both totals")).toBeTruthy();
-    expect(agent.querySelector("footer time")?.getAttribute("datetime")).toBe(answered);
-    expect(within(agent.querySelector("footer")!).getByText("reviewer")).toBeTruthy();
+    const signature = within(agent.querySelector("footer")!);
+    expect(signature.getByRole("time").getAttribute("datetime")).toBe(answered);
+    expect(signature.getByText("reviewer")).toBeTruthy();
+    expect(signature.queryByLabelText("Recorded model")).toBeNull();
   } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original);
     else Reflect.deleteProperty(navigator, "clipboard");
@@ -450,7 +452,9 @@ it("opens the native task picker on demand and adopts only the confirmed executi
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", {name: /Check adopted totals/}));
-  const choose = await screen.findByRole("button", {name: "Continue an existing task"});
+  const actions = within(await screen.findByRole("group", { name: "Workspace actions" }));
+  expect(actions.getByRole("button", { name: "Look up workspace" })).toBeTruthy();
+  const choose = actions.getByRole("button", { name: "Continue an existing task" });
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperAdoptionCandidates")).toBe(false);
   fireEvent.click(choose);
   const west = await screen.findByRole("radio", {name: /west ledger/});
