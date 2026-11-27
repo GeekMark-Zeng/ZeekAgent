@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-27
+reviewed: 2026-11-28
 ---
 
 # Current Documentation Catalog
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 10b56a1e6a7f |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-24 | 87a8b21d6e16 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-28 | 5d8d87ff679c |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-27 | d15d1551d54c |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-11-28 | 9e6357aed0dc |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-10-31 | 97368d146cb0 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-25 | dc6c4a7441d4 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-11-28 | 79f67ddeb93e |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key, open_local
 from tests.api.test_hyperagent_planning import document, wait_plan, write
+from tests.integrations.test_models import responses_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
@@ -41,31 +42,97 @@ async def settled(client, accepted):
             await asyncio.sleep(0.025)
 
 
+def submitted_conversation_schema(payload):
+    instructions = next(row["content"] for row in payload["messages"] if row["role"] == "system")
+    return json.loads(instructions.rsplit("```", 2)[1])
+
+
+def offers_only_a_conversation_answer(payload):
+    return set(submitted_conversation_schema(payload)["properties"]) == {"kind", "text"}
+
+
+@pytest.mark.parametrize(
+    "continue_discussion",
+    [False, True],
+    ids=["suggest-two-formats", "continue-without-delegating"],
+)
+async def test_discussion_can_progress_without_a_delegation_option(tmp_path, continue_discussion):
+    write(tmp_path, document())
+    requests = []
+    starter = "Compare CSV and JSON."
+    discussion = "\u53ea\u8ba8\u8bba\u4e24\u79cd\u5bfc\u51fa\u683c\u5f0f\u3002"
+    continuation = "\u7ee7\u7eed"
+    formats = "1. CSV is convenient in spreadsheets.\n2. JSON preserves nested data."
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if starter in json.dumps(payload["messages"]) and len(requests) == 1:
+            output = {"decision": {"kind": "reply", "text": formats}}
+        elif offers_only_a_conversation_answer(payload):
+            output = {"kind": "reply", "text": formats}
+        elif continue_discussion:
+            output = {
+                "decision": {
+                    "kind": "delegate",
+                    "authorization": continuation,
+                    "plan": {
+                        "summary": "Implement export",
+                        "proposals": [{"outcome": "Implement export", "workspace_reference": None}],
+                        "dependencies": [],
+                    },
+                }
+            }
+        else:
+            output = {"decision": {"kind": "clarify", "text": "Which two formats?"}}
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            content=json_stream(output).encode(),
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        chat = None
+        if continue_discussion:
+            first = await send(http, epoch, starter, "first")
+            assert (await settled(http, first))["reply"] == formats
+            chat = first["conversation_id"]
+        turn = await send(
+            http, epoch, continuation if continue_discussion else discussion, "talk", chat=chat
+        )
+        answer = await settled(http, turn)
+        assert (answer["status"], answer["reply"]) == ("reply", formats)
+        assert len(requests) == 1 + int(continue_discussion)
+        if continue_discussion:
+            assert "JSON preserves nested data." in json.dumps(requests[-1]["messages"])
+        assert (await http.get(f"{ROOT}/objectives")).json()["items"] == []
+
+
 async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tmp_path):
     write(tmp_path, document())
     responses = [
         {"kind": "reply", "text": "Hello!"},
         {"kind": "reply", "text": "Option one exports CSV. Option two exports JSON."},
         {"kind": "clarify", "text": "Would you like to discuss the options or implement one?"},
-        {
-            "kind": "delegate",
-            "authorization": "Implement option two",
-            "plan": {
-                "summary": "Implement JSON export",
-                "proposals": [{"outcome": "Implement JSON export", "workspace_reference": None}],
-                "dependencies": [],
-            },
-        },
+        {"option_quote": "Option two exports JSON", "text": "Implement JSON export"},
         {"kind": "reply", "text": "The selected option exports JSON."},
     ]
     prompts = []
 
     async def respond(request):
-        prompts.append(json.loads(request.content)["messages"])
+        payload = json.loads(request.content)
+        prompts.append(payload["messages"])
+        choice = responses[len(prompts) - 1]
+        fields = submitted_conversation_schema(payload)["properties"]
+        if "decision" in fields:
+            choice = {"decision": choice}
         return httpx2.Response(
             200,
             headers={"Content-Type": "text/event-stream"},
-            content=json_stream({"decision": responses[len(prompts) - 1]}).encode(),
+            content=json_stream(choice).encode(),
         )
 
     settings = AppSettings(data_dir=tmp_path)
@@ -94,7 +161,7 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
         assert assigned["status"] == "delegated", assigned
         goal = assigned["objective_id"]
         before = await wait_plan(http, goal, "proposed")
-        assert before["planning"]["plan"]["proposals"][0]["outcome"] == "Implement JSON export"
+        assert before["planning"]["plan"]["proposals"][0]["outcome"] == "Option two exports JSON"
         assert "Option two exports JSON" in json.dumps(prompts[3])
         assert (await http.get(f"{ROOT}/conversations/{chat}")).json()["objective_count"] == 1
         question = await send(http, epoch, "Why this format?", "why", goal=goal)
@@ -113,6 +180,73 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
             "delegated",
             "reply",
         ]
+
+
+@pytest.mark.parametrize(
+    "available", [True, False], ids=["known-option", "missing-option-responses"]
+)
+async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_path, available):
+    config = document()
+    if not available:
+        provider = config["providers"]["first"]["definition"]
+        provider["protocol"] = "openai_responses"
+        provider["model_profiles"][0]["tool_calling"] = True
+    write(tmp_path, config)
+    instruction = "\u5b9e\u65bd\u7b2c\u4e8c\u79cd\u65b9\u6848"
+    comparison = "1. CSV for spreadsheets.\n2. JSON for nested data."
+    document_request = "Compare two export formats."
+    continuation = "Both formats could also be offered when both audiences need exports."
+    requests = []
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if not available:
+            assert request.url.path.endswith("/responses")
+            output = {"option_quote": None, "text": "What is option two?"}
+            stream = responses_stream().replace('"Hello"', json.dumps(json.dumps(output)))
+        elif len(requests) == 1:
+            output = {"decision": {"kind": "reply", "text": comparison}}
+            stream = json_stream(output)
+        elif len(requests) == 2:
+            output = {"kind": "reply", "text": continuation}
+            stream = json_stream(output)
+        else:
+            pytest.fail("The numbered option already quoted in the transcript needs no model call")
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            content=stream.encode(),
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        chat = None
+        if available:
+            first = await send(http, epoch, document_request, "options")
+            assert (await settled(http, first))["reply"] == comparison
+            chat = first["conversation_id"]
+            followup = await send(http, epoch, "Continue.", "continue", chat=chat)
+            assert (await settled(http, followup))["reply"] == continuation
+            assert (await http.get(f"{ROOT}/conversations/{chat}")).json()["objective_count"] == 0
+        turn = await send(http, epoch, instruction, "implement", chat=chat)
+        answer = await settled(http, turn)
+        summary = (await http.get(f"{ROOT}/conversations/{turn['conversation_id']}")).json()
+        if available:
+            assert answer["status"] == "delegated", answer
+            assert summary["objective_count"] == 1
+            goal = await wait_plan(http, answer["objective_id"], "proposed")
+            assert goal["planning"]["plan"]["proposals"] == [
+                {"outcome": "JSON for nested data.", "workspace_reference": None}
+            ]
+            assert goal["work_item_count"] == 0
+            assert len(requests) == 2
+        else:
+            assert (answer["status"], answer["reply"]) == ("clarify", "What is option two?")
+            assert summary["objective_count"] == 0
+            assert len(requests) == 1
 
 
 @pytest.mark.parametrize(
@@ -138,10 +272,12 @@ async def test_conversational_veto_answers_without_assigning_work_or_requiring_r
     )
 
     async def respond(request):
-        attempts.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        attempts.append(payload)
+        conversation_only = offers_only_a_conversation_answer(payload)
         choice = (
             {"kind": "reply", "text": answer_text}
-            if len(attempts) > 1
+            if conversation_only
             else {
                 "kind": "delegate",
                 "authorization": claimed_authorization,
@@ -155,7 +291,7 @@ async def test_conversational_veto_answers_without_assigning_work_or_requiring_r
         return httpx2.Response(
             200,
             headers={"Content-Type": "text/event-stream"},
-            content=json_stream({"decision": choice} if len(attempts) == 1 else choice).encode(),
+            content=json_stream(choice if conversation_only else {"decision": choice}).encode(),
         )
 
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
@@ -165,7 +301,7 @@ async def test_conversational_veto_answers_without_assigning_work_or_requiring_r
         turn = await send(http, epoch, message, "veto")
         answer = await settled(http, turn)
         assert (answer["status"], answer["reply"]) == ("reply", answer_text)
-        assert len(attempts) == 2
+        assert len(attempts) == (1 if message.startswith("\u5148\u522b\u52a8\u624b") else 2)
         assert (await http.get(f"{ROOT}/objectives")).json()["items"] == []
 
 
@@ -352,17 +488,21 @@ async def test_concurrent_followups_observe_the_previous_answer_and_replay_once(
     prompts = []
 
     async def respond(request):
-        prompts.append(json.loads(request.content)["messages"])
+        payload = json.loads(request.content)
+        prompts.append(payload["messages"])
         if len(prompts) == 1:
             entered.set()
             await release.wait()
             answer = "FIRST_RECORDED_ANSWER"
         else:
             answer = "Second answer"
+        choice = {"kind": "reply", "text": answer}
         return httpx2.Response(
             200,
             headers={"Content-Type": "text/event-stream"},
-            content=json_stream({"decision": {"kind": "reply", "text": answer}}).encode(),
+            content=json_stream(
+                choice if offers_only_a_conversation_answer(payload) else {"decision": choice}
+            ).encode(),
         )
 
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))

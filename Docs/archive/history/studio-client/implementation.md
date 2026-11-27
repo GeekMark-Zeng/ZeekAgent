@@ -5,6 +5,18 @@ reviewed: 2026-11-28
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-28 HyperAgent 真机回放与编号方案选择
+
+在 Windows x64 隔离客户端复跑「hi」「只讨论两种导出格式。」「继续」「实施第二种方案」「为什么选这种格式？」。旧行为在明确选定方案后仍会先追问数据范围和工作区。第一次修复后，模型曾在确认方案时未通过嵌套结果校验。重试同一消息时，模型把已编号的 JSON 方案与随后提到的同时导出混淆，再次追问。
+
+服务现在给明确的讨论和没有指定原成果的「继续」提供仅含对话答复的响应结构。对明确选择编号的指令，服务读取该模型路由有权查看的最近一份编号列表，引用其中一项原文建立目标。遇到不明确的引用，通过简化的结构化结果核对原答复或提出澄清。工作区仍由原有选择流程确认，目标创建沿用原有准入、授权和幂等检查。[对话与派工回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
+
+最终打包程序的 1,499 个 Python 源文件逐一匹配源码。因 Windows 前台无法激活，最终五轮通过该程序启动的内置服务复验。问候、讨论、继续和追问使用 OpenAI 官方 Responses 的 `gpt-6-luna`，四次模型响应共报告 4,230 Token。目标数依次为 0、0、0、1、1。第四轮在本地引用 JSON 方案，约 0.44 秒生成唯一目标的回执，工作区待确认，工单数为零。第五轮说明选择理由，目标状态、计划、输入及验收要求修订保持原值。本机记录位于 `.dev/studio-client/reports/hyperagent-stability-20261128/five-turn-verification.json`。
+
+另外两项发布交接案例由实际客户端提交，均以隔离的只读 `Release-Docs` 作为工作区。Goal 案例实际读取 `offline-upgrade.md` 的冻结快照，引用原文核对版本、升级命令与历史保留方式，以主任务证据正式结案。普通模式案例在 Chromium 点击 `Check release`，等待页面显示 `Release ready`，正式验收引用对应断言回执。两项均在客户端导出 Markdown，最终构建重新核对两份交付回执、来源记录及两份测试文件的 SHA-256。本机报告为 `.dev/studio-client/reports/hyperagent-stability-20261128/` 下的 `offline-upgrade-acceptance.md` 和 `browser-release-acceptance.md`。
+
+冻结的短回放在同样的五个受管名额下完成两批共 20 个 Run，浏览器操作、限流及服务重启后重放均核对通过。全天回放从北京时间 00:41 启动，首段十分钟空闲期的新增模型请求为零。末段资源结论取 24 小时的实际记录。[回放配置与判定](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)
+
 ## 2026-11-28 开发库升级与 OpenAI 五轮对话实测
 
 在开发客户端正常退出后，将现有 `core-dev` 从 `current-24` 离线升级到 `current-25`。维护工具校验了 44,114 个检查点载荷并生成回退副本。升级前后 132 条会话、20,222 条消息及 168 份验收报告的摘要一致。用 `npm run desktop:dev` 启动后，服务接口成功读取全部 35 条可见会话及其 47 份报告，逐份内容匹配。其余 121 份报告属于原已删除的会话。在客户端打开了历史港口看板会话，展开包含 4 项通过、1 项受阻的检查点，读到了受阻的具体要求和原因。旧 HyperAgent 会话与原目标也能打开。

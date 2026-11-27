@@ -1,13 +1,14 @@
 """Conversation turns are durable before and independently of an execution objective."""
 
 import re
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
 
 from pydantic import Field
 
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
-from zeekagent.domain.hyper_source_text import mask_quoted_examples
+from zeekagent.domain.hyper_source_text import mask_quoted_examples, unquoted_ranges
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import NonemptyString
 
@@ -28,6 +29,11 @@ class ConversationDecision(StrictModel):
     decision: ConversationAnswer | ConversationDelegation
 
 
+class ConversationOptionResolution(StrictModel):
+    option_quote: NonemptyString | None
+    text: NonemptyString
+
+
 _GREETING = re.compile(
     r"(?:hi|hey|hello|thanks|thank you|good (?:morning|evening)|\u4f60\u597d|\u60a8\u597d|"
     r"\u8c22\u8c22|\u65e9\u4e0a\u597d)[\s!.?,\u3002\uff01\uff1f]*",
@@ -42,6 +48,79 @@ _NO_DELEGATION = re.compile(
     r"(?:\u53ea|\u4ec5)(?:\u8ba8\u8bba|\u804a\u804a))",
     re.IGNORECASE,
 )
+_BARE_CONTINUATION = re.compile(
+    r"(?:(?:please\s+)?(?:continue|go on|keep going)|"
+    r"(?:\u8bf7)?(?:\u7ee7\u7eed|\u63a5\u7740\u8bf4)(?:\u5427)?)"
+    r"[\s.!?,\u3002\uff01\uff1f]*",
+    re.IGNORECASE,
+)
+_CHINESE_OPTION = (
+    r"\u7b2c([1-9][0-9]?|[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341])"
+    r"[\u79cd\u4e2a\u9879](?:\u65b9\u6848|\u9009\u9879)?"
+)
+_EXECUTE_OPTION = re.compile(
+    r"(?:(?:please\s+)?(?:implement|build|execute|apply|proceed with)\s+(?:the\s+)?"
+    r"(?:option\s+(one|two|three|four|five|[1-9][0-9]?)|"
+    r"(first|second|third|fourth|fifth|[1-9][0-9]?(?:st|nd|rd|th))\s+(?:option|plan|approach))"
+    rf"|(?:\u8bf7)?(?:(?:\u5b9e\u65bd|\u6267\u884c|\u5b9e\u73b0){_CHINESE_OPTION}"
+    rf"|\u6309{_CHINESE_OPTION}(?:\u5b9e\u65bd|\u6267\u884c|\u5b9e\u73b0)))"
+    r"[\s.!\u3002\uff01]*",
+    re.IGNORECASE,
+)
+_OPTION_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "first": 1,
+    "second": 2,
+    "third": 3,
+    "fourth": 4,
+    "fifth": 5,
+    **{
+        label: number
+        for number, label in enumerate(
+            "\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341", 1
+        )
+    },
+}
+_NUMBERED_LINE = re.compile(
+    r"(?m)^([1-9][0-9]?)(?:[.)][ \t]+|\u3001[ \t]*)"
+    r"(\S[^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*)"
+)
+
+
+def is_conversation_only(message: str, *, selected_result: bool) -> bool:
+    """Keep explicit discussion and unaddressed continuation out of task planning."""
+    prose = mask_quoted_examples(message)
+    return bool(
+        _NO_DELEGATION.search(prose)
+        or not selected_result
+        and _BARE_CONTINUATION.fullmatch(prose.strip())
+    )
+
+
+def requested_option_number(message: str) -> int | None:
+    match = _EXECUTE_OPTION.fullmatch(mask_quoted_examples(message).strip())
+    if match is None:
+        return None
+    label = next(group.lower() for group in match.groups() if group)
+    number = re.match(r"[0-9]+", label)
+    return int(number[0]) if number else _OPTION_WORDS[label]
+
+
+def recent_numbered_options(replies: Iterable[str]) -> list[str]:
+    """Use the nearest explicitly numbered list outside examples and quoted passages."""
+    for reply in replies:
+        items = [
+            item
+            for start, end in unquoted_ranges(reply)
+            for item in _NUMBERED_LINE.finditer(reply, start, end)
+        ]
+        if len(items) >= 2 and all(int(item[1]) == index for index, item in enumerate(items, 1)):
+            return [item[2].strip() for item in items]
+    return []
 
 
 def confirms_delegation(message: str, quote: str) -> bool:

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-27
+reviewed: 2026-11-28
 ---
 
 # HyperAgent 原生实现进度
@@ -14,6 +14,8 @@ reviewed: 2026-11-27
 客户端发送自然语言时，在输入中设置 `interpretation: conversation`。服务先返回 `conversation_id` 和 `turn_id`，再由无工作区工具的协调模型给出答复、澄清或包含用户授权原话的分工。服务核对授权是否出自本条用户正文。如果模型将问候或引用示例判为委托，服务会丢弃该方案，沿同一模型路由再请求一次纯对话答复。已有目标的明确进度查询直接读取状态快照。普通答复只更新会话。委托经过原有准入和验收检查，创建目标与绑定会话消息在同一事务中提交。首个目标创建时，期间排队的追问也会关联到它。新目标的首份方案在模型路由和上下文匹配时可以直接复用。
 
 `GET …/conversations/{id}/turns` 分页读取对话，可按目标过滤。消息失败后可通过 `POST …/conversations/{id}/turns/{turn_id}/retry` 重试。历史只在所属会话和已授权的模型端点内用于后续决策，恢复或上下文变更后重新核对边界。[对话与派工回归](../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
+
+明确只讨论、没有选择原成果时单独发送「继续」，服务直接请求对话答复，模型的响应结构不包含委托。明确要求执行第几种方案时，服务从当前会话中该路由有权读取的最近一份明确编号列表提取所选方案。编号超出列表范围时先澄清。没有编号列表时允许模型定位原答复中的方案，无法核对引用则继续澄清。确认方案后，服务以原文建立一项分工，工作区待用户确认。目标创建继续执行原有的幂等、准入、授权和工作区分配检查。[选项与工作区确认回归](../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
 
 显式提交首个目标使用 `POST …/objectives?new_conversation=true`，在已有会话新建目标使用 `POST …/objectives?conversation_id=…`。这两种请求始终要求新目标。继续已有目标使用其 `/inputs`。旧客户端无会话参数时保留显式接续原执行的行为。目标与会话归属在首条输入的同一事务内保存，重试键同时核对归属。模型上下文、权限和验收证据继续按各自目标核对。[会话、重试和历史迁移回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
 
