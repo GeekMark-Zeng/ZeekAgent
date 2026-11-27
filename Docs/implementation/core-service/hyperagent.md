@@ -9,9 +9,13 @@ reviewed: 2026-11-27
 
 ## 当前服务接口
 
-一条协调会话可包含多个独立目标。`GET /api/v1/hyperagent/conversations` 按最近用户输入分页，单条会话返回首个目标的名称、目标数量和最近交互的目标。读取目标可取得其 `conversation_id`。`GET …/objectives?conversation_id=…` 仅列出本会话目标，游标绑定会话和数据库代次。
+一条协调会话可有零个或多个独立目标。`GET /api/v1/hyperagent/conversations` 按最近用户输入分页，纯聊天会话返回对话标题、零个目标以及空的最近目标。已有目标的会话优先显示首个分工摘要。读取目标可取得其 `conversation_id`。`GET …/objectives?conversation_id=…` 仅列出本会话目标，游标绑定会话和数据库代次。
 
-提交首个目标使用 `POST …/objectives?new_conversation=true`，在已有会话新建目标使用 `POST …/objectives?conversation_id=…`。这两种请求始终要求新目标。继续已有目标使用其 `/inputs`。旧客户端无会话参数时保留显式接续原执行的行为。目标与会话归属在首条输入的同一事务内保存，重试键同时核对归属。模型上下文、权限和验收证据继续按各自目标核对。[会话、重试和历史迁移回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
+客户端发送自然语言时，在输入中设置 `interpretation: conversation`。服务先返回 `conversation_id` 和 `turn_id`，再由无工作区工具的协调模型给出答复、澄清或包含用户授权原话的分工。服务核对授权是否出自本条用户正文。如果模型将问候或引用示例判为委托，服务会丢弃该方案，沿同一模型路由再请求一次纯对话答复。已有目标的明确进度查询直接读取状态快照。普通答复只更新会话。委托经过原有准入和验收检查，创建目标与绑定会话消息在同一事务中提交。首个目标创建时，期间排队的追问也会关联到它。新目标的首份方案在模型路由和上下文匹配时可以直接复用。
+
+`GET …/conversations/{id}/turns` 分页读取对话，可按目标过滤。消息失败后可通过 `POST …/conversations/{id}/turns/{turn_id}/retry` 重试。历史只在所属会话和已授权的模型端点内用于后续决策，恢复或上下文变更后重新核对边界。[对话与派工回归](../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
+
+显式提交首个目标使用 `POST …/objectives?new_conversation=true`，在已有会话新建目标使用 `POST …/objectives?conversation_id=…`。这两种请求始终要求新目标。继续已有目标使用其 `/inputs`。旧客户端无会话参数时保留显式接续原执行的行为。目标与会话归属在首条输入的同一事务内保存，重试键同时核对归属。模型上下文、权限和验收证据继续按各自目标核对。[会话、重试和历史迁移回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
 
 会话标题取首个目标最早一份已接受方案中的任务摘要，从既有的方案标题索引读取。方案尚未生成时显示首条指令的标题。客户端收到方案已生成事件时会刷新打开的会话列表和会话标题。[标题与目标归属回归](../../../CoreService/tests/api/test_hyperagent_conversations.py)
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import type { NoticeFocus } from "./NotificationInbox";
 import { LatestWorkspaceProgress } from "./LatestWorkspaceProgress";
@@ -14,6 +14,7 @@ import { CopyTextButton } from "../shared/CopyTextButton";
 import { Pager, useCursorPage } from "../shared/CursorPage";
 import { CoordinatorModel } from "./CoordinatorModel";
 import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
+import { ConversationTurn } from "./ConversationTurn";
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt } from "./DeliveryReceipt";
@@ -41,6 +42,7 @@ type Draft = {
   text: string;
   key: string;
   newConversation?: true;
+  conversationTurn?: true;
   question?: string;
   recipient?: WorkspaceReply;
   files?: FileDraft[];
@@ -88,6 +90,7 @@ function readDraft(slot: string): Draft {
           text: value.text,
           key: value.key,
           newConversation: value.newConversation === true || undefined,
+          conversationTurn: value.conversationTurn === true || undefined,
           question: text(value.question) || undefined,
           recipient,
           files: fileDrafts(value.files),
@@ -199,6 +202,9 @@ function AdditionalRecipients({ id, epoch, source, enabled, expanded }: {
 
 export function InputHistory({
   id,
+  conversation = "",
+  watchTurn,
+  openGoal,
   epoch,
   onLatest,
   children,
@@ -216,6 +222,9 @@ export function InputHistory({
   liveUpdates = false,
 }: {
   id: string;
+  conversation?: string;
+  watchTurn?: string;
+  openGoal?: (goal: string) => void;
   epoch: string;
   onLatest: number;
   children?: ReactNode;
@@ -232,6 +241,7 @@ export function InputHistory({
   partialTargets?: boolean;
   liveUpdates?: boolean;
 }) {
+  const t = useTranslation();
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
   const { api } = useClient();
@@ -243,6 +253,14 @@ export function InputHistory({
   };
   const hasSource = !!id && focusedTargetRevision !== null;
   const page = useQuery("listHyperObjectiveInputs", options, hasSource);
+  const showTurns = !!conversation && !focus && !cursor;
+  const turns = useCursorPage("listHyperConversationTurns", id ? { objective_id: id } : {},
+    { conversation_id: conversation }, showTurns);
+  const watching = showTurns && watchTurn ? turns.rows.find(row => row.id === watchTurn) : undefined;
+  useEffect(() => {
+    if (watching?.status === "delegated" && watching.objective_id && watching.objective_id !== id)
+      openGoal?.(text(watching.objective_id));
+  }, [watching, openGoal, id]);
   const queryKey = api.key("listHyperObjectiveInputs", options);
   const containsCurrent =
     hasSource && page.loaded &&
@@ -256,18 +274,26 @@ export function InputHistory({
   }, [api, queryKey, hasSource]);
   useEffect(() => {
     setPrevious([]);
-  }, [onLatest]);
+    turns.first();
+  }, [onLatest, turns.first]);
   const next = hasSource && !page.error ? text(page.row.next_cursor) : "";
   const visible = focus?.kind === "input"
     ? page.rows.filter(row => row.id === focus.id && row.input_revision === focus.revision && row.issuer_kind !== "coordinator")
     : page.rows;
   const rows = !hasSource || page.error ? [] : [...visible].reverse();
+  const chatRows = showTurns && !turns.error ? [...turns.rows].reverse().filter(turn =>
+    !(id && turn.status === "delegated" && turn.objective_id === id && rows.some(row => row.id === turn.input_id))) : [];
+  const transcript = [...rows, ...chatRows].sort((a, b) =>
+    (Date.parse(text(a.created_at)) || 0) - (Date.parse(text(b.created_at)) || 0));
+  const content = useMemo(() => [page.data, turns.data], [page.data, turns.data]);
   return (
-    <CoordinationViewport key={cursor || "latest"} rows={rows} data={page.data} sent={onLatest}
-      pending={!!pending} earlier={!!cursor} showLatest={() => setPrevious([])}
+    <CoordinationViewport key={cursor || "latest"} rows={transcript} data={content} sent={onLatest}
+      pending={!!pending} earlier={!!cursor || turns.number > 1} showLatest={() => { setPrevious([]); turns.first(); }}
       sourceId={focus?.kind === "input" ? focus.id : undefined}>
       <Localized>
         {leading}
+        {showTurns && turns.error && <QueryError message={turns.error.message} retry={turns.reload} />}
+        {showTurns && (turns.next || turns.previous) && <nav aria-label={t("Conversation history")}><Pager page={turns} /></nav>}
         {focus?.kind === "input" && page.loaded && !page.error && !rows.length &&
           <p role="status">Original coordination request unavailable.</p>}
         {hasSource && page.error && <QueryError message={page.error.message} retry={page.reload} />}
@@ -296,7 +322,9 @@ export function InputHistory({
             Loading…
           </p>
         )}
-        {rows.map(row => <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
+        {transcript.map(row => row.conversation_id && row.status ? (
+          <ConversationTurn key={text(row.id)} row={row} epoch={epoch} openGoal={openGoal} />
+        ) : <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
           targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
           partialTargets={partialTargets}
           currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
@@ -509,6 +537,8 @@ export function QueryError({
 export function ObjectiveConversation({
   id,
   conversation = "",
+  watchTurn,
+  acceptTurn,
   draftSession,
   scope,
   epoch,
@@ -521,6 +551,8 @@ export function ObjectiveConversation({
 }: {
   id: string;
   conversation?: string;
+  watchTurn?: string;
+  acceptTurn?: (chat: string, turn: string) => void;
   draftSession?: string;
   scope: string;
   epoch: string;
@@ -741,6 +773,7 @@ export function ObjectiveConversation({
       text: draft.text,
       key: draft.key || crypto.randomUUID(),
       newConversation: startsConversation || undefined,
+      conversationTurn: (!draft.key || draft.conversationTurn) ? true : undefined,
       question: asNewInstruction ? undefined : draft.question,
       recipient,
       files: draft.files,
@@ -773,6 +806,7 @@ export function ObjectiveConversation({
           body: {
             database_epoch: epoch,
             text: submission.text,
+            ...(submission.conversationTurn && { interpretation: "conversation" }),
             ...(!id && (submission.goal || submission.permission) && {
               execution_settings: {
                 ...(submission.goal && { verification_strategy: "goal" }),
@@ -794,6 +828,15 @@ export function ObjectiveConversation({
         },
       );
       const accepted = record(response.data);
+      if (accepted.turn_id && accepted.conversation_id && submission.conversationTurn) {
+        if (readDraft(slot).key === submission.key) saveDraft(slot, { text: "", key: "" });
+        if (alive.current) {
+          setDraft({ text: "", key: "" });
+          setLatest(value => value + 1);
+          acceptTurn?.(text(accepted.conversation_id), text(accepted.turn_id));
+        }
+        return;
+      }
       const identity = text(accepted.objective_id);
       if (!identity || !text(accepted.input_id) || (id && identity !== id))
         throw Error("Invalid objective receipt.");
@@ -823,6 +866,9 @@ export function ObjectiveConversation({
       >
             <InputHistory
               id={id}
+              conversation={conversation}
+              watchTurn={watchTurn}
+              openGoal={select}
               epoch={epoch}
               onLatest={latest}
               revision={revision}
@@ -847,10 +893,10 @@ export function ObjectiveConversation({
                 </button>}
                 {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&
                   <p role="status">{t("This workspace choice is no longer available.")}</p>}
-                {!id && !sending && <div className="hyper-intro">
+                {!id && !conversation && !sending && <div className="hyper-intro">
                   <Glyph name="tower" size={34} />
                   <h2>{t(conversation ? "New objective in this conversation" : "New conversation")}</h2>
-                  <p>What should the workspace agents work on together?</p>
+                  <p>What would you like to discuss or work on?</p>
                 </div>}
               </>}
               onContinue={canSend && !sending && !reply && !draft.files?.length ? continueResult : undefined}

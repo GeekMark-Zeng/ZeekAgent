@@ -8,7 +8,11 @@ from pydantic import ValidationError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_planning import HyperModelFallback
-from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
+from zeekagent.domain.jobs import (
+    HyperConversationJobResult,
+    HyperCoordinationJobResult,
+    HyperReviewJobResult,
+)
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import Usage
 from zeekagent.modules.capabilities.models.api.models import transient_model_error
@@ -118,7 +122,9 @@ def may_try_next_route(error: Exception) -> bool:
     )
 
 
-async def run_decision[R: (HyperCoordinationJobResult, HyperReviewJobResult)](
+async def run_decision[
+    R: (HyperCoordinationJobResult, HyperReviewJobResult, HyperConversationJobResult)
+](
     accepted: FrozenCoordinationModel,
     load: LoadUserModels,
     initial: R,

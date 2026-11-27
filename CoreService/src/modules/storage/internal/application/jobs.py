@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import JsonValue
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import RowMapping
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -92,6 +92,28 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         await planning_progress(transaction, job)
     if job.kind == "hyper_review" and job.status != "queued":
         await review_progress(transaction, job)
+    if job.kind == "hyper_conversation" and job.status in {
+        "failed",
+        "cancelled",
+        "recovery_required",
+    }:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import changed
+        from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+            conversation_turns,
+        )
+
+        chat = await transaction.connection.scalar(
+            update(conversation_turns)
+            .where(conversation_turns.c.job_id == job.id, conversation_turns.c.status == "pending")
+            .values(
+                status="failed",
+                reason=job.diagnostics[0].code if job.diagnostics else job.status,
+                responded_at=utc_now().isoformat(),
+            )
+            .returning(conversation_turns.c.conversation_id)
+        )
+        if chat:
+            await changed(transaction, chat)
     if job.kind == "workspace_registration" and job.version > 1:
         from zeekagent.modules.storage.internal.persistence.hyperagent.registration_history import (
             registration_progress,
@@ -176,7 +198,7 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         )
     if (
         job.status in {"queued", "cancelling"}
-        or job.kind in {"hyper_coordination", "hyper_review"}
+        or job.kind in {"hyper_coordination", "hyper_review", "hyper_conversation"}
         and job.status in {"succeeded", "failed", "cancelled", "recovery_required"}
     ):
         transaction.may_unblock_jobs = True
@@ -453,6 +475,21 @@ class JobService:
             queued = queued.where(jobs.c.kind.not_in(coordination) | ~same_goal)
         if created_before is not None:
             queued = queued.where(jobs.c.created_at <= created_before.isoformat())
+        if "hyper_conversation" in supported:
+            earlier = jobs.alias("earlier_chat_turn").c
+            same_chat = (
+                select(earlier.id)
+                .where(
+                    earlier.kind == "hyper_conversation",
+                    earlier.ordinal < jobs.c.ordinal,
+                    earlier.status.in_(("queued", "running", "cancelling")),
+                    earlier.payload_json["conversation_id"].as_string()
+                    == jobs.c.payload_json["conversation_id"].as_string(),
+                )
+                .correlate(jobs)
+                .exists()
+            )
+            queued = queued.where((jobs.c.kind != "hyper_conversation") | ~same_chat)
         if "session_title" in supported:
             # Spare slots allow overlap after the first claim. With one slot, only
             # a completed main output stream (not a private intent call) releases priority.

@@ -8,8 +8,10 @@ from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.hyper_objectives import HyperInputReceipt
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_reference_data import outcome_passages
+from zeekagent.domain.mutations import MutationResult
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     record_optional,
 )
@@ -19,6 +21,19 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     source_spans,
     transitions,
 )
+
+ROOT = "/api/v1/hyperagent/objectives"
+
+
+def receipt(objective_id: str, input_id: str, revision: int, version: int) -> MutationResult:
+    value = HyperInputReceipt(
+        objective_id=objective_id, input_id=input_id, input_revision=revision, version=version
+    )
+    return MutationResult(
+        status_code=202,
+        body=value.model_dump(mode="json"),
+        headers={"Location": f"{ROOT}/{objective_id}", "ETag": f'"{version}"'},
+    )
 
 
 class InputPreparation:

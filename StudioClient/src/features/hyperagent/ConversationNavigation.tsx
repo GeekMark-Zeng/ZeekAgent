@@ -46,14 +46,15 @@ export function ConversationNavigation({ conversation, objective, newChat, openC
       {page.rows.map(row => {
         const id = text(row.id), title = text(row.title), count = number(row.objective_count);
         const active = id === conversation;
-        const total = count === 1 ? t("1 objective") : t("{count} objectives").replace("{count}", String(count));
+        const total = count === 0 ? t("Conversation") :
+          count === 1 ? t("1 objective") : t("{count} objectives").replace("{count}", String(count));
         return <div key={id} className="hyper-session-entry">
           <button type="button" className="hyper-session-row" aria-label={title}
             aria-current={active || undefined} aria-description={total} onClick={() => openChat(row)}>
             <Glyph name="chat" size={16} />
             <span><strong data-no-i18n title={title}>{compactRequirement(title)}</strong><small>{total}</small></span>
           </button>
-          {active && (count > 1 || !objective) &&
+          {active && count > 0 && (count > 1 || !objective) &&
             <ConversationGoals key={id} chat={id} current={objective} open={openGoal} />}
         </div>;
       })}

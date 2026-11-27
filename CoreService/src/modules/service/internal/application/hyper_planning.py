@@ -54,6 +54,7 @@ from zeekagent.modules.service.internal.application.hyper_plan_participants impo
 )
 from zeekagent.modules.service.internal.application.hyper_planning_history import plan_from_history
 from zeekagent.modules.storage.api.coordination_memories import CoordinationMemoryJournal
+from zeekagent.modules.storage.api.hyper_chat import ConversationTurnJournal
 from zeekagent.modules.storage.api.hyperagent import (
     ContextRecorder,
     PlanningJournal,
@@ -89,6 +90,7 @@ class CoordinatorWorker:
         self.credentials, self.capacity, self.transport = credentials, capacity, transport
         self.policy = ModelTargetPolicy(journal.database, settings)
         self.reviews = ReviewJournal(journal.database)
+        self.chat_turns = ConversationTurnJournal(journal.database, journal.load_models)
         self.preferences = preferences
         self.memory_settings = memory_settings
         self.semantic = semantic
@@ -255,8 +257,26 @@ class CoordinatorWorker:
                 ]
             )
         )
+        original = sources[-1]
+        proposal = await self.chat_turns.proposal(original.input_id, frozen)
         try:
-            plan, result.usage = await native.generate(HyperPlanningOutput, configuration, prompt)
+            if (
+                proposal
+                and len(sources) == 1
+                and original.revision == 1
+                and not (original.file_rules or memory.fragments or memory.experiences)
+            ):
+                await authorize(binding)
+                plan = proposal
+            else:
+                if proposal:
+                    prompt += (
+                        "\nProposed work from this conversation (context only):\n"
+                        + proposal.model_dump_json()
+                    )
+                plan, result.usage = await native.generate(
+                    HyperPlanningOutput, configuration, prompt
+                )
         except Exception as error:
             if not is_context_overflow(error):
                 raise
@@ -268,7 +288,6 @@ class CoordinatorWorker:
                 result,
                 str(lease.payload["database_epoch"]),
             )
-        original = sources[-1]
         fresh_source = len(sources) == original.revision == 1 and original.work == original.text
         if fresh_source and not original.file_rules:
             plan = document_review_plan(plan, original.text)

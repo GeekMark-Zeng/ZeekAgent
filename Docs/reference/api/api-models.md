@@ -5,11 +5,315 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.167; 524 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.168; 530 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
 Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../archive/history/contracts/api-models-annotated.md).
+
+## CoordinationMemory
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| scope | no | `"user"` | default: "user" |
+| scope_id | yes | `string` | minLength: 1 |
+| content | yes | `string` |  |
+| category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
+| confidence | yes | `number` | minimum: 0; maximum: 1 |
+| source_ids | yes | `Array<string>` |  |
+| source_digest | no | `(string \| null)` |  |
+| never_forget | yes | `boolean` |  |
+| status | yes | `"active" \| "superseded" \| "expired"` |  |
+| supersedes | no | `(string \| null)` |  |
+| basis | yes | `Schemas["CoordinationMemoryBasis"]` |  |
+| source_available | no | `boolean` | default: true |
+
+## CoordinationMemoryBasis
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| input_id | yes | `string` | minLength: 1 |
+| input_revision | yes | `number` | minimum: 1 |
+| input_digest | yes | `string` | minLength: 1 |
+| start_offset | yes | `number` | minimum: 0 |
+| end_offset | yes | `number` | minimum: 1 |
+| strength | yes | `"user_statement" \| "user_correction" \| "inferred_experience" \| "confirmed_experience"` |  |
+| policy_revision | no | `(number \| null)` |  |
+| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+
+## CoordinationMemoryPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| items | yes | `Array<Schemas["CoordinationMemory"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## CoordinationMemoryReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| supersedes | no | `(string \| null)` |  |
+
+## CoordinationMemoryRevision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| content | yes | `string` | minLength: 1 |
+
+## HyperContextSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| has_planning_passages | no | `boolean` | default: false |
+| kind | yes | `"user_input" \| "workspace_report" \| "delivery" \| "file_handoff" \| "requirement" \| "work_item" \| "memory"` |  |
+| resource_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| policy_revision | yes | `number` | minimum: 1 |
+| included | yes | `boolean` |  |
+| available | no | `boolean` | default: true |
+| projection_digest | no | `(string \| null)` |  |
+| label | no | `(string \| null)` |  |
+| input_id | no | `(string \| null)` |  |
+| input_revision | no | `(number \| null)` |  |
+| input_digest | no | `(string \| null)` |  |
+| start_offset | no | `(number \| null)` |  |
+| end_offset | no | `(number \| null)` |  |
+| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+| retrieval_method | no | `("keyword" \| "semantic" \| null)` |  |
+
+## HyperRestoreFile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| path | yes | `string` |  |
+| backup | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
+| last_known | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
+| current_state | no | `("matches" \| "changed" \| "missing" \| "unavailable" \| null)` | default: null |
+
+## HyperRestoreFileVersion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| receipt_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| digest | yes | `(string \| null)` |  |
+
+## HyperRestoreFilePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperRestoreFile"]>` |  |
+| next_cursor | no | `(string \| null)` | default: null |
+
+## HyperRestoreReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| database_epoch | yes | `string` |  |
+| restore_id | yes | `string` |  |
+| restored_at | yes | `string` | format: "date-time" |
+| review_digest | yes | `(string \| null)` |  |
+| comparison | yes | `"matched" \| "original_unavailable" \| "different_lineage" \| "objective_unavailable" \| "legacy_report"` |  |
+| eligibility | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
+| backup_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
+| last_known_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
+| backup_input_revision | yes | `(number \| null)` |  |
+| last_known_input_revision | yes | `(number \| null)` |  |
+| task_count | yes | `number` | minimum: 0 |
+| items | no | `Array<Schemas["HyperRestoreTaskReview"]>` |  |
+| next_cursor | no | `(string \| null)` | default: null |
+
+## HyperRestoreTaskReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| backup | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
+| last_known | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
+| reason | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
+| file_count | no | `number` | default: 0; minimum: 0 |
+| permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
+| continued_input_id | no | `(string \| null)` | default: null |
+
+## HyperRestoreTaskFacts
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| workspace_root | yes | `string` |  |
+| workspace_binding | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| workspace_available | yes | `boolean` |  |
+| outcome | yes | `string` |  |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| management_state | yes | `string` |  |
+| dispatch_state | yes | `string` |  |
+| closure | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| scope_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| session_id | no | `(string \| null)` | default: null |
+| run_id | no | `(string \| null)` | default: null |
+| run_status | no | `(string \| null)` | default: null |
+| generation | no | `(number \| null)` | default: null |
+| run_count | yes | `number` | minimum: 0 |
+| succeeded_operations | yes | `number` | minimum: 0 |
+| unsettled_operations | yes | `number` | minimum: 0 |
+| unsettled_operation_id | no | `(string \| null)` | default: null |
+| published_files | yes | `number` | minimum: 0 |
+| execution_recorded | yes | `boolean` |  |
+
+## HyperResumeRequest
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| restore_review | no | `(Schemas["HyperRestoreDecision"] \| null)` | default: null |
+
+## HyperRestoreDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| restore_id | yes | `string` | minLength: 1 |
+| review_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| remaining_instruction | yes | `string` | minLength: 1 |
+| task_id | no | `(string \| null)` | default: null |
+| permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
+
+## HyperMemoryRetrieval
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider_id | yes | `string` |  |
+| model | yes | `string` |  |
+| status | yes | `"searched" \| "unavailable" \| "source_changed"` |  |
+| indexed_items | no | `number` | default: 0; minimum: 0 |
+| semantic_hits | no | `number` | default: 0; minimum: 0 |
+| elapsed_ms | no | `number` | default: 0; minimum: 0 |
+| usage | no | `Schemas["Usage"]` |  |
+
+## HyperContextDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider_id | yes | `string` |  |
+| endpoint_ref | yes | `string` |  |
+| id | yes | `string` |  |
+| decision_id | yes | `string` |  |
+| job_id | yes | `string` |  |
+| kind | yes | `"planning" \| "report_review"` |  |
+| model_ref | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| requirements_revision | yes | `number` | minimum: 1 |
+| control_epoch | yes | `number` | minimum: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+| source_count | yes | `number` | minimum: 0 |
+| prepared_at | yes | `string` | format: "date-time" |
+
+## HyperObjectiveContext
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| database_epoch | yes | `string` |  |
+| context_epoch | yes | `number` | minimum: 1 |
+| items | yes | `Array<Schemas["HyperContextDecision"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperContextSources
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperContextSource"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperContextClearReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| context_epoch | yes | `number` | minimum: 1 |
+| restarted_decisions | yes | `number` | minimum: 0 |
+
+## HyperContextEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| decision_id | yes | `string` | minLength: 1 |
+| context_epoch | yes | `number` | minimum: 1 |
+
+## HyperContextEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.context.recorded"` |  |
+| payload | yes | `Schemas["HyperContextEventPayload"]` |  |
 
 ## HyperEpochRequest
 
@@ -38,6 +342,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 | work_item_id | yes | `string` |  |
 | workspace_id | yes | `string` |  |
 | workspace_name | yes | `string` |  |
@@ -45,7 +350,6 @@ Additional properties: false. Conditional definitions: none.
 | session_id | yes | `(string \| null)` |  |
 | state | yes | `"pending" \| "held" \| "delivered" \| "cancelled" \| "superseded"` |  |
 | reason | no | `(string \| null)` |  |
-| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 
 ## HyperInputPage
 
@@ -73,11 +377,12 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| interpretation | no | `("conversation" \| null)` |  |
+| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 | file_handoffs | no | `Array<Schemas["HyperFileHandoff"]>` |  |
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | text | yes | `string` | minLength: 1 |
 | execution_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
-| continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 
 ## HyperFileHandoff
 
@@ -117,6 +422,184 @@ Additional properties: false. Conditional definitions: none.
 | digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
 | publication_version | yes | `number` | minimum: 1 |
 
+## HyperHandoffFileSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` | minLength: 1 |
+| session_id | yes | `string` | minLength: 1 |
+| run_id | yes | `string` | minLength: 1 |
+| generation | yes | `number` | minimum: 1 |
+| message_id | yes | `string` | minLength: 1 |
+| path | yes | `string` | minLength: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| revalidated | yes | `boolean` |  |
+
+## HyperProgressHighlight
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| outcome | yes | `string` |  |
+| activity | yes | `string` |  |
+
+## HyperProgressSnapshot
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| captured_at | yes | `string` | format: "date-time" |
+| plan_revision | yes | `number` | minimum: 1 |
+| intent | yes | `"active" \| "paused" \| "stopped"` |  |
+| closure | yes | `"open" \| "completed"` |  |
+| review_required | yes | `boolean` |  |
+| unassigned_required | yes | `number` | minimum: 0 |
+| activities | yes | `{ [key: string]: number }` |  |
+| highlights | no | `Array<Schemas["HyperProgressHighlight"]>` |  |
+| delivery_id | no | `(string \| null)` |  |
+| delivery_revision | no | `(number \| null)` |  |
+| verified_count | no | `(number \| null)` |  |
+
+## HyperReviewAdvice
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| summary | yes | `string` | minLength: 1 |
+| next_steps | yes | `Array<string>` |  |
+| source_numbers | yes | `Array<number>` | minItems: 1 |
+
+## HyperReportReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+
+## HyperWorkspaceReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_purpose | no | `(string \| null)` |  |
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| summary | yes | `string` |  |
+| created_at | yes | `string` | format: "date-time" |
+| review_id | no | `(string \| null)` |  |
+
+## HyperWorkspaceReportPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperWorkspaceReport"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperInquiryReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+| responded_at | no | `(string \| null)` |  |
+| dependency_changes | no | `Array<Schemas["HyperDependencyChange"]>` |  |
+| assignments | no | `Array<Schemas["HyperAcceptanceAssignment"]>` |  |
+| id | yes | `string` |  |
+| kind | yes | `"status" \| "review"` |  |
+| snapshot | yes | `Schemas["HyperProgressSnapshot"]` |  |
+| status | yes | `"recorded" \| "queued" \| "running" \| "answered" \| "blocked" \| "superseded"` |  |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| analysis | no | `(Schemas["HyperReviewAdvice"] \| null)` |  |
+| sources | no | `Array<Schemas["HyperReportReference"]>` |  |
+
+## HyperAcceptanceAssignment
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| requirement_id | yes | `string` |  |
+| text | yes | `string` |  |
+| owner_task_id | yes | `string` |  |
+| owner_outcome | yes | `string` |  |
+| owner_workspace_name | yes | `string` |  |
+| participant_task_ids | yes | `Array<string>` |  |
+| source_report_id | yes | `string` |  |
+| previous_owner | no | `(Schemas["HyperRequirementParticipant"] \| null)` |  |
+
+## HyperDependencyChange
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| edge_id | yes | `string` |  |
+| rule_id | yes | `string` |  |
+| required_result | yes | `string` |  |
+| supplier | yes | `Schemas["HyperRequirementParticipant"]` |  |
+| recipient | yes | `Schemas["HyperRequirementParticipant"]` |  |
+| previous_supplier | no | `(Schemas["HyperRequirementParticipant"] \| null)` |  |
+| previous_edge_id | no | `(string \| null)` |  |
+| source_report_id | yes | `string` |  |
+| source_report | no | `(Schemas["HyperReportReference"] \| null)` |  |
+
+## HyperReviewJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
+| kind | no | `"hyper_review"` | default: "hyper_review" |
+| objective_id | yes | `string` | minLength: 1 |
+| review_id | yes | `string` | minLength: 1 |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| usage | no | `Schemas["Usage"]` |  |
+
+## HyperExperienceJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"hyper_experience"` | default: "hyper_experience" |
+| report_id | yes | `string` | minLength: 1 |
+| proposed | no | `number` | default: 0; minimum: 0 |
+| reason | no | `(string \| null)` | default: null |
+| usage | no | `Schemas["Usage"]` |  |
+
 ## HyperInputSummary
 
 Additional properties: false. Conditional definitions: none.
@@ -141,12 +624,115 @@ Additional properties: false. Conditional definitions: none.
 | created_at | yes | `string` | format: "date-time" |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
 
+## HyperConversationReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| conversation_id | yes | `string` | minLength: 1 |
+| turn_id | yes | `string` | minLength: 1 |
+
+## HyperConversationTurn
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| conversation_id | yes | `string` | minLength: 1 |
+| text | yes | `string` |  |
+| status | yes | `"pending" \| "reply" \| "clarify" \| "delegated" \| "failed"` |  |
+| created_at | yes | `string` | format: "date-time" |
+| responded_at | no | `(string \| null)` |  |
+| reply | no | `(string \| null)` |  |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| objective_id | no | `(string \| null)` |  |
+| input_id | no | `(string \| null)` |  |
+
+## HyperConversationTurnPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperConversationTurn"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperConversationJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"hyper_conversation"` | default: "hyper_conversation" |
+| turn_id | yes | `string` | minLength: 1 |
+| model_ref | no | `(string \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+| usage | no | `Schemas["Usage"]` |  |
+
+## HyperConversationEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| conversation_id | yes | `string` | minLength: 1 |
+
+## HyperConversationEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.conversation.changed"` |  |
+| payload | yes | `Schemas["HyperConversationEventPayload"]` |  |
+
+## HyperConversation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| title | yes | `string` |  |
+| latest_objective_id | yes | `(string \| null)` |  |
+| objective_count | yes | `number` | minimum: 0 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+
+## HyperConversationPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperConversation"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
 ## HyperObjectiveDetail
 
 Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| conversation_id | no | `(string \| null)` |  |
+| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
+| restore_id | no | `(string \| null)` |  |
+| has_reviewed_tasks | no | `boolean` | default: false |
 | id | yes | `string` |  |
 | title | yes | `string` |  |
 | intent | yes | `"active" \| "paused" \| "stopped"` |  |
@@ -163,10 +749,6 @@ Additional properties: false. Conditional definitions: none.
 | unassigned_required | yes | `number` | minimum: 0 |
 | work_item_count | yes | `number` | minimum: 0 |
 | planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` |  |
-| restore_id | no | `(string \| null)` |  |
-| has_reviewed_tasks | no | `boolean` | default: false |
-| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
-| conversation_id | no | `(string \| null)` |  |
 
 ## HyperObjectivePage
 
@@ -183,6 +765,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| conversation_id | no | `(string \| null)` |  |
+| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
 | id | yes | `string` |  |
 | title | yes | `string` |  |
 | intent | yes | `"active" \| "paused" \| "stopped"` |  |
@@ -195,8 +779,6 @@ Additional properties: false. Conditional definitions: none.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
-| conversation_id | no | `(string \| null)` |  |
 
 ## HyperModelPatch
 
@@ -204,11 +786,11 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| enabled | no | `boolean` |  |
 | dispatch_enabled | no | `boolean` |  |
 | max_active_work_items | no | `number` | minimum: 1 |
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | coordinator_model_ref | no | `(string \| null)` |  |
-| enabled | no | `boolean` |  |
 
 ## HyperSourceAssignment
 
@@ -338,9 +920,45 @@ Additional properties: false. Conditional definitions: none.
 | input_revision | yes | `number` | minimum: 1 |
 | requirements_revision | yes | `number` | minimum: 1 |
 | outcome_count | yes | `number` | minimum: 1 |
+| unverified_optional_count | no | `number` | default: 0; minimum: 0 |
 | published_at | yes | `string` | format: "date-time" |
 | joint_reports | no | `Array<Schemas["HyperFinalReport"]>` |  |
-| unverified_optional_count | no | `number` | default: 0; minimum: 0 |
+
+## HyperDeliveryReporting
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| fields | no | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
+| notes | no | `Array<string>` |  |
+
+## HyperDeliveryOutcome
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| joint_check | no | `(Schemas["HyperJointCheck"] \| null)` |  |
+| id | yes | `string` |  |
+| requirement | yes | `string` |  |
+| required | no | `boolean` | default: true |
+| state | yes | `"local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "optional_not_delivered"` |  |
+| reply | no | `(Schemas["HyperReportReference"] \| null)` | default: null |
+| check | no | `(string \| null)` | default: null |
+| verification_summary | no | `(string \| null)` | default: null |
+| snapshot_digest | no | `(string \| null)` | default: null |
+| process_ids | no | `Array<string>` |  |
+| file_version | no | `(Schemas["HyperSourceVersion"] \| null)` | default: null |
+
+## HyperDeliveryOutcomePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperDeliveryOutcome"]>` |  |
+| next_cursor | yes | `(string \| null)` |  |
 
 ## HyperSourceVersion
 
@@ -361,20 +979,20 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| last_joint_attempt | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 | id | yes | `string` |  |
 | source_input_id | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | start | yes | `number` | minimum: 0 |
 | end | yes | `number` | minimum: 1 |
 | text | yes | `string` |  |
+| required | no | `boolean` | default: true |
 | owner_task_id | yes | `(string \| null)` |  |
 | participants | yes | `Array<Schemas["HyperRequirementParticipant"]>` |  |
 | state | yes | `"unassigned" \| "awaiting_workspace" \| "awaiting_evidence" \| "joint_evidence_required" \| "local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "replaced"` |  |
-| evidence | no | `(Schemas["HyperRequirementEvidence"] \| null)` |  |
-| required | no | `boolean` | default: true |
 | replacement_input_id | no | `(string \| null)` |  |
 | replacement_input_revision | no | `(number \| null)` |  |
-| last_joint_attempt | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
+| evidence | no | `(Schemas["HyperRequirementEvidence"] \| null)` |  |
 
 ## HyperRequirementPage
 
@@ -430,6 +1048,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+| responded_at | no | `(string \| null)` |  |
 | input_revision | yes | `number` | minimum: 1 |
 | status | yes | `"queued" \| "planning" \| "proposed" \| "blocked" \| "held" \| "cancelled" \| "superseded"` |  |
 | job_id | yes | `(string \| null)` |  |
@@ -438,8 +1058,19 @@ Additional properties: false. Conditional definitions: none.
 | reason | no | `(string \| null)` |  |
 | plan | no | `(Schemas["HyperPlan"] \| null)` |  |
 | summary | no | `(string \| null)` |  |
-| responded_at | no | `(string \| null)` |  |
-| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+
+## HyperModelFallback
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| from_model_ref | yes | `string` | minLength: 1 |
+| model_ref | yes | `string` | minLength: 1 |
+| provider_id | yes | `string` | minLength: 1 |
+| provider_name | no | `(string \| null)` |  |
+| endpoint_ref | yes | `string` | minLength: 1 |
+| reason | yes | `string` | minLength: 1 |
 
 ## ApprovalContinuationJobResult
 
@@ -460,6 +1091,9 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
+| history_window | no | `(Schemas["HyperPlanningWindow"] \| null)` |  |
+| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
 | kind | no | `"hyper_coordination"` | default: "hyper_coordination" |
 | objective_id | yes | `string` | minLength: 1 |
 | input_revision | yes | `number` | minimum: 1 |
@@ -468,9 +1102,6 @@ Additional properties: false. Conditional definitions: none.
 | reason | no | `(string \| null)` |  |
 | source_refs | no | `Array<string>` |  |
 | usage | no | `Schemas["Usage"]` |  |
-| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
-| history_window | no | `(Schemas["HyperPlanningWindow"] \| null)` |  |
-| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
 
 ## HyperState
 
@@ -481,6 +1112,7 @@ Additional properties: false. Conditional definitions: none.
 | coordinator_id | no | `"hyperagent"` | default: "hyperagent" |
 | database_epoch | yes | `string` |  |
 | dispatch_enabled | yes | `boolean` |  |
+| enabled | no | `boolean` | default: true |
 | max_active_work_items | no | `number` | default: 5; minimum: 1 |
 | config_revision | yes | `number` | minimum: 1 |
 | coordinator_model_ref | yes | `(string \| null)` |  |
@@ -491,7 +1123,62 @@ Additional properties: false. Conditional definitions: none.
 | effective_from | no | `"next_accepted_coordination_job"` | default: "next_accepted_coordination_job" |
 | startup_recovery | no | `(Schemas["StartupRecoveryProgress"] \| null)` | default: null |
 | capacity | no | `(Schemas["HyperExecutionCapacity"] \| null)` | Live on GET. Mutation replay can return a historical snapshot. |
-| enabled | no | `boolean` | default: true |
+
+## HyperExecutionCapacity
+
+All objectives and ordinary sessions share these service slots. Queued managed reservations count once.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| service_limit | yes | `number` | minimum: 1 |
+| managed_limit | yes | `number` | Effective managed limit after applying the service limit.; minimum: 1 |
+| foreground_active | yes | `number` | minimum: 0 |
+| managed_executing | yes | `number` | Includes unsettled work that still holds a slot.; minimum: 0 |
+| managed_reserved | yes | `number` | minimum: 0 |
+| available | yes | `number` | Capacity for additional managed admissions under both limits.; minimum: 0 |
+
+## HyperDispatchEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` | minLength: 1 |
+| task_id | yes | `string` | minLength: 1 |
+| state | yes | `"leased" \| "released"` |  |
+
+## HyperDispatchEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"hyper.dispatch.changed"` |  |
+| payload | yes | `Schemas["HyperDispatchEventPayload"]` |  |
+
+## StartupRecoveryProgress
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| phase | yes | `"checking" \| "completed"` |  |
+| total | yes | `number` | minimum: 0 |
+| remaining | yes | `number` | minimum: 0 |
+| needs_review | yes | `number` | minimum: 0 |
 
 ## HyperObjectiveEventPayload
 
@@ -563,6 +1250,80 @@ Additional properties: false. Conditional definitions: none.
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | text | yes | `string` | minLength: 1 |
 
+## HyperWorkspaceRegistration
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| source_input_id | yes | `Schemas["Id"]` |  |
+| root_path | yes | `string` | minLength: 1; maxLength: 32767 |
+| base_path | no | `(string \| null)` |  |
+| create_directory | no | `boolean` | default: false |
+
+## WorkspaceRegistrationJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"workspace_registration"` |  |
+| outcome | yes | `"registered" \| "created" \| "reused"` |  |
+| root_path | yes | `string` | minLength: 1 |
+| workspace_id | yes | `Schemas["Id"]` |  |
+| source_input_id | yes | `Schemas["Id"]` |  |
+
+## HyperWorkspaceRegistrationState
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| root_path | yes | `string` | minLength: 1 |
+| status | yes | `"queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "succeeded"` |  |
+| job_id | no | `(Schemas["Id"] \| null)` |  |
+| outcome | no | `("registered" \| "created" \| "reused" \| null)` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+| reason | no | `(string \| null)` |  |
+| message | no | `(string \| null)` |  |
+
+## HyperAdoptionCandidate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| session_id | yes | `string` |  |
+| session_title | yes | `string` |  |
+| development_id | yes | `string` |  |
+| goal | yes | `string` |  |
+| run_id | yes | `string` |  |
+| run_status | no | `"queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "paused" \| "succeeded"` | default: "succeeded" |
+| source_version | yes | `string` |  |
+
+## HyperAdoptionPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperAdoptionCandidate"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperTaskAdoption
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| resolution_id | yes | `string` | minLength: 1 |
+| run_id | yes | `string` | minLength: 1 |
+| source_version | yes | `string` | minLength: 1 |
+
 ## HyperTargetLookup
 
 Additional properties: false. Conditional definitions: none.
@@ -588,6 +1349,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| source_input_revision | no | `(number \| null)` | Later original input that added this recipient to the existing plan. |
 | id | yes | `string` |  |
 | version | yes | `number` | minimum: 1 |
 | objective_id | yes | `string` |  |
@@ -602,11 +1364,10 @@ Additional properties: false. Conditional definitions: none.
 | basis | yes | `("id" \| "path" \| "alias" \| "user_choice" \| "native_task" \| "native_run" \| "existing_session" \| "binding" \| null)` |  |
 | work_item_id | yes | `(string \| null)` |  |
 | answer_text | yes | `(string \| null)` |  |
-| instruction_received | no | `boolean` | default: false |
-| adoption_run_id | no | `(string \| null)` |  |
 | existing_task_required | no | `boolean` | default: false |
 | original_execution_ref | no | `(string \| null)` |  |
-| source_input_revision | no | `(number \| null)` | Later original input that added this recipient to the existing plan. |
+| instruction_received | no | `boolean` | default: false |
+| adoption_run_id | no | `(string \| null)` |  |
 
 ## HyperPlanDependency
 
@@ -679,8 +1440,10 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| has_unknown_operations | no | `boolean` | default: false |
 | generation | yes | `number` | minimum: 1 |
 | run_status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
+| verification_strategy | no | `("standard" \| "goal" \| null)` | default: null |
 | reason | no | `(string \| null)` | default: null |
 | development_status | no | `("open" \| "active" \| "waiting" \| "paused" \| "completed" \| "cancelled" \| "recovery_required" \| null)` | default: null |
 | checkpoint_id | no | `(string \| null)` | default: null |
@@ -690,8 +1453,6 @@ Additional properties: false. Conditional definitions: none.
 | delivery_gap | no | `("missing_receipt" \| "unverified_answer" \| null)` | default: null |
 | questions | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | approvals | no | `Array<Schemas["HyperPendingSubject"]>` |  |
-| verification_strategy | no | `("standard" \| "goal" \| null)` | default: null |
-| has_unknown_operations | no | `boolean` | default: false |
 
 ## HyperNotification
 
@@ -721,6 +1482,55 @@ Additional properties: false. Conditional definitions: none.
 | state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | source | no | `(Schemas["HyperNotificationSource"] \| null)` |  |
 
+## HyperNotificationPreferences
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| version | yes | `number` | minimum: 1 |
+| progress_in_conversation | no | `boolean` | default: false |
+| stage_badge | no | `boolean` | default: true |
+
+## HyperNotificationPreferencesPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| progress_in_conversation | no | `boolean` |  |
+| stage_badge | no | `boolean` |  |
+
+## HyperProgressReportPreview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| excerpt | yes | `string` | maxLength: 180 |
+| created_at | yes | `string` | format: "date-time" |
+
+## HyperLatestProgressReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| report | yes | `(Schemas["HyperProgressReportPreview"] \| null)` |  |
+
 ## HyperNotificationPage
 
 Additional properties: false. Conditional definitions: none.
@@ -729,8 +1539,8 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperNotification"]>` |  |
 | unread_count | yes | `number` | minimum: 0 |
-| next_cursor | no | `(string \| null)` |  |
 | reminder_count | no | `(number \| null)` | Returned when the client requests the preference-filtered reminder count. |
+| next_cursor | no | `(string \| null)` |  |
 
 ## HyperNotificationRead
 
@@ -814,12 +1624,12 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| workspace_id | no | `string` | Present when a published workspace result can change directory searches and recent work.; minLength: 1 |
 | objective_id | yes | `string` | minLength: 1 |
 | task_id | yes | `string` | minLength: 1 |
 | source_version | yes | `number` | minimum: 1 |
 | generation | yes | `number` | minimum: 1 |
 | run_status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
-| workspace_id | no | `string` | Present when a published workspace result can change directory searches and recent work.; minLength: 1 |
 
 ## HyperTaskEvent
 
@@ -865,6 +1675,27 @@ Additional properties: false. Conditional definitions: none.
 | control_epoch | yes | `number` | minimum: 1 |
 | version | yes | `number` | minimum: 1 |
 
+## HyperTaskPriorityPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| objective_id | yes | `string` | minLength: 1 |
+| priority | yes | `"normal" \| "urgent"` |  |
+
+## HyperTaskPriorityReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| task_id | yes | `string` |  |
+| priority | yes | `"normal" \| "urgent"` |  |
+| version | yes | `number` | minimum: 1 |
+
 ## HyperTaskSettingsPatch
 
 Additional properties: false. Conditional definitions: allOf, anyOf.
@@ -887,13 +1718,13 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | task_id | yes | `string` |  |
+| task_title | no | `(string \| null)` |  |
 | objective_id | yes | `string` |  |
 | settings_revision | yes | `number` | minimum: 1 |
 | requested_settings | yes | `Schemas["HyperExecutionPreferences"]` |  |
 | model_effect | yes | `"next_turn" \| "pending_restart" \| "unchanged"` |  |
 | permission_effect | yes | `"next_tool" \| "next_run" \| "unchanged"` |  |
 | run_id | no | `(string \| null)` |  |
-| task_title | no | `(string \| null)` |  |
 
 ## HyperInstructionReceipt
 
@@ -912,6 +1743,17 @@ Additional properties: false. Conditional definitions: none.
 | status | no | `"delivered"` | default: "delivered" |
 | delivered_at | yes | `string` | format: "date-time" |
 
+## HyperInstructionSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `string` |  |
+| input_id | yes | `string` |  |
+| input_revision | yes | `number` | minimum: 1 |
+| database_epoch | yes | `string` |  |
+
 ## HyperInstructionPage
 
 Additional properties: false. Conditional definitions: none.
@@ -927,6 +1769,9 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| browser_report | no | `(Schemas["BrowserReportReference"] \| null)` |  |
+| priority | no | `"normal" \| "urgent"` | default: "normal" |
+| dependency_revision | no | `(number \| null)` |  |
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |
 | workspace_id | yes | `string` |  |
@@ -959,9 +1804,6 @@ Additional properties: false. Conditional definitions: none.
 | settings_source | no | `"original_instruction" \| "work_item"` | default: "original_instruction" |
 | model_change_status | no | `("pending" \| "held" \| null)` |  |
 | permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
-| dependency_revision | no | `(number \| null)` |  |
-| priority | no | `"normal" \| "urgent"` | default: "normal" |
-| browser_report | no | `(Schemas["BrowserReportReference"] \| null)` |  |
 
 ## HyperTaskPage
 
@@ -978,6 +1820,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| priority | no | `"normal" \| "urgent"` | default: "normal" |
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |
 | workspace_id | yes | `string` |  |
@@ -989,7 +1832,131 @@ Additional properties: false. Conditional definitions: none.
 | dependency_count | yes | `number` | minimum: 0 |
 | version | yes | `number` | minimum: 1 |
 | activity | yes | `"registered" \| "ready" \| "dispatched" \| "dispatch_blocked" \| "waiting_dependency" \| "waiting_session" \| "awaiting_revalidation" \| "awaiting_plan" \| "optional_deferred" \| "paused" \| "stopped" \| "detached" \| "review_required" \| "workspace_unavailable" \| "workspace_dispatch_paused" \| "queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "verifying_checkpoint" \| "checking_startup" \| "preparing_workspace" \| "waiting_capacity" \| "resume_waiting_capacity" \| "approved_waiting_capacity" \| "resume_queued" \| "run_paused" \| "stopping" \| "execution_finished" \| "execution_failed" \| "session_unavailable"` |  |
-| priority | no | `"normal" \| "urgent"` | default: "normal" |
+
+## HyperProfileEdit
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| workspace_version | yes | `number` | minimum: 1 |
+| action | yes | `"add" \| "rename" \| "remove"` |  |
+| alias | yes | `string` |  |
+| previous_alias | no | `(string \| null)` |  |
+
+## HyperWorkspaceActivityRef
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"report" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| task_id | yes | `string` |  |
+
+## HyperWorkspaceActivity
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"report" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| task_id | yes | `string` |  |
+| objective_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| occurred_at | yes | `string` | format: "date-time" |
+| summary | yes | `string` |  |
+
+## HyperWorkspaceActivityPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperWorkspaceActivity"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperPurposeEvidence
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| task_id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| objective_id | yes | `string` |  |
+| reported_at | yes | `string` | format: "date-time" |
+| summary | yes | `string` |  |
+
+## HyperPurposeSuggestion
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| description | yes | `string` |  |
+| source | yes | `Schemas["HyperPurposeEvidence"]` |  |
+
+## HyperWorkspaceProfileReview
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| checked_state | no | `("unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting" \| null)` |  |
+| workspace_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| database_epoch | yes | `string` |  |
+| description | yes | `string` |  |
+| state | yes | `"unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting"` |  |
+| verified_source | no | `(Schemas["HyperPurposeEvidence"] \| null)` |  |
+| checked_at | no | `(string \| null)` |  |
+| suggestions | yes | `Array<Schemas["HyperPurposeSuggestion"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperPurposeDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| decision | yes | `"accept" \| "ignore"` |  |
+| source_id | yes | `string` | minLength: 1 |
+| source_version | yes | `number` | minimum: 1 |
+| source_digest | yes | `string` | minLength: 1 |
+
+## HyperPurposeDecisionReceipt
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| suggestion_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| decision | yes | `"accept" \| "ignore"` |  |
+| source_id | yes | `string` |  |
+| decided_at | yes | `string` | format: "date-time" |
 
 ## HyperWorkspaceSummary
 
@@ -997,15 +1964,35 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| id | yes | `string` |  |
-| version | yes | `number` | minimum: 1 |
-| name | yes | `string` |  |
-| root_path | yes | `string` |  |
+| recent_match | no | `(Schemas["HyperWorkspaceActivityRef"] \| null)` |  |
 | description | no | `string` | default: "" |
 | aliases | no | `Array<string>` |  |
 | binding_revision | no | `(number \| null)` |  |
 | location_epoch | no | `number` | default: 1; minimum: 1 |
-| recent_match | no | `(Schemas["HyperWorkspaceActivityRef"] \| null)` |  |
+| id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| name | yes | `string` |  |
+| root_path | yes | `string` |  |
+
+## HyperWorkspacePolicy
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| intake | yes | `"inherit" \| "paused"` |  |
+| workspace_id | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+
+## HyperWorkspacePolicyPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| intake | yes | `"inherit" \| "paused"` |  |
 
 ## HyperWorkspacePage
 
@@ -1431,6 +2418,9 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| description | no | `string` | default: ""; maxLength: 2048 |
+| aliases | no | `Array<string>` | maxItems: 32 |
+| modified_at | no | `(string \| null)` |  |
 | id | yes | `string` | minLength: 1 |
 | version | no | `number` | default: 1; minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
@@ -1443,9 +2433,6 @@ Additional properties: false. Conditional definitions: none.
 | configuration_version | no | `number` | default: 1; minimum: 1 |
 | execution_backends | no | `Array<"trusted_local" \| "isolated">` |  |
 | diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
-| description | no | `string` | default: ""; maxLength: 2048 |
-| aliases | no | `Array<string>` | maxItems: 32 |
-| modified_at | no | `(string \| null)` |  |
 
 ## WorkspaceCreate
 
@@ -1453,10 +2440,10 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| root_path | yes | `string` | minLength: 1 |
-| name | no | `string` | minLength: 1 |
 | description | no | `string` | default: ""; maxLength: 2048 |
 | aliases | no | `Array<string>` | maxItems: 32 |
+| root_path | yes | `string` | minLength: 1 |
+| name | no | `string` | minLength: 1 |
 
 ## WorkspacePatch
 
@@ -1464,10 +2451,10 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| name | no | `string` | minLength: 1 |
-| archived | no | `boolean` |  |
 | description | no | `string` | maxLength: 2048 |
 | aliases | no | `Array<string>` | maxItems: 32 |
+| name | no | `string` | minLength: 1 |
+| archived | no | `boolean` |  |
 
 ## EffectiveConfiguration
 
@@ -1690,6 +2677,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| pending_hyper_adoption | no | `(string \| null)` | Selected work item awaiting a native execution boundary. Selection grants no execution authority. |
 | execution_limit_ref | no | `(string \| null)` |  |
 | execution_limit | no | `(Schemas["RunExecutionLimit"] \| null)` |  |
 | awaiting_children | no | `boolean` | The coordinator waits for background child progress; this run remains active.; default: false |
@@ -1717,7 +2705,6 @@ Additional properties: true. Conditional definitions: none.
 | retry_of_run_id | no | `(Schemas["Id"] \| null)` |  |
 | phases | yes | `Array<Schemas["PhaseSummary"]>` |  |
 | development_id | no | `(string \| null)` | default: null |
-| pending_hyper_adoption | no | `(string \| null)` | Selected work item awaiting a native execution boundary. Selection grants no execution authority. |
 
 ## RunExecutionLimit
 
@@ -1727,6 +2714,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| development_history_only | no | `boolean` | Restrict automatic conversation history to this independent development.; default: false |
+| source_passages_verified | no | `boolean` | default: false |
 | allowed_model_routes | no | `({ [key: string]: string } \| null)` |  |
 | id | yes | `Schemas["Id"]` |  |
 | work_item_id | yes | `Schemas["Id"]` |  |
@@ -1735,8 +2724,6 @@ Additional properties: false. Conditional definitions: none.
 | permission_level | yes | `"workspace_readonly" \| "workspace_full" \| "full"` |  |
 | authorized_permission | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
 | permission_epoch | no | `number` | default: 0; minimum: 0 |
-| source_passages_verified | no | `boolean` | default: false |
-| development_history_only | no | `boolean` | Restrict automatic conversation history to this independent development.; default: false |
 
 ## Invocation
 
@@ -2000,7 +2987,7 @@ Additional properties: true. Conditional definitions: allOf.
 | version | yes | `number` | minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| kind | yes | `"workspace_import" \| "workspace_registration" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "hyper_review" \| "hyper_experience" \| "session_title" \| "session_delete"` |  |
+| kind | yes | `"workspace_import" \| "workspace_registration" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "approval_continuation" \| "hyper_coordination" \| "hyper_conversation" \| "hyper_review" \| "hyper_experience" \| "session_title" \| "session_delete"` |  |
 | status | yes | `Schemas["JobStatus"]` |  |
 | run_id | no | `(Schemas["Id"] \| null)` |  |
 | attempts | yes | `number` | minimum: 0 |
@@ -2322,13 +3309,37 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| database_epoch | no | `string \| null` | Check the supplied database generation before evidence preparation, replay and commit.; default: null; minLength: 1 |
 | expected_version | yes | `number` | minimum: 1 |
 | action_digest | yes | `Schemas["Digest"]` |  |
 | outcome | yes | `"confirmed_succeeded" \| "confirmed_not_executed" \| "abort"` |  |
 | evidence_artifact_ids | yes | `Array<Schemas["Id"]>` | minItems: 1 |
 | result | no | `Schemas["JsonValue"]` | For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or GitJobResult is required. The receipt must match the frozen preview visibility or Git operation, branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation. MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id. MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation, sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and known tool origins must belong to this operation. Result artifacts are retained alongside evidence. Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation; otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required. Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot identifiers must match the frozen command and identify retained snapshots owned by this operation and working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process outputs must be complete and match the process and stream. Uploaded logs are published as immutable process outputs with reconciled_from provenance. The response contains the canonical result and may differ from input. Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit snapshot_status=unavailable requires at least one side with all three references null; other sides remain verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and does not repeat the file effect. Verified snapshot dependencies receive retention pins. External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content, and edits are recomputed when original bytes are available. Deletion has a null digest and after reference; creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing original edit bytes prevent full transformation verification; the resulting digest remains a human attestation. Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file. |
 | note | yes | `string` | minLength: 1 |
-| database_epoch | no | `string \| null` | Check the supplied database generation before evidence preparation, replay and commit.; default: null; minLength: 1 |
+
+## UnknownOperationReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| created_at | yes | `string` | format: "date-time" |
+| version | yes | `number` | minimum: 1 |
+| generation | yes | `number` | minimum: 1 |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| tool | no | `string \| null` | default: null |
+
+## UnknownOperationPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1 |
+| has_running_operations | no | `boolean` | A native operation or its owned process is still executing and prevents continuation.; default: false |
+| items | yes | `Array<Schemas["UnknownOperationReference"]>` |  |
+| next_cursor | no | `string \| null` | default: null |
 
 ## Approval
 
@@ -2565,6 +3576,37 @@ Additional properties: true. Conditional definitions: none.
 | items | yes | `Array<Schemas["Process"]>` |  |
 | next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
 | snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## BrowserScreenshot
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| step | yes | `number` | minimum: 0 |
+| artifact_id | yes | `string` | minLength: 1 |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| filename | yes | `string` | minLength: 1 |
+| media_type | yes | `"image/png" \| "image/jpeg"` |  |
+
+## BrowserReportReference
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` | minLength: 1 |
+| generation | yes | `number` | minimum: 1 |
+| process_id | yes | `string` | minLength: 1 |
+| report_artifact_id | yes | `string` | minLength: 1 |
+
+## BrowserScreenshots
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["BrowserScreenshot"]>` |  |
 
 ## ChangeSetPage
 
@@ -4356,6 +5398,38 @@ Additional properties: true. Conditional definitions: none.
 | type | yes | `"recovery.required"` |  |
 | payload | yes | `Schemas["RecoveryEventPayload"]` |  |
 
+## RunRecoveryChangedEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| operation_id | yes | `Schemas["Id"]` |  |
+| operation_version | yes | `number` | minimum: 1 |
+| operation_generation | yes | `number` | Generation that issued the original operation.; minimum: 1 |
+| status | yes | `"unknown" \| "succeeded" \| "not_started" \| "failed"` |  |
+| source | yes | `"user" \| "executor"` |  |
+
+## RunRecoveryChangedEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"run.recovery.changed"` |  |
+| payload | yes | `Schemas["RunRecoveryChangedEventPayload"]` |  |
+
 ## UsageEventPayload
 
 Additional properties: true. Conditional definitions: none.
@@ -4647,11 +5721,11 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| workspace_ids | no | `Array<Schemas["Id"]>` | Workspaces checked together when resource_kind is workspace_profile_checks.; minItems: 1; maxItems: 200; uniqueItems: true |
 | resource_id | yes | `Schemas["Id"]` |  |
 | resource_kind | yes | `string` |  |
 | version | yes | `number` | minimum: 1 |
 | config_digest | yes | `Schemas["Digest"]` |  |
-| workspace_ids | no | `Array<Schemas["Id"]>` | Workspaces checked together when resource_kind is workspace_profile_checks.; minItems: 1; maxItems: 200; uniqueItems: true |
 
 ## ConfigurationEvent
 
@@ -4677,7 +5751,7 @@ Additional properties: true. Conditional definitions: none.
 
 One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
 
-Type: `(Schemas["HyperContextEvent"] \| Schemas["HyperDispatchEvent"] \| Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["RunRecoveryChangedEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
+Type: `(Schemas["HyperContextEvent"] \| Schemas["HyperDispatchEvent"] \| Schemas["HyperObjectiveEvent"] \| Schemas["HyperInputEvent"] \| Schemas["HyperConversationEvent"] \| Schemas["HyperTaskEvent"] \| Schemas["HyperNotificationEvent"] \| Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["RunRecoveryChangedEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"] \| Schemas["FileChangeEvent"])`.
 
 ## WorkspaceImportJobResult
 
@@ -4858,7 +5932,7 @@ Additional properties: false. Conditional definitions: none.
 
 ## JobResult
 
-Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["HyperReviewJobResult"] \| Schemas["HyperExperienceJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceRegistrationJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
+Type: `(Schemas["ApprovalContinuationJobResult"] \| Schemas["HyperCoordinationJobResult"] \| Schemas["HyperConversationJobResult"] \| Schemas["HyperReviewJobResult"] \| Schemas["HyperExperienceJobResult"] \| Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceRegistrationJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
 
 ## RunQuestion
 
@@ -5884,956 +6958,6 @@ Additional properties: false. Conditional definitions: none.
 | updated_session_ids | no | `Array<string>` |  |
 | copied_credential_ids | no | `Array<string>` |  |
 
-## HyperProgressSnapshot
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| captured_at | yes | `string` | format: "date-time" |
-| plan_revision | yes | `number` | minimum: 1 |
-| intent | yes | `"active" \| "paused" \| "stopped"` |  |
-| closure | yes | `"open" \| "completed"` |  |
-| review_required | yes | `boolean` |  |
-| unassigned_required | yes | `number` | minimum: 0 |
-| activities | yes | `{ [key: string]: number }` |  |
-| highlights | no | `Array<Schemas["HyperProgressHighlight"]>` |  |
-| delivery_id | no | `(string \| null)` |  |
-| delivery_revision | no | `(number \| null)` |  |
-| verified_count | no | `(number \| null)` |  |
-
-## HyperReviewAdvice
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| summary | yes | `string` | minLength: 1 |
-| next_steps | yes | `Array<string>` |  |
-| source_numbers | yes | `Array<number>` | minItems: 1 |
-
-## HyperReportReference
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| task_id | yes | `string` |  |
-| session_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-
-## HyperWorkspaceReport
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| task_id | yes | `string` |  |
-| session_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-| summary | yes | `string` |  |
-| created_at | yes | `string` | format: "date-time" |
-| review_id | no | `(string \| null)` |  |
-| workspace_purpose | no | `(string \| null)` |  |
-
-## HyperWorkspaceReportPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperWorkspaceReport"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperInquiryReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"status" \| "review"` |  |
-| snapshot | yes | `Schemas["HyperProgressSnapshot"]` |  |
-| status | yes | `"recorded" \| "queued" \| "running" \| "answered" \| "blocked" \| "superseded"` |  |
-| model_ref | no | `(string \| null)` |  |
-| reason | no | `(string \| null)` |  |
-| analysis | no | `(Schemas["HyperReviewAdvice"] \| null)` |  |
-| sources | no | `Array<Schemas["HyperReportReference"]>` |  |
-| assignments | no | `Array<Schemas["HyperAcceptanceAssignment"]>` |  |
-| dependency_changes | no | `Array<Schemas["HyperDependencyChange"]>` |  |
-| responded_at | no | `(string \| null)` |  |
-| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
-
-## HyperReviewJobResult
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| kind | no | `"hyper_review"` | default: "hyper_review" |
-| objective_id | yes | `string` | minLength: 1 |
-| review_id | yes | `string` | minLength: 1 |
-| model_ref | no | `(string \| null)` |  |
-| reason | no | `(string \| null)` |  |
-| usage | no | `Schemas["Usage"]` |  |
-| memory_retrieval | no | `(Schemas["HyperMemoryRetrieval"] \| null)` |  |
-| fallback | no | `(Schemas["HyperModelFallback"] \| null)` |  |
-
-## HyperProfileEdit
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| workspace_version | yes | `number` | minimum: 1 |
-| action | yes | `"add" \| "rename" \| "remove"` |  |
-| alias | yes | `string` |  |
-| previous_alias | no | `(string \| null)` |  |
-
-## HyperWorkspaceActivity
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"report" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| objective_id | yes | `string` |  |
-| task_id | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| session_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-| occurred_at | yes | `string` | format: "date-time" |
-| summary | yes | `string` |  |
-
-## HyperWorkspaceActivityPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperWorkspaceActivity"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperWorkspaceActivityRef
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"report" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| task_id | yes | `string` |  |
-
-## HyperPurposeEvidence
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| task_id | yes | `string` |  |
-| session_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-| objective_id | yes | `string` |  |
-| reported_at | yes | `string` | format: "date-time" |
-| summary | yes | `string` |  |
-
-## HyperPurposeSuggestion
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| description | yes | `string` |  |
-| source | yes | `Schemas["HyperPurposeEvidence"]` |  |
-
-## HyperWorkspaceProfileReview
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| workspace_id | yes | `string` |  |
-| version | yes | `number` | minimum: 1 |
-| database_epoch | yes | `string` |  |
-| description | yes | `string` |  |
-| state | yes | `"unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting"` |  |
-| verified_source | no | `(Schemas["HyperPurposeEvidence"] \| null)` |  |
-| checked_at | no | `(string \| null)` |  |
-| suggestions | yes | `Array<Schemas["HyperPurposeSuggestion"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-| checked_state | no | `("unverified" \| "verified" \| "stale" \| "review_needed" \| "conflicting" \| null)` |  |
-
-## HyperPurposeDecision
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| decision | yes | `"accept" \| "ignore"` |  |
-| source_id | yes | `string` | minLength: 1 |
-| source_version | yes | `number` | minimum: 1 |
-| source_digest | yes | `string` | minLength: 1 |
-
-## HyperPurposeDecisionReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| suggestion_id | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| version | yes | `number` | minimum: 1 |
-| decision | yes | `"accept" \| "ignore"` |  |
-| source_id | yes | `string` |  |
-| decided_at | yes | `string` | format: "date-time" |
-
-## HyperAdoptionCandidate
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| session_id | yes | `string` |  |
-| session_title | yes | `string` |  |
-| development_id | yes | `string` |  |
-| goal | yes | `string` |  |
-| run_id | yes | `string` |  |
-| source_version | yes | `string` |  |
-| run_status | no | `"queued" \| "running" \| "waiting_input" \| "waiting_approval" \| "paused" \| "succeeded"` | default: "succeeded" |
-
-## HyperAdoptionPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperAdoptionCandidate"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperTaskAdoption
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| resolution_id | yes | `string` | minLength: 1 |
-| run_id | yes | `string` | minLength: 1 |
-| source_version | yes | `string` | minLength: 1 |
-
-## HyperAcceptanceAssignment
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| requirement_id | yes | `string` |  |
-| text | yes | `string` |  |
-| owner_task_id | yes | `string` |  |
-| owner_outcome | yes | `string` |  |
-| owner_workspace_name | yes | `string` |  |
-| participant_task_ids | yes | `Array<string>` |  |
-| source_report_id | yes | `string` |  |
-| previous_owner | no | `(Schemas["HyperRequirementParticipant"] \| null)` |  |
-
-## HyperContextSource
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| kind | yes | `"user_input" \| "workspace_report" \| "delivery" \| "file_handoff" \| "requirement" \| "work_item" \| "memory"` |  |
-| resource_id | yes | `string` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| policy_revision | yes | `number` | minimum: 1 |
-| included | yes | `boolean` |  |
-| available | no | `boolean` | default: true |
-| projection_digest | no | `(string \| null)` |  |
-| label | no | `(string \| null)` |  |
-| input_id | no | `(string \| null)` |  |
-| input_revision | no | `(number \| null)` |  |
-| input_digest | no | `(string \| null)` |  |
-| start_offset | no | `(number \| null)` |  |
-| end_offset | no | `(number \| null)` |  |
-| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
-| retrieval_method | no | `("keyword" \| "semantic" \| null)` |  |
-| has_planning_passages | no | `boolean` | default: false |
-
-## HyperContextDecision
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| decision_id | yes | `string` |  |
-| job_id | yes | `string` |  |
-| kind | yes | `"planning" \| "report_review"` |  |
-| model_ref | yes | `string` |  |
-| input_revision | yes | `number` | minimum: 1 |
-| requirements_revision | yes | `number` | minimum: 1 |
-| control_epoch | yes | `number` | minimum: 1 |
-| context_epoch | yes | `number` | minimum: 1 |
-| source_count | yes | `number` | minimum: 0 |
-| prepared_at | yes | `string` | format: "date-time" |
-| provider_id | yes | `string` |  |
-| endpoint_ref | yes | `string` |  |
-
-## HyperObjectiveContext
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| database_epoch | yes | `string` |  |
-| context_epoch | yes | `number` | minimum: 1 |
-| items | yes | `Array<Schemas["HyperContextDecision"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperContextSources
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperContextSource"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## HyperContextClearReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| context_epoch | yes | `number` | minimum: 1 |
-| restarted_decisions | yes | `number` | minimum: 0 |
-
-## HyperContextEventPayload
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` | minLength: 1 |
-| decision_id | yes | `string` | minLength: 1 |
-| context_epoch | yes | `number` | minimum: 1 |
-
-## HyperContextEvent
-
-Additional properties: true. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| schema_version | yes | `"1.0"` |  |
-| event_id | yes | `Schemas["Id"]` |  |
-| sequence | yes | `number` | minimum: 1 |
-| session_id | yes | `(Schemas["Id"] \| null)` |  |
-| turn_id | yes | `(Schemas["Id"] \| null)` |  |
-| run_id | yes | `(Schemas["Id"] \| null)` |  |
-| job_id | yes | `(Schemas["Id"] \| null)` |  |
-| generation | yes | `(number \| null)` |  |
-| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
-| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
-| timestamp | yes | `string` | format: "date-time" |
-| type | yes | `"hyper.context.recorded"` |  |
-| payload | yes | `Schemas["HyperContextEventPayload"]` |  |
-
-## CoordinationMemory
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` | minLength: 1 |
-| version | no | `number` | default: 1; minimum: 1 |
-| created_at | yes | `string` | format: "date-time" |
-| updated_at | yes | `string` | format: "date-time" |
-| scope | no | `"user"` | default: "user" |
-| scope_id | yes | `string` | minLength: 1 |
-| content | yes | `string` |  |
-| category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
-| confidence | yes | `number` | minimum: 0; maximum: 1 |
-| source_ids | yes | `Array<string>` |  |
-| source_digest | no | `(string \| null)` |  |
-| never_forget | yes | `boolean` |  |
-| status | yes | `"active" \| "superseded" \| "expired"` |  |
-| supersedes | no | `(string \| null)` |  |
-| basis | yes | `Schemas["CoordinationMemoryBasis"]` |  |
-| source_available | no | `boolean` | default: true |
-
-## CoordinationMemoryBasis
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` | minLength: 1 |
-| input_id | yes | `string` | minLength: 1 |
-| input_revision | yes | `number` | minimum: 1 |
-| input_digest | yes | `string` | minLength: 1 |
-| start_offset | yes | `number` | minimum: 0 |
-| end_offset | yes | `number` | minimum: 1 |
-| strength | yes | `"user_statement" \| "user_correction" \| "inferred_experience" \| "confirmed_experience"` |  |
-| policy_revision | no | `(number \| null)` |  |
-| report | no | `(Schemas["HyperReportReference"] \| null)` |  |
-
-## CoordinationMemoryPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1 |
-| items | yes | `Array<Schemas["CoordinationMemory"]>` |  |
-| next_cursor | no | `(string \| null)` |  |
-
-## CoordinationMemoryReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` | minLength: 1 |
-| version | yes | `number` | minimum: 1 |
-| supersedes | no | `(string \| null)` |  |
-
-## CoordinationMemoryRevision
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1 |
-| content | yes | `string` | minLength: 1 |
-
-## HyperDependencyChange
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| edge_id | yes | `string` |  |
-| rule_id | yes | `string` |  |
-| required_result | yes | `string` |  |
-| supplier | yes | `Schemas["HyperRequirementParticipant"]` |  |
-| recipient | yes | `Schemas["HyperRequirementParticipant"]` |  |
-| previous_supplier | no | `(Schemas["HyperRequirementParticipant"] \| null)` |  |
-| previous_edge_id | no | `(string \| null)` |  |
-| source_report_id | yes | `string` |  |
-| source_report | no | `(Schemas["HyperReportReference"] \| null)` |  |
-
-## HyperExperienceJobResult
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| kind | no | `"hyper_experience"` | default: "hyper_experience" |
-| report_id | yes | `string` | minLength: 1 |
-| proposed | no | `number` | default: 0; minimum: 0 |
-| reason | no | `(string \| null)` | default: null |
-| usage | no | `Schemas["Usage"]` |  |
-
-## HyperMemoryRetrieval
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| provider_id | yes | `string` |  |
-| model | yes | `string` |  |
-| status | yes | `"searched" \| "unavailable" \| "source_changed"` |  |
-| indexed_items | no | `number` | default: 0; minimum: 0 |
-| semantic_hits | no | `number` | default: 0; minimum: 0 |
-| elapsed_ms | no | `number` | default: 0; minimum: 0 |
-| usage | no | `Schemas["Usage"]` |  |
-
-## HyperRestoreReview
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| database_epoch | yes | `string` |  |
-| restore_id | yes | `string` |  |
-| restored_at | yes | `string` | format: "date-time" |
-| review_digest | yes | `(string \| null)` |  |
-| comparison | yes | `"matched" \| "original_unavailable" \| "different_lineage" \| "objective_unavailable" \| "legacy_report"` |  |
-| eligibility | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
-| backup_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
-| last_known_intent | yes | `("active" \| "paused" \| "stopped" \| null)` |  |
-| backup_input_revision | yes | `(number \| null)` |  |
-| last_known_input_revision | yes | `(number \| null)` |  |
-| task_count | yes | `number` | minimum: 0 |
-| items | no | `Array<Schemas["HyperRestoreTaskReview"]>` |  |
-| next_cursor | no | `(string \| null)` | default: null |
-
-## HyperRestoreTaskReview
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| task_id | yes | `string` |  |
-| backup | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
-| last_known | yes | `(Schemas["HyperRestoreTaskFacts"] \| null)` |  |
-| reason | yes | `"new_instruction_allowed" \| "stopped" \| "history_unavailable" \| "execution_recorded" \| "unknown_effects" \| "workspace_changed" \| "scope_changed" \| "requires_reconciliation" \| "dependency_review_required" \| "partially_readmitted" \| "readmitted"` |  |
-| file_count | no | `number` | default: 0; minimum: 0 |
-| permission_ceiling | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
-| continued_input_id | no | `(string \| null)` | default: null |
-
-## HyperRestoreTaskFacts
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| workspace_root | yes | `string` |  |
-| workspace_binding | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
-| workspace_available | yes | `boolean` |  |
-| outcome | yes | `string` |  |
-| intent | yes | `"active" \| "paused" \| "stopped"` |  |
-| management_state | yes | `string` |  |
-| dispatch_state | yes | `string` |  |
-| closure | yes | `string` |  |
-| input_revision | yes | `number` | minimum: 1 |
-| scope_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
-| session_id | no | `(string \| null)` | default: null |
-| run_id | no | `(string \| null)` | default: null |
-| run_status | no | `(string \| null)` | default: null |
-| generation | no | `(number \| null)` | default: null |
-| run_count | yes | `number` | minimum: 0 |
-| succeeded_operations | yes | `number` | minimum: 0 |
-| unsettled_operations | yes | `number` | minimum: 0 |
-| unsettled_operation_id | no | `(string \| null)` | default: null |
-| published_files | yes | `number` | minimum: 0 |
-| execution_recorded | yes | `boolean` |  |
-
-## HyperResumeRequest
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| restore_review | no | `(Schemas["HyperRestoreDecision"] \| null)` | default: null |
-
-## HyperRestoreDecision
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| restore_id | yes | `string` | minLength: 1 |
-| review_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
-| remaining_instruction | yes | `string` | minLength: 1 |
-| task_id | no | `(string \| null)` | default: null |
-| permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` | default: null |
-
-## HyperRestoreFile
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| path | yes | `string` |  |
-| backup | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
-| last_known | yes | `(Schemas["HyperRestoreFileVersion"] \| null)` |  |
-| current_state | no | `("matches" \| "changed" \| "missing" \| "unavailable" \| null)` | default: null |
-
-## HyperRestoreFileVersion
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| receipt_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-| digest | yes | `(string \| null)` |  |
-
-## HyperRestoreFilePage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperRestoreFile"]>` |  |
-| next_cursor | no | `(string \| null)` | default: null |
-
-## StartupRecoveryProgress
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| phase | yes | `"checking" \| "completed"` |  |
-| total | yes | `number` | minimum: 0 |
-| remaining | yes | `number` | minimum: 0 |
-| needs_review | yes | `number` | minimum: 0 |
-
-## HyperExecutionCapacity
-
-All objectives and ordinary sessions share these service slots. Queued managed reservations count once.
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| service_limit | yes | `number` | minimum: 1 |
-| managed_limit | yes | `number` | Effective managed limit after applying the service limit.; minimum: 1 |
-| foreground_active | yes | `number` | minimum: 0 |
-| managed_executing | yes | `number` | Includes unsettled work that still holds a slot.; minimum: 0 |
-| managed_reserved | yes | `number` | minimum: 0 |
-| available | yes | `number` | Capacity for additional managed admissions under both limits.; minimum: 0 |
-
-## HyperDispatchEventPayload
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` | minLength: 1 |
-| task_id | yes | `string` | minLength: 1 |
-| state | yes | `"leased" \| "released"` |  |
-
-## HyperDispatchEvent
-
-Additional properties: true. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| schema_version | yes | `"1.0"` |  |
-| event_id | yes | `Schemas["Id"]` |  |
-| sequence | yes | `number` | minimum: 1 |
-| session_id | yes | `(Schemas["Id"] \| null)` |  |
-| turn_id | yes | `(Schemas["Id"] \| null)` |  |
-| run_id | yes | `(Schemas["Id"] \| null)` |  |
-| job_id | yes | `(Schemas["Id"] \| null)` |  |
-| generation | yes | `(number \| null)` |  |
-| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
-| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
-| timestamp | yes | `string` | format: "date-time" |
-| type | yes | `"hyper.dispatch.changed"` |  |
-| payload | yes | `Schemas["HyperDispatchEventPayload"]` |  |
-
-## HyperTaskPriorityPatch
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| objective_id | yes | `string` | minLength: 1 |
-| priority | yes | `"normal" \| "urgent"` |  |
-
-## HyperTaskPriorityReceipt
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| task_id | yes | `string` |  |
-| priority | yes | `"normal" \| "urgent"` |  |
-| version | yes | `number` | minimum: 1 |
-
-## HyperHandoffFileSource
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| workspace_id | yes | `string` | minLength: 1 |
-| session_id | yes | `string` | minLength: 1 |
-| run_id | yes | `string` | minLength: 1 |
-| generation | yes | `number` | minimum: 1 |
-| message_id | yes | `string` | minLength: 1 |
-| path | yes | `string` | minLength: 1 |
-| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
-| revalidated | yes | `boolean` |  |
-
-## BrowserScreenshot
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| step | yes | `number` | minimum: 0 |
-| artifact_id | yes | `string` | minLength: 1 |
-| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
-| filename | yes | `string` | minLength: 1 |
-| media_type | yes | `"image/png" \| "image/jpeg"` |  |
-
-## BrowserScreenshots
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["BrowserScreenshot"]>` |  |
-
-## BrowserReportReference
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| run_id | yes | `string` | minLength: 1 |
-| generation | yes | `number` | minimum: 1 |
-| process_id | yes | `string` | minLength: 1 |
-| report_artifact_id | yes | `string` | minLength: 1 |
-
-## HyperInstructionSource
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| input_id | yes | `string` |  |
-| input_revision | yes | `number` | minimum: 1 |
-| database_epoch | yes | `string` |  |
-
-## UnknownOperationReference
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `Schemas["Id"]` |  |
-| created_at | yes | `string` | format: "date-time" |
-| version | yes | `number` | minimum: 1 |
-| generation | yes | `number` | minimum: 1 |
-| action_digest | yes | `Schemas["Digest"]` |  |
-| tool | no | `string \| null` | default: null |
-
-## UnknownOperationPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1 |
-| items | yes | `Array<Schemas["UnknownOperationReference"]>` |  |
-| next_cursor | no | `string \| null` | default: null |
-| has_running_operations | no | `boolean` | A native operation or its owned process is still executing and prevents continuation.; default: false |
-
-## RunRecoveryChangedEventPayload
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| operation_id | yes | `Schemas["Id"]` |  |
-| operation_version | yes | `number` | minimum: 1 |
-| operation_generation | yes | `number` | Generation that issued the original operation.; minimum: 1 |
-| status | yes | `"unknown" \| "succeeded" \| "not_started" \| "failed"` |  |
-| source | yes | `"user" \| "executor"` |  |
-
-## RunRecoveryChangedEvent
-
-Additional properties: true. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| schema_version | yes | `"1.0"` |  |
-| event_id | yes | `Schemas["Id"]` |  |
-| sequence | yes | `number` | minimum: 1 |
-| session_id | yes | `Schemas["Id"]` |  |
-| turn_id | yes | `(Schemas["Id"] \| null)` |  |
-| run_id | yes | `Schemas["Id"]` |  |
-| job_id | yes | `(Schemas["Id"] \| null)` |  |
-| generation | yes | `number` | minimum: 1 |
-| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
-| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
-| timestamp | yes | `string` | format: "date-time" |
-| type | yes | `"run.recovery.changed"` |  |
-| payload | yes | `Schemas["RunRecoveryChangedEventPayload"]` |  |
-
-## HyperWorkspacePolicy
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| intake | yes | `"inherit" \| "paused"` |  |
-| workspace_id | yes | `string` |  |
-| version | yes | `number` | minimum: 1 |
-
-## HyperWorkspacePolicyPatch
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| intake | yes | `"inherit" \| "paused"` |  |
-
-## HyperNotificationPreferences
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| version | yes | `number` | minimum: 1 |
-| progress_in_conversation | no | `boolean` | default: false |
-| stage_badge | no | `boolean` | default: true |
-
-## HyperNotificationPreferencesPatch
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
-| progress_in_conversation | no | `boolean` |  |
-| stage_badge | no | `boolean` |  |
-
-## HyperProgressReportPreview
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| kind | yes | `"progress" \| "result" \| "needs_decision" \| "delivery"` |  |
-| version | yes | `number` | minimum: 1 |
-| digest | yes | `string` |  |
-| workspace_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| task_id | yes | `string` |  |
-| session_id | yes | `string` |  |
-| run_id | yes | `string` |  |
-| generation | yes | `number` | minimum: 1 |
-| excerpt | yes | `string` | maxLength: 180 |
-| created_at | yes | `string` | format: "date-time" |
-
-## HyperLatestProgressReport
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| objective_id | yes | `string` |  |
-| report | yes | `(Schemas["HyperProgressReportPreview"] \| null)` |  |
-
-## HyperWorkspaceRegistration
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| database_epoch | yes | `string` | minLength: 1 |
-| source_input_id | yes | `Schemas["Id"]` |  |
-| root_path | yes | `string` | minLength: 1; maxLength: 32767 |
-| base_path | no | `(string \| null)` |  |
-| create_directory | no | `boolean` | default: false |
-
-## WorkspaceRegistrationJobResult
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| kind | yes | `"workspace_registration"` |  |
-| outcome | yes | `"registered" \| "created" \| "reused"` |  |
-| root_path | yes | `string` | minLength: 1 |
-| workspace_id | yes | `Schemas["Id"]` |  |
-| source_input_id | yes | `Schemas["Id"]` |  |
-
-## HyperWorkspaceRegistrationState
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| root_path | yes | `string` | minLength: 1 |
-| status | yes | `"queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "succeeded"` |  |
-| job_id | no | `(Schemas["Id"] \| null)` |  |
-| outcome | no | `("registered" \| "created" \| "reused" \| null)` |  |
-| workspace_id | no | `(Schemas["Id"] \| null)` |  |
-| reason | no | `(string \| null)` |  |
-| message | no | `(string \| null)` |  |
-
-## HyperDeliveryReporting
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| fields | no | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
-| notes | no | `Array<string>` |  |
-
-## HyperDeliveryOutcome
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| requirement | yes | `string` |  |
-| state | yes | `"local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "optional_not_delivered"` |  |
-| reply | no | `(Schemas["HyperReportReference"] \| null)` | default: null |
-| check | no | `(string \| null)` | default: null |
-| verification_summary | no | `(string \| null)` | default: null |
-| snapshot_digest | no | `(string \| null)` | default: null |
-| process_ids | no | `Array<string>` |  |
-| file_version | no | `(Schemas["HyperSourceVersion"] \| null)` | default: null |
-| required | no | `boolean` | default: true |
-| joint_check | no | `(Schemas["HyperJointCheck"] \| null)` |  |
-
-## HyperDeliveryOutcomePage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperDeliveryOutcome"]>` |  |
-| next_cursor | yes | `(string \| null)` |  |
-
 ## HyperPlanningRange
 
 Half-open character range in an authorized input projection.
@@ -6890,49 +7014,3 @@ Additional properties: false. Conditional definitions: none.
 | original_differs | no | `boolean` | default: false |
 | items | yes | `Array<Schemas["HyperContextPassage"]>` |  |
 | next_cursor | no | `string \| null` |  |
-
-## HyperModelFallback
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| from_model_ref | yes | `string` | minLength: 1 |
-| model_ref | yes | `string` | minLength: 1 |
-| provider_id | yes | `string` | minLength: 1 |
-| provider_name | no | `(string \| null)` |  |
-| endpoint_ref | yes | `string` | minLength: 1 |
-| reason | yes | `string` | minLength: 1 |
-
-## HyperProgressHighlight
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| task_id | yes | `string` |  |
-| workspace_name | yes | `string` |  |
-| outcome | yes | `string` |  |
-| activity | yes | `string` |  |
-
-## HyperConversation
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` |  |
-| title | yes | `string` |  |
-| latest_objective_id | yes | `string` |  |
-| objective_count | yes | `number` | minimum: 1 |
-| created_at | yes | `string` | format: "date-time" |
-| updated_at | yes | `string` | format: "date-time" |
-
-## HyperConversationPage
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| items | yes | `Array<Schemas["HyperConversation"]>` |  |
-| next_cursor | no | `(string \| null)` |  |

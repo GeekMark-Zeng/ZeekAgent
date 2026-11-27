@@ -28,6 +28,7 @@ from zeekagent.domain.workflows import WorkflowConversionResult
 JobKind = Literal[
     "approval_continuation",
     "hyper_coordination",
+    "hyper_conversation",
     "hyper_review",
     "hyper_experience",
     "session_delete",
@@ -79,6 +80,17 @@ class ApprovalContinuationJobResult(StrictModel):
     checkpoint_id: NonemptyString
     approval_id: NonemptyString
     approval_version: PositiveInt
+
+
+class HyperConversationJobResult(StrictModel):
+    kind: Literal["hyper_conversation"] = "hyper_conversation"
+    turn_id: NonemptyString
+    model_ref: str | None = None
+    reason: str | None = None
+    fallback: HyperModelFallback | None = None
+    usage: Usage = Field(default_factory=Usage)
+    _answer: tuple[Literal["reply", "clarify"], str] | None = PrivateAttr(default=None)
+    _reply_routes: dict[str, str] = PrivateAttr(default_factory=dict)
 
 
 class HyperCoordinationJobResult(StrictModel):
@@ -273,6 +285,7 @@ JobResult = Annotated[
     SessionTitleJobResult
     | ApprovalContinuationJobResult
     | HyperCoordinationJobResult
+    | HyperConversationJobResult
     | HyperReviewJobResult
     | HyperExperienceJobResult
     | SessionDeleteJobResult

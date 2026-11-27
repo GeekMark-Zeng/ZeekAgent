@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
-import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { InquiryResponse } from "../src/features/hyperagent/WorkspaceReports";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -94,7 +93,7 @@ it("requires an explicit workspace write choice and clears the grant from the ne
   fireEvent.change(editor, { target: { value: "Fix Harbor stock." } });
   fireEvent.keyDown(editor, { key: "Enter" });
   await waitFor(() => expect(bodies).toEqual([{
-    database_epoch: "write-choice", text: "Fix Harbor stock.", execution_settings: { permission_level: "workspace_full" },
+    interpretation: "conversation", database_epoch: "write-choice", text: "Fix Harbor stock.", execution_settings: { permission_level: "workspace_full" },
   }]));
   fireEvent.click(screen.getByRole("button", { name: "New objective" }));
   expect((await screen.findByRole("button", { name: "Workspace task permissions" })).textContent)
@@ -130,7 +129,7 @@ it("saves Goal with the new objective draft and retries the unchanged instructio
   fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
   await waitFor(() => expect(submissions).toHaveLength(2));
   expect(submissions[0].body).toEqual({
-    database_epoch: "goal-choice", text: prompt, execution_settings: { verification_strategy: "goal" },
+    interpretation: "conversation", database_epoch: "goal-choice", text: prompt, execution_settings: { verification_strategy: "goal" },
   });
   expect(submissions[1]).toEqual(submissions[0]);
 });
@@ -582,7 +581,7 @@ it("places a cited result in the objective composer and sends only after the use
   fireEvent.submit(composer.closest("form")!);
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
     expect.objectContaining({
-      path: { objective_id: goal.id }, body: { database_epoch: "local", text: instruction, continue_from: source },
+      path: { objective_id: goal.id }, body: { interpretation: "conversation", database_epoch: "local", text: instruction, continue_from: source },
     }),
   ));
   fireEvent.click(await screen.findByRole("button", { name: "Open referenced result" }));
@@ -718,7 +717,7 @@ it("submits only the designated file and both chosen workspace identities", asyn
       query: { new_conversation: true },
       headers: { "Idempotency-Key": expect.any(String) },
       body: {
-        database_epoch: "file-intake",
+        interpretation: "conversation", database_epoch: "file-intake",
         text: "Deliver the ledger.",
         file_handoffs: [
           {
@@ -973,44 +972,6 @@ it("opens a waiting work item and reads its actual prerequisite only on expansio
   });
   fireEvent.click(task);
   expect(screen.queryByText("Versioned forecast contract")).toBeNull();
-});
-
-it("translates the workspace question and receipt while preserving the supplied outcome and path", () => {
-  localStorage.setItem(
-    "zeek-studio-appearance",
-    JSON.stringify({ language: "zh-CN" }),
-  );
-  render(
-    <PreferencesProvider>
-      <WorkspaceTargets
-        enabled
-        choose={() => {}}
-        rows={[
-          {
-            id: "question",
-            outcome: "Review ledger",
-            state: "needs_choice",
-            candidates: [{ id: "w", name: "Ledger", root_path: "/lab/Ledger" }],
-          },
-          {
-            id: "receipt",
-            outcome: "Open",
-            state: "registered",
-            workspace: { root_path: "/main/Ledger" },
-            answer_text: "2",
-          },
-        ]}
-      />
-    </PreferencesProvider>,
-  );
-  expect(
-    screen.getByText(
-      "\u8fd9\u9879\u5de5\u4f5c\u7531\u54ea\u4e2a\u5de5\u4f5c\u533a\u8d1f\u8d23\uff1f",
-    ),
-  ).toBeTruthy();
-  expect(screen.getByText("\u5de5\u5355\u5df2\u767b\u8bb0")).toBeTruthy();
-  expect(screen.getByText("Open")).toBeTruthy();
-  expect(screen.getByText("/main/Ledger")).toBeTruthy();
 });
 
 it.each([false, true])("confirms the only workspace without sending the draft (retry: %s)", async (retry) => {
@@ -1412,7 +1373,7 @@ it("retries the same global submission after a lost response and opens its durab
     if (operation !== "createHyperObjective")
       throw Error("Unexpected workspace operation");
     expect(options.body).toEqual({
-      text: original,
+      interpretation: "conversation", text: original,
       database_epoch: "original-epoch",
     });
     keys.push(options.headers["Idempotency-Key"]);
@@ -1525,6 +1486,6 @@ it("reloads the database epoch on same-address reconnect and isolates the origin
   fireEvent.keyDown(second, { key: "Enter" });
   await screen.findByText("Service busy");
   expect(sends).toEqual([
-    { text: "A new decision", database_epoch: "after-restore" },
+    { interpretation: "conversation", text: "A new decision", database_epoch: "after-restore" },
   ]);
 });

@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.167; 237 operations, 191 paths, 524 models.
+Generated from OpenAPI 1.0.0-rc.168; 239 operations, 193 paths, 530 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -13,10 +13,27 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 |---|---|---|---|
 | <a id="gethyperagent"></a>getHyperAgent | GET | `/api/v1/hyperagent` | HyperAgent |
 | <a id="updatehyperagent"></a>updateHyperAgent | PATCH | `/api/v1/hyperagent` | HyperAgent |
+| <a id="listhypermemories"></a>listHyperMemories | GET | `/api/v1/hyperagent/memories` | HyperAgent |
+| <a id="gethypermemory"></a>getHyperMemory | GET | `/api/v1/hyperagent/memories/{memory_id}` | HyperAgent |
+| <a id="revisehypermemory"></a>reviseHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/revise` | HyperAgent |
+| <a id="forgethypermemory"></a>forgetHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/forget` | HyperAgent |
+| <a id="confirmhypermemory"></a>confirmHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/confirm` | HyperAgent |
+| <a id="listhyperconversations"></a>listHyperConversations | GET | `/api/v1/hyperagent/conversations` | HyperAgent |
+| <a id="gethyperconversation"></a>getHyperConversation | GET | `/api/v1/hyperagent/conversations/{conversation_id}` | HyperAgent |
+| <a id="listhyperconversationturns"></a>listHyperConversationTurns | GET | `/api/v1/hyperagent/conversations/{conversation_id}/turns` | HyperAgent |
+| <a id="retryhyperconversationturn"></a>retryHyperConversationTurn | POST | `/api/v1/hyperagent/conversations/{conversation_id}/turns/{turn_id}/retry` | HyperAgent |
 | <a id="listhyperobjectives"></a>listHyperObjectives | GET | `/api/v1/hyperagent/objectives` | HyperAgent |
 | <a id="createhyperobjective"></a>createHyperObjective | POST | `/api/v1/hyperagent/objectives` | HyperAgent |
 | <a id="gethyperobjective"></a>getHyperObjective | GET | `/api/v1/hyperagent/objectives/{objective_id}` | HyperAgent |
+| <a id="gethyperrestorereview"></a>getHyperRestoreReview | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review` | HyperAgent |
+| <a id="listhyperrestorefiles"></a>listHyperRestoreFiles | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review/tasks/{task_id}/files` | HyperAgent |
+| <a id="gethyperobjectivecontext"></a>getHyperObjectiveContext | GET | `/api/v1/hyperagent/objectives/{objective_id}/context` | HyperAgent |
+| <a id="listhypercontextsources"></a>listHyperContextSources | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources` | HyperAgent |
+| <a id="listhypercontextinputpassages"></a>listHyperContextInputPassages | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/inputs/{input_id}/passages` | HyperAgent |
+| <a id="clearhyperobjectivecontext"></a>clearHyperObjectiveContext | POST | `/api/v1/hyperagent/objectives/{objective_id}/context/clear` | HyperAgent |
+| <a id="listhyperdeliveryoutcomes"></a>listHyperDeliveryOutcomes | GET | `/api/v1/hyperagent/objectives/{objective_id}/deliveries/{delivery_id}/outcomes` | HyperAgent |
 | <a id="listhyperrequirements"></a>listHyperRequirements | GET | `/api/v1/hyperagent/objectives/{objective_id}/requirements` | HyperAgent |
+| <a id="gethyperobjectiveprogress"></a>getHyperObjectiveProgress | GET | `/api/v1/hyperagent/objectives/{objective_id}/progress` | HyperAgent |
 | <a id="listhyperobjectiveinputs"></a>listHyperObjectiveInputs | GET | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
 | <a id="submithyperobjectiveinput"></a>submitHyperObjectiveInput | POST | `/api/v1/hyperagent/objectives/{objective_id}/inputs` | HyperAgent |
 | <a id="pausehyperobjective"></a>pauseHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/pause` | HyperAgent |
@@ -25,21 +42,37 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="stophyperobjective"></a>stopHyperObjective | POST | `/api/v1/hyperagent/objectives/{objective_id}/stop` | HyperAgent |
 | <a id="listhypertargetresolutions"></a>listHyperTargetResolutions | GET | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
 | <a id="resolvehypertarget"></a>resolveHyperTarget | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions` | HyperAgent |
+| <a id="listhyperadoptioncandidates"></a>listHyperAdoptionCandidates | GET | `/api/v1/hyperagent/adoption-candidates` | HyperAgent |
+| <a id="adopthypertask"></a>adoptHyperTask | POST | `/api/v1/hyperagent/objectives/{objective_id}/adoptions` | HyperAgent |
 | <a id="answerhypertargetresolution"></a>answerHyperTargetResolution | POST | `/api/v1/hyperagent/objectives/{objective_id}/target-resolutions/{resolution_id}/answer` | HyperAgent |
+| <a id="listhypertaskreports"></a>listHyperTaskReports | GET | `/api/v1/hyperagent/tasks/{task_id}/reports` | HyperAgent |
+| <a id="gethyperreportreview"></a>getHyperReportReview | GET | `/api/v1/hyperagent/objectives/{objective_id}/reviews/{review_id}` | HyperAgent |
+| <a id="gethypernotificationpreferences"></a>getHyperNotificationPreferences | GET | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
+| <a id="updatehypernotificationpreferences"></a>updateHyperNotificationPreferences | PATCH | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
+| <a id="gethyperlatestprogressreport"></a>getHyperLatestProgressReport | GET | `/api/v1/hyperagent/objectives/{objective_id}/latest-progress-report` | HyperAgent |
 | <a id="listhypernotifications"></a>listHyperNotifications | GET | `/api/v1/hyperagent/notifications` | HyperAgent |
 | <a id="listhypernotificationsources"></a>listHyperNotificationSources | GET | `/api/v1/hyperagent/notifications/{notification_id}/sources` | HyperAgent |
 | <a id="markhypernotificationread"></a>markHyperNotificationRead | POST | `/api/v1/hyperagent/notifications/{notification_id}/read` | HyperAgent |
 | <a id="listhypertasks"></a>listHyperTasks | GET | `/api/v1/hyperagent/tasks` | HyperAgent |
 | <a id="gethypertask"></a>getHyperTask | GET | `/api/v1/hyperagent/tasks/{task_id}` | HyperAgent |
 | <a id="listhypertaskinstructions"></a>listHyperTaskInstructions | GET | `/api/v1/hyperagent/tasks/{task_id}/instructions` | HyperAgent |
+| <a id="gethyperinstructionsource"></a>getHyperInstructionSource | GET | `/api/v1/hyperagent/sessions/{session_id}/instructions/{message_id}/source` | HyperAgent |
 | <a id="listhyperjointattempts"></a>listHyperJointAttempts | GET | `/api/v1/hyperagent/tasks/{task_id}/joint-attempts` | HyperAgent |
 | <a id="pausehypertask"></a>pauseHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/pause` | HyperAgent |
 | <a id="resumehypertask"></a>resumeHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/resume` | HyperAgent |
 | <a id="stophypertask"></a>stopHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/stop` | HyperAgent |
 | <a id="detachhypertask"></a>detachHyperTask | POST | `/api/v1/hyperagent/tasks/{task_id}/detach` | HyperAgent |
 | <a id="updatehypertaskexecutionsettings"></a>updateHyperTaskExecutionSettings | PATCH | `/api/v1/hyperagent/tasks/{task_id}/execution-settings` | HyperAgent |
+| <a id="sethypertaskpriority"></a>setHyperTaskPriority | PATCH | `/api/v1/hyperagent/tasks/{task_id}/priority` | HyperAgent |
 | <a id="listhypertaskdependencies"></a>listHyperTaskDependencies | GET | `/api/v1/hyperagent/tasks/{task_id}/dependencies` | HyperAgent |
+| <a id="gethyperhandofffilesource"></a>getHyperHandoffFileSource | GET | `/api/v1/hyperagent/tasks/{task_id}/handoffs/{handoff_id}/source` | HyperAgent |
+| <a id="listhyperworkspaceactivity"></a>listHyperWorkspaceActivity | GET | `/api/v1/hyperagent/workspaces/{workspace_id}/activity` | HyperAgent |
+| <a id="gethyperworkspaceprofile"></a>getHyperWorkspaceProfile | GET | `/api/v1/hyperagent/workspaces/{workspace_id}/profile` | HyperAgent |
+| <a id="decidehyperworkspacepurpose"></a>decideHyperWorkspacePurpose | POST | `/api/v1/hyperagent/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide` | HyperAgent |
+| <a id="ensurehyperworkspace"></a>ensureHyperWorkspace | POST | `/api/v1/hyperagent/workspace-registrations` | HyperAgent |
 | <a id="listhyperworkspaces"></a>listHyperWorkspaces | GET | `/api/v1/hyperagent/workspaces` | HyperAgent |
+| <a id="gethyperworkspacepolicy"></a>getHyperWorkspacePolicy | GET | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
+| <a id="updatehyperworkspacepolicy"></a>updateHyperWorkspacePolicy | PATCH | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
 | <a id="listhyperagents"></a>listHyperAgents | GET | `/api/v1/hyperagent/agents` | HyperAgent |
 | <a id="getworkspaceavailability"></a>getWorkspaceAvailability | GET | `/api/v1/workspaces/{workspace_id}/availability` | Workspaces |
 | <a id="reassociateworkspace"></a>reassociateWorkspace | POST | `/api/v1/workspaces/{workspace_id}/reassociate` | Workspaces |
@@ -96,10 +129,13 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getartifact"></a>getArtifact | GET | `/api/v1/artifacts/{artifact_id}` | Artifacts |
 | <a id="getartifactcontent"></a>getArtifactContent | GET | `/api/v1/artifacts/{artifact_id}/content` | Artifacts |
 | <a id="listrunoperations"></a>listRunOperations | GET | `/api/v1/runs/{run_id}/operations` | Operations |
+| <a id="listrununknownoperations"></a>listRunUnknownOperations | GET | `/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations` | Operations |
+| <a id="getrununknownoperation"></a>getRunUnknownOperation | GET | `/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}` | Operations |
 | <a id="getoperation"></a>getOperation | GET | `/api/v1/operations/{operation_id}` | Operations |
 | <a id="resolveoperation"></a>resolveOperation | POST | `/api/v1/operations/{operation_id}/resolutions` | Operations |
 | <a id="listrunprocesses"></a>listRunProcesses | GET | `/api/v1/runs/{run_id}/processes` | Processes |
 | <a id="getprocess"></a>getProcess | GET | `/api/v1/processes/{process_id}` | Processes |
+| <a id="listprocessbrowserscreenshots"></a>listProcessBrowserScreenshots | GET | `/api/v1/processes/{process_id}/browser-screenshots` | Processes |
 | <a id="stopprocess"></a>stopProcess | POST | `/api/v1/processes/{process_id}/stop` | Processes |
 | <a id="getrunsnapshot"></a>getRunSnapshot | GET | `/api/v1/runs/{run_id}/snapshot` | Events |
 | <a id="streamevents"></a>streamEvents | GET | `/api/v1/events` | Events |
@@ -214,37 +250,3 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="streamworkspacefileevents"></a>streamWorkspaceFileEvents | GET | `/api/v1/workspaces/{workspace_id}/file-events` | Changes |
 | <a id="previewproviderscopemigration"></a>previewProviderScopeMigration | POST | `/api/v1/providers/{provider_id}/scope-preview` | Providers |
 | <a id="migrateproviderscope"></a>migrateProviderScope | POST | `/api/v1/providers/{provider_id}/scope` | Providers |
-| <a id="listhypertaskreports"></a>listHyperTaskReports | GET | `/api/v1/hyperagent/tasks/{task_id}/reports` | HyperAgent |
-| <a id="gethyperreportreview"></a>getHyperReportReview | GET | `/api/v1/hyperagent/objectives/{objective_id}/reviews/{review_id}` | HyperAgent |
-| <a id="listhyperworkspaceactivity"></a>listHyperWorkspaceActivity | GET | `/api/v1/hyperagent/workspaces/{workspace_id}/activity` | HyperAgent |
-| <a id="gethyperworkspaceprofile"></a>getHyperWorkspaceProfile | GET | `/api/v1/hyperagent/workspaces/{workspace_id}/profile` | HyperAgent |
-| <a id="decidehyperworkspacepurpose"></a>decideHyperWorkspacePurpose | POST | `/api/v1/hyperagent/workspaces/{workspace_id}/profile/suggestions/{suggestion_id}/decide` | HyperAgent |
-| <a id="listhyperadoptioncandidates"></a>listHyperAdoptionCandidates | GET | `/api/v1/hyperagent/adoption-candidates` | HyperAgent |
-| <a id="adopthypertask"></a>adoptHyperTask | POST | `/api/v1/hyperagent/objectives/{objective_id}/adoptions` | HyperAgent |
-| <a id="gethyperobjectivecontext"></a>getHyperObjectiveContext | GET | `/api/v1/hyperagent/objectives/{objective_id}/context` | HyperAgent |
-| <a id="listhypercontextsources"></a>listHyperContextSources | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/sources` | HyperAgent |
-| <a id="clearhyperobjectivecontext"></a>clearHyperObjectiveContext | POST | `/api/v1/hyperagent/objectives/{objective_id}/context/clear` | HyperAgent |
-| <a id="listhypermemories"></a>listHyperMemories | GET | `/api/v1/hyperagent/memories` | HyperAgent |
-| <a id="gethypermemory"></a>getHyperMemory | GET | `/api/v1/hyperagent/memories/{memory_id}` | HyperAgent |
-| <a id="revisehypermemory"></a>reviseHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/revise` | HyperAgent |
-| <a id="forgethypermemory"></a>forgetHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/forget` | HyperAgent |
-| <a id="confirmhypermemory"></a>confirmHyperMemory | POST | `/api/v1/hyperagent/memories/{memory_id}/confirm` | HyperAgent |
-| <a id="gethyperrestorereview"></a>getHyperRestoreReview | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review` | HyperAgent |
-| <a id="listhyperrestorefiles"></a>listHyperRestoreFiles | GET | `/api/v1/hyperagent/objectives/{objective_id}/restore-review/tasks/{task_id}/files` | HyperAgent |
-| <a id="gethyperobjectiveprogress"></a>getHyperObjectiveProgress | GET | `/api/v1/hyperagent/objectives/{objective_id}/progress` | HyperAgent |
-| <a id="sethypertaskpriority"></a>setHyperTaskPriority | PATCH | `/api/v1/hyperagent/tasks/{task_id}/priority` | HyperAgent |
-| <a id="gethyperhandofffilesource"></a>getHyperHandoffFileSource | GET | `/api/v1/hyperagent/tasks/{task_id}/handoffs/{handoff_id}/source` | HyperAgent |
-| <a id="listprocessbrowserscreenshots"></a>listProcessBrowserScreenshots | GET | `/api/v1/processes/{process_id}/browser-screenshots` | Processes |
-| <a id="gethyperinstructionsource"></a>getHyperInstructionSource | GET | `/api/v1/hyperagent/sessions/{session_id}/instructions/{message_id}/source` | HyperAgent |
-| <a id="listrununknownoperations"></a>listRunUnknownOperations | GET | `/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations` | Operations |
-| <a id="getrununknownoperation"></a>getRunUnknownOperation | GET | `/api/v1/sessions/{session_id}/runs/{run_id}/unknown-operations/{operation_id}` | Operations |
-| <a id="gethyperworkspacepolicy"></a>getHyperWorkspacePolicy | GET | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
-| <a id="updatehyperworkspacepolicy"></a>updateHyperWorkspacePolicy | PATCH | `/api/v1/workspaces/{workspace_id}/hyperagent-policy` | HyperAgent |
-| <a id="gethypernotificationpreferences"></a>getHyperNotificationPreferences | GET | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
-| <a id="updatehypernotificationpreferences"></a>updateHyperNotificationPreferences | PATCH | `/api/v1/hyperagent/notification-preferences` | HyperAgent |
-| <a id="gethyperlatestprogressreport"></a>getHyperLatestProgressReport | GET | `/api/v1/hyperagent/objectives/{objective_id}/latest-progress-report` | HyperAgent |
-| <a id="ensurehyperworkspace"></a>ensureHyperWorkspace | POST | `/api/v1/hyperagent/workspace-registrations` | HyperAgent |
-| <a id="listhyperdeliveryoutcomes"></a>listHyperDeliveryOutcomes | GET | `/api/v1/hyperagent/objectives/{objective_id}/deliveries/{delivery_id}/outcomes` | HyperAgent |
-| <a id="listhypercontextinputpassages"></a>listHyperContextInputPassages | GET | `/api/v1/hyperagent/objectives/{objective_id}/context/{receipt_id}/inputs/{input_id}/passages` | HyperAgent |
-| <a id="listhyperconversations"></a>listHyperConversations | GET | `/api/v1/hyperagent/conversations` | HyperAgent |
-| <a id="gethyperconversation"></a>getHyperConversation | GET | `/api/v1/hyperagent/conversations/{conversation_id}` | HyperAgent |

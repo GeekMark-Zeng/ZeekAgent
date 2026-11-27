@@ -126,6 +126,7 @@ from zeekagent.modules.service.internal.application.commands import CommandServi
 from zeekagent.modules.service.internal.application.exports import ExportService
 from zeekagent.modules.service.internal.application.fork_previews import ForkPreviewService
 from zeekagent.modules.service.internal.application.forks import ForkService
+from zeekagent.modules.service.internal.application.hyper_conversation import interpret_turn
 from zeekagent.modules.service.internal.application.hyper_execution_settings import (
     WorkItemSettingsService,
 )
@@ -158,6 +159,7 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.change_documents import ChangeDocuments
 from zeekagent.modules.storage.api.connections import Connections
 from zeekagent.modules.storage.api.event_log import EventLog
+from zeekagent.modules.storage.api.hyper_chat import ConversationTurnJournal
 from zeekagent.modules.storage.api.hyperagent import (
     NotificationJournal,
     ObjectiveJournal,
@@ -249,17 +251,19 @@ def create_app(
                 app.state.workspace_registrations.records,
             )
             task_queue = WorkItemQueue(connections.business, settings.limits.concurrent_runs)
+            objective_journal = ObjectiveJournal(
+                connections.business,
+                targets.policy,
+                task_queue,
+                planning if start_executor else None,
+                app.state.memories.coordination,
+                verify_workspace_identity,
+                registrations=app.state.workspace_registrations.records,
+            )
+            app.state.hyper_chat = ConversationTurnJournal(connections.business, user_models.load)
             app.state.hyperagent = HyperAgent(
                 WorkspaceDirectory(connections.business),
-                ObjectiveJournal(
-                    connections.business,
-                    targets.policy,
-                    task_queue,
-                    planning if start_executor else None,
-                    app.state.memories.coordination,
-                    verify_workspace_identity,
-                    registrations=app.state.workspace_registrations.records,
-                ),
+                objective_journal,
                 planning,
                 targets,
                 task_queue,
@@ -540,6 +544,16 @@ def create_app(
                             coordinator_worker.execute,
                             settings.limits.tool_timeout_seconds,
                             planning.publish,
+                        ),
+                        "hyper_conversation": JobHandler(
+                            partial(
+                                interpret_turn,
+                                worker=coordinator_worker,
+                                journal=app.state.hyper_chat,
+                                objectives=objective_journal,
+                            ),
+                            settings.limits.tool_timeout_seconds,
+                            app.state.hyper_chat.publish,
                         ),
                         "hyper_review": JobHandler(
                             coordinator_worker.review,

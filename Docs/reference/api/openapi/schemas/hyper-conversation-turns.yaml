@@ -1,0 +1,203 @@
+HyperConversationReceipt:
+  properties:
+    conversation_id:
+      type: string
+      minLength: 1
+      title: Conversation Id
+    turn_id:
+      type: string
+      minLength: 1
+      title: Turn Id
+  additionalProperties: false
+  type: object
+  required:
+  - conversation_id
+  - turn_id
+  title: HyperConversationReceipt
+HyperConversationTurn:
+  properties:
+    id:
+      type: string
+      minLength: 1
+      title: Id
+    conversation_id:
+      type: string
+      minLength: 1
+      title: Conversation Id
+    text:
+      type: string
+      title: Text
+    status:
+      type: string
+      enum:
+      - pending
+      - reply
+      - clarify
+      - delegated
+      - failed
+      title: Status
+    created_at:
+      type: string
+      format: date-time
+      title: Created At
+    responded_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+      title: Responded At
+    reply:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Reply
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Model Ref
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Reason
+    objective_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Objective Id
+    input_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Input Id
+  additionalProperties: false
+  type: object
+  required:
+  - id
+  - conversation_id
+  - text
+  - status
+  - created_at
+  title: HyperConversationTurn
+HyperConversationTurnPage:
+  properties:
+    items:
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HyperConversationTurn'
+      type: array
+      title: Items
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Next Cursor
+  additionalProperties: false
+  type: object
+  required:
+  - items
+  title: HyperConversationTurnPage
+HyperConversationJobResult:
+  properties:
+    kind:
+      type: string
+      const: hyper_conversation
+      title: Kind
+      default: hyper_conversation
+    turn_id:
+      type: string
+      minLength: 1
+      title: Turn Id
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Model Ref
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Reason
+    fallback:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperModelFallback'
+      - type: 'null'
+    usage:
+      $ref: '../openapi.yaml#/components/schemas/Usage'
+  additionalProperties: false
+  type: object
+  required:
+  - turn_id
+  title: HyperConversationJobResult
+HyperConversationEventPayload:
+  type: object
+  properties:
+    conversation_id:
+      type: string
+      minLength: 1
+  required:
+  - conversation_id
+  additionalProperties: false
+HyperConversationEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      enum:
+      - hyper.conversation.changed
+      type: string
+    payload:
+      $ref: '../openapi.yaml#/components/schemas/HyperConversationEventPayload'
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

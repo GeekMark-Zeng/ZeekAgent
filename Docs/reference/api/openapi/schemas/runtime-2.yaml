@@ -160,6 +160,7 @@ Job:
       - changeset
       - approval_continuation
       - hyper_coordination
+      - hyper_conversation
       - hyper_review
       - hyper_experience
       - session_title
@@ -426,6 +427,18 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: hyper_conversation
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/HyperConversationJobResult
           - type: 'null'
   - if:
       properties:

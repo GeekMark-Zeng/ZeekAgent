@@ -83,11 +83,12 @@ async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp
             )
         ).json()
     with closing(sqlite3.connect(tmp_path / "zeek.db")) as database, database:
+        database.execute("DROP TABLE zeek_hyper_conversation_turns")
         database.execute("DROP TABLE zeek_hyper_conversation_objectives")
         database.execute("DROP TABLE zeek_hyper_conversations")
         database.execute("UPDATE zeek_schema_version SET version_num='current-23'")
     upgrade = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (upgrade["source_revision"], upgrade["target_revision"]) == ("current-23", "current-24")
+    assert (upgrade["source_revision"], upgrade["target_revision"]) == ("current-23", "current-25")
     reopened = create_app(settings, start_executor=False)
     async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
         chats = (await http.get(ROOT + "/conversations")).json()["items"]
@@ -104,6 +105,48 @@ async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp
             reply["input_id"],
             "Keep the original notes.",
         )
+
+
+async def test_current_24_upgrade_preserves_a_chat_with_multiple_goals(tmp_path):
+    settings = AppSettings(data_dir=tmp_path)
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        goal = (await submit(http, epoch, "first", "Prepare notes")).json()["objective_id"]
+        chat = (await http.get(f"{ROOT}/objectives/{goal}")).json()["conversation_id"]
+        await submit(http, epoch, "second", "Check the release", conversation_id=chat)
+        old_summary = (await http.get(f"{ROOT}/conversations/{chat}")).json()
+        old_goals = (await http.get(f"{ROOT}/objectives", params={"conversation_id": chat})).json()
+        assert old_summary["objective_count"] == 2
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as db, db:
+        db.execute("DROP TABLE zeek_hyper_conversation_turns")
+        db.execute("CREATE TEMP TABLE saved AS SELECT * FROM zeek_hyper_conversations")
+        db.execute("DROP TABLE zeek_hyper_conversations")
+        db.execute(
+            "CREATE TABLE zeek_hyper_conversations(id TEXT PRIMARY KEY,first_objective_id TEXT "
+            "NOT NULL UNIQUE REFERENCES zeek_hyper_objectives(id),"
+            "latest_objective_id TEXT NOT NULL REFERENCES zeek_hyper_objectives(id),"
+            "objective_count INTEGER NOT NULL "
+            "CHECK(objective_count>0),updated_at TEXT NOT NULL)"
+        )
+        db.execute(
+            "INSERT INTO zeek_hyper_conversations SELECT id,first_objective_id,"
+            "latest_objective_id,objective_count,updated_at FROM saved"
+        )
+        db.execute("UPDATE zeek_schema_version SET version_num='current-24'")
+    upgraded = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
+    assert (upgraded["source_revision"], upgraded["target_revision"]) == (
+        "current-24",
+        "current-25",
+    )
+    reopened = create_app(settings, start_executor=False)
+    async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
+        assert (await http.get(f"{ROOT}/conversations/{chat}")).json() == old_summary
+        assert (
+            await http.get(f"{ROOT}/objectives", params={"conversation_id": chat})
+        ).json() == old_goals
+        assert (await http.get(f"{ROOT}/conversations/{chat}/turns")).json()["items"] == []
 
 
 async def test_chats_keep_independent_goals_and_followups_after_restart(tmp_path):

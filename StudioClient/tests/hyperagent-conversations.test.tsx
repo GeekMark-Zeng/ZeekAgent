@@ -53,6 +53,27 @@ const nav = () => screen.getByRole("navigation", { name: "HyperAgent conversatio
 function write(value: string) { fireEvent.change(composer(), { target: { value } }); }
 function send() { fireEvent.keyDown(composer(), { key: "Enter" }); }
 
+it("submits a greeting as conversation and shows the answer without selecting an objective", async () => {
+  setup();
+  const existing = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "createHyperObjective") {
+      expect(options.body.interpretation).toBe("conversation");
+      return ok({ conversation_id: "greeting-chat", turn_id: "greeting" });
+    }
+    if (op === "listHyperConversationTurns") return ok({ items: [{
+      id: "greeting", conversation_id: "greeting-chat", text: "hi", status: "reply", reply: "Hello from HyperAgent.",
+      created_at: "2026-11-27T10:00:00Z", responded_at: "2026-11-27T10:00:01Z",
+    }] });
+    return existing(op, options);
+  });
+  await screen.findByRole("textbox", { name: "Message HyperAgent" });
+  write("hi"); send();
+  expect(await screen.findByText("Hello from HyperAgent.")).toBeTruthy();
+  expect(screen.queryByText("Which workspace should handle this?")).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTargetResolutions")).toBe(false);
+});
+
 it("keeps new goals, follow-ups and independent chats on their intended destinations", async () => {
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));

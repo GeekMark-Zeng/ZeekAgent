@@ -321,6 +321,7 @@ JobResult:
   oneOf:
   - $ref: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
   - $ref: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+  - $ref: ../openapi.yaml#/components/schemas/HyperConversationJobResult
   - $ref: ../openapi.yaml#/components/schemas/HyperReviewJobResult
   - $ref: ../openapi.yaml#/components/schemas/HyperExperienceJobResult
   - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
@@ -346,6 +347,7 @@ JobResult:
     mapping:
       approval_continuation: ../openapi.yaml#/components/schemas/ApprovalContinuationJobResult
       hyper_coordination: ../openapi.yaml#/components/schemas/HyperCoordinationJobResult
+      hyper_conversation: ../openapi.yaml#/components/schemas/HyperConversationJobResult
       hyper_review: ../openapi.yaml#/components/schemas/HyperReviewJobResult
       hyper_experience: ../openapi.yaml#/components/schemas/HyperExperienceJobResult
       session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult

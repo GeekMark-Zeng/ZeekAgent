@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -10,6 +10,7 @@ export function useCursorPage(
     | "listRunUnknownOperations"
     | "listHyperMemories"
     | "listHyperConversations"
+    | "listHyperConversationTurns"
     | "listHyperObjectives"
     | "getHyperObjectiveContext"
     | "getHyperRestoreReview"
@@ -35,6 +36,7 @@ export function useCursorPage(
   enabled = true,
 ) {
   const [trail, setTrail] = useState<string[]>([]);
+  const first = useCallback(() => setTrail(current => current.length ? [] : current), []);
   const cursor = trail.at(-1);
   const { api } = useClient();
   const options = {
@@ -47,6 +49,7 @@ export function useCursorPage(
   const next = text(page.row.next_cursor);
   return {
     ...page,
+    first,
     number: trail.length + 1,
     previous: trail.length ? () => setTrail(trail.slice(0, -1)) : undefined,
     next:

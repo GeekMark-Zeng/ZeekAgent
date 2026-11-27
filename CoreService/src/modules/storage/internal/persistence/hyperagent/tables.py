@@ -53,11 +53,17 @@ conversations = Table(
     "zeek_hyper_conversations",
     metadata,
     Column("id", String, primary_key=True),
-    Column("first_objective_id", String, ForeignKey(objectives.c.id), nullable=False, unique=True),
-    Column("latest_objective_id", String, ForeignKey(objectives.c.id), nullable=False),
+    Column("first_objective_id", String, ForeignKey(objectives.c.id), unique=True),
+    Column("latest_objective_id", String, ForeignKey(objectives.c.id)),
     Column("objective_count", Integer, nullable=False),
+    Column("title", String, nullable=False),
+    Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
-    CheckConstraint("objective_count > 0"),
+    CheckConstraint(
+        "(objective_count = 0 AND first_objective_id IS NULL AND latest_objective_id IS NULL) OR "
+        "(objective_count > 0 AND first_objective_id IS NOT NULL "
+        "AND latest_objective_id IS NOT NULL)"
+    ),
 )
 Index("ix_hyper_conversations_recent", conversations.c.updated_at, conversations.c.id)
 conversation_goals = Table(
@@ -74,7 +80,35 @@ Index(
     conversation_goals.c.conversation_id,
     conversation_goals.c.position,
 )
-CONVERSATION_TABLES = (conversations, conversation_goals)
+conversation_turns = Table(
+    "zeek_hyper_conversation_turns",
+    metadata,
+    Column("position", Integer, primary_key=True),
+    Column("id", String, nullable=False, unique=True),
+    Column("conversation_id", String, ForeignKey(conversations.c.id), nullable=False),
+    Column("request_key", String, nullable=False, unique=True),
+    Column("request_digest", String, nullable=False),
+    Column("body", JSON, nullable=False),
+    Column("scope_goal", String, ForeignKey(objectives.c.id)),
+    Column("objective_id", String, ForeignKey(objectives.c.id)),
+    Column("input_id", String, ForeignKey("zeek_hyper_inputs.id"), unique=True),
+    Column("scope_version", Integer),
+    Column("context_epoch", Integer),
+    Column("activation_epoch", Integer, nullable=False),
+    Column("binding", JSON(none_as_null=True)),
+    Column("reply_routes", JSON(none_as_null=True)),
+    Column("job_id", String, unique=True),
+    Column("status", String, nullable=False),
+    Column("reply", Text),
+    Column("model_ref", String),
+    Column("reason", String),
+    Column("proposal", JSON(none_as_null=True)),
+    Column("created_at", String, nullable=False),
+    Column("responded_at", String),
+    CheckConstraint("status IN ('pending','reply','clarify','delegated','failed')"),
+)
+Index("ix_hyper_chat_history", conversation_turns.c.conversation_id, conversation_turns.c.position)
+CONVERSATION_TABLES = (conversations, conversation_goals, conversation_turns)
 
 work_items = Table(
     "zeek_hyper_work_items",

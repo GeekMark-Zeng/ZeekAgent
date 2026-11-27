@@ -40,6 +40,7 @@ data: {"schema_version":"1.0","event_id":"evt_01","sequence":1042,"session_id":"
 | Event | Payload | Envelope |
 |---|---|---|
 | `hyper.objective.changed` | [HyperObjectiveEventPayload](api-models.md#hyperobjectiveeventpayload) | [HyperObjectiveEvent](api-models.md#hyperobjectiveevent) |
+| `hyper.conversation.changed` | [HyperConversationEventPayload](api-models.md#hyperconversationeventpayload) | [HyperConversationEvent](api-models.md#hyperconversationevent) |
 | `hyper.input.changed` | [HyperInputEventPayload](api-models.md#hyperinputeventpayload) | [HyperInputEvent](api-models.md#hyperinputevent) |
 | `run.created` | [RunEventPayload](api-models.md#runeventpayload) | [RunEvent](api-models.md#runevent) |
 | `run.status` | [RunEventPayload](api-models.md#runeventpayload) | [RunEvent](api-models.md#runevent) |

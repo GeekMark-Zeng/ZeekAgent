@@ -90,6 +90,9 @@ class HyperModelPatch(HyperEpochRequest):
 
 class HyperInputSubmit(HyperEpochRequest):
     text: str = Field(min_length=1)
+    interpretation: Literal["conversation"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_settings: HyperExecutionPreferences | None = None
     file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
@@ -164,8 +167,8 @@ class HyperObjectivePage(StrictModel):
 class HyperConversation(StrictModel):
     id: str
     title: str
-    latest_objective_id: str
-    objective_count: PositiveInt
+    latest_objective_id: str | None
+    objective_count: int = Field(ge=0)
     created_at: datetime
     updated_at: datetime
 

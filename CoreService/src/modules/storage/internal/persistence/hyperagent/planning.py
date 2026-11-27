@@ -93,6 +93,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_requiremen
     assign_sources,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    conversation_turns,
     inputs,
     inquiries,
     objectives,
@@ -851,6 +852,11 @@ class PlanningJournal:
             )
             added_requirement = True
         if result.plan:
+            await tx.connection.execute(
+                update(conversation_turns)
+                .where(conversation_turns.c.input_id == decision["cause_ref"])
+                .values(proposal=None)
+            )
             if decision["input_revision"] > 1:
                 now = utc_now().isoformat()
                 if await retain_file_directions(

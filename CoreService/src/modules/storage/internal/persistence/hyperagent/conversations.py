@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import insert, select, tuple_, update
+from sqlalchemy import func, insert, select, tuple_, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -57,14 +57,14 @@ first_plan_summary = (
 )
 chat_query = select(
     chat_fields.id,
-    goal_fields.title,
+    func.coalesce(goal_fields.title, chat_fields.title).label("title"),
     goal_fields.id.label("origin"),
     first_plan_summary.label("plan_summary"),
     chat_fields.latest_objective_id,
     chat_fields.objective_count,
-    goal_fields.created_at,
+    chat_fields.created_at,
     chat_fields.updated_at,
-).select_from(conversations.join(objectives, goal_fields.id == chat_fields.first_objective_id))
+).select_from(conversations.outerjoin(objectives, goal_fields.id == chat_fields.first_objective_id))
 
 
 def missing() -> ServiceError:
@@ -76,12 +76,15 @@ async def create_membership(
 ) -> None:
     if conversation is None:
         chat = new_id("hchat")
+        title = await conn.scalar(select(goal_fields.title).where(goal_fields.id == goal))
         await conn.execute(
             insert(conversations).values(
                 id=chat,
                 first_objective_id=goal,
                 latest_objective_id=goal,
                 objective_count=1,
+                title=title,
+                created_at=now,
                 updated_at=now,
             )
         )
@@ -92,6 +95,7 @@ async def create_membership(
             update(conversations)
             .where(chat_fields.id == chat)
             .values(
+                first_objective_id=func.coalesce(chat_fields.first_objective_id, goal),
                 latest_objective_id=goal,
                 objective_count=chat_fields.objective_count + 1,
                 updated_at=now,
@@ -142,7 +146,7 @@ async def record_activity(conn: AsyncConnection, goal: str, now: str) -> None:
 async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[HyperConversation]:
     planned = {row.origin: " ".join((row.plan_summary or "").split()) for row in rows}
     titles = await display_titles(
-        conn, {row.origin: row.title for row in rows if not planned[row.origin]}
+        conn, {row.origin: row.title for row in rows if row.origin and not planned[row.origin]}
     )
     for origin, summary in planned.items():
         if summary:
@@ -154,7 +158,7 @@ async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[H
     return [
         HyperConversation(
             id=row.id,
-            title=titles[row.origin],
+            title=titles[row.origin] if row.origin else row.title,
             latest_objective_id=row.latest_objective_id,
             objective_count=row.objective_count,
             created_at=row.created_at,

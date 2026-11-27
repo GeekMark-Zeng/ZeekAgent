@@ -209,7 +209,9 @@
         content:
           application/json:
             schema:
-              $ref: ../openapi.yaml#/components/schemas/HyperInputReceipt
+              anyOf:
+              - $ref: ../openapi.yaml#/components/schemas/HyperInputReceipt
+              - $ref: ../openapi.yaml#/components/schemas/HyperConversationReceipt
         headers:
           X-Request-ID:
             description: Service-generated identity of this HTTP request.
@@ -467,7 +469,9 @@
         content:
           application/json:
             schema:
-              $ref: ../openapi.yaml#/components/schemas/HyperInputReceipt
+              anyOf:
+              - $ref: ../openapi.yaml#/components/schemas/HyperInputReceipt
+              - $ref: ../openapi.yaml#/components/schemas/HyperConversationReceipt
         headers:
           X-Request-ID:
             description: Service-generated identity of this HTTP request.

@@ -56,7 +56,9 @@ it("opens a separate addressed draft from a directory session without replacing 
   expect(editor().value).toBe(message);
   expect(submissions).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await vi.waitFor(() => expect(submissions).toEqual([{ database_epoch: "db", text: message }]));
+  await vi.waitFor(() => expect(submissions).toEqual([{
+    database_epoch: "db", text: message, interpretation: "conversation",
+  }]));
 });
 
 function open(

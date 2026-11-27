@@ -286,6 +286,7 @@ function Coordination({
   const [view, setView] = useState<"conversation" | "directory" | "notifications">(
     "conversation",
   );
+  const [watchTurn, setWatchTurn] = useState("");
   const [history, setHistory] = useState(false);
   const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
   const historyId = useId();
@@ -364,13 +365,15 @@ function Coordination({
     if (currentTitle) setKnownHeading({ id, title: currentTitle });
   }, [id, currentTitle]);
   const selectedTitle = currentTitle || (knownHeading.id === id ? knownHeading.title : "");
-  const emptyHeading = activeChat ? "New objective" : "New conversation";
+  const chatOnly = !!activeChat && !id && chat.row.id === activeChat && number(chat.row.objective_count) === 0;
+  const emptyHeading = chatOnly ? "Conversation" : activeChat ? "New objective" : "New conversation";
   useEffect(() => {
     if (visible)
       return () =>
         api.evict("getHyperObjective", options);
   }, [api, id, visible]);
   function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
+    setWatchTurn("");
     setSelectedTask(null);
     setFocusAttention(0);
     sourceButton.current = null;
@@ -433,7 +436,7 @@ function Coordination({
             aria-haspopup="dialog" aria-expanded={chatDrawer} onClick={() => setChatDrawer(true)}>
             <Glyph name="sidebar" size={17} />
           </button>}
-          {chatTitle && chatTitle !== selectedTitle && <>
+          {chatTitle && !chatOnly && chatTitle !== selectedTitle && <>
             <span aria-hidden="true" className="hyper-heading-slash">/</span>
             <span className="hyper-chat-heading" title={chatTitle} data-no-i18n>{compactRequirement(chatTitle)}</span>
           </>}
@@ -442,6 +445,7 @@ function Coordination({
             if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
               setHistory(false);
           }}>
+            {chatOnly ? <strong className="hyper-chat-heading" data-no-i18n>{chatTitle}</strong> :
             <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
@@ -449,8 +453,8 @@ function Coordination({
                 {compactRequirement(selectedTitle) || t(id ? "Objective history" : emptyHeading)}
               </span>
               <Glyph name="down" size={13} />
-            </button>
-            {history && <ObjectiveHistory key={activeChat} conversation={activeChat}
+            </button>}
+            {history && !chatOnly && <ObjectiveHistory key={activeChat} conversation={activeChat}
               panelId={historyId} selected={id} select={(value, title) => {
               setKnownHeading({ id: value, title });
               select(value, undefined, "", activeChat);
@@ -466,11 +470,11 @@ function Coordination({
           >
             <button
               aria-pressed={view === "conversation"}
-              title="Objective conversation"
+              title={t(chatOnly ? "Conversation" : "Objective conversation")}
               onClick={() => setView("conversation")}
             >
               <Glyph name="chat" />
-              <span>Objective conversation</span>
+              <span>{t(chatOnly ? "Conversation" : "Objective conversation")}</span>
             </button>
             <button
               aria-pressed={view === "directory"}
@@ -499,7 +503,7 @@ function Coordination({
             {dispatchSettings && (
               <DispatchSettings close={() => setDispatchSettings(false)} />
             )}
-            {compact && view === "conversation" && (
+            {compact && view === "conversation" && !chatOnly && (
               <IconButton
                 icon="checklist"
                 label="Open objective status"
@@ -562,10 +566,15 @@ function Coordination({
                   detail.row.intent !== "stopped")
               }
               select={value => select(value, undefined, "", activeChat)}
+              watchTurn={watchTurn}
+              acceptTurn={(chatId, turn) => {
+                if (chatId !== activeChat) select(id, undefined, "", chatId);
+                setWatchTurn(turn);
+              }}
               focus={focus}
               clearFocus={() => setFocus(undefined)}
             />
-            {compact === false && (
+            {compact === false && (!!id || !activeChat) && (
               <ResizableInspector
                 storageKey="zeek-studio-hyper-inspector-width"
                 minContentWidth={460}

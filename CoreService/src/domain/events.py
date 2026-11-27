@@ -46,6 +46,7 @@ EventName = Literal[
     "hyper.dispatch.changed",
     "hyper.objective.changed",
     "hyper.input.changed",
+    "hyper.conversation.changed",
     "hyper.task.changed",
     "hyper.notification.published",
     "hyper.notification.changed",

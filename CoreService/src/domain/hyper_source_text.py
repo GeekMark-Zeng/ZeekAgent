@@ -62,8 +62,12 @@ _ADDRESS = re.compile(
     rf"(?:{_FRESH_SESSION}|{_CONTINUE}|{_LABEL}|{_ASK}|{_REQUEST})"
 )
 _SENTENCE_END = re.compile(r"[!?;\u3002\uff01\uff1f\uff1b]|\.(?=\s|$)")
+_INLINE_QUOTE = re.compile(
+    r""""[^"\r\n]*"|(?<!\w)'[^'\r\n]*'|\x60+[^\x60\r\n]*\x60+|\u201c[^\u201d\r\n]*\u201d"""
+    r"|\u300c[^\u300d\r\n]*\u300d"
+)
 _PROSE_BOUNDARIES = re.compile(
-    r"""(?P<quoted>"[^"\r\n]*"|'[^'\r\n]*'|\x60+[^\x60\r\n]*\x60+|\u201c[^\u201d\r\n]*\u201d)"""
+    rf"(?P<quoted>{_INLINE_QUOTE.pattern})"
     r"|(?P<end>[.;!?](?=\s|$)|[\u3002\uff01\uff1f\uff1b]|\r\n|[\r\n])"
 )
 _QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
@@ -139,6 +143,18 @@ def prose_sentences(text: str) -> Iterator[tuple[int, int, int]]:
             start = match.end()
         if start < right:
             yield start, right, right
+
+
+def mask_quoted_examples(text: str) -> str:
+    """Keep the offsets of user prose while masking quoted examples and fenced code."""
+    parts = []
+    cursor = 0
+    for left, right in unquoted_ranges(text):
+        parts.append(" " * (left - cursor))
+        parts.append(_INLINE_QUOTE.sub(lambda match: " " * len(match[0]), text[left:right]))
+        cursor = right
+    parts.append(" " * (len(text) - cursor))
+    return "".join(parts)
 
 
 @dataclass(frozen=True)

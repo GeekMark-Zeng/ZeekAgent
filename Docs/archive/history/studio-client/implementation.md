@@ -5,6 +5,12 @@ reviewed: 2026-11-27
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-11-27 HyperAgent 会话中的讨论与派工
+
+过去，发送首条消息就会创建执行目标，问候也可能出现分工卡片并要求选择工作区。现在用户可以在一条会话里问候、讨论方案、澄清意图，随后明确委托其中一项工作。服务先保存消息，再由协调模型结合已获准的会话历史作答。派工需要本条消息中的用户授权，服务会排除引用示例。聊天阶段显示 Markdown 回复，首次委托后才显示相应目标、分工及验收入口。
+
+在隔离的 Electron 客户端和本地服务中，使用固定模型响应依次发送问候、讨论两个导出格式、含糊的“继续”、实施第二个方案和询问原因。前三轮目标数为零，第四轮生成唯一目标，刷新后五条消息和原目标均可恢复。服务回归另行对照了结案后的完整验收回执，验证重试、并发、模型路由隔离和多目标旧库升级。[使用指南](../../../guides/studio-client.md) · [服务回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
+
 ## 2026-11-27 HyperAgent 目标对话布局
 
 工作区提示原先紧贴分工卡片左边，查找与接续操作分属两个容器。模型详情继承通用折叠面板的边线和内边距，在署名旁形成折角。分工卡片现在统一标题和内容的内边距，并把工作区操作排在同一组。决策依据独立展开，署名直接显示回复模型和时间。长模型名可悬停查看完整引用。

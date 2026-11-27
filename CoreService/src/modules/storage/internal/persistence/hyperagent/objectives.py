@@ -30,7 +30,6 @@ from zeekagent.domain.hyper_objectives import (
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
-    HyperInputReceipt,
     HyperInputSubmit,
     HyperInputSummary,
     HyperIntent,
@@ -77,6 +76,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     plan_extensions,
     session_destinations,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import DelegatedTurn
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
     historical_completions,
 )
@@ -169,8 +169,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants imp
     issue_source_mandate,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_inputs import (
+    ROOT,
     InputPreparation,
     previous_submission,
+    receipt,
     record_source,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_replacements import (
@@ -204,19 +206,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
     database_epoch,
 )
 
-ROOT = "/api/v1/hyperagent/objectives"
 CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
-
-
-def receipt(objective_id: str, input_id: str, revision: int, version: int) -> MutationResult:
-    value = HyperInputReceipt(
-        objective_id=objective_id, input_id=input_id, input_revision=revision, version=version
-    )
-    return MutationResult(
-        status_code=202,
-        body=value.model_dump(mode="json"),
-        headers={"Location": f"{ROOT}/{objective_id}", "ETag": f'"{version}"'},
-    )
 
 
 class ObjectiveJournal:
@@ -461,6 +451,7 @@ class ObjectiveJournal:
         *,
         conversation: str | None = None,
         new_conversation: bool = False,
+        delegation: DelegatedTurn | None = None,
         reviewed: tuple[HyperRestoreDecision, int] | None = None,
         plan_view: PlanView = "full",
     ) -> MutationResult:
@@ -1183,6 +1174,8 @@ class ObjectiveJournal:
             request["conversation_id"] = conversation
         if new_conversation:
             request["new_conversation"] = True
+        if delegation:
+            request["conversation_turn"] = delegation.lease.payload["turn_id"]
         if reviewed:
             request["restore_review"] = reviewed[0].model_dump(
                 mode="json", exclude={"remaining_instruction"}
@@ -1199,7 +1192,7 @@ class ObjectiveJournal:
                 path,
                 key,
                 request,
-                accept,
+                delegation.bind(accept, lambda: lookup) if delegation else accept,
                 expected_database_epoch=body.database_epoch,
                 semantic_headers={"If-Match": f'"{reviewed[1]}"'} if reviewed else None,
                 prepare=prepare if self.planning or kind or command or corrections else None,

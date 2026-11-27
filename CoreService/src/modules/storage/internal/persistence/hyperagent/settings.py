@@ -15,7 +15,7 @@ INSTALL_DISABLED = (
     "ON CONFLICT(key) DO NOTHING"
 )
 INTAKE_PREFIX = "hyperagent.workspace_intake:"
-MODEL_JOBS = ("hyper_coordination", "hyper_review", "hyper_experience")
+MODEL_JOBS = ("hyper_coordination", "hyper_review", "hyper_experience", "hyper_conversation")
 
 
 def coordination_enabled() -> ColumnElement[bool]:

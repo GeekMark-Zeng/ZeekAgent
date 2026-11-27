@@ -103,6 +103,10 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
 
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
+    if revision == "current-24":
+        upgrade_conversations(target)
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     target.execute(
         str(CreateIndex(memory_scope_index, if_not_exists=True).compile(dialect=sqlite.dialect()))
     )
@@ -154,8 +158,8 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
     # Give each legacy objective a conversation while preserving its evidence and original IDs.
     target.execute(
         "INSERT INTO zeek_hyper_conversations "
-        "(id,first_objective_id,latest_objective_id,objective_count,updated_at) "
-        "SELECT 'hchat_' || id,id,id,1,updated_at FROM zeek_hyper_objectives"
+        "(id,first_objective_id,latest_objective_id,objective_count,updated_at,title,created_at) "
+        "SELECT 'hchat_' || id,id,id,1,updated_at,title,created_at FROM zeek_hyper_objectives"
     )
     target.execute(
         "INSERT INTO zeek_hyper_conversation_objectives "
@@ -213,6 +217,33 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
         )
     schedule_existing_activity(target)
     target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+
+
+def upgrade_conversations(target: sqlite3.Connection) -> None:
+    # The old non-null first goal and positive count require rebuilding both sides of the FK.
+    target.execute("CREATE TEMP TABLE old_chats AS SELECT * FROM zeek_hyper_conversations")
+    target.execute(
+        "CREATE TEMP TABLE old_members AS SELECT * FROM zeek_hyper_conversation_objectives"
+    )
+    target.execute("DROP TABLE zeek_hyper_conversation_objectives")
+    target.execute("DROP TABLE zeek_hyper_conversations")
+    dialect = sqlite.dialect()
+    for table in CONVERSATION_TABLES:
+        target.execute(str(CreateTable(table).compile(dialect=dialect)))
+        for index in table.indexes:
+            target.execute(str(CreateIndex(index).compile(dialect=dialect)))
+    target.execute(
+        "INSERT INTO zeek_hyper_conversations "
+        "(id,first_objective_id,latest_objective_id,objective_count,updated_at,title,created_at) "
+        "SELECT c.id,c.first_objective_id,c.latest_objective_id,c.objective_count,c.updated_at,"
+        "g.title,g.created_at FROM old_chats c "
+        "JOIN zeek_hyper_objectives g ON g.id=c.first_objective_id"
+    )
+    target.execute(
+        "INSERT INTO zeek_hyper_conversation_objectives "
+        "(position,objective_id,conversation_id,creation_mode) "
+        "SELECT position,objective_id,conversation_id,creation_mode FROM old_members"
+    )
 
 
 def upgrade_staged(database: Path) -> None:

@@ -200,6 +200,12 @@ export class EventRefresh {
       this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
     }
     const attemptUpdates = event.payload.kind === "model" ? modelAttempts[event.type] : undefined;
+    if (event.type === "hyper.conversation.changed" && typeof event.payload.conversation_id === "string") {
+      const conversation_id = event.payload.conversation_id;
+      this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
+      for (const operation of ["getHyperConversation", "listHyperConversationTurns"] as const)
+        this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
+    }
     if (event.type === "hyper.objective.changed" && event.payload.plan_available === true) {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
       this.pending.set("getHyperConversation", { operation: "getHyperConversation" });

@@ -23,6 +23,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id" | "invocat
   objective_id?: string;
   task_id?: string;
   workspace_id?: string;
+  conversation_id?: string;
   directorySearch?: boolean;
   reminderCounts?: boolean;
   contextDecisions?: Set<string>;
@@ -377,7 +378,7 @@ export class CoreApi {
           records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&
         (!scope?.task_id || showsReportFrom(query.operation, this.cache.get(key), scope.task_id)) &&
         (!scope ||
-          (["run_id", "session_id", "objective_id", "task_id", "workspace_id", "operation_id"] as const).every((key) => {
+          (["run_id", "session_id", "objective_id", "task_id", "workspace_id", "operation_id", "conversation_id"] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];
@@ -426,6 +427,12 @@ export class CoreApi {
       this.refresh("listHyperMemories");
       this.refresh("getHyperMemory", { memory_id });
       this.refresh("listHyperContextSources", { memory_id });
+    } else if ((operation === "createHyperObjective" || operation === "submitHyperObjectiveInput" ||
+      operation === "retryHyperConversationTurn") && result.turn_id && result.conversation_id) {
+      const conversation_id = text(result.conversation_id);
+      this.refresh("listHyperConversations");
+      this.refresh("getHyperConversation", { conversation_id });
+      this.refresh("listHyperConversationTurns", { conversation_id });
     } else if (operation === "clearHyperObjectiveContext") {
       const objective_id = options.path?.objective_id;
       this.refresh("getHyperObjectiveContext", { objective_id });

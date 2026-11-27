@@ -10,13 +10,16 @@ from zeekagent.domain.coordination_memories import (
     CoordinationMemoryPage,
     CoordinationMemoryReceipt,
     CoordinationMemoryRevision,
+    explicit_preference,
 )
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import (
     HyperContextClearReceipt,
     HyperContextInputPassages,
     HyperContextSources,
     HyperObjectiveContext,
 )
+from zeekagent.domain.hyper_conversation import HyperConversationReceipt, HyperConversationTurnPage
 from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsPatch,
     HyperTaskSettingsReceipt,
@@ -27,6 +30,7 @@ from zeekagent.domain.hyper_inquiries import (
     HyperLatestProgressReport,
     HyperProgressSnapshot,
     HyperWorkspaceReportPage,
+    inquiry_kind,
 )
 from zeekagent.domain.hyper_joint import HyperJointAttemptPage
 from zeekagent.domain.hyper_notifications import (
@@ -51,11 +55,13 @@ from zeekagent.domain.hyper_objectives import (
     HyperState,
 )
 from zeekagent.domain.hyper_planning import PlanView
+from zeekagent.domain.hyper_profile_commands import alias_command
 from zeekagent.domain.hyper_purpose import (
     HyperPurposeDecision,
     HyperPurposeDecisionReceipt,
     HyperWorkspaceProfileReview,
 )
+from zeekagent.domain.hyper_reporting import project_text, report_passages
 from zeekagent.domain.hyper_requirements import HyperRequirementPage
 from zeekagent.domain.hyper_restore import (
     HyperRestoreFilePage,
@@ -84,7 +90,10 @@ from zeekagent.domain.hyper_tasks import (
     HyperTaskState,
 )
 from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
-from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistration
+from zeekagent.domain.hyper_workspace_registration import (
+    HyperWorkspaceRegistration,
+    directory_instruction,
+)
 from zeekagent.domain.hyperagent import (
     HyperAgentPage,
     HyperWorkspaceActivityPage,
@@ -105,6 +114,7 @@ from zeekagent.modules.service.internal.application.hyper_execution_settings imp
     WorkItemSettingsService,
 )
 from zeekagent.modules.service.internal.application.workspace_change_views import restore_files
+from zeekagent.modules.storage.api.hyper_chat import ConversationTurnJournal
 
 router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
 workspace_policy_router = APIRouter(prefix="/api/v1/workspaces", tags=["HyperAgent"])
@@ -118,6 +128,64 @@ def global_coordinator(request: Request) -> HyperAgent:
 
 
 Coordinator = Annotated[HyperAgent, Depends(global_coordinator)]
+
+
+def chat_journal(request: Request) -> ConversationTurnJournal:
+    journal: ConversationTurnJournal = request.app.state.hyper_chat
+    return journal
+
+
+ChatTurns = Annotated[ConversationTurnJournal, Depends(chat_journal)]
+
+
+def interpret_message(body: HyperInputSubmit, *, existing: bool) -> bool:
+    if not body.interpretation:
+        return False
+    if body.file_handoffs or body.continue_from:
+        return True
+    if existing and inquiry_kind(body.text) and body.execution_settings is None:
+        return False
+    reporting = report_passages(body.text)
+    if reporting and not project_text(body.text, [(p.start, p.end) for p in reporting]).strip():
+        return False
+    return not (
+        directory_instruction(body.text, standalone=True)
+        or alias_command(body.text)
+        or explicit_preference(body.text)
+    )
+
+
+@router.get(
+    "/conversations/{conversation_id}/turns",
+    operation_id="listHyperConversationTurns",
+    summary="Read conversation replies and links to delegated work",
+)
+async def list_chat_turns(
+    conversation_id: str,
+    chat: ChatTurns,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    objective_id: str | None = None,
+) -> HyperConversationTurnPage:
+    return await chat.page(conversation_id, objective_id, limit, cursor)
+
+
+@router.post(
+    "/conversations/{conversation_id}/turns/{turn_id}/retry",
+    operation_id="retryHyperConversationTurn",
+    summary="Retry an unanswered conversation turn",
+    response_model=HyperConversationReceipt,
+    status_code=202,
+    openapi_extra=IDEMPOTENT,
+)
+async def retry_chat_turn(
+    conversation_id: str,
+    turn_id: str,
+    body: HyperEpochRequest,
+    key: IdempotencyKey,
+    chat: ChatTurns,
+) -> JSONResponse:
+    return mutation_response(await chat.retry(conversation_id, turn_id, body.database_epoch, key))
 
 
 @router.post(
@@ -862,16 +930,25 @@ async def get_objective(
         "Accept a global objective or continue explicitly referenced work in its original objective"
     ),
     status_code=202,
-    response_model=HyperInputReceipt,
+    response_model=HyperInputReceipt | HyperConversationReceipt,
     openapi_extra=IDEMPOTENT,
 )
 async def create_objective(
     body: HyperInputSubmit,
     coordinator: Coordinator,
     key: IdempotencyKey,
+    chat: ChatTurns,
     conversation_id: Annotated[str | None, Query(min_length=1)] = None,
     new_conversation: bool = False,
 ) -> JSONResponse:
+    if interpret_message(body, existing=False):
+        if conversation_id and new_conversation:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Choose one conversation.", 422)
+        return mutation_response(
+            await chat.submit(
+                body, key, chat=conversation_id, goal=None, new_conversation=new_conversation
+            )
+        )
     return mutation_response(
         await coordinator.objectives.submit(
             None, body, key, conversation=conversation_id, new_conversation=new_conversation
@@ -902,12 +979,18 @@ async def list_inputs(
     operation_id="submitHyperObjectiveInput",
     summary="Accept a follow-up for this objective",
     status_code=202,
-    response_model=HyperInputReceipt,
+    response_model=HyperInputReceipt | HyperConversationReceipt,
     openapi_extra=IDEMPOTENT,
 )
 async def submit_input(
-    objective_id: str, body: HyperInputSubmit, coordinator: Coordinator, key: IdempotencyKey
+    objective_id: str,
+    body: HyperInputSubmit,
+    coordinator: Coordinator,
+    key: IdempotencyKey,
+    chat: ChatTurns,
 ) -> JSONResponse:
+    if interpret_message(body, existing=True):
+        return mutation_response(await chat.submit(body, key, chat=None, goal=objective_id))
     return mutation_response(await coordinator.objectives.submit(objective_id, body, key))
 
 
