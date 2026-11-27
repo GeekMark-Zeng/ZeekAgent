@@ -1,9 +1,17 @@
 ---
 status: historical
-reviewed: 2026-11-26
+reviewed: 2026-11-27
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-27 旧库核对的子任务读取路径
+
+上一轮两次复核子任务的合同和执行绑定均授权读取 `offline-upgrade.md`。两次调用都请求 `Release-Docs/offline-upgrade.md`，权限校验拒绝了这个超范围路径。`Release-Docs` 是工作区名，文件位于隔离快照根目录。旧版工具说明沿用通用路径提示，拒绝回执未提供已授权的文件路径。
+
+文件工具现在按受限快照描述路径根，单文件任务的调用示例和拒绝回执使用该任务已授权的相对路径。定向回归在带前缀的路径下放入一个同名文件，验证错误路径仍被拒绝，独立复核员能重新读取获准文件并提交正式证据。[读取路径和隔离回归](../../../../CoreService/tests/api/test_hyperagent_document_reviews.py)
+
+使用修复后的 Windows 隔离包、同一个 OpenAI Responses `gpt-6-luna` 和原始旧库提示词完成一次新目标。该目标只有一条用户输入，源文件 SHA-256 一致。在只读 `Release-Docs` 中，主任务实际读取了 `offline-upgrade.md`，提交的正式证据通过，目标独立结案。本次实模按主任务证据结案，子任务纠错由定向回归验证。
 
 ## 2026-11-26 发布交接的分工归属与复核范围
 

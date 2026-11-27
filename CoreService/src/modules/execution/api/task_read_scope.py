@@ -6,3 +6,6 @@ from zeekagent.modules.execution.internal.runtime.task_read_scope import (
 from zeekagent.modules.execution.internal.runtime.task_read_scope import (
     scoped_manifest as scoped_manifest,
 )
+from zeekagent.modules.execution.internal.runtime.task_read_scope import (
+    single_admitted_file as single_admitted_file,
+)

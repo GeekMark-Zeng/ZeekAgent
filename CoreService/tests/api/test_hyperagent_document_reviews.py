@@ -169,3 +169,68 @@ async def test_document_review_checks_requested_subjects_against_the_named_sourc
         else:
             assert not detail.get("completion")
             assert requirement["state"] == "awaiting_evidence"
+
+
+async def test_document_reviewer_can_correct_a_workspace_prefixed_read(tmp_path):
+    source = "upgrade.md"
+    prefixed = f"Harbor/{source}"
+    scope = "check the upgrade command and cite the source."
+    original = f"Based on Harbor's {source}, {scope}"
+    proposals = [{"outcome": original, "workspace_reference": "Harbor"}]
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    observed = {}
+    read_prior = False
+
+    async def respond(body):
+        nonlocal read_prior
+        tools = {entry["function"]["name"]: entry["function"] for entry in body.get("tools", [])}
+        if schema_name(body) == "VerificationReport":
+            replies = [entry["content"] for entry in body["messages"] if entry["role"] == "tool"]
+            if not replies:
+                observed["tool_description"] = tools["read_file"]["description"]
+                return tool_stream([("read_file", {"path": prefixed})])
+            if len(replies) == 1:
+                observed["denial"] = replies[0]
+                return tool_stream([("read_file", {"path": source})])
+            observed["replies"] = replies
+            report = submission(paths=[source])["report"]
+            report["acceptance_items"][0].update(
+                requirement=scope,
+                evidence_kind="inspection",
+                evidence="The source says to run upgrade-db.",
+            )
+            report["user_answer"] = "Run `upgrade-db`, as documented in `upgrade.md`."
+            return json_stream(report)
+        if not read_prior and "read_file" in tools:
+            read_prior = True
+            return tool_stream([("read_file", {"path": source})])
+        return json_stream("The documented command is upgrade-db.")
+
+    async with dispatch_service(
+        tmp_path, proposals, source_assignments=[claim], main_reply=respond
+    ) as (app, client, *_):
+        project = tmp_path / "project"
+        await profile(client, project, aliases=["Harbor"])
+        (project / source).write_text("Run upgrade-db.\n", encoding="utf-8")
+        (project / "Harbor").mkdir()
+        (project / prefixed).write_text("UNAUTHORIZED_DECOY\n", encoding="utf-8")
+        goal = await accepted(client, await allow_dispatch(client), original, "workspace-prefixed")
+        (task,) = await dispatched(client, goal, 1)
+        run = await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        verify = next(phase for phase in reversed(run["phases"]) if phase["phase"] == "verify")
+        record = verify["details"]["reports"]["acceptance"]
+        assert verify["details"]["verification_executor"] == "independent"
+        assert record["report"]["status"] == "passed"
+        assert list(record["inspections"].values()) == [[source]]
+        assert "UNAUTHORIZED_DECOY" not in json.dumps(observed["replies"])
+        assert "Run upgrade-db." in json.dumps(observed["replies"])
+        assert "admitted_read_path" in observed["denial"], observed["denial"]
+        denial = json.loads(observed["denial"])
+        assert denial["error"] == "permission_denied"
+        assert denial["details"]["reason"] == "task_read_scope"
+        assert denial["details"]["admitted_read_path"] == source
+        assert '"path":"upgrade.md"' in observed["tool_description"]
+        assert "relative to this task's snapshot root" in observed["tool_description"]
+        assert "absolute local paths" not in observed["tool_description"]

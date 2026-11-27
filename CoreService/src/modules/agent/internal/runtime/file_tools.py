@@ -95,6 +95,7 @@ from zeekagent.modules.execution.api.review_dispatch import prepare_reviewed_cal
 from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.execution.api.skills import SkillService
+from zeekagent.modules.execution.api.task_read_scope import single_admitted_file
 from zeekagent.modules.execution.api.task_read_view import TaskReadView
 from zeekagent.modules.execution.api.tool_argument_recovery import recover_tool_arguments
 from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
@@ -594,6 +595,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         from zeekagent.modules.agent.internal.runtime.git_tools import GitTools
 
         GitTools(self).register(copy)
+        admitted_file = single_admitted_file(self.configuration.task_binding)
         for name, description, schema in definitions:
             if name == "write_file":
                 description += (
@@ -609,7 +611,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             if name in READ_NAMES:
                 description += (
-                    " Paths can be relative to the copy or explicit absolute local paths."
+                    " Paths are relative to this task's snapshot root. Omit the workspace name."
+                    if self.read_view is not None
+                    else " Paths can be relative to the copy or explicit absolute local paths."
                 )
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
@@ -621,6 +625,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         name=name,
                         description=description,
                         args_schema=schema,
+                        examples=[{"path": admitted_file}]
+                        if name == "read_file" and admitted_file
+                        else None,
                     )
                 )
 
@@ -1298,6 +1305,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 text = canonical_json({"error": error.code, "message": text, **failure_data})
             elif isinstance(error, ServiceError) and (
                 "allowed_actions" in error.details
+                or "admitted_read_path" in error.details
                 or error.details.get("reason") == "command_inputs_unavailable"
             ):
                 text = canonical_json(
