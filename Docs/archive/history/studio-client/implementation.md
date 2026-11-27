@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-11-27
+reviewed: 2026-11-28
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-11-28 开发库升级与 OpenAI 五轮对话实测
+
+在开发客户端正常退出后，将现有 `core-dev` 从 `current-24` 离线升级到 `current-25`。维护工具校验了 44,114 个检查点载荷并生成回退副本。升级前后 132 条会话、20,222 条消息及 168 份验收报告的摘要一致。用 `npm run desktop:dev` 启动后，服务接口成功读取全部 35 条可见会话及其 47 份报告，逐份内容匹配。其余 121 份报告属于原已删除的会话。在客户端打开了历史港口看板会话，展开包含 4 项通过、1 项受阻的检查点，读到了受阻的具体要求和原因。旧 HyperAgent 会话与原目标也能打开。
+
+在同一开发客户端另开一条 HyperAgent 会话，通过 OpenAI 官方 Responses API 使用 `gpt-6-luna`，依次发送「hi」「只讨论两种导出格式。」「继续」「实施第二种方案」「为什么选这种格式？」。五次模型作业均成功。第二轮模型询问具体格式，第三轮重复同一问题，此时目标数为零。第四轮模型指出此前没有确定第二种方案，第五轮说明尚未选定格式。整个会话有五条用户输入、零个目标及零个工单。这轮验证了「继续」不会在这个上下文中触发派工。已有两个具体方案时只生成一个目标，此前已通过固定模型响应的回放验证，仍待实模验证。[对应的服务回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
 
 ## 2026-11-27 HyperAgent 会话中的讨论与派工
 
