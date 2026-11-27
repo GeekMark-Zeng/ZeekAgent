@@ -11,9 +11,13 @@ reviewed: 2026-11-28
 
 服务现在给明确的讨论和没有指定原成果的「继续」提供仅含对话答复的响应结构。对明确选择编号的指令，服务读取该模型路由有权查看的最近一份编号列表，引用其中一项原文建立目标。遇到不明确的引用，通过简化的结构化结果核对原答复或提出澄清。工作区仍由原有选择流程确认，目标创建沿用原有准入、授权和幂等检查。[对话与派工回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
 
-最终打包程序的 1,499 个 Python 源文件逐一匹配源码。因 Windows 前台无法激活，最终五轮通过该程序启动的内置服务复验。问候、讨论、继续和追问使用 OpenAI 官方 Responses 的 `gpt-6-luna`，四次模型响应共报告 4,230 Token。目标数依次为 0、0、0、1、1。第四轮在本地引用 JSON 方案，约 0.44 秒生成唯一目标的回执，工作区待确认，工单数为零。第五轮说明选择理由，目标状态、计划、输入及验收要求修订保持原值。本机记录位于 `.dev/studio-client/reports/hyperagent-stability-20261128/five-turn-verification.json`。
+第一版修复的打包程序以其内置服务完成五轮复验，当时 Windows 前台无法激活。四次 `gpt-6-luna` 模型响应共报告 4,230 Token，目标数依次为 0、0、0、1、1。第四轮在本地引用 JSON 方案，约 0.44 秒生成唯一目标的回执。本机记录位于 `.dev/studio-client/reports/hyperagent-stability-20261128/five-turn-verification.json`。
 
-另外两项发布交接案例由实际客户端提交，均以隔离的只读 `Release-Docs` 作为工作区。Goal 案例实际读取 `offline-upgrade.md` 的冻结快照，引用原文核对版本、升级命令与历史保留方式，以主任务证据正式结案。普通模式案例在 Chromium 点击 `Check release`，等待页面显示 `Release ready`，正式验收引用对应断言回执。两项均在客户端导出 Markdown，最终构建重新核对两份交付回执、来源记录及两份测试文件的 SHA-256。本机报告为 `.dev/studio-client/reports/hyperagent-stability-20261128/` 下的 `offline-upgrade-acceptance.md` 和 `browser-release-acceptance.md`。
+恢复桌面操作后的真机对话又复现了两种情况。一次把两种方案写在同一段里，还附带了追问，服务只识别逐行列表，并且跳过了标为澄清的回复。另一次连续询问数据用途，第四轮之前没有提出任何选项。定向测试分别复现这些行为。服务现在识别行内编号和包含实质选项的澄清回复。用户明确要求只讨论两种开放选项时，服务要求模型在同一次结构化答复里提供两项选择，再统一编号。
+
+最新 Windows x64 打包程序的 1,499 个 Python 源文件逐一匹配源码。用 Computer Use 发送原五轮消息，模型先提出 PDF 和 CSV，再解释各自的适用场景。目标数依次为 0、0、0、1、1。第四轮本地引用第二种 CSV 方案，服务在 75 毫秒内登记回执，工作区待确认，工单数为零。第五轮说明选择理由，目标、计划、输入及验收要求修订与第四轮相同。四次 OpenAI 模型响应共报告 3,672 Token。本机记录位于 `.dev/studio-client/reports/hyperagent-stability-20261128/five-turn-desktop-verification.json`。
+
+另外两项发布交接案例由实际客户端提交，均以隔离的只读 `Release-Docs` 作为工作区。Goal 案例实际读取 `offline-upgrade.md` 的冻结快照，引用原文核对版本、升级命令与历史保留方式，以主任务证据正式结案。普通模式案例在 Chromium 点击 `Check release`，等待页面显示 `Release ready`，正式验收引用对应断言回执。两项均在客户端导出 Markdown，重启后从界面打开报告，并重新核对两份交付回执、来源记录和测试文件的 SHA-256。本机报告为 `.dev/studio-client/reports/hyperagent-stability-20261128/` 下的 `offline-upgrade-acceptance.md` 和 `browser-release-acceptance.md`。
 
 冻结的短回放在同样的五个受管名额下完成两批共 20 个 Run，浏览器操作、限流及服务重启后重放均核对通过。全天回放从北京时间 00:41 启动，首段十分钟空闲期的新增模型请求为零。末段资源结论取 24 小时的实际记录。[回放配置与判定](../../../verification/concurrency.md#hyperagent-持续运行和故障回放)
 

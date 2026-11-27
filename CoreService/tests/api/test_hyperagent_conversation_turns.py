@@ -69,8 +69,17 @@ async def test_discussion_can_progress_without_a_delegation_option(tmp_path, con
         requests.append(payload)
         if starter in json.dumps(payload["messages"]) and len(requests) == 1:
             output = {"decision": {"kind": "reply", "text": formats}}
+        elif set(submitted_conversation_schema(payload)["properties"]) == {"first", "second"}:
+            output = {
+                "first": "CSV is convenient in spreadsheets.",
+                "second": "JSON preserves nested data.",
+            }
         elif offers_only_a_conversation_answer(payload):
-            output = {"kind": "reply", "text": formats}
+            output = (
+                {"kind": "reply", "text": formats}
+                if continue_discussion
+                else {"kind": "clarify", "text": "Which two formats and what data?"}
+            )
         elif continue_discussion:
             output = {
                 "decision": {
@@ -145,7 +154,7 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
         assert (await settled(http, greeting))["reply"] == "Hello!"
         assert await send(http, epoch, "hi", "greeting") == greeting
         for question, kind in [
-            ("Just discuss two export formats.", "reply"),
+            ("Discussion only. Compare CSV and JSON.", "reply"),
             ("Continue.", "clarify"),
         ]:
             turn = await send(http, epoch, question, kind, chat=chat)
@@ -183,11 +192,13 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
 
 
 @pytest.mark.parametrize(
-    "available", [True, False], ids=["known-option", "missing-option-responses"]
+    "source",
+    ["list", "inline", "missing"],
+    ids=["numbered-list", "numbered-inline", "missing-option-responses"],
 )
-async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_path, available):
+async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_path, source):
     config = document()
-    if not available:
+    if source == "missing":
         provider = config["providers"]["first"]["definition"]
         provider["protocol"] = "openai_responses"
         provider["model_profiles"][0]["tool_calling"] = True
@@ -196,23 +207,33 @@ async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_pa
     comparison = "1. CSV for spreadsheets.\n2. JSON for nested data."
     document_request = "Compare two export formats."
     continuation = "Both formats could also be offered when both audiences need exports."
+    outcome = "JSON for nested data."
+    if source == "inline":
+        comparison = "What data do you need to export?"
+        outcome = "JSON for nested data\u3002"
+        continuation = (
+            "Two common formats\uff1a1. CSV for spreadsheets\uff1b2. "
+            f"{outcome}What data do you need to export\uff1f"
+        )
+    response_kind = "clarify" if source == "inline" else "reply"
     requests = []
 
     async def respond(request):
         payload = json.loads(request.content)
         requests.append(payload)
-        if not available:
+        if source == "missing":
             assert request.url.path.endswith("/responses")
             output = {"option_quote": None, "text": "What is option two?"}
             stream = responses_stream().replace('"Hello"', json.dumps(json.dumps(output)))
         elif len(requests) == 1:
-            output = {"decision": {"kind": "reply", "text": comparison}}
+            output = {"decision": {"kind": response_kind, "text": comparison}}
             stream = json_stream(output)
         elif len(requests) == 2:
-            output = {"kind": "reply", "text": continuation}
+            output = {"kind": response_kind, "text": continuation}
             stream = json_stream(output)
         else:
-            pytest.fail("The numbered option already quoted in the transcript needs no model call")
+            output = {"option_quote": None, "text": "Did you mean JSON?"}
+            stream = json_stream(output)
         return httpx2.Response(
             200,
             headers={"Content-Type": "text/event-stream"},
@@ -224,7 +245,7 @@ async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_pa
         await enable_coordination(http)
         epoch = (await http.get(ROOT)).json()["database_epoch"]
         chat = None
-        if available:
+        if source != "missing":
             first = await send(http, epoch, document_request, "options")
             assert (await settled(http, first))["reply"] == comparison
             chat = first["conversation_id"]
@@ -234,12 +255,12 @@ async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_pa
         turn = await send(http, epoch, instruction, "implement", chat=chat)
         answer = await settled(http, turn)
         summary = (await http.get(f"{ROOT}/conversations/{turn['conversation_id']}")).json()
-        if available:
+        if source != "missing":
             assert answer["status"] == "delegated", answer
             assert summary["objective_count"] == 1
             goal = await wait_plan(http, answer["objective_id"], "proposed")
             assert goal["planning"]["plan"]["proposals"] == [
-                {"outcome": "JSON for nested data.", "workspace_reference": None}
+                {"outcome": outcome, "workspace_reference": None}
             ]
             assert goal["work_item_count"] == 0
             assert len(requests) == 2

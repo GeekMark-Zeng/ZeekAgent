@@ -8,7 +8,11 @@ from typing import Literal
 from pydantic import Field
 
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
-from zeekagent.domain.hyper_source_text import mask_quoted_examples, unquoted_ranges
+from zeekagent.domain.hyper_source_text import (
+    mask_quoted_examples,
+    prose_sentences,
+    unquoted_ranges,
+)
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import NonemptyString
 
@@ -16,6 +20,18 @@ from zeekagent.domain.resources import NonemptyString
 class ConversationAnswer(StrictModel):
     kind: Literal["reply", "clarify"]
     text: NonemptyString
+
+
+class DiscussionOptions(StrictModel):
+    first: NonemptyString
+    second: NonemptyString
+
+    def answer(self) -> ConversationAnswer:
+        items = [
+            f"{number}. " + "\n   ".join(value.strip().splitlines())
+            for number, value in enumerate((self.first, self.second), 1)
+        ]
+        return ConversationAnswer(kind="reply", text="\n".join(items))
 
 
 class ConversationDelegation(StrictModel):
@@ -54,6 +70,12 @@ _BARE_CONTINUATION = re.compile(
     r"[\s.!?,\u3002\uff01\uff1f]*",
     re.IGNORECASE,
 )
+_TWO_DISCUSSION_OPTIONS = re.compile(
+    r"(?:(?:just|only)\s+discuss\s+(?:two|2)\s+\w|"
+    r"(?:\u53ea|\u4ec5)(?:\u8ba8\u8bba|\u804a\u804a)\s*(?:\u4e24|\u4e8c|2)"
+    r"\s*[\u79cd\u4e2a\u9879]\s*\w)",
+    re.IGNORECASE,
+)
 _CHINESE_OPTION = (
     r"\u7b2c([1-9][0-9]?|[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341])"
     r"[\u79cd\u4e2a\u9879](?:\u65b9\u6848|\u9009\u9879)?"
@@ -85,9 +107,10 @@ _OPTION_WORDS = {
         )
     },
 }
-_NUMBERED_LINE = re.compile(
-    r"(?m)^([1-9][0-9]?)(?:[.)][ \t]+|\u3001[ \t]*)"
-    r"(\S[^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*)"
+_NUMBERED_PREFIX = r"([1-9][0-9]?)(?:[.)][ \t]+|\u3001[ \t]*)"
+_NUMBERED_LINE = re.compile(rf"(?m)^{_NUMBERED_PREFIX}(\S[^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*)")
+_INLINE_NUMBERED_MARKER = re.compile(
+    rf"(?:^|(?<=[:;\uff1a\uff1b]))[ \t]*{_NUMBERED_PREFIX}(?=\S)"
 )
 
 
@@ -101,6 +124,10 @@ def is_conversation_only(message: str, *, selected_result: bool) -> bool:
     )
 
 
+def requests_two_discussion_options(message: str) -> bool:
+    return _TWO_DISCUSSION_OPTIONS.match(mask_quoted_examples(message).lstrip()) is not None
+
+
 def requested_option_number(message: str) -> int | None:
     match = _EXECUTE_OPTION.fullmatch(mask_quoted_examples(message).strip())
     if match is None:
@@ -110,16 +137,44 @@ def requested_option_number(message: str) -> int | None:
     return int(number[0]) if number else _OPTION_WORDS[label]
 
 
+def _sequential_options(items: list[re.Match[str]]) -> bool:
+    return len(items) >= 2 and all(int(item[1]) == index for index, item in enumerate(items, 1))
+
+
+def _inline_options(line: str) -> list[str]:
+    markers = list(_INLINE_NUMBERED_MARKER.finditer(line))
+    if not _sequential_options(markers):
+        return []
+    options = []
+    for index, marker in enumerate(markers, 1):
+        last = index == len(markers)
+        end = len(line) if last else markers[index].start()
+        option = line[marker.end() : end].strip(" \t:;\uff1a\uff1b")
+        if last and option.endswith(("?", "\uff1f")):
+            sentences = list(prose_sentences(option))
+            if sentences:
+                option = option[:sentences[-1][0]].rstrip()
+        if not re.search(r"\w", option):
+            return []
+        options.append(option)
+    return options
+
+
 def recent_numbered_options(replies: Iterable[str]) -> list[str]:
     """Use the nearest explicitly numbered list outside examples and quoted passages."""
     for reply in replies:
+        ranges = list(unquoted_ranges(reply))
         items = [
             item
-            for start, end in unquoted_ranges(reply)
+            for start, end in ranges
             for item in _NUMBERED_LINE.finditer(reply, start, end)
         ]
-        if len(items) >= 2 and all(int(item[1]) == index for index, item in enumerate(items, 1)):
+        if _sequential_options(items):
             return [item[2].strip() for item in items]
+        for start, end in reversed(ranges):
+            for line in reversed(reply[start:end].splitlines()):
+                if options := _inline_options(line):
+                    return options
     return []
 
 

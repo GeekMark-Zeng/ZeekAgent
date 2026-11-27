@@ -198,7 +198,7 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 2026 年 11 月 28 日恢复全天验收。以 `77f32197` 为基线固定 CoreService、Electron 45 浏览器宿主和测试依赖，冻结清单另记讨论意图修复的两个文件指纹。短回放两批共完成 20 个 Run，负载用时 84.8 秒，峰值为 5 个受管名额。期间重启服务和浏览器宿主，重放首批请求取得同一目标，并在第二批验证单次 HTTP 429 和短时 SQLite 写入争用的恢复。首次冻结目录放错了内置 Python 的位置，浏览器宿主未就绪并触发原有 120 秒期限。修正冻结目录后按相同条件通过，代码及验收门槛保持原值。
 
-全天配置从北京时间 00:41 开始，首批完成后的十分钟空闲期新增模型请求为零。持续运行使用受控模型与真实浏览器工单，OpenAI 实模案例在单独的 Windows 客户端验证。编号方案选择的修复不经过本次全天轮次使用的显式目标入口。冻结清单保存在本机 `.dev/core-service/reports/hyperagent-stability-20261128/full/frozen-build.json`，逐批记录位于 `.dev/core-service/tmp/ha1128a/all-day/test_wall_clock_replay_converg0/replay.jsonl`。待运行满 24 小时后，用最后六小时的连续采样判定资源趋势。
+全天配置从北京时间 00:41 开始，首批完成后的十分钟空闲期新增模型请求为零。持续运行从显式目标入口提交受控模型与真实浏览器工单。后续的对话修复和 OpenAI 实模案例在单独的 Windows 客户端验证。冻结清单保存在本机 `.dev/core-service/reports/hyperagent-stability-20261128/full/frozen-build.json`，逐批记录位于 `.dev/core-service/tmp/ha1128a/all-day/test_wall_clock_replay_converg0/replay.jsonl`。待运行满 24 小时后，用最后六小时的连续采样判定资源趋势。
 
 ### 独立验证进程的原生预览实验
 
