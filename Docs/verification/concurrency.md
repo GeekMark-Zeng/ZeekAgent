@@ -206,6 +206,8 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 
 两轮独立诊断各完成 12 批、120 个 Run。轻量采样末五批的 Python 分配块数在 1,926,332 至 1,929,110 之间。隔离库中显式释放 11 个空闲连接及存储连接的 SQLite 页缓存，服务私有内存前后同为 404.64 MiB。分配追踪在四批预热后开启，追踪器本身增加了内存开销。建立分配快照后，后续七批的受追踪分配在 11.73 至 13.60 MiB 之间。这些观察记录了短回放预热后的行为，长回放末段增长的来源需另行定位。
 
+在两个分别从 24 小时结果复制的大库上补看了短时分配。第一轮完成 24 批、240 个 Run，使用五个受管名额和原有 120 秒期限。清除 SQL 编译缓存和正则缓存后，Python 分配块数从 1,903,413 降到 1,689,405，进程私有内存从 440.63 MiB 变为 440.64 MiB。第二轮完成 16 批、160 个 Run。四次采样的 CPython 小对象分配区均为 197 个、197 MiB，第 4 至 16 批的服务私有内存从 405.31 MiB 升到 422.54 MiB。这个增量落在小对象分配区之外，尚未定位具体的原生分配来源。大库诊断记录位于本机 `.dev/core-service/tmp/ha1128a/large-db-mem/` 和 `.dev/core-service/tmp/ha1128a/large-db-arenas/`。
+
 ### 独立验证进程的原生预览实验
 
 本机 Electron 45.0.0 支持按既有页面身份获取 WebContents，并由原生视图接管。在启用沙箱的空白测试页上复用产品现有的单页调试通道，Chromium 156 对 `Target.createBrowserContext` 返回 `Not allowed`。这条通道不能提供可单独销毁的新浏览器上下文。结果保存在本机 `.dev/studio-client/reports/hyperagent-owned-context-20261123/result.json`。[Electron 原生视图接口](https://www.electronjs.org/docs/latest/api/web-contents-view)
