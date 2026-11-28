@@ -125,6 +125,17 @@ async def precheck_primary_receipts(
     """Return actionable receipt gaps without granting authority or replacing the final gate."""
     report = submission.report
     assert report is not None
+    sources = await assigned_sources(parent)
+    limit = parent.run.execution_limit
+    inspection_only = (
+        limit is not None
+        and limit.permission_level == "workspace_readonly"
+        and bool(sources)
+        and all(item.evidence_kind == "inspection" for item in report.acceptance_items)
+    )
+    # A finding can name an affected source file even when this readonly run made no edits.
+    # Final admissibility still uses the actual snapshot diff and the original requirements.
+    changed_paths = [] if inspection_only else report.affected_paths
     candidates = (
         await reusable_processes(parent, snapshot, identifiers=frozenset(report.process_ids))
         if report.process_ids
@@ -145,7 +156,7 @@ async def precheck_primary_receipts(
                 name="acceptance",
                 stage="review",
                 instructions="Check the proposed current process evidence.",
-                requires_process=requires_execution(report.affected_paths),
+                requires_process=requires_execution(changed_paths),
                 coverage_requirements=list(
                     {
                         requirement.id: requirement
@@ -171,23 +182,21 @@ async def precheck_primary_receipts(
         checked, inspections = await verify_inspections(
             parent, checked, parent.observer.invocation_id, snapshot
         )
-        checked = require_source_evidence(checked, await assigned_sources(parent), inspections)
+        checked = require_source_evidence(checked, sources, inspections)
         if checked.status != "passed":
             reason = checked.summary
-        elif requires_rendered_evidence(
-            submission, report.affected_paths
-        ) and not has_rendered_evidence(candidates):
+        elif requires_rendered_evidence(submission, changed_paths) and not has_rendered_evidence(
+            candidates
+        ):
             reason = "Rendered evidence needs a successful browser assertion and screenshot."
     if reason:
-        if submission.change_scope == "documentation" and not requires_execution(
-            report.affected_paths
-        ):
+        if submission.change_scope == "documentation" and not requires_execution(changed_paths):
             guidance = (
                 "Documentation-only changes do not require process receipts. Review changed "
                 "text against its sources; omit unrelated or unavailable receipts instead of "
                 "rerunning completed behavior checks. "
             )
-        elif requires_rendered_evidence(submission, report.affected_paths):
+        elif requires_rendered_evidence(submission, changed_paths):
             guidance = (
                 "For page conditions use browser_verify_expression returning boolean true "
                 "and retain a screenshot. "

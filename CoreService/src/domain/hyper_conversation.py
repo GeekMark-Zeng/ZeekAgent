@@ -117,11 +117,11 @@ _INLINE_NUMBERED_MARKER = re.compile(
 def is_conversation_only(message: str, *, selected_result: bool) -> bool:
     """Keep explicit discussion and unaddressed continuation out of task planning."""
     prose = mask_quoted_examples(message)
-    return bool(
-        _NO_DELEGATION.search(prose)
-        or not selected_result
-        and _BARE_CONTINUATION.fullmatch(prose.strip())
-    )
+    return bool(_NO_DELEGATION.search(prose) or not selected_result and is_bare_continuation(prose))
+
+
+def is_bare_continuation(prose: str) -> bool:
+    return _BARE_CONTINUATION.fullmatch(prose.strip()) is not None
 
 
 def requests_two_discussion_options(message: str) -> bool:

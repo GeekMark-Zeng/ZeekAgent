@@ -1,5 +1,7 @@
 """A managed inspection must have observed the source it cites at the verified snapshot."""
 
+import asyncio
+
 import pytest
 
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, wait_status
@@ -14,14 +16,19 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 
 
-@pytest.mark.parametrize("classification", ["question", "research"])
+@pytest.mark.parametrize(
+    ("classification", "source_path"),
+    [("question", "release.txt"), ("research", "release.txt"), ("research", "release.sql")],
+    ids=["question", "research", "readonly-sql-reported-as-affected"],
+)
 async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_it(
-    tmp_path, classification
+    tmp_path, classification, source_path
 ):
-    original = "Inspect release.txt in Harbor."
+    original = f"Inspect {source_path} in Harbor."
     proposal = {"outcome": "Check the release note", "workspace_reference": "Harbor"}
     claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
     actions, feedback = [], []
+    first_feedback = asyncio.Event()
 
     async def respond(body):
         if not actions:
@@ -34,7 +41,9 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
             ):
                 return chat_stream()
             actions.append("submit")
-            proof = submission(paths=["release.txt"])
+            proof = submission(paths=[source_path])
+            if source_path.endswith(".sql"):
+                proof["report"]["affected_paths"] = [source_path]
             proof["report"]["acceptance_items"][0].update(
                 requirement=original,
                 evidence_kind="inspection",
@@ -43,9 +52,10 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
             return tool_stream([("submit_verification", proof)])
         if len(actions) == 2:
             feedback.append(last)
-            if "release.txt" in last and "recorded" not in last:
+            first_feedback.set()
+            if source_path in last and "recorded" not in last:
                 actions.append("read release")
-                return tool_stream([("read_file", {"path": "release.txt"})])
+                return tool_stream([("read_file", {"path": source_path})])
         return chat_stream()
 
     async with dispatch_service(
@@ -57,11 +67,14 @@ async def test_unread_file_cannot_close_an_inspection_until_the_receiver_reads_i
     ) as (app, client, *_):
         project = tmp_path / "project"
         await profile(client, project, aliases=["Harbor"])
-        (project / "release.txt").write_text("Release 3.", encoding="utf-8")
+        content = "SELECT 3;\n" if source_path.endswith(".sql") else "Release 3."
+        (project / source_path).write_text(content, encoding="utf-8")
         (project / "other.txt").write_text("An unrelated record.", encoding="utf-8")
         epoch = await allow_dispatch(client)
         goal = await accepted(client, epoch, original, "inspect-source")
         (task,) = await dispatched(client, goal, 1)
+        await asyncio.wait_for(first_feedback.wait(), 10)
+        assert source_path in feedback[0] and "recorded" not in feedback[0], feedback[0]
         run = await wait_status(
             client, task["run_id"], "succeeded", database=app.state.connections.business
         )

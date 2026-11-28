@@ -24,7 +24,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 
 
 async def chat_context(
-    conn: AsyncConnection, lease: JobLease, route: FrozenModelRoute
+    conn: AsyncConnection,
+    lease: JobLease,
+    route: FrozenModelRoute,
+    *,
+    continue_discussion: bool = False,
 ) -> dict[str, Any]:
     current = await current_turn(conn, lease)
     goal = current.scope_goal
@@ -54,7 +58,15 @@ async def chat_context(
         if route.routes.items() <= allowed.items():
             history.append({"user": entry.text, "reply": entry.reply, "kind": entry.status})
     facts: dict[str, Any] = {}
-    if goal:
+    follows_discussion = continue_discussion and history and history[-1]["kind"] != "delegated"
+    if follows_discussion:
+        # Keep the discussion after the last delegated turn. Sending the task's instructions
+        # again gives a bare continuation two competing topics.
+        last_delegated = max(
+            (i for i, entry in enumerate(history) if entry["kind"] == "delegated"), default=-1
+        )
+        history = history[last_delegated + 1 :]
+    elif goal:
         state = (
             await conn.execute(
                 select(

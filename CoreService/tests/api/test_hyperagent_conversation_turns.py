@@ -546,6 +546,50 @@ async def test_concurrent_followups_observe_the_previous_answer_and_replay_once(
         assert len(prompts) == 2 and "FIRST_RECORDED_ANSWER" in json.dumps(prompts[1])
 
 
+async def test_continue_expands_the_recent_discussion_during_workspace_execution(tmp_path):
+    from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, register
+    from tests.api.test_hyperagent_planning import accepted
+    from tests.integrations.test_models import chat_stream
+
+    path = tmp_path / "release" / "project"
+    workspace_running, release_workspace = asyncio.Event(), asyncio.Event()
+    instruction = f'Inspect the release receipt called AUDIT_SCOPE in "{path}".'
+    proposals = [{"outcome": "Inspect the release receipt", "workspace_reference": str(path)}]
+    question = "Just discuss how the impact of a defect differs from its urgency."
+    first_answer = "Impact and urgency describe different things."
+    continuation = "A cosmetic error can be urgent immediately before a public launch."
+
+    async def respond(body):
+        prompt = json.dumps(body["messages"])
+        if "You are HyperAgent" not in prompt:
+            workspace_running.set()
+            await release_workspace.wait()
+            return chat_stream()
+        if first_answer not in prompt:
+            answer = {"kind": "reply", "text": first_answer}
+        elif "AUDIT_SCOPE" in prompt:
+            answer = {"kind": "clarify", "text": "Should I continue the release audit?"}
+        else:
+            answer = {"kind": "reply", "text": continuation}
+        return json_stream(answer)
+
+    async with dispatch_service(tmp_path, proposals, main_reply=respond) as (_, http, *_):
+        await register(http, path)
+        epoch = await allow_dispatch(http)
+        goal = await accepted(http, epoch, instruction, "audit")
+        try:
+            await asyncio.wait_for(workspace_running.wait(), 8)
+            first = await send(http, epoch, question, "discussion", goal=goal)
+            assert (await settled(http, first))["reply"] == first_answer
+            followup = await send(http, epoch, "\u7ee7\u7eed\u3002", "continue", goal=goal)
+            answer = await settled(http, followup)
+            assert (answer["status"], answer["reply"]) == ("reply", continuation)
+            state = (await http.get(f"{ROOT}/objectives/{goal}")).json()
+            assert state["input_revision"] == state["work_item_count"] == 1
+        finally:
+            release_workspace.set()
+
+
 async def test_queued_question_follows_the_first_goal_and_sees_the_authorized_instruction(tmp_path):
     write(tmp_path, document())
     entered, release = asyncio.Event(), asyncio.Event()

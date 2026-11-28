@@ -12,6 +12,7 @@ from zeekagent.domain.hyper_conversation import (
     ConversationOptionResolution,
     DiscussionOptions,
     confirms_delegation,
+    is_bare_continuation,
     is_conversation_only,
     recent_numbered_options,
     requested_option_number,
@@ -118,7 +119,12 @@ async def interpret_turn(
     ) -> None:
         async with journal.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
-            context = await chat_context(conn, lease, attempt.route)
+            context = await chat_context(
+                conn,
+                lease,
+                attempt.route,
+                continue_discussion=body.continue_from is None and is_bare_continuation(body.text),
+            )
 
         async def authorize(actual: ModelBinding) -> None:
             await worker.policy.authorize_coordinator(actual)
