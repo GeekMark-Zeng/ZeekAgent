@@ -22,6 +22,7 @@ async def verification_read_paths(
     reusable: dict[str, dict[str, Any]],
     *,
     replay_invocation_ids: list[str] | None = None,
+    required_files: frozenset[str] = frozenset(),
 ) -> tuple[list[dict[str, str]], list[str]]:
     """A changed top-level unit stays complete; unrelated units never enter discovery.
 
@@ -62,6 +63,7 @@ async def verification_read_paths(
         arguments = receipt.get("arguments", {})
         declared = arguments.get("input_paths", []) if isinstance(arguments, dict) else []
         paths.update(path for path in declared if isinstance(path, str) and path != ".")
+    paths.update(files & required_files)
     for path in sorted(paths):
         validate_snapshot_path(path)
         if not any(target.matches(path) for target in selected.values()):

@@ -26,6 +26,11 @@ from zeekagent.modules.agent.internal.runtime.regression_coverage import (
 )
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.validation_failures import current_blocked_commands
+from zeekagent.modules.agent.internal.runtime.verification_audits import (
+    audit_instructions,
+    bind_audit_report,
+    scoped_audits,
+)
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
 from zeekagent.modules.agent.internal.runtime.verification_delta import (
     evidence_instructions,
@@ -391,10 +396,22 @@ class VerificationStage:
             and not check.requires_process
             else None
         )
+        audits = (
+            scoped_audits(run, sources)
+            if self.settings.automatic
+            and not self.settings.checks
+            and not state["changed_paths"]
+            and document is None
+            else ()
+        )
+        browser_audits = tuple(audit for audit in audits if audit.browser_entry is not None)
+        audit_files = frozenset(path for audit in audits for path in audit.paths)
         source_labels = {s.criterion_id: s.label for s in sources}
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
-        reusable = {} if document else await reusable_processes(self.parent, state["snapshot"])
+        reusable = (
+            {} if document or audits else await reusable_processes(self.parent, state["snapshot"])
+        )
         key = content_digest(
             {
                 "check": check.name,
@@ -405,6 +422,7 @@ class VerificationStage:
                 "check_definition": check.model_dump(mode="json"),
                 **({"assigned_sources": cast(JsonValue, list(source_labels))} if sources else {}),
                 **({"document_criterion": document.criterion} if document else {}),
+                **({"audit_criteria": [audit.criterion for audit in audits]} if audits else {}),
                 **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
@@ -521,11 +539,15 @@ class VerificationStage:
                 state["snapshot"],
                 reusable,
                 replay_invocation_ids=state.get("replay_invocation_ids"),
+                required_files=audit_files,
             )
             if document:
                 path = document.review.path
                 source_paths = [path] if path in source_paths else []
                 read_paths = [{"kind": "file", "path": path}] if source_paths else []
+            elif audit_files:
+                source_paths = sorted(audit_files.intersection(source_paths))
+                read_paths = [{"kind": "file", "path": path} for path in source_paths]
         context = (
             saved.contract.context
             if saved
@@ -609,6 +631,11 @@ class VerificationStage:
                 "the source path and observed passages. Do not invent process receipts."
                 + verification_handoff(state.get("messages", []), inspection=True)
             )
+        elif audits:
+            criteria = [audit.criterion for audit in audits]
+            instructions = audit_instructions(audits) + verification_handoff(
+                state.get("messages", []), inspection=True
+            )
         else:
             from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
@@ -642,6 +669,8 @@ class VerificationStage:
             claimed_status = report.status
             if document:
                 report = document.bind_report(report)
+            elif audits:
+                report = bind_audit_report(report, audits)
             if policy.get("strategy") == "goal":
                 omissions = omitted_goal_outcomes(
                     report,
@@ -681,6 +710,7 @@ class VerificationStage:
                 snapshot_store=(
                     self.parent.mutations.writes.store if self.parent.mutations else None
                 ),
+                browser_audits=browser_audits,
             )
             report = await validate_regression_coverage(
                 self.parent,
@@ -719,6 +749,7 @@ class VerificationStage:
                 state["snapshot"],
                 inline_paths=inline_paths,
                 artifact=artifact,
+                inspect_execution_sources=bool(browser_audits),
             )
             report = collect_dependencies(report, paths, directories, observed=observed)
             report = require_source_evidence(report, sources, inspections)
@@ -982,10 +1013,17 @@ class VerificationStage:
             if self.settings.automatic and not self.settings.checks
             else None
         )
-        if document:
-            # This check derives its criterion from the assigned source clause rather than
-            # treating inferred product changes as additional user requirements.
-            intent = intent.model_copy(update={"acceptance_outcomes": []})
+        audits = (
+            scoped_audits(self.parent.run, sources)
+            if self.settings.automatic and not self.settings.checks and document is None
+            else ()
+        )
+        if document or audits:
+            # Product implementation obligations do not describe the requested audit report.
+            updates: dict[str, Any] = {"acceptance_outcomes": []}
+            if audits:
+                updates["verification_risks"] = []
+            intent = intent.model_copy(update=updates)
             state = {**state, "intent": intent.model_dump(mode="json")}
         assigned_requirements = bool(sources)
         execution_limit = self.parent.run.execution_limit
@@ -998,7 +1036,9 @@ class VerificationStage:
                 or intent.independent_verification
             ),
             source_inspection=(
-                document is not None
+                not any(audit.browser_entry for audit in audits)
+                if audits
+                else document is not None
                 or (
                     assigned_requirements
                     and execution_limit is not None
@@ -1053,13 +1093,14 @@ class VerificationStage:
                     ],
                 }
         self.verification_route = {
-            "executor": "configured",
-            "reasons": ["project_checks"],
+            "executor": "independent" if audits else "configured",
+            "reasons": ["scoped_readonly_audit" if audits else "project_checks"],
             "snapshot_digest": snapshot["digest"],
         }
         if (
             self.settings.automatic
             and not self.settings.checks
+            and not audits
             and policy.get("strategy") != "goal"
             and not state.get("verification_cursor")
         ):

@@ -125,11 +125,12 @@ async def verify_inspections(
     manifest: FileManifest | None = None,
     inline_paths: tuple[str, ...] | list[str] = (),
     artifact: tuple[str, str, int] | None = None,
+    inspect_execution_sources: bool = False,
 ) -> tuple[VerificationReport, dict[str, list[str]]]:
     claims = [
         i
         for i in report.acceptance_items
-        if i.status == "passed" and i.evidence_kind == "inspection"
+        if i.status == "passed" and (i.evidence_kind == "inspection" or inspect_execution_sources)
     ]
     if not claims or not getattr(parent.run, "execution_limit", None):
         return report, {}
@@ -155,7 +156,9 @@ async def verify_inspections(
             )
     proofs, items, gaps = {}, [], []
     for item in report.acceptance_items:
-        if item.status == "passed" and item.evidence_kind == "inspection":
+        if item.status == "passed" and (
+            item.evidence_kind == "inspection" or inspect_execution_sources
+        ):
             paths = sorted(set(item.dependency_paths))
             missing = [path for path in paths if path not in covered]
             if paths and not missing:

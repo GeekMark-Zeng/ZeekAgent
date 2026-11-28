@@ -24,6 +24,10 @@ from zeekagent.domain.verification import (
 )
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
+from zeekagent.modules.agent.internal.runtime.verification_audits import (
+    ScopedAudit,
+    observed_browser_reload,
+)
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
@@ -325,10 +329,11 @@ async def validate_receipts(
     expected_capture_config_digest: str | None = None,
     reusable_process_snapshots: dict[str, str] | None = None,
     snapshot_store: SnapshotWriter | None = None,
+    browser_audits: tuple[ScopedAudit, ...] = (),
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
     report = enforce_check_requirement(check, report)
     if not report.process_ids:
-        if report.status == "passed" and check.requires_process:
+        if report.status == "passed" and (check.requires_process or browser_audits):
             report = report.model_copy(
                 update={
                     "status": "blocked",
@@ -548,18 +553,34 @@ async def validate_receipts(
         )
     if reason:
         report = report.model_copy(update={"status": "blocked", "summary": reason})
-    report = enforce_behavior_coverage(
-        report,
-        check,
-        {
-            record.id: by_operation[record.operation_id]["normalized_action"]
-            for record in records
-            if valid
-            and record.status == "exited"
-            and record.exit_code == 0
-            and record.termination_reason == "completed"
-        },
-    )
+    actions = {
+        record.id: by_operation[record.operation_id]["normalized_action"]
+        for record in records
+        if valid
+        and record.status == "exited"
+        and record.exit_code == 0
+        and record.termination_reason == "completed"
+    }
+    if report.status == "passed" and browser_audits:
+        for audit in browser_audits:
+            entry = audit.browser_entry
+            if entry is not None and not any(
+                observed_browser_reload(actions[identifier], entry)
+                for item in report.acceptance_items
+                if audit.matches(item)
+                for identifier in item.process_ids
+                if identifier in actions
+            ):
+                report = report.model_copy(
+                    update={
+                        "status": "blocked",
+                        "user_answer": None,
+                        "summary": f"Observe the saved state and the state after reload on {entry} "
+                        "using two assertions in one owned browser receipt.",
+                    }
+                )
+                break
+    report = enforce_behavior_coverage(report, check, actions)
     return report, [
         {
             "process_id": record.id,
