@@ -333,7 +333,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [Goal 策略实施与验收记录](verification/core-service/goal-policy-2026-11-03.md) | historical | 2026-11-03 | 5bc528bf9cd3 |
 | [普通与 Goal 单提示词港口看板对照](verification/core-service/goal-standard-harbor-2026-11-08.md) | historical | 2026-11-08 | 2f59c1e805fb |
 | [验证调度与 Agent 步数预算修复](verification/core-service/graph-step-budgets-2026-10-17.md) | historical | 2026-10-17 | 3ce3770645ae |
-| [HyperAgent 多工作区实模与并发验证（2026-11-29）](verification/core-service/hyperagent-cross-workspace-2026-11-29.md) | historical | 2026-11-29 | 007caf5d25da |
+| [HyperAgent 多工作区实模与并发验证（2026-11-29）](verification/core-service/hyperagent-cross-workspace-2026-11-29.md) | historical | 2026-11-29 | f88cfa4c50c5 |
 | [原生工作区目录、调度和连接回收复验](verification/core-service/hyperagent-directory-review-2026-11-20.md) | historical | 2026-11-20 | 198fb572affa |
 | [从已有执行与工作区结果继续](verification/core-service/hyperagent-execution-references-2026-11-22.md) | historical | 2026-11-22 | 47005fc9544c |
 | [同一份离线库存修复的四组回放](verification/core-service/hyperagent-inventory-replay-2026-11-22.md) | historical | 2026-11-22 | fd39b77d6566 |
