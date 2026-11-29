@@ -1,6 +1,7 @@
 """Opt-in wall-clock replay of native dispatch, browser receipts and recovery under pressure."""
 
 import asyncio
+import gc
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ from tests.api.test_hyperagent_capacity import capacity
 from tests.api.test_hyperagent_dispatch import allow_dispatch, dispatch_service, task_rows
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
+from tests.runtime.hyperagent_native_heap import NativeHeapProbe
 from tests.runtime.hyperagent_replay_workload import ReleaseReplay
 from tools.assess_hyperagent_replay import assess_replay
 
@@ -174,6 +176,7 @@ async def observe_idle(root, calls, seconds):
 )
 async def test_wall_clock_replay_converges_across_storage_provider_and_browser_delays(tmp_path):
     long = os.environ["ZEEK_HYPER_REPLAY"] == "24h"
+    heap = NativeHeapProbe() if os.environ.get("ZEEK_HYPER_NATIVE_HEAP") == "1" else None
     started = monotonic()
     cycle = 0
     last = None
@@ -186,6 +189,7 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
         pid=os.getpid(),
         profile="24h" if long else "smoke",
         resource_scope="browser_job_tree",
+        service_heap_sampling=heap is not None,
     )
     with TemporaryDirectory(prefix="zeek-replay-projects-") as projects:
         replay = ReleaseReplay(Path(projects))
@@ -243,12 +247,10 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                             beginning = monotonic()
                             last = await complete_board(tmp_path, client, db, replay, epoch, cycle)
                             cycle += 1
-                            sample(
-                                tmp_path,
-                                "memory",
-                                boards=cycle,
-                                **await browser_group.memory(),
-                            )
+                            resources = await browser_group.memory()
+                            if heap is not None:
+                                resources["service_heap"] = heap.sample()
+                            sample(tmp_path, "memory", boards=cycle, **resources)
                             if cycle == 1:
                                 await observe_idle(tmp_path, calls, 600 if long else 1)
                             calls.clear()
@@ -258,6 +260,19 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                             await asyncio.sleep(
                                 max(0, min(deadline, beginning + 300) - monotonic())
                             )
+                    if phase and heap is not None:
+                        before = heap.sample()
+                        collected = gc.collect()
+                        after_python = heap.sample()
+                        heap.release_unused_pages()
+                        sample(
+                            tmp_path,
+                            "heap_reclamation",
+                            before=before,
+                            after_python=after_python,
+                            after_native=heap.sample(),
+                            collected=collected,
+                        )
                 cleanup = json.loads((tmp_path / f"browser-{phase}" / "cleanup.json").read_text())
                 assert cleanup["remaining"] == 0 and cleanup["studioAlive"]
     assert cycle >= (240 if long else 2)

@@ -134,3 +134,38 @@ def test_tree_qualified_replays_include_all_browser_processes_in_the_release_dec
     if evidence in {"stable", "growing"}:
         metrics = result["processes"]["browser_tree"]
         assert metrics["private_memory"]["per_100_runs"] == (10 if evidence == "growing" else 0)
+
+
+@pytest.mark.parametrize(
+    ("evidence", "decision"),
+    [("reserve", "passed"), ("allocated", "review"), ("wrong-owner", "review")],
+)
+def test_tail_reports_native_allocations_independently_of_heap_commitment(
+    tmp_path, evidence, decision
+):
+    path = journal(tmp_path / "heap.jsonl")
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0]["service_heap_sampling"] = True
+    for row in rows:
+        if row["event"] != "memory":
+            continue
+        growth = row["boards"] * MIB // 4
+        row["service_heap"] = {
+            "Id": 99 if evidence == "wrong-owner" and row["boards"] > 275 else 12,
+            "HeapCount": 5,
+            "AllocatedBytes": 20 * MIB + (growth if evidence == "allocated" else 0),
+            "CommittedBytes": 25 * MIB + growth,
+            "PythonAllocatedBlocks": 900_000,
+        }
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    result = assess_replay(path)
+    assert result["status"] == decision
+    if evidence == "wrong-owner":
+        assert "heap" in result["reason"]
+    else:
+        native = result["processes"]["service"]["native_heap"]
+        assert native["committed"]["trend"] == "growing"
+        assert native["allocated"]["trend"] == (
+            "growing" if evidence == "allocated" else "level_or_falling"
+        )
+        assert result["processes"]["service"]["private_memory"]["trend"] == "level_or_falling"

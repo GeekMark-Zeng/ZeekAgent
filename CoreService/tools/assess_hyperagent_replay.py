@@ -45,7 +45,7 @@ def measured_trend(buckets, process, field, unit):
     }
 
 
-def inspect_tail(rows, drained, end, scope):
+def inspect_tail(rows, drained, end, scope, *, sampled_heap=False):
     beginning = end - TAIL_SECONDS
     samples = [row for row in drained if beginning <= row["monotonic_s"] <= end]
     if any(
@@ -105,6 +105,29 @@ def inspect_tail(rows, drained, end, scope):
             "private_memory": measured_trend(buckets, name, "PrivateMemorySize64", MIB),
             "handles": measured_trend(buckets, name, "HandleCount", 1),
         }
+    if sampled_heap:
+        for row in samples:
+            heap = row.get("service_heap")
+            if (
+                not isinstance(heap, dict)
+                or heap.get("Id") != processes["service"]["pid"]
+                or any(
+                    type(heap.get(field)) is not int or heap[field] <= 0
+                    for field in (
+                        "HeapCount",
+                        "AllocatedBytes",
+                        "CommittedBytes",
+                        "PythonAllocatedBlocks",
+                    )
+                )
+                or heap["CommittedBytes"] < heap["AllocatedBytes"]
+            ):
+                return processes, "Native heap samples are incomplete or from a different process."
+        processes["service"]["native_heap"] = {
+            "allocated": measured_trend(buckets, "service_heap", "AllocatedBytes", MIB),
+            "committed": measured_trend(buckets, "service_heap", "CommittedBytes", MIB),
+            "python_blocks": measured_trend(buckets, "service_heap", "PythonAllocatedBlocks", 1),
+        }
     return processes, None
 
 
@@ -156,7 +179,9 @@ def assess_replay(path: Path) -> dict:
         ):
             return {**result, "status": "review", "reason": "Workload duration or counts disagree."}
         result["workload_complete"] = True
-    processes, reason = inspect_tail(rows, drained, end, scope)
+    processes, reason = inspect_tail(
+        rows, drained, end, scope, sampled_heap=starts[0].get("service_heap_sampling") is True
+    )
     result["processes"] = processes
     if not ends:
         return {**result, "reason": reason or "Interim measurements; the workload is still open."}
@@ -164,6 +189,12 @@ def assess_replay(path: Path) -> dict:
         return {**result, "status": "review", "reason": reason}
     if any(process["private_memory"]["trend"] == "growing" for process in processes.values()):
         return {**result, "status": "growing", "reason": "Private memory continues to increase."}
+    native_heap = processes["service"].get("native_heap")
+    if native_heap and any(
+        native_heap[field]["trend"] != "level_or_falling"
+        for field in ("allocated", "python_blocks")
+    ):
+        return {**result, "status": "review", "reason": "Live allocation trends need review."}
     if any(
         process[metric]["trend"] != "level_or_falling"
         for process in processes.values()
