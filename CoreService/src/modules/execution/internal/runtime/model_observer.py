@@ -9,6 +9,7 @@ from uuid import UUID
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
+from pydantic import JsonValue
 
 from zeekagent.domain.context_calibration import ImageCalibration, ImageInputs
 from zeekagent.domain.contexts import ContextSource
@@ -253,33 +254,6 @@ class ModelObserver(AsyncCallbackHandler):
             assert isinstance(model_ref, str)
             raise ContextInputLimit(model_ref, max(estimate.per_request), limit)
 
-        async def register_call() -> ObservedModelCall:
-            attempt = await self.journal.begin_attempt(
-                self.invocation_id,
-                "model:" + str(run_id),
-                kind="model",
-                parent_attempt_id=self.parent_attempt_id,
-                model_ref=model_ref,
-            )
-            call = ObservedModelCall(
-                attempt.id,
-                model_ref=model_ref,
-                estimated_input=estimate.total,
-                image_inputs=estimate.image_inputs,
-                image_adjustment=estimate.image_adjustment,
-                calibration_revision=revision,
-                output_budget_tokens=output_budget,
-                structured_output=contract is not None,
-                tool_names=estimate.tool_names,
-                sealed=not self.stream_outputs,
-                measurement=measurements.start(attempt.id, self.invocation_id, started),
-                workflow_stage=current_model_stage.get() if self.stream_outputs else None,
-            )
-            self.calls[str(run_id)] = call
-            return call
-
-        # Cancellation must not strand a committed attempt outside the finalizer's registry.
-        call = await complete_cleanup(register_call())
         injection = current_memory.get()
         memory_sources = injection.sources if injection is not None else []
         native_ids = {
@@ -304,80 +278,122 @@ class ModelObserver(AsyncCallbackHandler):
                     }
                 )
         message_sources = list(grouped.values())
-        initial = self.first_request() if self.first_request is not None else None
-        self.first_request = None
-        await self.contexts.capture(
-            call.attempt_id,
-            output_budget_tokens=output_budget,
-            model_profile=self.model_profiles.get(model_ref)
-            if isinstance(model_ref, str)
-            else None,
-            model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
-            message_sources=message_sources,
-            memory_sources=memory_sources,
-            skill_names=observed_skills(messages),
-            skill_sources=[
-                ContextSource.model_validate(value)
-                for value in observed_sources(messages, "zeek_skill_source")
-            ],
-            instruction_sources=[
-                ContextSource.model_validate(value)
-                for value in observed_sources(messages, "zeek_instruction_source")
-            ],
-            checkpoint_sources=self.checkpoint_sources
-            if any(
-                message.id in self.checkpoint_message_ids for group in messages for message in group
-            )
-            else [],
-            input_digest=await joined_thread(
-                lambda: content_digest(
-                    [[message.model_dump(mode="json") for message in group] for group in messages]
-                )
-            ),
-            estimated_tokens=estimate.total,
-            diagnostics=[
-                *self.context_diagnostics,
-                *([initial] if initial is not None else []),
-                *(injection.diagnostics if injection is not None else []),
-                estimate.diagnostic(),
-                *(
-                    [
-                        Diagnostic(
-                            code="model_output_budget",
-                            severity="info",
-                            message="The request output allowance differs from model capability; "
-                            "input capacity reserves the actual allowance, including reasoning.",
-                            details={
-                                "model_max_output_tokens": profile.max_output_tokens,
-                                "request_output_tokens": output_budget,
-                                "max_input_tokens": limit,
-                                "purpose": (kwargs.get("metadata") or {}).get(
-                                    "zeek_output_purpose", "agent"
-                                ),
-                            },
-                        )
-                    ]
-                    if profile is not None
-                    else []
-                ),
-                *([contract] if contract is not None else []),
-                *[
-                    Diagnostic(
-                        code="project_brief",
-                        severity="info",
-                        message="Bounded project facts included in this actual model input.",
-                        details=marker,
-                    )
-                    for marker in observed_markers(messages, "zeek_project_brief")
-                ],
-            ],
-        )
         source_ids = list(
             dict.fromkeys(source.id for source in [*message_sources, *memory_sources])
         )
-        if self.stream_outputs:
-            message = await self.streams.open(call.attempt_id, source_ids=source_ids)
-            call.message_id = message.id
+        skill_names = observed_skills(messages)
+        skill_sources = [
+            ContextSource.model_validate(value)
+            for value in observed_sources(messages, "zeek_skill_source")
+        ]
+        instruction_sources = [
+            ContextSource.model_validate(value)
+            for value in observed_sources(messages, "zeek_instruction_source")
+        ]
+        checkpoint_sources = (
+            self.checkpoint_sources
+            if any(
+                message.id in self.checkpoint_message_ids for group in messages for message in group
+            )
+            else []
+        )
+        input_digest = await joined_thread(
+            lambda: content_digest(
+                [[message.model_dump(mode="json") for message in group] for group in messages]
+            )
+        )
+        diagnostics = [
+            *(injection.diagnostics if injection is not None else []),
+            estimate.diagnostic(),
+            *(
+                [
+                    Diagnostic(
+                        code="model_output_budget",
+                        severity="info",
+                        message="The request output allowance differs from model capability; "
+                        "input capacity reserves the actual allowance, including reasoning.",
+                        details={
+                            "model_max_output_tokens": profile.max_output_tokens,
+                            "request_output_tokens": output_budget,
+                            "max_input_tokens": limit,
+                            "purpose": (kwargs.get("metadata") or {}).get(
+                                "zeek_output_purpose", "agent"
+                            ),
+                        },
+                    )
+                ]
+                if profile is not None
+                else []
+            ),
+            *([contract] if contract is not None else []),
+            *[
+                Diagnostic(
+                    code="project_brief",
+                    severity="info",
+                    message="Bounded project facts included in this actual model input.",
+                    details=marker,
+                )
+                for marker in observed_markers(messages, "zeek_project_brief")
+            ],
+        ]
+
+        async def register_call() -> None:
+            async with self.journal.database.transaction() as transaction:
+                attempt = await self.journal.begin_attempt(
+                    self.invocation_id,
+                    "model:" + str(run_id),
+                    kind="model",
+                    parent_attempt_id=self.parent_attempt_id,
+                    model_ref=model_ref,
+                    transaction=transaction,
+                )
+                initial = self.first_request() if self.first_request is not None else None
+                await self.contexts.capture(
+                    attempt.id,
+                    output_budget_tokens=output_budget,
+                    model_profile=profile,
+                    model_ref=model_ref,
+                    message_sources=message_sources,
+                    memory_sources=memory_sources,
+                    skill_names=skill_names,
+                    skill_sources=skill_sources,
+                    instruction_sources=instruction_sources,
+                    checkpoint_sources=checkpoint_sources,
+                    input_digest=input_digest,
+                    estimated_tokens=estimate.total,
+                    diagnostics=[
+                        *self.context_diagnostics,
+                        *([initial] if initial is not None else []),
+                        *diagnostics,
+                    ],
+                    transaction=transaction,
+                )
+                message = (
+                    await self.streams.open(
+                        attempt.id, source_ids=source_ids, transaction=transaction
+                    )
+                    if self.stream_outputs
+                    else None
+                )
+                self.first_request = None
+            self.calls[str(run_id)] = ObservedModelCall(
+                attempt.id,
+                model_ref=model_ref,
+                estimated_input=estimate.total,
+                image_inputs=estimate.image_inputs,
+                image_adjustment=estimate.image_adjustment,
+                calibration_revision=revision,
+                output_budget_tokens=output_budget,
+                structured_output=contract is not None,
+                message_id=message.id if message is not None else None,
+                tool_names=estimate.tool_names,
+                sealed=not self.stream_outputs,
+                measurement=measurements.start(attempt.id, self.invocation_id, started),
+                workflow_stage=current_model_stage.get() if self.stream_outputs else None,
+            )
+
+        # Cancellation must not strand a committed attempt outside the finalizer's registry.
+        await complete_cleanup(register_call())
 
     async def on_stream_event(self, event: Any, *, run_id: UUID, **kwargs: Any) -> None:
         call = self.calls.get(str(run_id))
@@ -426,7 +442,9 @@ class ModelObserver(AsyncCallbackHandler):
             if call.completed.is_set():
                 return
             call.output = generation.message
-            measured = reported_usage(call.output).input_tokens
+            output = generation.message
+            usage = reported_usage(output)
+            measured = usage.input_tokens
             if call.model_ref and measured is not None and call.estimated_input > 0:
                 if call.calibration_revision:
                     self.image_calibrations[call.calibration_revision].observe(
@@ -445,74 +463,60 @@ class ModelObserver(AsyncCallbackHandler):
                     "stage": call.workflow_stage.stage,
                     "delivery_allowed": call.workflow_stage.delivery_allowed,
                 }
-            await self.journal.finish_attempt(
-                call.attempt_id,
-                "succeeded",
-                usage=reported_usage(call.output),
-                output_performance=call.measurement.finish(call.output)
-                if call.measurement
-                else None,
-            )
-            output_measurements(self.journal.database).release(call.attempt_id)
-            await self.contexts.usage(
-                call.attempt_id,
-                reported_usage(call.output),
-                diagnostics=[
-                    *(
-                        [
-                            Diagnostic(
-                                code="context_estimator_calibration",
-                                severity="info",
-                                message="Observed input-estimation error for the current model.",
-                                details={
-                                    "underestimate_ratio": self.input_estimation_errors.get(
-                                        call.model_ref, 0.03
-                                    ),
-                                    "calibration_revision": self.input_estimation_revisions.get(
-                                        call.model_ref, "1"
-                                    ),
-                                    **(
-                                        {
-                                            "image_calibration": self.image_calibrations[
-                                                call.calibration_revision
-                                            ].model_dump(mode="json")
-                                        }
-                                        if call.calibration_revision
-                                        else {}
-                                    ),
-                                },
-                            )
-                        ]
-                        if call.model_ref is not None
-                        and (
-                            call.model_ref in self.input_estimation_errors
-                            or call.calibration_revision
-                        )
-                        else []
+            diagnostics = [output_completion_diagnostic(output)]
+            if call.model_ref is not None and (
+                call.model_ref in self.input_estimation_errors or call.calibration_revision
+            ):
+                details: dict[str, JsonValue] = {
+                    "underestimate_ratio": self.input_estimation_errors.get(call.model_ref, 0.03),
+                    "calibration_revision": self.input_estimation_revisions.get(
+                        call.model_ref, "1"
                     ),
-                    output_completion_diagnostic(call.output),
-                    *(
-                        [
-                            Diagnostic(
-                                code="workflow_handoff",
-                                severity="info",
-                                message="Saved execution result awaiting workflow "
-                                "delivery authority.",
-                                details={
-                                    "stage": call.workflow_stage.stage
-                                    if call.workflow_stage
-                                    else None,
-                                    "delivery_allowed": False,
-                                    "native_message": call.output.model_dump(mode="json"),
-                                },
-                            )
-                        ]
-                        if call.holds_terminal_output
-                        else []
+                }
+                if call.calibration_revision:
+                    details["image_calibration"] = self.image_calibrations[
+                        call.calibration_revision
+                    ].model_dump(mode="json")
+                diagnostics.insert(
+                    0,
+                    Diagnostic(
+                        code="context_estimator_calibration",
+                        severity="info",
+                        message="Observed input-estimation error for the current model.",
+                        details=details,
                     ),
-                ],
-            )
-            call.completed.set()
+                )
+            if call.holds_terminal_output:
+                diagnostics.append(
+                    Diagnostic(
+                        code="workflow_handoff",
+                        severity="info",
+                        message="Saved execution result awaiting workflow delivery authority.",
+                        details={
+                            "stage": call.workflow_stage.stage if call.workflow_stage else None,
+                            "delivery_allowed": False,
+                            "native_message": output.model_dump(mode="json"),
+                        },
+                    )
+                )
+            performance = call.measurement.finish(output) if call.measurement else None
+
+            async def register_result() -> None:
+                async with self.journal.database.transaction() as transaction:
+                    await self.journal.finish_attempt(
+                        call.attempt_id,
+                        "succeeded",
+                        usage=usage,
+                        output_performance=performance,
+                        transaction=transaction,
+                    )
+                    await self.contexts.usage(
+                        call.attempt_id, usage, diagnostics=diagnostics, transaction=transaction
+                    )
+                output_measurements(self.journal.database).release(call.attempt_id)
+                call.completed.set()
+
+            await complete_cleanup(register_result())
         if self.completion_callback is not None:
             await self.completion_callback(str(run_id))
 

@@ -71,16 +71,16 @@ async def has_container_writer(connection: AsyncConnection, copy_id: str) -> boo
 
 
 async def snapshot_epoch(
-    transaction: Transaction, copy_id: str, *, readonly_ids: frozenset[str] = frozenset()
+    connection: AsyncConnection, copy_id: str, *, readonly_ids: frozenset[str] = frozenset()
 ) -> int | None:
-    if await has_container_writer(transaction.connection, copy_id):
+    if await has_container_writer(connection, copy_id):
         return None
     verified = (
-        readonly_ids & await isolated_workspace_operations(transaction.connection, copy_id)
+        readonly_ids & await isolated_workspace_operations(connection, copy_id)
         if readonly_ids
         else frozenset()
     )
-    unsettled = await transaction.connection.scalar(
+    unsettled = await connection.scalar(
         select(operations.c.id)
         .where(
             operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
@@ -93,7 +93,7 @@ async def snapshot_epoch(
     if unsettled is not None:
         return None
     return int(
-        await transaction.connection.scalar(
+        await connection.scalar(
             select(copy_snapshot_cursors.c.effect_epoch).where(
                 copy_snapshot_cursors.c.working_copy_id == copy_id,
             )
@@ -156,7 +156,10 @@ async def confirm_snapshot(
     *,
     readonly_ids: frozenset[str] = frozenset(),
 ) -> bool:
-    if await snapshot_epoch(transaction, copy_id, readonly_ids=readonly_ids) != expected_epoch:
+    if (
+        await snapshot_epoch(transaction.connection, copy_id, readonly_ids=readonly_ids)
+        != expected_epoch
+    ):
         return False
     await transaction.connection.execute(
         insert(copy_snapshot_cursors)

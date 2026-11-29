@@ -5,11 +5,104 @@ import threading
 from uuid import uuid4
 
 import pytest
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration, LLMResult
 
+from tests.api.test_copy_dispatch import occupied_writer
 from tests.api.test_events import app as app
+from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
+
+
+async def test_model_registration_rolls_back_attempt_input_and_stream_together(
+    app, observed, monkeypatch
+):
+    run, observer, _ = observed
+    open_stream = observer.streams.open
+
+    async def fail_on_open(*args, **kwargs):
+        await open_stream(*args, **kwargs)
+        raise OSError("Could not finish stream registration")
+
+    monkeypatch.setattr(observer.streams, "open", fail_on_open)
+    with pytest.raises(OSError, match="Could not finish"):
+        await observer.on_chat_model_start(
+            {}, [[HumanMessage(content="Inspect recorded evidence.")]], run_id=uuid4()
+        )
+
+    page = await ExecutionReads(observer.journal.database).page(
+        run.id, "attempts", limit=10, cursor=None, snapshot_cursor=None
+    )
+    assert not page.items
+    assert not (await observer.contexts.history(run.session_id)).items
+    assert not await assistant_messages(app, run)
+
+
+async def test_model_usage_rolls_back_with_attempt_completion(app, observed, monkeypatch):
+    run, observer, projection = observed
+    native_id = uuid4()
+    await observer.on_chat_model_start(
+        {}, [[HumanMessage(content="Inspect recorded evidence.")]], run_id=native_id
+    )
+    update_usage = observer.contexts.usage
+
+    async def fail_on_usage(*args, **kwargs):
+        await update_usage(*args, **kwargs)
+        raise OSError("Could not finish usage publication")
+
+    monkeypatch.setattr(observer.contexts, "usage", fail_on_usage)
+    response = completed_result()
+    try:
+        with pytest.raises(OSError, match="Could not finish"):
+            await observer.on_llm_end(response, run_id=native_id)
+        page = await ExecutionReads(observer.journal.database).page(
+            run.id, "attempts", limit=10, cursor=None, snapshot_cursor=None
+        )
+        assert [item["status"] for item in page.items] == ["running"]
+        assert (await app.state.runs.get(run.id)).usage.total_tokens is None
+        context = (await observer.contexts.history(run.session_id)).items[0]
+        assert context.usage.total_tokens is None
+    finally:
+        await projection.finalize(cancelled=True)
+
+
+async def test_settled_model_output_remains_readable_during_a_write(app, observed):
+    run, observer, projection = observed
+    native_id = uuid4()
+    await observer.on_chat_model_start(
+        {}, [[HumanMessage(content="Summarize the findings.")]], run_id=native_id
+    )
+    await observer.on_llm_end(completed_result(), run_id=native_id)
+    await projection.settle_completed()
+    assert len(observer.message_sources) == 1
+    async with occupied_writer(app), asyncio.timeout(2):
+        await projection.settle_completed()
+    source = observer.message_sources[0]
+    messages = await assistant_messages(app, run)
+    assert len(messages) == 1
+    assert (source.id, source.version, source.digest) == (
+        messages[0]["id"],
+        messages[0]["version"],
+        messages[0]["content_digest"],
+    )
+    assert messages[0]["status"] == "completed"
+
+
+def completed_result():
+    return LLMResult(
+        generations=[
+            [
+                ChatGeneration(
+                    message=AIMessage(
+                        id="observed-answer",
+                        content="Evidence checked.",
+                        usage_metadata={"input_tokens": 12, "output_tokens": 8, "total_tokens": 20},
+                    )
+                ),
+            ]
+        ]
+    )
 
 
 async def test_cancel_during_model_attempt_registration_settles_the_committed_attempt(

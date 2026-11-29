@@ -83,16 +83,18 @@ class PipelineSnapshots:
         else:
             await tools.processes.wait_run(tools.run.id)
         async with nullcontext() if lock_held else tools.file_lock:
-            async with tools.journal.database.transaction() as transaction:
-                if await has_container_writer(transaction.connection, copy.id):
+            async with tools.journal.database.engine.connect() as connection:
+                # A single read view checks the effect fence. Publication checks it again.
+                await connection.exec_driver_sql("BEGIN")
+                if await has_container_writer(connection, copy.id):
                     return None
                 readonly = (
-                    await isolated_workspace_operations(transaction.connection, copy.id)
+                    await isolated_workspace_operations(connection, copy.id)
                     if modern
                     else frozenset()
                 )
                 epoch = (
-                    await snapshot_epoch(transaction, copy.id, readonly_ids=readonly)
+                    await snapshot_epoch(connection, copy.id, readonly_ids=readonly)
                     if fenced
                     else 0
                 )

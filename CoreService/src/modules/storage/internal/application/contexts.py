@@ -1,5 +1,7 @@
 """Read actual input provenance without triggering retrieval or constructing hypothetical input."""
 
+from contextlib import nullcontext
+
 from sqlalchemy import insert, select, update
 
 from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
@@ -23,7 +25,7 @@ from zeekagent.modules.storage.internal.persistence.execution_repository import 
 from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
 from zeekagent.modules.storage.internal.persistence.run_repository import run_record, run_row
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots
-from zeekagent.modules.storage.internal.persistence.transactions import Database
+from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
 
 
 class ContextService:
@@ -69,8 +71,10 @@ class ContextService:
         skill_names: list[str] | None = None,
         skill_sources: list[ContextSource] | None = None,
         instruction_sources: list[ContextSource] | None = None,
+        transaction: Transaction | None = None,
     ) -> Context:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             existing = await transaction.connection.scalar(
                 select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
             )
@@ -197,9 +201,15 @@ class ContextService:
             return context
 
     async def usage(
-        self, attempt_id: str, usage: Usage, *, diagnostics: list[Diagnostic] | None = None
+        self,
+        attempt_id: str,
+        usage: Usage,
+        *,
+        diagnostics: list[Diagnostic] | None = None,
+        transaction: Transaction | None = None,
     ) -> None:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             value = await transaction.connection.scalar(
                 select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
             )

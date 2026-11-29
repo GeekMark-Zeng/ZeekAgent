@@ -8,6 +8,7 @@ from typing import Literal
 
 from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.builtin.agents import (
     COORDINATION_TOOLS,
@@ -79,10 +80,10 @@ def resolve_reference(candidates: list[Agent], reference: str) -> Agent | None:
     return max(matches, key=lambda agent: SCOPE_ORDER[agent.source.scope]) if matches else None
 
 
-async def agent_row(transaction: Transaction, identifier: str) -> RowMapping | None:
+async def agent_row(connection: AsyncConnection, identifier: str) -> RowMapping | None:
     return (
         (
-            await transaction.connection.execute(
+            await connection.execute(
                 select(resource_catalog).where(
                     resource_catalog.c.id == identifier, resource_catalog.c.kind == "agent"
                 )
@@ -112,7 +113,7 @@ async def publish_agent(
     deleted: bool = False,
 ) -> Agent:
     identifier = agent_id(source.definition.name, source.scope, source.workspace_id)
-    previous = await agent_row(transaction, identifier)
+    previous = await agent_row(transaction.connection, identifier)
     if enabled is None and previous is not None:
         enabled = previous["enabled_override"]
     diagnostics = list(source.diagnostics)
@@ -414,8 +415,8 @@ class AgentCatalog:
                 )
 
     async def row(self, identifier: str) -> RowMapping:
-        async with self.database.transaction() as transaction:
-            row = await agent_row(transaction, identifier)
+        async with self.database.engine.connect() as connection:
+            row = await agent_row(connection, identifier)
         if row is None or row["deleted"]:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Agent not found.", 404)
         return row

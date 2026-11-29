@@ -1,6 +1,7 @@
 """Durable invocation and attempt identities, phase transitions, and final usage facts."""
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Any, Literal
 
@@ -138,8 +139,10 @@ class ExecutionJournal:
         kind: Literal["graph", "model", "tool"],
         parent_attempt_id: str | None = None,
         model_ref: str | None = None,
+        transaction: Transaction | None = None,
     ) -> Attempt:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             invocation = await get_invocation(transaction.connection, invocation_id)
             actual_model = model_ref or invocation.model_ref if kind == "model" else None
             if kind != "model" and model_ref is not None:
@@ -243,8 +246,10 @@ class ExecutionJournal:
         usage: Usage | None = None,
         error: Diagnostic | None = None,
         output_performance: ModelOutputPerformance | None = None,
+        transaction: Transaction | None = None,
     ) -> Attempt:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             attempt = await get_attempt(transaction.connection, attempt_id)
             if output_performance is not None and attempt.kind != "model":
                 raise ServiceError(

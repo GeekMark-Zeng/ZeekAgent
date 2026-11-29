@@ -765,6 +765,7 @@
     ],
     "modules/execution/internal/configuration/agent_catalog.py": [
       "sqlalchemy.engine:RowMapping",
+      "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:insert,select",
       "zeekagent.modules.storage.api.configuration_tables:configuration_mutations",
       "zeekagent.modules.storage.api.conversation_tables:workspaces",
@@ -818,6 +819,7 @@
     ],
     "modules/execution/internal/configuration/skill_catalog.py": [
       "sqlalchemy.engine:RowMapping",
+      "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:insert,select",
       "zeekagent.modules.storage.api.configuration_tables:configuration_mutations",
       "zeekagent.modules.storage.api.conversation_tables:workspaces",
@@ -918,6 +920,7 @@
       "zeekagent.modules.storage.api.transactions:MutationResult"
     ],
     "modules/memory/internal/application/memories.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:insert,or_,select,text",
       "zeekagent.modules.storage.api.conversation_tables:sessions,workspaces",
       "zeekagent.modules.storage.api.memory_tables:memory_catalog,memory_suppressions",

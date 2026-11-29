@@ -1,11 +1,13 @@
 """Persist idempotent public model output and transactional stream events."""
 
 from collections.abc import Sequence
+from contextlib import nullcontext
 from typing import Literal
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.engine import RowMapping
 
+from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.resources import ContentBlock, Message, NonemptyString
@@ -20,6 +22,7 @@ from zeekagent.modules.storage.internal.application.tool_streams import (
     complete_blocks,
 )
 from zeekagent.modules.storage.internal.persistence import execution_tables as tables
+from zeekagent.modules.storage.internal.persistence.conversation_tables import messages
 from zeekagent.modules.storage.internal.persistence.execution_repository import (
     execution_event,
     get_attempt,
@@ -59,8 +62,15 @@ class MessageStreams:
         self.database = database
         self.history = HistoryService(database)
 
-    async def open(self, attempt_id: str, source_ids: list[str] | None = None) -> Message:
-        async with self.database.transaction() as transaction:
+    async def open(
+        self,
+        attempt_id: str,
+        source_ids: list[str] | None = None,
+        *,
+        transaction: Transaction | None = None,
+    ) -> Message:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             previous = await transaction.connection.scalar(
                 select(tables.message_streams.c.message_id).where(
                     tables.message_streams.c.attempt_id == attempt_id
@@ -97,6 +107,21 @@ class MessageStreams:
                 )
             )
             return message
+
+    async def source(self, attempt_id: str) -> ContextSource:
+        async with self.database.engine.connect() as connection:
+            row = (
+                await connection.execute(
+                    select(messages.c.id, messages.c.version, messages.c.content_digest)
+                    .join(
+                        tables.message_streams, tables.message_streams.c.message_id == messages.c.id
+                    )
+                    .where(tables.message_streams.c.attempt_id == attempt_id)
+                )
+            ).one_or_none()
+        if row is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The model stream is not open.", 404)
+        return ContextSource(id=row.id, version=row.version, digest=row.content_digest)
 
     async def append(
         self, attempt_id: str, fragments: Sequence[StreamFragment | ToolCallFragment]

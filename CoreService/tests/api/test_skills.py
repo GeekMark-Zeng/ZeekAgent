@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from tests.api.contracts import assert_design_schema
+from tests.api.test_copy_dispatch import occupied_writer
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.skills import SkillDefinition
@@ -35,6 +36,22 @@ def body(name="example"):
         },
         "write_scope": {"scope": "user"},
     }
+
+
+async def test_unchanged_runtime_skill_catalog_remains_available_during_a_write(skills):
+    app, client, _ = skills
+    created = await client.post("/api/v1/skills", json=body(), headers={"Idempotency-Key": "skill"})
+    assert created.status_code == 201
+    patched = await client.patch(
+        created.headers["Location"], json={"enabled": False}, headers={"If-Match": '"1"'}
+    )
+    assert patched.status_code == 200
+    catalog = app.state.skills.catalog
+    expected = await catalog.available(None)
+    async with occupied_writer(app), asyncio.timeout(2):
+        listed = await catalog.available(None)
+    assert listed == expected
+    assert next(item for item in listed if item.id == created.json()["id"]).enabled is False
 
 
 async def test_skill_creation_patch_and_delete_are_versioned_and_preserve_assets(skills):

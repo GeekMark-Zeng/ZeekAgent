@@ -42,6 +42,14 @@ async def test_empty_dispatch_probe_finishes_while_another_writer_is_busy(app, q
             assert await app.state.jobs.claim_next({"model_discovery", "session_title"}) is None
 
 
+async def test_committed_agent_configuration_remains_readable_during_a_write(app, client):
+    catalog = (await client.get("/api/v1/agents")).json()["items"]
+    agent = next(item for item in catalog if item["source"]["scope"] == "builtin")
+    async with occupied_writer(app), asyncio.timeout(2):
+        current = await app.state.agents.catalog.row(agent["id"])
+    assert current["snapshot_json"] == agent
+
+
 @pytest.mark.parametrize("waiting_for", ["copy", "reservation"])
 async def test_queued_but_ineligible_run_leaves_the_writer_free(app, client, tmp_path, waiting_for):
     project = tmp_path / "workspace"

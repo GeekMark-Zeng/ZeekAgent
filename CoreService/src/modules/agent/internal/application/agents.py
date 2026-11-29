@@ -74,7 +74,7 @@ class AgentService:
     ) -> MutationResult:
         change = AgentMutation.model_validate(payload)
         identity = agent_id(change.definition.name, change.scope, change.workspace_id)
-        previous = await agent_row(transaction, identity)
+        previous = await agent_row(transaction.connection, identity)
         if change.expected_version is not None and (
             previous is None or previous["version"] != change.expected_version
         ):
@@ -220,7 +220,7 @@ class AgentService:
             scope: AgentScope = "workspace_zeek" if workspace_id else "user_zeek"
             identity = agent_id(body.definition.name, scope, workspace_id)
             async with self.database.transaction() as transaction:
-                existing = await agent_row(transaction, identity)
+                existing = await agent_row(transaction.connection, identity)
             if existing is not None and not existing["deleted"]:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
@@ -291,7 +291,7 @@ class AgentService:
                         403,
                     )
                 async with self.database.transaction() as transaction:
-                    current = await agent_row(transaction, identifier)
+                    current = await agent_row(transaction.connection, identifier)
                     if current is None or current["version"] != version:
                         raise ServiceError(
                             ErrorCode.VERSION_CONFLICT, "The agent version changed.", 412

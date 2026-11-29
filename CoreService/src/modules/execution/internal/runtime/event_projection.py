@@ -206,16 +206,20 @@ class GraphEventProjection:
             for call in self.observer.calls.values():
                 if call.output is None or not call.completed.is_set():
                     continue
-                message = await self.observer.streams.seal(call.attempt_id, call.public_output())
-                call.sealed = True
-                await record_invalid_output(self.observer, call)
-                if call.output.id is not None:
-                    self.observer.source_aliases[call.output.id] = message.id
-                self.observer.message_sources = [
-                    source for source in self.observer.message_sources if source.id != message.id
-                ]
-                self.observer.message_sources.append(
-                    ContextSource(
+                if call.sealed:
+                    source = await self.observer.streams.source(call.attempt_id)
+                else:
+                    message = await self.observer.streams.seal(
+                        call.attempt_id, call.public_output()
+                    )
+                    call.sealed = True
+                    source = ContextSource(
                         id=message.id, version=message.version, digest=message.content_digest
                     )
-                )
+                await record_invalid_output(self.observer, call)
+                if call.output.id is not None:
+                    self.observer.source_aliases[call.output.id] = source.id
+                self.observer.message_sources = [
+                    item for item in self.observer.message_sources if item.id != source.id
+                ]
+                self.observer.message_sources.append(source)

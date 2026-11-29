@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from langgraph.store.base import BaseStore
 from pydantic import JsonValue
 from sqlalchemy import insert, or_, select, text
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import (
@@ -87,18 +88,14 @@ class MemoryService:
 
     async def _scope(
         self,
-        transaction: Transaction,
+        connection: AsyncConnection,
         scope: MemoryScope | None,
         workspace_id: str | None,
         session_id: str | None = None,
     ) -> tuple[MemoryScope, str]:
         if session_id is not None:
             session = (
-                (
-                    await transaction.connection.execute(
-                        select(sessions).where(sessions.c.id == session_id)
-                    )
-                )
+                (await connection.execute(select(sessions).where(sessions.c.id == session_id)))
                 .mappings()
                 .one_or_none()
             )
@@ -111,7 +108,7 @@ class MemoryService:
             workspace_id = session["workspace_id"]
         if (
             workspace_id is not None
-            and await transaction.connection.scalar(
+            and await connection.scalar(
                 select(workspaces.c.id).where(workspaces.c.id == workspace_id)
             )
             is None
@@ -124,7 +121,7 @@ class MemoryService:
                     ErrorCode.INVALID_REQUEST, "Workspace scope requires a workspace.", 422
                 )
             return scope, workspace_id
-        identifier = await transaction.connection.scalar(
+        identifier = await connection.scalar(
             select(service_meta.c.value_json).where(service_meta.c.key == "user_id")
         )
         if not isinstance(identifier, str):
@@ -184,7 +181,7 @@ class MemoryService:
                 return replay
             async with self.database.transaction() as transaction:
                 scope, scope_id = await self._scope(
-                    transaction, request.scope, request.workspace_id, request.session_id
+                    transaction.connection, request.scope, request.workspace_id, request.session_id
                 )
                 now = utc_now()
                 identifier = new_id("memory")
@@ -258,7 +255,9 @@ class MemoryService:
                 identifier = replay.body.get("id")
                 return str(identifier) if identifier is not None else None
             async with self.database.transaction() as transaction:
-                scope, scope_id = await self._scope(transaction, fact.scope, workspace_id)
+                scope, scope_id = await self._scope(
+                    transaction.connection, fact.scope, workspace_id
+                )
                 blocked = await transaction.connection.scalar(
                     select(memory_suppressions.c.id).where(
                         memory_suppressions.c.scope == scope,
@@ -436,7 +435,7 @@ class MemoryService:
         async with self.lock:
             async with self.database.transaction() as transaction:
                 scope, scope_id = await self._scope(
-                    transaction, request.scope, request.workspace_id
+                    transaction.connection, request.scope, request.workspace_id
                 )
                 candidates = (
                     await transaction.connection.execute(
@@ -486,10 +485,11 @@ class MemoryService:
         # Bound FTS expression size without turning model or user text into FTS syntax.
         expression = " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens[-128:])
         async with self.lock:
-            async with self.database.transaction() as transaction:
-                _, user_id = await self._scope(transaction, "user", workspace_id)
+            async with self.database.engine.connect() as connection:
+                await connection.exec_driver_sql("BEGIN")
+                _, user_id = await self._scope(connection, "user", workspace_id)
                 candidates = (
-                    await transaction.connection.execute(
+                    await connection.execute(
                         text(
                             "SELECT search.memory_id, bm25(zeek_memory_search) AS rank "
                             "FROM zeek_memory_search AS search JOIN zeek_memory_catalog AS catalog "
@@ -531,8 +531,9 @@ class MemoryService:
         provider: Provider,
     ) -> MemorySearchResult:
         assert self.semantic is not None
-        async with self.database.transaction() as transaction:
-            selected_scope, scope_id = await self._scope(transaction, scope or "user", workspace_id)
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            selected_scope, scope_id = await self._scope(connection, scope or "user", workspace_id)
             selectors = [
                 (memory_catalog.c.scope == selected_scope) & (memory_catalog.c.scope_id == scope_id)
             ]
@@ -542,7 +543,7 @@ class MemoryService:
                     & (memory_catalog.c.scope_id == workspace_id)
                 )
             identifiers = list(
-                await transaction.connection.scalars(
+                await connection.scalars(
                     select(memory_catalog.c.id).where(or_(*selectors)).order_by(memory_catalog.c.id)
                 )
             )
@@ -598,7 +599,9 @@ class MemoryService:
     ) -> MemoryPage:
         async with self.lock:
             async with self.database.transaction() as transaction:
-                resolved_scope, scope_id = await self._scope(transaction, scope, workspace_id)
+                resolved_scope, scope_id = await self._scope(
+                    transaction.connection, scope, workspace_id
+                )
             async with self.database.engine.connect() as connection:
                 identifiers = (
                     (
@@ -649,7 +652,11 @@ class MemoryService:
         async with self.lock:
             await self._recover()
             async with self.database.transaction() as transaction:
-                resolved = await self._scope(transaction, scope, workspace_id) if scope else None
+                resolved = (
+                    await self._scope(transaction.connection, scope, workspace_id)
+                    if scope
+                    else None
+                )
                 statement = select(memory_catalog.c.id, memory_catalog.c.scope).where(
                     memory_catalog.c.deleted.is_(False)
                 )
@@ -699,7 +706,7 @@ class MemoryService:
         async with self.lock:
             await self._recover()
             async with self.database.transaction() as transaction:
-                resolved = await self._scope(transaction, scope, workspace_id)
+                resolved = await self._scope(transaction.connection, scope, workspace_id)
                 rows = await transaction.connection.execute(
                     select(memory_catalog.c.id, memory_catalog.c.version)
                     .where(

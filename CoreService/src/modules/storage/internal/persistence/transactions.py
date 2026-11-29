@@ -56,6 +56,7 @@ class Transaction:
         self.notification_schedule_changed = False
         self.profile_schedule_changed = False
         self.bulk_write: BulkWriteSettings | None = None
+        self._event_epoch: str | None = None
 
     async def prepare_bulk_write(self) -> None:
         if self.bulk_write is None:
@@ -93,7 +94,7 @@ class Transaction:
         )
 
     async def append_event(self, draft: EventDraft) -> StoredEvent:
-        epoch = await database_epoch(self.connection)
+        epoch = await self._current_event_epoch()
         timestamp = utc_now()
         values = event_values(draft, epoch, timestamp)
         result = await self.connection.execute(
@@ -110,11 +111,17 @@ class Transaction:
     async def append_events(self, drafts: Sequence[EventDraft]) -> None:
         """Commit ordered events together when the caller does not need individual sequences."""
         if drafts:
-            epoch, timestamp = await database_epoch(self.connection), utc_now()
+            epoch, timestamp = await self._current_event_epoch(), utc_now()
             await self.connection.execute(
                 insert(tables.events), [event_values(draft, epoch, timestamp) for draft in drafts]
             )
             self.has_events = True
+
+    async def _current_event_epoch(self) -> str:
+        # Restore rotates the epoch on a separate database before replacing the active store.
+        if self._event_epoch is None:
+            self._event_epoch = await database_epoch(self.connection)
+        return self._event_epoch
 
 
 Mutation = Callable[[Transaction], Awaitable[MutationResult]]
