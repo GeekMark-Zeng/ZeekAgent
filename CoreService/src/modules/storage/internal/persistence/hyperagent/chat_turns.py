@@ -460,6 +460,7 @@ class ConversationTurnJournal:
                         **row,
                         "status": status,
                         "reason": reason,
+                        "activity": row.job_status if status == "pending" else None,
                     },
                     extra="ignore",
                 )

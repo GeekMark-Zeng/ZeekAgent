@@ -12,6 +12,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Glyph } from "../../ui";
+import { ActivityStatus } from "../conversation/ActivityStatus";
 import { CoordinationBasis } from "./CoordinationContext";
 import { WorkItemLink } from "./WorkItemLink";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
@@ -222,11 +223,13 @@ export function InquiryResponse({
   inquiry,
   onContinue,
   conversation = false,
+  live = false,
 }: {
   goal: string;
   inquiry: RecordValue;
   onContinue?: (source: RecordValue) => void;
   conversation?: boolean;
+  live?: boolean;
 }) {
   const t = useTranslation();
   const snapshot = record(inquiry.snapshot);
@@ -332,6 +335,9 @@ export function InquiryResponse({
               })}
           </ul>}
         </>
+      ) : live && !progress && (status === "queued" || status === "running") ? (
+        <ActivityStatus running icon={status === "running" ? "activity" : "clock"}
+          label={t(status === "running" ? "Analyzing workspace reports" : "Waiting for analysis")} />
       ) : (
         <p role="status">
           {t(

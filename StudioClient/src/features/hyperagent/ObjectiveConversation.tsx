@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
+import { MarkdownMessage } from "../../MarkdownMessage";
 import type { NoticeFocus } from "./NotificationInbox";
 import { LatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { useClient } from "../../state/client-context";
@@ -7,6 +8,9 @@ import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { GoalControl } from "../conversation/GoalControl";
+import { ActivityStatus } from "../conversation/ActivityStatus";
+import { ConversationMessage } from "../conversation/ConversationMessage";
+import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../conversation/goal-command";
 import { MenuSelect } from "../shared/MenuSelect";
 import { isInputMethodKey } from "../shared/input-method";
@@ -30,6 +34,7 @@ import {
   type FileDraft,
 } from "./FileHandoffs";
 import { PlanReceipt, planStatus } from "./PlanReceipt";
+import { assignmentActivity } from "./work-item-activity";
 import { permissionOptions } from "../shared/permission-options";
 import {
   WorkspaceTargets,
@@ -220,6 +225,8 @@ export function InputHistory({
   targets,
   partialTargets,
   liveUpdates = false,
+  reviewRequired = false,
+  workingWorkspaces,
 }: {
   id: string;
   conversation?: string;
@@ -240,11 +247,13 @@ export function InputHistory({
   targets?: RecordValue[];
   partialTargets?: boolean;
   liveUpdates?: boolean;
+  reviewRequired?: boolean;
+  workingWorkspaces?: string[];
 }) {
   const t = useTranslation();
   const [previous, setPrevious] = useState<string[]>([]);
   const cursor = previous.at(-1);
-  const { api } = useClient();
+  const { api, connected } = useClient();
   const options = {
     path: { objective_id: id },
     query: { limit: 30, plan_view: "summary", ...(cursor && { cursor }),
@@ -286,6 +295,8 @@ export function InputHistory({
   const transcript = [...rows, ...chatRows].sort((a, b) =>
     (Date.parse(text(a.created_at)) || 0) - (Date.parse(text(b.created_at)) || 0));
   const content = useMemo(() => [page.data, turns.data], [page.data, turns.data]);
+  const currentPage = !cursor && !focus && turns.number === 1;
+  const live = connected && currentPage && liveUpdates && !reviewRequired;
   return (
     <CoordinationViewport key={cursor || "latest"} rows={transcript} data={content} sent={onLatest}
       pending={!!pending} earlier={!!cursor || turns.number > 1} showLatest={() => { setPrevious([]); turns.first(); }}
@@ -323,10 +334,10 @@ export function InputHistory({
           </p>
         )}
         {transcript.map(row => row.conversation_id && row.status ? (
-          <ConversationTurn key={text(row.id)} row={row} epoch={epoch} openGoal={openGoal} />
+          <ConversationTurn key={text(row.id)} row={row} epoch={epoch} openGoal={openGoal} current={currentPage} />
         ) : <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
           targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
-          partialTargets={partialTargets}
+          partialTargets={partialTargets} live={live} currentPlan={revision === row.input_revision}
           currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
           {(focusedTargetRevision || revision) === row.input_revision ? children
             : row.additional_targets_plan_revision ? (
@@ -335,8 +346,10 @@ export function InputHistory({
                 expanded={row === rows.at(-1) || focus?.kind === "input"} />
             ) : undefined}
         </ObjectiveTurn>)}
+        {live && !!workingWorkspaces?.length && <ActivityStatus running icon="activity"
+          label={t("Running...")} detail={workingWorkspaces.join(" · ")} />}
         {liveUpdates && !cursor && !focus && !!id && <CoordinationBlocker goal={id} />}
-        {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending />}
+        {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending source />}
       </Localized>
     </CoordinationViewport>
   );
@@ -351,6 +364,8 @@ function ObjectiveTurn({
   onContinue,
   targets,
   partialTargets,
+  live,
+  currentPlan,
   children,
 }: {
   row: RecordValue;
@@ -361,6 +376,8 @@ function ObjectiveTurn({
   onContinue?: (source: RecordValue) => void;
   targets?: RecordValue[];
   partialTargets?: boolean;
+  live: boolean;
+  currentPlan: boolean;
   children?: ReactNode;
 }) {
   const { selectWorkspace, selectSession } = useClient();
@@ -375,6 +392,9 @@ function ObjectiveTurn({
     (receipt) => focus?.kind !== "delivery" || receipt.id === focus.id,
   );
   const issuedByAgent = row.issuer_kind === "coordinator";
+  const pendingPlan = plan.status === "queued" || plan.status === "planning";
+  const planning = live && currentPlan && pendingPlan;
+  const reviewing = live && inquiry.kind === "review" && ["queued", "running"].includes(text(inquiry.status));
   const hasResponse =
     issuedByAgent ||
     hasPlan ||
@@ -400,14 +420,20 @@ function ObjectiveTurn({
   }
   const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} fallback={plan.fallback} /> : null;
   return (
-    <article className="hyper-turn">
-      {!issuedByAgent && <UserInstruction row={row} status={
-        row.delivery_state === "proposed" && targets?.some(item => item.instruction_received)
+    <article>
+      {!issuedByAgent && <UserInstruction row={row} source status={
+        pendingPlan || (row.delivery_state === "proposed" && targets?.some(item => item.instruction_received))
           ? "" : deliveryLabel(text(row.delivery_state))
       } />}
-      {hasResponse && (
-        <div role="group" className="hyper-message hyper-response" aria-label="HyperAgent">
-          {issuedByAgent && <p data-no-i18n>{text(row.text)}</p>}
+      {(hasResponse || planning) && (
+        <ConversationMessage as="div" author="assistant" role="group" aria-label="HyperAgent" className="hyper-message"
+          aria-busy={planning || reviewing} footer={hasResponse && !planning && !reviewing &&
+            <CoordinatorSignature model={model} provider={text(plan.provider_name || record(inquiry.fallback).provider_name)}
+              instant={instant} />}>
+          {planning && <ActivityStatus running icon={plan.status === "planning" ? "sparkle" : "clock"}
+            label={t(plan.status === "planning" ? "Thinking..." : "Awaiting coordination")}
+            detail={plan.status === "planning" ? t("Preparing a proposal") : undefined} />}
+          {issuedByAgent && <MarkdownMessage text={text(row.text)} />}
           {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
           {!!row.reporting && <ReportingAcknowledgment request={record(row.reporting)} />}
           {settingsChanges.map(change => (
@@ -417,7 +443,7 @@ function ObjectiveTurn({
             key={text(directory.job_id) || text(directory.root_path)} item={directory}
           />)}
           {!!row.inquiry && (
-            <InquiryResponse goal={id} inquiry={inquiry} onContinue={onContinue} conversation />
+            <InquiryResponse goal={id} inquiry={inquiry} onContinue={onContinue} conversation live={reviewing} />
           )}
           {deliveries.length > 0 && (
             <ul className="hyper-input-deliveries">
@@ -450,14 +476,9 @@ function ObjectiveTurn({
           </PlanReceipt>
           <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
           {basis}
-          <CoordinatorSignature
-            model={model}
-            provider={text(plan.provider_name || record(inquiry.fallback).provider_name)}
-            instant={instant}
-          />
-        </div>
+        </ConversationMessage>
       )}
-      {!hasResponse && basis}
+      {!hasResponse && !planning && basis}
       {completions.map((receipt) => (
         <DeliveryReceipt
           key={text(receipt.id)}
@@ -563,7 +584,7 @@ export function ObjectiveConversation({
   focus?: NoticeFocus;
   clearFocus: () => void;
 }) {
-  const { api, notice } = useClient();
+  const { api, notice, connected } = useClient();
   const t = useTranslation();
   const canSend = canDraft && coordinationEnabled;
   const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id,
@@ -592,14 +613,15 @@ export function ObjectiveConversation({
   const [latest, setLatest] = useState(0);
   const alive = useRef(true),
     busy = useRef(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
+  const stopped = !!id && detail.intent === "stopped";
+  const textarea = useComposerHeight(draft.text, !stopped);
   useEffect(() => {
     if (draftSession && textarea.current) {
       const editor = textarea.current;
       editor.focus();
       editor.setSelectionRange(editor.value.length, editor.value.length);
     }
-  }, [draftSession]);
+  }, [draftSession, textarea]);
   const revision = Number(record(detail.planning).input_revision) || Number(detail.input_revision) || 0;
   const hasPlan = Boolean(
     id && revision && record(detail.planning).status === "proposed",
@@ -625,6 +647,18 @@ export function ObjectiveConversation({
     hasPlan,
   );
   const targetKey = api.key("listHyperTargetResolutions", targetOptions);
+  const visibleTasks = targetPage.rows.filter(target => target.state === "registered" && target.work_item_id)
+    .map(target => text(target.work_item_id)).sort();
+  const showTaskActivity = connected && onCurrentPage && !focus && hasPlan && detail.intent === "active" &&
+    detail.closure !== "completed" && !detail.review_required && !targetPage.error && visibleTasks.length > 0;
+  const taskOptions = { query: { limit: 50, objective_id: id,
+    ...(number(detail.work_item_count) > 50 && { task_id: visibleTasks }) } };
+  const taskKey = api.key("listHyperTasks", taskOptions);
+  const tasks = useQuery("listHyperTasks", taskOptions, showTaskActivity);
+  const activity = assignmentActivity(id, targetPage.rows, showTaskActivity && !tasks.error ? tasks.rows : []);
+  useEffect(() => {
+    if (showTaskActivity) return () => api.evict("listHyperTasks", taskOptions);
+  }, [api, taskKey, showTaskActivity]);
   let focusedTargetRevision: number | null | undefined;
   if (focus?.kind === "target") {
     focusedTargetRevision = hasPlan && !targetPage.loaded && !targetPage.error
@@ -861,7 +895,7 @@ export function ObjectiveConversation({
   return (
     <Localized>
       <section
-        className="hyper-dialogue"
+        className="chat-pane hyper-dialogue"
         aria-label={t("Objective conversation")}
       >
             <InputHistory
@@ -879,6 +913,8 @@ export function ObjectiveConversation({
               targets={hasPlan && targetPage.loaded && !targetPage.error ? targetPage.rows : undefined}
               partialTargets={!!cursor || !!targetPage.row.next_cursor || focus?.kind === "target"}
               liveUpdates={detail.id === id && detail.intent === "active" && detail.closure !== "completed"}
+              reviewRequired={detail.review_required === true}
+              workingWorkspaces={activity.working}
               focus={focus}
               pending={sending ? draft.text : undefined}
               leading={<>
@@ -893,9 +929,9 @@ export function ObjectiveConversation({
                 </button>}
                 {focus?.kind === "target" && targetPage.loaded && !targetPage.error && !targetPage.rows.length &&
                   <p role="status">{t("This workspace choice is no longer available.")}</p>}
-                {!id && !conversation && !sending && <div className="hyper-intro">
-                  <Glyph name="tower" size={34} />
-                  <h2>{t(conversation ? "New objective in this conversation" : "New conversation")}</h2>
+                {!id && !conversation && !sending && <div className="welcome">
+                  <Glyph name="tower" size={42} />
+                  <h1>{t("New conversation")}</h1>
                   <p>What would you like to discuss or work on?</p>
                 </div>}
               </>}
@@ -911,6 +947,7 @@ export function ObjectiveConversation({
                   <>
                     <WorkspaceTargets
                       rows={targetPage.rows}
+                      activities={activity.states}
                       enabled={
                         canSend &&
                         detail.intent === "active" &&
@@ -965,10 +1002,10 @@ export function ObjectiveConversation({
           number(detail.work_item_count) > 0 && !focus && (
           <LatestWorkspaceProgress key={id} goal={id} title={text(detail.title)} epoch={epoch} />
         )}
-        {id && detail.intent === "stopped" ? (
+        {stopped ? (
           <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply} error={error} />
         ) : <form
-          className="hyper-composer"
+          className="composer-wrap"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
@@ -992,162 +1029,165 @@ export function ObjectiveConversation({
               )}
             </div>
           )}
-          {reply && (
-            <div className="hyper-reply-scope">
-              <Glyph name="folder" size={14} />
-              <span>
-                {reply.action === "answer"
-                  ? "Choosing workspace"
-                  : "Looking up workspace"}
-              </span>
-              <strong data-no-i18n>{reply.outcome}</strong>
-              <IconButton
-                icon="close"
-                label="Return to objective"
-                disabled={sending}
-                onClick={() => chooseReply(null)}
-              />
-            </div>
-          )}
-          {draft.fromResult && !reply && (
-            <div className="hyper-reply-scope">
-              <Glyph name="chat" size={14} />
-              <span>{t("Continuing from a result")}</span>
-              <strong data-no-i18n title={text(draft.fromResult.id)}>
-                {text(draft.fromResult.workspace_name)} · v{number(draft.fromResult.version)}
-              </strong>
-              <IconButton type="button" icon="close" label="Remove result reference" disabled={sending}
-                onClick={() => update({ ...draft, fromResult: undefined, key: "" })} />
-            </div>
-          )}
-          {volatileDrafts.has(slot) && <p role="status" className="hyper-read-error">
-            This draft is only saved in this window.
-          </p>}
-          <textarea
-            ref={textarea}
-            aria-label={t("Message HyperAgent")}
-            placeholder={t(
-              reply
-                ? reply.action === "answer"
-                  ? "Candidate number, name or path"
-                  : "Workspace name, ID or full path"
-                : "Message HyperAgent",
+          <div className="composer hyper-composer">
+            {reply && (
+              <div className="hyper-reply-scope">
+                <Glyph name="folder" size={14} />
+                <span>
+                  {reply.action === "answer"
+                    ? "Choosing workspace"
+                    : "Looking up workspace"}
+                </span>
+                <strong data-no-i18n>{reply.outcome}</strong>
+                <IconButton
+                  icon="close"
+                  label="Return to objective"
+                  disabled={sending}
+                  onClick={() => chooseReply(null)}
+                />
+              </div>
             )}
-            rows={3}
-            disabled={!canDraft || sending}
-            value={draft.text}
-            onChange={(e) => {
-              setError("");
-              const value = e.target.value;
-              const frozenQuestion = draft.text ? draft.question : question;
-              update({
-                files: draft.files,
-                goal: draft.goal,
-                permission: draft.permission,
-                fromResult: draft.fromResult,
-                text: value,
-                key: "",
-                question: frozenQuestion,
-                recipient:
-                  reply ||
-                (!draft.fromResult && single &&
-                  question === frozenQuestion &&
-                  isOfferedAnswer(value, single)
-                    ? workspaceReply(single, "answer")
-                    : undefined),
-              });
-            }}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !isInputMethodKey(e.nativeEvent)
-              ) {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-          />
-          {!!draft.files?.length && !reply && (
-            <FileHandoffEditor
-              files={draft.files}
-              disabled={sending || !canSend}
-              change={(files) =>
-                update({ ...draft, files, recipient: undefined, key: "" })
-              }
+            {draft.fromResult && !reply && (
+              <div className="hyper-reply-scope">
+                <Glyph name="chat" size={14} />
+                <span>{t("Continuing from a result")}</span>
+                <strong data-no-i18n title={text(draft.fromResult.id)}>
+                  {text(draft.fromResult.workspace_name)} · v{number(draft.fromResult.version)}
+                </strong>
+                <IconButton type="button" icon="close" label="Remove result reference" disabled={sending}
+                  onClick={() => update({ ...draft, fromResult: undefined, key: "" })} />
+              </div>
+            )}
+            {volatileDrafts.has(slot) && <p role="status" className="hyper-read-error">
+              This draft is only saved in this window.
+            </p>}
+            <textarea
+              ref={textarea}
+              aria-label={t("Message HyperAgent")}
+              placeholder={t(
+                reply
+                  ? reply.action === "answer"
+                    ? "Candidate number, name or path"
+                    : "Workspace name, ID or full path"
+                  : "Message HyperAgent",
+              )}
+              rows={3}
+              disabled={!canDraft || sending}
+              value={draft.text}
+              onChange={(e) => {
+                setError("");
+                const value = e.target.value;
+                const frozenQuestion = draft.text ? draft.question : question;
+                update({
+                  files: draft.files,
+                  goal: draft.goal,
+                  permission: draft.permission,
+                  fromResult: draft.fromResult,
+                  text: value,
+                  key: "",
+                  question: frozenQuestion,
+                  recipient:
+                    reply ||
+                  (!draft.fromResult && single &&
+                    question === frozenQuestion &&
+                    isOfferedAnswer(value, single)
+                      ? workspaceReply(single, "answer")
+                      : undefined),
+                });
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !isInputMethodKey(e.nativeEvent)
+                ) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
             />
-          )}
-          <footer>
-            <span>
-              <Glyph name="tower" size={15} />
-              HyperAgent
-            </span>
-            {!id && !reply && !draft.fromResult && (
-              <MenuSelect label="Workspace task permissions" icon="shield" className="permission-picker"
-                value={draft.permission ?? ""} disabled={sending || !canSend}
-                options={[{
-                  value: "", label: t("Workspace read-only by default"), icon: "book",
-                  description: t("A named task can use an access level explicitly granted in your instruction."),
-                }, ...permissionOptions("full", t)]} panelWidth={290}
-                onChange={value => update({
-                  ...draft, key: "", permission: draftPermission(value),
-                })} />
-            )}
-            {!id && !reply && !draft.fromResult && (draft.goal ? (
-              <GoalControl enabled pending={false} disabled={sending || !canSend}
-                hint={t("New workspace tasks will use Goal.")} onClose={() => chooseGoal(false)} />
-            ) : (
-              <IconButton type="button" icon="goal" label="Use Goal for new workspace tasks"
-                disabled={sending || !canSend} onClick={() => chooseGoal(true)} />
-            ))}
-            {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
-              <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
-                onClick={() => {
-                  update({text:`/review ${t("Analyze the workspace reports")}`, key:""});
-                  textarea.current?.focus();
-                }} />
-            )}
-            {!reply && !draft.fromResult && (
-              <IconButton
-                type="button"
-                icon="file"
-                label="Designate a file to deliver"
+            {!!draft.files?.length && !reply && (
+              <FileHandoffEditor
+                files={draft.files}
                 disabled={sending || !canSend}
-                onClick={() =>
-                  update(
-                    {
-                      ...draft,
-                      key: "",
-                      recipient: undefined,
-                      files: [
-                        ...(draft.files || []),
-                        {
-                          key: crypto.randomUUID(),
-                          producer_workspace_id: "",
-                          recipient_workspace_id: "",
-                          path: "",
-                        },
-                      ],
-                    },
-                  )
+                change={(files) =>
+                  update({ ...draft, files, recipient: undefined, key: "" })
                 }
               />
             )}
-            <CoordinatorModel onSaving={setSavingModel} />
-            <IconButton
-              type="submit"
-              icon="send"
-              label="Send message"
-              disabled={
-                !canSend ||
-                sending ||
-                confirming ||
-                savingModel ||
-                !hasInstruction ||
-                !completeFiles(draft.files || [])
-              }
-            />
-          </footer>
+            <div className="composer-toolbar">
+              <div className="composer-context">
+                {!id && !reply && !draft.fromResult && (
+                  <MenuSelect label="Workspace task permissions" icon="shield" className="permission-picker"
+                    value={draft.permission ?? ""} disabled={sending || !canSend}
+                    options={[{
+                      value: "", label: t("Workspace read-only by default"), icon: "book",
+                      description: t("A named task can use an access level explicitly granted in your instruction."),
+                    }, ...permissionOptions("full", t)]} panelWidth={290}
+                    onChange={value => update({
+                      ...draft, key: "", permission: draftPermission(value),
+                    })} />
+                )}
+                {!id && !reply && !draft.fromResult && (draft.goal ? (
+                  <GoalControl enabled pending={false} disabled={sending || !canSend}
+                    hint={t("New workspace tasks will use Goal.")} onClose={() => chooseGoal(false)} />
+                ) : (
+                  <IconButton type="button" icon="goal" label="Use Goal for new workspace tasks"
+                    disabled={sending || !canSend} onClick={() => chooseGoal(true)} />
+                ))}
+                {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
+                  <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
+                    onClick={() => {
+                      update({text:`/review ${t("Analyze the workspace reports")}`, key:""});
+                      textarea.current?.focus();
+                    }} />
+                )}
+                {!reply && !draft.fromResult && (
+                  <IconButton
+                    type="button"
+                    icon="file"
+                    label="Designate a file to deliver"
+                    disabled={sending || !canSend}
+                    onClick={() =>
+                      update(
+                        {
+                          ...draft,
+                          key: "",
+                          recipient: undefined,
+                          files: [
+                            ...(draft.files || []),
+                            {
+                              key: crypto.randomUUID(),
+                              producer_workspace_id: "",
+                              recipient_workspace_id: "",
+                              path: "",
+                            },
+                          ],
+                        },
+                      )
+                    }
+                  />
+                )}
+              </div>
+              <div className="composer-actions">
+                <CoordinatorModel onSaving={setSavingModel} />
+                <IconButton
+                  type="submit"
+                  className="send-button"
+                  icon="send"
+                  label="Send message"
+                  disabled={
+                    !canSend ||
+                    sending ||
+                    confirming ||
+                    savingModel ||
+                    !hasInstruction ||
+                    !completeFiles(draft.files || [])
+                  }
+                />
+              </div>
+            </div>
+          </div>
         </form>}
       </section>
     </Localized>

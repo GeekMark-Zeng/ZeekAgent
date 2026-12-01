@@ -45,7 +45,7 @@ it("keeps an explicit all-tasks read-only ceiling when reopening and sending a d
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "createHyperObjective") bodies.push(options.body);
     return { status: 200, headers: {}, data: op === "getHyperAgent" ? { database_epoch: "ceiling" } :
-      op === "createHyperObjective" ? { objective_id: "goal", input_id: "source", input_revision: 1 } : { items: [] } };
+      op === "createHyperObjective" ? { conversation_id: "chat", turn_id: "turn" } : { items: [] } };
   });
   const page = () => <PreferencesProvider><ClientTestContext value={clientContext()}>
     <HyperAgentPage />
@@ -62,7 +62,8 @@ it("keeps an explicit all-tasks read-only ceiling when reopening and sending a d
   expect((editor as HTMLTextAreaElement).value).toBe(command);
   fireEvent.keyDown(editor, { key: "Enter" });
   await waitFor(() => expect(bodies).toEqual([{
-    database_epoch: "ceiling", text: command, execution_settings: { permission_level: "workspace_readonly" },
+    database_epoch: "ceiling", text: command, interpretation: "conversation",
+    execution_settings: { permission_level: "workspace_readonly" },
   }]));
 });
 

@@ -92,26 +92,27 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         await planning_progress(transaction, job)
     if job.kind == "hyper_review" and job.status != "queued":
         await review_progress(transaction, job)
-    if job.kind == "hyper_conversation" and job.status in {
-        "failed",
-        "cancelled",
-        "recovery_required",
-    }:
+    if job.kind == "hyper_conversation" and job.version > 1 and job.status != "succeeded":
         from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import changed
         from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
             conversation_turns,
         )
 
-        chat = await transaction.connection.scalar(
-            update(conversation_turns)
-            .where(conversation_turns.c.job_id == job.id, conversation_turns.c.status == "pending")
-            .values(
-                status="failed",
-                reason=job.diagnostics[0].code if job.diagnostics else job.status,
-                responded_at=utc_now().isoformat(),
+        turn = conversation_turns.c
+        pending = (turn.job_id == job.id) & (turn.status == "pending")
+        if job.status in {"failed", "cancelled", "recovery_required"}:
+            chat = await transaction.connection.scalar(
+                update(conversation_turns)
+                .where(pending)
+                .values(
+                    status="failed",
+                    reason=job.diagnostics[0].code if job.diagnostics else job.status,
+                    responded_at=utc_now().isoformat(),
+                )
+                .returning(turn.conversation_id)
             )
-            .returning(conversation_turns.c.conversation_id)
-        )
+        else:
+            chat = await transaction.connection.scalar(select(turn.conversation_id).where(pending))
         if chat:
             await changed(transaction, chat)
     if job.kind == "workspace_registration" and job.version > 1:

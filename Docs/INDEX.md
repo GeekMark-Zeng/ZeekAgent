@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-11-25 | 1690d9b1567a |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-12-01 | 909ca7e7c6c3 |
 
 ## guides
 
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 10b56a1e6a7f |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-11-28 | 5d8d87ff679c |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-01 | 381ac1ec163d |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service
@@ -115,17 +115,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | c4b3fd0f1faf |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 5b582f8b36e2 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 75bb2a7328c1 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 859d4cda94fe |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | d79c0a3d04bf |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-11-25 | adb3e2edc73f |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-01 | f3ee5248d6c9 |
 
 ## verification
 

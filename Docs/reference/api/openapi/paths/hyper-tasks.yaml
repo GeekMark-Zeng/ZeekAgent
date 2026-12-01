@@ -104,6 +104,16 @@
           maxLength: 256
         - type: 'null'
         title: Cursor
+    - name: task_id
+      in: query
+      required: false
+      schema:
+        anyOf:
+        - type: array
+          items: {type: string}
+          maxItems: 50
+        - type: 'null'
+        title: Task Id
     responses:
       '200':
         description: Successful Response

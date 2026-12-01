@@ -29,7 +29,6 @@ export function ConversationViewport({
   sourceReady?: boolean;
   children: (changeView: (id: string) => void) => ReactNode;
 }) {
-  const t = useTranslation();
   const scroll = useConversationScroll(revision, data);
   const changeView = useCallback(
     (id: string) => {
@@ -42,6 +41,23 @@ export function ConversationViewport({
     registerViewSelect?.(changeView);
     return () => registerViewSelect?.(null);
   }, [changeView, registerViewSelect]);
+  return (
+    <TranscriptViewport scroll={scroll} messages={messages}>
+      <Localized>{children(changeView)}</Localized>
+      {source && <ConversationReference key={JSON.stringify(source)} source={source}
+        ready={!!sourceReady} area={scroll.area} revision={revision} jumpToMessage={scroll.jumpToMessage} />}
+    </TranscriptViewport>
+  );
+}
+
+export function TranscriptViewport({ scroll, messages, role = "region", onShowLatest, children }: {
+  scroll: ReturnType<typeof useConversationScroll>;
+  messages: RecordValue[];
+  role?: "region" | "log";
+  onShowLatest?: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslation();
   const byId = new Map(messages.map((message) => [text(message.id), message]));
   const users = scroll.userIds
     .map((id) => byId.get(id))
@@ -54,22 +70,12 @@ export function ConversationViewport({
         className="message-scroll"
         ref={scroll.scrollRef}
         onScroll={scroll.onScroll}
-        role="region"
+        role={role}
         aria-label={t("Message history")}
         tabIndex={0}
       >
         <div className="message-scroll-content" ref={scroll.contentRef}>
-          <Localized>{children(changeView)}</Localized>
-          {source && (
-            <ConversationReference
-              key={JSON.stringify(source)}
-              source={source}
-              ready={!!sourceReady}
-              area={scroll.area}
-              revision={revision}
-              jumpToMessage={scroll.jumpToMessage}
-            />
-          )}
+          {children}
         </div>
       </div>
       {users.length > 0 && scroll.area && (
@@ -80,12 +86,12 @@ export function ConversationViewport({
           viewport={scroll.area}
         />
       )}
-      {scroll.away && (
+      {(scroll.away || onShowLatest) && (
         <IconButton
           icon="down"
           label="Jump to latest"
           className="icon-button jump-latest"
-          onClick={scroll.jumpToLatest}
+          onClick={onShowLatest || scroll.jumpToLatest}
         />
       )}
     </div>

@@ -208,6 +208,7 @@ class HyperConversationTurn(StrictModel):
     reason: str | None = None
     objective_id: str | None = None
     input_id: str | None = None
+    activity: Literal["queued", "running", "cancelling"] | None = None
 
 
 class HyperConversationTurnPage(StrictModel):

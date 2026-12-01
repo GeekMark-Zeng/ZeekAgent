@@ -51,6 +51,41 @@ def offers_only_a_conversation_answer(payload):
     return set(submitted_conversation_schema(payload)["properties"]) == {"kind", "text"}
 
 
+async def test_chat_activity_distinguishes_the_claimed_turn_from_the_queued_followup(tmp_path):
+    write(tmp_path, document())
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def respond(request):
+        entered.set()
+        await release.wait()
+        answer = {"kind": "reply", "text": "Hello!"}
+        if "decision" in submitted_conversation_schema(json.loads(request.content))["properties"]:
+            answer = {"decision": answer}
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=json_stream(answer).encode()
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        first = await send(http, epoch, "hi", "first")
+        chat = first["conversation_id"]
+        try:
+            async with asyncio.timeout(8):
+                await entered.wait()
+            second = await send(http, epoch, "Hello again", "next", chat=chat)
+            response = await http.get(f"{ROOT}/conversations/{chat}/turns")
+            response.raise_for_status()
+            states = {row["id"]: row["activity"] for row in response.json()["items"]}
+            assert states == {first["turn_id"]: "running", second["turn_id"]: "queued"}
+        finally:
+            release.set()
+        for turn in (first, second):
+            answered = await settled(http, turn)
+            assert answered["status"] == "reply" and answered.get("activity") is None
+
+
 @pytest.mark.parametrize(
     "continue_discussion",
     [False, True],

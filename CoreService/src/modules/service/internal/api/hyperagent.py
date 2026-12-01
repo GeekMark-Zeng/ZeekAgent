@@ -576,8 +576,11 @@ async def list_tasks(
     activity: HyperTaskActivity | None = None,
     limit: PageSize = 50,
     cursor: Cursor = None,
+    task_id: Annotated[list[str] | None, Query(max_length=50)] = None,
 ) -> HyperTaskPage:
-    return await coordinator.tasks.page(objective_id, workspace_id, state, limit, cursor, activity)
+    return await coordinator.tasks.page(
+        objective_id, workspace_id, state, limit, cursor, activity, task_id
+    )
 
 
 @router.get(

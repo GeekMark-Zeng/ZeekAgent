@@ -4,6 +4,7 @@
   color: var(--muted);
   font-size: calc(12rem / 14);
 }
+.compact-activity-status,
 .compact-activity-toggle,
 .compact-operation-toggle {
   display: flex;
@@ -21,6 +22,9 @@
   font: inherit;
   cursor: pointer;
 }
+.compact-activity-status { cursor: default; }
+.compact-activity-status > svg { flex: none; }
+.compact-activity-status > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compact-activity-toggle:hover,
 .compact-operation-toggle:hover {
   background: var(--hover);

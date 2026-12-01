@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { MessageView } from "./MessageView";
+import { ActivityLabel, ActivityStatus } from "./ActivityStatus";
 import type {
   ActivityGroup,
   ActivityStep,
@@ -13,7 +14,6 @@ import { ReasoningActivity, ReasoningDetails } from "./ReasoningActivity";
 import { toolPresentation } from "./tool-presentation";
 import { toolResultPresentation } from "./tool-result-status";
 import { retryLabel, retryNotice } from "./retry-activity";
-import "./compact-activity.css";
 
 type Pending = (message: RecordValue) => boolean;
 
@@ -192,6 +192,7 @@ export function CompactActivityGroup({
       ? stepPresentation(current)[1]
       : "refresh";
   const expandable = group.items.length > 0;
+  if (live && !expandable) return <ActivityStatus label={label} running={live.running} icon={icon} />;
   return (
     <section className="compact-activity" aria-busy={running}>
       <button
@@ -207,15 +208,7 @@ export function CompactActivityGroup({
         onClick={() => setExpanded((value) => !value)}
       >
         <Glyph name={icon} size={14} />
-        <span
-          className={`compact-activity-name${running ? " activity-loading" : ""}`}
-          role={live ? "status" : undefined}
-          aria-label={live ? t("Run activity") : undefined}
-          aria-live={live ? "polite" : undefined}
-          aria-atomic={live ? true : undefined}
-        >
-          {label}
-        </span>
+        <ActivityLabel label={label} running={running} live={!!live} />
         {expandable && (
           <Glyph name={expanded ? "caret" : "chevron"} size={13} />
         )}

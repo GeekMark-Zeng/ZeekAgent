@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 
-export function useComposerHeight(value: string) {
+export function useComposerHeight(value: string, mounted = true) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const resize = useCallback((followCaret = false) => {
     const input = ref.current;
@@ -33,10 +33,10 @@ export function useComposerHeight(value: string) {
         : scrollTop;
   }, []);
 
-  useLayoutEffect(() => resize(true), [value, resize]);
+  useLayoutEffect(() => { if (mounted) resize(true); }, [value, resize, mounted]);
   useLayoutEffect(() => {
     const input = ref.current;
-    if (!input) return;
+    if (!mounted || !input) return;
     const pane = input.closest<HTMLElement>(".chat-pane");
     let frame = 0,
       disposed = false;
@@ -80,6 +80,6 @@ export function useComposerHeight(value: string) {
       window.removeEventListener("resize", schedule);
       fonts?.removeEventListener("loadingdone", schedule);
     };
-  }, [resize]);
+  }, [resize, mounted]);
   return ref;
 }

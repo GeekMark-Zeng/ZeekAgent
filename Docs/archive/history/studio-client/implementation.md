@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-11-28
+reviewed: 2026-12-01
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-01 HyperAgent 沿用工作区会话的消息面板
+
+两类会话共用消息容器、历史滚动与导航、活动提示、Markdown 和输入框高度计算。聊天排队、工作进程领取和回复完成均由本机服务驱动。目标指令保留可逐字核对的原文，规划、分工、汇报分析、交付回执和报告仍关联各自的目标。[客户端回归](../../../../StudioClient/tests/hyperagent-message-panel.test.tsx) [服务端领取与排队回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
+
+当前分工按目标、工单和工作区匹配执行状态。当目标超过工单列表的默认页长时，客户端以一次请求读取屏幕上这组分工的状态。暂停、恢复核对和历史记录使用保存的回执。正式 Electron 构建连接隔离的本机 CoreService，使用可控模型观察思考提示切换到答复。给两个工作区分配一个执行名额后，Ledger 显示「运行中」，Dashboard 显示「等待执行名额」，对话活动行只列 Ledger。已检查 1260、680 和 640 像素宽的深浅主题画面，消息区横向溢出均为 0，发送按钮均在工具栏内。[操作说明](../../../guides/studio-client.md#阅读协调进展与验收报告)
 
 ## 2026-11-28 HyperAgent 真机回放与编号方案选择
 

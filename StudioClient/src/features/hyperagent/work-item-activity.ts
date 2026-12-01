@@ -1,4 +1,5 @@
 import type { IconName } from "../../ui";
+import { record, text, type RecordValue } from "../../state/records";
 
 export const activityLabels: Record<string, string> = {
   ready: "Ready for dispatch",
@@ -82,4 +83,23 @@ export function activityAppearance(state: string): {
     default:
       return { icon: "clock", tone: "muted" };
   }
+}
+
+export function assignmentActivity(goal: string, targets: RecordValue[], tasks: RecordValue[]) {
+  const byId = new Map(tasks.map(task => [text(task.id), task]));
+  const states = new Map<string, string>();
+  const working = new Set<string>();
+  for (const target of targets) {
+    const id = text(target.work_item_id);
+    const task = byId.get(id);
+    const workspace = record(target.workspace);
+    if (target.state !== "registered" || !task || task.objective_id !== goal || task.workspace_id !== workspace.id) {
+      continue;
+    }
+    const activity = text(task.activity);
+    states.set(id, activity);
+    const name = text(workspace.name) || text(task.workspace_name) || text(target.workspace_reference);
+    if (name && activity === "running") working.add(name);
+  }
+  return { states, working: [...working] };
 }

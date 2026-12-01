@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { number, records, text, type RecordValue } from "../../state/records";
@@ -16,7 +17,9 @@ export function MessageTime({ instant }: { instant?: string }) {
   );
 }
 
-export function MessageFooter({ message }: { message: RecordValue }) {
+export function MessageFooter({ message, children, pending }: {
+  message: RecordValue; children?: ReactNode; pending?: boolean;
+}) {
   const { openAction } = useClient();
   const user = message.role === "user";
   const content = records(message.content_blocks)
@@ -35,8 +38,9 @@ export function MessageFooter({ message }: { message: RecordValue }) {
   if (!user && !canFork) return null;
   return (
     <footer className="message-footer">
-      {user && <MessageTime instant={text(message.created_at)} />}
-      {user && <CopyTextButton content={content} label="Copy message" />}
+      {children}
+      {user && !pending && <MessageTime instant={text(message.created_at)} />}
+      {user && !pending && <CopyTextButton content={content} label="Copy message" />}
       {canFork && (
         <IconButton
           icon="fork"

@@ -10,6 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Button, Glyph } from "../../ui";
+import { activityAppearance, activityLabels } from "./work-item-activity";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";
 import { WorkspacePurposeBasis } from "./WorkspacePurposeBasis";
 import { ExistingTaskPicker } from "./ExistingTaskPicker";
@@ -64,9 +65,11 @@ export function isOfferedAnswer(value: string, row: RecordValue): boolean {
 
 function RegisteredTarget({
   row,
+  activity,
   children,
 }: {
   row: RecordValue;
+  activity?: string;
   children: ReactNode;
 }) {
   const t = useTranslation();
@@ -81,6 +84,11 @@ function RegisteredTarget({
     item.state !== "joint_evidence_required" && item.state !== "joint_verified" &&
     records(item.participants).length <= 1)?.text);
   const linked = !!nav && !!task;
+  const state = activity && activityLabels[activity] ? activityAppearance(activity) : undefined;
+  const receiptLabel = received ? "Workspace received" : "Work item registered";
+  const stateLabel = t(state && activity ? activityLabels[activity] : receiptLabel);
+  const hasDetails = state || children || row.original_execution_ref || row.answer_text ||
+    row.basis === "alias" || row.basis === "binding";
   const summary = <>
         <Glyph name="folder" size={16} />
         <span className="hyper-assignment-main">
@@ -89,14 +97,15 @@ function RegisteredTarget({
             {label}
           </small>
         </span>
-        <span className="hyper-assignment-state" data-received={received}>
-          <Glyph name={received ? "right" : "clock"} size={12} />
-          {t(received ? "Workspace received" : "Work item registered")}
+        <span className="hyper-assignment-state" data-tone={state?.tone || (received ? "success" : "muted")}>
+          <Glyph name={state?.icon ?? (received ? "right" : "clock")} size={12} />
+          <span className={state?.busy ? "activity-loading" : undefined}>{stateLabel}</span>
         </span>
         <Glyph name="chevron" size={13} className="hyper-assignment-chevron" />
   </>;
   const details = expanded && <div className="hyper-assignment-detail">
           <code data-no-i18n>{text(workspace.root_path)}</code>
+          {state && <small>{t(receiptLabel)}</small>}
           {!!row.original_execution_ref && <OriginalReference reference={text(row.original_execution_ref)}
             newTask={row.basis === "existing_session"} />}
           {row.basis === "alias" && (
@@ -123,13 +132,14 @@ function RegisteredTarget({
         </div>;
   if (linked) return <div className="hyper-assignment hyper-linked-assignment" data-selected={nav.selected === task}>
     <button type="button" className="hyper-assignment-link" aria-label={text(row.outcome) + " · " + label}
+      aria-description={stateLabel}
       onClick={() => nav.open({ id: task, workspace: label, outcome: text(row.outcome), requirement,
         rootPath: text(workspace.root_path) })}>
       {summary}
       {requirement && requirement !== row.outcome && <span className="hyper-assignment-criterion"
         title={requirement} data-no-i18n>{compactRequirement(requirement)}</span>}
     </button>
-    {(children || row.original_execution_ref || row.answer_text || row.basis === "alias" || row.basis === "binding") ?
+    {hasDetails ?
     <details className="hyper-workspace-disclosure" onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary aria-label={t("Workspace details")} title={t("Workspace details")}>
         <Glyph name="more" size={14} />
@@ -154,6 +164,7 @@ function OriginalReference({ reference, newTask = false }: { reference: string; 
 
 export function WorkspaceTargets({
   rows,
+  activities,
   enabled,
   choose,
   confirm,
@@ -161,6 +172,7 @@ export function WorkspaceTargets({
   adoptionScope,
 }: {
   rows: RecordValue[];
+  activities?: ReadonlyMap<string, string>;
   enabled: boolean;
   choose?: (value: WorkspaceReply) => void;
   confirm?: (target: WorkspaceReply, workspaceId: string) => void;
@@ -216,12 +228,13 @@ export function WorkspaceTargets({
               {row.adoption_run_id ? "Change selected task" : "Continue an existing task"}
             </Button>
           );
-          if (registered)
+          if (registered) {
             return (
-              <RegisteredTarget key={text(row.id)} row={row}>
+              <RegisteredTarget key={text(row.id)} row={row} activity={activities?.get(text(row.work_item_id))}>
                 {adoptionPanel || adoptionAction}
               </RegisteredTarget>
             );
+          }
           return (
             <section className="hyper-target" key={text(row.id)}>
               <header>

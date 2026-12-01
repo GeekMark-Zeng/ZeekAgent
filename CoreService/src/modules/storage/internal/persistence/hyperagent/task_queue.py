@@ -410,10 +410,13 @@ class WorkItemQueue:
         limit: int,
         cursor: str | None,
         activity_filter: HyperTaskActivity | None = None,
+        task_ids: list[str] | None = None,
     ) -> HyperTaskPage:
         filters: list[JsonValue] = [objective_id, workspace_id, state]
         if activity_filter is not None:
             filters.append(activity_filter)
+        if task_ids is not None:
+            filters.append({"task_ids": sorted(set(task_ids))})
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             scope = await DirectoryCursor.for_query(
@@ -422,6 +425,8 @@ class WorkItemQueue:
                 canonical_json(filters),
             )
             criteria = [work_items.c.id > scope.after(cursor)]
+            if task_ids is not None:
+                criteria.append(work_items.c.id.in_(task_ids))
             if objective_id is not None:
                 criteria.append(work_items.c.objective_id == objective_id)
             if workspace_id is not None:

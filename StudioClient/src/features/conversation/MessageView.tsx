@@ -4,11 +4,12 @@ import { ToolCallCard } from "./ToolCallCard";
 import { Badge } from "../../ui";
 import { record, text, type RecordValue } from "../../state/records";
 import { ArtifactPreview } from "./ArtifactPreview";
-import { Localized, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { messageToolIsRunning } from "./tool-presentation";
 import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
+import { ConversationMessage } from "./ConversationMessage";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
 import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
@@ -82,31 +83,19 @@ export const MessageView = memo(function MessageView({
     </>
   );
   return (
-    <Localized>
-      <article
-        className={`message ${text(message.role)}`}
-        aria-busy={message.status === "streaming"}
-        data-message-id={text(message.id)}
-        data-message-role={text(message.role)}
-        data-message-version={typeof message.version === "number" ? message.version : undefined}
-        data-message-digest={text(message.content_digest)}
-        tabIndex={-1}
-      >
-        <div className="message-content">
-          {message.role === "coordinator" && (
-            <CoordinationAttribution message={message} />
-          )}
-          {!toolDetails &&
-            message.role !== "user" &&
-            ["failed", "superseded"].includes(text(message.status)) && (
-              <header>
-                <Badge>{text(message.status)}</Badge>
-              </header>
-            )}
-          {content}
-        </div>
-        <MessageFooter message={message} />
-      </article>
-    </Localized>
+    <ConversationMessage
+      author={text(message.role)}
+      aria-busy={message.status === "streaming"}
+      data-message-id={text(message.id)}
+      data-message-version={typeof message.version === "number" ? message.version : undefined}
+      data-message-digest={text(message.content_digest)}
+      footer={<MessageFooter message={message} />}
+    >
+      {message.role === "coordinator" && <CoordinationAttribution message={message} />}
+      {!toolDetails && message.role !== "user" && ["failed", "superseded"].includes(text(message.status)) && (
+        <header><Badge>{text(message.status)}</Badge></header>
+      )}
+      {content}
+    </ConversationMessage>
   );
 });

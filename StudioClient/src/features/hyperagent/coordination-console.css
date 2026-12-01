@@ -288,7 +288,10 @@
   color: var(--muted);
   font-size: .86em;
 }
-.hyper-assignment-state[data-received="true"] { color: var(--green); }
+.hyper-assignment-state[data-tone="success"] { color: var(--green); }
+.hyper-assignment-state[data-tone="attention"] { color: var(--amber); }
+.hyper-assignment-state[data-tone="error"] { color: var(--red); }
+.hyper-assignment-state[data-tone="active"] { color: var(--blue); }
 .hyper-assignment[open] .hyper-assignment-chevron { transform: rotate(90deg); }
 .hyper-assignment-detail {
   display: grid;
@@ -298,11 +301,6 @@
   padding: 0 var(--hyper-plan-inset, 1rem) 12px calc(var(--hyper-plan-inset, 1rem) + 25px);
 }
 .hyper-assignment-detail code { color: var(--muted); overflow-wrap: anywhere; }
-.hyper-composer { border-radius: 12px; }
-.hyper-composer footer > .icon-button[type="submit"]:not(:disabled) {
-  color: var(--blue-ink);
-  background: var(--blue);
-}
 .hyper-status-drawer { width: min(388px, calc(100% - 20px)); }
 .hyper-status-drawer .hyper-inspector-heading { height: 42px; padding-block: 0; }
 .hyper-status-drawer .hyper-drawer-close { top: 4px; }
@@ -345,8 +343,7 @@
   align-items: center;
   gap: 10px;
   flex: 0 0 auto;
-  inline-size: var(--hyper-chat-width);
-  margin: 0 auto 6px;
+  margin: 0 12px 2px;
   padding: 8px 6px;
   color: var(--muted);
   background: transparent;

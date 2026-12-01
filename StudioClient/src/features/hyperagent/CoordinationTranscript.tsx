@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { MarkdownMessage } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
-import { Glyph, IconButton } from "../../ui";
+import { Glyph } from "../../ui";
+import { ConversationMessage } from "../conversation/ConversationMessage";
+import { TranscriptViewport } from "../conversation/ConversationViewport";
 import { MessageFooter, MessageTime } from "../conversation/MessageFooter";
-import { MessageNavigation } from "../conversation/MessageNavigation";
 import { useConversationScroll } from "../conversation/use-conversation-scroll";
-import "../conversation/conversation-navigation.css";
 
 function asUserMessage(row: RecordValue): RecordValue {
   return {
@@ -20,35 +21,43 @@ export function UserInstruction({
   row,
   status,
   pending = false,
+  source = false,
 }: {
   row: RecordValue;
   status: string;
   pending?: boolean;
+  source?: boolean;
 }) {
   const t = useTranslation();
   return (
-    <div
+    <ConversationMessage
+      as="div"
+      author="user"
       role="group"
-      className="message user hyper-input-message"
-      data-message-id={pending ? undefined : text(row.id)}
       aria-label={t("You")}
-      tabIndex={-1}
       aria-busy={pending || undefined}
-    >
-      <div className="message-content hyper-user-bubble" data-no-i18n>
-        {text(row.text)}
-      </div>
-      <div className="hyper-input-meta">
+      data-message-id={pending ? undefined : text(row.id)}
+      footer={
+        <MessageFooter message={asUserMessage(row)} pending={pending}>
           {row.delivery_state !== "workspace_registration" &&
             record(row.execution_settings).verification_strategy === "goal" && (
-          <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
-            <Glyph name="goal" size={12} />Goal
-          </small>
-        )}
-        {status && <small>{t(status)}</small>}
-        {!pending && <MessageFooter message={asUserMessage(row)} />}
-      </div>
-    </div>
+              <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
+                <Glyph name="goal" size={12} />
+                Goal
+              </small>
+            )}
+          {status && <span>{t(status)}</span>}
+        </MessageFooter>
+      }
+    >
+      {source ? (
+        <div className="markdown-body" translate="no" data-no-i18n>
+          <p className="message-source-excerpt">{text(row.text)}</p>
+        </div>
+      ) : (
+        <MarkdownMessage text={text(row.text)} />
+      )}
+    </ConversationMessage>
   );
 }
 
@@ -63,7 +72,7 @@ export function CoordinatorSignature({
 }) {
   const t = useTranslation();
   return (
-    <footer className="hyper-signature" data-no-i18n>
+    <footer className="message-footer hyper-signature" data-no-i18n>
       <span className="hyper-signature-author">
         <Glyph name="tower" size={14} />
         HyperAgent
@@ -72,7 +81,12 @@ export function CoordinatorSignature({
         <span className="hyper-signature-model" title={model}>
           <span className="sr-only">{t("Recorded model")} </span>
           <bdi>{model.slice(model.indexOf("/") + 1)}</bdi>
-          {provider && <> · <bdi>{provider}</bdi></>}
+          {provider && (
+            <>
+              {" "}
+              · <bdi>{provider}</bdi>
+            </>
+          )}
         </span>
       )}
       <MessageTime instant={instant} />
@@ -99,63 +113,35 @@ export function CoordinationViewport({
   showLatest: () => void;
   children: ReactNode;
 }) {
-  const t = useTranslation();
   const scroll = useConversationScroll(sent, data);
-  const byId = new Map(rows.map((row) => [text(row.id), row]));
   const focused = useRef("");
-  const source = sourceId && byId.has(sourceId) ? sourceId : "";
+  const source = sourceId && rows.some((row) => row.id === sourceId) ? sourceId : "";
   useLayoutEffect(() => {
-    if (!source) { focused.current = ""; return; }
+    if (!source) {
+      focused.current = "";
+      return;
+    }
     if (!scroll.area || focused.current === source) return;
-    const target = Array.from(scroll.area.querySelectorAll<HTMLElement>(".hyper-input-message[data-message-id]"))
-      .find(element => element.dataset.messageId === source);
+    const target = Array.from(
+      scroll.area.querySelectorAll<HTMLElement>(".message.user[data-message-id]"),
+    ).find((element) => element.dataset.messageId === source);
     if (target) {
       scroll.jumpToMessage(source);
       target.focus({ preventScroll: true });
       focused.current = source;
     }
   }, [source, scroll.area, scroll.jumpToMessage]);
-  const users = scroll.userIds.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [asUserMessage(row)] : [];
-  });
   useLayoutEffect(() => {
     if (pending || sent) scroll.jumpToLatest();
   }, [pending, sent, scroll.jumpToLatest]);
   return (
-    <div className={`message-viewport hyper-transcript${users.length > 1 ? " has-message-navigation" : ""}`}>
-      <div
-        ref={scroll.scrollRef}
-        onScroll={scroll.onScroll}
-        className="message-scroll hyper-message-scroll"
-        role="log"
-        aria-label={t("Message history")}
-        aria-live="polite"
-        tabIndex={0}
-      >
-        <div ref={scroll.contentRef} className="message-scroll-content">
-          {children}
-        </div>
-      </div>
-      {users.length > 1 && scroll.area && (
-        <MessageNavigation
-          messages={users}
-          viewport={scroll.area}
-          activeId={scroll.activeId}
-          onJump={scroll.jumpToMessage}
-        />
-      )}
-      {(scroll.away || earlier) && (
-        <IconButton
-          icon="down"
-          label="Jump to latest"
-          className="icon-button jump-latest"
-          onClick={() => {
-            if (earlier) showLatest();
-            else scroll.jumpToLatest();
-          }}
-        />
-      )}
-    </div>
+    <TranscriptViewport
+      scroll={scroll}
+      messages={rows.map(asUserMessage)}
+      role="log"
+      onShowLatest={earlier ? showLatest : undefined}
+    >
+      {children}
+    </TranscriptViewport>
   );
 }

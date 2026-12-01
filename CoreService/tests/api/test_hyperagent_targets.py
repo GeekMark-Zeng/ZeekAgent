@@ -273,6 +273,12 @@ async def test_ten_registered_workspaces_keep_identity_and_consume_no_execution_
         assert detail["requirements_revision"] == 2
         items = [row["work_item_id"] for row in (await placements(client, identity))["items"]]
         assert len(set(items)) == 10 and all(items)
+        selected = items[-2:]
+        visible = await client.get(
+            ROOT + "/tasks", params={"objective_id": identity, "task_id": selected}
+        )
+        assert visible.status_code == 200, visible.text
+        assert {row["id"] for row in visible.json()["items"]} == set(selected)
         root = f"{ROOT}/objectives/{identity}"
         follow = await client.post(
             root + "/inputs",

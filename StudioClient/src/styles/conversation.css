@@ -82,8 +82,6 @@
 .coordination-attribution button:focus-visible { color: var(--blue); }
 .coordination-attribution button:focus-visible { outline-offset: -1px; }
 .coordination-attribution [role="alert"] { color: var(--red); }
-.hyper-input-message:focus-visible { outline: none; }
-.hyper-input-message:focus-visible .hyper-user-bubble { outline: 2px solid var(--blue); outline-offset: -2px; }
 .message-source-excerpt {
   margin: 0;
   white-space: pre-wrap;

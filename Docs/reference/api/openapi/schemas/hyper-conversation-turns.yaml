@@ -71,6 +71,12 @@ HyperConversationTurn:
       - type: string
       - type: 'null'
       title: Input Id
+    activity:
+      anyOf:
+      - enum: [queued, running, cancelling]
+        type: string
+      - type: 'null'
+      title: Activity
   additionalProperties: false
   type: object
   required:
