@@ -17,15 +17,18 @@ ReportField = Literal["outcomes", "versions", "verification", "limitations"]
 class HyperDeliveryReporting(StrictModel):
     fields: list[ReportField] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    synthesis: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
 
     @classmethod
     def combined(cls, requests: Iterable["HyperDeliveryReporting"]) -> "HyperDeliveryReporting":
         fields: dict[ReportField, None] = {}
         notes: dict[str, None] = {}
+        synthesis: dict[str, None] = {}
         for request in requests:
             fields.update(dict.fromkeys(request.fields))
             notes.update(dict.fromkeys(request.notes))
-        return cls(fields=list(fields), notes=list(notes))
+            synthesis.update(dict.fromkeys(request.synthesis))
+        return cls(fields=list(fields), notes=list(notes), synthesis=list(synthesis))
 
 
 @dataclass(frozen=True)
@@ -108,14 +111,20 @@ def _request(sentence: str) -> HyperDeliveryReporting | None:
 
 
 def report_passages(text: str) -> list[ReportPassage]:
+    from zeekagent.domain.hyper_synthesis import synthesis_passages
+
+    result = [
+        ReportPassage(left, end, HyperDeliveryReporting(synthesis=[value] if value else []))
+        for left, end, value in synthesis_passages(text)
+    ]
     if not _REPORT_WORD.search(text):
-        return []
-    result = []
+        return result
+    used = {p.start for p in result}
     for start, stop, end in prose_sentences(text):
-        if text[stop:end] not in ("?", "!", "\uff1f", "\uff01"):
+        if start not in used and text[stop:end] not in ("?", "!", "\uff1f", "\uff01"):
             if request := _request(text[start:stop].strip()):
                 result.append(ReportPassage(start, end, request))
-    return result
+    return sorted(result, key=lambda p: p.start)
 
 
 def project_text(text: str, ranges: Sequence[tuple[int, int]]) -> str:

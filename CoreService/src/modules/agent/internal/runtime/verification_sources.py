@@ -8,6 +8,7 @@ from zeekagent.domain.acceptance_outcomes import AssignedOutcome, OutcomeRequire
 from zeekagent.domain.hyper_document_review import DocumentReview, document_review
 from zeekagent.domain.runs import Run
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport, inspection_key
+from zeekagent.modules.agent.internal.runtime.verification_audits import requires_audit_execution
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
 if TYPE_CHECKING:
@@ -132,8 +133,10 @@ def require_source_evidence(
     missing = []
     for source in sources:
         review = document_review(source.text)
+        needs_receipt = requires_audit_execution(source.text)
         if not any(
             item.requirement == source.label
+            and (not needs_receipt or (item.evidence_kind != "inspection" and item.process_ids))
             and (
                 item.criterion_id == source.criterion_id
                 or (counts[source.text] == 1 and item.requirement == source.text)

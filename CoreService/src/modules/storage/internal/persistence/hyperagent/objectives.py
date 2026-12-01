@@ -780,11 +780,14 @@ class ObjectiveJournal:
             changes = []
             plan_revision = 1
             if target is None:
+                title_source = (
+                    body.text if any(p.request.synthesis for p in reporting) else work_text.strip()
+                )
                 await connection.execute(
                     insert(objectives).values(
                         id=objective_id,
                         client_request_id=key,
-                        title=objective_title(work_text.strip() or body.text),
+                        title=objective_title(title_source or body.text),
                         input_revision=1,
                         requirements_revision=1,
                         version=1,

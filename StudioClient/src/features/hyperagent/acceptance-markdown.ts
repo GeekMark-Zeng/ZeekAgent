@@ -2,11 +2,13 @@ import { request } from "../../bridge/channel-client";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { compactRequirement } from "./RequirementText";
 import { readWorkspaceAnswers } from "./delivery-answers";
+import { synthesisLabel, synthesisRequirements, synthesisSources } from "./synthesis-status";
 
 export const requirementLabels: Record<string, string> = {
   unassigned: "No acceptance owner", awaiting_workspace: "Workspace selection pending",
   awaiting_evidence: "Awaiting verification evidence", joint_evidence_required: "Joint verification needed",
   local_verified: "Local verification passed", joint_verified: "Joint verification passed",
+  coordinator_verified: "Coordinator verification passed",
   evidence_stale: "Evidence needs rechecking", review_required: "Recovery review required",
   optional_not_delivered: "Not delivered", replaced: "Replaced",
 };
@@ -104,9 +106,12 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
     if (latest.id !== source.goal || latest.version !== source.objective.version ||
         latest.requirements_revision !== source.objective.requirements_revision)
       throw Error("The requirements changed. Reopen the report.");
+    const decision = record(latest.synthesis);
+    if (decision.status) rows.push({ text: synthesisRequirements(decision), synthesis: decision });
   }
   const info = published ? source.receipt : source.objective;
-  const observed = rows.filter(item => item.state === "joint_verified" || item.state === "local_verified").length;
+  const observed = rows.filter(item => ["joint_verified", "local_verified", "coordinator_verified"]
+    .includes(text(item.state))).length;
   const verdict = published ? t(source.current ? "Objective delivered" : "Previously delivered") : plain(info.title);
   lines.push("**" + verdict + "** · " + t("{verified} of {total} requirements have current evidence")
     .replace("{verified}", String(observed)).replace("{total}", String(rows.length)));
@@ -115,13 +120,24 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   } else {
     lines.push("", t("Captured at") + " · " + new Date().toISOString());
   }
+  const signed = record(rows.find(row => row.state === "coordinator_verified")?.synthesis);
+  if (signed.status === "verified") {
+    lines.push("", "## " + t("Coordinator decision"), "", plain(signed.summary));
+    for (const step of Array.isArray(signed.next_steps) ? signed.next_steps : []) lines.push("- " + plain(step));
+    for (const [index, { source: ref, passages }] of synthesisSources(signed).entries()) {
+      lines.push("", "### " + (index + 1) + ". " + plain(ref.workspace_name) + " · v" + number(ref.version),
+        "", ...passages.map(passage => "> " + plain(passage)), "", plain(ref.id) + " · " + plain(ref.digest));
+    }
+  }
   const entries = rows.map(item => {
     const state = text(item.state), evidence = record(item.evidence), reply = record(item.reply);
     const owner = records(item.participants).find(person => person.task_id && person.task_id === item.owner_task_id);
-    const label = t(requirementLabels[state] || "Source unavailable");
+    const label = t(item.synthesis ? synthesisLabel(record(item.synthesis)) :
+      requirementLabels[state] || "Source unavailable");
     const original = text(item.requirement || item.text);
     return { item, evidence, reply, original, name: plain(compactRequirement(original)) || t("Source unavailable"),
-      workspace: plain(reply.workspace_name || owner?.workspace_name),
+      workspace: item.synthesis || text(item.id).endsWith(":synthesis") ? "HyperAgent" :
+        plain(reply.workspace_name || owner?.workspace_name),
       label: item.required === false ? t("Optional · {status}").replace("{status}", label) : label };
   });
   for (let start = 0; start < entries.length; start += 40) {

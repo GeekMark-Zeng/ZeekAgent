@@ -29,6 +29,7 @@ from zeekagent.modules.agent.internal.runtime.validation_failures import current
 from zeekagent.modules.agent.internal.runtime.verification_audits import (
     audit_instructions,
     bind_audit_report,
+    requires_audit_execution,
     scoped_audits,
 )
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
@@ -78,6 +79,7 @@ from zeekagent.modules.execution.api.graph_budgets import (
     verification_step_limit,
 )
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
+from zeekagent.modules.storage.api.hyperagent_reports import result_publication_receipt
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
@@ -397,7 +399,7 @@ class VerificationStage:
             else None
         )
         audits = (
-            scoped_audits(run, sources)
+            await scoped_audits(self.parent, sources)
             if self.settings.automatic
             and not self.settings.checks
             and not state["changed_paths"]
@@ -406,6 +408,9 @@ class VerificationStage:
         )
         browser_audits = tuple(audit for audit in audits if audit.browser_entry is not None)
         audit_files = frozenset(path for audit in audits for path in audit.paths)
+        publication = (
+            await result_publication_receipt(self.parent.journal.database, run) if audits else None
+        )
         source_labels = {s.criterion_id: s.label for s in sources}
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
@@ -422,7 +427,12 @@ class VerificationStage:
                 "check_definition": check.model_dump(mode="json"),
                 **({"assigned_sources": cast(JsonValue, list(source_labels))} if sources else {}),
                 **({"document_criterion": document.criterion} if document else {}),
-                **({"audit_criteria": [audit.criterion for audit in audits]} if audits else {}),
+                **(
+                    {"audit_criteria": {a.criterion: list(a.paths) for a in audits}}
+                    if audits
+                    else {}
+                ),
+                **({"publication_receipt": publication} if publication else {}),
                 **({"acceptance_revision": current_acceptance} if current_acceptance else {}),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
@@ -636,6 +646,16 @@ class VerificationStage:
             instructions = audit_instructions(audits) + verification_handoff(
                 state.get("messages", []), inspection=True
             )
+            if publication:
+                instructions += (
+                    "\nRecorded result publication "
+                    "(host receipt for this work item and generation): "
+                    + canonical_json(publication)
+                    + ". This confirms that the main worker sent a result to its coordinator. "
+                    "The project snapshot contains business evidence, not coordination logs. "
+                    "Verify the original investigation from your own file reads; the delivery "
+                    "receipt proves only the handoff, not the accuracy of the findings."
+                )
         else:
             from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
@@ -1014,7 +1034,7 @@ class VerificationStage:
             else None
         )
         audits = (
-            scoped_audits(self.parent.run, sources)
+            await scoped_audits(self.parent, sources)
             if self.settings.automatic and not self.settings.checks and document is None
             else ()
         )
@@ -1044,6 +1064,7 @@ class VerificationStage:
                     and execution_limit is not None
                     and execution_limit.permission_level == "workspace_readonly"
                     and not required_reasons
+                    and not any(requires_audit_execution(s.text) for s in sources)
                     and all(item.kind == "documentation" for item in intent.acceptance_outcomes)
                 )
             ),

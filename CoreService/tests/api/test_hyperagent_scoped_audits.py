@@ -118,6 +118,68 @@ async def test_csv_audit_uses_original_scope_and_requires_both_sources(tmp_path,
             assert requirement["state"] != "local_verified"
 
 
+@pytest.mark.parametrize("exercise", [False, True], ids=["inspect-results", "perform-restore"])
+async def test_unnamed_restore_evidence_cannot_substitute_for_an_actual_recovery(
+    tmp_path, exercise
+):
+    project = tmp_path / "restore"
+    original = (
+        f"\u5728\u201c{project}\u201d"
+        "\u6838\u5bf9\u5907\u4efd\u6e05\u5355\u548c\u6062\u590d\u7ed3\u679c\uff0c"
+        "\u7ed9\u51fa\u9884\u671f\u4e0e\u5b9e\u6709\u884c\u6570\uff0c"
+        "\u4ee5\u53ca\u80fd\u5426\u5ba3\u5e03\u6062\u590d\u6210\u529f\u3002"
+    )
+    if exercise:
+        original = (
+            original.rstrip("\u3002")
+            + "\uff0c\u5e76\u5b9e\u9645\u6267\u884c\u4e00\u6b21\u6062\u590d\u6f14\u7ec3\u3002"
+        )
+    paths = ["manifest.json", "rows.json"]
+    finding = "Expected 3, recovered 2. Preserve the backup."
+    owner_read = False
+    returned_empty = False
+
+    async def respond(body):
+        nonlocal owner_read, returned_empty
+        if schema_name(body) == "VerificationReport":
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                return tool_stream([("read_file", {"path": p}) for p in paths])
+            if not exercise and not returned_empty:
+                returned_empty = True
+                return chat_stream().replace('"Hello"', '""')
+            return json_stream(audit_report(original, paths, finding))
+        if not owner_read and any(
+            t["function"]["name"] == "read_file" for t in body.get("tools", [])
+        ):
+            owner_read = True
+            return tool_stream([("read_file", {"path": p}) for p in paths])
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [{"outcome": "Review restore evidence", "workspace_reference": str(project)}],
+        source_assignments=[
+            dict(input_revision=1, quote=original, owner_index=0, participant_indices=[0])
+        ],
+        main_reply=respond,
+        intent_reply=(lambda _: decision("question")) if exercise else inferred_implementation,
+    ) as (_, client, *_):
+        await register(client, project)
+        (project / paths[0]).write_text('{"expected":3}', encoding="utf-8")
+        (project / paths[1]).write_text("[1,2]", encoding="utf-8")
+        goal = await accepted(client, await allow_dispatch(client), original, "restore-findings")
+        result = await audit_result(client, goal)
+        detail = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+        if exercise:
+            assert detail["closure"] == "open"
+            assert result["report"]["status"] != "passed"
+        else:
+            assert detail["closure"] == "completed", result["report"]
+            assert list(result["inspections"].values()) == [paths]
+            assert result["report"]["findings"] == [finding]
+            assert result["report"]["acceptance_items"][0]["evidence"] == finding
+
+
 @pytest.mark.skipif(
     sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
     reason="Requires the installed Electron host and native Windows validation",

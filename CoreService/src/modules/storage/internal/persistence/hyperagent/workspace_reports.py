@@ -36,6 +36,41 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
+async def result_publication_receipt(database: Database, run: Run) -> dict[str, Any] | None:
+    """A verifier may confirm its own run's publication without reading any report body."""
+    limit = run.execution_limit
+    if limit is None:
+        return None
+    p = workspace_reports.c
+    async with database.engine.connect() as conn:
+        row = (
+            (
+                await conn.execute(
+                    current_report_sources()
+                    .with_only_columns(
+                        p.id,
+                        p.version,
+                        p.content_digest.label("digest"),
+                        p.created_at,
+                    )
+                    .where(
+                        p.work_item_id == limit.work_item_id,
+                        p.run_id == run.id,
+                        p.generation == run.generation,
+                        assignments.c.run_limit_ref == limit.id,
+                        work_items.c.session_id == run.session_id,
+                        p.kind == "result",
+                    )
+                    .order_by(p.created_at.desc(), p.id.desc())
+                    .limit(1)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
+
 async def publish_workspace_report(
     database: Database,
     run: Run,

@@ -1,11 +1,10 @@
 """Close and publish one current objective revision using native, versioned workspace evidence."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.sqlite import insert
-from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -71,7 +70,7 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction, database_epoch
 
 
-async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str, Any] | None:
+async def workspace_manifest(connection: AsyncConnection, goal: str) -> dict[str, Any] | None:
     s, t = source_spans.c, target_resolutions.c
     current = (
         await connection.execute(
@@ -331,6 +330,28 @@ async def delivery_manifest(connection: AsyncConnection, goal: str) -> dict[str,
     return manifest
 
 
+async def delivery_manifest(
+    connection: AsyncConnection,
+    goal: str,
+    *,
+    tx: Transaction | None = None,
+) -> dict[str, Any] | None:
+    from zeekagent.modules.storage.internal.persistence.hyperagent.synthesis import synthesis_state
+
+    manifest = await workspace_manifest(connection, goal)
+    if manifest:
+        request = await goal_reporting(connection, goal)
+        synthesis = await synthesis_state(connection, goal, manifest, request, tx=tx)
+        if synthesis:
+            if synthesis.status != "verified":
+                return None
+            manifest["synthesis"] = synthesis.model_dump(mode="json")
+            manifest["outcomes"].append(
+                {"kind": "synthesis", "requirement": "\n".join(synthesis.requirements)}
+            )
+    return manifest
+
+
 def delivery_key(manifest: dict[str, Any]) -> str:
     if "optional" not in manifest or not any(r.get("required", True) for r in manifest["outcomes"]):
         return content_digest(manifest)
@@ -360,7 +381,7 @@ async def publish_goal_completion(
     tx: Transaction, goal: str, *, evidence_changed: bool = False
 ) -> None:
     connection = tx.connection
-    manifest = await delivery_manifest(connection, goal)
+    manifest = await delivery_manifest(connection, goal, tx=tx)
     if not manifest:
         if evidence_changed:
             # A partial result changes the visible checklist even while a peer is still waiting.
@@ -457,7 +478,7 @@ async def current_completion(connection: AsyncConnection, goal: str) -> HyperFin
         .mappings()
         .first()
     )
-    return final_notice(row) if row else None
+    return final_notice({**row, "synthesis": manifest.get("synthesis")}) if row else None
 
 
 _n = notifications.c
@@ -475,7 +496,7 @@ _notice_projection = select(
 )
 
 
-def final_notice(row: RowMapping) -> HyperFinalNotice:
+def final_notice(row: Mapping[str, Any]) -> HyperFinalNotice:
     values = dict(row)
     extra = values.pop("optional_reports") or []
     values["joint_reports"] = [*(values["joint_reports"] or []), *extra]

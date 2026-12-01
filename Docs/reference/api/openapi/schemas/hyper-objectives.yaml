@@ -275,6 +275,10 @@ HyperInputSummary:
   title: HyperInputSummary
 HyperObjectiveDetail:
   properties:
+    synthesis:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperSynthesis'}
+      - {type: 'null'}
     conversation_id:
       anyOf:
       - type: string
@@ -1071,134 +1075,6 @@ HyperSourceAssignment:
   - participant_indices
   title: HyperSourceAssignment
   description: Bind an exact passage of a user input to responsibility in this plan.
-HyperRequirementParticipant:
-  properties:
-    outcome:
-      type: string
-      title: Outcome
-    task_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Task Id
-    workspace_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Workspace Id
-    workspace_name:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Workspace Name
-  additionalProperties: false
-  type: object
-  required:
-  - outcome
-  - task_id
-  - workspace_id
-  - workspace_name
-  title: HyperRequirementParticipant
-HyperRequirement:
-  properties:
-    last_joint_attempt:
-      anyOf:
-      - $ref: '../openapi.yaml#/components/schemas/HyperJointAttempt'
-      - type: 'null'
-    id:
-      type: string
-      title: Id
-    source_input_id:
-      type: string
-      title: Source Input Id
-    input_revision:
-      type: integer
-      minimum: 1.0
-      title: Input Revision
-    start:
-      type: integer
-      minimum: 0.0
-      title: Start
-    end:
-      type: integer
-      minimum: 1.0
-      title: End
-    text:
-      type: string
-      title: Text
-    required:
-      type: boolean
-      default: true
-      title: Required
-    owner_task_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Owner Task Id
-    participants:
-      items:
-        $ref: '../openapi.yaml#/components/schemas/HyperRequirementParticipant'
-      type: array
-      title: Participants
-    state:
-      type: string
-      enum:
-      - unassigned
-      - awaiting_workspace
-      - awaiting_evidence
-      - joint_evidence_required
-      - local_verified
-      - joint_verified
-      - evidence_stale
-      - review_required
-      - replaced
-      title: State
-    replacement_input_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Replacement Input Id
-    replacement_input_revision:
-      anyOf:
-      - type: integer
-        minimum: 1.0
-      - type: 'null'
-      title: Replacement Input Revision
-    evidence:
-      anyOf:
-      - $ref: '../openapi.yaml#/components/schemas/HyperRequirementEvidence'
-      - type: 'null'
-  additionalProperties: false
-  type: object
-  required:
-  - id
-  - source_input_id
-  - input_revision
-  - start
-  - end
-  - text
-  - owner_task_id
-  - participants
-  - state
-  title: HyperRequirement
-HyperRequirementPage:
-  properties:
-    items:
-      items:
-        $ref: '../openapi.yaml#/components/schemas/HyperRequirement'
-      type: array
-      title: Items
-    next_cursor:
-      anyOf:
-      - type: string
-      - type: 'null'
-      title: Next Cursor
-  additionalProperties: false
-  type: object
-  required:
-  - items
-  - next_cursor
-  title: HyperRequirementPage
 HyperServiceVersion:
   properties:
     handoff_id:

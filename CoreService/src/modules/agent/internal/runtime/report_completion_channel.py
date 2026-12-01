@@ -5,7 +5,48 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 from langchain.agents.middleware import ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from zeekagent.modules.execution.api.output_budget import output_truncated, usable_response
+
+
+def inspection_verdict_request(
+    request: ModelRequest[Any], response: ModelResponse[Any]
+) -> ModelRequest[Any] | None:
+    """An empty post-read turn has no verdict to format. Ask once on the original observations."""
+    if usable_response(response) or not any(
+        isinstance(m, ToolMessage)
+        and m.name in {"read_file", "search_content", "read_artifact"}
+        and m.status == "success"
+        for m in request.messages
+    ):
+        return None
+    for message in response.result:
+        if not isinstance(message, AIMessage):
+            continue
+        if (
+            output_truncated(message)
+            or any(
+                message.response_metadata.get(key) not in (None, "stop", "end_turn", "completed")
+                for key in ("finish_reason", "stop_reason")
+            )
+            or message.response_metadata.get("incomplete_details")
+        ):
+            return None
+    return request.override(
+        tools=[],
+        messages=[
+            *request.messages,
+            HumanMessage(
+                content=(
+                    "The inspection returned no decision. Make your independent verification "
+                    "decision now from this invocation's original assignment and actual tool "
+                    "observations. Return the formal report. A missing source or unsupported "
+                    "outcome must stay blocked. No new execution is available for this decision."
+                )
+            ),
+        ],
+    )
 
 
 def misrouted_completion(message: AIMessage, schema: dict[str, Any]) -> dict[str, Any] | None:

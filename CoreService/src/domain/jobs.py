@@ -14,6 +14,7 @@ from zeekagent.domain.hyper_inquiries import (
     ProposedDependencyChange,
 )
 from zeekagent.domain.hyper_planning import HyperModelFallback, HyperPlan, HyperPlanningWindow
+from zeekagent.domain.hyper_synthesis import HyperSynthesis
 from zeekagent.domain.hyper_workspace_registration import (
     DirectoryInspection,
     WorkspaceRegistrationJobResult,
@@ -132,6 +133,7 @@ class HyperReviewJobResult(StrictModel):
     # Only the inquiry owns the derived text and source manifest after publication.
     _memory_sources: tuple[HyperContextSource, ...] = PrivateAttr(default=())
     _analysis: HyperReviewAdvice | None = PrivateAttr(default=None)
+    _synthesis: HyperSynthesis | None = PrivateAttr(default=None)
     _references: list[HyperReportReference] = PrivateAttr(default_factory=list)
     _source_signature: str | None = PrivateAttr(default=None)
     _assignments: list[ProposedAcceptanceOwner] = PrivateAttr(default_factory=list)

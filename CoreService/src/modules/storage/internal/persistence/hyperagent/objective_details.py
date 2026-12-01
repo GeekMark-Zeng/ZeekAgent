@@ -11,7 +11,13 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_objectives import HyperObjectiveDetail, HyperObjectiveSummary
 from zeekagent.domain.hyper_planning import PlanView
 from zeekagent.domain.mutations import MutationResult
-from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
+    current_completion,
+    workspace_manifest,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    goal_reporting,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import latest_input
 from zeekagent.modules.storage.internal.persistence.hyperagent.objective_titles import (
     display_titles,
@@ -32,6 +38,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scop
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_requirements import (
     unassigned_required,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.synthesis import synthesis_state
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     conversation_goals,
     objectives,
@@ -95,6 +102,13 @@ async def objective_detail(
         await current_completion(connection, identity) if row["closure"] == "completed" else None
     )
     titles = await display_titles(connection, {identity: row["title"]})
+    synthesis = notice.synthesis if notice else None
+    if notice is None:
+        reporting = await goal_reporting(connection, identity)
+        if reporting and reporting.synthesis:
+            synthesis = await synthesis_state(
+                connection, identity, await workspace_manifest(connection, identity), reporting
+            )
     return HyperObjectiveDetail.model_validate(
         {
             **{name: row[name] for name in HyperObjectiveSummary.model_fields},
@@ -102,6 +116,7 @@ async def objective_detail(
             "unassigned_required": row["unassigned_required"],
             "work_item_count": row["work_item_count"],
             "completion": notice,
+            "synthesis": synthesis,
             "closure": "open" if row["closure"] == "completed" and not notice else row["closure"],
             "planning": planning_receipt(row),
             "restore_id": row["restore_id"],

@@ -12,6 +12,7 @@ from zeekagent.domain.hyper_joint import HyperJointCheck, HyperSourceVersion
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
+from zeekagent.domain.hyper_synthesis import HyperSynthesis
 from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistrationState
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.resources import NonemptyString
@@ -185,6 +186,7 @@ class HyperFinalReport(StrictModel):
 
 
 class HyperFinalNotice(StrictModel):
+    synthesis: HyperSynthesis | None = Field(default=None, exclude_if=lambda v: v is None)
     id: str
     input_revision: PositiveInt
     requirements_revision: PositiveInt
@@ -196,6 +198,7 @@ class HyperFinalNotice(StrictModel):
 
 
 class HyperDeliveryOutcome(StrictModel):
+    synthesis: HyperSynthesis | None = Field(default=None, exclude_if=lambda v: v is None)
     joint_check: HyperJointCheck | None = Field(default=None, exclude_if=lambda v: v is None)
     id: str
     requirement: str
@@ -206,6 +209,7 @@ class HyperDeliveryOutcome(StrictModel):
         "evidence_stale",
         "review_required",
         "optional_not_delivered",
+        "coordinator_verified",
     ]
     reply: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     check: str | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -221,6 +225,7 @@ class HyperDeliveryOutcomePage(StrictModel):
 
 
 class HyperObjectiveDetail(HyperObjectiveSummary):
+    synthesis: HyperSynthesis | None = Field(default=None, exclude_if=lambda v: v is None)
     restore_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     has_reviewed_tasks: bool = Field(default=False, exclude_if=lambda value: not value)
     completion: HyperFinalNotice | None = Field(

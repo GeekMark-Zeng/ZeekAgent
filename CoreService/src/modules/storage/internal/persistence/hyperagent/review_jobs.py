@@ -54,6 +54,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.settings import s
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.synthesis import require_synthesis
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     inquiries,
@@ -126,6 +127,7 @@ async def admit_review(
                 q.status == "queued",
                 jobs.c.status == "queued",
                 jobs.c.attempts == 0,
+                jobs.c.payload_json["synthesis"].as_boolean().is_(None),
                 q.model_snapshot["binding_digest"].as_string() == model.binding_digest,
                 q.model_snapshot["provider_id"].as_string() == model.provider_id,
                 q.model_snapshot["config_revision"].as_integer() == model.config_revision,
@@ -258,6 +260,8 @@ async def recheck(
     if data.signature != signature:
         raise stale()
     permit_materials(data, route)
+    if lease.payload.get("synthesis"):
+        await require_synthesis(conn, lease, refs, (route.provider_id, route.endpoint_ref))
 
 
 @dataclass
@@ -269,6 +273,7 @@ class ReviewRequest:
     options: AssignmentOptions | None
     dependencies: DependencyOptions | None
     question_reference: HyperContextSource | None
+    synthesis: list[str]
 
 
 class ReviewJournal:
@@ -311,9 +316,16 @@ class ReviewJournal:
                 )
             reporters = {ref.task_id for ref, _ in data.reports if ref.id in required}
             automatic = bool(reporters) and row.input_id is None
+            synthesis = []
+            if lease.payload.get("synthesis"):
+                if not refs:
+                    raise stale()
+                synthesis = await require_synthesis(conn, lease, refs)
+                required = {r.id for r in refs}
+                automatic = False
             return ReviewRequest(
                 frozen,
-                row.text,
+                "\n".join(synthesis) if synthesis else row.text,
                 data,
                 required,
                 await assignment_options(
@@ -330,6 +342,7 @@ class ReviewJournal:
                 if automatic
                 else None,
                 question,
+                synthesis,
             )
 
     async def authorize(
@@ -491,6 +504,10 @@ async def publish_review(
                 if model.coordination_routes.get(provider) != endpoint:
                     raise stale()
                 permit_materials(data, CoordinationRoute(provider, endpoint))
+                if lease.payload.get("synthesis"):
+                    if result._synthesis is None:
+                        raise stale()
+                    await require_synthesis(conn, lease, result._references, (provider, endpoint))
                 await require_memories(
                     conn, result._memory_sources, CoordinationRoute(provider, endpoint)
                 )
@@ -511,7 +528,7 @@ async def publish_review(
                 )
             if result._assignments or result._dependency_changes:
                 assigned, changed = await apply_review_changes(tx, lease, current, result, plan)
-            if current.input_id is None:
+            if current.input_id is None and not lease.payload.get("synthesis"):
                 await schedule_experiences(
                     tx,
                     current.objective_id,
@@ -541,6 +558,11 @@ async def publish_review(
             analysis={
                 **result._analysis.model_dump(mode="json"),
                 **(
+                    {"synthesis": result._synthesis.model_dump(mode="json")}
+                    if result._synthesis
+                    else {}
+                ),
+                **(
                     {"assignment_source": result._assignment_source}
                     if result._assignment_source
                     else {}
@@ -569,3 +591,9 @@ async def publish_review(
             processed_routes=result._checked_routes if result._analysis else None,
         )
     )
+    if lease.payload.get("synthesis") and current is not None:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
+            publish_goal_completion,
+        )
+
+        await publish_goal_completion(tx, current.objective_id, evidence_changed=True)

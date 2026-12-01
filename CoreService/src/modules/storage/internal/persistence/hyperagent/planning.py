@@ -16,6 +16,7 @@ from zeekagent.domain.hyper_handoffs import HyperFileHandoff
 from zeekagent.domain.hyper_native_reference import NativeRecipients, native_recipients
 from zeekagent.domain.hyper_objectives import HyperModelPatch, HyperState
 from zeekagent.domain.hyper_planning import HyperPlan, HyperPlanningReceipt, PlanView
+from zeekagent.domain.hyper_synthesis import readonly_synthesis
 from zeekagent.domain.hyper_workspace_policy import HyperWorkspacePolicy, HyperWorkspacePolicyPatch
 from zeekagent.domain.hyper_workspace_registration import (
     DirectoryInspection,
@@ -531,6 +532,10 @@ class PlanningJournal:
         )
         if config.can_dispatch:
             preferences = source.execution_settings or {}
+            request = reporting.get(decision["cause_ref"], {}).get("request", {})
+            ceiling = preferences.get("permission_level") or "workspace_readonly"
+            if readonly_synthesis(request.get("synthesis", [])):
+                ceiling = "workspace_readonly"
             strategy = preferences.get("verification_strategy")
             if strategy is None and decision["input_revision"] > 1:
                 strategy = await latest_verification_choice(
@@ -544,7 +549,7 @@ class PlanningJournal:
                 decision["objective_id"],
                 decision["cause_ref"],
                 routes=frozen.routes,
-                permission=preferences.get("permission_level") or "workspace_readonly",
+                permission=ceiling,
                 receiver_settings=scoped,
                 strategy=strategy,
                 control_epoch=source.control_epoch,

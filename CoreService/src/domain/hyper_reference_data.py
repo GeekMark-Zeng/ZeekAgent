@@ -8,6 +8,11 @@ from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_source_text import source_passages, unquoted_ranges
 
 Extent = tuple[int, int]
+_PRIVATE_LABEL = re.compile(
+    r"(?:private planning (?:comment|note)|(?:global|coordinator)[- ]only (?:comment|note))"
+    r"(?:[ \t]+[A-Z][A-Z0-9_]*_[A-Z0-9_]+)?[.]?",
+    re.I,
+)
 _FAMILY = (
     r"(?:archiv(?:e|ed)|historical|reference|background|sample|example|source|"
     r"\u5f52\u6863|\u5386\u53f2|\u53c2\u8003|\u80cc\u666f|\u793a\u4f8b|\u539f\u59cb)"
@@ -144,6 +149,8 @@ def outcome_passages(
 ) -> list[tuple[int, int, HyperSourceAssignment | None]]:
     """Keep actual claims and previously registered obligations, including partial field values."""
     passages = source_passages(text, assignments, prior_boundaries, quote_ranges)
+    # Private planning labels stay in the coordinator's original text, outside receiver duties.
+    passages = [p for p in passages if not _PRIVATE_LABEL.fullmatch(text[p[0] : p[1]])]
     if assignments:
         # Preserve the original message; bare joiners between claims carry no separate outcome.
         material = [

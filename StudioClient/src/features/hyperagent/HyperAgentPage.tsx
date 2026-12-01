@@ -33,6 +33,7 @@ import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
 import { AcceptanceReport } from "./AcceptanceReport";
+import { synthesisLabel, synthesisRequirements } from "./synthesis-status";
 import { compactRequirement, RequirementText } from "./RequirementText";
 import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
@@ -201,6 +202,14 @@ function ObjectiveStatus({
                 receipt: record(detail.completion), current: true }} />
               : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
             <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} focusRequest={focusAttention} />
+            {!!detail.synthesis && <details className="hyper-synthesis">
+              <summary>
+                <strong>{t("Coordinator decision · HyperAgent")}</strong>
+                <small>{t(synthesisLabel(record(detail.synthesis)))}</small>
+              </summary>
+              <p data-no-i18n>{synthesisRequirements(record(detail.synthesis))}</p>
+              {!!record(detail.synthesis).summary && <p data-no-i18n>{text(record(detail.synthesis).summary)}</p>}
+            </details>}
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
             <DeliveryChecklist

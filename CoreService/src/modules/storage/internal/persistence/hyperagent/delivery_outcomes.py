@@ -120,6 +120,8 @@ async def outcome_page(
             await conn.execute(
                 select(
                     entries.c.key.label("position"),
+                    ref["kind"].as_string().label("kind"),
+                    ref["requirement"].as_string().label("coordinator_requirement"),
                     source.label("source_input_id"),
                     left.label("start_offset"),
                     right.label("end_offset"),
@@ -188,6 +190,26 @@ async def outcome_page(
     )
     items = []
     for row in page:
+        if row.kind == "synthesis":
+            from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
+                current_completion,
+            )
+
+            current = None if review else await current_completion(conn, goal)
+            synthesis = current.synthesis if current and current.id == delivery else None
+            items.append(
+                HyperDeliveryOutcome(
+                    id=delivery + ":synthesis",
+                    requirement=row.coordinator_requirement,
+                    state="coordinator_verified"
+                    if synthesis
+                    else "review_required"
+                    if review
+                    else "evidence_stale",
+                    synthesis=synthesis,
+                )
+            )
+            continue
         item = HyperDeliveryOutcome(
             id=f"{row.source_input_id}:{row.start_offset}:{row.end_offset}",
             requirement=row.requirement or "",

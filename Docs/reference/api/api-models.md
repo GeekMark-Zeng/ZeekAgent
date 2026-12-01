@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.169; 530 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.170; 532 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -730,6 +730,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| synthesis | no | `(Schemas["HyperSynthesis"] \| null)` |  |
 | conversation_id | no | `(string \| null)` |  |
 | directory_status | no | `("queued" \| "running" \| "cancelling" \| "cancelled" \| "failed" \| "recovery_required" \| "created" \| "registered" \| "reused" \| null)` |  |
 | restore_id | no | `(string \| null)` |  |
@@ -916,6 +917,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| synthesis | no | `(Schemas["HyperSynthesis"] \| null)` |  |
 | reporting | no | `(Schemas["HyperDeliveryReporting"] \| null)` | default: null |
 | id | yes | `string` |  |
 | input_revision | yes | `number` | minimum: 1 |
@@ -925,12 +927,35 @@ Additional properties: false. Conditional definitions: none.
 | published_at | yes | `string` | format: "date-time" |
 | joint_reports | no | `Array<Schemas["HyperFinalReport"]>` |  |
 
+## HyperSynthesis
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| requirements | yes | `Array<string>` |  |
+| status | yes | `"awaiting_evidence" \| "reviewing" \| "blocked" \| "verified"` |  |
+| reason | no | `(string \| null)` | default: null |
+| summary | no | `(string \| null)` | default: null |
+| next_steps | no | `Array<string>` |  |
+| citations | no | `Array<Schemas["SynthesisCitation"]>` |  |
+
+## SynthesisCitation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `Schemas["HyperReportReference"]` |  |
+| quote | yes | `string` | minLength: 1 |
+
 ## HyperDeliveryReporting
 
 Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| synthesis | no | `Array<string>` |  |
 | fields | no | `Array<"outcomes" \| "versions" \| "verification" \| "limitations">` |  |
 | notes | no | `Array<string>` |  |
 
@@ -940,11 +965,12 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| synthesis | no | `(Schemas["HyperSynthesis"] \| null)` |  |
 | joint_check | no | `(Schemas["HyperJointCheck"] \| null)` |  |
 | id | yes | `string` |  |
 | requirement | yes | `string` |  |
 | required | no | `boolean` | default: true |
-| state | yes | `"local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "optional_not_delivered"` |  |
+| state | yes | `"local_verified" \| "joint_verified" \| "evidence_stale" \| "review_required" \| "optional_not_delivered" \| "coordinator_verified"` |  |
 | reply | no | `(Schemas["HyperReportReference"] \| null)` | default: null |
 | check | no | `(string \| null)` | default: null |
 | verification_summary | no | `(string \| null)` | default: null |

@@ -12,6 +12,19 @@ const reference = {
 };
 const response = (data: unknown) => ({ data, status: 200, headers: {} });
 
+it("exports the coordinator's accepted decision and its versioned evidence", async () => {
+  const proof = { status: "verified", summary: "Hold the release.", next_steps: ["Reconcile the ledger."],
+    citations: ["Short by 750 cents.", "Entries are missing."].map(quote =>
+      ({ quote, source: { ...reference, kind: "result" } })) };
+  bridge.request.mockResolvedValue(response({ items: [{ id: "decision", requirement: "Recommend go or hold",
+    state: "coordinator_verified", synthesis: proof }] }));
+  const markdown = await acceptanceMarkdown(source, value => value, new AbortController().signal);
+  for (const value of ["1 of 1", "HyperAgent", proof.summary, proof.next_steps[0],
+    proof.citations[0].quote, reference.workspace_name, "v3", reference.digest]) expect(markdown).toContain(value);
+  expect(markdown).toContain(proof.citations[1].quote);
+  expect(markdown.split(reference.digest)).toHaveLength(2);
+});
+
 it("exports the measured result once beside its verification and excludes non-visible blocks", async () => {
   const summary = "The two computed metrics were verified.";
   const answer = "p95 was 410 ms. Four errors in 200 requests give 2%.";

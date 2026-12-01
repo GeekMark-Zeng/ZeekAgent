@@ -5,6 +5,10 @@ reviewed: 2026-12-01
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-02 综合结论进入正式回执
+
+跨工作区任务的综合建议在目标状态、交付清单和 Markdown 中展示，并列明验收负责人及来源。七工作区实模评审给出暂缓上线建议，正式回执覆盖全部八项要求。[实测过程和文件依据](../../verification/core-service/hyperagent-release-synthesis-2026-12-02.md)
+
 ## 2026-12-01 HyperAgent 多工作区交付复核
 
 用真实 OpenAI 模型从 Electron 客户端提交关账、发布评审与事故交接三条委托，核对九次工作区执行和三份 Markdown。事故交接取得正式回执，其余两组提供阶段结果。修复了报告遗漏工作区答复、目标缺少负责人时的状态提示、历史回执时间，以及选择长方案时丢失交接段落的问题。[场景、指标与未结案原因](../../verification/core-service/hyperagent-practical-2026-12-01.md)

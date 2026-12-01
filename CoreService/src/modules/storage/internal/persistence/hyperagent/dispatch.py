@@ -36,6 +36,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import (
     sync_copy_blocker,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    goal_reporting,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
     eligible as _eligible,
 )
@@ -140,6 +143,7 @@ class DispatchReservation:
     passages: tuple[ReceiverPassage, ...]
     adoption: HyperAdoptionCandidate | None
     session_destination: NativeReference | None = None
+    result_for_synthesis: bool = False
 
     @property
     def routes(self) -> dict[str, str]:
@@ -153,7 +157,15 @@ class DispatchReservation:
 
     @property
     def instruction_text(self) -> str:
-        return self.outcome + acceptance_notes(self.passages) + self.files.instructions
+        text = self.outcome + acceptance_notes(self.passages) + self.files.instructions
+        if self.result_for_synthesis:
+            text += (
+                "\nThe coordinator owns the overall decision. Before handing off, publish your "
+                "verified business findings, figures and relevant filenames using "
+                "report_to_coordinator with kind=result. Share only this assignment's "
+                "decision-relevant observations."
+            )
+        return text
 
 
 class DispatchJournal:
@@ -424,6 +436,7 @@ class DispatchJournal:
                 },
             )
         )
+        reporting = await goal_reporting(tx.connection, row["objective"])
         return DispatchReservation(
             transition=receipt,
             token=token,
@@ -448,6 +461,7 @@ class DispatchJournal:
             passages=passages,
             adoption=adoption,
             session_destination=destination,
+            result_for_synthesis=bool(reporting and reporting.synthesis),
         )
 
     @staticmethod

@@ -2,13 +2,17 @@
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.runs import Run
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.modules.storage.api.verification_inputs import observed_verification_files
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
 _INSPECTION = re.compile(
     r"^(?:(?:read[- ]only)\s+)?(?:audit|review|reconcile|compare|compute|inspect)\b"
@@ -30,7 +34,25 @@ _ACTION = re.compile(
     r"(?:\u4fee\u6539|\u4fee\u590d|\u5b9e\u73b0|\u6267\u884c|\u8fd0\u884c|\u6062\u590d|\u90e8\u7f72)",
     re.IGNORECASE,
 )
-_WORKSPACE = re.compile(r'"(?:[A-Za-z]:[\\/]|/)[^"\r\n]+"')
+_WORKSPACE = re.compile(
+    r"(?:(?:\b(?:in|inside|for)\s+(?:the workspace\s+)?|(?:\u8bf7)?\u5728)\s*)?"
+    r'["\u201c\x60](?:[A-Za-z]:[\\/]|/|\\\\)[^"\u201d\x60\r\n]+["\u201d\x60]'
+    r"(?:\u5de5\u4f5c\u533a)?[\u5185\u4e2d]?[ \t]*[,:\uff1a\uff0c]?",
+    re.I,
+)
+_PERFORM = re.compile(
+    r"\b(?:by|and|then|also)\s+(?:actually\s+)?(?:running|restoring|executing|deploying|"
+    r"launching|performing|testing|run|restore|execute|deploy|launch|perform|test)\b"
+    r"|\b(?:in (?:a|the) (?:real )?browser|exercise the|through (?:the )?UI)\b"
+    r"|(?:\u5b9e\u9645|\u4eb2\u81ea|\u52a1\u5fc5|\u5e76|\u5e76\u4e14|\u968f\u540e|\u7136\u540e|\u540c\u65f6|[\uff0c\uff1b;])\s*(?:\u5b9e\u9645)?(?:\u6267\u884c|\u8fd0\u884c|\u8fdb\u884c.{0,6}\u6f14\u7ec3|"
+    r"\u6f14\u7ec3|\u542f\u52a8|\u5b9e\u65bd|\u90e8\u7f72|\u4fee\u590d|\u6062\u590d(?:\u4e00\u6b21|\u5907\u4efd|\u6570\u636e)|\u6253\u5f00|\u5199\u5165|\u521b\u5efa|\u6d4b\u8bd5)",
+    re.I,
+)
+_DOCUMENTARY = re.compile(
+    r"\b(?:records?|ledger|dataset|samples?|logs?|manifest|policy|evidence|reports?|results?|"
+    r"contract|data|runbook|backup|files?)\b|\u8d26\u672c|\u6837\u672c|\u8bb0\u5f55|\u6e05\u5355|\u6750\u6599|\u7ed3\u679c|\u65e5\u5fd7|\u624b\u518c|\u7b56\u7565|\u6570\u636e|\u5951\u7ea6|\u62a5\u544a|\u8bc1\u636e",
+    re.I,
+)
 _PATH = re.compile(
     r"(?<![\w./\\-])(?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11}"
     r"(?![\w/\\-])"
@@ -63,8 +85,19 @@ class ScopedAudit:
         )
 
 
-def scoped_audits(run: Run, sources: list[AssignedOutcome]) -> tuple[ScopedAudit, ...]:
-    """Use only explicit multi-file reviews under the host's frozen read-only limit."""
+def requires_audit_execution(original: str) -> bool:
+    instruction = _WORKSPACE.sub(" ", original).strip()
+    return bool(
+        _BROWSER.match(instruction)
+        or (_INSPECTION.match(instruction) and _PERFORM.search(instruction))
+    )
+
+
+def _audit_scopes(
+    run: Run,
+    sources: list[AssignedOutcome],
+) -> tuple[ScopedAudit, ...]:
+    """Classify the original instruction, before deriving any unnamed inputs from real reads."""
     limit = run.execution_limit
     if not limit or limit.permission_level != "workspace_readonly":
         return ()
@@ -77,7 +110,9 @@ def scoped_audits(run: Run, sources: list[AssignedOutcome]) -> tuple[ScopedAudit
         if not browser and not _INSPECTION.match(text):
             return ()
         paths = tuple(sorted({match[0] for match in _PATH.finditer(text)}))
-        if not 2 <= len(paths) <= 64:
+        if len(paths) > 64 or (not browser and _PERFORM.search(text)):
+            return ()
+        if len(paths) < 2 and (browser or not _DOCUMENTARY.search(text)):
             return ()
         try:
             for path in paths:
@@ -89,6 +124,29 @@ def scoped_audits(run: Run, sources: list[AssignedOutcome]) -> tuple[ScopedAudit
             return ()
         audits.append(ScopedAudit(source, paths, entries[0] if browser else None))
     return tuple(audits)
+
+
+async def scoped_audits(
+    parent: "FileToolMiddleware",
+    sources: list[AssignedOutcome],
+) -> tuple[ScopedAudit, ...]:
+    scopes = _audit_scopes(parent.run, sources)
+    if all(scope.paths for scope in scopes):
+        return scopes
+    run = parent.run
+    observed = await observed_verification_files(
+        parent.journal.database,
+        run.session_id,
+        run.id,
+        run.generation,
+        scope_id=parent.configuration.execution_scope_id,
+    )
+    files = tuple(sorted(p for p in observed if p.rsplit("/", 1)[-1].casefold() != "agents.md"))
+    if not files or len(files) > 64:
+        return ()
+    return tuple(
+        scope if scope.paths else ScopedAudit(scope.original, files, None) for scope in scopes
+    )
 
 
 def bind_audit_report(

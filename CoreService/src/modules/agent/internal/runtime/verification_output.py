@@ -31,6 +31,7 @@ from zeekagent.modules.agent.internal.runtime.report_assertion_patch import (
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
 from zeekagent.modules.agent.internal.runtime.report_completion_channel import (
     completion_acknowledgment,
+    inspection_verdict_request,
     misrouted_completion,
     review_handoff_request,
     unspecified_review_handoff,
@@ -339,9 +340,30 @@ class ReportOutputFormat(StructuredOutputFormat):
                     async def execution_call(actual: ModelRequest[Any]) -> ModelResponse[Any]:
                         return await StructuredOutputFormat.awrap_model_call(self, actual, handler)
 
-                    response = await recover_tool_arguments(
-                        request, execution_call, report_name=self.report_name
-                    )
+                    try:
+                        response = await recover_tool_arguments(
+                            request, execution_call, report_name=self.report_name
+                        )
+                    except StructuredOutputError as initial:
+                        response = ModelResponse(result=[initial.ai_message])
+                        if (
+                            not self.managed_review_handoff
+                            or inspection_verdict_request(request, response) is None
+                        ):
+                            raise
+                    if self.managed_review_handoff and (
+                        fresh := inspection_verdict_request(request, response)
+                    ):
+                        response = await execution_call(fresh)
+                        if any(
+                            call.get("name") != self.report_name
+                            for m in response.result
+                            if isinstance(m, AIMessage)
+                            for call in [*m.tool_calls, *m.invalid_tool_calls]
+                        ):
+                            raise InvalidVerificationReport(
+                                "The inspection decision cannot execute tools."
+                            )
                 else:
                     assert isinstance(request.response_format, (ProviderStrategy, ToolStrategy))
                     if patch_schema is not None:

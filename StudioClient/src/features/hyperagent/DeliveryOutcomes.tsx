@@ -5,6 +5,7 @@ import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { RequirementText } from "./RequirementText";
 import { ResultSourceLink } from "./WorkspaceReports";
 import { requirementLabels } from "./acceptance-markdown";
+import { synthesisSources } from "./synthesis-status";
 
 const reportFields: Record<string, string> = {
   outcomes: "Verified outcomes",
@@ -41,7 +42,7 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
       <ol className="hyper-final-outcomes">
         {page.rows.map(item => {
           const state = text(item.state);
-          const verified = state === "local_verified" || state === "joint_verified";
+          const verified = state === "local_verified" || state === "joint_verified" || state === "coordinator_verified";
           const status = t(requirementLabels[state] ?? "Source unavailable");
           const source = record(item.reply), file = record(item.file_version);
           const snapshot = text(item.snapshot_digest), summary = text(item.verification_summary);
@@ -54,6 +55,13 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
                 </small>
               </div>
               {verified && <>
+                {state === "coordinator_verified" && <>
+                  <strong>{t("Coordinator decision · HyperAgent")}</strong>
+                  <p data-no-i18n>{text(record(item.synthesis).summary)}</p>
+                  {synthesisSources(record(item.synthesis)).map(({ source: result }) =>
+                    <ResultSourceLink key={text(result.id)} goal={goal} source={result}
+                      showWorkspace originalReport />)}
+                </>}
                 {summary ? <p data-no-i18n>{summary}</p> : includeLimits &&
                   <p>{t("No verification commentary was recorded for this version.")}</p>}
                 <div className="hyper-outcome-sources">
