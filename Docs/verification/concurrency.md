@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-29
+reviewed: 2026-12-01
 ---
 
 # 并发容量与负载验收
@@ -238,6 +238,27 @@ Windows 客户端保持同一 Studio 配对，每次工作区网页验证使用�
 在另一个副本上用相同负载再做回收对照。第 6 批排空后，在同一进程内一次调用 Windows 低碎片堆缓存收缩，约用 16 毫秒，私有内存随即从 392.95 MiB 降至 377.62 MiB。活动分配变化小于 0.01 MiB，SQLite 的活动分配量、活动分配数和页缓存溢出字节数完全相同。这个结果确认短测中至少有 15.33 MiB 来自 Windows 原生堆的可回收内存。同期 `HeapSummary` 的已提交字段没有反映这次回收，因此用进程私有内存度量回收量。随后一批仍完成 10 项正式验收，排空后私有内存为 394.88 MiB。浏览器宿主退出后，受管浏览器作业成员归零。[Windows 低碎片堆缓存回收](https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heapsetinformation) · [SQLite 活动分配统计](https://sqlite.org/c3ref/status.html)
 
 短回放的主要增长来源已经定位到原生堆保留。原 24 小时轮次只记录了进程级资源，没有这一组堆分层数据，末六小时约 1.98 MiB 的增长仍不足以归因到具体分配点。该轮的全天资源验收继续保留为受阻。回收只在隔离诊断中调用。原始阶段采样保存在本机 `.dev/ha-audit-rerun/native-heap-sample/diagnostic.jsonl` 和 `.dev/ha-audit-rerun/native-heap-control/diagnostic.jsonl`。
+
+#### 写队列优化后的全天复跑
+
+首轮在 15 小时 37 分钟时按原有期限退出。此前 187 批全部结案。第 188 批的 10 个 Run 均已领取，9 个成功，浏览器工单完成了打开页面和点击，但 Playwright 的 5 秒可见性断言超时，随后采集的页面快照才出现 `Release ready`。这次浏览器结果按失败记录，目标未结案。退出后，两阶段受管 Chromium 作业成员都归零。
+
+同一冻结构建从新库完整复跑。从北京时间 2026-11-30 09:02 至 2026-12-01 09:03，共运行 24 小时 29.14 秒，289 个目标及 2,890 个 Run 全部成功，289 份真实浏览器回执的退出码均为 0。96 次限流及同批次的 SQLite 写入争用都恢复了，首批结束后的十分钟空闲期新增模型请求为零。第 72 批后重启服务并重新配对宿主，重放原请求取回原目标。批次耗时中位数 27.70 秒，最长 51.22 秒。受理、控制请求的 p95 分别为 485 和 94 毫秒。两阶段退出后受管 Chromium 作业成员均归零。
+
+最后六小时包含同一 CoreService 进程的 73 次连续排空采样。下表是该窗口第一小时和末小时的中位数。
+
+| CoreService 计数 | 第一小时 | 末小时 | 依原趋势判据 |
+| --- | ---: | ---: | --- |
+| 私有内存 | 494.072 MiB | 498.887 MiB | 持续增长 |
+| 原生堆已提交 | 266.508 MiB | 269.719 MiB | 持续增长 |
+| 原生堆活动分配 | 159.681 MiB | 161.424 MiB | 走势不明确 |
+| Python 活动分配块 | 2,026,156.5 | 2,023,082 | 走势不明确 |
+
+24 小时负载完成，资源判定为 `growing`。CoreService 私有内存末段增加约 4.82 MiB，末三小时斜率为每百个 Run 增加 0.9945 MiB。浏览器宿主及其进程树的私有内存趋势趋稳，三组句柄趋势仍需复核。
+
+最后一次正式排空采样之后，Python 循环回收使原生堆活动分配从 159.53 MiB 降到 154.45 MiB，私有内存保持 498.89 MiB。随后执行 Windows 低碎片堆缓存回收，私有内存降到 469.52 MiB，释放 29.37 MiB，原生堆活动分配字节数完全相同。另用上一轮全天回放的大库副本完成 120 个 Run，低碎片堆回收释放 23.66 MiB，活动分配变化 952 字节，SQLite 活动分配量、活动分配数和页缓存溢出量均相同。[Windows 堆缓存回收](https://learn.microsoft.com/windows/win32/api/heapapi/nf-heapapi-heapsetinformation) · [SQLite 活动分配统计](https://sqlite.org/c3ref/status.html)
+
+这两次回收直接确认了可回收的原生堆保留。全天末段未观测到活动分配持续增长的充分证据。3.21 MiB 堆提交增长解释了私有内存增量的大部分，其中活动分配存在波动，少量剩余增量未追踪到具体分配点。正式采样均发生在堆回收之前，全天资源门槛依然受阻。本机原始记录位于 `.dev/shared-write-profile/endurance-24h/`、`.dev/shared-write-profile/endurance-24h-repeat/` 和 `.dev/shared-write-profile/mature-control-2/replay.jsonl`。
 
 ### 独立验证进程的原生预览实验
 
