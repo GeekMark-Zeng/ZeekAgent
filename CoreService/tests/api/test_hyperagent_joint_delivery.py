@@ -80,6 +80,16 @@ async def test_two_verified_local_deliveries_do_not_supply_joint_acceptance(tmp_
                 requirement=requests[index],
                 evidence="The native Node test passed at the local entry point.",
             )
+            if index == 1:
+                # Even an explicit claim for the joint criterion with a successful page-side
+                # process cannot attest interaction with the other workspace's real service.
+                receipt["report"]["acceptance_items"].append(
+                    {
+                        **item,
+                        "requirement": requests[2],
+                        "evidence": "The page saved and reopened a record using its stub.",
+                    }
+                )
             return tool_stream([("submit_verification", receipt)])
         return chat_stream()
 

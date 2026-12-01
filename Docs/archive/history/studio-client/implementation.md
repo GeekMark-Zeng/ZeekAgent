@@ -5,6 +5,10 @@ reviewed: 2026-12-01
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-01 HyperAgent 多工作区交付复核
+
+用真实 OpenAI 模型从 Electron 客户端提交关账、发布评审与事故交接三条委托，核对九次工作区执行和三份 Markdown。事故交接取得正式回执，其余两组提供阶段结果。修复了报告遗漏工作区答复、目标缺少负责人时的状态提示、历史回执时间，以及选择长方案时丢失交接段落的问题。[场景、指标与未结案原因](../../verification/core-service/hyperagent-practical-2026-12-01.md)
+
 ## 2026-12-01 HyperAgent 沿用工作区会话的消息面板
 
 两类会话共用消息容器、历史滚动与导航、活动提示、Markdown 和输入框高度计算。聊天排队、工作进程领取和回复完成均由本机服务驱动。目标指令保留可逐字核对的原文，规划、分工、汇报分析、交付回执和报告仍关联各自的目标。[客户端回归](../../../../StudioClient/tests/hyperagent-message-panel.test.tsx) [服务端领取与排队回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)

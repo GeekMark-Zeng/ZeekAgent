@@ -10,6 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
+import { interruptedConnection } from "../../state/resource-errors";
 import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
@@ -151,7 +152,8 @@ function ObjectiveStatus({
               {compactRequirement(text(detail.title))}
             </h3>
             <p className="hyper-state" data-tone={status.tone}>
-              <Glyph size={14} name={status.icon} /> {t(status.label)}
+              <Glyph size={14} name={status.icon} />
+              {t(status.label).replace("{count}", String(number(detail.unassigned_required)))}
             </p>
             {intent !== "stopped" && (
               <div className="hyper-controls">
@@ -194,6 +196,10 @@ function ObjectiveStatus({
                 )}
               </div>
             )}
+            {record(detail.completion).id
+              ? <AcceptanceReport source={{ kind: "delivery", goal: text(detail.id),
+                receipt: record(detail.completion), current: true }} />
+              : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
             <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} focusRequest={focusAttention} />
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
@@ -203,10 +209,6 @@ function ObjectiveStatus({
               initiallyOpen
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
-            {record(detail.completion).id
-              ? <AcceptanceReport source={{ kind: "delivery", goal: text(detail.id),
-                receipt: record(detail.completion), current: true }} />
-              : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
             <details className="hyper-objective-technical"><summary>{t("Technical details")}</summary>
             <dl className="hyper-goal-metrics">
               <div>
@@ -602,8 +604,10 @@ function Coordination({
 
 function ConnectedCoordinator({ scope, openUserSettings }: { scope: string; openUserSettings?: () => void }) {
   const { api, navigate, objectiveSource } = useClient();
+  const t = useTranslation();
   const state = useQuery("getHyperAgent");
   const epoch = text(state.row.database_epoch);
+  const stale = !!epoch && interruptedConnection(state.error);
   const capacity = record(state.row.capacity);
   const full = capacity.available === 0;
   const enabled = state.row.enabled !== false;
@@ -618,8 +622,9 @@ function ConnectedCoordinator({ scope, openUserSettings }: { scope: string; open
       api.refresh("getHyperTask");
     }
   }, [api, epoch, capacity.service_limit, full, dispatch]);
-  if (state.error)
-    return <><CoordinatorHeading /><QueryError message={state.error.message} retry={state.reload} /></>;
+  if (state.error && !stale)
+    return <><CoordinatorHeading />
+      <QueryError message={state.error.message} retry={state.reload} busy={state.loading} /></>;
   if (!epoch)
     return (
       <Localized><CoordinatorHeading />
@@ -633,16 +638,27 @@ function ConnectedCoordinator({ scope, openUserSettings }: { scope: string; open
       This request belongs to a different database version.
     </p><Button onClick={() => navigate("hyperagent")}>Show full conversation</Button></Localized>;
   return (
-    <Coordination
-      key={epoch}
-      scope={scope}
-      epoch={epoch}
-      enabled={enabled}
-      openUserSettings={openUserSettings}
-      dispatchEnabled={dispatch}
-      capacity={capacity}
-      startup={record(state.row.startup_recovery)}
-    />
+    <div className="hyper-connection-view">
+      {stale && state.error && <div className="hyper-activation-notice" role="alert">
+        <Glyph name="pause" size={16} />
+        <span>{t("Showing the last confirmed HyperAgent state.")} {t(state.error.message)}</span>
+        <Button icon="refresh" disabled={state.loading} onClick={() => void state.reload().catch(() => {})}>
+          {t("Retry")}
+        </Button>
+      </div>}
+      <fieldset className="hyper-connection-content" disabled={stale}>
+        <Coordination
+          key={epoch}
+          scope={scope}
+          epoch={epoch}
+          enabled={enabled}
+          openUserSettings={openUserSettings}
+          dispatchEnabled={dispatch}
+          capacity={capacity}
+          startup={record(state.row.startup_recovery)}
+        />
+      </fieldset>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { request } from "../../bridge/channel-client";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { compactRequirement } from "./RequirementText";
+import { readWorkspaceAnswers } from "./delivery-answers";
 
 export const requirementLabels: Record<string, string> = {
   unassigned: "No acceptance owner", awaiting_workspace: "Workspace selection pending",
@@ -22,6 +23,12 @@ function plain(value: unknown) {
   return text(value).replace(/\s+/gu, " ").trim().replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_[\]~|#!()+]/g, "\\$&")
     .replace(/^(-+)(?=\s|$)/, "\\$1");
+}
+
+function quoteAnswer(body: string) {
+  // Keep the workspace's tables and lists inside its quotation. Treat HTML, links and images as text.
+  return body.split(/\r\n?|\n/u).map(line => "> " + line.replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;").replace(/\]/g, "&#93;")).join("\n");
 }
 
 export function jointResult(check: RecordValue, t: Translate) {
@@ -74,13 +81,6 @@ async function readRows(source: Exclude<ReportSource, { kind: "joint" }>, signal
   if (source.kind === "delivery" && typeof source.receipt.outcome_count === "number" &&
       rows.length !== source.receipt.outcome_count + number(source.receipt.unverified_optional_count))
     throw Error("The report data is unavailable.");
-  if (source.kind === "progress") {
-    const response = await request("getHyperObjective", { path, query: { plan_view: "summary" }, signal });
-    const latest = record(response.data);
-    if (latest.id !== source.goal || latest.version !== source.objective.version ||
-        latest.requirements_revision !== source.objective.requirements_revision)
-      throw Error("The requirements changed. Reopen the report.");
-  }
   return rows;
 }
 
@@ -95,6 +95,16 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   }
   const rows = await readRows(source, signal);
   const published = source.kind === "delivery";
+  const answers = await readWorkspaceAnswers(source.goal, rows, published, signal);
+  if (source.kind === "progress") {
+    const response = await request("getHyperObjective", {
+      path: { objective_id: source.goal }, query: { plan_view: "summary" }, signal,
+    });
+    const latest = record(response.data);
+    if (latest.id !== source.goal || latest.version !== source.objective.version ||
+        latest.requirements_revision !== source.objective.requirements_revision)
+      throw Error("The requirements changed. Reopen the report.");
+  }
   const info = published ? source.receipt : source.objective;
   const observed = rows.filter(item => item.state === "joint_verified" || item.state === "local_verified").length;
   const verdict = published ? t(source.current ? "Objective delivered" : "Previously delivered") : plain(info.title);
@@ -145,6 +155,14 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
     if (refs.length) references.push(["", "### " + (i + 1) + ". " + name, "", ...refs.map(ref => "- " + ref)]);
   }
   if (!rows.length) lines.push("", t("No delivery requirements."));
+  for (const [i, { source: reply, requirements, body }] of answers.entries()) {
+    if (i % 4 === 0) {
+      const range = answers.length > 4 ? ` · ${i + 1}–${Math.min(i + 4, answers.length)}` : "";
+      lines.push("", "## " + t("Workspace results") + range);
+    }
+    lines.push("", "### " + plain(reply.workspace) + " · " + t("Requirement") + " " + requirements.join(", "), "",
+      body ? quoteAnswer(body) : t("Source unavailable"));
+  }
   const notes = record(info.reporting).notes;
   if (Array.isArray(notes) && notes.length)
     lines.push("", "## " + t("Report note"), "", ...notes.map(note => "- " + plain(note)));

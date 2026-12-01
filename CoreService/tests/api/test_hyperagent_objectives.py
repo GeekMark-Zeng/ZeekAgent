@@ -43,14 +43,17 @@ async def client(app):
 
 
 @pytest.mark.parametrize("legacy", [False, True], ids=["new", "earlier-record"])
+@pytest.mark.parametrize(
+    "wording", ['For "{path}": {action}', "\u5728\u201c{path}\u201d\u4e2d{action}"]
+)
 async def test_history_distinguishes_actions_that_follow_the_same_long_workspace_path(
-    app, client, legacy
+    app, client, legacy, wording
 ):
     path = "C:/" + "long-warehouse-directory/" * 7 + "CargoLedger"
     epoch = (await client.get(ROOT)).json()["database_epoch"]
     originals = {}
     for action in ("Inspect arrival counts.", "Review unpaid invoices."):
-        message = f'For "{path}": {action}'
+        message = wording.format(path=path, action=action)
         accepted = await client.post(
             ROOT + "/objectives",
             headers=key(action),

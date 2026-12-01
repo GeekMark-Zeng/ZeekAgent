@@ -1,4 +1,5 @@
 {
+  "Acceptance owners still needed ({count})": "\u4ecd\u6709 {count} \u9879\u8981\u6c42\u5f85\u786e\u8ba4\u9a8c\u6536\u8d1f\u8d23\u4eba",
   "Choose a coordination model, then retry.": "\u8bf7\u9009\u62e9\u534f\u8c03\u6a21\u578b\uff0c\u7136\u540e\u91cd\u8bd5\u3002",
   "Conversation": "\u4f1a\u8bdd",
   "Preparing a reply\u2026": "\u6b63\u5728\u56de\u590d\u2026",
@@ -626,6 +627,7 @@
   "The selected file could not be accessed or replaced. Check its location, permissions and whether it is open in another application.": "\u65e0\u6cd5\u8bbf\u95ee\u6216\u66ff\u6362\u6240\u9009\u6587\u4ef6\u3002\u8bf7\u68c0\u67e5\u6587\u4ef6\u4f4d\u7f6e\u3001\u8bbf\u95ee\u6743\u9650\uff0c\u4ee5\u53ca\u5b83\u662f\u5426\u5df2\u88ab\u5176\u4ed6\u5e94\u7528\u6253\u5f00\u3002",
   "There is not enough disk space to complete the file operation.": "\u78c1\u76d8\u7a7a\u95f4\u4e0d\u8db3\uff0c\u65e0\u6cd5\u5b8c\u6210\u6587\u4ef6\u64cd\u4f5c\u3002",
   "Connection to the background service was interrupted. Reconnecting may restore updates.": "\u4e0e\u540e\u53f0\u670d\u52a1\u7684\u8fde\u63a5\u5df2\u4e2d\u65ad\uff0c\u91cd\u65b0\u8fde\u63a5\u53ef\u5c1d\u8bd5\u6062\u590d\u66f4\u65b0\u3002",
+  "Showing the last confirmed HyperAgent state.": "\u5f53\u524d\u663e\u793a HyperAgent \u4e0a\u6b21\u786e\u8ba4\u7684\u72b6\u6001\u3002",
   "Connect to the background service before sending requests.": "\u8bf7\u5148\u8fde\u63a5\u540e\u53f0\u670d\u52a1\u3002",
   "The background service did not return live updates.": "\u540e\u53f0\u670d\u52a1\u672a\u8fd4\u56de\u5b9e\u65f6\u66f4\u65b0\u3002",
   "Waiting for the background service to accept the message": "\u6b63\u5728\u7b49\u5f85\u540e\u53f0\u670d\u52a1\u63a5\u6536\u6d88\u606f",

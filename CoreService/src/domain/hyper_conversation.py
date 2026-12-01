@@ -108,7 +108,9 @@ _OPTION_WORDS = {
     },
 }
 _NUMBERED_PREFIX = r"([1-9][0-9]?)(?:[.)][ \t]+|\u3001[ \t]*)"
-_NUMBERED_LINE = re.compile(rf"(?m)^{_NUMBERED_PREFIX}(\S[^\r\n]*(?:\r?\n[ \t]+\S[^\r\n]*)*)")
+_NUMBERED_LINE = re.compile(
+    rf"(?m)^{_NUMBERED_PREFIX}(\S[^\r\n]*(?:\r?\n(?:[ \t]*\r?\n)*[ \t]+\S[^\r\n]*)*)"
+)
 _INLINE_NUMBERED_MARKER = re.compile(
     rf"(?:^|(?<=[:;\uff1a\uff1b]))[ \t]*{_NUMBERED_PREFIX}(?=\S)"
 )

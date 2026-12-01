@@ -1,6 +1,7 @@
 """Exercise a directed immutable file delivery through real workspace Runs and tool calls."""
 
 import asyncio
+import hashlib
 import json
 
 import pytest
@@ -98,9 +99,12 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
                     [("read_file", {"path": "schema.txt"}), ("read_file", {"path": "internal.txt"})]
                 )
             if writes == 3 and scenario != "incomplete":
-                return tool_stream(
-                    [("submit_verification", submission(paths=["schema.txt", "internal.txt"]))]
-                )
+                evidence = submission(paths=["schema.txt", "internal.txt"])
+                if claims:
+                    evidence["report"]["acceptance_items"][0].update(
+                        requirement=claims[0]["quote"], evidence_kind="inspection"
+                    )
+                return tool_stream([("submit_verification", evidence)])
             return chat_stream()
         incoming.append(body)
         if len(incoming) == 1:
@@ -114,6 +118,25 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
             )
             assert [item["path"] for item in data["items"]] == ["schema.txt"]
             return tool_stream([("read_handoff", {"handoff_id": data["items"][0]["id"]})])
+        if scenario == "independent":
+            if len(incoming) == 3:
+                handoff = json.loads(
+                    next(m["content"] for m in reversed(body["messages"]) if m["role"] == "tool")
+                )
+                assert handoff["text"] == source_text and handoff["receipt_id"]
+                return tool_stream([("read_file", {"path": "expected-digest.txt"})])
+            if len(incoming) == 4:
+                receipts = [
+                    json.loads(m["content"]) for m in body["messages"] if m["role"] == "tool"
+                ]
+                assert receipts[-1]["text"] == receipts[-2]["digest"]
+                evidence = submission(paths=["expected-digest.txt"])
+                evidence["report"]["acceptance_items"][0].update(
+                    requirement=claims[1]["quote"],
+                    evidence_kind="inspection",
+                    evidence="The file read through the grant matches the expected format digest.",
+                )
+                return tool_stream([("submit_verification", evidence)])
         if scenario == "delivered" and len(incoming) == 3:
             received.set()
             await finish.wait()
@@ -151,6 +174,8 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
         proposals[1]["workspace_reference"] = second["id"]
         original = "Prepare the ledger format and use it in the receiving workspace."
         if scenario == "independent":
+            expected_digest = "sha256:" + hashlib.sha256(source_text.encode()).hexdigest()
+            (recipient / "expected-digest.txt").write_text(expected_digest, encoding="utf-8")
             private = await ordinary(client, second, "PRIVATE_SEED_61")
             session = private["session_id"]
             proposals[1]["workspace_reference"] = session
@@ -330,20 +355,23 @@ async def test_only_the_authorized_file_reaches_the_dependent_workspace(
             )
             assert not (await client.get(ROOT + "/memories")).json()["items"]
             return
-        assert len(incoming) == 3
+        assert len(incoming) == (5 if scenario == "independent" else 3)
         if scenario == "withdrawn":
             assert source_text not in json.dumps(incoming)
             async with app.state.connections.engine.connect() as conn:
                 assert await conn.scalar(select(func.count()).select_from(consumptions)) == 0
             return
         returned = json.loads(
-            next(m["content"] for m in reversed(incoming[-1]["messages"]) if m["role"] == "tool")
+            next(m["content"] for m in reversed(incoming[2]["messages"]) if m["role"] == "tool")
         )
         assert returned["text"] == source_text and returned["receipt_id"]
         if scenario == "independent":
             assert detail["session_id"] == private["session_id"]
             old_run = (await client.get(f"/api/v1/runs/{detail['run_id']}")).json()
             assert old_run["execution_limit"]["development_history_only"]
+            assert returned["digest"] == expected_digest
+            verified = next(phase for phase in old_run["phases"] if phase["phase"] == "verify")
+            assert verified["details"]["reports"]["acceptance"]["report"]["status"] == "passed"
             history = await client.get(f"{ROOT}/objectives/{goal}/inputs")
             (rule,) = history.json()["items"][0]["file_handoffs"]
             revoked = await client.post(

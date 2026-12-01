@@ -8,7 +8,7 @@ export function ConversationMessage({
   children,
   footer,
   ...attributes
-}: ComponentPropsWithoutRef<"article"> & { author: string; as?: "article" | "div"; footer?: ReactNode }) {
+}: ComponentPropsWithoutRef<"article"> & { author: string; as?: "article" | "div" | "section"; footer?: ReactNode }) {
   return (
     <Localized>
       <Element

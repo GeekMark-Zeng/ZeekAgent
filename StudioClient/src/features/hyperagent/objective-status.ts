@@ -17,6 +17,8 @@ export function objectiveStatus(
   if (view === "history")
     return { label: objective.closure === "open" ? "Awaiting delivery" : "", tone: "muted", icon: "chat" };
   const planning = text(record(objective.planning).status);
+  if (planning === "proposed" && number(objective.unassigned_required) > 0)
+    return { label: "Acceptance owners still needed ({count})", tone: "attention", icon: "warning" };
   if (planning === "proposed" && number(objective.work_item_count) > 0)
     return { label: "Tracking workspace assignments", tone: "active", icon: "branch" };
   const blocked = planning === "blocked";

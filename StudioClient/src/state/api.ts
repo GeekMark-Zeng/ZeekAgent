@@ -14,6 +14,7 @@ import { JobRegistry } from "./job-registry";
 import { SessionActivityRegistry } from "./session-activity";
 import {
   firstPage,
+  interruptedConnection,
   resourceUnavailable,
   snapshotExpired,
 } from "./resource-errors";
@@ -273,7 +274,18 @@ export class CoreApi {
     }
     const epoch = this.epoch;
     const revision = this.revisions.get(key) || 0;
-    const promise: Promise<unknown> = request(operation, options)
+    let readResponse = request(operation, options);
+    // Probe a briefly interrupted authority read once, shared by every current subscriber.
+    if (operation === "getHyperAgent") {
+      readResponse = readResponse.catch((error: unknown) => {
+        if (!interruptedConnection(error) || record(error.detail.details).timeout ||
+          epoch !== this.epoch || this.pending.get(key) !== promise || !this.queries.has(key) ||
+          revision !== (this.revisions.get(key) || 0) || options.signal?.aborted) throw error;
+        this.publish(key, { ...existing, loaded: existing?.loaded ?? false, loading: true, error });
+        return request(operation, options);
+      });
+    }
+    const promise: Promise<unknown> = readResponse
       .then((response) => {
         if (epoch !== this.epoch)
           throw new Error(
@@ -297,10 +309,10 @@ export class CoreApi {
           this.pending.get(key) === promise &&
           revision === (this.revisions.get(key) || 0)
         ) {
-          const invalidSource =
-            operation === "getRunUnknownOperation" &&
-            error instanceof ServiceError &&
-            (error.detail.status === 403 || error.detail.status === 409);
+          const invalidSource = (operation === "getHyperAgent" && !interruptedConnection(error)) ||
+            (operation === "getRunUnknownOperation" &&
+              error instanceof ServiceError &&
+              (error.detail.status === 403 || error.detail.status === 409));
           this.publish(key, {
             ...(invalidSource || resourceUnavailable(error) ? {} : existing),
             loaded: true,
@@ -324,7 +336,7 @@ export class CoreApi {
       ...existing,
       loaded: existing?.loaded ?? false,
       loading: true,
-      error: undefined,
+      error: operation === "getHyperAgent" ? existing?.error : undefined,
     });
     return promise;
   }

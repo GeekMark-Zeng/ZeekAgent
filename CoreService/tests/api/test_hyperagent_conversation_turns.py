@@ -228,8 +228,8 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
 
 @pytest.mark.parametrize(
     "source",
-    ["list", "inline", "missing"],
-    ids=["numbered-list", "numbered-inline", "missing-option-responses"],
+    ["list", "paragraphs", "inline", "missing"],
+    ids=["numbered-list", "multi-paragraph-option", "numbered-inline", "missing-option-responses"],
 )
 async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_path, source):
     config = document()
@@ -243,6 +243,12 @@ async def test_confirmed_export_option_can_wait_for_workspace_in_one_goal(tmp_pa
     document_request = "Compare two export formats."
     continuation = "Both formats could also be offered when both audiences need exports."
     outcome = "JSON for nested data."
+    if source == "paragraphs":
+        outcome = (
+            "Export JSON for the release.\n   \n"
+            "   Have the dashboard workspace reopen it and verify the invoice IDs."
+        )
+        comparison = "1. Export CSV.\n2. " + outcome + "\n\nWhich format do you prefer?"
     if source == "inline":
         comparison = "What data do you need to export?"
         outcome = "JSON for nested data\u3002"

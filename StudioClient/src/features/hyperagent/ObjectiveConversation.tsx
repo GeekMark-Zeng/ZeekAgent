@@ -541,15 +541,18 @@ function recipientStatus(delivery: RecordValue) {
 export function QueryError({
   message,
   retry,
+  busy = false,
 }: {
   message: string;
   retry: () => Promise<unknown>;
+  busy?: boolean;
 }) {
+  const t = useTranslation();
   return (
     <div className="hyper-read-error" role="alert">
-      <span>{message}</span>
-      <Button icon="refresh" onClick={() => void retry().catch(() => {})}>
-        Retry
+      <span>{t(message)}</span>
+      <Button icon="refresh" disabled={busy} onClick={() => void retry().catch(() => {})}>
+        {t("Retry")}
       </Button>
     </div>
   );

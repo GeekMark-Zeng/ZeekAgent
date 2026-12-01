@@ -1,6 +1,10 @@
 import { ServiceError } from "../bridge/protocol";
 import type { RequestOptions } from "../bridge/channel-client";
 
+export function interruptedConnection(error: unknown): error is ServiceError {
+  return error instanceof ServiceError && error.code === "connection_failed" && error.detail.retryable;
+}
+
 export function snapshotExpired(error: unknown) {
   return (
     error instanceof ServiceError &&

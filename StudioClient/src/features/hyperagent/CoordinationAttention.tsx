@@ -56,8 +56,9 @@ export function CoordinationBlocker({ goal }: { goal: string }) {
   const page = usePending(goal);
   const t = useTranslation();
   const nav = useContext(AssignmentNavigation);
-  const row = page.rows.find(item => item.objective_id === goal && item.state === "pending" &&
-    (item.purpose === "blocked" || item.purpose === "approval" || item.purpose === "question"));
+  const pending = page.rows.filter(item => item.objective_id === goal && item.state === "pending" && item.source);
+  const row = pending.find(item => item.purpose === "blocked" || item.purpose === "approval" || item.purpose === "question")
+    ?? pending.find(item => item.purpose === "workspace_choice" && record(item.source).kind === "target");
   if (!row) return null;
   const source = record(row.source);
   return <section className="hyper-coordination-blocker">

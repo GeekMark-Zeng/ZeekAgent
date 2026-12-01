@@ -71,7 +71,17 @@ _PROSE_BOUNDARIES = re.compile(
     r"|(?P<end>[.;!?](?=\s|$)|[\u3002\uff01\uff1f\uff1b]|\r\n|[\r\n])"
 )
 _QUOTED_LINE = re.compile(r"(?m)^ {0,3}(?:(?P<fence>`{3,}|~{3,})(?P<tail>[^\n]*)|>[^\n]*)")
-_LEADING_PATH = re.compile(rf"""^(?:{_PREFIX})?["'\x60\u201c]?(?:[a-z]:[\\/]|/|\\\\)""", re.I)
+_LOCATION_PREFIX = (
+    r"(?:in(?:side)?[ \t]+(?:the[ \t]+)?(?:workspace[ \t]+)?|(?:\u8bf7)?\u5728[ \t]*)"
+)
+_LEADING_PATH = re.compile(
+    rf"""^(?:{_PREFIX}|{_LOCATION_PREFIX})?["'\x60\u201c]?(?:[a-z]:[\\/]|/|\\\\)""", re.I
+)
+_TITLE_LOCATION = re.compile(
+    rf"{_LOCATION_PREFIX}(?P<quoted>{_INLINE_QUOTE.pattern})"
+    r"[ \t]*(?:\u5de5\u4f5c\u533a)?[\u4e2d\u5185]?[ \t]*[,:\uff0c\uff1a]?[ \t]*",
+    re.I,
+)
 TITLE_LIMIT = 120
 
 
@@ -92,9 +102,15 @@ def objective_title(text: str) -> str:
     if len(source) <= TITLE_LIMIT:
         return short
     address = _ADDRESS.match(source)
-    if not address or address.end() < TITLE_LIMIT // 2:
+    if address:
+        path = next(value for value in address.groups() if value).strip()
+    elif location := _TITLE_LOCATION.match(source):
+        address = location
+        path = location["quoted"][1:-1]
+    else:
         return short
-    path = next(value for value in address.groups() if value).strip()
+    if address.end() < TITLE_LIMIT // 2:
+        return short
     label = "/".join(re.split(r"[\\/]+", path.rstrip("\\/"))[-2:])
     action = " ".join(
         source[address.end() : address.end() + TITLE_LIMIT * 2].partition("\n")[0].split()
