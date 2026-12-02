@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -201,6 +202,31 @@ it("shows current Goal progress without submitting another model turn", async ()
   expect(
     bridge.request.mock.calls.some(([name]) => name === "submitRunInput"),
   ).toBe(false);
+});
+
+it("preserves a newer task list and policy when a previous Goal command returns late", async () => {
+  const session = { id: "goal-race", version: 1 };
+  const run = { id: "run", development_id: "development-1", generation: 1, status: "running" };
+  let finish!: (value: unknown) => void;
+  let items = [{ id: run.development_id, status: "active", verification_policy: { strategy: "goal", revision: 3 } }];
+  bridge.request.mockImplementation(async op => op === "executeCommand"
+    ? new Promise(resolve => { finish = resolve; })
+    : { status: 200, headers: {}, data: op === "listSessionDevelopments" ? { items } : {} });
+  const context = setup(session, run);
+  fireEvent.click(await screen.findByRole("button", { name: "Turn off Goal" }));
+  await waitFor(() => expect(finish).toBeTypeOf("function"));
+  items = [
+    { id: run.development_id, status: "active", verification_policy: { strategy: "goal", revision: 5 } },
+    { id: "newer-task", status: "active", verification_policy: { strategy: "standard", revision: 1 } },
+  ];
+  const options = { path: { session_id: session.id } };
+  act(() => context.api.set("listSessionDevelopments", options, { items }));
+  await act(async () => finish({ status: 200, headers: {}, data: {
+    kind: "data", data: { policy: { strategy: "standard", revision: 4 } },
+  } }));
+  expect(context.api.snapshot(context.api.key("listSessionDevelopments", options)).data).toEqual({ items });
+  expect(screen.getByRole("button", { name: "Turn off Goal" })).toBeTruthy();
+  expect(context.notice).not.toHaveBeenCalledWith("Goal is off.");
 });
 
 it("allows a trusted Goal command while ordinary steering is blocked for a queued run", async () => {

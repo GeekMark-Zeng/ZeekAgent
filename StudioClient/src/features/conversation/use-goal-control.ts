@@ -3,6 +3,7 @@ import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
+  items,
   number,
   record,
   stableKey,
@@ -112,19 +113,14 @@ export function useGoalControl(
       });
       if (current.current !== started) return;
       const value = record(record(response.data).data);
+      const inventory = api.snapshot(api.key("listSessionDevelopments", options)).data;
+      const latest = items(inventory).find(item => item.id === commandTarget.id);
+      if (action !== "status" && number(record(latest?.verification_policy).revision) >
+        number(record(value.policy).revision)) return;
       setConfirmed({
         scope: started,
         development_id: commandTarget.id,
         policy: value.policy,
-      });
-      const rows = tasks.rows.map((item) =>
-        item.id === commandTarget.id
-          ? { ...item, verification_policy: value.policy }
-          : item,
-      );
-      api.set("listSessionDevelopments", options, {
-        ...record(tasks.data),
-        items: rows,
       });
       if (action === "status") {
         const progress = record(value.progress);

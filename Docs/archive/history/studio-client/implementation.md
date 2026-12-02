@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 Goal 命令与会话任务并发更新
+
+当另一端已经提交新任务并再次切换验收策略时，旧的 Goal 命令回执可能晚于最新任务列表到达。界面现在保留服务读回的任务清单和最新策略。回归验证了第 4 版回执晚于第 5 版到达时，新增任务仍保留，输入栏保持第 5 版状态。[使用指南](../../../guides/studio-client.md#开始任务)
+
 ## 2026-12-03 协调状态中断时收起浮层
 
 复现了主面板进入只读状态后，已打开的派工设置仍可点击保存并遮住重试按钮的问题。派工设置、会话与状态抽屉、报告阅读器和选择菜单现在都跟随主面板暂停交互。测试核对重试前没有提交设置，恢复后原编辑值仍可继续使用，并验证菜单关闭时不会触发选择。[连接恢复与浮层行为](../../../guides/studio-client.md#阅读协调进展与验收报告)
