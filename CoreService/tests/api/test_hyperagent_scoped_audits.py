@@ -73,6 +73,59 @@ async def audit_result(client, goal):
     return phase["details"]["reports"]["acceptance"]
 
 
+@pytest.mark.parametrize("changed", [True, False], ids=["corrected", "republished-unchanged"])
+async def test_only_a_changed_published_audit_gets_a_new_independent_verdict(tmp_path, changed):
+    project = tmp_path / "audit" / "project"
+    original = f'Reconcile the records in before.csv against after.csv in "{project}".'
+    paths = ["before.csv", "after.csv"]
+    inaccurate = "Both ledgers have three rows."
+    correction = "The baseline contains three rows and the candidate contains two."
+    publications, assessments = [], []
+
+    async def respond(body):
+        if schema_name(body) == "VerificationReport":
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                return tool_stream([("read_file", {"path": p}) for p in paths])
+            revised = correction in str(body["messages"])
+            assessments.append(revised)
+            candidate = audit_report(original, paths, correction)
+            if not revised:
+                candidate.update(
+                    status="blocked",
+                    summary="The published candidate overcounts the second ledger.",
+                )
+                candidate["acceptance_items"][0]["status"] = "blocked"
+            return json_stream(candidate)
+        if any(t["function"]["name"] == "report_to_coordinator" for t in body.get("tools", [])):
+            if not publications or (assessments and len(publications) == 1):
+                value = correction if publications and changed else inaccurate
+                publications.append(value)
+                return tool_stream(
+                    [("report_to_coordinator", {"kind": "result", "summary": value})]
+                )
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [dict(outcome="Audit ledger counts", workspace_reference=str(project))],
+        source_assignments=[
+            dict(input_revision=1, quote=original, owner_index=0, participant_indices=[0])
+        ],
+        main_reply=respond,
+        intent_reply=inferred_implementation,
+    ) as (_, client, *_):
+        await register(client, project)
+        (project / paths[0]).write_text("id\n1\n2\n3\n", encoding="utf-8")
+        (project / paths[1]).write_text("id\n1\n2\n", encoding="utf-8")
+        goal = await accepted(client, await allow_dispatch(client), original, "correct-audit")
+        report = await audit_result(client, goal)
+        assert publications == [inaccurate, correction if changed else inaccurate]
+        assert assessments == ([False, True] if changed else [False])
+        assert report["report"]["status"] == ("passed" if changed else "blocked")
+        result = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+        assert result["closure"] == ("completed" if changed else "open")
+
+
 @pytest.mark.parametrize("all_sources", [True, False], ids=["both-sources", "one-omitted"])
 async def test_csv_audit_uses_original_scope_and_requires_both_sources(tmp_path, all_sources):
     workspace = tmp_path / "data" / "project"

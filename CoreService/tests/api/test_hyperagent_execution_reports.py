@@ -19,9 +19,59 @@ from tests.api.test_hyperagent_planning import accepted
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_snapshot_continuation import answer
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.runs import Run
+from zeekagent.modules.storage.api.hyperagent_reports import result_publication_receipt
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import workspace_reports
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import events
+
+
+async def test_a_result_with_a_withdrawn_model_route_exposes_only_its_receipt(tmp_path):
+    project = tmp_path / "ledger"
+    published = False
+
+    async def respond(body):
+        nonlocal published
+        if not published and any(
+            t["function"]["name"] == "report_to_coordinator" for t in body.get("tools", [])
+        ):
+            published = True
+            return tool_stream(
+                [
+                    (
+                        "report_to_coordinator",
+                        {"kind": "result", "summary": "Current ledger finding."},
+                    )
+                ]
+            )
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path,
+        [dict(outcome="Describe the ledger", workspace_reference=str(project))],
+        main_reply=respond,
+    ) as (app, client, *_):
+        await register(client, project)
+        goal = await accepted(
+            client, await allow_dispatch(client), f'Describe "{project}".', "receipt"
+        )
+        task = await wait_task(app, client, goal, "dispatched")
+        detail = (await client.get(f"{ROOT}/tasks/{task['id']}")).json()
+        run = Run.model_validate(await wait_status(client, detail["run_id"], "succeeded"))
+        database = app.state.connections.business
+        async with database.transaction() as tx:
+            await tx.connection.execute(
+                update(workspace_reports)
+                .where(workspace_reports.c.run_id == run.id)
+                .values(allowed_model_routes={})
+            )
+        receipt = await result_publication_receipt(database, run)
+        assert receipt and receipt["candidate_digest"] and "candidate" not in receipt
+        with pytest.raises(ServiceError) as rejected:
+            await result_publication_receipt(database, run, include_candidate=True)
+        assert rejected.value.status_code == 403
 
 
 async def test_finished_run_reports_its_published_answer_and_leaves_overall_acceptance_open(

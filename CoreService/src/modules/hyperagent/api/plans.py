@@ -10,7 +10,12 @@ from zeekagent.domain.hyper_planning import (
     HyperSourceAssignment,
 )
 from zeekagent.domain.hyper_reference_data import outcome_passages, within
-from zeekagent.domain.hyper_source_text import addressed_ranges, source_passages
+from zeekagent.domain.hyper_source_text import (
+    addressed_ranges,
+    audit_workspace,
+    prose_sentences,
+    source_passages,
+)
 from zeekagent.domain.workspace_profile import label_key
 
 
@@ -86,6 +91,50 @@ def bind_sole_source_owners(plan: HyperPlanningOutput) -> HyperPlanningOutput:
             ]
         }
     )
+
+
+def bind_addressed_audits(plan: HyperPlanningOutput, work: str) -> HyperPlanningOutput:
+    """Bind a fresh one-to-one batch from original addresses, independent of proposal order."""
+    if len(plan.proposals) < 2 or plan.dependencies:
+        return plan
+    targets = {
+        p.workspace_reference.replace("\\", "/"): i
+        for i, p in enumerate(plan.proposals)
+        if p.workspace_reference
+    }
+    lines = [line.strip() for line in work.splitlines() if line.strip()]
+    if len(lines) != len(targets) or len(targets) != len(plan.proposals):
+        return plan
+    # A partial sentence, quoted example, or combined instruction is not a grant.
+    sentences = {work[a:b].strip() for a, _, b in prose_sentences(work)}
+    claims = {c.quote: c for c in plan.source_assignments or []}
+    if not set(lines) <= sentences or not claims.keys() <= set(lines):
+        return plan
+    owners = set()
+    assignments = []
+    for line in lines:
+        target = audit_workspace(line)
+        if target is None or target not in targets or work.count(line) != 1:
+            return plan
+        owner = targets[target]
+        if owner in owners:
+            return plan
+        owners.add(owner)
+        existing = claims.get(line)
+        if existing and (
+            existing.input_revision != 1
+            or existing.owner_index not in (None, owner)
+            or set(existing.participant_indices) - {owner}
+        ):
+            return plan
+        assignments.append(
+            existing.model_copy(update={"owner_index": owner, "participant_indices": [owner]})
+            if existing
+            else HyperSourceAssignment(
+                input_revision=1, quote=line, owner_index=owner, participant_indices=[owner]
+            )
+        )
+    return plan.model_copy(update={"source_assignments": assignments})
 
 
 def require_single_receiver_coverage(plan: HyperPlanningOutput, original: str) -> None:

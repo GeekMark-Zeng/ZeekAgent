@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
+from pathlib import PurePosixPath, PureWindowsPath
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
@@ -82,7 +83,38 @@ _TITLE_LOCATION = re.compile(
     r"[ \t]*(?:\u5de5\u4f5c\u533a)?[\u4e2d\u5185]?[ \t]*[,:\uff0c\uff1a]?[ \t]*",
     re.I,
 )
+_AUDIT_ACTION = re.compile(
+    r"(?:please\s+)?(?:audit|review|inspect|verify|check|compare|examine|read)\b"
+    r"|(?:\u6838\u5bf9|\u5bf9\u7167|\u5ba1\u8ba1|\u590d\u6838|\u68c0\u67e5|\u67e5\u9605|\u9a8c\u8bc1)",
+    re.I,
+)
+_SHARED_DUTY = re.compile(
+    r"\b(?:joint(?:ly)?|together|coordinator|private|unassigned|delegate|instead|handoff to"
+    r"|ask|tell|forward|send to|share with)\b"
+    r"|\u8054\u5408|\u5171\u540c|\u534f\u540c|\u79c1\u6709|\u4e0d\u5206\u6d3e|\u6539\u7531|\u8f6c\u4ea4"
+    r"|\u4ea4\u7ed9|\u53d1\u7ed9|\u53d1\u9001\u7ed9|\u5e76\u8ba9",
+    re.I,
+)
 TITLE_LIMIT = 120
+
+
+def audit_workspace(clause: str) -> str | None:
+    """Recognize a local audit explicitly addressed to one quoted absolute directory."""
+    location = _TITLE_LOCATION.match(clause)
+    if (
+        not location
+        or clause.endswith(("?", "\uff1f"))
+        or not _AUDIT_ACTION.match(clause, location.end())
+    ):
+        return None
+    if _TITLE_LOCATION.search(clause, location.end()) or _SHARED_DUTY.search(
+        clause, location.end()
+    ):
+        return None
+    path = location["quoted"][1:-1]
+    if not (PurePosixPath(path).is_absolute() or PureWindowsPath(path).is_absolute()):
+        return None
+    return path.replace("\\", "/")
 
 
 def original_title(text: str) -> str:

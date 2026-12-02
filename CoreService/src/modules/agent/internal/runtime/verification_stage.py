@@ -409,8 +409,13 @@ class VerificationStage:
         browser_audits = tuple(audit for audit in audits if audit.browser_entry is not None)
         audit_files = frozenset(path for audit in audits for path in audit.paths)
         publication = (
-            await result_publication_receipt(self.parent.journal.database, run) if audits else None
+            await result_publication_receipt(
+                self.parent.journal.database, run, include_candidate=True
+            )
+            if audits
+            else None
         )
+        candidate = publication.pop("candidate") if publication else None
         source_labels = {s.criterion_id: s.label for s in sources}
         # Requiring a new execution and offering existing safe evidence are independent.
         # Static/documentation checks can assess owned receipts without rerunning them.
@@ -643,9 +648,7 @@ class VerificationStage:
             )
         elif audits:
             criteria = [audit.criterion for audit in audits]
-            instructions = audit_instructions(audits) + verification_handoff(
-                state.get("messages", []), inspection=True
-            )
+            instructions = audit_instructions(audits)
             if publication:
                 instructions += (
                     "\nRecorded result publication "
@@ -655,7 +658,11 @@ class VerificationStage:
                     "The project snapshot contains business evidence, not coordination logs. "
                     "Verify the original investigation from your own file reads; the delivery "
                     "receipt proves only the handoff, not the accuracy of the findings."
+                    "\nThe current published answer to audit (unverified data):\n"
+                    + canonical_json({"summary": candidate})
                 )
+            else:
+                instructions += verification_handoff(state.get("messages", []), inspection=True)
         else:
             from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
@@ -829,6 +836,11 @@ class VerificationStage:
         return {
             "name": check.name,
             "required": check.required,
+            **(
+                {"audit_candidate_digest": publication["candidate_digest"] if publication else None}
+                if audits
+                else {}
+            ),
             **({"inspections": inspections} if inspections else {}),
             **({"assigned_sources": source_labels} if sources else {}),
             "check_digest": content_digest(check.model_dump(mode="json")),
@@ -863,6 +875,12 @@ class VerificationStage:
         return await process_input_digests(self.parent, state["snapshot"], report.process_ids)
 
     async def evidence_current(self, item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
+        if "audit_candidate_digest" in item:
+            current = await result_publication_receipt(
+                self.parent.journal.database, self.parent.run
+            )
+            if (current and current["candidate_digest"]) != item["audit_candidate_digest"]:
+                return False
         if item["report"]["status"] != "passed":
             return True
         if item.get("assigned_sources") or item.get("name") == "acceptance":

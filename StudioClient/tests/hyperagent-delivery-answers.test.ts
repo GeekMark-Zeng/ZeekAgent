@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { acceptanceMarkdown } from "../src/features/hyperagent/acceptance-markdown";
+import { synthesisLabel } from "../src/features/hyperagent/synthesis-status";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
@@ -12,6 +13,13 @@ const reference = {
 };
 const response = (data: unknown) => ({ data, status: 200, headers: {} });
 
+it("explains why a coordinator decision failed its independent review", () => {
+  expect(synthesisLabel({ status: "blocked", reason: "synthesis_execution_scope" }))
+    .toBe("The execution record does not support the claimed action or permission");
+  expect(synthesisLabel({ status: "blocked", reason: "synthesis_missing_requirement" }))
+    .toBe("The decision omits a requested deliverable");
+});
+
 it("exports the coordinator's accepted decision and its versioned evidence", async () => {
   const proof = { status: "verified", summary: "Hold the release.", next_steps: ["Reconcile the ledger."],
     citations: ["Short by 750 cents.", "Entries are missing."].map(quote =>
@@ -23,6 +31,21 @@ it("exports the coordinator's accepted decision and its versioned evidence", asy
     proof.citations[0].quote, reference.workspace_name, "v3", reference.digest]) expect(markdown).toContain(value);
   expect(markdown).toContain(proof.citations[1].quote);
   expect(markdown.split(reference.digest)).toHaveLength(2);
+});
+
+it("labels the decision and each follow-up with the independently checked workspace sources", async () => {
+  const proof = { status: "verified", summary: "Hold release.", next_steps: ["Fix counters.", "Restore the row."],
+    citations: [
+      { source: reference, quote: "Counters are short.", claim_numbers: [1, 2] },
+      { source: { ...reference, id: "restore", task_id: "recovery", workspace_name: "Restore" },
+        quote: "A row is missing.", claim_numbers: [1, 3] },
+    ] };
+  bridge.request.mockResolvedValue(response({ items: [{ id: "decision", requirement: "Evaluate release",
+    state: "coordinator_verified", synthesis: proof }] }));
+  const markdown = await acceptanceMarkdown(source, key => key, new AbortController().signal);
+  expect(markdown).toContain("Hold release. [1, 2]");
+  expect(markdown).toContain("Fix counters. [1]");
+  expect(markdown).toContain("Restore the row. [2]");
 });
 
 it("exports the measured result once beside its verification and excludes non-visible blocks", async () => {

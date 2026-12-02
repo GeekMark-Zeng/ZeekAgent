@@ -20,7 +20,18 @@ from tests.runtime.test_verification_pipeline import schema_name
 
 
 @pytest.mark.parametrize(
-    "fault", ["", "invalid_synthesis_citation", "unsupported_synthesis_decision"]
+    "fault",
+    [
+        "",
+        "invalid_synthesis_citation",
+        "unsupported_synthesis_decision",
+        "corrected",
+        "unsupported_revision",
+        "invalid_revision_citation",
+        "dispatch_scope",
+        "unbound_step",
+        "misplaced_source",
+    ],
 )
 async def test_release_decision_requires_all_verified_results_and_exact_citations(tmp_path, fault):
     areas = [tmp_path / side / "project" for side in ("ledger", "restore")]
@@ -29,38 +40,99 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
         for p in areas
     ]
     request = "Give the release manager a go/no-go recommendation based on the findings."
+    if fault == "dispatch_scope":
+        request = "Give the release manager a go/no-go recommendation based on the read-only audit."
     observations = ["Ledger is short by 750 cents.", "The recovery set is missing one row."]
     published = set()
+    hold = "Hold release because both controls failed."
     decision = (
-        "Ship now."
-        if fault == "unsupported_synthesis_decision"
-        else "Hold release because both controls failed."
+        hold
+        if fault
+        in {"", "invalid_synthesis_citation", "dispatch_scope", "unbound_step", "misplaced_source"}
+        else "Ship now."
     )
+    assessment = "Shipping is unsupported: both controls failed. The review needs a hold decision."
     review_prompts = []
+    revision_prompts = []
+    reviewed = []
+    execution_receipts = []
 
     async def answer(body):
         prompt = str(body["messages"])
         if schema_name(body) == "SynthesisReview":
-            assert decision in prompt and all(text in prompt for text in observations)
-            return json_stream(
-                dict(supported=decision != "Ship now.", assessment="Compared both controls.")
-            )
-        if schema_name(body) == "HyperSynthesisAdvice":
-            review_prompts.append(prompt)
             payload = json.loads("{" + body["messages"][-1]["content"].rsplit("\n{", 1)[1])
-            facts = [r["passages"]["1"] for r in payload["reports"]]
-            assert set(facts) == set(observations)
+            draft = payload["decision"]
+            assert all(text in prompt for text in observations)
+            reviewed.append(draft)
+            claims = payload.get("claims", [])
+            if not claims:
+                return json_stream(
+                    dict(supported=False, assessment="Citations lack a statement identity.")
+                )
+            assert [c["text"] for c in claims] == [
+                draft,
+                "Resolve both discrepancies before release.",
+            ]
+            assert draft in {decision, hold, "Proceed despite the missing row."}
+            if fault == "dispatch_scope":
+                execution_receipts.extend(r.get("execution", {}) for r in payload["reports"])
+                if not all(
+                    r.get("permission_level") == "workspace_readonly" for r in execution_receipts
+                ):
+                    return json_stream(
+                        dict(supported=False, assessment="The permission is not evidenced.")
+                    )
             return json_stream(
                 dict(
-                    summary=decision,
+                    supported=draft == hold,
+                    assessment=assessment,
+                    support=[
+                        dict(
+                            claim_number=c["number"],
+                            citations=[
+                                dict(
+                                    source_number=i,
+                                    passage_number=99 if fault == "misplaced_source" else 1,
+                                )
+                                for i in [1, 2]
+                            ],
+                        )
+                        for c in claims
+                        if fault != "unbound_step" or c["number"] == 1
+                    ]
+                    if draft == hold
+                    else [],
+                    **({"issue": "unsupported_action"} if fault == "unsupported_revision" else {}),
+                )
+            )
+        if schema_name(body) == "HyperSynthesisAdvice":
+            payload = json.loads("{" + body["messages"][-1]["content"].rsplit("\n{", 1)[1])
+            revision = payload.get("revision")
+            draft = decision
+            if revision:
+                revision_prompts.append(prompt)
+                assert revision["assessment"] == assessment
+                assert revision["rejected"]["summary"] == decision
+                if fault == "unsupported_revision":
+                    draft = "Proceed despite the missing row."
+                elif fault != "unsupported_synthesis_decision":
+                    draft = hold
+            else:
+                review_prompts.append(prompt)
+            facts = [r["passages"]["1"] for r in payload["reports"]]
+            assert set(facts) == set(observations)
+            bad_citation = fault == "invalid_synthesis_citation" or (
+                revision and fault == "invalid_revision_citation"
+            )
+            return json_stream(
+                dict(
+                    summary=draft,
                     next_steps=["Resolve both discrepancies before release."],
                     source_numbers=[1, 2],
                     citations=[
                         dict(
                             source_number=i,
-                            passage_number=99
-                            if fault == "invalid_synthesis_citation" and i == 1
-                            else 1,
+                            passage_number=99 if bad_citation and i == 1 else 1,
                         )
                         for i in range(1, len(facts) + 1)
                     ],
@@ -117,9 +189,21 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                     break
                 await asyncio.sleep(0.12)
         assert len(review_prompts) == 1
-        if fault:
+        assert len(revision_prompts) == int(decision != hold)
+        expected_reviews = [] if fault == "invalid_synthesis_citation" else [decision]
+        if fault in {"corrected", "unsupported_revision"}:
+            expected_reviews.append(
+                hold if fault == "corrected" else "Proceed despite the missing row."
+            )
+        assert reviewed == expected_reviews
+        if fault and fault not in {"corrected", "dispatch_scope"}:
             assert obj["closure"] == "open" and not obj.get("completion")
-            assert obj["synthesis"]["reason"] == fault
+            assert obj["synthesis"]["reason"] == {
+                "invalid_revision_citation": "invalid_synthesis_citation",
+                "unsupported_revision": "synthesis_unsupported_action",
+                "unbound_step": "synthesis_citation_mismatch",
+                "misplaced_source": "invalid_synthesis_citation",
+            }.get(fault, fault)
             return
         receipt = obj["completion"]
         assert receipt["outcome_count"] == len(areas) + 1
@@ -130,10 +214,16 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
             "local_verified",
             "coordinator_verified",
         ]
-        assert outcomes[-1]["synthesis"]["summary"] == decision
-        assert receipt["synthesis"]["summary"] == decision
+        assert outcomes[-1]["synthesis"]["summary"] == hold
+        assert receipt["synthesis"]["summary"] == hold
         assert sorted(c["quote"] for c in receipt["synthesis"]["citations"]) == sorted(observations)
+        assert all(c["claim_numbers"] == [1, 2] for c in receipt["synthesis"]["citations"])
         refs = [c["source"] for c in receipt["synthesis"]["citations"]]
+        if fault == "dispatch_scope":
+            assert {(r["run_id"], r["generation"]) for r in execution_receipts} == {
+                (r["run_id"], r["generation"]) for r in refs
+            }
+            assert {r["status"] for r in execution_receipts} == {"succeeded"}
         assert len({r["run_id"] for r in refs}) == 2
         assert all(r["digest"] and r["version"] == 1 and r["kind"] == "result" for r in refs)
         context = await client.get(url + "/context")

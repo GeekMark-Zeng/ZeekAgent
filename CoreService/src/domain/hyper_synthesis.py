@@ -16,9 +16,25 @@ class ProposedCitation(StrictModel):
     passage_number: PositiveInt
 
 
+class ClaimSupport(StrictModel):
+    claim_number: PositiveInt
+    citations: list[ProposedCitation] = Field(min_length=1)
+
+
 class SynthesisReview(StrictModel):
     supported: bool
     assessment: ReportText
+    support: list[ClaimSupport] = Field(default_factory=list)
+    issue: (
+        Literal[
+            "incorrect_fact",
+            "missing_requirement",
+            "citation_mismatch",
+            "execution_scope",
+            "unsupported_action",
+        ]
+        | None
+    ) = None
 
 
 class HyperSynthesisAdvice(HyperReviewAdvice):
@@ -29,6 +45,7 @@ class HyperSynthesisAdvice(HyperReviewAdvice):
 class SynthesisCitation(StrictModel):
     source: HyperReportReference
     quote: ReportText
+    claim_numbers: list[PositiveInt] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class HyperSynthesis(StrictModel):
@@ -61,6 +78,15 @@ def accept_conclusion(
             details={"reason": "insufficient_synthesis_evidence"},
         )
     numbers = set(range(1, len(reports) + 1))
+    if len(set(advice.source_numbers)) != len(advice.source_numbers) or max(
+        advice.source_numbers
+    ) > len(reports):
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "The analysis cited an unknown or duplicate report.",
+            422,
+            details={"reason": "invalid_report_citation"},
+        )
     if (
         set(advice.source_numbers) != numbers
         or {c.source_number for c in advice.citations} != numbers
@@ -90,6 +116,38 @@ def accept_conclusion(
         next_steps=advice.next_steps,
         citations=citations,
     )
+
+
+def reviewed_conclusion(
+    requirements: list[str],
+    draft: HyperSynthesisAdvice,
+    reports: list[tuple[HyperReportReference, str]],
+    support: list[ClaimSupport],
+) -> HyperSynthesis:
+    claims = set(range(1, len(draft.next_steps) + 2))
+    if {entry.claim_number for entry in support} != claims:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "Every statement needs supporting passages.",
+            422,
+            details={"reason": "synthesis_citation_mismatch"},
+        )
+    by_passage: dict[tuple[int, int], set[int]] = {}
+    for entry in support:
+        for citation in entry.citations:
+            key = citation.source_number, citation.passage_number
+            by_passage.setdefault(key, set()).add(entry.claim_number)
+    positions = sorted(by_passage)
+    citations = [
+        ProposedCitation(source_number=source, passage_number=passage)
+        for source, passage in positions
+    ]
+    signed = accept_conclusion(
+        requirements, draft.model_copy(update={"citations": citations}), reports
+    )
+    for result, position in zip(signed.citations, positions, strict=True):
+        result.claim_numbers = sorted(by_passage[position])
+    return signed
 
 
 _ADDRESSED = re.compile(

@@ -193,6 +193,7 @@ def build_verification_graph(
                         and not previous.get("failure")
                         or report_protocol_failure(previous)
                     )
+                    and await evidence_current(previous, snapshot)
                     else "previous_failed"
                 )
             elif check.required and report.status == "skipped":

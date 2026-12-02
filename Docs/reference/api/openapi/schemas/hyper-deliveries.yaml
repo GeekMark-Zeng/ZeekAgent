@@ -288,6 +288,12 @@ SynthesisCitation:
       minLength: 1
       title: Quote
       type: string
+    claim_numbers:
+      items:
+        exclusiveMinimum: 0
+        type: integer
+      title: Claim Numbers
+      type: array
   required:
   - source
   - quote

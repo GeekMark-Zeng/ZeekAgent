@@ -61,6 +61,7 @@ async def review_materials(
     *,
     require_all: bool = True,
     resolve_routes: bool = True,
+    include_execution: bool = False,
 ) -> ReviewMaterials:
     u, t = inputs.c, transitions.c
     origin = (
@@ -110,6 +111,11 @@ async def review_materials(
         )
         .where(p.objective_id == goal, w.input_revision == revision)
     )
+    if include_execution:
+        reports = reports.add_columns(
+            r.status.label("run_status"),
+            r.snapshot_json["execution_limit"]["permission_level"].as_string().label("permission"),
+        )
     if frozen_refs is None:
         selected = ~replacement
         if review_id:
@@ -144,7 +150,23 @@ async def review_materials(
         current = await routes(row.session_id, row.run_id)
         allowed = {k: v for k, v in row.allowed_model_routes.items() if current.get(k) == v}
         body = canonical_json(
-            {"workspace": row.workspace_name, "kind": row.kind, "report": row.summary}
+            {
+                "workspace": row.workspace_name,
+                "kind": row.kind,
+                "report": row.summary,
+                **(
+                    {
+                        "execution": {
+                            "run_id": ref.run_id,
+                            "generation": ref.generation,
+                            "status": row.run_status,
+                            "permission_level": row.permission,
+                        }
+                    }
+                    if include_execution
+                    else {}
+                ),
+            }
         )
         result.reports.append(
             (ref, material(goal, "workspace_report", ref.id, ref.version, body, allowed))

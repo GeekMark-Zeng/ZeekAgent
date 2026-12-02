@@ -36,13 +36,16 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
-async def result_publication_receipt(database: Database, run: Run) -> dict[str, Any] | None:
-    """A verifier may confirm its own run's publication without reading any report body."""
+async def result_publication_receipt(
+    database: Database, run: Run, *, include_candidate: bool = False
+) -> dict[str, Any] | None:
+    """Read the latest result of this run; expose its candidate only within its granted routes."""
     limit = run.execution_limit
     if limit is None:
         return None
     p = workspace_reports.c
     async with database.engine.connect() as conn:
+        await conn.exec_driver_sql("BEGIN")
         row = (
             (
                 await conn.execute(
@@ -52,6 +55,8 @@ async def result_publication_receipt(database: Database, run: Run) -> dict[str, 
                         p.version,
                         p.content_digest.label("digest"),
                         p.created_at,
+                        p.summary,
+                        p.allowed_model_routes,
                     )
                     .where(
                         p.work_item_id == limit.work_item_id,
@@ -68,7 +73,20 @@ async def result_publication_receipt(database: Database, run: Run) -> dict[str, 
             .mappings()
             .first()
         )
-        return dict(row) if row else None
+        if not row:
+            return None
+        receipt = {k: row[k] for k in ("id", "version", "digest", "created_at")}
+        receipt["candidate_digest"] = content_digest(row["summary"])
+        if include_candidate:
+            routes = await read_run_model_routes(conn, run.session_id, run.id)
+            if not routes or not routes.items() <= (row["allowed_model_routes"] or {}).items():
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The published result does not permit this review route.",
+                    403,
+                )
+            receipt["candidate"] = row["summary"]
+        return receipt
 
 
 async def publish_workspace_report(

@@ -21,6 +21,40 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 
 
+@pytest.mark.parametrize("claims_present", [True, False], ids=["null-owners", "no-manifest"])
+async def test_addressed_audits_deliver_the_original_requirements_to_the_named_workspaces(
+    tmp_path, claims_present
+):
+    roots = [tmp_path / name / "project" for name in ("ledger", "restore")]
+    clauses = [
+        f'In "{roots[0].as_posix()}" audit the ledger totals.',
+        f"\u5728\u201c{roots[1].as_posix()}\u201d\u6838\u5bf9\u5907\u4efd\u884c\u6570\u3002",
+    ]
+    original = "\n".join(["Give an overall release recommendation.", *clauses])
+    proposals = [
+        {"outcome": "Audit " + root.parent.name, "workspace_reference": str(root)}
+        for root in reversed(roots)
+    ]
+    claims = (
+        [
+            {"input_revision": 1, "quote": clause, "owner_index": None, "participant_indices": []}
+            for clause in clauses
+        ]
+        if claims_present
+        else None
+    )
+    async with dispatch_service(tmp_path, proposals, source_assignments=claims) as (_, client, *_):
+        for root in roots:
+            await profile(client, root)
+        goal = await accepted(client, await allow_dispatch(client), original, "address-audits")
+        detail = await wait_plan(client, goal, "proposed")
+        assignments = detail["planning"]["plan"].get("source_assignments") or []
+        assert {a["quote"]: (a["owner_index"], a["participant_indices"]) for a in assignments} == {
+            clauses[0]: (1, [1]),
+            clauses[1]: (0, [0]),
+        }
+
+
 @pytest.mark.parametrize("split", [False, True], ids=["missing-owner", "split-source"])
 async def test_one_named_document_review_assigns_the_whole_request_before_dispatch(tmp_path, split):
     original = "Review the release, based on Harbor's release.md, check signing and restart."

@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-01
+reviewed: 2026-12-02
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-02 综合复核显示拒签原因
+
+综合复核可以将事实冲突、遗漏交付项、引文不符、执行权限无凭据和行动建议缺乏支持分别显示在目标面板与阶段报告中。工作区和协调方的正式结果继续通过同一 Markdown 阅读器查看和导出。[七工作区新会话复验](../../verification/core-service/hyperagent-release-synthesis-2026-12-02.md#同题全新会话复验)
 
 ## 2026-12-02 综合结论进入正式回执
 

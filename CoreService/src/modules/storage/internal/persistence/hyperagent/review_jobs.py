@@ -255,7 +255,11 @@ async def recheck(
 ) -> None:
     current = await active_review(conn, lease)
     data = await review_materials(
-        conn, current.objective_id, int(str(lease.payload["input_revision"])), refs
+        conn,
+        current.objective_id,
+        int(str(lease.payload["input_revision"])),
+        refs,
+        include_execution=bool(lease.payload.get("synthesis")),
     )
     if data.signature != signature:
         raise stale()
@@ -290,7 +294,12 @@ class ReviewJournal:
                 else None
             )
             data = await review_materials(
-                conn, row.objective_id, int(str(lease.payload["input_revision"])), refs, row.id
+                conn,
+                row.objective_id,
+                int(str(lease.payload["input_revision"])),
+                refs,
+                row.id,
+                include_execution=bool(lease.payload.get("synthesis")),
             )
             required = set(
                 await conn.scalars(
@@ -497,6 +506,7 @@ async def publish_review(
                 current.objective_id,
                 int(str(lease.payload["input_revision"])),
                 result._references,
+                include_execution=bool(lease.payload.get("synthesis")),
             )
             if data.signature != result._source_signature:
                 raise stale()

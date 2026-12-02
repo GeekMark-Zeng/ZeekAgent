@@ -122,9 +122,15 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   }
   const signed = record(rows.find(row => row.state === "coordinator_verified")?.synthesis);
   if (signed.status === "verified") {
-    lines.push("", "## " + t("Coordinator decision"), "", plain(signed.summary));
-    for (const step of Array.isArray(signed.next_steps) ? signed.next_steps : []) lines.push("- " + plain(step));
-    for (const [index, { source: ref, passages }] of synthesisSources(signed).entries()) {
+    const sources = synthesisSources(signed);
+    function cite(statement: unknown, claim: number) {
+      const numbers = sources.flatMap((group, i) => group.claims.has(claim) ? [i + 1] : []);
+      return plain(statement) + (numbers.length ? " [" + numbers.join(", ") + "]" : "");
+    }
+    lines.push("", "## " + t("Coordinator decision"), "", cite(signed.summary, 1));
+    for (const [i, step] of (Array.isArray(signed.next_steps) ? signed.next_steps : []).entries())
+      lines.push("- " + cite(step, i + 2));
+    for (const [index, { source: ref, passages }] of sources.entries()) {
       lines.push("", "### " + (index + 1) + ". " + plain(ref.workspace_name) + " · v" + number(ref.version),
         "", ...passages.map(passage => "> " + plain(passage)), "", plain(ref.id) + " · " + plain(ref.digest));
     }
