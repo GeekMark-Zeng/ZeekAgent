@@ -1338,6 +1338,7 @@ class ObjectiveJournal:
             connection = tx.connection
             if action == "resume":
                 await require_activation(connection)
+            resume_fields = (has_reviewed_tasks(identity),) if action == "resume" else ()
             detail = (
                 await connection.execute(
                     select(
@@ -1345,7 +1346,7 @@ class ObjectiveJournal:
                         objectives.c.intent,
                         objectives.c.control_epoch,
                         objectives.c.review_required,
-                        has_reviewed_tasks(identity),
+                        *resume_fields,
                     ).where(objectives.c.id == identity)
                 )
             ).one_or_none()
