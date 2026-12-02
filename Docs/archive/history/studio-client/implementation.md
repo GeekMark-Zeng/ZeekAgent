@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 工作流草稿按服务恢复
+
+在同一工作区编号下切换服务，复现了旧服务的工作流内容直接进入新编辑器。列表选择、草稿文档、版本和调试运行现在随服务及工作区区分。旧版没有服务归属的文档可由用户显式复制为本地草稿，保留原件，恢复副本不继承原运行或版本。回归覆盖双向切换服务、重复打开恢复副本、保留当前草稿及旧运行记录。[工作流草稿](../../../guides/studio-client.md#工作流草稿)
+
 ## 2026-12-03 Goal 命令与会话任务并发更新
 
 当另一端已经提交新任务并再次切换验收策略时，旧的 Goal 命令回执可能晚于最新任务列表到达。界面现在保留服务读回的任务清单和最新策略。回归验证了第 4 版回执晚于第 5 版到达时，新增任务仍保留，输入栏保持第 5 版状态。[使用指南](../../../guides/studio-client.md#开始任务)

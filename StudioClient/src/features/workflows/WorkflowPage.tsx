@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { stringify } from "yaml";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
+import { serviceScope } from "../../state/service-scope";
 import {
   record,
   records,
@@ -27,6 +28,7 @@ import { ResizableInspector } from "../shared/ResizableInspector";
 import { renameNode } from "./rename-node";
 import { NodeInspector } from "./NodeInspector";
 import { WorkflowCanvas } from "./WorkflowCanvas";
+import { readWorkflowDraft, workflowDraftKey, WorkflowDraftRecovery } from "./WorkflowDraftRecovery";
 import { WorkflowDebugger, type Decorations } from "./WorkflowDebugger";
 import {
   newDocument,
@@ -37,13 +39,18 @@ import {
 } from "./workflow-model";
 
 export function WorkflowPage() {
-  const { workspaceId, selectedSessionId, openAction } = useClient();
+  const client = useClient();
+  const scope = serviceScope(client);
+  return <WorkspaceWorkflows key={JSON.stringify([scope, client.workspaceId])} scope={scope} />;
+}
+
+function WorkspaceWorkflows({ scope }: { scope: string }) {
+  const { workspaceId, selectedSessionId, openAction, api, notice } = useClient();
   const list = useQuery("listWorkflows", {
     query: workspaceId ? { workspace_id: workspaceId } : {},
   });
   const [selected, setSelected] = useState("");
   const [all, setAll] = useState<RecordValue[] | null>(null);
-  const { api, notice } = useClient();
   const rows = all || list.rows;
   return (
     <Localized>
@@ -116,10 +123,12 @@ export function WorkflowPage() {
           {list.error && (
             <span className="error-text">{list.error.message}</span>
           )}
+          <WorkflowDraftRecovery scope={scope} workspace={workspaceId} open={setSelected} />
         </div>
         <WorkflowEditor
-          key={`${workspaceId}:${selected}`}
+          key={selected}
           id={selected}
+          storageKey={workflowDraftKey(scope, workspaceId, selected)}
           onSaved={setSelected}
         />
       </section>
@@ -128,9 +137,11 @@ export function WorkflowPage() {
 }
 function WorkflowEditor({
   id,
+  storageKey,
   onSaved,
 }: {
   id: string;
+  storageKey: string;
   onSaved: (id: string) => void;
 }) {
   const { api, workspaceId, selectedSessionId, openAction, notice } =
@@ -158,25 +169,9 @@ function WorkflowEditor({
     },
     saved && !!(versionId || workflow.row.current_version_id),
   );
-  const storageKey = `zeek-studio-workflow:${workspaceId}:${id || "draft"}`;
-  const [document, setDocument] = useState<RecordValue | null>(() => {
-    try {
-      const draft = JSON.parse(localStorage.getItem(storageKey) || "null");
-      if (record(record(draft).document).schema_version === "zeek.workflow/1")
-        return record(draft).document as RecordValue;
-    } catch {}
-    return saved ? null : newDocument();
-  });
-  const [baseVersion, setBaseVersion] = useState<number | undefined>(() => {
-    try {
-      const version = record(
-        JSON.parse(localStorage.getItem(storageKey) || "null"),
-      ).baseVersion;
-      return typeof version === "number" ? version : undefined;
-    } catch {
-      return undefined;
-    }
-  });
+  const [draft] = useState(() => readWorkflowDraft(storageKey));
+  const [document, setDocument] = useState<RecordValue | null>(() => draft?.document ?? (saved ? null : newDocument()));
+  const [baseVersion, setBaseVersion] = useState(draft?.baseVersion);
   const [selected, setSelected] = useState("start");
   const [tab, setTab] = useState("Canvas");
   const [yaml, setYaml] = useState("");
