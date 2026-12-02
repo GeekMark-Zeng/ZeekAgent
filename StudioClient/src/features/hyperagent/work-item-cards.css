@@ -4,14 +4,6 @@
 .hyper-task-list > .text-button { justify-self: start; }
 .hyper-task-list .hyper-queue-counts { padding: 0; }
 
-.hyper-work-card {
-  --card-inset: 15px;
-  min-width: 0;
-  border: 1px solid var(--line-soft);
-  border-radius: calc(var(--ui-radius) + 3px);
-  background: var(--raised);
-  box-shadow: var(--tab-shadow), 0 5px 14px #10192312;
-}
 .hyper-work-card:has(> .hyper-task-row[aria-expanded="true"]) {
   border-color: color-mix(in srgb, var(--blue) 25%, var(--line));
 }

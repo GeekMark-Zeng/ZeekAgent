@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-12-02
+reviewed: 2026-12-03
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-03 交付结果与清单逐项展示
+
+对话中的交付结果、右侧的综合结论和交付清单每一项都使用独立浮动卡片。版本与快照按项展开，报告明确要求列出版本时默认展开。用七工作区审计会话检查了交付结果翻页、来源版本和清单证据返回原答复。卡片支持展开弯引号中的完整路径，内置的验收检查显示为「任务验收」。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告)
+
+最终 Windows 客户端中，宽栏同时呈现综合结论和清单项，侧栏缩至 260 像素后状态和操作入口会换行。已检查深浅主题，并在同一清单项中展开、收起完整路径。36 项相关测试通过。
 
 ## 2026-12-02 工作区工单改为浮动卡片
 

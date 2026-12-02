@@ -191,7 +191,7 @@ function Items({ goal, state, total, filter }: {
           state = text(row.activity) || text(row.state);
         const appearance = activityAppearance(state);
         return (
-          <article key={id} className="hyper-work-card" aria-labelledby={prefix + id + "-title"}>
+          <article key={id} className="hyper-card hyper-work-card" aria-labelledby={prefix + id + "-title"}>
             <button
               type="button"
               className="hyper-task-row"

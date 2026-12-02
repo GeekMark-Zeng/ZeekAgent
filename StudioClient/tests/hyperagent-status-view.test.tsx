@@ -11,6 +11,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { DeliveryChecklist } from "../src/features/hyperagent/DeliveryChecklist";
+import { SynthesisCard } from "../src/features/hyperagent/DeliveryCards";
 import { DeliveryReceipt } from "../src/features/hyperagent/DeliveryReceipt";
 import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
@@ -88,6 +89,72 @@ it("opens the exact user correction for a replaced requirement", async () => {
   expect(await within(replaced).findByText(correction)).toBeTruthy();
 });
 
+it("keeps each requirement's evidence and pinned reply with its own checklist item", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  bridge.request.mockImplementation(async (op, args) => {
+    const ids = ["North", "South"];
+    const data = op === "listHyperRequirements" ? { items: ids.map(id => ({
+      id, text: "Audit " + id, state: "local_verified", participants: [], evidence: {
+        task_id: id, run_id: id + "-run", generation: 2, message_id: id + "-reply", message_version: 3,
+        message_digest: id + "-digest", check: id === "South" ? "acceptance" : id + " evidence",
+      },
+    })) } : {
+      id: args.path.task_id, session_id: args.path.task_id + "-session", workspace_id: args.path.task_id,
+      run_id: args.path.task_id + "-run", execution: { generation: 2 },
+    };
+    return { status: 200, headers: {}, data };
+  });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <DeliveryChecklist goal="release" revision="1" initiallyOpen />
+  </ClientTestContext></PreferencesProvider>);
+  const north = within(await screen.findByRole("listitem", { name: "Audit North" }));
+  const south = within(screen.getByRole("listitem", { name: "Audit South" }));
+  fireEvent.click(south.getByRole("button", { name: "View evidence" }));
+  expect(south.getByText("Task acceptance")).toBeTruthy();
+  expect(north.queryByText("North evidence")).toBeNull();
+  fireEvent.click(await south.findByRole("button", { name: "Open final reply" }));
+  expect(context.selectSession).toHaveBeenCalledWith("South-session", {
+    kind: "message", id: "South-reply", version: 3, digest: "South-digest", runId: "South-run", generation: 2,
+  });
+});
+
+it("shortens typographically quoted paths in a card and restores its exact source text", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const root = "C:/work/" + "candidate-release/".repeat(4);
+  const original = "Compare \u201c" + root + "audit/baseline.csv\u201d with \u2018" +
+    root + "audit/candidate.csv\u2019.";
+  const compact = "Compare \u201c\u2026/audit/baseline.csv\u201d with \u2018\u2026/audit/candidate.csv\u2019.";
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [
+    { id: "files", text: original, state: "awaiting_evidence", participants: [] },
+  ] } });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <DeliveryChecklist goal="audit" revision="1" initiallyOpen />
+  </ClientTestContext></PreferencesProvider>);
+  const card = within(await screen.findByRole("listitem", { name: original }));
+  expect(card.getByText(compact)).toBeTruthy();
+  fireEvent.click(card.getByRole("button", { name: "Show full paths" }));
+  expect(card.getByText(original)).toBeTruthy();
+  fireEvent.click(card.getByRole("button", { name: "Shorten paths" }));
+  expect(card.getByText(compact)).toBeTruthy();
+});
+
+it("shows a blocked coordinator decision and keeps the original requirements legible on expansion", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><SynthesisCard decision={{
+    status: "blocked", reason: "synthesis_missing_requirement",
+    requirements: ["Reconcile balances.", "Assess rollback."],
+  }} /></PreferencesProvider>);
+  const toggle = screen.getByText("Coordinator decision · HyperAgent").closest("summary")!;
+  expect(within(toggle).getByText("The decision omits a requested deliverable")).toBeTruthy();
+  expect(toggle.parentElement?.hasAttribute("open")).toBe(false);
+  fireEvent.click(toggle);
+  expect(toggle.parentElement?.hasAttribute("open")).toBe(true);
+  expect(screen.getByText("Reconcile balances. Assess rollback.").textContent)
+    .toBe("Reconcile balances.\nAssess rollback.");
+  expect(screen.queryByText("Coordinator verification passed")).toBeNull();
+});
+
 it("separates optional work without a receipt from the verified delivery count", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async op => ({
@@ -156,6 +223,35 @@ it("opens the verified workspace reply from the final summary and loads historic
   expect(await within(old).findByText("Check the earlier release.")).toBeTruthy();
   expect(within(old).queryByRole("button", { name: /Open final reply/ })).toBeNull();
   expect(fetched).toEqual(["current", "historical"]);
+});
+
+it("keeps source versions in the individual outcome and opens them when the report requests versions", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [
+    { id: "audit", requirement: "Reconcile the ledger", state: "local_verified",
+      snapshot_digest: "a".repeat(64), verification_summary: "Totals matched the source." },
+    { id: "restore", requirement: "Check the restore", state: "evidence_stale", snapshot_digest: "b".repeat(64) },
+  ] } });
+  const view = (id: string, fields: string[]) => (
+    <PreferencesProvider><ClientTestContext value={context}>
+      <DeliveryReceipt key={id} goal="audit" current receipt={{ id, outcome_count: 1, reporting: { fields } }} />
+    </ClientTestContext></PreferencesProvider>
+  );
+  const page = render(view("first", []));
+  const audit = within(await screen.findByRole("listitem", { name: "Reconcile the ledger" }));
+  expect(audit.getByText("Totals matched the source.")).toBeTruthy();
+  const versions = audit.getByText("Source versions", { selector: "summary" });
+  expect(versions.closest("details")?.open).toBe(false);
+  fireEvent.click(versions);
+  expect(versions.closest("details")?.open).toBe(true);
+  expect(audit.getByText("Snapshot " + "a".repeat(12))).toBeTruthy();
+  const stale = within(screen.getByRole("listitem", { name: "Check the restore" }));
+  expect(stale.getByText("Evidence needs rechecking")).toBeTruthy();
+  expect(stale.queryByText("Source versions")).toBeNull();
+  page.rerender(view("second", ["versions"]));
+  const requested = within(await screen.findByRole("listitem", { name: "Reconcile the ledger" }));
+  expect(requested.getByText("Source versions", { selector: "summary" }).closest("details")?.open).toBe(true);
 });
 
 it("shows when a targeted settings decision takes effect under its original message", async () => {

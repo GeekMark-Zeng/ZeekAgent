@@ -2,9 +2,8 @@ import { useTranslation } from "../../i18n";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { RequirementText } from "./RequirementText";
+import { DeliveryCard, verifiedOutcome } from "./DeliveryCards";
 import { ResultSourceLink } from "./WorkspaceReports";
-import { requirementLabels } from "./acceptance-markdown";
 import { synthesisSources } from "./synthesis-status";
 
 const reportFields: Record<string, string> = {
@@ -35,50 +34,60 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
     objective_id: goal, delivery_id: receipt,
   });
   const t = useTranslation();
-  const includeLimits = Array.isArray(reporting.fields) && reporting.fields.includes("limitations");
+  const fields = Array.isArray(reporting.fields) ? reporting.fields : [];
   return (
     <>
       <PageMessage page={page} empty="No delivery requirements." />
-      <ol className="hyper-final-outcomes">
+      <ol className="hyper-delivery-list">
         {page.rows.map(item => {
           const state = text(item.state);
-          const verified = state === "local_verified" || state === "joint_verified" || state === "coordinator_verified";
-          const status = t(requirementLabels[state] ?? "Source unavailable");
+          const verified = verifiedOutcome(state);
           const source = record(item.reply), file = record(item.file_version);
           const snapshot = text(item.snapshot_digest), summary = text(item.verification_summary);
+          const coordinator = state === "coordinator_verified";
+          const replyInHeader = verified && !coordinator && !!source.id && source.kind === "delivery";
           return (
-            <li key={text(item.id)}>
-              <div className="hyper-outcome-line">
-                <RequirementText value={text(item.requirement)} />
-                <small data-verified={verified}>
-                  {item.required === false ? t("Optional · {status}").replace("{status}", status) : status}
-                </small>
-              </div>
+            <DeliveryCard key={text(item.id)} requirement={text(item.requirement)} state={state}
+              optional={item.required === false} origin={
+                coordinator ? <span className="hyper-receipt-origin">
+                  <Glyph name="tower" size={14} />{t("Coordinator decision · HyperAgent")}
+                </span> : replyInHeader ? <ResultSourceLink goal={goal} source={source} showWorkspace /> : null
+              }>
               {verified && <>
-                {state === "coordinator_verified" && <>
-                  <strong>{t("Coordinator decision · HyperAgent")}</strong>
-                  <p data-no-i18n>{text(record(item.synthesis).summary)}</p>
-                  {synthesisSources(record(item.synthesis)).map(({ source: result }) =>
-                    <ResultSourceLink key={text(result.id)} goal={goal} source={result}
-                      showWorkspace originalReport />)}
+                {coordinator && <>
+                  <p className="hyper-delivery-finding" data-no-i18n>{text(record(item.synthesis).summary)}</p>
+                  <div className="hyper-delivery-links">
+                    {synthesisSources(record(item.synthesis)).map(({ source: result }) => (
+                      <div key={JSON.stringify([result.task_id, result.id, result.version, result.digest])}>
+                        <ResultSourceLink goal={goal} source={result} showWorkspace originalReport />
+                      </div>
+                    ))}
+                  </div>
                 </>}
-                {summary ? <p data-no-i18n>{summary}</p> : includeLimits &&
-                  <p>{t("No verification commentary was recorded for this version.")}</p>}
-                <div className="hyper-outcome-sources">
-                  {!!source.id && <>
-                    <ResultSourceLink goal={goal} source={source} showWorkspace />
-                    <small>{t("Reply v{version}").replace("{version}", String(number(source.version)))}</small>
-                  </>}
-                  {snapshot && <small title={snapshot}>
-                    {t("Snapshot {digest}").replace("{digest}", snapshot.slice(0, 12))}
-                  </small>}
-                  {!!file.path && <span title={text(file.digest)}>
-                    <Glyph name="file" size={12} /> <span data-no-i18n>{text(file.path)}</span>
-                    {" "}{t("File v{version}").replace("{version}", String(number(file.publication_version)))}
-                  </span>}
-                </div>
+                {summary ? (
+                  <p className="hyper-delivery-finding" data-no-i18n>{summary}</p>
+                ) : fields.includes("limitations") && (
+                  <p>{t("No verification commentary was recorded for this version.")}</p>
+                )}
+                {!!source.id && !replyInHeader && <ResultSourceLink goal={goal} source={source} showWorkspace />}
+                {(!!source.id || !!snapshot || !!file.path) && <details className="hyper-delivery-versions"
+                  open={fields.includes("versions")}>
+                  <summary>{t("Source versions")}</summary>
+                  <div>
+                    {!!source.id && <span>
+                      {t("Reply v{version}").replace("{version}", String(number(source.version)))}
+                    </span>}
+                    {snapshot && <span title={snapshot}>
+                      {t("Snapshot {digest}").replace("{digest}", snapshot.slice(0, 12))}
+                    </span>}
+                    {!!file.path && <span title={text(file.digest)}>
+                      <Glyph name="file" size={12} /> <span data-no-i18n>{text(file.path)}</span>
+                      {" "}{t("File v{version}").replace("{version}", String(number(file.publication_version)))}
+                    </span>}
+                  </div>
+                </details>}
               </>}
-            </li>
+            </DeliveryCard>
           );
         })}
       </ol>

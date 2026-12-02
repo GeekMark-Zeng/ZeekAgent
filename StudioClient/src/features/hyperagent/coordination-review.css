@@ -64,19 +64,12 @@
 .hyper-objective-technical > summary, .hyper-report-originals > summary { color: var(--muted); cursor: pointer; }
 .hyper-objective-technical[open] > summary { color: var(--text); }
 .hyper-inspector .hyper-source-checklist { margin-block: 1rem .5rem; }
-.hyper-source-checklist .hyper-requirement-list { list-style: none; padding-inline: 0; margin: .45rem 0; }
 .hyper-requirement-list > li {
   position: relative; padding: .65rem 0 .65rem 1rem; border-block-end: 1px solid var(--line);
 }
 .hyper-requirement-list > li::before {
   content: ""; position: absolute; inset: 1.08rem auto auto 0; width: .42rem; height: .42rem;
   border: 1px solid var(--muted); border-radius: 50%;
-}
-.hyper-requirement-list > :is([data-state="joint_verified"],[data-state="local_verified"])::before {
-  border-color: var(--green); background: var(--green);
-}
-.hyper-requirement-list > :is([data-state="evidence_stale"],[data-state="review_required"])::before {
-  border-color: var(--amber); background: var(--amber);
 }
 .hyper-requirement-list > li > p { margin: 0 0 .2rem; font-weight: 550; }
 .hyper-requirement-text .text-button { margin-inline-start: .35rem; padding: 0; font-size: .82em; }

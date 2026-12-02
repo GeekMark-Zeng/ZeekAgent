@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-02
+reviewed: 2026-12-03
 ---
 
 # Current Documentation Catalog
@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-12-01 | d03f661d05a1 |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-12-03 | 5d5f14b7a20d |
 
 ## guides
 
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 10b56a1e6a7f |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-02 | 7cc2704da1a3 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-03 | d3c59814de05 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
 
 ## implementation/core-service

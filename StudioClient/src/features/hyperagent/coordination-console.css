@@ -70,15 +70,6 @@
 .hyper-controls {
   gap: 6px;
 }
-.hyper-synthesis {
-  margin-block: 10px;
-  padding-block: 8px;
-  border-block-end: 1px solid var(--line);
-}
-.hyper-synthesis summary { cursor: pointer; }
-.hyper-synthesis summary::marker { color: var(--muted); }
-.hyper-synthesis small { display: block; margin-inline-start: 1.1rem; color: var(--muted); }
-.hyper-synthesis p { line-height: 1.5; overflow-wrap: anywhere; }
 .hyper-inspector dl.hyper-goal-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -105,7 +96,6 @@
   line-height: 1.1;
 }
 .hyper-goal-metrics dt { font-size: .87em; }
-.hyper-goal-metrics + .hyper-source-checklist { border-block-start: 0; }
 .hyper-capacity {
   container-type: inline-size;
   margin-block: 14px;

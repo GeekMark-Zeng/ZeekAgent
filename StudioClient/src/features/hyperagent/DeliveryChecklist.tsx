@@ -3,10 +3,9 @@ import { Localized, useTranslation } from "../../i18n";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { requirementLabels } from "./acceptance-markdown";
 import { BrowserReportLink } from "./BrowserReportLink";
 import { LastJointCheck } from "./LastJointCheck";
-import { RequirementText } from "./RequirementText";
+import { DeliveryCard } from "./DeliveryCards";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { CoordinationInstruction } from "./CoordinationMemorySource";
@@ -25,7 +24,7 @@ function RequirementEvidence({ goal, value }: { goal: string; value: RecordValue
     <button type="button" className="text-button" aria-expanded={open} aria-controls={id}
       onClick={() => setOpen(!open)}><Glyph name="file" size={13} />{t("View evidence")}</button>
     {open && <div id={id}>
-      <p data-no-i18n>{text(value.check)}</p>
+      <p data-no-i18n>{value.check === "acceptance" ? t("Task acceptance") : text(value.check)}</p>
       {!!file.path && <p data-no-i18n>{text(file.path)} · v{number(file.publication_version)}</p>}
       {!!check.read && <p data-no-i18n>{[record(check.write), record(check.read)]
         .map(exchange => text(exchange.method) + " " + number(exchange.status)).join(" → ")}</p>}
@@ -59,37 +58,34 @@ function ReplacementInstruction({ goal, source, revision }: { goal: string; sour
 
 function Outcomes({ goal }: { goal: string }) {
   const page = useCoordinationPage("listHyperRequirements", {}, { objective_id: goal });
-  const t = useTranslation();
   const [expanded, setExpanded] = useState("");
   return (
     <>
       <PageMessage page={page} empty="No delivery requirements." />
-      <ol className="hyper-requirement-list">
+      <ol className="hyper-delivery-list">
         {page.rows.map((item) => {
-          const status = t(requirementLabels[text(item.state)] ?? "Source unavailable");
           return (
-            <li key={text(item.id)} data-state={text(item.state)}>
-              <RequirementText value={text(item.text)} />
-              {item.state === "replaced" ? <ReplacementInstruction goal={goal}
-                source={text(item.replacement_input_id)} revision={number(item.replacement_input_revision)} />
-              : <small data-status={text(item.state)} data-optional={item.required === false || undefined}>
-                {item.required === false ? t("Optional · {status}").replace("{status}", status) : status}
-              </small>}
-              {records(item.participants).map((person, index) => {
-                const id = text(person.task_id), key = text(item.id) + ":" + index;
-                const label = text(person.workspace_name) || text(person.outcome);
-                if (!id) return <span key={key} data-no-i18n>{label}</span>;
-                const open = key === expanded;
-                return (
-                  <WorkItemLink key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
-                    role={id === item.owner_task_id ? "Acceptance owner" : undefined}
-                    open={open} onToggle={() => setExpanded(open ? "" : key)} />
-                );
-              })}
-              {!!record(item.evidence).task_id && <RequirementEvidence goal={goal} value={record(item.evidence)} />}
+            <DeliveryCard key={text(item.id)} requirement={text(item.text)}
+              state={text(item.state)} optional={item.required === false}>
+              {item.state === "replaced" && <ReplacementInstruction goal={goal}
+                source={text(item.replacement_input_id)} revision={number(item.replacement_input_revision)} />}
+              <div className="hyper-delivery-links">
+                {records(item.participants).map((person, index) => {
+                  const id = text(person.task_id), key = text(item.id) + ":" + index;
+                  const label = text(person.workspace_name) || text(person.outcome);
+                  if (!id) return <span key={key} data-no-i18n>{label}</span>;
+                  const open = key === expanded;
+                  return (
+                    <WorkItemLink key={key} goal={goal} task={id} label={label} title={text(person.outcome)}
+                      role={id === item.owner_task_id ? "Acceptance owner" : undefined}
+                      open={open} onToggle={() => setExpanded(open ? "" : key)} />
+                  );
+                })}
+                {!!record(item.evidence).task_id && <RequirementEvidence goal={goal} value={record(item.evidence)} />}
+              </div>
               {!!item.last_joint_attempt && <LastJointCheck key={text(record(item.last_joint_attempt).process_id)}
                 goal={goal} item={item} />}
-            </li>
+            </DeliveryCard>
           );
         })}
       </ol>
