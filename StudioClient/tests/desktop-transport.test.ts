@@ -7,6 +7,7 @@ import {
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Socket } from "node:net";
 import { afterEach, expect, it } from "vitest";
 import { CoreClient } from "../desktop/transport/http";
 import { browserExecutionChannel, pairBrowser } from "../desktop/browser/execution-channel";
@@ -410,7 +411,9 @@ it("uploads actual bytes and multipart metadata through a streamed file", async 
 });
 
 it("releases the upload source when the service rejects the request before reading the whole body", async () => {
-  const client = await coreServer((_req, res) => {
+  let uploadConnection!: Socket;
+  const client = await coreServer((req, res) => {
+    uploadConnection = req.socket;
     json(res, { error: { code: "artifact_too_large", message: "Too large." } }, 413);
   });
   let resumeReading!: () => void;
@@ -430,6 +433,7 @@ it("releases the upload source when the service rejects the request before readi
   try {
     const response = await client.open(new URL("/api/v1/artifacts", client.endpoint), {
       method: "POST", body: content(), signal: signal(),
+      headers: { "content-length": String(Buffer.byteLength("first partremaining part")) },
     });
     await expect(client.decode(response)).rejects.toMatchObject({
       detail: { code: "artifact_too_large", status: 413 },
@@ -440,6 +444,7 @@ it("releases the upload source when the service rejects the request before readi
   await new Promise<void>(resolve => setImmediate(resolve));
   expect(released).toBe(true);
   expect(exhausted).toBe(false);
+  await expect.poll(() => uploadConnection.destroyed).toBe(true);
 });
 
 it("reports a refused socket permission as a connection problem", () => {

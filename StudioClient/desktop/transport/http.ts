@@ -132,7 +132,12 @@ export class CoreClient {
         const source = options.body;
         const stopWriting = new AbortController();
         const stop = () => stopWriting.abort();
-        request.once("response", stop);
+        const earlyResponse = () => {
+          // Mark it before the response ends: an incomplete body cannot share a keep-alive socket.
+          request.shouldKeepAlive = false;
+          stop();
+        };
+        request.once("response", earlyResponse);
         request.once("close", stop);
         void (async () => {
           try {
@@ -146,10 +151,8 @@ export class CoreClient {
             if (!stopWriting.signal.aborted)
               request.destroy(error instanceof Error ? error : new Error("Request stopped"));
           } finally {
-            request.removeListener("response", stop);
+            request.removeListener("response", earlyResponse);
             request.removeListener("close", stop);
-            // An early response may leave part of the advertised Content-Length unsent.
-            if (stopWriting.signal.aborted) request.shouldKeepAlive = false;
             if (!request.destroyed) request.end();
           }
         })();
