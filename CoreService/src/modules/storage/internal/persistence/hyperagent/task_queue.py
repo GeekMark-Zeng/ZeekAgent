@@ -416,7 +416,7 @@ class WorkItemQueue:
         if activity_filter is not None:
             filters.append(activity_filter)
         if task_ids is not None:
-            filters.append({"task_ids": sorted(set(task_ids))})
+            filters.append({"task_ids": [*sorted(set(task_ids))]})
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             scope = await DirectoryCursor.for_query(

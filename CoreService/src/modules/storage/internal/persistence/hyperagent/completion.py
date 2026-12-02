@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
@@ -496,7 +497,7 @@ _notice_projection = select(
 )
 
 
-def final_notice(row: Mapping[str, Any]) -> HyperFinalNotice:
+def final_notice(row: Mapping[str, Any] | RowMapping) -> HyperFinalNotice:
     values = dict(row)
     extra = values.pop("optional_reports") or []
     values["joint_reports"] = [*(values["joint_reports"] or []), *extra]

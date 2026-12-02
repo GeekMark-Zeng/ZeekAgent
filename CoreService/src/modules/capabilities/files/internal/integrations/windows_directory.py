@@ -6,6 +6,7 @@ import os
 import stat
 from ctypes import wintypes as w
 from pathlib import Path
+from typing import cast
 
 from zeekagent.domain.hyper_workspace_registration import directory_error, observe_directory
 
@@ -123,7 +124,8 @@ def create_child(
             raise ctypes.WinError(native.RtlNtStatusToDosError(result))
         created = status.information == FILE_CREATED
         with observe_directory(created):
-            child_fd = descriptor(handle.value)
+            # NtCreateFile supplied an open handle when it returned success.
+            child_fd = descriptor(cast(int, handle.value))
             try:
                 child = os.fstat(child_fd)
                 if (

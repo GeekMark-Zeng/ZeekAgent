@@ -35,6 +35,7 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     PlanningInput,
     freeze_model,
 )
+from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
@@ -533,7 +534,7 @@ class PlanningJournal:
         if config.can_dispatch:
             preferences = source.execution_settings or {}
             request = reporting.get(decision["cause_ref"], {}).get("request", {})
-            ceiling = preferences.get("permission_level") or "workspace_readonly"
+            ceiling: PermissionLevel = preferences.get("permission_level") or "workspace_readonly"
             if readonly_synthesis(request.get("synthesis", [])):
                 ceiling = "workspace_readonly"
             strategy = preferences.get("verification_strategy")

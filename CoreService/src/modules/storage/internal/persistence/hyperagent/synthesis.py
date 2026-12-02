@@ -103,7 +103,7 @@ async def review_key(
             goal,
             epoch,
             delivery_key(manifest),
-            requirements,
+            [*requirements],
             list(controls),
             [[r.id, r.version, r.digest, r.task_id, r.run_id, r.generation] for r in refs],
         ]

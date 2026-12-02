@@ -69,7 +69,7 @@ async def record_extension(
     plan: int,
     epoch: str,
     now: str,
-    index_route: dict | None,
+    index_route: dict[str, object] | None,
 ) -> None:
     await conn.execute(
         insert(transitions).values(

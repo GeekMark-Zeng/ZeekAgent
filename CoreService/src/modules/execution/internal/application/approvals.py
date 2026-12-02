@@ -24,7 +24,6 @@ from zeekagent.modules.execution.internal.application.approval_editing import (
     validate_edited_arguments,
 )
 from zeekagent.modules.execution.internal.application.grants import create_grant, owner_scopes
-from zeekagent.modules.execution.internal.application.operations import operation_row
 from zeekagent.modules.storage.api.approval_repository import (
     approval_event,
     approval_query,
@@ -36,6 +35,7 @@ from zeekagent.modules.storage.api.approval_repository import (
 from zeekagent.modules.storage.api.approval_tables import approvals
 from zeekagent.modules.storage.api.job_tables import jobs
 from zeekagent.modules.storage.api.jobs import job_event, job_row
+from zeekagent.modules.storage.api.operation_recovery import operation_row
 from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.run_repository import (
     check_identity,

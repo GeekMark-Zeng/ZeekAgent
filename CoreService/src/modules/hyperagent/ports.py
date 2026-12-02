@@ -149,6 +149,7 @@ class WorkItemQueuePort(Protocol):
         limit: int,
         cursor: str | None,
         activity_filter: HyperTaskActivity | None = None,
+        task_ids: list[str] | None = None,
     ) -> HyperTaskPage: ...
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
     async def instructions(

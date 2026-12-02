@@ -2,6 +2,7 @@
 
 import os
 import stat
+import sys
 from pathlib import Path
 
 from zeekagent.domain.hyper_workspace_registration import (
@@ -83,7 +84,7 @@ def create_empty_child(binding: DirectorySnapshot) -> tuple[bool, tuple[int, int
     parent, leaf = Path(binding.parent), Path(binding.canonical).name
     if not leaf or Path(binding.canonical).parent != parent:
         raise changed()
-    if os.name == "nt":
+    if sys.platform == "win32":
         from zeekagent.modules.capabilities.files.internal.integrations.windows_directory import (
             create_child,
         )

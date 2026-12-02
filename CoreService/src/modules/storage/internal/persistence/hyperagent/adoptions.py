@@ -1,8 +1,9 @@
 """Pin a native execution selected by the user and revalidate its identity at handover."""
 
-from sqlalchemy import and_, func, insert, or_, select, update
+from sqlalchemy import and_, false, func, insert, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
@@ -184,7 +185,7 @@ def candidate(row: RowMapping) -> HyperAdoptionCandidate:
     )
 
 
-def reference_column(reference: str):
+def reference_column(reference: str) -> ColumnElement[str] | None:
     return {"session": _s.id, "development": _d.id, "run": _r.id, "turn": _r.turn_id}.get(
         reference.partition("_")[0]
     )
@@ -261,10 +262,11 @@ async def page(
             query = query.where(_w.id.in_([item["id"] for item in choice.candidates]))
         pin = await native_bindings.for_target(conn, resolution)
         if pin:
+            field = reference_column(pin.reference)
             query = query.where(
                 _w.location_epoch == pin.workspace.location_epoch,
                 _s.id == pin.session_id,
-                reference_column(pin.reference) == pin.reference,
+                field == pin.reference if field is not None else false(),
             )
         scope = canonical_json([workspace, resolution, choice.version])
     paging = await DirectoryCursor.for_query(conn, "adoption_candidates", scope)

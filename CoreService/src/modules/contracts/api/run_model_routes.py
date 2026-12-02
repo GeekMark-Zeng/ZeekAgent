@@ -90,6 +90,6 @@ def require_receiver_capabilities(
                     "reason": "receiver_image_format_unsupported",
                     "capability": "vision",
                     "model_ref": binding.model_ref,
-                    "media_types": sorted(unsupported),
+                    "media_types": [*sorted(unsupported)],
                 },
             )

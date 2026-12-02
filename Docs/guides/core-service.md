@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-12-03
 ---
 
 # ZeekAgent CoreService
@@ -85,6 +85,13 @@ uv run python tools/test_module.py context -- -q
 uv run --no-editable --reinstall-package zeekagent-core mypy
 uv run pytest tests/compatibility -q
 uv build --no-build-isolation
+~~~
+
+验证 Windows 桌面服务的进程退出与 SDK 迁移时，在仓库根目录使用已打包的解释器。SDK 迁移会核对解释器所在目录与运行时清单。
+
+~~~powershell
+.\StudioClient\desktop-resources\core-runtime\python.exe -I StudioClient/sidecar/tests/test_monitor.py
+.\StudioClient\desktop-resources\core-runtime\python.exe -I StudioClient/sidecar/tests/test_sdk_rebase.py
 ~~~
 
 运行完整测试前使用 `uv sync --locked --all-extras` 保留仓库已有的可选测试依赖；通用 MCP 的模拟测试也会导入 Docker Python 客户端，这不要求启动容器。真实浏览器测试还需要先准备上述 SDK／显式 WebKit 运行时及配对 Electron 宿主。桌面打包验证使用 `StudioClient/scripts/test-sidecar.mjs`，测试不会在任务运行期间安装浏览器。

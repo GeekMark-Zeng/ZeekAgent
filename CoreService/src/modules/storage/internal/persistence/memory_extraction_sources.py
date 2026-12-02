@@ -1,5 +1,7 @@
 """Read only new, eligible message versions when freezing a memory-extraction job."""
 
+import json
+
 from sqlalchemy import delete, func, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -7,7 +9,6 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     message_versions,
     messages,
@@ -139,7 +140,7 @@ def extraction_development(config: RunConfiguration) -> str | None:
 async def release_excluded_extraction_pins(
     connection: AsyncConnection, job_id: str, identifiers: list[str]
 ) -> None:
-    kept = func.json_each(canonical_json(identifiers)).table_valued("value")
+    kept = func.json_each(json.dumps(identifiers)).table_valued("value")
     await connection.execute(
         delete(retention_pins).where(
             retention_pins.c.owner_kind == "job",
@@ -157,7 +158,7 @@ async def owned_extraction_ids(
     development: str,
     identifiers: list[str],
 ) -> set[str]:
-    requested = func.json_each(canonical_json(identifiers)).table_valued("value")
+    requested = func.json_each(json.dumps(identifiers)).table_valued("value")
     return set(
         await connection.scalars(
             select(messages.c.id)
