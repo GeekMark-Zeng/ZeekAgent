@@ -70,16 +70,16 @@ export async function providerRuntime(
   signal: AbortSignal,
 ) {
   validateRuntimeRequest(request);
-  if (signal.aborted)
-    throw failure(
+  const cancellation = () =>
+    failure(
       "sdk_install_cancelled",
       "SDK setup cancelled. No provider was created by the installer.",
     );
-  if (
-    !(
-      await stat(join(paths.runtime, "studio_supervisor.py")).catch(() => null)
-    )?.isFile()
-  )
+  if (signal.aborted) throw cancellation();
+  const supervisor = join(paths.runtime, "studio_supervisor.py");
+  const installed = await stat(supervisor).catch(() => null);
+  if (signal.aborted) throw cancellation();
+  if (!installed?.isFile())
     throw failure(
       "sdk_installer_missing",
       "Update the bundled CoreService runtime before installing provider dependencies.",
@@ -88,7 +88,7 @@ export async function providerRuntime(
     const args = [
       "-I",
       "-u",
-      join(paths.runtime, "studio_supervisor.py"),
+      supervisor,
       "sdk",
       "--data-dir",
       paths.dataDir,
@@ -109,15 +109,9 @@ export async function providerRuntime(
     let problem: unknown;
     const stop = (error: unknown) => {
       problem ??= error;
-      child.kill();
+      if (child.pid !== undefined && !child.killed) child.kill();
     };
-    const abort = () =>
-      stop(
-        failure(
-          "sdk_install_cancelled",
-          "SDK setup cancelled. No provider was created by the installer.",
-        ),
-      );
+    const abort = () => stop(cancellation());
     const timer = setTimeout(
       () =>
         stop(
@@ -148,7 +142,7 @@ export async function providerRuntime(
     });
     child.once("error", () => {
       clear();
-      reject(failure("sdk_install_failed", "Unable to start SDK setup."));
+      reject(problem ?? failure("sdk_install_failed", "Unable to start SDK setup."));
     });
     child.once("close", (code) => {
       clear();

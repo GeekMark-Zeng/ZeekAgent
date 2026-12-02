@@ -409,6 +409,39 @@ it("uploads actual bytes and multipart metadata through a streamed file", async 
     expect(received).toContain(value);
 });
 
+it("releases the upload source when the service rejects the request before reading the whole body", async () => {
+  const client = await coreServer((_req, res) => {
+    json(res, { error: { code: "artifact_too_large", message: "Too large." } }, 413);
+  });
+  let resumeReading!: () => void;
+  const resumed = new Promise<void>(resolve => { resumeReading = resolve; });
+  let released = false;
+  let exhausted = false;
+  async function* content() {
+    try {
+      yield Buffer.from("first part");
+      await resumed;
+      yield Buffer.from("remaining part");
+      exhausted = true;
+    } finally {
+      released = true;
+    }
+  }
+  try {
+    const response = await client.open(new URL("/api/v1/artifacts", client.endpoint), {
+      method: "POST", body: content(), signal: signal(),
+    });
+    await expect(client.decode(response)).rejects.toMatchObject({
+      detail: { code: "artifact_too_large", status: 413 },
+    });
+  } finally {
+    resumeReading();
+  }
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(released).toBe(true);
+  expect(exhausted).toBe(false);
+});
+
 it("reports a refused socket permission as a connection problem", () => {
   const denied = Object.assign(new Error("Access denied"), {
     code: "EACCES",

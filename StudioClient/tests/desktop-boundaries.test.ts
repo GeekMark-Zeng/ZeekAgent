@@ -22,6 +22,7 @@ import { DiagnosticLog } from "../desktop/main/diagnostics";
 import { servicePaths } from "../desktop/service/paths";
 import { readTransferredState } from "../desktop/main/state-transfer";
 import {
+  providerRuntime,
   validateRuntimeRequest,
   validateRuntimeResult,
 } from "../desktop/service/provider-runtime";
@@ -210,6 +211,17 @@ it("checks transferred preferences against the source digest", async () => {
     }),
   );
   await expect(readTransferredState(path)).rejects.toThrow("integrity");
+});
+
+it("cancels SDK setup during runtime lookup before launching the installer", async () => {
+  const root = await directory();
+  const paths = servicePaths({ localData: root, config: root, resources: root, packaged: true });
+  await mkdir(paths.runtime);
+  await writeFile(join(paths.runtime, "studio_supervisor.py"), "");
+  const controller = new AbortController();
+  const pending = providerRuntime(paths, { integration_id: "chatopenai", action: "install" }, controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ detail: { code: "sdk_install_cancelled" } });
 });
 
 it("retains SDK platform, command and result-identity restrictions", () => {

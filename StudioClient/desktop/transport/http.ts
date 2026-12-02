@@ -125,22 +125,32 @@ export class CoreClient {
           response.once("close", clearTimers);
           resolve(response);
         });
+        if (!options.body || Buffer.isBuffer(options.body)) {
+          request.end(options.body);
+          return;
+        }
+        const source = options.body;
+        const stopWriting = new AbortController();
+        const stop = () => stopWriting.abort();
+        request.once("response", stop);
+        request.once("close", stop);
         void (async () => {
           try {
-            if (Buffer.isBuffer(options.body)) request.end(options.body);
-            else {
-              if (options.body)
-                for await (const chunk of options.body) {
-                  signal.throwIfAborted();
-                  if (!request.write(chunk))
-                    await once(request, "drain", { signal });
-                }
-              request.end();
+            for await (const chunk of source) {
+              if (stopWriting.signal.aborted) break;
+              signal.throwIfAborted();
+              if (!request.write(chunk))
+                await once(request, "drain", { signal: stopWriting.signal });
             }
           } catch (error) {
-            request.destroy(
-              error instanceof Error ? error : new Error("Request stopped"),
-            );
+            if (!stopWriting.signal.aborted)
+              request.destroy(error instanceof Error ? error : new Error("Request stopped"));
+          } finally {
+            request.removeListener("response", stop);
+            request.removeListener("close", stop);
+            // An early response may leave part of the advertised Content-Length unsent.
+            if (stopWriting.signal.aborted) request.shouldKeepAlive = false;
+            if (!request.destroyed) request.end();
           }
         })();
       });
