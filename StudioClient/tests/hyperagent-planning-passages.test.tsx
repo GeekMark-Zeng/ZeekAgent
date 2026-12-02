@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CoordinationBasis } from "../src/features/hyperagent/CoordinationContext";
+import { PlanReceipt } from "../src/features/hyperagent/PlanReceipt";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -9,6 +10,23 @@ const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it.each([
+  ["en", "source_quotes_overlap", "cite overlapping parts of your instruction", "Technical details"],
+  ["zh-CN", "source_quotes_overlap", "\u5f15\u7528\u4e86\u91cd\u53e0\u7684\u539f\u6587", "\u6280\u672f\u4fe1\u606f"],
+  ["en", "model_timeout", "The provider request timed out", "Technical details"],
+  ["en", "future_planning_reason", "Ask HyperAgent to revise the plan in this goal", "Technical details"],
+])("explains a blocked %s plan for %s and keeps its exact reason available on demand", (language, reason, help, label) => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
+  render(<PreferencesProvider><PlanReceipt goal="harbor" input="source" revision={1}
+    receipt={{ status: "blocked", reason }} /></PreferencesProvider>);
+  expect(screen.getByText(help, { exact: false })).toBeTruthy();
+  const code = screen.getByText(reason);
+  const disclosure = code.closest("details");
+  expect(disclosure?.open).toBe(false);
+  fireEvent.click(screen.getByText(label));
+  expect(disclosure?.open).toBe(true);
+});
 
 it("explains the accepted model change inside the decision sources", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));

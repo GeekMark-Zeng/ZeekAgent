@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 分工方案受阻时显示实际原因
+
+实机发布任务中，模型已返回方案，服务因两项分工引用的指令原文重叠而拒绝派工。旧版把未知原因统一显示为检查服务商配置，并把内部代码直接放在正文中。目标对话现在解释原文重叠以及如何在当前目标重新规划，其他服务商错误按实际类别给出提示。原始原因可从「技术信息」展开。以这次回执验证了中英文展示，并覆盖服务商超时和未知原因。相关界面测试 6 项、类型检查及翻译检查通过。[当前使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告)
+
 ## 2026-12-03 对齐空请求与布尔契约的客户端类型
 
 修复了模型发现和放弃开发任务的空请求类型允许附加字段的问题，也修复了布尔契约 `false` 在生成请求类型时变成任意值的问题。8 项契约测试通过，生成文件与 239 个操作、532 个模型和 94 个请求校验器一致。[桌面宿主契约](../../../implementation/studio-client/electron-host.md#前后端分离)

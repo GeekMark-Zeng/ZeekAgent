@@ -10,6 +10,20 @@ import { LastJointCheck } from "./LastJointCheck";
 import { RequirementText } from "./RequirementText";
 
 const planningReasons: Record<string, string> = {
+  source_quotes_overlap:
+    "Two assignments cite overlapping parts of your instruction. Ask HyperAgent to revise the plan using a separate excerpt for each requirement.",
+  source_quote_ambiguous:
+    "A quoted passage occurs more than once in your instruction. Ask HyperAgent to revise the plan with a more specific excerpt.",
+  source_quote_missing: "The proposal cites text that could not be verified against the original messages.",
+  source_input_missing: "The proposal cites text that could not be verified against the original messages.",
+  model_not_configured: "Choose a coordination model, then retry.",
+  model_authentication_failed: "The provider rejected the API key. Update authentication in provider settings.",
+  model_permission_denied: "The provider denied access. Check the account and model permissions.",
+  model_not_found: "The provider could not find the model or API route. Check the model, protocol, and base URL.",
+  model_rate_limited: "The provider reported a rate or quota limit. Check account limits before retrying.",
+  model_timeout: "The provider request timed out. Check connectivity and retry.",
+  model_connection_failed: "Could not connect to the provider. Check the base URL, network, and TLS configuration.",
+  model_service_unavailable: "The provider reported a server error. Try again later.",
   source_requirement_replaced: "The proposal assigns an outcome the user has already replaced.",
   native_recipient_unclear: "The proposed outcomes could not be matched to the tasks you named.",
   required_source_route_denied:
@@ -215,10 +229,14 @@ function PlanView({
             )}
           </>
         ) : (
-          <p>
-            {t(planningReasons[reason] || "Check the coordination model and its provider.")}
-            {reason && <small data-no-i18n>{reason}</small>}
-          </p>
+          <>
+            <p>{t(planningReasons[reason] ||
+              "Planning stopped before the proposal was accepted. Ask HyperAgent to revise the plan in this goal.")}</p>
+            {reason && <details className="hyper-report-originals">
+              <summary>{t("Technical details")}</summary>
+              <code data-no-i18n>{reason}</code>
+            </details>}
+          </>
         )}
       </div>
     </section>
