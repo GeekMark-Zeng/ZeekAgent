@@ -28,6 +28,33 @@ from zeekagent.config import AppSettings
 from zeekagent.modules.capabilities.models.api.models import NativeAdapterImports
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.connections import ManagedSqliteSaver
+from zeekagent.modules.storage.internal.persistence.hyperagent.reference_recovery import (
+    ReferenceInventory,
+)
+
+
+async def test_failed_reference_repair_releases_directory_for_restart(tmp_path, monkeypatch):
+    settings = AppSettings(data_dir=tmp_path)
+    app = create_app(settings, start_executor=False)
+    attempted = asyncio.Event()
+
+    async def fail_repair(inventory):
+        attempted.set()
+        raise RuntimeError("reference repair failed")
+
+    try:
+        with monkeypatch.context() as fault:
+            fault.setattr(ReferenceInventory, "pending", AsyncMock(return_value=True))
+            fault.setattr(ReferenceInventory, "run", fail_repair)
+            with pytest.raises(RuntimeError, match="reference repair failed"):
+                async with app.router.lifespan_context(app):
+                    await asyncio.wait_for(attempted.wait(), 5)
+
+        reopened = create_app(settings, start_executor=False)
+        async with reopened.router.lifespan_context(reopened):
+            assert await reopened.state.connections.ready()
+    finally:
+        await app.state.connections.close()
 
 
 async def waiting_project(root, *, answered=False):

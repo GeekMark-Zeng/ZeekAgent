@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from functools import partial
 
 import httpx
@@ -175,6 +175,12 @@ from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.semantic_index import SemanticIndexBackend
 from zeekagent.modules.storage.api.startup_recovery import StartupReviewQueue
 from zeekagent.modules.storage.api.transactions import Transaction
+
+
+async def _stop_worker(worker: asyncio.Task[None]) -> None:
+    worker.cancel()
+    with suppress(asyncio.CancelledError):
+        await worker
 
 
 def create_app(
@@ -715,48 +721,29 @@ def create_app(
                 reference_worker = asyncio.create_task(inventory.run())
             yield
         finally:
-            if reference_worker is not None:
-                reference_worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await reference_worker
-            if profile_worker is not None:
-                profile_worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await profile_worker
-            if notice_worker is not None:
-                notice_worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await notice_worker
-            if hasattr(app.state, "change_documents"):
-                await asyncio.to_thread(app.state.change_documents.close)
-            try:
-                if dispatcher is not None:
-                    await dispatcher.stop()
+            # Run every release in dependency order, even when an earlier worker failed.
+            async with AsyncExitStack() as shutdown:
+                shutdown.push_async_callback(connections.close)
+                shutdown.push_async_callback(native_imports.close)
+                if maintenance is not None:
+                    shutdown.push_async_callback(_stop_worker, maintenance)
+                if hasattr(app.state, "mcp_connections"):
+                    shutdown.push_async_callback(app.state.mcp_connections.shutdown)
+                if hasattr(app.state, "authorizations"):
+                    shutdown.push_async_callback(app.state.authorizations.shutdown)
+                if job_dispatcher is not None:
+                    shutdown.push_async_callback(job_dispatcher.stop)
                 if hasattr(app.state, "processes"):
-                    await app.state.processes.stop_run()
-            finally:
-                try:
-                    if job_dispatcher is not None:
-                        await job_dispatcher.stop()
-                finally:
-                    try:
-                        if hasattr(app.state, "mcp_connections"):
-                            try:
-                                if hasattr(app.state, "authorizations"):
-                                    await app.state.authorizations.shutdown()
-                            finally:
-                                await app.state.mcp_connections.shutdown()
-                    finally:
-                        try:
-                            if maintenance is not None:
-                                maintenance.cancel()
-                                with suppress(asyncio.CancelledError):
-                                    await maintenance
-                        finally:
-                            try:
-                                await native_imports.close()
-                            finally:
-                                await connections.close()
+                    shutdown.push_async_callback(app.state.processes.stop_run)
+                if dispatcher is not None:
+                    shutdown.push_async_callback(dispatcher.stop)
+                if hasattr(app.state, "change_documents"):
+                    shutdown.push_async_callback(
+                        asyncio.to_thread, app.state.change_documents.close
+                    )
+                for worker in (notice_worker, profile_worker, reference_worker):
+                    if worker is not None:
+                        shutdown.push_async_callback(_stop_worker, worker)
 
     from zeekagent.modules.service.internal.api.openapi import CoreServiceAPI
 
