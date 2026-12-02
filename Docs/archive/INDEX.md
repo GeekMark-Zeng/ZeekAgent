@@ -417,7 +417,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 |---|---|---|---|
 | [发布前清理复审与目录整理](verification/shared/2026-10-12-cleanup.md) | expired | 2026-10-13 | 35a25950cf55 |
 | [内置服务启动失败修复](verification/shared/2026-10-12-service-startup.md) | historical | 2026-10-13 | 39e0a586976e |
-| [2026-12-03 仓库复核与真实开发任务](verification/shared/2026-12-03-project-review.md) | historical | 2026-12-03 | fcfe99e2a253 |
+| [2026-12-03 仓库复核与真实开发任务](verification/shared/2026-12-03-project-review.md) | historical | 2026-12-03 | 6ff236165ae0 |
 
 ## verification/studio-client
 

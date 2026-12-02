@@ -19,7 +19,7 @@ HyperAgent 全局目录使用同一受信宿主。只订阅当前页，离开后
 
 React 组件、CSS、字体、图标、会话状态投影与工作流编辑器继续原位复用。唯一桌面边界是 `window.zeekDesktop`：沙箱 preload 暴露具名方法，TypeScript 宿主执行 HTTP/SSE、原生对话框、文件传输、SDK 操作和窗口控制。renderer 不获得 Node、任意 IPC、磁盘写入或任意 URL 请求能力。
 
-CoreService 仍负责智能体、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。桌面迁移本身没有清空开发数据；迁移后新增的[只读变更视图及通知](workspace-changes.md)通过公开 HTTP/SSE 提供。后续[浏览器改造](../core-service/browser-sdk.md)增加服务端的私有配对执行端口与薄路由，由 Electron 执行获准的固定场景；业务决策与持久状态仍在 CoreService，没有把工作流或质量裁决移入 UI。数据库保持 current-11。
+CoreService 负责智能体、动态子任务、权限、文件归属、隔离、质量门禁、凭据、数据库和检查点。桌面迁移保留了开发数据。[只读变更视图及通知](workspace-changes.md)通过公开 HTTP/SSE 提供。[浏览器验证](../core-service/browser-sdk.md)使用私有配对执行端口，由 Electron 执行获准的固定场景。CoreService 决定工作流、质量验收与持久化格式。连接旧库时，Studio 会显示随包 CoreService 对应的离线维护命令。[数据库格式与升级](../core-service/storage-and-recovery.md#数据组成)
 
 ```mermaid
 flowchart LR
