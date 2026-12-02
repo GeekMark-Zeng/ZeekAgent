@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 区分会话列表和轮次内容的图标
+
+客户端回归发现 HyperAgent 的两个固定操作显示了相同的图标。调整轮次内容的动作标识后，现有断言验证了 API 操作、面板、合并菜单和固定控件的图形可以区分。[菜单实现](../../../implementation/studio-client/screen-space-menus.md)
+
 ## 2026-12-03 工作流草稿按服务恢复
 
 在同一工作区编号下切换服务，复现了旧服务的工作流内容直接进入新编辑器。列表选择、草稿文档、版本和调试运行现在随服务及工作区区分。旧版没有服务归属的文档可由用户显式复制为本地草稿，保留原件，恢复副本不继承原运行或版本。回归覆盖双向切换服务、重复打开恢复副本、保留当前草稿及旧运行记录。[工作流草稿](../../../guides/studio-client.md#工作流草稿)
