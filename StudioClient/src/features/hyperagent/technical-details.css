@@ -1,0 +1,68 @@
+.hyper-objective-technical { container: objective-technical / inline-size; }
+.hyper-objective-technical > summary { font-weight: 600; }
+.hyper-objective-technical > summary > svg:first-child { color: var(--blue); }
+.hyper-technical-body {
+  --technical-inset: color-mix(in srgb, var(--base) 76%, var(--surface));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 var(--card-inset) 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hyper-technical-body dl.hyper-goal-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.hyper-technical-body .hyper-goal-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: var(--technical-inset);
+}
+.hyper-goal-metrics dt { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: .94em; }
+.hyper-goal-metrics dt svg { flex: none; }
+.hyper-goal-metrics dd { font-size: 1.38em; font-weight: 600; line-height: 1.2; }
+
+.hyper-technical-body .hyper-capacity { margin: 0; }
+.hyper-technical-body .hyper-capacity-meter { height: 7px; border-radius: 4px; margin-block: 8px 12px; }
+.hyper-technical-body .hyper-capacity dl.hyper-slot-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hyper-technical-body .hyper-slot-counts > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.hyper-technical-body .hyper-slot-counts dd { padding-inline-start: 12px; font-size: 1.1em; }
+.hyper-technical-body .hyper-capacity p { padding: 0; }
+
+.hyper-technical-body > .hyper-basis { margin: 0; padding: 0; }
+.hyper-technical-body > .hyper-basis > button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--technical-inset);
+}
+.hyper-technical-body > .hyper-basis > button > svg { flex: none; order: 1; margin-inline-start: auto; }
+.hyper-technical-body > .hyper-basis > button:hover,
+.hyper-technical-body .hyper-basis-decision:is(:hover, :focus-visible) { background: var(--hover); }
+.hyper-technical-body .hyper-basis-content { padding: 8px 0 0; }
+.hyper-technical-body .hyper-basis-decisions { display: grid; gap: 5px; }
+.hyper-technical-body .hyper-basis-decision { padding: 7px 9px; border: 0; border-radius: 6px; }
+.hyper-technical-body .hyper-basis-decision[aria-expanded="true"] { background: var(--technical-inset); }
+
+@container objective-technical (max-width: 34rem) {
+  .hyper-technical-body .hyper-capacity dl.hyper-slot-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container objective-technical (max-width: 23rem) {
+  .hyper-objective-technical > :is(summary, .hyper-technical-body) { --card-inset: 11px; }
+  .hyper-technical-body { gap: 12px; }
+  .hyper-technical-body dl.hyper-goal-metrics { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .hyper-technical-body .hyper-goal-metrics > div { padding: 7px 10px; }
+  .hyper-goal-metrics dd { font-size: 1.2em; }
+}
+@container objective-technical (max-width: 18rem) {
+  .hyper-technical-body .hyper-capacity dl.hyper-slot-counts { grid-template-columns: minmax(0, 1fr); }
+  .hyper-technical-body .hyper-slot-counts > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .hyper-technical-body .hyper-slot-counts dd { padding: 0; font-size: 1em; }
+}

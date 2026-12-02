@@ -96,33 +96,36 @@
 .hyper-delivery-versions > div { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 3px; }
 .hyper-delivery-versions > div > span { min-width: 0; font-variant-numeric: tabular-nums; }
 
-.hyper-synthesis {
-  container: synthesis / inline-size;
+.hyper-disclosure-card {
   margin-block: 12px;
   padding: 0;
   font-size: 1em;
   overflow-wrap: anywhere;
 }
-.hyper-synthesis[open] { border-color: color-mix(in srgb, var(--blue) 25%, var(--line)); }
-.hyper-synthesis > summary {
+.hyper-disclosure-card[open] { border-color: color-mix(in srgb, var(--blue) 25%, var(--line)); }
+.hyper-disclosure-card > summary {
   display: grid;
-  grid-template: "title badge caret" auto / minmax(0, 1fr) fit-content(48%) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 7px 10px;
   align-items: center;
   padding: 12px var(--card-inset);
   border-radius: inherit;
 }
-.hyper-synthesis > summary::before { content: none; }
-.hyper-synthesis > summary:hover { background: color-mix(in srgb, var(--hover) 70%, transparent); }
-.hyper-synthesis > summary:focus-visible, .hyper-delivery-versions > summary:focus-visible {
+.hyper-disclosure-card > summary::before { content: none; }
+.hyper-disclosure-card > summary:hover { background: color-mix(in srgb, var(--hover) 70%, transparent); }
+.hyper-disclosure-card > summary:focus-visible, .hyper-delivery-versions > summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
+.hyper-disclosure-caret { justify-self: end; color: var(--muted); }
+.hyper-disclosure-card[open] > summary > .hyper-disclosure-caret { transform: rotate(90deg); }
+
+.hyper-synthesis { container: synthesis / inline-size; }
+.hyper-synthesis > summary { grid-template: "title badge caret" auto / minmax(0, 1fr) fit-content(48%) auto; }
 .hyper-synthesis-title { grid-area: title; line-height: 1.45; }
 .hyper-synthesis-title strong { font-weight: 600; }
 .hyper-synthesis > summary > .hyper-review-badge { grid-area: badge; }
-.hyper-synthesis-caret { grid-area: caret; color: var(--muted); }
-.hyper-synthesis[open] .hyper-synthesis-caret { transform: rotate(90deg); }
+.hyper-synthesis > summary > .hyper-disclosure-caret { grid-area: caret; }
 .hyper-synthesis .hyper-synthesis-finding { margin: 0 var(--card-inset) 12px; color: var(--text); }
 .hyper-synthesis-requirements {
   margin: 0 var(--card-inset) 12px;

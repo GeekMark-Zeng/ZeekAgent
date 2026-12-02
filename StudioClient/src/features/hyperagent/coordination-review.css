@@ -60,9 +60,9 @@
 .hyper-attention-list > button > span { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
 .hyper-attention-list small, .hyper-focused-assignment > small { color: var(--muted); }
 .hyper-attention-list > button:is(:hover, :focus-visible) { color: var(--blue); }
-.hyper-objective-technical { margin-block: .8rem; border-block: 1px solid var(--line); padding-block: .55rem; }
-.hyper-objective-technical > summary, .hyper-report-originals > summary { color: var(--muted); cursor: pointer; }
-.hyper-objective-technical[open] > summary { color: var(--text); }
+.hyper-workspace-path { margin-block: .8rem; border-block: 1px solid var(--line); padding-block: .55rem; }
+.hyper-workspace-path > summary, .hyper-report-originals > summary { color: var(--muted); cursor: pointer; }
+.hyper-workspace-path[open] > summary { color: var(--text); }
 .hyper-inspector .hyper-source-checklist { margin-block: 1rem .5rem; }
 .hyper-requirement-list > li {
   position: relative; padding: .65rem 0 .65rem 1rem; border-block-end: 1px solid var(--line);

@@ -665,6 +665,9 @@ it("updates an open work item when an unrelated ordinary run takes the last slot
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: "Check releases" }));
+  fireEvent.click(await screen.findByText("Technical details", { selector: "summary" }));
+  const capacity = within(screen.getByRole("region", { name: "Shared execution slots" }));
+  expect(capacity.getByText("0 of 1 occupied")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Review the ledger.*Ready for dispatch/ }));
   await screen.findByText("Source revision");
   bridge.request.mockClear();
@@ -674,6 +677,7 @@ it("updates an open work item when an unrelated ordinary run takes the last slot
     updates.accept({ type: "run.status", run_id: "ordinary", session_id: "other", payload: { status: "running" },
       sequence: 1, event_id: "outside", timestamp: "" });
     await screen.findByRole("button", { name: /Review the ledger.*Waiting for an execution slot/ });
+    expect(await capacity.findByText("1 of 1 occupied")).toBeTruthy();
     expect(bridge.request.mock.calls.filter(([op]) => op === "getHyperTask")).toHaveLength(1);
   } finally {
     updates.dispose();

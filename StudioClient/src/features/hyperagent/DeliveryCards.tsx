@@ -52,13 +52,13 @@ export function SynthesisCard({ decision }: { decision: RecordValue }) {
   const requirements = synthesisRequirements(decision);
   const summary = text(decision.summary);
   return (
-    <details className="hyper-card hyper-synthesis">
+    <details className="hyper-card hyper-disclosure-card hyper-synthesis">
       <summary>
         <span className="hyper-synthesis-title"><Glyph name="tower" size={16} />
           <strong>{t("Coordinator decision · HyperAgent")}</strong>
         </span>
         <ReviewBadge state={text(decision.status)} label={t(synthesisLabel(decision))} />
-        <Glyph name="chevron" size={13} className="hyper-synthesis-caret" />
+        <Glyph name="chevron" size={13} className="hyper-disclosure-caret" />
       </summary>
       {summary && <p className="hyper-synthesis-finding" data-no-i18n>{summary}</p>}
       {requirements && <div className="hyper-synthesis-requirements">

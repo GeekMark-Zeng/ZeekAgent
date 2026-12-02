@@ -41,6 +41,7 @@ import "./coordination-console.css";
 import "./coordination-review.css";
 import "./delivery-cards.css";
 import "./work-item-cards.css";
+import "./technical-details.css";
 import "./conversations.css";
 
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
@@ -145,7 +146,7 @@ function ObjectiveStatus({
             {selected.requirement && selected.requirement !== selected.outcome &&
               <RequirementText value={selected.requirement} />}
             <TaskDetail key={selected.id} row={{ id: selected.id }} goal={text(detail.id)} focused />
-            {selected.rootPath && <details className="hyper-objective-technical">
+            {selected.rootPath && <details className="hyper-workspace-path">
               <summary>{t("Workspace details")}</summary>
               <code data-no-i18n>{selected.rootPath}</code></details>}
           </section>
@@ -213,20 +214,26 @@ function ObjectiveStatus({
               initiallyOpen
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
-            <details className="hyper-objective-technical"><summary>{t("Technical details")}</summary>
-            <dl className="hyper-goal-metrics">
-              <div>
-                <dt>Work items</dt>
-                <dd>{number(detail.work_item_count)}</dd>
+            <details className="hyper-card hyper-disclosure-card hyper-objective-technical">
+              <summary>
+                <Glyph name="cpu" size={16} />{t("Technical details")}
+                <Glyph name="chevron" size={13} className="hyper-disclosure-caret" />
+              </summary>
+              <div className="hyper-technical-body">
+                <dl className="hyper-goal-metrics">
+                  <div>
+                    <dt><Glyph name="checklist" size={15} />{t("Work items")}</dt>
+                    <dd>{number(detail.work_item_count)}</dd>
+                  </div>
+                  <div>
+                    <dt><Glyph name="person" size={15} />{t("Unassigned requirements")}</dt>
+                    <dd>{number(detail.unassigned_required)}</dd>
+                  </div>
+                </dl>
+                <ExecutionCapacity snapshot={capacity} />
+                <CoordinationBasis key={text(detail.id) + ":context"} goal={text(detail.id)}
+                  epoch={number(detail.context_epoch)} />
               </div>
-              <div>
-                <dt>Unassigned requirements</dt>
-                <dd>{number(detail.unassigned_required)}</dd>
-              </div>
-            </dl>
-            <ExecutionCapacity snapshot={capacity} />
-            <CoordinationBasis key={text(detail.id) + ":context"} goal={text(detail.id)}
-              epoch={number(detail.context_epoch)} />
             </details>
             {number(detail.work_item_count) > 0 && (
               <WorkItemQueue

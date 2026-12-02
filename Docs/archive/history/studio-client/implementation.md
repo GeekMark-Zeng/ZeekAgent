@@ -5,6 +5,12 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 目标技术信息改为浮动卡片
+
+技术信息与综合结论共用可折叠的卡片表头。顶部显示当前目标的工单和待指派要求，容量条旁直接显示全服务已占用的名额及总数，下方列出各类名额。协调上下文单独展开并按需读取。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告)
+
+在原七工作区会话中核对了 7 张工单、0 项待指派要求、已占用 0 个名额、总计 5 个。Windows 实机检查覆盖深浅主题及 260 像素窄栏，并从任务规划展开了第 1 版原始指令。62 项相关测试通过，其中包含普通会话占用最后一个共享名额时的实时更新。
+
 ## 2026-12-03 交付结果与清单逐项展示
 
 对话中的交付结果、右侧的综合结论和交付清单每一项都使用独立浮动卡片。版本与快照按项展开，报告明确要求列出版本时默认展开。用七工作区审计会话检查了交付结果翻页、来源版本和清单证据返回原答复。卡片支持展开弯引号中的完整路径，内置的验收检查显示为「任务验收」。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告)

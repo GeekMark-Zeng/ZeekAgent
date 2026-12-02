@@ -24,7 +24,7 @@ export function ExecutionCapacity({ snapshot, proposedLimit }: { snapshot: unkno
     <section className="hyper-capacity" aria-label={t("Shared execution slots")}>
       <div className="hyper-capacity-heading">
         <strong>{t("Shared execution slots")}</strong>
-        <span title={meterLabel} aria-hidden="true"><b>{occupied}</b> / {limit}</span>
+        <span aria-hidden="true">{meterLabel}</span>
       </div>
       <div className="hyper-capacity-meter" role="meter" aria-label={t("Occupied slots")}
         aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(occupied, limit)} aria-valuetext={meterLabel}>
