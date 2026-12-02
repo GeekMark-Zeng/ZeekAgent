@@ -10,6 +10,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import HyperDecisionReview, HyperReviewAdvice
+from zeekagent.domain.hyper_plan_graph import invalid_plan
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
 from zeekagent.domain.models import MemorySettings
@@ -39,6 +40,7 @@ from zeekagent.modules.hyperagent.api.plans import (
     require_single_receiver_coverage,
     validate_plan,
 )
+from zeekagent.modules.hyperagent.api.projected_plan import rollup_ranges, workspace_rollup_plan
 from zeekagent.modules.memory.api.coordination import (
     CoordinationIndexQuery,
     RecalledPreferences,
@@ -264,11 +266,18 @@ class CoordinatorWorker:
             )
         )
         original = sources[-1]
+        rollups = (
+            rollup_ranges(original.text, original.work)
+            if len(sources) == original.revision == 1 and not original.file_rules
+            else []
+        )
         proposal = (
             await self.chat_turns.proposal(original.input_id, frozen)
-            if original.work == original.text
+            if original.work == original.text or rollups
             else None
         )
+        if proposal and rollups:
+            proposal = workspace_rollup_plan(proposal, original.text, original.work, rollups)
         try:
             if (
                 proposal
@@ -299,6 +308,11 @@ class CoordinatorWorker:
                 str(lease.payload["database_epoch"]),
             )
         fresh_source = len(sources) == original.revision == 1 and original.work == original.text
+        if rollups and plan is not proposal:
+            projected = workspace_rollup_plan(plan, original.text, original.work, rollups)
+            if projected is None:
+                raise invalid_plan("invalid_rollup_scope")
+            plan = projected
         if fresh_source and not original.file_rules:
             plan = document_review_plan(plan, original.text)
         validate_plan(plan)

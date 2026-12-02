@@ -69,3 +69,66 @@ def test_a_local_deliverable_with_decision_language_stays_with_the_workspace():
         "Write the final go/no-go recommendation to release.md and execute the rollback rehearsal."
     )
     assert not report_passages(source)
+
+
+@pytest.mark.parametrize(
+    ("dispatch", "local_work", "permission", "acceptance", "summary"),
+    [
+        (
+            "\u8bf7\u73b0\u5728\u6d3e\u5de5\uff1a",
+            "\u5728 Ledger \u5b9e\u73b0 README \u7ea6\u5b9a\u7684\u5de5\u5177\uff0c"
+            "\u5728 Roster \u5b9e\u73b0 README \u7ea6\u5b9a\u7684\u770b\u677f\u3002",
+            "\u4e24\u4e2a\u5de5\u4f5c\u533a\u90fd\u6388\u6743\u5728\u5404\u81ea\u76ee\u5f55\u5185\u8bfb\u5199\u3002",
+            "\u8bf7\u5206\u522b\u8865\u9f50\u56de\u5f52\u6d4b\u8bd5\u5e76\u5b9e\u9645\u9a8c\u6536\uff0c",
+            "\u6700\u540e\u6c47\u603b\u4ea4\u4ed8\u7ed3\u679c\u3002",
+        ),
+        (
+            "Please dispatch now: ",
+            "In North implement the exporter. In South implement the importer. ",
+            "Both workspaces may read and write within their own directories. ",
+            "Add regression tests for each tool, ",
+            "then summarize the delivery results.",
+        ),
+    ],
+)
+def test_workspace_acceptance_and_final_rollup_keep_distinct_source_ownership(
+    dispatch, local_work, permission, acceptance, summary
+):
+    original = dispatch + local_work + permission + acceptance + summary
+    passages = report_passages(original)
+    work = project_text(original, [(p.start, p.end) for p in passages])
+    assert len(work) == len(original)
+    assert local_work.strip() in work and acceptance.strip().rstrip(",\uff0c") in work
+    assert dispatch.strip() not in work and permission.strip() not in work and summary not in work
+    assert HyperDeliveryReporting.combined(p.request for p in passages).synthesis == [summary]
+    for item in (local_work.strip(), acceptance.strip().rstrip(",\uff0c")):
+        assert work.index(item) == original.index(item)
+
+
+@pytest.mark.parametrize(
+    "local",
+    [
+        "For North: summarize the delivery results in handoff.md.",
+        "In North implement the report and finally summarize the delivery results.",
+        "In North compile the report, finally summarize the delivery results.",
+        'Write the literal example "then summarize the delivery results" into README.',
+        "Finally summarize the delivery results and publish a signed release archive.",
+        "Both workspaces may read and write within their directories only after a signed approval.",
+    ],
+)
+def test_explicit_local_deliverables_examples_and_conditional_permissions_remain_project_work(
+    local,
+):
+    original = (
+        "In workspace North implement the exporter. In workspace South implement the importer. "
+        + local
+    )
+    assert not report_passages(original)
+
+
+def test_two_programming_languages_do_not_make_a_local_summary_coordinator_owned():
+    source = (
+        "In Python implement sorting. In Java implement indexing. "
+        "Finally summarize the delivery results."
+    )
+    assert not report_passages(source)

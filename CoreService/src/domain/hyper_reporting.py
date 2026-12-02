@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.hyper_delivery_scope import delivery_scope
 from zeekagent.domain.hyper_source_text import prose_sentences
 from zeekagent.domain.models import StrictModel
 
@@ -117,8 +118,16 @@ def report_passages(text: str) -> list[ReportPassage]:
         ReportPassage(left, end, HyperDeliveryReporting(synthesis=[value] if value else []))
         for left, end, value in synthesis_passages(text)
     ]
+    established = tuple(result)
+    ends = [item.end for item in established]
+    for left, end, value in delivery_scope(text):
+        next_span = bisect_right(ends, left)
+        if next_span == len(ends) or end <= established[next_span].start:
+            result.append(
+                ReportPassage(left, end, HyperDeliveryReporting(synthesis=[value] if value else []))
+            )
     if not _REPORT_WORD.search(text):
-        return result
+        return sorted(result, key=lambda item: item.start)
     used = {p.start for p in result}
     for start, stop, end in prose_sentences(text):
         if start not in used and text[stop:end] not in ("?", "!", "\uff1f", "\uff01"):

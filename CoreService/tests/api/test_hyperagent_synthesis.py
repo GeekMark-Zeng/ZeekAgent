@@ -29,6 +29,7 @@ from tests.runtime.test_verification_pipeline import schema_name
         "unsupported_revision",
         "invalid_revision_citation",
         "dispatch_scope",
+        "delivery_rollup",
         "unbound_step",
         "misplaced_source",
     ],
@@ -40,6 +41,8 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
         for p in areas
     ]
     request = "Give the release manager a go/no-go recommendation based on the findings."
+    if fault == "delivery_rollup":
+        request = "Finally summarize the delivery results."
     if fault == "dispatch_scope":
         request = "Give the release manager a go/no-go recommendation based on the read-only audit."
     observations = ["Ledger is short by 750 cents.", "The recovery set is missing one row."]
@@ -48,7 +51,14 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
     decision = (
         hold
         if fault
-        in {"", "invalid_synthesis_citation", "dispatch_scope", "unbound_step", "misplaced_source"}
+        in {
+            "",
+            "invalid_synthesis_citation",
+            "dispatch_scope",
+            "delivery_rollup",
+            "unbound_step",
+            "misplaced_source",
+        }
         else "Ship now."
     )
     assessment = "Shipping is unsupported: both controls failed. The review needs a hold decision."
@@ -74,7 +84,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                 "Resolve both discrepancies before release.",
             ]
             assert draft in {decision, hold, "Proceed despite the missing row."}
-            if fault == "dispatch_scope":
+            if fault in {"dispatch_scope", "delivery_rollup"}:
                 execution_receipts.extend(r.get("execution", {}) for r in payload["reports"])
                 if not all(
                     r.get("permission_level") == "workspace_readonly" for r in execution_receipts
@@ -164,6 +174,9 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
         dict(input_revision=1, quote=c, owner_index=i, participant_indices=[i])
         for i, c in enumerate(clauses)
     ]
+    if fault == "delivery_rollup":
+        proposals.append(dict(outcome="Summarize the delivery results.", workspace_reference=None))
+        claims.append(dict(input_revision=1, quote=request, owner_index=2, participant_indices=[2]))
     async with dispatch_service(
         tmp_path,
         proposals,
@@ -175,8 +188,11 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
             await register(client, area)
             for name in ("before.csv", "after.csv"):
                 (area / name).write_text("value\n1\n", encoding="utf-8")
+        instruction = [request, *clauses]
+        if fault == "delivery_rollup":
+            instruction.append("Both workspaces may read and write within their own directories.")
         goal = await accepted(
-            client, await allow_dispatch(client), "\n".join([request, *clauses]), "release"
+            client, await allow_dispatch(client), "\n".join(instruction), "release"
         )
         url = f"{ROOT}/objectives/{goal}"
         first = (await client.get(url)).json()
@@ -196,7 +212,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                 hold if fault == "corrected" else "Proceed despite the missing row."
             )
         assert reviewed == expected_reviews
-        if fault and fault not in {"corrected", "dispatch_scope"}:
+        if fault and fault not in {"corrected", "dispatch_scope", "delivery_rollup"}:
             assert obj["closure"] == "open" and not obj.get("completion")
             assert obj["synthesis"]["reason"] == {
                 "invalid_revision_citation": "invalid_synthesis_citation",
@@ -219,7 +235,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
         assert sorted(c["quote"] for c in receipt["synthesis"]["citations"]) == sorted(observations)
         assert all(c["claim_numbers"] == [1, 2] for c in receipt["synthesis"]["citations"])
         refs = [c["source"] for c in receipt["synthesis"]["citations"]]
-        if fault == "dispatch_scope":
+        if fault in {"dispatch_scope", "delivery_rollup"}:
             assert {(r["run_id"], r["generation"]) for r in execution_receipts} == {
                 (r["run_id"], r["generation"]) for r in refs
             }
