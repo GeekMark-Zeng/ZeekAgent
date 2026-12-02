@@ -1,6 +1,7 @@
 """Validate the complete responsibility graph before recording any part of a decision."""
 
 from zeekagent.domain.hyper_document_review import document_review
+from zeekagent.domain.hyper_independent_checks import IndependentCheck, require_named_receivers
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_plan_graph import invalid_plan as invalid_plan
 from zeekagent.domain.hyper_plan_graph import validate_dependencies
@@ -17,6 +18,7 @@ from zeekagent.domain.hyper_source_text import (
     source_passages,
 )
 from zeekagent.domain.workspace_profile import label_key
+from zeekagent.modules.hyperagent.api.targets import WorkspaceTargetSelection
 
 
 def validate_plan(plan: HyperPlanningOutput) -> None:
@@ -40,13 +42,21 @@ def invalid_participant_rows(plan: HyperPlanningOutput) -> list[int]:
 
 def validate_source_quotes(plan: HyperPlanningOutput, originals: dict[int, str]) -> None:
     grouped: dict[int, list[HyperSourceAssignment]] = {}
+    policy = WorkspaceTargetSelection()
     for claim in plan.source_assignments or []:
         if claim.input_revision not in originals:
             raise invalid_plan("source_input_missing")
         grouped.setdefault(claim.input_revision, []).append(claim)
     for revision, claims in grouped.items():
         try:
-            source_passages(originals[revision], claims)
+            for _, _, passage in source_passages(originals[revision], claims):
+                if isinstance(passage, IndependentCheck):
+                    require_named_receivers(
+                        passage,
+                        claims,
+                        plan.proposals,
+                        lambda name, text: policy.mentioned(name, text, identity=True, alias=True),
+                    )
         except ValueError as error:
             raise invalid_plan(str(error)) from error
 

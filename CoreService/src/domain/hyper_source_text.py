@@ -3,10 +3,11 @@
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import groupby, pairwise
 from pathlib import PurePosixPath, PureWindowsPath
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_independent_checks import combine_checks
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 
 _PREFIX = (
@@ -304,7 +305,15 @@ def source_passages(
     for assignment in assignments:
         start, end = locate_source_quote(text, assignment.quote, assignment.occurrence)
         matches.append((start, end, assignment))
-    matches.sort(key=lambda match: match[0])
+    matches.sort(key=lambda match: (match[0], match[1]))
+    if any(pair[:2] == following[:2] for pair, following in pairwise(matches)):
+        normalized = []
+        for (start, end), group in groupby(matches, key=lambda match: (match[0], match[1])):
+            claims = [claim for _, _, claim in group]
+            normalized.append(
+                (start, end, claims[0] if len(claims) == 1 else combine_checks(claims))
+            )
+        matches = normalized
     if any(previous[1] > current[0] for previous, current in pairwise(matches)):
         raise ValueError("source_quotes_overlap")
     if quote_ranges:

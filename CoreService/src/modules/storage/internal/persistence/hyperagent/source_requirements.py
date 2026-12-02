@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_independent_checks import IndependentCheck
 from zeekagent.domain.hyper_optional import optional_quote_ranges
 from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_reference_data import outcome_passages
@@ -142,6 +143,24 @@ async def assign_sources(
                 if owner in named_receivers:
                     owner = None
             proof = None
+            record_revision = plan_revision
+            requires_joint = was_joint or (
+                len(participants) > 1 and not isinstance(claim, IndependentCheck)
+            )
+            if index < len(prior) and prior[index].start_offset <= start:
+                previous = prior[index]
+                if (
+                    not previous.joint_required
+                    and len(previous.participant_indices) > 1
+                    and (
+                        not isinstance(claim, IndependentCheck)
+                        or len(participants) < len(previous.participant_indices)
+                    )
+                ):
+                    # A replan cannot replace mandatory independent owners with a single check.
+                    record_revision = previous.plan_revision
+                    owner, participants = previous.owner_index, previous.participant_indices
+                    requires_joint = False
             placement = retained.get(owner) if retained and owner is not None else None
             if placement and placement.native and index < len(prior):
                 previous = prior[index]
@@ -173,10 +192,10 @@ async def assign_sources(
                     source_revision=revision,
                     start_offset=start,
                     end_offset=end,
-                    plan_revision=plan_revision,
+                    plan_revision=record_revision,
                     owner_index=owner,
                     participant_indices=participants,
-                    joint_required=was_joint or len(participants) > 1,
+                    joint_required=requires_joint,
                     evidence=proof,
                 )
             )
@@ -413,9 +432,12 @@ async def requirement_page(
                 item.state = "awaiting_evidence"
         if row.evidence and current:
             if (row.source_input_id, row.start_offset) in live:
-                item.evidence = HyperRequirementEvidence.model_validate(row.evidence)
+                item.evidence = HyperRequirementEvidence.primary_receipt(row.evidence)
                 item.state = "joint_verified" if row.joint_required else "local_verified"
-            else:
+            elif row.joint_required or (
+                "task_id" in row.evidence
+                and len(row.evidence.get("independent", {})) + 1 >= len(row.participant_indices)
+            ):
                 item.state = "evidence_stale"
         if review_required and row.source_input_id not in readmitted:
             item.state, item.evidence = "review_required", None

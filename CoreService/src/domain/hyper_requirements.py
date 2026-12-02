@@ -1,6 +1,6 @@
 """Verbatim source passages and the workspace responsibilities attached to them."""
 
-from typing import Literal
+from typing import Any, Literal, Self
 
 from pydantic import Field
 
@@ -28,6 +28,12 @@ class HyperRequirementEvidence(StrictModel):
     check: str
     summary_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
     process_ids: list[str]
+
+    @classmethod
+    def primary_receipt(cls, stored: dict[str, Any]) -> Self:
+        if "independent" in stored:
+            stored = {key: value for key, value in stored.items() if key != "independent"}
+        return cls.model_validate(stored)
 
 
 class HyperRequirement(StrictModel):

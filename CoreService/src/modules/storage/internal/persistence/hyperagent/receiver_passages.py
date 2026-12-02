@@ -125,6 +125,7 @@ async def receiver_passages(
                 s.end_offset,
                 s.owner_index,
                 s.joint_required,
+                func.json_array_length(s.participant_indices).label("participant_count"),
             )
             .where(
                 *filters,
@@ -253,7 +254,8 @@ async def receiver_passages(
                 row.start_offset,
                 row.end_offset,
                 text[row.start_offset : row.end_offset],
-                row.owner_index == target.proposal_index,
+                row.owner_index == target.proposal_index
+                or (not row.joint_required and row.participant_count > 1),
                 row.joint_required,
             )
         )

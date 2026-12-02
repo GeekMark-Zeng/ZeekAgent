@@ -124,9 +124,16 @@ async def test_inline_quotes_preserve_uncovered_text_and_do_not_reuse_owners_aft
     ):
         await register(client, path)
         epoch = (await client.get(ROOT)).json()["database_epoch"]
-        goal = await accepted(client, epoch, original, "split")
+        incomplete = await accepted(client, epoch, original, "single-partial-owner")
         await asyncio.wait_for(entered.wait(), 8)
         release.set()
+        blocked = await wait_plan(client, incomplete, "blocked")
+        assert blocked["planning"]["reason"] == "source_acceptance_owner_missing"
+        assert blocked["work_item_count"] == 0
+
+        # A multi-item plan keeps its uncovered obligations visible for later assignment.
+        proposals.append({"outcome": "Verify the balance", "workspace_reference": str(path)})
+        goal = await accepted(client, epoch, original, "split")
         await wait_plan(client, goal, "proposed")
         url = f"{ROOT}/objectives/{goal}/requirements"
         page = (await client.get(url)).json()["items"]

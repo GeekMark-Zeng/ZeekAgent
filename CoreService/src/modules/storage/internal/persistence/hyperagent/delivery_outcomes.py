@@ -219,7 +219,7 @@ async def outcome_page(
         if not review and not item.required and row.published_state == "optional_not_delivered":
             item.state = "optional_not_delivered"
         if row.position in verified:
-            evidence = HyperRequirementEvidence.model_validate(row.evidence)
+            evidence = HyperRequirementEvidence.primary_receipt(row.evidence)
             item.state = "joint_verified" if evidence.joint else "local_verified"
             item.reply = HyperReportReference(
                 id=evidence.message_id,

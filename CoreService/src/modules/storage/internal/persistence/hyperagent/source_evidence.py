@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from sqlalchemy import (
     JSON,
+    String,
     and_,
     bindparam,
     case,
@@ -17,6 +18,9 @@ from sqlalchemy import (
     tuple_,
     type_coerce,
     update,
+)
+from sqlalchemy import (
+    cast as sql_cast,
 )
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -86,6 +90,18 @@ def owner_matches() -> ColumnElement[bool]:
         s.objective_id == t.objective_id,
         s.plan_revision == t.input_revision,
         s.owner_index == t.proposal_index,
+    )
+
+
+def independent_peer() -> ColumnElement[bool]:
+    s, t = source_spans.c, target_resolutions.c
+    members = func.json_each(s.participant_indices).table_valued("value")
+    return and_(
+        s.objective_id == t.objective_id,
+        s.plan_revision == t.input_revision,
+        ~s.joint_required,
+        s.owner_index != t.proposal_index,
+        select(members.c.value).where(members.c.value == t.proposal_index).exists(),
     )
 
 
@@ -273,6 +289,8 @@ def source_claims(item_id: str, session_id: str, *, plan_scope: ColumnElement[bo
             spans.joint_required,
             spans.participant_indices,
             spans.evidence,
+            spans.owner_index,
+            targets.proposal_index,
         )
         .select_from(
             work_items.join(objectives, objectives.c.id == work_items.c.objective_id)
@@ -284,7 +302,7 @@ def source_claims(item_id: str, session_id: str, *, plan_scope: ColumnElement[bo
                     targets.work_item_id == work_items.c.id,
                 ),
             )
-            .join(source_spans, owner_matches())
+            .join(source_spans, or_(owner_matches(), independent_peer()))
         )
         .where(
             work_items.c.id == item_id,
@@ -396,11 +414,22 @@ async def publish_evidence(tx: Transaction, run: Run) -> bool:
             process_ids=processes,
         )
         proof = evidence.model_dump(mode="json")
-        if row.evidence == proof or row.evidence == {
-            k: v for k, v in proof.items() if k != "summary_digest"
-        }:
+        previous = row.evidence or {}
+        peers = previous.get("independent", {})
+        peer_key = str(row.proposal_index)
+        is_peer = row.owner_index != row.proposal_index
+        current = (
+            peers.get(peer_key)
+            if is_peer
+            else {k: v for k, v in previous.items() if k != "independent"}
+        )
+        if current == proof or current == {k: v for k, v in proof.items() if k != "summary_digest"}:
             # An older receipt attested to the check and versions but not to the report prose.
             continue
+        if is_peer:
+            proof = {**previous, "independent": {**peers, peer_key: proof}}
+        elif peers:
+            proof["independent"] = peers
         updates.append(
             dict(
                 source=row.source_input_id,
@@ -423,10 +452,19 @@ async def publish_evidence(tx: Transaction, run: Run) -> bool:
 
 
 @cache
-def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
+def live_evidence_query(check_joint: bool, *, peer: bool = False) -> Select[tuple[Any, ...]]:
     """Cache the query structure. Every read evaluates its authority in the caller's snapshot."""
     spans, t, cursor = source_spans.c, target_resolutions.c, copy_snapshot_cursors.c
-    proof = spans.evidence
+    proof = (
+        type_coerce(
+            func.json_extract(
+                spans.evidence, '$.independent."' + sql_cast(t.proposal_index, String) + '"'
+            ),
+            JSON,
+        )
+        if peer
+        else spans.evidence
+    )
     joint = proof["joint"]["source"]
     current_joint = (
         select(valid_grants.c.id)
@@ -449,7 +487,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         .exists()
     )
     owned = (
-        source_spans.join(target_resolutions, owner_matches())
+        source_spans.join(target_resolutions, independent_peer() if peer else owner_matches())
         .join(work_items, work_items.c.id == t.work_item_id)
         .join(objectives, objectives.c.id == work_items.c.objective_id)
         .join(workspaces, workspaces.c.id == work_items.c.workspace_id)
@@ -516,7 +554,7 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
         .correlate(work_items, objectives, source_spans, target_resolutions)
         .exists()
     )
-    return (
+    query = (
         select(spans.source_input_id, spans.start_offset)
         .select_from(
             with_execution(owned)
@@ -556,6 +594,28 @@ def live_evidence_query(check_joint: bool) -> Select[tuple[Any, ...]]:
             original_private_delivery(),
             or_(~spans.joint_required, current_joint) if check_joint else ~spans.joint_required,
         )
+    )
+    if peer:
+        primary = work_items.alias("independent_check_primary")
+        return query.where(
+            work_items.c.workspace_id
+            != select(primary.c.workspace_id)
+            .where(primary.c.id == spans.evidence["task_id"].as_string())
+            .scalar_subquery()
+        )
+    # Each peer must independently pass the same receipt, snapshot and authority checks.
+    peers = (
+        live_evidence_query(False, peer=True)
+        .group_by(spans.source_input_id, spans.start_offset)
+        .having(
+            func.count(work_items.c.workspace_id.distinct())
+            == func.json_array_length(spans.participant_indices) - 1
+        )
+    )
+    return query.where(
+        spans.joint_required
+        | (func.json_array_length(spans.participant_indices) <= 1)
+        | tuple_(spans.source_input_id, spans.start_offset).in_(peers)
     )
 
 
