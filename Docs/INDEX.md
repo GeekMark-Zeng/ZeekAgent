@@ -41,11 +41,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-11-07 | 10b56a1e6a7f |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | a433ef8e8de5 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-03 | 66ffcd9ee394 |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 9d79088f9b7d |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-03 | d5518c5ad9c1 |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5a505071551b |
 
 ## implementation/core-service
 
@@ -71,7 +71,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-07 | 8961e6d91e1b |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-11-22 | cf09d53ff74a |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-03 | de9a8ac58977 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-22 | a90638e6c322 |
@@ -86,11 +86,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-24 | 6d2a0d21204f |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-10-26 | 470b1a04beeb |
-| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-11-24 | b798a96ab01b |
+| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-03 | 9fd24770213b |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-11-13 | e2295c566c84 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-11-12 | 458d23830f8b |
-| [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 24be19b13fc1 |
+| [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 8e600be3f5d4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-12 | 36d7d01b2117 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-20 | 9f0582580582 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | 1ad46ba650b4 |

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-24
+reviewed: 2026-12-03
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -50,7 +50,7 @@ flowchart LR
 | `StudioClient/sidecar` | 桌面专属 Python 启动监督与进程诊断；不是服务业务层 |
 | `StudioClient/src/bridge` | 保持 React 业务调用接口，接入新 bridge |
 
-宿主和 renderer 共用 `src/contracts`，不再生成第二份操作目录。当前为 172 个操作、363 个模型、68 个请求校验器；私有浏览器宿主路由不进入普通操作目录。
+宿主和 renderer 共用 `src/contracts`。运行 `npm run check:contracts` 可核对操作目录、模型和请求校验器与已发布 OpenAPI 契约是否一致。模型发现和放弃开发任务的请求只接受空对象，生成的 TypeScript 类型也会拒绝附加字段。布尔 JSON Schema 分别映射到 `unknown`（接受任意 JSON 值）和 `never`（拒绝所有值）。私有浏览器宿主路由由内部浏览器宿主使用。
 
 ## 窗口内容布局
 

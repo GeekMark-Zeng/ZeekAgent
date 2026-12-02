@@ -47,6 +47,27 @@ async function fixture(t) {
   return { run, studio, docs };
 }
 
+test("contracts distinguish impossible values, empty objects and unconstrained JSON", async (t) => {
+  const { run, studio, docs } = await fixture(t);
+  const source = join(docs, "openapi/openapi.json");
+  const spec = JSON.parse(await readFile(source, "utf8"));
+  spec.components.schemas = { Impossible: false, AnyValue: true, Empty: { type: "object", additionalProperties: false } };
+  spec.paths["/v1/probe"] = { post: { operationId: "probe", requestBody: {
+    required: true, content: { "application/json": { schema: false } },
+  }, responses: { "200": { content: { "application/json": { schema: false } } } } } };
+  await writeFile(source, JSON.stringify(spec));
+  const generated = run();
+  assert.equal(generated.status, 0, generated.stderr);
+  const readModel = name => readFile(join(studio, "src/contracts/models", name + ".ts"), "utf8");
+  assert.match(await readModel("Impossible"), /type Impossible = never;/);
+  assert.match(await readModel("AnyValue"), /type AnyValue = unknown;/);
+  assert.match(await readModel("Empty"), /type Empty = Record<string, never>;/);
+  const operations = JSON.parse(await readFile(join(studio, "src/contracts/operations.json"), "utf8"));
+  assert.deepEqual(operations[0].body, { not: {} });
+  const types = await readFile(join(studio, "src/contracts/operation-types.ts"), "utf8");
+  assert.match(types, /body: never; response: never/);
+});
+
 test("contract generation writes the operation catalog into centralized documentation", async (t) => {
   const { run, studio, docs } = await fixture(t);
   const catalog = await readFile(join(docs, "operations.md"), "utf8");

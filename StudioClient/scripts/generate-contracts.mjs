@@ -29,8 +29,10 @@ const ref = (value) =>
         .reduce((v, k) => v[k], spec)
     : value;
 function typeOf(schema) {
-  if (!schema || schema === true) return "unknown";
+  if (schema == null || schema === true) return "unknown";
   if (schema === false) return "never";
+  if (schema.not === true || (schema.not && typeof schema.not === "object" && Object.keys(schema.not).length === 0))
+    return "never";
   if (schema.$ref) return `Schemas[${json(schema.$ref.split("/").at(-1))}]`;
   if (Object.hasOwn(schema, "const")) return json(schema.const);
   if (schema.enum) return schema.enum.map(json).join(" | ") || "never";
@@ -68,7 +70,7 @@ function typeOf(schema) {
       fields.push("[key: string]: unknown");
     return fields.length
       ? `{ ${fields.join("; ")} }`
-      : "Record<string, unknown>";
+      : "Record<string, never>";
   }
   return "unknown";
 }
@@ -97,6 +99,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
     ].map(ref);
     const request = ref(operation.requestBody);
     const content = request?.content || {};
+    const body = content["application/json"]?.schema ?? content["multipart/form-data"]?.schema ?? null;
     operations.push({
       id: operation.operationId,
       method: method.toUpperCase(),
@@ -105,10 +108,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
       summary: operation.summary || operation.operationId,
       description: operation.description || "",
       parameters,
-      body:
-        content["application/json"]?.schema ||
-        content["multipart/form-data"]?.schema ||
-        null,
+      body: body === false ? { not: {} } : body === true ? {} : body,
       body_required: request?.required || false,
       content_type: Object.keys(content)[0] || null,
       responses: Object.fromEntries(

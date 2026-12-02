@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 对齐空请求与布尔契约的客户端类型
+
+修复了模型发现和放弃开发任务的空请求类型允许附加字段的问题，也修复了布尔契约 `false` 在生成请求类型时变成任意值的问题。8 项契约测试通过，生成文件与 239 个操作、532 个模型和 94 个请求校验器一致。[桌面宿主契约](../../../implementation/studio-client/electron-host.md#前后端分离)
+
 ## 2026-12-03 区分会话列表和轮次内容的图标
 
 客户端回归发现 HyperAgent 的两个固定操作显示了相同的图标。调整轮次内容的动作标识后，现有断言验证了 API 操作、面板、合并菜单和固定控件的图形可以区分。[菜单实现](../../../implementation/studio-client/screen-space-menus.md)
