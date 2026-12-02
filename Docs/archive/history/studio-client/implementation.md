@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 协调状态中断时收起浮层
+
+复现了主面板进入只读状态后，已打开的派工设置仍可点击保存并遮住重试按钮的问题。派工设置、会话与状态抽屉、报告阅读器和选择菜单现在都跟随主面板暂停交互。测试核对重试前没有提交设置，恢复后原编辑值仍可继续使用，并验证菜单关闭时不会触发选择。[连接恢复与浮层行为](../../../guides/studio-client.md#阅读协调进展与验收报告)
+
 ## 2026-12-03 目标技术信息改为浮动卡片
 
 技术信息与综合结论共用可折叠的卡片表头。顶部显示当前目标的工单和待指派要求，容量条旁直接显示全服务已占用的名额及总数，下方列出各类名额。协调上下文单独展开并按需读取。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告)

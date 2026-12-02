@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -15,6 +16,7 @@ import { MenuGlyph, uniqueMenuIcons, type MenuIcon } from "./MenuGlyph";
 import { useMenuSurface } from "./use-menu-surface";
 import { isInputMethodKey } from "./input-method";
 import { TooltipLayer } from "../../TooltipLayer";
+import { OverlaySuspended } from "./overlay-suspension";
 
 export interface MenuOption {
   value: string;
@@ -37,7 +39,7 @@ export function MenuSelect({
   icon,
   searchLabel,
   hint,
-  disabled = false,
+  disabled: triggerDisabled = false,
   busy = false,
   closeOnSelect = true,
   closeOnWindowBlur = true,
@@ -70,6 +72,8 @@ export function MenuSelect({
   triggerLabel?: string;
 }) {
   const t = useTranslation();
+  const suspended = useContext(OverlaySuspended);
+  const disabled = triggerDisabled || suspended;
   const id = useId();
   const localTrigger = useRef<HTMLButtonElement>(null);
   const trigger = triggerRef || localTrigger;

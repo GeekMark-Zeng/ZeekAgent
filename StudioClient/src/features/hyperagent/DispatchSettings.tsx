@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, text } from "../../state/records";
 import { Button, IconButton, Toggle } from "../../ui";
-import { useModalFocus } from "../shared/use-modal-focus";
+import { useDialogPortal } from "../shared/overlay-suspension";
 import { ExecutionCapacity } from "./ExecutionCapacity";
 
 export function DispatchSettings({ close }: { close: () => void }) {
@@ -22,7 +21,7 @@ export function DispatchSettings({ close }: { close: () => void }) {
   const pending = useRef(false);
   const attempt = useRef<{ value: string; key: string } | null>(null);
   const panel = useRef<HTMLElement>(null);
-  useModalFocus(panel, () => {
+  const portal = useDialogPortal(panel, () => {
     if (!pending.current) close();
   });
   const count = Number(windowSize);
@@ -57,7 +56,7 @@ export function DispatchSettings({ close }: { close: () => void }) {
       setSaving(false);
     }
   }
-  return createPortal(
+  return portal(
     <Localized>
       <div
         className="modal-backdrop"
@@ -142,6 +141,5 @@ export function DispatchSettings({ close }: { close: () => void }) {
         </section>
       </div>
     </Localized>,
-    document.querySelector(".app") ?? document.body,
   );
 }

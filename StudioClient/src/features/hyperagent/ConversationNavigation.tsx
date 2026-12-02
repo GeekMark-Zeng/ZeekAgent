@@ -1,9 +1,8 @@
 import { useRef } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { number, text, type RecordValue } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
-import { useModalFocus } from "../shared/use-modal-focus";
+import { useDialogPortal } from "../shared/overlay-suspension";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { compactRequirement } from "./RequirementText";
 import { objectiveStatus } from "./objective-status";
@@ -66,8 +65,8 @@ export function ConversationNavigation({ conversation, objective, newChat, openC
 export function ConversationDrawer({ close, ...props }: Props & { close: () => void }) {
   const t = useTranslation();
   const panel = useRef<HTMLElement>(null);
-  useModalFocus(panel, close);
-  return createPortal(<div className="modal-backdrop hyper-sessions-backdrop" onClick={event => {
+  const portal = useDialogPortal(panel, close);
+  return portal(<div className="modal-backdrop hyper-sessions-backdrop" onClick={event => {
     if (event.currentTarget === event.target) close();
   }}>
     <section ref={panel} className="hyper-sessions-drawer" role="dialog" aria-modal="true"
@@ -75,5 +74,5 @@ export function ConversationDrawer({ close, ...props }: Props & { close: () => v
       <IconButton icon="close" label="Close conversations" className="hyper-sessions-close" onClick={close} />
       <ConversationNavigation {...props} />
     </section>
-  </div>, document.querySelector(".app") ?? document.body);
+  </div>);
 }

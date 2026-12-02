@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MenuSelect } from "../src/features/shared/MenuSelect";
+import { OverlaySuspended } from "../src/features/shared/overlay-suspension";
 import { PreferencesProvider } from "../src/preferences";
 beforeEach(() => {
   const focus = HTMLElement.prototype.focus;
@@ -84,6 +85,21 @@ it("closes on outside interaction without making a selection", () => {
   const { select } = show();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});
+
+it("closes an open menu when its containing view suspends controls", () => {
+  const select = vi.fn();
+  const menu = (suspended: boolean) => <PreferencesProvider>
+    <OverlaySuspended.Provider value={suspended}>
+      <MenuSelect label="Mode" value="plan" options={options} onChange={select} icon="code" />
+    </OverlaySuspended.Provider>
+  </PreferencesProvider>;
+  const view = render(menu(false));
+  fireEvent.click(screen.getByRole("button"));
+  expect(screen.getByRole("listbox")).toBeTruthy();
+  view.rerender(menu(true));
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(select).not.toHaveBeenCalled();
 });

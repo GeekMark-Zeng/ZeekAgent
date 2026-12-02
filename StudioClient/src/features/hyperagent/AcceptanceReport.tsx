@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { downloadFile, request, saveVerificationMarkdown } from "../../bridge/channel-client";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { number, record } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
-import { useModalFocus } from "../shared/use-modal-focus";
+import { useDialogPortal } from "../shared/overlay-suspension";
 import { acceptanceMarkdown, type ReportSource } from "./acceptance-markdown";
 import { BrowserReportLink } from "./BrowserReportLink";
 
@@ -36,7 +35,7 @@ export function ReportReader({ source, close }: { source: ReportSource; close: (
     1 + (page + 1) * pageSize)].join("\n");
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [page]);
-  useModalFocus(ref, close);
+  const portal = useDialogPortal(ref, close);
   useEffect(() => {
     const controller = new AbortController();
     setError(""); setMarkdown(""); setPage(0);
@@ -71,7 +70,7 @@ export function ReportReader({ source, close }: { source: ReportSource; close: (
         notice(cause instanceof Error ? cause.message : String(cause));
     } finally { setSaving(false); }
   }
-  return createPortal(<div className="modal-backdrop" onClick={event => {
+  return portal(<div className="modal-backdrop" onClick={event => {
     if (event.target === event.currentTarget) close();
   }}>
     <section ref={ref} role="dialog" aria-modal="true" aria-label={title} className="modal hyper-report-reader">
@@ -91,7 +90,7 @@ export function ReportReader({ source, close }: { source: ReportSource; close: (
         {t("Download Markdown")}
       </Button></footer>
     </section>
-  </div>, document.querySelector(".app") ?? document.body);
+  </div>);
 }
 
 export function AcceptanceReport({ source }: { source: ReportSource }) {

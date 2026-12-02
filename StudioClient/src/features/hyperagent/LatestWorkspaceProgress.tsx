@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
-import { useModalFocus } from "../shared/use-modal-focus";
+import { useDialogPortal } from "../shared/overlay-suspension";
 import { OriginalReport } from "./WorkspaceReports";
 
 function ProgressReportDialog({
@@ -21,8 +20,8 @@ function ProgressReportDialog({
 }) {
   const panel = useRef<HTMLElement>(null);
   const t = useTranslation();
-  useModalFocus(panel, close);
-  return createPortal(
+  const portal = useDialogPortal(panel, close);
+  return portal(
     <div
       className="modal-backdrop"
       onMouseDown={(event) => {
@@ -45,7 +44,6 @@ function ProgressReportDialog({
         </div>
       </section>
     </div>,
-    document.querySelector(".app") ?? document.body,
   );
 }
 

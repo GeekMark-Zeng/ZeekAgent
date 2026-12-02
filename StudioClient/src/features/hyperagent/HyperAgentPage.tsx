@@ -13,6 +13,7 @@ import { serviceScope } from "../../state/service-scope";
 import { interruptedConnection } from "../../state/resource-errors";
 import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
+import { OverlaySuspended } from "../shared/overlay-suspension";
 import { HyperAgentDirectory } from "./HyperAgentDirectory";
 import { DispatchSettings } from "./DispatchSettings";
 import { ExecutionCapacity } from "./ExecutionCapacity";
@@ -658,16 +659,18 @@ function ConnectedCoordinator({ scope, openUserSettings }: { scope: string; open
         </Button>
       </div>}
       <fieldset className="hyper-connection-content" disabled={stale}>
-        <Coordination
-          key={epoch}
-          scope={scope}
-          epoch={epoch}
-          enabled={enabled}
-          openUserSettings={openUserSettings}
-          dispatchEnabled={dispatch}
-          capacity={capacity}
-          startup={record(state.row.startup_recovery)}
-        />
+        <OverlaySuspended.Provider value={stale}>
+          <Coordination
+            key={epoch}
+            scope={scope}
+            epoch={epoch}
+            enabled={enabled}
+            openUserSettings={openUserSettings}
+            dispatchEnabled={dispatch}
+            capacity={capacity}
+            startup={record(state.row.startup_recovery)}
+          />
+        </OverlaySuspended.Provider>
       </fieldset>
     </div>
   );

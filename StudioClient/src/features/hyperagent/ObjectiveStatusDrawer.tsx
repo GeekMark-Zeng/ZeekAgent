@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { IconButton } from "../../ui";
-import { useModalFocus } from "../shared/use-modal-focus";
+import { useDialogPortal } from "../shared/overlay-suspension";
 
 export function useObjectiveLayout(threshold = 760) {
   const ref = useRef<HTMLDivElement>(null);
@@ -38,8 +37,8 @@ export function ObjectiveStatusDrawer({
 }) {
   const t = useTranslation();
   const panel = useRef<HTMLElement>(null);
-  useModalFocus(panel, close);
-  return createPortal(
+  const portal = useDialogPortal(panel, close);
+  return portal(
     <div
       className="modal-backdrop hyper-drawer-backdrop"
       onClick={(event) => {
@@ -62,6 +61,5 @@ export function ObjectiveStatusDrawer({
         {children}
       </section>
     </div>,
-    document.querySelector(".app") ?? document.body,
   );
 }

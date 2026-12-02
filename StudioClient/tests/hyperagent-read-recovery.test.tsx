@@ -88,3 +88,20 @@ it("never restores cached authority after access is denied, including on a later
   await waitFor(() => expect(read).toHaveBeenCalledTimes(4));
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+
+it("suspends an open dispatch dialog and restores its unsaved settings after authority is confirmed", async () => {
+  const state = ok({ enabled: true, database_epoch: "db", max_active_work_items: 4, config_revision: 2 });
+  const read = vi.fn().mockResolvedValueOnce(state).mockRejectedValueOnce(interrupted())
+    .mockRejectedValueOnce(interrupted()).mockResolvedValueOnce(state);
+  const client = start(read);
+  fireEvent.click(await screen.findByRole("button", { name: "Dispatch settings" }));
+  const field = screen.getByRole("textbox", { name: "Maximum active work items" });
+  fireEvent.change(field, { target: { value: "6" } });
+  act(() => client.api.refresh("getHyperAgent"));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  const restored = await screen.findByRole("textbox", { name: "Maximum active work items" }) as HTMLInputElement;
+  expect(restored.value).toBe("6");
+  expect(bridge.request.mock.calls.some(([op]) => op === "updateHyperAgent")).toBe(false);
+});
