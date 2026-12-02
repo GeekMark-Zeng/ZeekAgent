@@ -30,6 +30,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity 
     unmet_prerequisite,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.placement_rows import (
+    PLACEMENT_BATCH,
     requirement_values,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -265,19 +266,20 @@ class AvailableRequirements:
 
     def take(
         self,
-        row: HyperTargetResolution,
+        outcome: str,
+        reference: str | None,
         workspace: HyperWorkspaceSummary | None,
         bound_item: str | None,
     ) -> tuple[str, str | None] | None:
         if bound_item is not None:
             if workspace and bound_item not in self.assigned_items:
-                for requirement in self.by_item.get((row.outcome, workspace.id, bound_item), ()):
+                for requirement in self.by_item.get((outcome, workspace.id, bound_item), ()):
                     if requirement not in self.used:
                         return requirement, bound_item
             return None
-        if workspace and (owned := self.next_for(self.owned, workspace.id, row.outcome)):
+        if workspace and (owned := self.next_for(self.owned, workspace.id, outcome)):
             return owned
-        return self.next_for(self.unassigned, row.workspace_reference, row.outcome)
+        return self.next_for(self.unassigned, reference, outcome)
 
 
 async def requirement_for(
@@ -289,7 +291,10 @@ async def requirement_for(
     available = await AvailableRequirements.load(
         connection, row.objective_id, row.input_revision, settings, {row.outcome}
     )
-    return available.take(row, workspace, None) or (await create_requirement(connection, row), None)
+    return available.take(row.outcome, row.workspace_reference, workspace, None) or (
+        await create_requirement(connection, row),
+        None,
+    )
 
 
 async def create_requirement(connection: AsyncConnection, row: HyperTargetResolution) -> str:
@@ -451,6 +456,8 @@ async def publish_edges(
     revision: int,
     requirement_ids: list[str],
     edges: list[HyperPlanDependency],
+    *,
+    pending_items: list[str] | None = None,
 ) -> bool:
     previous = await connection.scalar(
         select(func.max(plan_outcomes.c.input_revision)).where(
@@ -523,7 +530,19 @@ async def publish_edges(
                 updated_at=utc_now().isoformat(),
             )
         )
-    await refresh_readiness(connection, objective, revision)
+    if pending_items is None or len(pending_items) >= PLACEMENT_BATCH:
+        await refresh_readiness(connection, objective, revision)
+    elif pending_items:
+        # A first plan inserts new roots ready. Check only its materialized dependents against
+        # the actual grants after every edge has been bound in this same transaction.
+        now = utc_now().isoformat()
+        await connection.execute(
+            readiness_update(True),
+            [
+                dict(ready_goal=objective, ready_revision=revision, ready_at=now, ready_item=item)
+                for item in pending_items
+            ],
+        )
     current_edges = {
         (
             requirement_ids[e.upstream_index],

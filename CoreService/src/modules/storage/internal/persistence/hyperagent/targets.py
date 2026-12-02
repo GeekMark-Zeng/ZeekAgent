@@ -301,6 +301,18 @@ class TargetJournal:
             raise ValueError("An admitted plan must declare its prerequisites.")
         if len(plan.proposals) >= PLACEMENT_BATCH:
             await tx.prepare_bulk_write()
+        pending_items: list[str] | None = None
+        if (
+            source["input_revision"] == 1
+            and len(plan.proposals) >= PLACEMENT_BATCH
+            and not (native.by_index or native.pending)
+            and not await tx.connection.scalar(
+                select(plan_outcomes.c.requirement_id)
+                .where(plan_outcomes.c.objective_id == source["objective_id"])
+                .limit(1)
+            )
+        ):
+            pending_items = []
         previous = await previous_workspaces(tx.connection, source, plan, self.policy)
         writes = PlacementRows(
             source["objective_id"],
@@ -403,6 +415,39 @@ class TargetJournal:
             elif prior_placement:
                 workspace = prior_placement.workspace
                 offered, selection = [workspace], (workspace, "binding")
+            if pending:
+                requirement_id, prior_owner = pending.requirement, pending.prior_owner
+            elif pin and pin.new_session_task:
+                requirement_id, prior_owner = (
+                    writes.new_requirement(source["id"], proposal.outcome),
+                    None,
+                )
+            elif (
+                prior_placement
+                and (prior_placement.native or prior_placement.keep_queued_source)
+                and prior_placement.requirement not in inherited
+            ):
+                requirement_id, prior_owner = prior_placement.requirement, prior_placement.item
+            else:
+                reused = available.take(
+                    proposal.outcome,
+                    reference or None,
+                    selection[0] if selection and index not in continuations else None,
+                    prior_placement.item if prior_placement else None,
+                )
+                requirement_id, prior_owner = reused or (
+                    writes.new_requirement(source["id"], proposal.outcome),
+                    None,
+                )
+            placement = selection if not bound else None
+            require_original = placement is not None and (
+                index in continuations or requirement_id in inherited
+            )
+            item = (
+                writes.work_item(index, placement[0].id, requirement_id, prior_owner)
+                if placement and not require_original
+                else None
+            )
             row = HyperTargetResolution(
                 id=placement_id("htarget"),
                 version=1,
@@ -412,30 +457,18 @@ class TargetJournal:
                 proposal_index=index,
                 outcome=proposal.outcome,
                 workspace_reference=reference or None,
-                state="needs_choice" if offered else "needs_reference",
-                candidates=offered,
-                workspace=None,
-                basis=None,
-                work_item_id=None,
+                state="registered"
+                if item
+                else "needs_choice"
+                if offered or require_original
+                else "needs_reference",
+                candidates=[] if require_original else offered,
+                workspace=placement[0] if placement else None,
+                basis=placement[1] if placement else None,
+                work_item_id=item,
+                existing_task_required=require_original,
                 answer_text=None,
             )
-            if pending:
-                requirement_id, prior_owner = pending.requirement, pending.prior_owner
-            elif pin and pin.new_session_task:
-                requirement_id, prior_owner = writes.new_requirement(row), None
-            elif (
-                prior_placement
-                and (prior_placement.native or prior_placement.keep_queued_source)
-                and prior_placement.requirement not in inherited
-            ):
-                requirement_id, prior_owner = prior_placement.requirement, prior_placement.item
-            else:
-                reused = available.take(
-                    row,
-                    selection[0] if selection and index not in continuations else None,
-                    prior_placement.item if prior_placement else None,
-                )
-                requirement_id, prior_owner = reused or (writes.new_requirement(row), None)
             requirement_ids.append(requirement_id)
             if (
                 (pin or index in continuations)
@@ -462,15 +495,12 @@ class TargetJournal:
                 await native_bindings.bind(
                     tx.connection, row, pin_id, decision["database_epoch"], now
                 )
-            elif selection:
-                writes.register(
-                    row,
-                    *selection,
-                    requirement=requirement_id,
-                    prior_owner=prior_owner,
-                    require_original=index in continuations or requirement_id in inherited,
-                )
             writes.add_outcome(row, requirement_id)
+            if pending_items is not None and row.work_item_id:
+                if prior_owner:
+                    pending_items = None
+                elif writes.dependents is not None and index in writes.dependents:
+                    pending_items.append(row.work_item_id)
             if len(writes.nodes) >= PLACEMENT_BATCH:
                 await writes.flush(tx)
             available.record(requirement_id, row.work_item_id)
@@ -502,6 +532,7 @@ class TargetJournal:
             source["input_revision"],
             requirement_ids,
             plan.dependencies,
+            pending_items=pending_items,
         )
         return changed, retained
 
