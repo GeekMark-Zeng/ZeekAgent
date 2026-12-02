@@ -25,7 +25,7 @@
     "desktop:pack": "npm run prepare:sidecar && npm run build && electron-builder --win --dir --x64 --publish never",
     "test:desktop-live": "node scripts/test-desktop-live.mjs",
     "setup:electron": "install-electron",
-    "test:build": "node --test tests/generated-directory.test.mjs",
+    "test:build": "node --test tests/generated-directory.test.mjs tests/sidecar-fingerprint.test.mjs",
     "test:installer": "node --test tests/nsis-paths.test.mjs"
   },
   "dependencies": {

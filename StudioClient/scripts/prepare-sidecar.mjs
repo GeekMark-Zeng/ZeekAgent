@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -11,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { prepareBrowserSdk } from "./prepare-browser-sdk.mjs";
+import { sidecarFingerprint } from "./sidecar-fingerprint.mjs";
 import {
   assertRuntimeStopped,
   replaceGeneratedDirectory,
@@ -50,39 +50,7 @@ function run(command, args, cwd = studio, capture = false) {
     );
   return result.stdout?.trim();
 }
-function walk(directory) {
-  return readdirSync(directory, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => {
-      if (
-        ["__pycache__", "target", "node_modules"].includes(entry.name) ||
-        entry.name.endsWith(".egg-info")
-      )
-        return [];
-      const path = join(directory, entry.name);
-      return entry.isDirectory() ? walk(path) : [path];
-    });
-}
-function fingerprint() {
-  const hash = createHash("sha256").update(pythonVersion).update(target);
-  for (const file of [
-    join(core, "uv.lock"),
-    join(core, "pyproject.toml"),
-    join(core, "build_backend.py"),
-    ...walk(join(core, "src")),
-    ...walk(join(studio, "sidecar")).filter(
-      (file) => file.endsWith(".py") && !file.includes(`${sep}tests${sep}`),
-    ),
-    import.meta.filename,
-    join(studio, "scripts/prepare-browser-sdk.mjs"),
-    join(studio, "scripts/prepare-node-license.mjs"),
-    join(studio, "scripts/prepare-provider-sdks.py"),
-    join(studio, "scripts/generated-directory.mjs"),
-  ]) {
-    hash.update(file.slice(studio.length)).update(readFileSync(file));
-  }
-  return hash.digest("hex");
-}
+const fingerprint = () => sidecarFingerprint(studio, pythonVersion, target);
 const marker = join(destination, "studio-runtime.json");
 const sourceHash = fingerprint();
 if (!process.argv.includes("--force") && existsSync(marker)) {

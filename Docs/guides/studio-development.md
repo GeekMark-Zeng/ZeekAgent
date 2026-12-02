@@ -24,6 +24,8 @@ npm.cmd run desktop:dev
 
 正常启动不设置 profile，不清空数据。`desktop:dev` 准备 Python 运行时、编译宿主、启动固定端口 Vite 与客户端。修改 React/CSS 可热更新；修改宿主、监督器或服务后，关闭客户端再构建重启。若构建提示运行时仍被占用，等待正常退出并核对日志，不强行删除运行时目录。
 
+运行时缓存记录构建所用的 Node 版本，该版本也随浏览器验证 SDK 分发。升级构建机的 Node 或修改浏览器启动脚本后，下次准备会重新装配运行时。在 CoreService 源目录单独生成的开发用 `node.exe` 和许可证副本不会触发重建。
+
 | 命令 | 用途 |
 |---|---|
 | `npm run build` | 类型检查、生产 React、主进程与 preload |
