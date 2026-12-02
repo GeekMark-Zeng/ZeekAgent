@@ -5,6 +5,12 @@ reviewed: 2026-12-02
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-02 工作区工单改为浮动卡片
+
+目标状态中的每张卡片对应一张工作区工单。展开后先看验收与证据，再看原指令、汇报和工作区会话。只有一项已通过的内置验收时，结论合并为一行。多项检查、未完成的验收和待处理操作保留各自的结果与入口。已派发工单的模型、权限和管理操作默认收起。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告)
+
+使用七工作区审计中的 HA29-Data 工单复验。界面回放覆盖 260、328 和 696 像素栏宽、中英文和深浅主题，检查展开与收起时的内容边界。四个相关测试文件累计 78 个不同用例通过，覆盖单项结论、多项检查、证据跳转及带确认的管理操作。
+
 ## 2026-12-02 综合复核显示拒签原因
 
 综合复核可以将事实冲突、遗漏交付项、引文不符、执行权限无凭据和行动建议缺乏支持分别显示在目标面板与阶段报告中。工作区和协调方的正式结果继续通过同一 Markdown 阅读器查看和导出。[七工作区新会话复验](../../verification/core-service/hyperagent-release-synthesis-2026-12-02.md#同题全新会话复验)

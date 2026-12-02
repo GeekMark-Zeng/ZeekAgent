@@ -58,6 +58,8 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
     client.selectSession(text(task.session_id), source);
   };
   const verification = text(delivery.verification_status);
+  const singleAcceptancePassed = verification === "completed" && checks.length === 1
+    && checks[0].name === "acceptance" && checks[0].status === "passed";
   const activity = text(task.activity);
   const reason = text(execution.reason);
   const reasonLabel = reasonLabels[activity];
@@ -71,7 +73,13 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
         </aside>
       )}
       {verification && (
-        <p>{t(verificationLabels[verification] || verification)}</p>
+        <div className="hyper-verification-heading">
+          <Glyph name="checklist" size={16} />
+          <strong>
+            {t(singleAcceptancePassed ? "Task acceptance" : verificationLabels[verification] || verification)}
+          </strong>
+          {singleAcceptancePassed && <span className="hyper-check-passed">{t("Passed")}</span>}
+        </div>
       )}
       {execution.has_unknown_operations === true && sessionId && (
         <WorkItemOperations key={sessionId + ":" + runId} sessionId={sessionId} runId={runId} open={open} />
@@ -80,11 +88,11 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
       {!!execution.delivery_gap && (
         <p>{t("The published reply could not be verified.")}</p>
       )}
-      {checks.length > 0 && (
+      {checks.length > 0 && !singleAcceptancePassed && (
         <ul className="hyper-checks">
           {checks.map((check) => (
             <li key={text(check.name)}>
-              <span data-no-i18n>{text(check.name)}</span>
+              <span data-no-i18n>{check.name === "acceptance" ? t("Task acceptance") : text(check.name)}</span>
               <span className={"hyper-check-" + text(check.status)}>
                 {t(checkLabels[text(check.status)] || text(check.status))}
               </span>
@@ -146,7 +154,7 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
               })
             }
           >
-            {t("Open final reply")}
+            <Glyph name="chat" size={14} />{t("Open final reply")}
           </button>
         )}
         {!!execution.checkpoint_id && (
@@ -162,7 +170,7 @@ export function WorkspaceExecution({ task }: { task: RecordValue }) {
               })
             }
           >
-            {t("Open checkpoint")}
+            <Glyph name="history" size={14} />{t("Open checkpoint")}
           </button>
         )}
       </div>

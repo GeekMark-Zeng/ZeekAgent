@@ -504,6 +504,48 @@ it("loads the whole objective only when requested and returns to page counts wit
   expect(reads).toEqual(["listHyperTasks", "getHyperObjectiveProgress"]);
 });
 
+it("opens a work card with its own evidence and keeps management behind a separate disclosure", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const task = {
+    id: "audit", objective_id: "release", workspace_id: "ledger", workspace_name: "Data",
+    outcome: "Reconcile the two ledgers", activity: "execution_finished", session_id: "source", run_id: "run",
+    input_revision: 2, management_state: "managed", execution: {
+      generation: 1, verification_strategy: "standard",
+      delivery: { verification_status: "completed", message_id: "reply" },
+      checks: [{ name: "acceptance", status: "passed" }, { name: "Ledger totals", status: "passed" }],
+    },
+  };
+  const other = { id: "handoff", workspace_name: "Ops", outcome: "Document the handoff", activity: "ready" };
+  bridge.request.mockImplementation(async op => ({
+    status: 200, headers: {}, data: op === "listHyperTasks" ? { items: [task, other] }
+      : op === "getHyperTask" ? task : { database_epoch: "epoch", items: [] },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <WorkItemQueue goal="release" revision={2} total={2} />
+  </ClientTestContext></PreferencesProvider>);
+  const card = within(await screen.findByRole("article", { name: task.outcome }));
+  const toggle = card.getByRole("button", { name: /Reconcile the two ledgers/ });
+  fireEvent.click(toggle);
+  const result = within(await card.findByRole("region", { name: "Workspace execution" }));
+  expect(result.getByText("Task acceptance")).toBeTruthy();
+  expect(result.getByText("Ledger totals")).toBeTruthy();
+  const settings = card.getByText("Execution settings and controls", { selector: "summary" });
+  expect(settings.closest("details")?.open).toBe(false);
+  fireEvent.click(settings);
+  expect(settings.closest("details")?.open).toBe(true);
+  expect(card.getByText("Source revision")).toBeTruthy();
+  fireEvent.click(result.getByRole("button", { name: "Open final reply" }));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("ledger");
+  expect(context.selectSession).toHaveBeenCalledWith("source", expect.objectContaining({
+    kind: "message", id: "reply", runId: "run", generation: 1,
+  }));
+  fireEvent.click(toggle);
+  expect(card.queryByRole("region", { name: "Workspace execution" })).toBeNull();
+  expect(within(screen.getByRole("article", { name: other.outcome })).getByRole("button")
+    .getAttribute("aria-expanded")).toBe("false");
+});
+
 it("updates an open work item when an unrelated ordinary run takes the last slot", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext();

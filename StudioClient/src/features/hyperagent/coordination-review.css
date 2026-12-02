@@ -88,10 +88,6 @@
 .hyper-focused-assignment h3:focus { outline: none; }
 .hyper-focused-activity { display: flex; align-items: center; gap: .4rem; color: var(--blue); }
 .hyper-focused-assignment code { overflow-wrap: anywhere; }
-.hyper-focused-assignment .hyper-task-detail {
-  margin-inline-start: 0; border-inline-start: 0; padding-inline-start: 0;
-}
-.hyper-focused-assignment .hyper-objective-technical[open] > div { display: flex; justify-content: space-between; }
 .hyper-requirement-evidence p { margin: .3rem 0; }
 .hyper-open-report { color: var(--blue); }
 .hyper-report-originals { margin-block: .4rem; font-size: .88em; }

@@ -96,6 +96,19 @@ const run = {
   },
 };
 
+it("summarizes a single passed acceptance check without repeating the completed verdict", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkspaceExecution task={{ ...task, execution: {
+      generation: 1, delivery: { verification_status: "completed" },
+      checks: [{ name: "acceptance", status: "passed", required: true }],
+    } }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText("Task acceptance")).toBeTruthy();
+  expect(screen.getByText("Passed")).toBeTruthy();
+  expect(screen.queryByText("Verification completed")).toBeNull();
+});
+
 it("starts only the selected deferred work item using its observed version", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockResolvedValue({

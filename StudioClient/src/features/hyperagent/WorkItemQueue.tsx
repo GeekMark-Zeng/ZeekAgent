@@ -105,31 +105,8 @@ export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; g
       </Localized>
     );
   const preferences = record(info.row.requested_settings);
-  const settings = <>
-        {!!info.row.management_state && <TaskControls key={id} task={info.row} />}
-        <div>
-          <span>Source revision</span>
-          <b>{number(info.row.input_revision)}</b>
-        </div>
-        {record(info.row.execution).verification_strategy ? (
-          <div>
-            <span>Verification strategy</span>
-            <b>{record(info.row.execution).verification_strategy === "goal" ? "Goal" : "Standard"}</b>
-          </div>
-        ) : null}
-        {!info.row.settings_revision && preferences.model_ref ? (
-          <div>
-            <span>Requested model</span>
-            <b data-no-i18n>{text(preferences.model_ref)}</b>
-          </div>
-        ) : null}
-        {!info.row.settings_revision && preferences.permission_level ? (
-          <div>
-            <span>Requested permission</span>
-            <b>{text(preferences.permission_level)}</b>
-          </div>
-        ) : null}
-  </>;
+  const linked = !!info.row.session_id && !!info.row.workspace_id;
+  const strategy = record(info.row.execution).verification_strategy;
   return (
     <Localized>
       <div className="hyper-task-detail">
@@ -137,25 +114,30 @@ export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; g
           <Glyph name={activityAppearance(text(info.row.activity)).icon} size={14} />
           {t(labels[text(info.row.activity)] || "Source unavailable")}</p>}
         {info.row.dispatch_reason ? (
-          <p title={text(info.row.dispatch_reason)}>
+          <p className="hyper-task-notice" title={text(info.row.dispatch_reason)}>
+            <Glyph name="warning" size={15} />
             {dispatchReasons[text(info.row.dispatch_reason)] ??
               text(info.row.dispatch_reason)}
           </p>
         ) : null}
-        {info.row.session_id && info.row.workspace_id ? (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              client.selectWorkspace(text(info.row.workspace_id));
-              client.selectSession(text(info.row.session_id));
-            }}
-          >
-            Open workspace conversation
-          </button>
-        ) : null}
-        {info.row.session_id && info.row.workspace_id
-          ? <ReceivedInstructions task={info.row} initiallyOpen={focused} /> : null}
+        {linked && <WorkspaceExecution task={info.row} />}
+        {linked && (
+          <section className="hyper-task-records" aria-label={t("Workspace records")}>
+            <div className="hyper-records-heading">
+              <strong>{t("Workspace records")}</strong>
+              <button type="button" className="text-button" onClick={() => {
+                client.selectWorkspace(text(info.row.workspace_id));
+                client.selectSession(text(info.row.session_id));
+              }}>
+                {t("Open workspace conversation")}<Glyph name="right" size={13} />
+              </button>
+            </div>
+            <div className="hyper-records-links">
+              <ReceivedInstructions task={info.row} initiallyOpen={focused} />
+              <TaskReports task={info.row} />
+            </div>
+          </section>
+        )}
         {number(info.row.dependency_count ?? row.dependency_count) > 0 && (
           <><Dependencies
             key={String(info.row.input_revision) + ":" + number(info.row.dependency_revision)}
@@ -163,13 +145,25 @@ export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; g
             goal={goal}
           /><JointHistory goal={goal} task={info.row} initiallyOpen={focused} /></>
         )}
-        {info.row.session_id && info.row.workspace_id ? <>
-          <WorkspaceExecution task={info.row} />
-          <TaskReports task={info.row} />
-        </> : null}
-        {focused ? <details className="hyper-objective-technical">
-          <summary>{t("Execution settings and controls")}</summary>
-          {settings}</details> : settings}
+        <details className="hyper-work-settings" open={!focused && (!linked || !!info.row.dispatch_reason)}>
+          <summary>
+            <Glyph name="settings" size={15} />{t("Execution settings and controls")}
+            <Glyph name="chevron" size={13} />
+          </summary>
+          <div className="hyper-work-settings-body">
+            <dl className="hyper-work-metadata">
+              <dt>Source revision</dt><dd>{number(info.row.input_revision)}</dd>
+              {!!strategy && <><dt>Verification strategy</dt><dd>{strategy === "goal" ? "Goal" : "Standard"}</dd></>}
+              {!info.row.settings_revision && !!preferences.model_ref && <>
+                <dt>Requested model</dt><dd data-no-i18n>{text(preferences.model_ref)}</dd>
+              </>}
+              {!info.row.settings_revision && !!preferences.permission_level && <>
+                <dt>Requested permission</dt><dd>{text(preferences.permission_level)}</dd>
+              </>}
+            </dl>
+            {!!info.row.management_state && <TaskControls key={id} task={info.row} />}
+          </div>
+        </details>
       </div>
     </Localized>
   );
@@ -197,7 +191,7 @@ function Items({ goal, state, total, filter }: {
           state = text(row.activity) || text(row.state);
         const appearance = activityAppearance(state);
         return (
-          <section key={id}>
+          <article key={id} className="hyper-work-card" aria-labelledby={prefix + id + "-title"}>
             <button
               type="button"
               className="hyper-task-row"
@@ -206,30 +200,24 @@ function Items({ goal, state, total, filter }: {
               aria-controls={open ? prefix + id : undefined}
               onClick={() => setExpanded(open ? "" : id)}
             >
-              <span className="hyper-task-symbol" aria-hidden="true">
-                <Glyph
-                  name={appearance.icon}
-                  size={16}
-                  className={appearance.busy ? "hyper-spinning" : undefined}
-                />
-              </span>
-              <span className="hyper-task-copy">
-                <span className="hyper-task-name">
-                  <strong data-no-i18n>{text(row.outcome)}</strong>
-                  {row.priority === "urgent" && ["ready", "waiting_capacity", "waiting_dependency", "waiting_session"]
-                    .includes(state) && (
-                    <span className="hyper-priority-mark" role="img" aria-label={t("Prioritized")} title={t("Prioritized")}>
-                      <Glyph name="priority" weight="fill" size={13} />
-                    </span>
-                  )}
+              {!!row.workspace_name && (
+                <span className="hyper-task-workspace">
+                  <Glyph name="folder" size={14} /><span data-no-i18n>{text(row.workspace_name)}</span>
                 </span>
-                <small>
-                  <span data-no-i18n>{text(row.workspace_name)}</span>
-                  {" · "}
-                  <span className="hyper-task-status">
-                    {t(labels[state] || state)}
+              )}
+              <span className="hyper-task-name">
+                <strong id={prefix + id + "-title"} data-no-i18n>{text(row.outcome)}</strong>
+                {row.priority === "urgent" && ["ready", "waiting_capacity", "waiting_dependency", "waiting_session"]
+                  .includes(state) && (
+                  <span className="hyper-priority-mark" role="img"
+                    aria-label={t("Prioritized")} title={t("Prioritized")}>
+                    <Glyph name="priority" weight="fill" size={13} />
                   </span>
-                </small>
+                )}
+              </span>
+              <span className="hyper-task-status">
+                <Glyph name={appearance.icon} size={13} className={appearance.busy ? "hyper-spinning" : undefined} />
+                {t(labels[state] || state)}
               </span>
               <Glyph name={open ? "caret" : "chevron"} size={13} className="hyper-row-chevron" />
             </button>
@@ -238,7 +226,7 @@ function Items({ goal, state, total, filter }: {
                 <TaskDetail row={row} goal={goal} />
               </div>
             )}
-          </section>
+          </article>
         );
       })}
       <Pager page={page} />

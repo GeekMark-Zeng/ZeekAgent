@@ -465,47 +465,17 @@
 .hyper-queue {
   margin-block: 1rem;
 }
-.hyper-queue-title,
-.hyper-task-detail > div:not(.hyper-prerequisites) {
+.hyper-queue-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.hyper-queue-title {
-  padding-block-end: 6px;
 }
 .hyper-queue-title .menu-select-trigger {
   min-height: 26px;
   width: auto;
   max-width: 165px;
 }
-.hyper-task-list > section {
-  border-bottom: 1px solid var(--line);
-}
-.hyper-task-row {
-  display: flex;
-  align-items: baseline;
-  width: 100%;
-  gap: 7px;
-  padding: 9px 2px;
-  text-align: start;
-  background: transparent;
-  color: var(--text);
-  border: 0;
-}
-.hyper-task-row:hover {
-  background: var(--hover);
-}
-.hyper-task-row > svg {
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.hyper-task-row > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.hyper-task-row small,
 .hyper-prerequisites small {
   display: block;
   margin-top: 3px;
@@ -527,9 +497,6 @@
 .hyper-check-failed {
   color: var(--red);
 }
-.hyper-execution {
-  margin-block: 8px;
-}
 .hyper-execution p {
   margin: 4px 0;
   overflow-wrap: anywhere;
@@ -538,11 +505,6 @@
   list-style: none;
   padding: 0;
   margin: 6px 0;
-}
-.hyper-checks li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
 }
 .hyper-checks li span:first-child {
   min-width: 0;
@@ -570,15 +532,6 @@
 .hyper-subject span:last-child {
   color: var(--muted);
   overflow-wrap: anywhere;
-}
-.hyper-task-detail {
-  margin: 0 0 10px 9px;
-  padding: 2px 10px;
-  border-inline-start: 1px solid var(--line);
-  font-size: 0.93em;
-}
-.hyper-task-detail > div > span:first-child {
-  color: var(--muted);
 }
 .hyper-task-detail b {
   font-weight: 500;

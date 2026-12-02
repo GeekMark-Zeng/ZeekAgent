@@ -162,38 +162,6 @@
 @container (max-width: 235px) {
   .hyper-capacity dl.hyper-slot-counts { grid-template-columns: 1fr; }
 }
-.hyper-queue-title {
-  padding: 4px 0 8px;
-  border-bottom: 1px solid var(--line);
-}
-.hyper-task-row {
-  --status-ink: var(--muted);
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 14px;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 3px;
-  border-radius: 0;
-}
-.hyper-task-row[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--blue) 7%, transparent);
-}
-.hyper-task-symbol {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: var(--status-ink);
-  background: color-mix(in srgb, var(--status-ink) 10%, transparent);
-}
-.hyper-task-row .hyper-task-copy strong {
-  display: block;
-  line-height: 1.4;
-  font-weight: 600;
-}
-.hyper-task-row .hyper-task-copy small { line-height: 1.4; }
-.hyper-task-status { color: var(--status-ink); }
 .hyper-execution-reason {
   border-inline-start: 2px solid var(--status-ink);
   padding: 2px 0 2px 10px;
@@ -216,7 +184,6 @@
   font-size: .86em;
 }
 .hyper-count-time .icon-button { width: 24px; height: 24px; }
-.hyper-row-chevron { justify-self: end; }
 .hyper-task-controls > .hyper-queue-priority {
   justify-content: space-between;
   padding: 3px 0 9px;
@@ -242,7 +209,6 @@
 .hyper-priority-button:hover { background: var(--hover); color: var(--text); }
 .hyper-priority-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .hyper-priority-button[aria-pressed="true"] { color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); }
-.hyper-task-name { display: flex; align-items: baseline; gap: 6px; }
 .hyper-priority-mark { color: var(--amber); flex: 0 0 auto; align-self: center; }
 .hyper-spinning { animation: hyper-rotation 1.3s linear infinite; }
 .hyper-directory-receipt {

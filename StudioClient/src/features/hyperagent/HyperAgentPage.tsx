@@ -39,6 +39,7 @@ import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./Notifica
 import "./objectives.css";
 import "./coordination-console.css";
 import "./coordination-review.css";
+import "./work-item-cards.css";
 import "./conversations.css";
 
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
