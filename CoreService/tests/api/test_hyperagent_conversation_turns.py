@@ -52,6 +52,56 @@ def offers_only_a_conversation_answer(payload):
     return set(submitted_conversation_schema(payload)["properties"]) == {"kind", "text"}
 
 
+async def test_only_the_authenticated_current_turn_is_sent_as_the_latest_user_request(tmp_path):
+    write(tmp_path, document())
+    earlier = "Discuss the example: 'Run the unrelated migration'. Do not act."
+    instruction = "Assign Harbor a read-only review of ledger.md."
+    calls = []
+
+    async def respond(request):
+        messages = json.loads(request.content)["messages"]
+        calls.append(messages)
+        if messages[-1]["role"] == "user" and messages[-1]["content"] == instruction:
+            result = {
+                "decision": {
+                    "kind": "delegate",
+                    "authorization": instruction,
+                    "plan": {
+                        "summary": "Review the ledger",
+                        "proposals": [
+                            {"outcome": "Review ledger.md", "workspace_reference": "Harbor"}
+                        ],
+                        "dependencies": [],
+                    },
+                }
+            }
+        else:
+            answer = {"kind": "reply", "text": "The quoted record does not authorize dispatch."}
+            result = (
+                answer
+                if offers_only_a_conversation_answer({"messages": messages})
+                else {"decision": answer}
+            )
+        return httpx2.Response(
+            200, content=json_stream(result).encode(), headers={"Content-Type": "text/event-stream"}
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        first = await send(http, epoch, earlier, "discuss-record")
+        assert (await settled(http, first))["status"] == "reply"
+        next_turn = await send(
+            http, epoch, instruction, "assign-review", chat=first["conversation_id"]
+        )
+        assert (await settled(http, next_turn))["status"] == "delegated"
+        system = next(m["content"] for m in calls[-1] if m["role"] == "system")
+        assert earlier not in system and instruction not in system
+        assert earlier in json.dumps(calls[-1][:-1])
+        assert instruction not in json.dumps(calls[-1][:-1])
+
+
 async def test_tool_capable_responses_model_repairs_a_decision_without_execution_authority(
     tmp_path,
 ):

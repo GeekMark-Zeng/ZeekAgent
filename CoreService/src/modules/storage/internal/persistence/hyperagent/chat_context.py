@@ -117,7 +117,6 @@ async def chat_context(
         "conversation": history,
         "earlier_messages_omitted": len(history) < len(entries),
         "objective": facts,
-        "message": body.text,
         "designated_files": [file.model_dump(mode="json") for file in body.file_handoffs],
         "continues_a_selected_result": body.continue_from is not None,
     }
