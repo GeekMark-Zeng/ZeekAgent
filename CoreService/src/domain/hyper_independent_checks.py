@@ -20,6 +20,25 @@ _LIMIT = re.compile(
     re.I,
 )
 
+# Only generic local verification may be inferred from a plan. Paths, quoted data,
+# qualifiers and other actions require an explicit assignment of the source passage.
+_GENERIC_CHECK = re.compile(
+    r"(?:(?:please|run|add|complete|perform|regression|tests?|and|verify|validate|check|acceptance|"
+    r"each|workspace|project|separately|individually|independently|the|its|work)\b[\s,]*)+"
+    r"|(?:(?:\u8bf7|\u5206\u522b|\u5404\u81ea|\u5de5\u4f5c\u533a|\u9879\u76ee|"
+    r"\u8865\u9f50|\u6dfb\u52a0|\u6267\u884c|\u8fdb\u884c|\u5b8c\u6210|\u5b9e\u9645|"
+    r"\u56de\u5f52|\u6d4b\u8bd5|\u9a8c\u6536|\u9a8c\u8bc1|\u6838\u9a8c|\u5e76|\u4e14|\u548c)\s*)+",
+    re.I,
+)
+
+
+def generic_local_check(quote: str) -> bool:
+    return bool(
+        re.search(r"\beach (?:workspace|project)\b|\u5206\u522b|\u5404\u81ea", quote, re.I)
+        and _VERIFY.search(quote)
+        and _GENERIC_CHECK.fullmatch(quote.strip(" \t\r\n,.!\uff0c\u3002\uff01"))
+    )
+
 
 class IndependentCheck(HyperSourceAssignment):
     """A projection of coincident claims; every listed receiver owns the check locally."""

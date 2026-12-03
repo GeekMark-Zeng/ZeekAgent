@@ -33,6 +33,7 @@ from zeekagent.modules.contracts.api.provider_identity import activation_digest
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
+from zeekagent.modules.hyperagent.api.local_acceptance import bind_local_checks, group_local_phases
 from zeekagent.modules.hyperagent.api.plans import (
     bind_addressed_audits,
     bind_sole_source_owners,
@@ -326,6 +327,8 @@ class CoordinatorWorker:
         plan = bind_sole_source_owners(plan)
         if len(sources) == 1 and original.revision == 1 and not original.file_rules:
             plan = bind_addressed_audits(plan, original.work)
+            plan = bind_local_checks(plan, original.work)
+            plan = group_local_phases(plan, original.work)
         if fresh_source:
             require_single_receiver_coverage(plan, original.text)
         for checked in checked_bindings.values():
