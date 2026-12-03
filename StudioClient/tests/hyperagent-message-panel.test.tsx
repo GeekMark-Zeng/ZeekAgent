@@ -29,6 +29,14 @@ function mount(content: ReactNode) {
   return (next: ReactNode) => view.rerender(wrap(next));
 }
 
+it("explains an invalid coordination reply and keeps its retry on the original message", () => {
+  mount(<ConversationTurn row={{ id: "turn", text: "Review the ledger.", status: "failed",
+    reason: "structured_validation_failed" }} epoch="db" />);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain("The model returned an unreadable decision. Retry this message.");
+  expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
 it("shows accepted chat activity in the assistant turn and replaces it with the formatted reply", () => {
   const turn = { id: "turn", conversation_id: "chat", text: "Review **inventory**", status: "pending" };
   const update = mount(<ConversationTurn row={turn} epoch="db" />);

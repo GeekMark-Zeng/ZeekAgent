@@ -96,6 +96,7 @@ export function ConversationTurn({
 }
 
 const failureReasons: Record<string, string> = {
+  structured_validation_failed: "The model returned an unreadable decision. Retry this message.",
   model_not_configured: "Choose a coordination model, then retry.",
   coordination_source_changed: "The original instruction or its designated files changed.",
 };

@@ -26,42 +26,41 @@ async def validated_json(
     *,
     json_mode: bool,
     report_recovery: bool,
-    report_tool: bool = False,
+    result_tool: bool = False,
     validate: Callable[[Any], dict[str, Any]] | None = None,
     initial_response: ModelResponse[Any] | None = None,
 ) -> ModelResponse[Any]:
     validator = Draft202012Validator(schema)
     name = str(schema.get("title", "response_format"))
-    report_tool = report_tool and report_recovery
     directive = HumanMessage(
         content=(
             f"Call {name} once with only the fields requested, based on the recorded evidence. "
             "No execution tools are available."
-            if report_tool and not request.tools
+            if result_tool and not request.tools
             else f"Use the available execution tools only when needed. When the assigned work is "
             f"concluded, call {name} once with the complete observed report. It returns data "
             "to the coordinator and has no execution authority. Preserve every requirement, "
             "finding, limitation and actual receipt. Do not repeat source code or tool logs "
             "in the report; cite the relevant evidence and explain its coverage."
-            if report_tool
+            if result_tool
             else LOCAL_JSON_INSTRUCTION
             + json.dumps(schema, ensure_ascii=True, separators=(",", ":"))
         )
     )
     settings = dict(request.model_settings)
-    if report_tool:
+    if result_tool:
         # Automatic tool choice is supported even when reasoning models reject forced tools
         # or native JSON schemas. This result channel is consumed here, never dispatched.
         json_mode = False
         settings.pop("response_format", None)
     tools = list(request.tools)
-    if report_tool:
+    if result_tool:
         tools.append(
             {
                 "type": "function",
                 "function": {
                     "name": name,
-                    "description": "Return the completed task report; no action is executed.",
+                    "description": "Return the requested structured result. No action is executed.",
                     "parameters": schema,
                 },
             }
@@ -84,7 +83,7 @@ async def validated_json(
             else:
                 with (
                     observe_output_contract(ToolStrategy(schema, handle_errors=False))
-                    if report_tool
+                    if result_tool
                     else observe_local_output_contract(name)
                 ):
                     response = await handler(prepared)
@@ -112,9 +111,10 @@ async def validated_json(
         output = next(
             (item for item in reversed(response.result) if isinstance(item, AIMessage)), None
         )
+        native_result = attempt == 0 and initial_response is not None
         report_calls = (
             [call for call in output.tool_calls if call["name"] == schema.get("title")]
-            if output
+            if output and (result_tool or native_result)
             else []
         )
         if output is not None and (output.tool_calls or output.invalid_tool_calls):
@@ -127,6 +127,10 @@ async def validated_json(
                     422,
                     details={"reason": "unexpected_format_tool_call"},
                 )
+        needs_receipt = bool(report_calls) and not any(
+            isinstance(item, ToolMessage) and item.tool_call_id == report_calls[0]["id"]
+            for item in response.result
+        )
         feedback = ""
         try:
             text = output.text.strip() if output is not None else ""
@@ -134,17 +138,22 @@ async def validated_json(
                 text = text[8:-4]
             candidate = (
                 response.structured_response
-                if attempt == 0 and initial_response is not None
+                if native_result
                 else report_calls[0]["args"]
                 if report_calls
                 else json.loads(text)
             )
-            if not isinstance(candidate, dict) or not validator.is_valid(candidate):
+            violation = next(validator.iter_errors(candidate), None)
+            if violation:
+                location = ".".join(str(part) for part in violation.absolute_path) or "result"
+                feedback = f" Check the {violation.validator} constraint at {location}."
                 raise ValueError("The structured reply does not satisfy its schema.")
+            if not isinstance(candidate, dict):
+                raise ValueError("The structured reply must be an object.")
             if validate is not None:
                 candidate = validate(candidate)
             messages = list(response.result)
-            if report_calls:
+            if needs_receipt:
                 messages.append(
                     ToolMessage(
                         content="Structured result validated locally.",
@@ -163,12 +172,22 @@ async def validated_json(
                     for item in error.errors(include_input=False, include_context=False)[:8]
                 ]
                 feedback = " Invalid fields: " + ", ".join(fields) + "."
+        correction_history = list(cast(list[AnyMessage], response.result))
+        if needs_receipt:
+            correction_history.append(
+                ToolMessage(
+                    content="Invalid result." + feedback, tool_call_id=report_calls[0]["id"]
+                )
+            )
+        # A background job can return data through the same local function on a repair.
+        # Execution tools are never made available to a formatting retry.
+        correction_tools = tools if result_tool and not request.tools else []
         prepared = prepared.override(
-            tools=[],
-            tool_choice=None,
+            tools=correction_tools,
+            tool_choice="auto" if correction_tools else None,
             messages=[
                 *prepared.messages,
-                *cast(list[AnyMessage], response.result),
+                *correction_history,
                 HumanMessage(
                     content=(
                         "The final JSON was invalid. Correct only its format and schema. "

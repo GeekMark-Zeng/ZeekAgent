@@ -56,7 +56,7 @@ async def report_only_response(
             result.schema,
             json_mode=False,
             report_recovery=True,
-            report_tool=True,
+            result_tool=True,
             validate=result.validate,
         )
     return await StructuredOutputFormat(schema, repair_locally=False).awrap_model_call(
@@ -71,11 +71,13 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         *,
         prefer_tool: bool = False,
         repair_locally: bool = True,
+        job_result_tool: bool = False,
     ) -> None:
         self.result_schema = StructuredResultSchema(schema)
         self.schema = self.result_schema.schema
         self.prefer_tool = prefer_tool
         self.repair_locally = repair_locally
+        self.job_result_tool = job_result_tool
         self._provider_strategy: ProviderStrategy[Any] | None = None
 
     def _prepare_provider_strategy(self) -> ProviderStrategy[Any]:
@@ -104,7 +106,11 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
                     self.schema,
                     json_mode=capabilities.get("json_mode") is True,
                     report_recovery=not self.repair_locally,
-                    report_tool=self.prefer_tool and profile.get("tool_calling") is True,
+                    result_tool=profile.get("tool_calling") is True
+                    and (
+                        (self.job_result_tool and not request.tools)
+                        or (self.prefer_tool and not self.repair_locally)
+                    ),
                     validate=self.result_schema.validate,
                 )
         prefer_tool = self.prefer_tool and (

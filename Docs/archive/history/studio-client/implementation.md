@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-03
+reviewed: 2026-12-04
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-04 真实工作区的派工判断与预览状态
+
+在日常开发库用 OpenAI 核对已有的港口看板时，协调决定未通过格式校验，界面只给出内部错误码。复测用同一模型在原消息上取得了分工方案。关闭自动派工时，工具栏现在会在发送前显示「仅生成方案」，可以从这里打开派工设置。格式校验失败时，同一条消息会给出可读原因和重试入口。[客户端指南](../../../guides/studio-client.md) · [协调作业实现](../../../implementation/core-service/hyperagent.md#当前服务接口)
 
 ## 2026-12-03 工作区输入气泡显示派工来源
 

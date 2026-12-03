@@ -121,7 +121,7 @@ class StructuredJobModel:
                     middleware=[
                         *fallbacks,
                         scope,
-                        *([StructuredOutputFormat(schema)] if native else []),
+                        *([StructuredOutputFormat(schema, job_result_tool=True)] if native else []),
                     ],
                     name="structured_background_job",
                 )

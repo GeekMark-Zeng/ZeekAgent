@@ -508,12 +508,17 @@ function Coordination({
                 aria-description={t("{count} unread").replace("{count}", String(unread))}
                 onClick={() => { setView("notifications"); setHistory(false); }} />
             </div>
-            <IconButton
-              icon="settings"
-              label="Dispatch settings"
-              aria-haspopup="dialog"
-              onClick={() => setDispatchSettings(true)}
-            />
+            {enabled && !dispatchEnabled ? (
+              <button type="button" className="hyper-planning-mode" aria-label={t("Dispatch settings")}
+                aria-haspopup="dialog" aria-description={t("Planning only") + ". " + t("Enable automatic dispatch before sending tasks you want a workspace to execute.")}
+                data-tooltip={t("Enable automatic dispatch before sending tasks you want a workspace to execute.")}
+                onClick={() => setDispatchSettings(true)}>
+                <Glyph name="settings" size={15} /><span>{t("Planning only")}</span>
+              </button>
+            ) : (
+              <IconButton icon="settings" label="Dispatch settings" aria-haspopup="dialog"
+                onClick={() => setDispatchSettings(true)} />
+            )}
             {dispatchSettings && (
               <DispatchSettings close={() => setDispatchSettings(false)} />
             )}

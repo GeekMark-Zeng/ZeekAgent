@@ -21,6 +21,21 @@
 .hyper-toolbar-actions {
   gap: 4px;
 }
+.hyper-planning-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hyper-planning-mode > svg { color: var(--amber); }
+.hyper-planning-mode:hover { color: var(--text); background: var(--hover); }
 .hyper-toolbar-actions .icon-button {
   color: var(--muted);
 }

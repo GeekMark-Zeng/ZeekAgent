@@ -7,7 +7,7 @@ import httpx2
 from tests.integrations.test_models import event
 
 ARGUMENTS = '{"path":"file.txt"}'
-PARTS = ['{"path":', '"file.txt"}']
+PARTS = ('{"path":', '"file.txt"}')
 
 
 class GatedToolStream(httpx2.AsyncByteStream):
@@ -26,7 +26,7 @@ class GatedToolStream(httpx2.AsyncByteStream):
         yield "".join(frames[boundary:]).encode()
 
 
-def tool_frames(protocol):
+def tool_frames(protocol, *, name="read_file", parts=PARTS):
     if protocol == "openai_chat":
         base = {
             "id": "chat_tools",
@@ -35,11 +35,11 @@ def tool_frames(protocol):
             "model": "test-model",
         }
         frames = []
-        for index, part in enumerate(PARTS):
+        for index, part in enumerate(parts):
             call = {"index": 0, "function": {"arguments": part}}
             if index == 0:
                 call.update(id="call_one", type="function")
-                call["function"]["name"] = "read_file"
+                call["function"]["name"] = name
             frames.append(
                 event(
                     {
@@ -75,7 +75,7 @@ def tool_frames(protocol):
                 "content_block": {
                     "type": "tool_use",
                     "id": "call_one",
-                    "name": "read_file",
+                    "name": name,
                     "input": {},
                 },
             },
@@ -85,7 +85,7 @@ def tool_frames(protocol):
                     "index": 0,
                     "delta": {"type": "input_json_delta", "partial_json": part},
                 }
-                for part in PARTS
+                for part in parts
             ],
             {"type": "content_block_stop", "index": 0},
             {
@@ -100,8 +100,8 @@ def tool_frames(protocol):
         "id": "fc_one",
         "call_id": "call_one",
         "type": "function_call",
-        "name": "read_file",
-        "arguments": ARGUMENTS,
+        "name": name,
+        "arguments": "".join(parts),
         "status": "completed",
     }
     response = {
@@ -142,14 +142,14 @@ def tool_frames(protocol):
                 "item_id": "fc_one",
                 "delta": part,
             }
-            for part in PARTS
+            for part in parts
         ],
         {
             "type": "response.function_call_arguments.done",
             "output_index": 0,
             "item_id": "fc_one",
-            "arguments": ARGUMENTS,
-            "name": "read_file",
+            "arguments": "".join(parts),
+            "name": name,
         },
         {"type": "response.output_item.done", "output_index": 0, "item": item},
         {"type": "response.completed", "response": response},

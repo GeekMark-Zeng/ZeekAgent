@@ -78,3 +78,36 @@ async def test_repeated_domain_invalid_scope_never_becomes_an_authorization():
         )
     assert failure.value.details["reason"] == "structured_validation_failed"
     assert len(calls) == 3
+
+
+async def test_native_result_tool_repair_keeps_exactly_one_acknowledgement():
+    profile = {"tool_calling": True, "structured_output": True}
+    model = LocalModel(
+        responses=[AIMessage(content="")],
+        profile=profile,
+        metadata=provider_capabilities("chatopenai", "openai_chat").model_metadata(profile),
+    )
+    call = {
+        "id": "returned",
+        "name": ScopedIntentDecision.model_json_schema()["title"],
+        "args": invalid_scope(),
+    }
+    receipt = ToolMessage(content="Returned result", tool_call_id="returned")
+    attempts = []
+
+    async def handle(request):
+        attempts.append(request)
+        if len(attempts) == 1:
+            return ModelResponse(
+                result=[AIMessage(content="", tool_calls=[call]), receipt],
+                structured_response=invalid_scope(),
+            )
+        assert [item for item in request.messages if isinstance(item, ToolMessage)] == [receipt]
+        assert request.tools == [] and request.tool_choice is None
+        return ModelResponse(result=[AIMessage(content=json.dumps(decision()))])
+
+    result = await StructuredOutputFormat(ScopedIntentDecision, prefer_tool=True).awrap_model_call(
+        ModelRequest(model=model, messages=[HumanMessage(content="Review only.")]), handle
+    )
+    assert result.structured_response == decision()
+    assert len(attempts) == 2

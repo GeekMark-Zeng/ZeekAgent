@@ -823,6 +823,7 @@ it("saves the global dispatch window without replacing the coordinator model", a
     return reply({ items: [] });
   });
   setup();
+  expect(await screen.findByText("Planning only")).toBeTruthy();
   fireEvent.click(
     await screen.findByRole("button", { name: "Dispatch settings" }),
   );

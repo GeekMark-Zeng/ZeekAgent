@@ -11,6 +11,7 @@ from tests.api.test_hyperagent_objectives import ROOT, enable_coordination, key,
 from tests.api.test_hyperagent_planning import document, wait_plan, write
 from tests.integrations.test_models import responses_stream
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.tool_call_protocols import tool_frames
 from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -49,6 +50,56 @@ def submitted_conversation_schema(payload):
 
 def offers_only_a_conversation_answer(payload):
     return set(submitted_conversation_schema(payload)["properties"]) == {"kind", "text"}
+
+
+async def test_tool_capable_responses_model_repairs_a_decision_without_execution_authority(
+    tmp_path,
+):
+    config = document()
+    provider = config["providers"]["first"]["definition"]
+    provider["protocol"] = "openai_responses"
+    provider["model_profiles"][0]["tool_calling"] = True
+    write(tmp_path, config)
+    instruction = "Assign a read-only review of ledger.md."
+    requests = []
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        tools = payload.get("tools", [])
+        if [t["name"] for t in tools] == ["ConversationDecision"]:
+            assert tools[0].get("strict") is not True
+            assert payload.get("text", {}).get("format", {}).get("type") != "json_schema"
+            assert payload["tool_choice"] == "auto"
+            draft = {"kind": "delegate", "authorization": instruction}
+            if len(requests) > 1:
+                assert any(row.get("type") == "function_call_output" for row in payload["input"])
+                draft["plan"] = {
+                    "summary": "Review the ledger",
+                    "proposals": [{"outcome": "Review ledger.md", "workspace_reference": None}],
+                    "dependencies": [],
+                }
+            frames = tool_frames(
+                "openai_responses",
+                name="ConversationDecision",
+                parts=(json.dumps({"decision": draft}),),
+            )
+            stream = "".join(frames)
+        else:
+            stream = responses_stream().replace('"Hello"', '"I can review the ledger."')
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=stream.encode()
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        accepted = await send(http, epoch, instruction, "review-ledger")
+        turn = await settled(http, accepted)
+        assert turn["status"] == "delegated", turn
+        assert len(requests) == 2
+        assert len((await http.get(ROOT + "/objectives")).json()["items"]) == 1
 
 
 async def test_chat_activity_distinguishes_the_claimed_turn_from_the_queued_followup(tmp_path):
