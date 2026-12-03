@@ -25,7 +25,7 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 async def verification_summaries(
     conn: AsyncConnection, run_ids: set[str]
-) -> dict[tuple[str, str], str]:
+) -> dict[tuple[str, str], tuple[str, bool]]:
     if not run_ids:
         return {}
     phases = func.json_each(runs.c.snapshot_json, "$.phases").table_valued("key", "value")
@@ -44,7 +44,12 @@ async def verification_summaries(
     checks = func.json_each(latest, "$.details.reports").table_valued("key", "value", "type")
     summary = func.json_extract(checks.c.value, "$.report.summary")
     rows = await conn.execute(
-        select(runs.c.id, checks.c.key, summary)
+        select(
+            runs.c.id,
+            checks.c.key,
+            summary,
+            func.json_extract(checks.c.value, "$.source_citations_verified"),
+        )
         .select_from(runs.join(checks, true()))
         .where(
             runs.c.id.in_(run_ids),
@@ -52,7 +57,7 @@ async def verification_summaries(
             func.json_type(checks.c.value, "$.report.summary") == "text",
         )
     )
-    return {(run, check): text for run, check, text in rows}
+    return {(run, check): (text, verified == 1) for run, check, text, verified in rows}
 
 
 async def outcome_page(
@@ -203,9 +208,9 @@ async def outcome_page(
             item.check = evidence.check
             item.snapshot_digest = evidence.snapshot_digest
             item.process_ids = evidence.process_ids
-            text = summaries.get((row.run_id, evidence.check))
-            if text and content_digest(text) == evidence.summary_digest:
-                item.verification_summary = text
+            summary = summaries.get((row.run_id, evidence.check))
+            if summary and content_digest(summary[0]) == evidence.summary_digest:
+                item.verification_summary, item.source_citations_verified = summary
             if evidence.joint:
                 item.joint_check = evidence.joint.check
                 item.file_version = HyperSourceVersion.model_validate(

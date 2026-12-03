@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 只读交付报告的原文行号
+
+正式 Markdown 的只读交付使用服务按读取页核实的原文引用。报告保留原回复的版本和快照。对照同一条真实请求，最终构建首次证据提交即通过，七处引文均与原文件吻合。[实模复验记录](../../verification/shared/2026-12-04-zeektest-live.md)
+
 ## 2026-12-04 真实会话的同名工作区与目录检查
 
 日常开发库有两个名为 ZeekTest 的工作区和 26 个名为 project 的工作区。侧栏和会话搜索现已在同名项旁展示路径后缀。复现时，35 个分组会同时发起 35 个目录状态请求。修复后，侧栏最多同时发起八个，一个目录响应缓慢时其他目录仍能继续更新。[使用说明](../../../implementation/studio-client/conversation-search-and-typography.md#查询与异常边界) · [真实库验收](../../verification/shared/2026-12-04-zeektest-live.md)

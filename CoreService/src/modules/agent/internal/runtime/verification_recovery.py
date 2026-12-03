@@ -100,6 +100,14 @@ def report_protocol_failure(item: dict[str, Any]) -> bool:
     )
 
 
+def unobserved_source_failure(item: dict[str, Any]) -> bool:
+    error = (item.get("failure") or {}).get("error") or {}
+    return (
+        error.get("code") == "verification_evidence_invalid"
+        and (error.get("details") or {}).get("unobserved_source") is True
+    )
+
+
 def recovery_keys(state: dict[str, Any]) -> list[str]:
     """Try each unchanged evidence gap once, independently of source repair limits."""
     return [key for group in _recovery_groups(state) for key in group]

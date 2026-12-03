@@ -976,6 +976,7 @@ Additional properties: false. Conditional definitions: none.
 | reply | no | `(Schemas["HyperReportReference"] \| null)` | default: null |
 | check | no | `(string \| null)` | default: null |
 | verification_summary | no | `(string \| null)` | default: null |
+| source_citations_verified | no | `boolean` | default: false |
 | snapshot_digest | no | `(string \| null)` | default: null |
 | process_ids | no | `Array<string>` |  |
 | file_version | no | `(Schemas["HyperSourceVersion"] \| null)` | default: null |

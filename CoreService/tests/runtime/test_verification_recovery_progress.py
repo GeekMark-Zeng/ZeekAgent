@@ -1,6 +1,7 @@
 """A missing-evidence recovery must add information before another independent review."""
 
 import pytest
+from langchain_core.messages import ToolMessage
 
 from tests.runtime.test_goal_scheduler import PolicyBackend
 from tests.runtime.test_verification_graph import execute, report
@@ -69,6 +70,37 @@ async def test_unchanged_missing_evidence_preserves_blocker_without_repeating_re
     assert state["reports"]["review"]["report"]["status"] == "blocked"
     assert state["reports"]["review"]["report"]["acceptance_items"][0]["status"] == "blocked"
     assert state["verification_selection"]["checks"]["review"] == "unchanged_recovery_evidence"
+
+
+@pytest.mark.parametrize("new_read", [False, True])
+async def test_unobserved_source_is_reviewed_again_only_after_recovery_adds_evidence(new_read):
+    backend = EvidenceBackend(change="read" if new_read else "none", strategy="standard")
+    check, recover = backend.check, backend.recover
+
+    async def inspect(selected, state):
+        entry = await check(selected, state)
+        if entry["report"]["status"] == "blocked":
+            entry["failure"] = {
+                "error": {
+                    "code": "verification_evidence_invalid",
+                    "details": {"unobserved_source": True},
+                }
+            }
+        return entry
+
+    async def recover_source(state):
+        messages = await recover(state)
+        if new_read:
+            return [
+                *messages,
+                ToolMessage(content="Current excerpt", name="read_file", tool_call_id="read-2"),
+            ]
+        return messages
+
+    backend.check, backend.recover = inspect, recover_source
+    state = await execute(backend, [("review", "review")])
+    assert backend.calls == (["review", "review"] if new_read else ["review"])
+    assert state["reports"]["review"]["report"]["status"] == ("passed" if new_read else "blocked")
 
 
 @pytest.mark.parametrize("change", ["receipt", "source", "environment"])

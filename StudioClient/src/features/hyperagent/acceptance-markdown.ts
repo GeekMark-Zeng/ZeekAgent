@@ -22,10 +22,14 @@ export type ReportSource =
 type Translate = (key: string) => string;
 
 // Requirements and observations are data, including when their text looks like a Markdown link.
-function plain(value: unknown) {
-  return text(value).replace(/\s+/gu, " ").trim().replace(/&/g, "&amp;")
+function escapedLine(value: string) {
+  return value.replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_[\]~|#!()+]/g, "\\$&")
     .replace(/^(-+)(?=\s|$)/, "\\$1");
+}
+
+function plain(value: unknown) {
+  return escapedLine(text(value).replace(/\s+/gu, " ").trim());
 }
 
 function quoteAnswer(body: string) {
@@ -162,7 +166,8 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   const references: string[][] = [];
   for (const [i, { item, evidence, reply, peers, name, original, label }] of entries.entries()) {
     lines.push("", "## " + (i + 1) + ". " + name, "", label);
-    if (item.verification_summary) lines.push("", plain(item.verification_summary));
+    if (item.verification_summary) lines.push("", item.source_citations_verified === true
+      ? text(item.verification_summary).split("\n").map(escapedLine).join("\n") : plain(item.verification_summary));
     if (item.check || evidence.check)
       lines.push("", t("Verification check") + " · " + plain(item.check || evidence.check));
     if (item.joint_check) lines.push("", ...jointFacts({ check: item.joint_check }, t).map(line => "- " + line));

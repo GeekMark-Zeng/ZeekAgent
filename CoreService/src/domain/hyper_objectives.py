@@ -218,6 +218,7 @@ class HyperDeliveryOutcome(StrictModel):
     reply: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     check: str | None = Field(default=None, exclude_if=lambda v: v is None)
     verification_summary: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    source_citations_verified: bool = Field(default=False, exclude_if=lambda v: not v)
     snapshot_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
     process_ids: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     file_version: HyperSourceVersion | None = Field(default=None, exclude_if=lambda v: v is None)

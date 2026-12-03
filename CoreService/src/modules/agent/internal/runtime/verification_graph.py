@@ -3,6 +3,7 @@
 import operator
 from typing import Annotated, Any, NotRequired, Protocol, TypedDict, cast
 
+from langchain_core.messages import ToolMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Overwrite, Send
@@ -24,6 +25,7 @@ from zeekagent.modules.agent.internal.runtime.verification_recovery import (
     recovery_keys,
     report_protocol_failure,
     specialist_only_failures,
+    unobserved_source_failure,
 )
 from zeekagent.modules.agent.internal.runtime.verification_selection import expanded_checks
 from zeekagent.modules.contracts.api.protection import MAX_STRATEGY_RECOVERIES
@@ -53,6 +55,7 @@ class VerificationState(TypedDict):
     recovered_failures: NotRequired[list[str]]
     review_observation: NotRequired[str | None]
     recovery_observation: NotRequired[str | None]
+    recovery_added_tool_result: NotRequired[bool]
     verification_selection: NotRequired[dict[str, Any]]
     replay_invocation_ids: NotRequired[list[str]]
     completion_reason: NotRequired[str]
@@ -192,6 +195,8 @@ def build_verification_graph(
                         report.status == "blocked"
                         and not previous.get("failure")
                         or report_protocol_failure(previous)
+                        or state.get("recovery_added_tool_result") is False
+                        and unobserved_source_failure(previous)
                     )
                     and await evidence_current(previous, snapshot)
                     else "previous_failed"
@@ -402,8 +407,13 @@ def build_verification_graph(
         }
 
     async def recover(state: VerificationState) -> dict[str, Any]:
+        previous = {m.tool_call_id for m in state["messages"] if isinstance(m, ToolMessage)}
+        messages = await backend.recover(state)
         return {
-            "messages": await backend.recover(state),
+            "messages": messages,
+            "recovery_added_tool_result": any(
+                isinstance(m, ToolMessage) and m.tool_call_id not in previous for m in messages
+            ),
             # Capture at assessment, not after an interrupted recovery has already produced effects.
             "recovery_observation": state.get("review_observation"),
             "recovery_round": state.get("recovery_round", 0) + 1,

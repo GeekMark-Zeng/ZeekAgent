@@ -16,6 +16,14 @@ from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_verification import precheck_primary_receipts
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
+from zeekagent.modules.agent.internal.runtime.source_citations import (
+    CitedFinding,
+    SourceObservation,
+    SourceReview,
+    cited_submission,
+    source_input,
+    source_only,
+)
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.runtime.verification_context import primary_report_owner
@@ -104,15 +112,42 @@ async def advertise_verification_tools(
         and intent.get("intent") == "question"
     )
     if report_owner != "collection" and not independent:
-        if verification_ready(messages, owner, scoped_inspection=scoped and inspection_requested):
-            return request
-        if (
+        ready = verification_ready(
+            messages, owner, scoped_inspection=scoped and inspection_requested
+        )
+        read_ready = (
             scoped
             and not inspection_requested
             and verification_ready(messages, owner, scoped_inspection=True)
-            and await assigned_sources(source)
-        ):
-            return request
+        )
+        assignments = await assigned_sources(source) if scoped and (ready or read_ready) else []
+        if ready or (read_ready and assignments):
+            if (
+                not limit
+                or limit.permission_level != "workspace_readonly"
+                or not source_only(assignments)
+            ):
+                return request
+            description = (
+                "Submit grounded observations for the assigned source review. Cite exact text "
+                "from read_file for each finding. The service computes the lines and binds "
+                "the original requirement. Cover all assigned outcomes."
+            )
+            if len(assignments) > 1:
+                description += "\n" + "\n".join(f"{s.criterion_id} {s.label}" for s in assignments)
+            return request.override(
+                tools=[
+                    tool.model_copy(
+                        update={
+                            "args_schema": CitedFinding if len(assignments) == 1 else SourceReview,
+                            "description": description,
+                        }
+                    )
+                    if isinstance(tool, BaseTool) and tool.name == "submit_verification"
+                    else tool
+                    for tool in request.tools
+                ]
+            )
     updated = request.override(
         tools=[
             tool
@@ -201,7 +236,14 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
                 "receipt IDs, observations and any unresolved defects after targeted repairs.",
                 422,
             )
-        request = VerificationSubmission.model_validate(arguments)
+        form = source_input(arguments)
+        review = None
+        if form is SourceReview:
+            review = SourceReview.model_validate(arguments)
+        elif form is CitedFinding:
+            finding = CitedFinding.model_validate(arguments)
+            review = SourceReview(observations=[SourceObservation(**finding.model_dump())])
+        request = None if review else VerificationSubmission.model_validate(arguments)
         snapshot = await PipelineSnapshots(tools).capture()
         if snapshot is None:
             raise ServiceError(
@@ -210,6 +252,9 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
                 "do not repeat completed work. No delivery authority was issued.",
                 409,
             )
+        if review:
+            request = await cited_submission(tools, review, snapshot)
+        assert request is not None
         await precheck_primary_receipts(tools, request, snapshot)
         envelope = {
             "run_id": tools.run.id,
@@ -219,6 +264,7 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
             "acceptance_revision": await acceptance_revision(tools),
             "snapshot": snapshot,
             "submission": request.model_dump(mode="json"),
+            **({"source_citations_verified": True} if review else {}),
         }
         return ToolMessage(
             name="submit_verification",

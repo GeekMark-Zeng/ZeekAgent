@@ -71,6 +71,9 @@ export async function readWorkspaceAnswers(goal: string, rows: RecordValue[], pu
   const unique = new Map<string, WorkspaceAnswer>();
   rows.forEach((row, index) => {
     for (const source of replySources(row, published)) {
+      // The formal section already contains the snapshot-bound observations for this author.
+      if (published && row.source_citations_verified === true && text(row.verification_summary)
+          && source.id === record(row.reply).id) continue;
       // A workspace rename changes the label, never the frozen identity of its reply.
       const key = JSON.stringify([source.workspaceId, source.session, source.task, source.run, source.generation,
         source.id, source.version, source.digest]);

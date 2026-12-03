@@ -408,6 +408,11 @@ async def primary_evidence(
             "name": check.name,
             "required": True,
             **({"inspections": inspections} if inspections else {}),
+            **(
+                {"source_citations_verified": True}
+                if inspections and envelope.get("source_citations_verified")
+                else {}
+            ),
             **({"assigned_sources": {s.criterion_id: s.label for s in sources}} if sources else {}),
             "report": report.model_dump(mode="json"),
             "snapshot": snapshot,

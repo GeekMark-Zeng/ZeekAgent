@@ -769,6 +769,7 @@ class VerificationStage:
                         "summary": "No direct file or process evidence supports this check.",
                     }
                 )
+            before_inspection = report.status
             report, inspections = await verify_inspections(
                 self.parent,
                 report,
@@ -777,6 +778,13 @@ class VerificationStage:
                 inline_paths=inline_paths,
                 artifact=artifact,
                 inspect_execution_sources=bool(browser_audits),
+            )
+            limit = run.execution_limit
+            unobserved = (
+                before_inspection == "passed"
+                and report.status == "blocked"
+                and limit is not None
+                and limit.permission_level == "workspace_readonly"
             )
             report = collect_dependencies(report, paths, directories, observed=observed)
             report = require_source_evidence(report, sources, inspections)
@@ -789,6 +797,7 @@ class VerificationStage:
                         message=report.summary,
                         details={
                             "reason": "unsupported_verdict",
+                            **({"unobserved_source": True} if unobserved else {}),
                             "process_ids": list(report.process_ids),
                             "receipts": cast(JsonValue, receipts),
                         },

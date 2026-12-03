@@ -1269,6 +1269,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 await self.authorize(call["name"], call["args"])
             if call["name"] not in WRITE_TOOLS:
                 await self.event(call, attempt.id, "running")
+            if call["name"] == "submit_verification":
+                from zeekagent.modules.agent.internal.runtime.source_citations import (
+                    source_tool_request,
+                )
+
+                request = source_tool_request(request)
             value = await handler(request)
             if not isinstance(value, ToolMessage):
                 raise ServiceError(

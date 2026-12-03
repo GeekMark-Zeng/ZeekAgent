@@ -139,6 +139,20 @@ it("exports the measured result once beside its verification and excludes non-vi
   expect(bridge.request.mock.calls.filter(([op]) => op === "getMessage")).toHaveLength(1);
 });
 
+it("exports verified source lines once and keeps the original reply reference", async () => {
+  const cited = "Amounts use integers.\nrelease.txt:5  return  cents;";
+  bridge.request.mockImplementation(async (op) => op === "listHyperDeliveryOutcomes"
+    ? response({ items: [{ requirement: "Inspect the release", state: "local_verified", reply: reference,
+      verification_summary: cited, source_citations_verified: true }] })
+    : response({ ...reference, role: "assistant", status: "completed", session_id: reference.session_id,
+      content_digest: reference.digest, content_blocks: [{ type: "text", text: "Incorrect line release.txt:2" }] }));
+  const markdown = await acceptanceMarkdown(source, key => key, new AbortController().signal);
+  expect(markdown.split(cited)).toHaveLength(2);
+  expect(markdown).not.toContain("release.txt:2");
+  expect(markdown).toContain("Original reply");
+  expect(bridge.request.mock.calls.map(([op]) => op)).toEqual(["listHyperDeliveryOutcomes"]);
+});
+
 it("never substitutes a later workspace reply or reads evidence that has become stale", async () => {
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "listHyperDeliveryOutcomes") return response({ items: [

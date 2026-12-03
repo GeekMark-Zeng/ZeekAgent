@@ -73,6 +73,10 @@ HyperDeliveryOutcome:
       - type: 'null'
       default: null
       title: Verification Summary
+    source_citations_verified:
+      default: false
+      title: Source Citations Verified
+      type: boolean
     snapshot_digest:
       anyOf:
       - type: string
