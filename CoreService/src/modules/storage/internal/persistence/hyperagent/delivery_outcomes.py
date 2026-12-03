@@ -7,25 +7,18 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.hyper_joint import HyperSourceVersion
 from zeekagent.domain.hyper_objectives import HyperDeliveryOutcome, HyperDeliveryOutcomePage
-from zeekagent.domain.hyper_requirements import HyperRequirementEvidence
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.storage.internal.persistence.conversation_tables import (
-    messages,
-    session_messages,
-    workspaces,
-)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
-    current_evidence,
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_evidence import (
+    report_evidence,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     inputs,
     notifications,
     objectives,
     source_spans,
-    work_items,
 )
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
@@ -69,7 +62,7 @@ async def outcome_page(
     limit: int,
     cursor: str | None,
 ) -> HyperDeliveryOutcomePage:
-    n, g, s, u, w = notifications.c, objectives.c, source_spans.c, inputs.c, work_items.c
+    n, g, s, u = notifications.c, objectives.c, source_spans.c, inputs.c
     notice = (
         await conn.execute(
             select(n.status, g.review_required, g.input_revision)
@@ -97,24 +90,6 @@ async def outcome_page(
         ref["start"].as_integer(),
         ref["end"].as_integer(),
     )
-    proof = s.evidence
-    m, attached = messages.c, session_messages.c
-    attached_reply = (
-        select(attached.message_id)
-        .select_from(session_messages.join(messages, m.id == attached.message_id))
-        .where(
-            attached.session_id == w.session_id,
-            m.owner_session_id == w.session_id,
-            m.id == ref["message_id"].as_string(),
-            m.role == "assistant",
-            m.status == "completed",
-            m.version == proof["message_version"].as_integer(),
-            m.content_digest == proof["message_digest"].as_string(),
-            attached.frozen_version.is_(None) | (attached.frozen_version == m.version),
-        )
-        .correlate(work_items, source_spans, entries)
-        .exists()
-    )
     rows = (
         (
             await conn.execute(
@@ -128,16 +103,14 @@ async def outcome_page(
                     func.substr(u.text, left + 1, right - left).label("requirement"),
                     s.evidence,
                     s.plan_revision,
+                    s.participant_indices,
+                    s.joint_required,
                     ref["proof_digest"].as_string().label("pinned_digest"),
                     ref["required"].as_boolean().label("required"),
                     ref["state"].as_string().label("published_state"),
                     ref["run_id"].as_string().label("run_id"),
                     ref["generation"].as_integer().label("generation"),
                     ref["message_id"].as_string().label("message_id"),
-                    w.session_id,
-                    w.workspace_id,
-                    workspaces.c.display_name,
-                    attached_reply.label("attached"),
                 )
                 .select_from(
                     notifications.join(entries, true())
@@ -152,11 +125,6 @@ async def outcome_page(
                         & (s.start_offset == left)
                         & (s.end_offset == right),
                     )
-                    .outerjoin(
-                        work_items,
-                        (w.id == proof["task_id"].as_string()) & (w.objective_id == goal),
-                    )
-                    .outerjoin(workspaces, workspaces.c.id == w.workspace_id)
                 )
                 .where(n.id == delivery, entries.c.key.between(start, start + limit))
                 .order_by(entries.c.key)
@@ -173,12 +141,11 @@ async def outcome_page(
         for row in page
         if not review
         and row.evidence
-        and row.attached
         and content_digest(row.evidence) == row.pinned_digest
         and (row.evidence["run_id"], row.evidence["generation"], row.evidence["message_id"])
         == (row.run_id, row.generation, row.message_id)
     ]
-    live = await current_evidence(conn, goal, notice.input_revision, pinned)
+    live = await report_evidence(conn, goal, notice.input_revision, pinned)
     verified = {row.position for row in pinned if (row.source_input_id, row.start_offset) in live}
     summaries = await verification_summaries(
         conn,
@@ -219,17 +186,17 @@ async def outcome_page(
         if not review and not item.required and row.published_state == "optional_not_delivered":
             item.state = "optional_not_delivered"
         if row.position in verified:
-            evidence = HyperRequirementEvidence.primary_receipt(row.evidence)
+            evidence, *item.peer_evidence = live[row.source_input_id, row.start_offset]
             item.state = "joint_verified" if evidence.joint else "local_verified"
             item.reply = HyperReportReference(
                 id=evidence.message_id,
                 kind="delivery",
                 version=evidence.message_version,
                 digest=evidence.message_digest,
-                workspace_id=row.workspace_id,
-                workspace_name=row.display_name,
+                workspace_id=evidence.workspace_id,
+                workspace_name=evidence.workspace_name,
                 task_id=evidence.task_id,
-                session_id=row.session_id,
+                session_id=evidence.session_id,
                 run_id=evidence.run_id,
                 generation=evidence.generation,
             )

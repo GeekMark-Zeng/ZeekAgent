@@ -250,14 +250,34 @@ async def test_each_local_receiver_must_submit_current_evidence_for_the_distribu
             first = by_name[names[1 - held]]
             await wait_status(client, first["run_id"], "succeeded", database=database)
             partial = (await client.get(url + "/requirements")).json()["items"]
-            assert next(r for r in partial if r["text"] == shared)["state"] == "awaiting_evidence"
+            partial_shared = next(r for r in partial if r["text"] == shared)
+            assert partial_shared["state"] == "awaiting_evidence"
+            assert partial_shared.get("separate_acceptance") is True
+            assert not partial_shared.get("peer_evidence") and not partial_shared.get("evidence")
             assert (await client.get(url)).json()["closure"] == "open"
         finally:
             release.set()
         await wait_status(client, by_name[names[held]]["run_id"], "succeeded", database=database)
         complete = (await client.get(url + "/requirements")).json()["items"]
         assert [r["state"] for r in complete] == ["local_verified"] * 3
-        assert (await client.get(url)).json()["closure"] == "completed"
+        detail = (await client.get(url)).json()
+        assert detail["closure"] == "completed"
+        delivery_url = url + "/deliveries/" + detail["completion"]["id"] + "/outcomes"
+        final = (await client.get(delivery_url)).json()["items"]
+        shared_item = next(r for r in complete if r["text"] == shared)
+        shared_delivery = next(r for r in final if r["requirement"] == shared)
+        assert shared_item["evidence"]["session_id"] == by_name[names[0]]["session_id"]
+        assert shared_item["peer_evidence"] == shared_delivery["peer_evidence"]
+        (peer_proof,) = shared_delivery["peer_evidence"]
+        peer_delivery = next(r for r in final if r["requirement"] == own[1])
+        assert peer_proof["workspace_id"] == by_name[names[1]]["workspace_id"]
+        assert peer_proof["workspace_name"] == names[1]
+        assert peer_proof["session_id"] == peer_delivery["reply"]["session_id"]
+        assert peer_proof["run_id"] == peer_delivery["reply"]["run_id"]
+        assert peer_proof["message_id"] == peer_delivery["reply"]["id"]
+        assert peer_proof["message_digest"] == peer_delivery["reply"]["digest"]
+        assert peer_proof["snapshot_digest"] == peer_delivery["snapshot_digest"]
+        assert not peer_delivery.get("peer_evidence")
         peer = f"/api/v1/workspaces/{by_name[names[1]]['workspace_id']}"
         version = (await client.get(peer)).json()["version"]
         archived = await client.patch(
@@ -265,5 +285,13 @@ async def test_each_local_receiver_must_submit_current_evidence_for_the_distribu
         )
         assert archived.status_code == 200, archived.text
         after = (await client.get(url + "/requirements")).json()["items"]
-        assert next(r for r in after if r["text"] == shared)["state"] == "evidence_stale"
+        stale = next(r for r in after if r["text"] == shared)
+        history = next(
+            r
+            for r in (await client.get(delivery_url)).json()["items"]
+            if r["requirement"] == shared
+        )
+        assert stale["state"] == history["state"] == "evidence_stale"
+        assert not stale.get("evidence") and not stale.get("peer_evidence")
+        assert not history.get("reply") and not history.get("peer_evidence")
         assert (await client.get(url)).json()["closure"] == "open"

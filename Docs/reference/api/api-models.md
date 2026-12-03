@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.171; 532 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.172; 533 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -966,6 +966,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| peer_evidence | no | `Array<Schemas["HyperWorkspaceEvidence"]>` | Other workspaces' current, individually verified replies to this exact requirement. |
 | synthesis | no | `(Schemas["HyperSynthesis"] \| null)` |  |
 | joint_check | no | `(Schemas["HyperJointCheck"] \| null)` |  |
 | id | yes | `string` |  |
@@ -1007,6 +1008,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| separate_acceptance | no | `boolean` | Each listed workspace is separately responsible for accepting this requirement.; default: false |
+| peer_evidence | no | `Array<Schemas["HyperWorkspaceEvidence"]>` | Other workspaces' individual replies, present only while all required evidence is current. |
 | last_joint_attempt | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 | id | yes | `string` |  |
 | source_input_id | yes | `string` |  |
@@ -1037,6 +1040,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| session_id | no | `(string \| null)` | Owning session resolved with the current reply, version, and verification snapshot.; default: null |
 | summary_digest | no | `(string \| null)` | default: null |
 | joint | no | `(Schemas["HyperJointAttempt"] \| null)` |  |
 | task_id | yes | `string` |  |
@@ -7042,3 +7046,25 @@ Additional properties: false. Conditional definitions: none.
 | original_differs | no | `boolean` | default: false |
 | items | yes | `Array<Schemas["HyperContextPassage"]>` |  |
 | next_cursor | no | `string \| null` |  |
+
+## HyperWorkspaceEvidence
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| joint | no | `(Schemas["HyperJointAttempt"] \| null)` | default: null |
+| session_id | yes | `string` |  |
+| task_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| snapshot_id | yes | `string` |  |
+| snapshot_digest | yes | `string` |  |
+| message_id | yes | `string` |  |
+| message_version | yes | `number` | minimum: 1 |
+| message_digest | yes | `string` |  |
+| check | yes | `string` |  |
+| summary_digest | no | `(string \| null)` | default: null |
+| process_ids | yes | `Array<string>` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |

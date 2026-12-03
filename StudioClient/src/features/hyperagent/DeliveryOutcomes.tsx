@@ -5,6 +5,7 @@ import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { DeliveryCard, verifiedOutcome } from "./DeliveryCards";
 import { ResultSourceLink } from "./WorkspaceReports";
 import { synthesisSources } from "./synthesis-status";
+import { evidenceReply, peerEvidence } from "./workspace-evidence";
 
 const reportFields: Record<string, string> = {
   outcomes: "Verified outcomes",
@@ -46,6 +47,7 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
           const snapshot = text(item.snapshot_digest), summary = text(item.verification_summary);
           const coordinator = state === "coordinator_verified";
           const replyInHeader = verified && !coordinator && !!source.id && source.kind === "delivery";
+          const peers = peerEvidence(item);
           return (
             <DeliveryCard key={text(item.id)} requirement={text(item.requirement)} state={state}
               optional={item.required === false} origin={
@@ -54,6 +56,10 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
                 </span> : replyInHeader ? <ResultSourceLink goal={goal} source={source} showWorkspace /> : null
               }>
               {verified && <>
+                {peers.length > 0 && <div className="hyper-delivery-links">
+                  {peers.map(proof => <ResultSourceLink key={text(proof.task_id)} goal={goal}
+                    source={evidenceReply(proof)} showWorkspace />)}
+                </div>}
                 {coordinator && <>
                   <p className="hyper-delivery-finding" data-no-i18n>{text(record(item.synthesis).summary)}</p>
                   <div className="hyper-delivery-links">

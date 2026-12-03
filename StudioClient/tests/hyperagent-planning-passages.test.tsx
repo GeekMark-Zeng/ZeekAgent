@@ -11,6 +11,24 @@ vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); vi.resetAllMocks(); });
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("distinguishes separate workspace checks from a shared integration in the same plan", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const members = [{ task_id: "ledger", workspace_name: "Ledger" }, { task_id: "roster", workspace_name: "Roster" }];
+  const original = { source_input_id: "s", participants: members, owner_task_id: "ledger" };
+  bridge.request.mockResolvedValue(reply({ items: [
+    { ...original, id: "local", text: "Check each workspace", state: "awaiting_evidence", separate_acceptance: true },
+    { ...original, id: "joint", text: "Test the integration", state: "joint_evidence_required" },
+  ] }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <PlanReceipt goal="g" input="s" revision={1} receipt={{ status: "proposed", summary: "Inspect the two workspaces" }}
+      targets={members.map(member => ({ state: "registered", workspace_reference: member.workspace_name }))} />
+  </ClientTestContext></PreferencesProvider>);
+  expect((await screen.findByText("Per-workspace acceptance")).parentElement?.textContent).toContain("Check each workspace");
+  const joint = screen.getByText("Joint acceptance").parentElement;
+  expect(joint?.textContent).toContain("Test the integration");
+  expect(joint?.textContent).not.toContain("Check each workspace");
+});
+
 it.each([
   ["en", "source_quotes_overlap", "cite overlapping parts of your instruction", "Technical details"],
   ["zh-CN", "source_quotes_overlap", "\u5f15\u7528\u4e86\u91cd\u53e0\u7684\u539f\u6587", "\u6280\u672f\u4fe1\u606f"],

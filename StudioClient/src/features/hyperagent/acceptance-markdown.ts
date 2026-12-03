@@ -2,6 +2,7 @@ import { request } from "../../bridge/channel-client";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { compactRequirement } from "./RequirementText";
 import { readWorkspaceAnswers } from "./delivery-answers";
+import { peerEvidence } from "./workspace-evidence";
 import { synthesisLabel, synthesisRequirements, synthesisSources } from "./synthesis-status";
 
 export const requirementLabels: Record<string, string> = {
@@ -137,13 +138,18 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   }
   const entries = rows.map(item => {
     const state = text(item.state), evidence = record(item.evidence), reply = record(item.reply);
-    const owner = records(item.participants).find(person => person.task_id && person.task_id === item.owner_task_id);
+    const participants = records(item.participants);
+    const owner = participants.find(person => person.task_id && person.task_id === item.owner_task_id);
+    const peers = peerEvidence(item);
+    const workspace = item.separate_acceptance === true && participants.length
+      ? participants.map(person => plain(person.workspace_name)).filter(Boolean).join(" / ")
+      : [reply.workspace_name || owner?.workspace_name, ...peers.map(peer => peer.workspace_name)]
+        .map(plain).filter(Boolean).join(" / ");
     const label = t(item.synthesis ? synthesisLabel(record(item.synthesis)) :
       requirementLabels[state] || "Source unavailable");
     const original = text(item.requirement || item.text);
-    return { item, evidence, reply, original, name: plain(compactRequirement(original)) || t("Source unavailable"),
-      workspace: item.synthesis || text(item.id).endsWith(":synthesis") ? "HyperAgent" :
-        plain(reply.workspace_name || owner?.workspace_name),
+    return { item, evidence, reply, peers, original, name: plain(compactRequirement(original)) || t("Source unavailable"),
+      workspace: item.synthesis || text(item.id).endsWith(":synthesis") ? "HyperAgent" : workspace,
       label: item.required === false ? t("Optional · {status}").replace("{status}", label) : label };
   });
   for (let start = 0; start < entries.length; start += 40) {
@@ -154,7 +160,7 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
     for (const entry of batch) lines.push("| " + [entry.name, entry.workspace || "—", entry.label].join(" | ") + " |");
   }
   const references: string[][] = [];
-  for (const [i, { item, evidence, reply, name, original, label }] of entries.entries()) {
+  for (const [i, { item, evidence, reply, peers, name, original, label }] of entries.entries()) {
     lines.push("", "## " + (i + 1) + ". " + name, "", label);
     if (item.verification_summary) lines.push("", plain(item.verification_summary));
     if (item.check || evidence.check)
@@ -174,6 +180,13 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
     const processes = item.process_ids ?? evidence.process_ids;
     if (Array.isArray(processes) && processes.length)
       refs.push(t("Verification evidence") + " · " + processes.map(plain).join(", "));
+    for (const peer of peers) {
+      const prefix = plain(peer.workspace_name) + " · ";
+      refs.push(prefix + t("Original reply") + " · " + plain(peer.message_id) + " · v" + number(peer.message_version));
+      if (peer.snapshot_digest) refs.push(prefix + t("Verification snapshot") + " · " + plain(peer.snapshot_digest));
+      if (Array.isArray(peer.process_ids) && peer.process_ids.length)
+        refs.push(prefix + t("Verification evidence") + " · " + peer.process_ids.map(plain).join(", "));
+    }
     if (refs.length) references.push(["", "### " + (i + 1) + ". " + name, "", ...refs.map(ref => "- " + ref)]);
   }
   if (!rows.length) lines.push("", t("No delivery requirements."));

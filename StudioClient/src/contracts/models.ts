@@ -532,4 +532,5 @@ export interface Schemas {
   HyperPlanningWindow: import("./models/HyperPlanningWindow").HyperPlanningWindow;
   HyperContextPassage: import("./models/HyperContextPassage").HyperContextPassage;
   HyperContextInputPassages: import("./models/HyperContextInputPassages").HyperContextInputPassages;
+  HyperWorkspaceEvidence: import("./models/HyperWorkspaceEvidence").HyperWorkspaceEvidence;
 }

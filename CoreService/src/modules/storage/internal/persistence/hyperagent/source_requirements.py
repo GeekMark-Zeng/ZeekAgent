@@ -14,7 +14,6 @@ from zeekagent.domain.hyper_planning import HyperSourceAssignment
 from zeekagent.domain.hyper_reference_data import outcome_passages
 from zeekagent.domain.hyper_requirements import (
     HyperRequirement,
-    HyperRequirementEvidence,
     HyperRequirementPage,
     HyperRequirementParticipant,
 )
@@ -296,8 +295,8 @@ def unassigned_required(objective: str | ColumnElement[str]) -> ColumnElement[in
 async def requirement_page(
     connection: AsyncConnection, objective: str, limit: int, cursor: str | None
 ) -> HyperRequirementPage:
-    from zeekagent.modules.storage.internal.persistence.hyperagent.source_evidence import (
-        current_evidence,
+    from zeekagent.modules.storage.internal.persistence.hyperagent.report_evidence import (
+        report_evidence,
     )
 
     version = (
@@ -395,7 +394,7 @@ async def requirement_page(
     evidence_rows = (
         [row for row in page if row.source_input_id in readmitted] if review_required else page
     )
-    live = await current_evidence(
+    live = await report_evidence(
         connection, objective, None if review_required else revision, evidence_rows
     )
     items = []
@@ -421,6 +420,9 @@ async def requirement_page(
             required=not row.is_optional,
             owner_task_id=owner.task_id if owner else None,
             participants=members,
+            separate_acceptance=current
+            and not row.joint_required
+            and len(row.participant_indices) > 1,
             state="unassigned",
         )
         if owner:
@@ -431,8 +433,8 @@ async def requirement_page(
             else:
                 item.state = "awaiting_evidence"
         if row.evidence and current:
-            if (row.source_input_id, row.start_offset) in live:
-                item.evidence = HyperRequirementEvidence.primary_receipt(row.evidence)
+            if proofs := live.get((row.source_input_id, row.start_offset)):
+                item.evidence, *item.peer_evidence = proofs
                 item.state = "joint_verified" if row.joint_required else "local_verified"
             elif row.joint_required or (
                 "task_id" in row.evidence
@@ -441,9 +443,11 @@ async def requirement_page(
                 item.state = "evidence_stale"
         if review_required and row.source_input_id not in readmitted:
             item.state, item.evidence = "review_required", None
+            item.peer_evidence = []
         elif row.replacement in revisions:
             item.state, item.evidence, item.required = "replaced", None, False
             item.owner_task_id, item.participants = None, []
+            item.separate_acceptance, item.peer_evidence = False, []
             item.replacement_input_id = row.replacement
             item.replacement_input_revision = revisions[row.replacement]
         items.append(item)

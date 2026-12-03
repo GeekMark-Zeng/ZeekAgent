@@ -150,8 +150,9 @@ function PlanView({
   const assigned = targets?.filter(row => row.state === "registered" && row.instruction_received === true) ?? [];
   const known = !!targets?.length;
   const original = requirements.filter(item => item.source_input_id === input && item.state !== "replaced");
-  const joint = original.filter(item => records(item.participants).length > 1 ||
-    ["joint_verified", "joint_evidence_required"].includes(text(item.state)));
+  const separate = original.filter(item => item.separate_acceptance === true);
+  const joint = original.filter(item => item.separate_acceptance !== true && (records(item.participants).length > 1 ||
+    ["joint_verified", "joint_evidence_required"].includes(text(item.state))));
   const jointOwner = joint.map(item => records(item.participants).find(person =>
     person.task_id && person.task_id === item.owner_task_id)).find(Boolean);
   const file = records(handoffs).find(file => jointOwner?.workspace_id &&
@@ -215,6 +216,10 @@ function PlanView({
                 <RequirementText value={text(item.text)} />
                 <LastJointCheck key={text(record(item.last_joint_attempt).process_id)} goal={goal} item={item} />
               </div>)}
+            </div>}
+            {!open && separate.length > 0 && <div className="hyper-plan-acceptance">
+              <strong><Glyph name="checklist" size={14} />{t("Per-workspace acceptance")}</strong>
+              {separate.slice(0, 2).map(item => <RequirementText key={text(item.id)} value={text(item.text)} />)}
             </div>}
             {Array.isArray(plan.proposals) ? (
               children == null && <div className="hyper-original-plan">

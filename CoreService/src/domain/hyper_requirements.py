@@ -17,6 +17,8 @@ class HyperRequirementParticipant(StrictModel):
 
 class HyperRequirementEvidence(StrictModel):
     joint: HyperJointAttempt | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Resolved from the current owned session on read, outside the stored proof digest.
+    session_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     task_id: str
     run_id: str
     generation: PositiveInt
@@ -36,6 +38,12 @@ class HyperRequirementEvidence(StrictModel):
         return cls.model_validate(stored)
 
 
+class HyperWorkspaceEvidence(HyperRequirementEvidence):
+    workspace_id: str
+    workspace_name: str
+    session_id: str
+
+
 class HyperRequirement(StrictModel):
     last_joint_attempt: HyperJointAttempt | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -49,6 +57,10 @@ class HyperRequirement(StrictModel):
     required: bool = Field(default=True, exclude_if=lambda value: value)
     owner_task_id: str | None
     participants: list[HyperRequirementParticipant]
+    separate_acceptance: bool = Field(default=False, exclude_if=lambda value: not value)
+    peer_evidence: list[HyperWorkspaceEvidence] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     state: Literal[
         "unassigned",
         "awaiting_workspace",

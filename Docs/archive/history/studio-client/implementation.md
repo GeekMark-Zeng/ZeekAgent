@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 逐工作区列出验收负责人和原答复
+
+双工作区实测中，两份原答复都覆盖了「分别补齐回归测试并实际验收」，旧版 Markdown 却只列分账工作区。分工方案、交付清单、阶段报告和正式报告现在都能区分各自验收与联合验收。Windows 成品上从排班的证据入口打开了写有 11/11 的原答复，再导出同一目标的 Markdown，分账对应第 1、3 项，排班对应第 2、3 项。报告预览为表格留出完整宽度。生成这份报告的本地请求从 6 次降至 4 次。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告) · [实机测量](../../verification/shared/2026-12-03-project-review.md#双工作区报告的证据归属与读取开销)
+
 ## 2026-12-03 分工方案受阻时显示实际原因
 
 实机发布任务中，模型已返回方案，服务因两项分工引用的指令原文重叠而拒绝派工。旧版把未知原因统一显示为检查服务商配置，并把内部代码直接放在正文中。目标对话现在解释原文重叠以及如何在当前目标重新规划，其他服务商错误按实际类别给出提示。原始原因可从「技术信息」展开。以这次回执验证了中英文展示，并覆盖服务商超时和未知原因。相关界面测试 6 项、类型检查及翻译检查通过。[当前使用说明](../../../guides/studio-client.md#阅读协调进展与验收报告)

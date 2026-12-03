@@ -29,6 +29,29 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("opens the exact peer reply on a signed per-workspace outcome and hides stale peer links", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const peer = { task_id: "roster-task", workspace_name: "Roster", workspace_id: "roster-w", session_id: "roster-s",
+    run_id: "roster-r", generation: 2, message_id: "roster-m", message_digest: "bound", message_version: 4 };
+  const reply = { id: "ledger-m", kind: "delivery", task_id: "ledger-task", workspace_name: "Ledger" };
+  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [
+    { id: "verified", requirement: "Verify independently", state: "local_verified", reply, peer_evidence: [peer] },
+    { id: "stale", requirement: "Previous acceptance", state: "evidence_stale", reply, peer_evidence: [peer] },
+  ] } });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <DeliveryReceipt current goal="goal" receipt={{ id: "signed", outcome_count: 2 }} />
+  </ClientTestContext></PreferencesProvider>);
+  const link = await screen.findByRole("button", { name: /Roster.*Open final reply/ });
+  fireEvent.click(link);
+  expect(context.selectWorkspace).toHaveBeenCalledWith("roster-w");
+  expect(context.selectSession).toHaveBeenCalledWith("roster-s", {
+    kind: "message", id: "roster-m", version: 4, digest: "bound", runId: "roster-r", generation: 2,
+  });
+  const stale = screen.getByText("Previous acceptance").closest("li")!;
+  expect(within(stale).queryByRole("button", { name: /Open final reply/ })).toBeNull();
+});
+
 it("updates an open checklist when one workspace verifies its outcome", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext();

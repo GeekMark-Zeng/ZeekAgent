@@ -12,6 +12,7 @@ from zeekagent.domain.hyper_joint import HyperJointCheck, HyperSourceVersion
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
+from zeekagent.domain.hyper_requirements import HyperWorkspaceEvidence
 from zeekagent.domain.hyper_synthesis import HyperSynthesis
 from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistrationState
 from zeekagent.domain.models import PositiveInt, ReasoningEffort, StrictModel
@@ -198,6 +199,9 @@ class HyperFinalNotice(StrictModel):
 
 
 class HyperDeliveryOutcome(StrictModel):
+    peer_evidence: list[HyperWorkspaceEvidence] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
     synthesis: HyperSynthesis | None = Field(default=None, exclude_if=lambda v: v is None)
     joint_check: HyperJointCheck | None = Field(default=None, exclude_if=lambda v: v is None)
     id: str
