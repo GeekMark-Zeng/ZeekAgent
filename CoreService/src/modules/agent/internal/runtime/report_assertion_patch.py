@@ -14,9 +14,13 @@ from zeekagent.modules.agent.internal.runtime.report_references import (
 )
 
 
-class AssertionCitationReplacement(StrictModel):
+class _CitationSite(StrictModel):
     item_index: Annotated[int, Field(strict=True, ge=0)]
     assertion_index: Annotated[int, Field(strict=True, ge=0)]
+    reference: Any
+
+
+class AssertionCitationReplacement(_CitationSite):
     reference: AssertionReference | None = Field(
         description="A corrected reference to an actual assertion, using one of this item's "
         "already declared process IDs. Prefer an allowed short receipt reference (receipt:1) "
@@ -26,14 +30,19 @@ class AssertionCitationReplacement(StrictModel):
     )
 
 
-class AssertionCitationPatch(StrictModel):
-    replacements: Annotated[list[AssertionCitationReplacement], Field(min_length=1, max_length=128)]
+class _CitationBatch[T](StrictModel):
+    replacements: Annotated[list[T], Field(min_length=1, max_length=128)]
+
+
+class AssertionCitationPatch(_CitationBatch[AssertionCitationReplacement]):
+    """Corrections to the assertion sites listed by the service."""
 
 
 class ReportAssertionGuard:
     def __init__(self) -> None:
         self.original: dict[str, Any] | None = None
         self.sites: frozenset[tuple[int, int]] = frozenset()
+        self.corrected: dict[tuple[int, int], AssertionReference | None] = {}
         self.pending = False
         self.references = LocalReferences("receipt", ())
 
@@ -123,33 +132,56 @@ class ReportAssertionGuard:
                         ref
                         for index, ref in enumerate(items[i]["scenario"]["assertions"])
                         if (i, index) not in self.sites
+                    ]
+                    + [
+                        ref.model_dump(mode="json")
+                        for (owner, _), ref in self.corrected.items()
+                        if owner == i and ref is not None
                     ],
                 }
-                for i, j in sorted(self.sites)
+                for i, j in sorted(self.sites - self.corrected.keys())
             ],
         }
 
     def patch(self, candidate: Any) -> VerificationReport:
         if self.original is None:
             raise ValueError("No assertion citation correction is pending.")
-        changes = AssertionCitationPatch.model_validate(candidate).replacements
+        if isinstance(candidate, AssertionCitationPatch):
+            candidate = candidate.model_dump()
+        # Validate the entire address set before retaining anything. A malformed reference
+        # in one cell cannot authorize changes to a duplicate, missing or unlisted site.
+        changes = _CitationBatch[_CitationSite].model_validate(candidate).replacements
         mapping = {(item.item_index, item.assertion_index): item.reference for item in changes}
-        if len(mapping) != len(changes) or mapping.keys() != self.sites:
+        if len(mapping) != len(changes) or mapping.keys() != self.sites - self.corrected.keys():
             raise ValueError(
                 "Correct each listed malformed assertion once; valid sites cannot change."
             )
+        accepted: dict[tuple[int, int], AssertionReference | None] = {}
+        first_error: ValueError | None = None
+        for site, value in mapping.items():
+            try:
+                reference = None
+                if value is not None:
+                    parsed = AssertionReference.model_validate(value)
+                    identifier = self.references.resolve(parsed.process_id)
+                    item = self.original["acceptance_items"][site[0]]
+                    if identifier not in item.get("process_ids", []):
+                        raise ValueError(
+                            "An assertion correction cannot borrow another item's process."
+                        )
+                    reference = parsed.model_copy(update={"process_id": identifier})
+                accepted[site] = reference
+            except ValueError as error:
+                if first_error is None:
+                    first_error = error
+        if first_error is not None:
+            self.corrected.update(accepted)
+            raise first_error
         result = deepcopy(self.original)
         blocked = False
-        for (i, j), reference in sorted(mapping.items(), reverse=True):
+        for (i, j), reference in sorted((self.corrected | accepted).items(), reverse=True):
             item = result["acceptance_items"][i]
             if reference is not None:
-                reference = reference.model_copy(
-                    update={"process_id": self.references.resolve(reference.process_id)}
-                )
-                if reference.process_id not in item.get("process_ids", []):
-                    raise ValueError(
-                        "An assertion correction cannot borrow another item's process."
-                    )
                 item["scenario"]["assertions"][j] = reference.model_dump(mode="json")
             else:
                 del item["scenario"]["assertions"][j]
@@ -178,7 +210,7 @@ class ReportAssertionGuard:
             {
                 "replacements": [
                     {"item_index": i, "assertion_index": j, "reference": None}
-                    for i, j in sorted(self.sites)
+                    for i, j in sorted(self.sites - self.corrected.keys())
                 ]
             }
         )

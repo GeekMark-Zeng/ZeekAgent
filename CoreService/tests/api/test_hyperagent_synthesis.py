@@ -31,6 +31,7 @@ from tests.runtime.test_verification_pipeline import schema_name
         "dispatch_scope",
         "delivery_rollup",
         "unbound_step",
+        "corrected_step_binding",
         "misplaced_source",
     ],
 )
@@ -57,6 +58,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
             "dispatch_scope",
             "delivery_rollup",
             "unbound_step",
+            "corrected_step_binding",
             "misplaced_source",
         }
         else "Ship now."
@@ -84,6 +86,12 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                 "Resolve both discrepancies before release.",
             ]
             assert draft in {decision, hold, "Proceed despite the missing row."}
+            retry_binding = fault == "corrected_step_binding" and len(reviewed) == 2
+            if retry_binding:
+                assert payload["claim_binding"]["missing_claim_numbers"] == [2]
+                assert [
+                    entry["claim_number"] for entry in payload["claim_binding"]["existing_support"]
+                ] == [1]
             if fault in {"dispatch_scope", "delivery_rollup"}:
                 execution_receipts.extend(r.get("execution", {}) for r in payload["reports"])
                 if not all(
@@ -108,7 +116,8 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                             ],
                         )
                         for c in claims
-                        if fault != "unbound_step" or c["number"] == 1
+                        if fault not in {"unbound_step", "corrected_step_binding"}
+                        or c["number"] == (2 if retry_binding else 1)
                     ]
                     if draft == hold
                     else [],
@@ -211,8 +220,15 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
             expected_reviews.append(
                 hold if fault == "corrected" else "Proceed despite the missing row."
             )
+        if fault in {"corrected_step_binding", "unbound_step"}:
+            expected_reviews.append(hold)
         assert reviewed == expected_reviews
-        if fault and fault not in {"corrected", "dispatch_scope", "delivery_rollup"}:
+        if fault and fault not in {
+            "corrected",
+            "dispatch_scope",
+            "delivery_rollup",
+            "corrected_step_binding",
+        }:
             assert obj["closure"] == "open" and not obj.get("completion")
             assert obj["synthesis"]["reason"] == {
                 "invalid_revision_citation": "invalid_synthesis_citation",

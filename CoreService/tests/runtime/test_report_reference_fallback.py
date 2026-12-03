@@ -12,6 +12,65 @@ from tests.runtime.test_report_receipt_correction import available, corrected_re
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
 
 
+@pytest.mark.parametrize("resolved", [False, True])
+async def test_one_bad_citation_does_not_discard_other_bound_corrections(resolved):
+    original = original_report(sole_reference=True)
+    second = copy.deepcopy(original["acceptance_items"][0])
+    second["requirement"] = "Reload the independently saved record."
+    original["acceptance_items"].append(second)
+    preserved = copy.deepcopy(original)
+    browser = {"process_id": "process-browser", "browser_step": 3}
+    source = {"process_id": "process-tests", "test_path": "storage.test.js", "test_name": "reload"}
+    calls = 0
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            value = original
+        elif calls == 2:
+            value = {
+                "replacements": [
+                    {"item_index": 0, "assertion_index": 0, "reference": browser},
+                    {
+                        "item_index": 1,
+                        "assertion_index": 0,
+                        "reference": {"process_id": "process-tests", "test_name": "inline probe"},
+                    },
+                ]
+            }
+        else:
+            value = {
+                "replacements": [
+                    {
+                        "item_index": 1,
+                        "assertion_index": 0,
+                        "reference": source
+                        if resolved
+                        else {"process_id": "foreign", "browser_step": 0},
+                    }
+                ]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    report = result.structured_response
+    left, right = report["acceptance_items"]
+    assert calls == 3 and original == preserved
+    assert left["scenario"]["assertions"][0]["process_id"] == "process-browser"
+    assert left["scenario"]["assertions"][0]["browser_step"] == 3
+    if resolved:
+        assert report["status"] == "passed"
+        assert right["scenario"]["assertions"][0]["test_path"] == "storage.test.js"
+    else:
+        assert report["status"] == right["status"] == "blocked"
+        assert "scenario" not in right and report.get("user_answer") is None
+
+
 @pytest.mark.parametrize("status", ["passed", "failed"])
 async def test_failed_reference_formatting_keeps_original_outcomes_for_targeted_recovery(status):
     original = original_report()
