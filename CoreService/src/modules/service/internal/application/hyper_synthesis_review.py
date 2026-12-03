@@ -10,6 +10,7 @@ from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.hyper_synthesis import (
     HyperSynthesis,
     HyperSynthesisAdvice,
+    NumberedReport,
     SynthesisReview,
     accept_conclusion,
     citation_passages,
@@ -22,6 +23,12 @@ from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.storage.api.usage import aggregate_usage
 
 
+def _review_rejection(judgment: SynthesisReview) -> str:
+    if judgment.issue == "citation_mismatch":
+        return "synthesis_unsupported_citation"
+    return "synthesis_" + judgment.issue if judgment.issue else "unsupported_synthesis_decision"
+
+
 async def verified_synthesis(
     native: StructuredJobModel,
     config: RunConfiguration,
@@ -30,18 +37,18 @@ async def verified_synthesis(
     materials: list[tuple[HyperReportReference, str]],
     result: HyperReviewJobResult,
 ) -> tuple[HyperSynthesisAdvice, HyperSynthesis]:
-    reports: list[tuple[HyperReportReference, str]] = []
+    reports: list[NumberedReport] = []
     sources: list[JsonValue] = []
     for i, (ref, material) in enumerate(materials, 1):
         record = json.loads(material)
-        body = record["report"]
-        reports.append((ref, body))
+        passages = citation_passages(record["report"])
+        reports.append((ref, passages))
         sources.append(
             {
                 "number": i,
                 "workspace": ref.workspace_name,
                 "execution": record["execution"],
-                "passages": {str(j): text for j, text in enumerate(citation_passages(body), 1)},
+                "passages": {str(j): text for j, text in enumerate(passages, 1)},
             }
         )
     request: dict[str, JsonValue] = {
@@ -145,20 +152,17 @@ async def verified_synthesis(
                     + canonical_json(review_context),
                     on_usage=record_usage,
                 )
-                if (
-                    not repair.supported
-                    or {entry.claim_number for entry in repair.support} != missing
-                ):
-                    reason = "synthesis_" + (repair.issue or "citation_mismatch")
+                if not repair.supported:
+                    reason = _review_rejection(repair)
+                    break
+                if {entry.claim_number for entry in repair.support} != missing:
+                    reason = "synthesis_claim_bindings_incomplete"
                     break
                 return draft, reviewed_conclusion(
                     requirements, draft, reports, [*judgment.support, *repair.support]
                 )
             return draft, reviewed_conclusion(requirements, draft, reports, judgment.support)
-        if judgment.issue:
-            reason = "synthesis_" + judgment.issue
-        else:
-            reason = "unsupported_synthesis_decision"
+        reason = _review_rejection(judgment)
         if rejected_basis is not None:
             break
         rejected_basis = basis

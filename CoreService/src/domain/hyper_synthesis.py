@@ -57,18 +57,21 @@ class HyperSynthesis(StrictModel):
     citations: list[SynthesisCitation] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
-def citation_passages(body: str) -> list[str]:
-    return [
+type NumberedReport = tuple[HyperReportReference, tuple[str, ...]]
+
+
+def citation_passages(body: str) -> tuple[str, ...]:
+    return tuple(
         part.strip()
         for part in re.split(r"\n+|(?<=[.!?])\s+|(?<=[\u3002\uff01\uff1f\uff1b])", body)
         if part.strip()
-    ]
+    )
 
 
 def accept_conclusion(
     requirements: list[str],
     advice: HyperSynthesisAdvice,
-    reports: list[tuple[HyperReportReference, str]],
+    reports: list[NumberedReport],
 ) -> HyperSynthesis:
     if advice.status != "answered":
         raise ServiceError(
@@ -99,8 +102,7 @@ def accept_conclusion(
         )
     citations = []
     for citation in advice.citations:
-        ref, body = reports[citation.source_number - 1]
-        passages = citation_passages(body)
+        ref, passages = reports[citation.source_number - 1]
         if ref.kind != "result" or citation.passage_number > len(passages):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
@@ -121,7 +123,7 @@ def accept_conclusion(
 def reviewed_conclusion(
     requirements: list[str],
     draft: HyperSynthesisAdvice,
-    reports: list[tuple[HyperReportReference, str]],
+    reports: list[NumberedReport],
     support: list[ClaimSupport],
 ) -> HyperSynthesis:
     claims = set(range(1, len(draft.next_steps) + 2))
@@ -130,7 +132,7 @@ def reviewed_conclusion(
             ErrorCode.INVALID_REQUEST,
             "Every statement needs supporting passages.",
             422,
-            details={"reason": "synthesis_citation_mismatch"},
+            details={"reason": "synthesis_claim_bindings_incomplete"},
         )
     by_passage: dict[tuple[int, int], set[int]] = {}
     for entry in support:

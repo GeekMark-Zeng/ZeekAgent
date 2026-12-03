@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-03 | d169ed5c779d |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-03 | a2429c2b294e |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -417,7 +417,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 |---|---|---|---|
 | [发布前清理复审与目录整理](verification/shared/2026-10-12-cleanup.md) | expired | 2026-10-13 | 35a25950cf55 |
 | [内置服务启动失败修复](verification/shared/2026-10-12-service-startup.md) | historical | 2026-10-13 | 39e0a586976e |
-| [2026-12-03 仓库复核与真实开发任务](verification/shared/2026-12-03-project-review.md) | historical | 2026-12-03 | e8e405e437c1 |
+| [2026-12-03 仓库复核与真实开发任务](verification/shared/2026-12-03-project-review.md) | historical | 2026-12-03 | d7df601e59cb |
 
 ## verification/studio-client
 

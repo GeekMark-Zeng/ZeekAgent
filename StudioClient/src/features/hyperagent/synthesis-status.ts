@@ -3,7 +3,9 @@ import { record, records, text, type RecordValue } from "../../state/records";
 const reviewIssues: Record<string, string> = {
   synthesis_incorrect_fact: "A finding conflicts with the workspace evidence",
   synthesis_missing_requirement: "The decision omits a requested deliverable",
-  synthesis_citation_mismatch: "A cited passage does not support the claim",
+  synthesis_citation_mismatch: "The decision could not be verified against its citations",
+  synthesis_claim_bindings_incomplete: "Some decision statements are missing matching citation numbers",
+  synthesis_unsupported_citation: "A cited passage does not support the claim",
   synthesis_execution_scope: "The execution record does not support the claimed action or permission",
   synthesis_unsupported_action: "The evidence does not support the proposed action",
 };

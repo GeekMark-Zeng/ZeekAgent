@@ -27,6 +27,7 @@ from tests.runtime.test_verification_pipeline import schema_name
         "unsupported_synthesis_decision",
         "corrected",
         "unsupported_revision",
+        "unsupported_passage",
         "invalid_revision_citation",
         "dispatch_scope",
         "delivery_rollup",
@@ -122,6 +123,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                     if draft == hold
                     else [],
                     **({"issue": "unsupported_action"} if fault == "unsupported_revision" else {}),
+                    **({"issue": "citation_mismatch"} if fault == "unsupported_passage" else {}),
                 )
             )
         if schema_name(body) == "HyperSynthesisAdvice":
@@ -132,7 +134,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
                 revision_prompts.append(prompt)
                 assert revision["assessment"] == assessment
                 assert revision["rejected"]["summary"] == decision
-                if fault == "unsupported_revision":
+                if fault in {"unsupported_revision", "unsupported_passage"}:
                     draft = "Proceed despite the missing row."
                 elif fault != "unsupported_synthesis_decision":
                     draft = hold
@@ -216,7 +218,7 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
         assert len(review_prompts) == 1
         assert len(revision_prompts) == int(decision != hold)
         expected_reviews = [] if fault == "invalid_synthesis_citation" else [decision]
-        if fault in {"corrected", "unsupported_revision"}:
+        if fault in {"corrected", "unsupported_revision", "unsupported_passage"}:
             expected_reviews.append(
                 hold if fault == "corrected" else "Proceed despite the missing row."
             )
@@ -233,7 +235,8 @@ async def test_release_decision_requires_all_verified_results_and_exact_citation
             assert obj["synthesis"]["reason"] == {
                 "invalid_revision_citation": "invalid_synthesis_citation",
                 "unsupported_revision": "synthesis_unsupported_action",
-                "unbound_step": "synthesis_citation_mismatch",
+                "unbound_step": "synthesis_claim_bindings_incomplete",
+                "unsupported_passage": "synthesis_unsupported_citation",
                 "misplaced_source": "invalid_synthesis_citation",
             }.get(fault, fault)
             return

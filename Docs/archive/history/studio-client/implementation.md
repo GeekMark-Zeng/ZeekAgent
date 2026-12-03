@@ -5,6 +5,10 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 区分汇总引用缺失和原文不支持结论
+
+在旧版双工作区 Goal 中，提交记录只说明引用核对失败，界面却断言原文不能支持结论。新版按实际复核结果区分遗漏引用编号与引文不支持说法，旧记录保留中性说明。端到端回归覆盖补证和拒签，实际 Windows 客户端也读回了旧记录的说明。七份长报告的本地引用核对复用了同一组原文段落，每次复核的中位耗时从 62.44 毫秒降到 4.16 毫秒。[复核与测量](../../verification/shared/2026-12-03-project-review.md#多报告汇总的引用核对)
+
 ## 2026-12-03 逐工作区列出验收负责人和原答复
 
 双工作区实测中，两份原答复都覆盖了「分别补齐回归测试并实际验收」，旧版 Markdown 却只列分账工作区。分工方案、交付清单、阶段报告和正式报告现在都能区分各自验收与联合验收。Windows 成品上从排班的证据入口打开了写有 11/11 的原答复，再导出同一目标的 Markdown，分账对应第 1、3 项，排班对应第 2、3 项。报告预览为表格留出完整宽度。生成这份报告的本地请求从 6 次降至 4 次。[使用指南](../../../guides/studio-client.md#阅读协调进展与验收报告) · [实机测量](../../verification/shared/2026-12-03-project-review.md#双工作区报告的证据归属与读取开销)

@@ -55,6 +55,12 @@ it("explains why a coordinator decision failed its independent review", () => {
     .toBe("The execution record does not support the claimed action or permission");
   expect(synthesisLabel({ status: "blocked", reason: "synthesis_missing_requirement" }))
     .toBe("The decision omits a requested deliverable");
+  expect(synthesisLabel({ status: "blocked", reason: "synthesis_claim_bindings_incomplete" }))
+    .toBe("Some decision statements are missing matching citation numbers");
+  expect(synthesisLabel({ status: "blocked", reason: "synthesis_unsupported_citation" }))
+    .toBe("A cited passage does not support the claim");
+  expect(synthesisLabel({ status: "blocked", reason: "synthesis_citation_mismatch" }))
+    .toBe("The decision could not be verified against its citations");
 });
 
 it("never quotes a reply from another session or reads a peer outside the assigned workspaces", async () => {
