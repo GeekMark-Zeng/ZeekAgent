@@ -167,7 +167,7 @@ export function useConversationScroll(revision: number, data: unknown) {
     measure();
   }, [current, measure, writeTop]);
   const jumpToMessage = useCallback(
-    (id: string) => {
+    (id: string, keepSourceVisible = false) => {
       const element = areaRef.current;
       const target =
         element &&
@@ -180,9 +180,16 @@ export function useConversationScroll(revision: number, data: unknown) {
           12,
       );
       capture();
+      if (keepSourceVisible) {
+        // The source can fit before the rest of a plan loads. Keep its position even if
+        // jumping to it initially placed the viewport at the end of the short transcript.
+        const position = current();
+        position.following = false;
+        position.anchor = { id, offset: 12 };
+      }
       measure();
     },
-    [capture, measure, writeTop],
+    [capture, current, measure, writeTop],
   );
   return {
     area,

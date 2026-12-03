@@ -1,5 +1,6 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { retryNotice } from "./retry-activity";
+import { forwardedInputId } from "./steering-messages";
 
 export type ActivitySource = { message: RecordValue; block: RecordValue };
 export type ToolActivity = {
@@ -35,10 +36,31 @@ export type ConversationEntry =
       key: string;
       message: RecordValue;
       blocks: RecordValue[];
+      instruction?: RecordValue;
     }
   | { kind: "boundary"; key: string; messageId: string };
 
 type GroupedOperation = { operation: ToolActivity; group: ActivityGroup };
+
+function attachInstruction(entries: ConversationEntry[], message: RecordValue): boolean {
+  const [source, receipt] = Array.isArray(message.source_ids) ? message.source_ids : [];
+  if (message.agent_name !== "HyperAgent" || !source || !receipt || !message.session_id || !message.turn_id)
+    return false;
+  // A delivery can forward several revisions together. Bind only its own source and keep
+  // unrelated messages, activities and previously attached receipts as transcript boundaries.
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry.kind !== "message" || entry.instruction || entry.message.session_id !== message.session_id ||
+        entry.message.turn_id !== message.turn_id) break;
+    const origin = forwardedInputId(entry.message);
+    if (!origin) break;
+    if (origin === source) {
+      entry.instruction = message;
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Internal service reports remain in canonical history and the trace. */
 export function conversationBlocks(message: RecordValue) {
@@ -131,6 +153,11 @@ export function conversationEntries(
     const flush = () => {
       if (!body.length) return;
       closeGroup();
+      if (message.role === "coordinator" && blocks.length === body.length &&
+          body.every(block => block.type === "text") && attachInstruction(entries, message)) {
+        body = [];
+        return;
+      }
       entries.push({
         kind: "message",
         key: segment++ ? `${id}:${text(body[0].block_id) || segment}` : id,

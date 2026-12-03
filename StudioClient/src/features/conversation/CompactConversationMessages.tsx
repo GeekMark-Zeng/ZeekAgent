@@ -43,6 +43,7 @@ export function CompactConversationMessages({
       <MessageView
         key={entry.key}
         message={entry.message}
+        instruction={entry.instruction}
         visibleBlocks={entry.blocks}
         hideTools
         activeTools={activeTools}

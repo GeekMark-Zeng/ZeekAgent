@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { selectSessionAgent } from "./session-agent-helpers";
+import { CoordinationViewport } from "../src/features/hyperagent/CoordinationTranscript";
 import type { ReactNode } from "react";
 import {
   act,
@@ -270,6 +271,29 @@ function resize() {
     observers.forEach((callback) => callback([], {} as ResizeObserver)),
   );
 }
+
+it("keeps the opened dispatch source visible as the rest of its long plan loads", () => {
+  const rows = [{ id: "u1", text: "Inspect the export contract." }];
+  mainHeight = 200;
+  const { container } = render(<PreferencesProvider>
+    <CoordinationViewport rows={rows} data={rows} sent={0} pending={false} earlier={false}
+      sourceId="u1" showLatest={() => {}}>
+      <article className="message user" data-message-id="u1" tabIndex={-1}>{rows[0].text}</article>
+    </CoordinationViewport>
+  </PreferencesProvider>);
+  const original = screen.getByText(rows[0].text);
+  expect(document.activeElement).toBe(original);
+  mainHeight = 3000;
+  resize();
+  expect(original.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(original.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewportHeight);
+  const area = container.querySelector<HTMLElement>(".message-scroll")!;
+  area.scrollTop = 600;
+  fireEvent.scroll(area);
+  mainHeight = 3500;
+  resize();
+  expect(area.scrollTop).toBe(600);
+});
 
 it("follows the visible conversation when opening, switching and closing a child tab", () => {
   setup();

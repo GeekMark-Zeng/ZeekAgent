@@ -17,7 +17,7 @@ from tests.api.test_hyperagent_dispatch import (
     wait_status,
 )
 from tests.api.test_hyperagent_objectives import key
-from tests.api.test_hyperagent_receiver_instructions import dispatched
+from tests.api.test_hyperagent_receiver_instructions import dispatched, records_reviewer
 from tests.api.test_hyperagent_task_controls import change
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
@@ -167,7 +167,15 @@ async def test_addressed_request_after_completion_continues_the_same_development
 async def test_named_recipient_lines_are_separate_even_when_sent_as_one_message(tmp_path, natural):
     paths = [tmp_path / name / "project" for name in ("billing", "shipping")]
     names = ["Billing", "\u7269\u6d41"]
-    initial = [f'For "{path}": inspect its records.' for path in paths]
+    initial = [f'For "{path}": inspect records.txt.' for path in paths]
+    markers = ["INVOICES_256", "PARCELS_701"]
+    lines = ["For Billing: count INVOICES_256.", "\u7ed9\u7269\u6d41\uff1acheck PARCELS_701."]
+    if natural:
+        lines = [
+            "Please ask Billing to count INVOICES_256.",
+            "\u8bf7\u8ba9\u7269\u6d41\u6838\u5bf9 PARCELS_701\u3002",
+        ]
+
     async with dispatch_service(
         tmp_path,
         [{"workspace_reference": str(path), "outcome": path.parent.name} for path in paths],
@@ -176,25 +184,25 @@ async def test_named_recipient_lines_are_separate_even_when_sent_as_one_message(
             for n, line in enumerate(initial)
         ],
         hold_execution=True,
+        main_reply=records_reviewer(
+            {marker: (initial[n], lines[n]) for n, marker in enumerate(markers)}
+        ),
     ) as (app, client, release, _, calls):
-        for name, path in zip(names, paths, strict=True):
+        for name, path, marker in zip(names, paths, markers, strict=True):
             await register(client, path, name)
+            (path / "records.txt").write_text(marker + "\n", encoding="utf-8")
         epoch = await allow_dispatch(client)
         goal = await accepted(client, epoch, "\n".join(initial), "start")
         items = sorted(await dispatched(client, goal, 2), key=lambda r: r["outcome"])
-        lines = ["For Billing: count INVOICES_256.", "\u7ed9\u7269\u6d41\uff1acheck PARCELS_701."]
-        if natural:
-            lines = [
-                "Please ask Billing to count INVOICES_256.",
-                "\u8bf7\u8ba9\u7269\u6d41\u6838\u5bf9 PARCELS_701\u3002",
-            ]
         receipt = await send(client, goal, epoch, "\n".join(lines), "two-additions")
         assert {
             r["work_item_id"] for r in (await source_record(client, goal, receipt))["deliveries"]
         } == {r["id"] for r in items}
         release.set()
         for n, item in enumerate(items):
-            await wait_status(client, item["run_id"], "succeeded")
+            await wait_status(
+                client, item["run_id"], "succeeded", database=app.state.connections.business
+            )
             (delivered,) = await native_inputs(client, item["run_id"])
             assert [b["text"] for b in delivered["input"]["content_blocks"]] == [lines[n]]
             run = await app.state.runs.get(item["run_id"])
@@ -371,17 +379,25 @@ async def test_replanning_after_a_directed_input_cites_the_real_revision(tmp_pat
 
 async def test_restart_preserves_an_undelivered_input_and_its_idempotency_key(tmp_path):
     path = tmp_path / "billing"
-    proposals = [{"outcome": "Review the invoices", "workspace_reference": str(path)}]
-    note = f'For "{path}": also count the overdue invoices.'
-    async with dispatch_service(tmp_path, proposals) as (_, client, _, _, _):
+    proposals = [
+        {"outcome": "Review the invoices in records.txt", "workspace_reference": str(path)}
+    ]
+    initial = f'For "{path}": inspect records.txt.'
+    note = f'For "{path}": also count the overdue invoices in records.txt.'
+    async with dispatch_service(
+        tmp_path, proposals, main_reply=records_reviewer({"INV-8": (initial,)})
+    ) as (_, client, _, _, _):
         await register(client, path)
+        (path / "records.txt").write_text("INV-8 overdue\n", encoding="utf-8")
         epoch = await allow_dispatch(client)
-        goal = await accepted(client, epoch, f'Inspect "{path}".', "start")
+        goal = await accepted(client, epoch, initial, "start")
         (original,) = await dispatched(client, goal, 1)
         await wait_status(client, original["run_id"], "succeeded")
         await control(client, goal, epoch, "pause")
         receipt = await send(client, goal, epoch, note, "follow")
-    async with dispatch_service(tmp_path, proposals) as (restarted, client, _, _, calls):
+    async with dispatch_service(
+        tmp_path, proposals, main_reply=records_reviewer({"INV-8": (note,)})
+    ) as (restarted, client, _, _, calls):
         assert await send(client, goal, epoch, note, "follow") == receipt
         (held,) = (await source_record(client, goal, receipt))["deliveries"]
         assert held["state"] == "held" and not calls
@@ -403,6 +419,9 @@ async def test_restart_preserves_an_undelivered_input_and_its_idempotency_key(tm
         page = (await client.get(f"{ROOT}/tasks/{original['id']}/instructions")).json()["items"]
         assert [row["source_input_id"] for row in page].count(receipt["input_id"]) == 1
         assert {row["input_revision"] for row in page} == {1, 2}
+        transcript = (
+            await client.get(f"/api/v1/sessions/{original['session_id']}/messages")
+        ).json()["items"]
         for instruction in page:
             base = f"{ROOT}/sessions/{original['session_id']}/instructions"
             path = f"{base}/{instruction['message_id']}/source"
@@ -425,6 +444,22 @@ async def test_restart_preserves_an_undelivered_input_and_its_idempotency_key(tm
             assert (await client.get(wrong, params=params)).status_code == 404
             stale = {**params, "message_digest": "sha256:" + "0" * 64}
             assert (await client.get(path, params=stale)).status_code == 404
+            excerpt = next(
+                msg
+                for msg in transcript
+                if msg["role"] == "user" and instruction["source_input_id"] in msg["source_ids"]
+            )
+            excerpt_url = f"{base}/{excerpt['id']}/source"
+            excerpt_version = {
+                "message_version": excerpt["version"],
+                "message_digest": excerpt["content_digest"],
+            }
+            forwarded = await client.get(excerpt_url, params=excerpt_version)
+            assert forwarded.status_code == 200, forwarded.text
+            assert forwarded.json() == origin.json()
+            foreign = excerpt_url.replace(original["session_id"], "another-session")
+            assert (await client.get(foreign, params=excerpt_version)).status_code == 404
+            assert (await client.get(excerpt_url, params=stale)).status_code == 404
 
 
 async def test_a_native_turn_winning_admission_receives_the_queued_followup_once(
@@ -476,3 +511,23 @@ async def test_a_native_turn_winning_admission_receives_the_queued_followup_once
             "items"
         ]
         assert len(turns) == 2
+        history_url = f"/api/v1/sessions/{original['session_id']}/messages"
+        (human,) = [
+            message
+            for message in (await client.get(history_url)).json()["items"]
+            if message["role"] == "user"
+            and any(
+                block.get("text") == "Continue the invoice review."
+                for block in message["content_blocks"]
+            )
+        ]
+        origin_url = f"{ROOT}/sessions/{original['session_id']}/instructions/{human['id']}/source"
+        assert (
+            await client.get(
+                origin_url,
+                params={
+                    "message_version": human["version"],
+                    "message_digest": human["content_digest"],
+                },
+            )
+        ).status_code == 404

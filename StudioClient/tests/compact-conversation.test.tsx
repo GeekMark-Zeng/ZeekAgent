@@ -101,10 +101,102 @@ it("shows a delegated workspace instruction with its coordinator attribution", (
       }),
     ]),
   );
-  const attribution = screen.getByText("Assigned by HyperAgent");
+  const attribution = screen.getByText("HyperAgent");
+  expect(attribution.closest("footer")).toBeTruthy();
+  expect(attribution.closest("button")).toBeNull();
   expect(
     within(attribution.closest("article")!).getByText("Review the ledger."),
   ).toBeTruthy();
+});
+
+const assignedText = "Check export.md and schema.json.";
+const commandText = "Review the export format.\nRecord the signed acceptance evidence.";
+const forwarded = message("excerpt", [{ type: "text", text: assignedText, data: {
+  kind: "coordination_source_excerpt", input_id: "original-input", revision: 1,
+} }], { role: "user", source_ids: ["original-input"], version: 1, content_digest: "excerpt-digest" });
+const command = message("command", [{ type: "text", text: commandText }], {
+  role: "coordinator", agent_name: "HyperAgent", source_ids: ["original-input", "dispatch"],
+  version: 1, content_digest: "command-digest",
+});
+
+it("shows the forwarded source once with a linked sender and opens the work order outside the transcript", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext({ selectedSessionId: "session" });
+  bridge.request.mockResolvedValue(responseForSource("original-input"));
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <CompactConversationMessages messages={[forwarded, command,
+      message("own", [{ type: "text", text: assignedText }], { role: "user" }),
+      message("reply", [{ type: "text", text: "Found the fields." }])]} activeTools={[]} />
+  </ClientTestContext></PreferencesProvider>);
+  const [assigned, own, reply] = screen.getAllByRole("article");
+  expect(within(assigned).getByText(assignedText)).toBeTruthy();
+  expect(within(own).getByText(assignedText)).toBeTruthy();
+  expect(within(reply).getByText("Found the fields.")).toBeTruthy();
+  const sender = within(assigned).getByRole("button", { name: /HyperAgent.*Open original coordination request/ });
+  expect(sender.textContent).toBe("HyperAgent");
+  expect(sender.closest("footer")?.querySelector("time")).toBeTruthy();
+  const author = within(own).getByText("You");
+  expect(author.closest("footer")?.querySelector("time")).toBeTruthy();
+  expect(author.closest("button, a")).toBeNull();
+  expect(screen.queryByText("Review the export format.")).toBeNull();
+  expect(screen.queryByText("Record the signed acceptance evidence.")).toBeNull();
+  const details = within(assigned).getByRole("button", { name: "Assignment details" });
+  details.focus();
+  fireEvent.click(details);
+  const dialog = screen.getByRole("dialog", { name: "Assignment details" });
+  expect(dialog.closest("article")).toBeNull();
+  expect(within(dialog).getByText("Review the export format.")).toBeTruthy();
+  fireEvent.click(within(dialog).getByText("Original execution instructions"));
+  expect(dialog.textContent).toContain("Record the signed acceptance evidence.");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(details);
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(sender);
+  await waitFor(() => expect(client.navigate).toHaveBeenCalledWith("hyperagent", {
+    objectiveId: "stock", inputId: "original-input", revision: 2, databaseEpoch: "db",
+  }));
+  expect(bridge.request.mock.calls[0].slice(0, 2)).toEqual(["getHyperInstructionSource", {
+    path: { session_id: "session", message_id: "command" },
+    query: { message_version: 1, message_digest: "command-digest" },
+  }]);
+});
+
+function responseForSource(input: string) {
+  return { status: 200, headers: {}, data: {
+    database_epoch: "db", objective_id: "stock", input_id: input, input_revision: 2,
+  } };
+}
+
+it("attaches the receipt to its own original when a dispatch forwards two revisions", () => {
+  const other = message("second-excerpt", [{ type: "text", text: "Also check the currency.", data: {
+    kind: "coordination_source_excerpt", input_id: "other-source",
+  } }], { role: "user", source_ids: ["other-source"] });
+  render(transcript([forwarded, other, command]));
+  const bubbles = screen.getAllByRole("article");
+  expect(bubbles).toHaveLength(2);
+  expect(within(bubbles[0]).getByText(assignedText)).toBeTruthy();
+  expect(within(bubbles[0]).getByRole("button", { name: "Assignment details" })).toBeTruthy();
+  expect(within(bubbles[1]).getByText("Also check the currency.")).toBeTruthy();
+  expect(within(bubbles[1]).queryByRole("button", { name: "Assignment details" })).toBeNull();
+});
+
+it("links a forwarded excerpt on its own page and keeps a different turn's instruction separate", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const client = clientContext({ selectedSessionId: "session" });
+  bridge.request.mockResolvedValue(responseForSource("original-input"));
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <CompactConversationMessages messages={[forwarded, { ...command, turn_id: "other" }]} activeTools={[]} />
+  </ClientTestContext></PreferencesProvider>);
+  const [excerpt, other] = screen.getAllByRole("article");
+  expect(within(other).getByText("Review the export format.")).toBeTruthy();
+  expect(within(excerpt).queryByRole("button", { name: "Assignment details" })).toBeNull();
+  fireEvent.click(within(excerpt).getByRole("button", { name: /HyperAgent.*Open original coordination request/ }));
+  await waitFor(() => expect(client.navigate).toHaveBeenCalledTimes(1));
+  expect(bridge.request.mock.calls[0][1]).toEqual({
+    path: { session_id: "session", message_id: "excerpt" },
+    query: { message_version: 1, message_digest: "excerpt-digest" },
+  });
 });
 
 it("opens the recorded objective input from its owning workspace instruction", async () => {
@@ -121,7 +213,9 @@ it("opens the recorded objective input from its owning workspace instruction", a
     })} />
   </ClientTestContext></PreferencesProvider>);
   expect(bridge.request).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: /Assigned by HyperAgent.*Open original coordination request/ }));
+  const sender = screen.getByRole("button", { name: /HyperAgent.*Open original coordination request/ });
+  expect(sender.closest("footer")?.querySelector("time")).toBeTruthy();
+  fireEvent.click(sender);
   await waitFor(() => expect(context.navigate).toHaveBeenCalledWith("hyperagent", {
     databaseEpoch: "db", objectiveId: "stock", inputId: "follow", revision: 2,
   }));

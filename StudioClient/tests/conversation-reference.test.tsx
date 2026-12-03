@@ -21,6 +21,16 @@ function show(source: TranscriptSource, cards: string) {
   return {area, jump};
 }
 
+it("opens the exact instruction anchor on its forwarded bubble without fetching a replacement", () => {
+  const { area, jump } = show({
+    kind: "message", role: "coordinator", id: "delivery", version: 2, digest: "signed", sessionId: "original",
+  }, '<article class="message user" data-message-id="excerpt"><footer><span tabindex="-1" data-message-id="delivery" ' +
+    'data-message-role="coordinator" data-message-version="2" data-message-digest="signed"></span></footer></article>');
+  expect(jump).toHaveBeenCalledWith("excerpt");
+  expect(document.activeElement).toBe(area.querySelector("footer span"));
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
 it("focuses just the requested native decision without submitting either approval", () => {
   show({kind:"approval",sessionId:"original",runId:"run",generation:3,id:"second",version:2},
     '<button data-approval-id="first" data-source-run="run" data-source-generation="3" data-source-version="2">First</button>' +

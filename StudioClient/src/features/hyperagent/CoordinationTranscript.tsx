@@ -126,14 +126,14 @@ export function CoordinationViewport({
       scroll.area.querySelectorAll<HTMLElement>(".message.user[data-message-id]"),
     ).find((element) => element.dataset.messageId === source);
     if (target) {
-      scroll.jumpToMessage(source);
+      scroll.jumpToMessage(source, true);
       target.focus({ preventScroll: true });
       focused.current = source;
     }
   }, [source, scroll.area, scroll.jumpToMessage]);
   useLayoutEffect(() => {
-    if (pending || sent) scroll.jumpToLatest();
-  }, [pending, sent, scroll.jumpToLatest]);
+    if (!sourceId && (pending || sent)) scroll.jumpToLatest();
+  }, [pending, sent, sourceId, scroll.jumpToLatest]);
   return (
     <TranscriptViewport
       scroll={scroll}

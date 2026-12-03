@@ -5,6 +5,12 @@ reviewed: 2026-12-03
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-03 工作区输入气泡显示派工来源
+
+HA29-Export 旧会话把转发的用户原话和接收方执行指令分成两条展示，指令中的验收和回报说明混入了工作区 Agent 的回复。现在原话留在右侧气泡，时间旁显示「你」或可跳转的「HyperAgent」。派工有补充内容时可从同一气泡打开「派工详情」，使用 Esc 返回。「已接收的指令」仍能按原消息的版本和摘要定位。验收覆盖了实际导出工单、人工输入、跨页转发、追加派工以及同一工单引用的两次不同修订。[操作说明](../../../guides/studio-client.md#检查器) · [消息与跳转回归](../../../../StudioClient/tests/compact-conversation.test.tsx)
+
+实机跳转时，长分工方案可能在原话显示后才载入，导致会话又滚到末尾。打开来源现在会记住这条原话的阅读位置，用户随后滚动仍可自由阅读。[延迟加载回归](../../../../StudioClient/tests/conversation-navigation.test.tsx)
+
 ## 2026-12-03 区分汇总引用缺失和原文不支持结论
 
 在旧版双工作区 Goal 中，提交记录只说明引用核对失败，界面却断言原文不能支持结论。新版按实际复核结果区分遗漏引用编号与引文不支持说法，旧记录保留中性说明。端到端回归覆盖补证和拒签，实际 Windows 客户端也读回了旧记录的说明。七份长报告的本地引用核对复用了同一组原文段落，每次复核的中位耗时从 62.44 毫秒降到 4.16 毫秒。[复核与测量](../../verification/shared/2026-12-03-project-review.md#多报告汇总的引用核对)

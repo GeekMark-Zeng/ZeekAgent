@@ -7,6 +7,12 @@ export function isCoordinationExcerpt(message: RecordValue, block: RecordValue):
     Array.isArray(message.source_ids) && message.source_ids.includes(origin.input_id);
 }
 
+export function forwardedInputId(message: RecordValue): string {
+  if (message.role !== "user") return "";
+  const block = records(message.content_blocks).find(part => isCoordinationExcerpt(message, part));
+  return text(record(block?.data).input_id);
+}
+
 export function steeringReceipt(message: RecordValue): RecordValue | undefined {
   if (message.role !== "user") return undefined;
   if (

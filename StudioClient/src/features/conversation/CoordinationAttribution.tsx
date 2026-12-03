@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { captureConnection } from "../../state/service-scope";
-import { Glyph } from "../../ui";
+import { forwardedInputId } from "./steering-messages";
 
 export function CoordinationAttribution({ message }: { message: RecordValue }) {
   const t = useTranslation();
@@ -15,16 +15,17 @@ export function CoordinationAttribution({ message }: { message: RecordValue }) {
   const [error, setError] = useState("");
   const session = client.selectedSessionId;
   const id = text(message.id), digest = text(message.content_digest), version = number(message.version);
-  const [parent, instruction] = Array.isArray(message.source_ids) ? message.source_ids : [];
+  const [origin, instruction] = Array.isArray(message.source_ids) ? message.source_ids : [];
+  const parent = message.role === "coordinator"
+    ? message.agent_name === "HyperAgent" && instruction && origin
+    : forwardedInputId(message);
   useEffect(() => {
     setBusy(false);
     setError("");
     return () => { pending.current?.abort(); pending.current = null; };
   }, [session, id, version, digest]);
-  if (!id || !digest || !version || !parent || !instruction || message.agent_name !== "HyperAgent" ||
-      !session || session !== message.session_id) {
-    return <header className="muted small">{t("Assigned by HyperAgent")}</header>;
-  }
+  if (!id || !digest || !version || !parent || !session || session !== message.session_id)
+    return <span className="message-sender" title={t("Original coordination request unavailable.")}>HyperAgent</span>;
   async function open() {
     if (pending.current) return;
     const request = new AbortController();
@@ -52,12 +53,12 @@ export function CoordinationAttribution({ message }: { message: RecordValue }) {
       }
     }
   }
-  return <header className="coordination-attribution">
-    <button type="button" onClick={() => void open()} aria-disabled={busy} aria-busy={busy}
-      aria-label={t("Assigned by HyperAgent") + " · " + t("Open original coordination request")}
-      title={t("Open original coordination request")}>
-      <Glyph name="tower" size={14} />{t("Assigned by HyperAgent")}<Glyph name="right" size={12} />
+  return <>
+    <button type="button" className="message-sender" onClick={() => void open()}
+      aria-disabled={busy} aria-busy={busy} aria-label={"HyperAgent · " + t("Open original coordination request")}
+      data-tooltip={t("Open original coordination request")}>
+      HyperAgent
     </button>
-    {error && <span role="alert">{t(error)}</span>}
-  </header>;
+    {error && <span className="dispatch-source-error" role="alert">{t(error)}</span>}
+  </>;
 }

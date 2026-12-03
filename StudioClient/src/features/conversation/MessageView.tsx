@@ -12,8 +12,7 @@ import { MessageFooter } from "./MessageFooter";
 import { ConversationMessage } from "./ConversationMessage";
 import { conversationBlocks } from "./conversation-activity";
 import { QuestionAnswer } from "./QuestionAnswer";
-import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
-import { CoordinationAttribution } from "./CoordinationAttribution";
+import { instructionHeading } from "../shared/WorkspaceInstruction";
 import { isCoordinationExcerpt } from "./steering-messages";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
@@ -22,12 +21,14 @@ export const MessageView = memo(function MessageView({
   hideTools = false,
   toolDetails = false,
   visibleBlocks,
+  instruction,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
   hideTools?: boolean;
   toolDetails?: boolean;
   visibleBlocks?: RecordValue[];
+  instruction?: RecordValue;
 }) {
   const t = useTranslation();
   const blocks = (visibleBlocks || conversationBlocks(message)).filter(
@@ -56,7 +57,9 @@ export const MessageView = memo(function MessageView({
               <p>{t(text(block.text))}</p>
             </>
           ) : block.type === "text" && message.role === "coordinator" ? (
-            <WorkspaceInstruction value={text(block.text)} />
+            <p className="message-source-excerpt" data-no-i18n>
+              {instructionHeading(text(block.text)) || text(block.text)}
+            </p>
           ) : block.type === "text" ? (
             <MarkdownMessage
               text={text(block.text)}
@@ -85,13 +88,13 @@ export const MessageView = memo(function MessageView({
   return (
     <ConversationMessage
       author={text(message.role)}
+      className={message.role === "coordinator" ? "dispatch-bubble" : undefined}
       aria-busy={message.status === "streaming"}
       data-message-id={text(message.id)}
       data-message-version={typeof message.version === "number" ? message.version : undefined}
       data-message-digest={text(message.content_digest)}
-      footer={<MessageFooter message={message} />}
+      footer={<MessageFooter message={message} instruction={instruction} />}
     >
-      {message.role === "coordinator" && <CoordinationAttribution message={message} />}
       {!toolDetails && message.role !== "user" && ["failed", "superseded"].includes(text(message.status)) && (
         <header><Badge>{text(message.status)}</Badge></header>
       )}

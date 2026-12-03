@@ -16,6 +16,45 @@ from tests.api.test_hyperagent_dispatch import (
 )
 from tests.api.test_hyperagent_objectives import key
 from tests.api.test_hyperagent_planning import wait_plan
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_adaptive_verification import submission
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_pipeline import schema_name
+
+
+def records_reviewer(requirements_by_marker):
+    async def reply(body):
+        messages = body["messages"]
+        last_input = max((i for i, msg in enumerate(messages) if msg["role"] == "user"), default=-1)
+        observations = [
+            str(msg["content"]) for msg in messages[last_input + 1 :] if msg["role"] == "tool"
+        ]
+        tools = {tool["function"]["name"] for tool in body.get("tools", [])}
+        if not observations and "read_file" in tools:
+            return tool_stream([("read_file", {"path": "records.txt"})])
+        markers = [
+            key for key in requirements_by_marker if observations and key in observations[-1]
+        ]
+        independent = schema_name(body) == "VerificationReport"
+        if not independent and ("submit_verification" not in tools or len(markers) != 1):
+            return chat_stream()
+        (marker,) = markers
+        proof = submission(paths=["records.txt"])
+        report = proof["report"]
+        example = report["acceptance_items"][0]
+        report["acceptance_items"] = [
+            dict(
+                example,
+                requirement=quote,
+                evidence_kind="inspection",
+                evidence=f"Observed {marker} in records.txt.",
+            )
+            for quote in requirements_by_marker[marker]
+        ]
+        return json_stream(report) if independent else tool_stream([("submit_verification", proof)])
+
+    return reply
 
 
 @pytest.mark.parametrize(
@@ -225,7 +264,7 @@ async def test_unallocated_original_is_not_projected_as_user_authority(tmp_path)
 
 async def test_replanned_passages_link_to_each_actual_user_revision(tmp_path):
     path = tmp_path / "ledger"
-    first_quote = "\U0001f9fe Check the original invoice."
+    first_quote = "\U0001f9fe Check the original invoice in records.txt."
     second_quote = "Use the revised currency."
     first_text = "Private planning comment. " + first_quote
     second_text = f'Use "{path}". {second_quote} Keep the summary private.'
@@ -233,8 +272,14 @@ async def test_replanned_passages_link_to_each_actual_user_revision(tmp_path):
     claims = [
         {"input_revision": 1, "quote": first_quote, "owner_index": 0, "participant_indices": [0]}
     ]
-    async with dispatch_service(tmp_path, plans, source_assignments=claims) as (_, client, *_):
+    async with dispatch_service(
+        tmp_path,
+        plans,
+        source_assignments=claims,
+        main_reply=records_reviewer({"INV-42": (first_quote, second_quote)}),
+    ) as (_, client, *_):
         await register(client, path)
+        (path / "records.txt").write_text("INV-42 EUR\n", encoding="utf-8")
         epoch = await allow_dispatch(client)
         goal = await accepted(client, epoch, first_text, "unplaced")
         await wait_plan(client, goal, "proposed")
@@ -253,7 +298,6 @@ async def test_replanned_passages_link_to_each_actual_user_revision(tmp_path):
         )
         assert accepted_input.status_code == 202, accepted_input.text
         (item,) = await dispatched(client, goal, 1)
-        await wait_status(client, item["run_id"], "succeeded")
         sources = (await client.get(f"{ROOT}/objectives/{goal}/inputs")).json()["items"]
         originals = {s["input_revision"]: s for s in sources}
         rows = (await client.get(f"/api/v1/sessions/{item['session_id']}/messages")).json()["items"]
@@ -268,6 +312,19 @@ async def test_replanned_passages_link_to_each_actual_user_revision(tmp_path):
             assert block["text"] == quote and block["data"]["revision"] == revision
             start, end = block["data"]["start_offset"], block["data"]["end_offset"]
             assert original["text"][start:end] == quote
+            link = await client.get(
+                f"{ROOT}/sessions/{item['session_id']}/instructions/{message['id']}/source",
+                params={
+                    "message_version": message["version"],
+                    "message_digest": message["content_digest"],
+                },
+            )
+            assert link.status_code == 200, link.text
+            assert (link.json()["input_id"], link.json()["input_revision"]) == (
+                original["id"],
+                revision,
+            )
+        await wait_status(client, item["run_id"], "succeeded")
 
 
 @pytest.mark.parametrize("include_address", [True, False], ids=["complete-clause", "inner-quote"])

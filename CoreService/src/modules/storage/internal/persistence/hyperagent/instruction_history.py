@@ -1,6 +1,6 @@
 """Page the receiving session's committed messages and match their host-issued work item."""
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -99,21 +99,62 @@ async def instruction_source(
         select(original.c.objective_id, original.c.id, original.c.input_revision)
         .select_from(
             delivered_instructions.join(work_items, work_items.c.id == i.work_item_id).join(
-                original, original.c.id == i.parent_input_id
+                original, original.c.objective_id == i.objective_id
             )
         )
         .where(
             s.session_id == session,
-            m.id == message,
-            m.version == version,
-            m.content_digest == digest,
+            s.frozen_version.is_(None) | (s.frozen_version == m.version),
             work_items.c.workspace_id == receiver["workspace_id"],
             work_items.c.objective_id == i.objective_id,
-            original.c.objective_id == i.objective_id,
             original.c.issuer_kind == "user",
         )
     )
-    row = (await conn.execute(query)).one_or_none()
+    direct = query.where(
+        m.id == message,
+        m.version == version,
+        m.content_digest == digest,
+        original.c.id == i.parent_input_id,
+    )
+    row = (await conn.execute(direct)).one_or_none()
+    if row is None:
+        # One delivery may carry verbatim excerpts from earlier revisions of the same goal.
+        # The host's receipt binds the turn to the goal; the excerpt identifies the original.
+        excerpt = messages.alias("forwarded_excerpt")
+        member = session_messages.alias("excerpt_membership")
+        e = excerpt.c
+        blocks = func.json_each(e.content_json).table_valued("key", "value")
+        value = blocks.c.value
+        start = func.json_extract(value, "$.data.start_offset")
+        end = func.json_extract(value, "$.data.end_offset")
+        forwarded = (
+            query.join(excerpt, (e.owner_session_id == s.session_id) & (e.turn_id == m.turn_id))
+            .join(
+                member, (member.c.session_id == e.owner_session_id) & (member.c.message_id == e.id)
+            )
+            .join(blocks, func.json_extract(value, "$.data.input_id") == original.c.id)
+            .where(
+                e.id == message,
+                e.version == version,
+                e.content_digest == digest,
+                e.role == "user",
+                e.status == "completed",
+                member.c.frozen_version.is_(None) | (member.c.frozen_version == e.version),
+                (e.source_ids[0].as_string() == original.c.id)
+                | (e.source_ids[1].as_string() == original.c.id),
+                func.json_extract(value, "$.type") == "text",
+                func.json_extract(value, "$.data.kind") == "coordination_source_excerpt",
+                func.json_extract(value, "$.data.revision") == original.c.input_revision,
+                start >= 0,
+                end > start,
+                end <= func.length(original.c.text),
+                func.substr(original.c.text, start + 1, end - start)
+                == func.json_extract(value, "$.text"),
+            )
+            .order_by(blocks.c.key)
+            .limit(1)
+        )
+        row = (await conn.execute(forwarded)).one_or_none()
     if row is None:
         raise ServiceError(
             ErrorCode.RESOURCE_NOT_FOUND, "Original coordination request unavailable.", 404

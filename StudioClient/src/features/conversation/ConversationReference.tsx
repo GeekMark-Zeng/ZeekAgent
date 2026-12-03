@@ -99,7 +99,8 @@ export function ConversationReference({
       handled.current = true;
       setMissing(false);
       if (kind === "message") {
-        jumpToMessage(source.id);
+        // A paired coordinator receipt is anchored in its forwarded input's footer.
+        jumpToMessage(target.closest<HTMLElement>(".message")?.dataset.messageId || source.id);
         target.focus({ preventScroll: true });
       } else focusSource(target);
     } else setMissing(true);

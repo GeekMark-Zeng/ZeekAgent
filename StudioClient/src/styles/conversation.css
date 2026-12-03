@@ -43,13 +43,13 @@
   content-visibility: auto;
   contain-intrinsic-block-size: auto 160px;
 }
-.message.user {
+.message:is(.user, .dispatch-bubble) {
   flex-direction: column;
   width: fit-content;
   max-width: min(85%, 820px);
   margin-left: auto;
 }
-.message.user .message-content {
+.message:is(.user, .dispatch-bubble) .message-content {
   flex: 0 1 auto;
   padding: 10px 14px;
   background: var(--blue-soft);
@@ -59,29 +59,32 @@
 .message.user .markdown-body > :last-child {
   margin-bottom: 0;
 }
-.coordination-attribution {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-.coordination-attribution button {
+.dispatch-message-meta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
-  border-radius: 3px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.message-sender {
   font: inherit;
-  font-size: .86rem;
+  color: inherit;
+}
+button.message-sender {
+  padding: 0;
+  min-height: 24px;
+  background: transparent;
+  border: 0;
   cursor: pointer;
 }
-.coordination-attribution button:hover,
-.coordination-attribution button:focus-visible { color: var(--blue); }
-.coordination-attribution button:focus-visible { outline-offset: -1px; }
-.coordination-attribution [role="alert"] { color: var(--red); }
+button.message-sender:is(:hover, :focus-visible) {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.message-footer button:focus-visible { outline-offset: -2px; border-radius: 3px; }
+.dispatch-source-error { color: var(--red); overflow-wrap: anywhere; }
 .message-source-excerpt {
   margin: 0;
   white-space: pre-wrap;
@@ -146,7 +149,7 @@
   color: var(--amber);
 }
 @media (max-width: 760px) {
-  .message.user {
+  .message:is(.user, .dispatch-bubble) {
     max-width: 95%;
   }
 }
@@ -182,8 +185,9 @@
   font-size: calc(10rem / 14);
   min-height: 24px;
 }
-.message.user .message-footer {
+.message:is(.user, .dispatch-bubble) .message-footer {
   justify-content: flex-end;
+  flex-wrap: wrap;
   padding-right: 2px;
 }
 .message-footer .icon-button {
