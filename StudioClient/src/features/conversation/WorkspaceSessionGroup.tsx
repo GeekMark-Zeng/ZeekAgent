@@ -6,19 +6,23 @@ import { Glyph } from "../../ui";
 import { FolderDisclosureIcon } from "../shared/FolderDisclosureIcon";
 import { WorkspaceActions } from "../workspaces/WorkspaceActions";
 import {
-  useWorkspaceAvailability,
   directoryLabel,
+  type DirectoryStatus,
 } from "../workspaces/use-workspace-availability";
 import "../workspaces/workspace-directory.css";
 
 export function WorkspaceSessionGroup({
   workspaceId,
   workspace,
+  pathHint,
+  status,
   preferenceKey,
   children,
 }: {
   workspaceId: string;
   workspace?: RecordValue;
+  pathHint?: string;
+  status?: DirectoryStatus;
   preferenceKey?: string;
   children: ReactNode;
 }) {
@@ -59,10 +63,6 @@ export function WorkspaceSessionGroup({
           ? "Workspace unavailable"
           : "Loading workspace…",
       );
-  const locations = useWorkspaceAvailability(
-    workspaceId ? [{ id: workspaceId, version: details.version }] : [],
-  );
-  const status = locations.availability[workspaceId];
   const identityTooltip = workspaceId
     ? [name, text(details.root_path)].filter(Boolean).join("\n")
     : undefined;
@@ -87,6 +87,7 @@ export function WorkspaceSessionGroup({
               >
                 <FolderDisclosureIcon expanded={expanded} />
                 <span className="workspace-disclosure-name">{name}</span>
+                {pathHint && <>{" "}<small className="workspace-path-hint">{pathHint}</small></>}
               </button>
             ) : (
               <>

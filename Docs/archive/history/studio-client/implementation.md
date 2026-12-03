@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 真实会话的同名工作区与目录检查
+
+日常开发库有两个名为 ZeekTest 的工作区和 26 个名为 project 的工作区。侧栏和会话搜索现已在同名项旁展示路径后缀。复现时，35 个分组会同时发起 35 个目录状态请求。修复后，侧栏最多同时发起八个，一个目录响应缓慢时其他目录仍能继续更新。[使用说明](../../../implementation/studio-client/conversation-search-and-typography.md#查询与异常边界) · [真实库验收](../../verification/shared/2026-12-04-zeektest-live.md)
+
 ## 2026-12-04 真实工作区的派工判断与预览状态
 
 在日常开发库用 OpenAI 核对已有的港口看板时，协调决定未通过格式校验，界面只给出内部错误码。复测用同一模型在原消息上取得了分工方案。关闭自动派工时，工具栏现在会在发送前显示「仅生成方案」，可以从这里打开派工设置。格式校验失败时，同一条消息会给出可读原因和重试入口。[客户端指南](../../../guides/studio-client.md) · [协调作业实现](../../../implementation/core-service/hyperagent.md#当前服务接口)

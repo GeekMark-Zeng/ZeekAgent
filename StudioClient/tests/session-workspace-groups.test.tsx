@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -101,7 +102,7 @@ it("restores collapsed workspace IDs after remount while keeping service scopes 
   const renamed = workspaces.map((row) => ({ ...row, name: "Same name" }));
   setup(sessions, renamed);
   expect(
-    screen.getByRole("button", { name: "Same name", expanded: false }),
+    screen.getByRole("button", { name: "Same name ZeekAgent", expanded: false }),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
   expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
@@ -116,6 +117,54 @@ it("restores collapsed workspace IDs after remount while keeping service scopes 
   cleanup();
   setup();
   expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+});
+
+it("distinguishes identical workspace names with the shortest useful directory suffix", () => {
+  const projects = [
+    { id: "zeek", name: "ZeekTest", root_path: "C:/Repos/ZeekTest" },
+    { id: "wire", name: "ZeekTest", root_path: "C:\\Repos\\wire\\ZeekTest" },
+    { id: "one", name: "project", root_path: "/data/alpha/work/project" },
+    { id: "two", name: "project", root_path: "/data/beta/work/project" },
+    { id: "coffee", name: "CoffeePI", root_path: "/data/CoffeePI" },
+  ];
+  setup(sessions, projects);
+  for (const name of ["ZeekTest Repos", "ZeekTest wire", "project alpha/work", "project beta/work", "CoffeePI"])
+    expect(screen.getByRole("button", { name, expanded: true })).toBeTruthy();
+  const direct = screen.getByRole("group", { name: "ZeekTest Repos" });
+  expect(within(direct).getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+});
+
+it("limits sidebar directory checks while continuing past a slow workspace", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const projects = Array.from({ length: 35 }, (_, i) => ({ id: String(i).padStart(2, "0"), name: "Folder " + i }));
+  const context = clientContext();
+  context.api.set("listSessions", { query: {} }, { items: [] });
+  vi.spyOn(context.api, "read").mockResolvedValue({ items: [] });
+  let pending = 0, peak = 0;
+  const ready = new Map<string, () => void>();
+  vi.spyOn(context.api, "readFresh").mockImplementation((_op, options) => {
+    const id = String(options?.path?.workspace_id);
+    peak = Math.max(peak, ++pending);
+    return new Promise(resolve => ready.set(id, () => {
+      pending--;
+      resolve({ status: id === "01" ? "missing" : "available" });
+    }));
+  });
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <SessionNavigation workspaces={projects} />
+  </ClientTestContext></PreferencesProvider>);
+  await waitFor(() => expect(ready.has("01")).toBe(true));
+  expect(peak).toBeLessThanOrEqual(8);
+  await act(async () => { ready.get("01")!(); });
+  await waitFor(() => expect(ready.has("08")).toBe(true));
+  const missing = within(screen.getByRole("group", { name: "Folder 1" }));
+  expect(await missing.findByLabelText("Directory not found")).toBeTruthy();
+  for (let i = 0; i < projects.length; i++) {
+    const id = projects[i].id;
+    if (id !== "01") await act(async () => { ready.get(id)!(); });
+  }
+  expect(ready.size).toBe(35);
+  expect(peak).toBeLessThanOrEqual(8);
 });
 
 it("collapses one workspace across later session pages without changing the selected session", () => {

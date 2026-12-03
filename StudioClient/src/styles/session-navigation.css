@@ -132,6 +132,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.workspace-path-hint {
+  min-width: 0;
+  flex: 0 2 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(11rem / 14);
+  font-weight: 400;
+  color: var(--muted);
+}
+.session-workspace-toggle:has(.workspace-path-hint) .workspace-disclosure-name {
+  flex: 0 1 auto;
+  font-weight: 600;
+  color: var(--text);
+}
 .session-workspace-label {
   display: flex;
   flex: 1;

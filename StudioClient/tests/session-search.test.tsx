@@ -139,6 +139,23 @@ it("merges title and content matches into unique conversations and opens the sel
   expect(mutate).not.toHaveBeenCalled();
 });
 
+it("shows directory context for identically named workspaces before opening a search result", async () => {
+  const original = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getWorkspace" && options.path.workspace_id === "w2")
+      return { status: 200, headers: {}, data: { id: "w2", name: "ZeekTest", root_path: "C:/wire/ZeekTest" } };
+    return original(op, options);
+  });
+  const context = show();
+  act(() => context.api.set("listWorkspaces", {}, { items: [
+    { id: "w1", name: "ZeekTest", root_path: "C:/Repos/ZeekTest" },
+  ] }));
+  const target = await screen.findByRole("option", { name: /Night garden.*ZeekTest.*wire/ });
+  expect(screen.getByRole("option", { name: /Solar workshop.*ZeekTest.*Repos/ })).toBeTruthy();
+  fireEvent.click(target);
+  expect(context.selectSession).toHaveBeenCalledWith("s2");
+});
+
 it("finds titles beyond the first session page even when no message matches", async () => {
   show();
   fireEvent.change(screen.getByRole("combobox"), {

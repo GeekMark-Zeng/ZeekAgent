@@ -16,6 +16,8 @@ import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 import { SessionActivityIndicator } from "./SessionActivityIndicator";
 import { useSessionWorkspaces } from "./use-session-workspaces";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
+import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
+import { workspacePathHints } from "../workspaces/workspace-path-hints";
 import { captureConnection, serviceScope } from "../../state/service-scope";
 
 export function SessionNavigation({
@@ -70,6 +72,9 @@ export function SessionNavigation({
     )
       groups.set(id, []);
   }
+  const visibleWorkspaces = Array.from(groups.keys(), (id) => projects.get(id) ?? { id });
+  const hints = workspacePathHints(visibleWorkspaces);
+  const { availability } = useWorkspaceAvailability(visibleWorkspaces);
   const changeArchive = async (row: RecordValue) => {
     const id = text(row.id);
     if (busy.includes(id)) return;
@@ -124,6 +129,8 @@ export function SessionNavigation({
             preferenceKey={`zeek-studio-workspace-collapsed:${encodeURIComponent(scope)}:${id}`}
             workspaceId={id}
             workspace={projects.get(id)}
+            pathHint={hints.get(id)}
+            status={availability[id]}
           >
             {group.map((row) => (
               <div

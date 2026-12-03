@@ -6,6 +6,8 @@ import { nameOf, text } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { useConversationSearch } from "./use-conversation-search";
+import { useSessionWorkspaces } from "./use-session-workspaces";
+import { workspacePathHints } from "../workspaces/workspace-path-hints";
 import "./conversation-search.css";
 
 export function ConversationSearchDialog() {
@@ -24,6 +26,8 @@ export function ConversationSearchDialog() {
   const [selected, setSelected] = useState(0);
   const search = useConversationSearch(query);
   const workspaces = useQuery("listWorkspaces");
+  const projects = useSessionWorkspaces(search.results.map(({ session }) => session), workspaces.rows);
+  const workspaceHints = workspacePathHints(projects.values());
   const t = useTranslation();
   useModalFocus(panel, closeDialog);
   useEffect(() => {
@@ -112,9 +116,7 @@ export function ConversationSearchDialog() {
           >
             {search.results.map(({ session, snippet }, index) => {
               const workspaceId = text(session.workspace_id);
-              const workspace = workspaces.rows.find(
-                (row) => row.id === workspaceId,
-              );
+              const workspace = projects.get(workspaceId);
               return (
                 <button
                   key={text(session.id)}
@@ -132,10 +134,11 @@ export function ConversationSearchDialog() {
                     <strong>{nameOf(session)}</strong>
                     {snippet && <small>{snippet}</small>}
                   </span>
-                  <span className="conversation-search-meta" data-no-i18n>
+                  <span className="conversation-search-meta" data-no-i18n data-tooltip={text(workspace?.root_path)}>
                     {workspace
                       ? nameOf(workspace)
                       : t(workspaceId ? "Workspace" : "No workspace")}
+                    {workspaceHints.has(workspaceId) && <small>{workspaceHints.get(workspaceId)}</small>}
                     {!!session.archived && <small>{t("Archived")}</small>}
                   </span>
                 </button>

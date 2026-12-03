@@ -13,6 +13,7 @@ const states: DirectoryStatus[] = [
   "changed",
   "unknown",
 ];
+const concurrentDirectoryChecks = 8;
 
 async function inspectDirectory(
   api: CoreApi,
@@ -85,37 +86,41 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
     const directoriesToCheck: { workspace_id: string; version?: number }[] =
       JSON.parse(directories);
     setChecking(true);
-    const inspect = async () => {
-      const results: Record<string, DirectoryStatus> = {};
-      for (let offset = 0; offset < directoriesToCheck.length; offset += 8) {
-        if (controller.signal.aborted) return results;
-        await Promise.all(
-          directoriesToCheck
-            .slice(offset, offset + 8)
-            .map(async ({ workspace_id, version }) => {
-              results[workspace_id] = await inspectDirectory(
-                api,
-                workspace_id,
-                version,
-                controller.signal,
-              );
-            }),
-        );
-      }
-      return results;
-    };
-    void inspect()
-      .then((states) => {
-        if (!controller.signal.aborted)
-          setResult({
-            key,
-            states,
-          });
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setChecking(false);
+    let next = 0;
+    let changed: Record<string, DirectoryStatus> = {};
+    let timer: number | undefined;
+    const publish = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      const batch = changed;
+      if (controller.signal.aborted || !Object.keys(batch).length) return;
+      changed = {};
+      setResult(previous => {
+        const states = previous?.key === key ? previous.states : {};
+        if (previous?.key === key && Object.entries(batch).every(([id, state]) => states[id] === state))
+          return previous;
+        return { key, states: { ...states, ...batch } };
       });
-    return () => controller.abort();
+    };
+    const inspect = async () => {
+      while (!controller.signal.aborted && next < directoriesToCheck.length) {
+        const { workspace_id, version } = directoriesToCheck[next++];
+        const status = await inspectDirectory(api, workspace_id, version, controller.signal);
+        if (controller.signal.aborted) return;
+        changed[workspace_id] = status;
+        timer ??= window.setTimeout(publish, 16);
+      }
+    };
+    const workers = Math.min(concurrentDirectoryChecks, directoriesToCheck.length);
+    void Promise.all(Array.from({ length: workers }, inspect)).finally(() => {
+      if (controller.signal.aborted) return;
+      publish();
+      setChecking(false);
+    });
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, [api, connected, key, directories, revision]);
   const hasDirectories = directories !== "[]";
   useEffect(() => {

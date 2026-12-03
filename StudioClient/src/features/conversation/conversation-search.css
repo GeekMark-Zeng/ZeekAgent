@@ -125,6 +125,11 @@
   overflow-wrap: anywhere;
   text-align: right;
 }
+.conversation-search-meta small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .conversation-search-empty {
   padding: 35px 14px;
   text-align: center;
