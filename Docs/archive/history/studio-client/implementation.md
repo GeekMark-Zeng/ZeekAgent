@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 从原消息恢复未派出的工单
+
+一条明确要求为每个项目派工的消息收到普通答复后，可以在原答复旁重试派工。客户端提交原消息编号和数据库代次，服务重新检查消息是否仍为当前输入。已产生目标或已有后续用户指令时，不提供这项重试。[协调行为](../../../implementation/core-service/hyperagent.md)
+
 ## 2026-12-04 只读交付报告的原文行号
 
 正式 Markdown 的只读交付使用服务按读取页核实的原文引用。报告保留原回复的版本和快照。对照同一条真实请求，最终构建首次证据提交即通过，七处引文均与原文件吻合。[实模复验记录](../../verification/shared/2026-12-04-zeektest-live.md)

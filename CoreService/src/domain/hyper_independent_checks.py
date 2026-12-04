@@ -44,15 +44,20 @@ class IndependentCheck(HyperSourceAssignment):
     """A projection of coincident claims; every listed receiver owns the check locally."""
 
 
-def combine_checks(claims: Sequence[HyperSourceAssignment]) -> IndependentCheck:
+def combine_checks(
+    claims: Sequence[HyperSourceAssignment], *, batch_header: bool = False
+) -> IndependentCheck:
     quote = claims[0].quote
     owners = [c.owner_index for c in claims if c.owner_index is not None]
     if (
         len(set(owners)) != len(claims)
         or any(c.participant_indices != [c.owner_index] for c in claims)
-        or not _DISTRIBUTIVE.search(quote)
-        or not _VERIFY.search(quote)
-        or _LIMIT.search(quote)
+        or (
+            not batch_header
+            and (
+                not _DISTRIBUTIVE.search(quote) or not _VERIFY.search(quote) or _LIMIT.search(quote)
+            )
+        )
     ):
         raise ValueError("source_quotes_overlap")
     owners.sort()

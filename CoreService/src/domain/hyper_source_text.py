@@ -307,11 +307,26 @@ def source_passages(
         matches.append((start, end, assignment))
     matches.sort(key=lambda match: (match[0], match[1]))
     if any(pair[:2] == following[:2] for pair, following in pairwise(matches)):
+        from zeekagent.domain.hyper_batch_orders import batch_sections, explicit_batch_order
+
+        issued = explicit_batch_order(text)
+        batch_size = len(batch_sections(text)) if issued else 0
         normalized = []
         for (start, end), group in groupby(matches, key=lambda match: (match[0], match[1])):
             claims = [claim for _, _, claim in group]
             normalized.append(
-                (start, end, claims[0] if len(claims) == 1 else combine_checks(claims))
+                (
+                    start,
+                    end,
+                    claims[0]
+                    if len(claims) == 1
+                    else combine_checks(
+                        claims,
+                        batch_header=issued is not None
+                        and len(claims) == batch_size
+                        and text[start:end] == issued,
+                    ),
+                )
             )
         matches = normalized
     if any(previous[1] > current[0] for previous, current in pairwise(matches)):

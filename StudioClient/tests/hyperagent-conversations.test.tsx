@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -9,6 +10,21 @@ const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.resetAllMocks(); });
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("retries the undispatched original work order without sending another chat message", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue(ok({ turn_id: "source", conversation_id: "portfolio" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ConversationTurn epoch="epoch" row={{ id: "source", conversation_id: "portfolio", status: "reply",
+      reason: "undispatched_work_order", text: "Assign both workspaces.", reply: "No deliveries yet." }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText("No deliveries yet.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry dispatch" }));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("retryHyperConversationTurn",
+    expect.objectContaining({ path: { conversation_id: "portfolio", turn_id: "source" },
+      body: { database_epoch: "epoch" } })));
+  expect(bridge.request.mock.calls.some(([op]) => op === "createHyperObjective")).toBe(false);
+});
 interface Goal { id: string; conversation_id: string; title: string }
 
 function setup(context: Parameters<typeof clientContext>[0] = {}) {

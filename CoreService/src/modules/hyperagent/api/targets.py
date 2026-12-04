@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_orders import batch_sections
 from zeekagent.domain.hyper_source_text import addressed_ranges
 from zeekagent.domain.hyper_targets import TargetBasis
 from zeekagent.domain.hyper_workspace_reply import (
@@ -141,6 +142,10 @@ class WorkspaceTargetSelection:
     def mentioned(
         self, reference: str, message: str, *, identity: bool, alias: bool = False
     ) -> bool:
+        if identity and alias and (":" in message or "\uff1a" in message):
+            # Check the intact headings before normalizing whitespace and fullwidth punctuation.
+            if any(label_key(name) == label_key(reference) for name in batch_sections(message)):
+                return True
         if os.path.isabs(reference):
             reference, message = os.path.normcase(reference), os.path.normcase(message)
         if not identity:

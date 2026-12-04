@@ -37,7 +37,10 @@ from zeekagent.modules.contracts.api.coordinator_models import (
 )
 from zeekagent.modules.contracts.api.permissions import PermissionLevel
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
-from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
+from zeekagent.modules.storage.internal.persistence.hyperagent import (
+    batch_plan_recovery,
+    native_bindings,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     reporting_records,
     work_from_record,
@@ -604,7 +607,10 @@ class PlanningJournal:
             .one_or_none()
         )
         if not decision:
-            return
+            decision = await batch_plan_recovery.recoverable_batch(tx, objective_id, revision)
+            if decision is None:
+                return
+            await self.record_state(tx, decision, "pending", None)
         if not decision["coordinator_binding_snapshot"]:
             await self.record_state(tx, decision, "blocked", "model_unavailable_at_intake")
         elif decision["job_id"]:

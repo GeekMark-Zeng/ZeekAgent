@@ -8,6 +8,7 @@ import httpx2
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_bindings import bind_batch_sources
 from zeekagent.domain.hyper_context import HyperContextSource
 from zeekagent.domain.hyper_inquiries import HyperDecisionReview, HyperReviewAdvice
 from zeekagent.domain.hyper_plan_graph import invalid_plan
@@ -277,6 +278,9 @@ class CoordinatorWorker:
             if original.work == original.text or rollups
             else None
         )
+        single_source = len(sources) == 1 and original.revision == 1 and not original.file_rules
+        if proposal and single_source:
+            proposal = bind_batch_sources(proposal, original.text, original.work)
         if proposal and rollups:
             proposal = workspace_rollup_plan(proposal, original.text, original.work, rollups)
         try:
@@ -309,6 +313,8 @@ class CoordinatorWorker:
                 str(lease.payload["database_epoch"]),
             )
         fresh_source = len(sources) == original.revision == 1 and original.work == original.text
+        if single_source and (fresh_source or rollups) and plan is not proposal:
+            plan = bind_batch_sources(plan, original.text, original.work)
         if rollups and plan is not proposal:
             projected = workspace_rollup_plan(plan, original.text, original.work, rollups)
             if projected is None:

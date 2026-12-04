@@ -88,7 +88,15 @@ export function ConversationTurn({
             {t("Open objective")}
           </button>
         ) : (
-          <MarkdownMessage text={text(row.reply)} />
+          <>
+            <MarkdownMessage text={text(row.reply)} />
+            {current && row.reason === "undispatched_work_order" && (
+              <Button icon="refresh" disabled={retrying || !connected} onClick={() => void retry()}>
+                Retry dispatch
+              </Button>
+            )}
+            {error && <div role="alert">{error}</div>}
+          </>
         )}
       </ConversationMessage>
     </article>

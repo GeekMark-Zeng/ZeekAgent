@@ -5,6 +5,7 @@ import re
 from pydantic import BaseModel
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_orders import explicit_batch_order
 from zeekagent.domain.hyper_conversation import (
     ConversationAnswer,
     ConversationDecision,
@@ -210,6 +211,21 @@ async def interpret_turn(
                         dependencies=[],
                     ),
                 )
+        elif (
+            row.scope_goal is None
+            and body.continue_from is None
+            and (order := explicit_batch_order(body.text))
+        ):
+            plan = await generate(
+                HyperPlanningOutput,
+                "Plan the current user's explicitly issued workspace work orders. Return one "
+                "proposal per addressed workspace using its exact name. Bind each deliverable "
+                "to its original source and owner. Describe dependencies only when requested. "
+                "The final cross-workspace report belongs to the coordinator after execution.",
+            )
+            choice = ConversationDelegation(
+                kind="delegate", destination="new", authorization=order, plan=plan
+            )
         else:
             choice = (await generate(ConversationDecision, INSTRUCTIONS)).decision
         if not isinstance(choice, ConversationAnswer) and not confirms_delegation(

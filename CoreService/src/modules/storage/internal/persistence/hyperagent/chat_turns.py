@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_batch_orders import explicit_batch_order
 from zeekagent.domain.hyper_conversation import (
     HyperConversationReceipt,
     HyperConversationTurn,
@@ -161,7 +162,11 @@ class DelegatedTurn:
                     input_id=source,
                     responded_at=now,
                     model_ref=self.route.model_ref,
-                    reply_routes=self.route.routes,
+                    reply_routes={
+                        provider: digest
+                        for provider, digest in self.route.routes.items()
+                        if not row.reply or (row.reply_routes or {}).get(provider) == digest
+                    },
                     context_epoch=row.context_epoch if row.scope_goal == goal else 1,
                     proposal={
                         "binding_digest": self.route.binding_digest,
@@ -350,9 +355,29 @@ class ConversationTurnJournal:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "Conversation turn not found.", 404
                 )
-            if row.status != "failed" and not (
-                row.status == "pending"
-                and row.job_status in ("failed", "recovery_required", "cancelled", None)
+            current_order = False
+            if (
+                row.status == "reply"
+                and row.objective_id is None
+                and row.input_id is None
+                and row.scope_goal is None
+                and not row.body.get("continue_from")
+                and explicit_batch_order(row.body["text"])
+            ):
+                latest = await conn.scalar(
+                    select(turns.id)
+                    .where(turns.conversation_id == chat)
+                    .order_by(turns.position.desc())
+                    .limit(1)
+                )
+                current_order = latest == turn
+            if (
+                not current_order
+                and row.status != "failed"
+                and not (
+                    row.status == "pending"
+                    and row.job_status in ("failed", "recovery_required", "cancelled", None)
+                )
             ):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "Only a failed turn can be retried.", 409
@@ -435,6 +460,8 @@ class ConversationTurnJournal:
                     turns.reason,
                     turns.objective_id,
                     turns.input_id,
+                    turns.scope_goal,
+                    turns.body["continue_from"].as_string().label("continuation"),
                     jobs.c.status.label("job_status"),
                 )
                 .outerjoin(jobs, jobs.c.id == turns.job_id)
@@ -454,6 +481,18 @@ class ConversationTurnJournal:
             status, reason = row.status, row.reason
             if status == "pending" and row.job_status not in ("queued", "running", "cancelling"):
                 status, reason = "failed", row.job_status or "job_unavailable"
+            elif (
+                not cursor
+                and not goal
+                and row.position == rows[0].position
+                and status == "reply"
+                and row.objective_id is None
+                and row.input_id is None
+                and row.scope_goal is None
+                and not row.continuation
+                and explicit_batch_order(row.text)
+            ):
+                reason = "undispatched_work_order"
             items.append(
                 HyperConversationTurn.model_validate(
                     {
@@ -483,11 +522,13 @@ class ConversationTurnJournal:
             .where(turns.id == row.id)
             .values(
                 status=status,
-                reply=reply,
+                reply=reply if reply is not None else row.reply,
                 reason=result.reason,
                 model_ref=result.model_ref,
                 responded_at=utc_now().isoformat(),
-                reply_routes=result._reply_routes,
+                reply_routes=row.reply_routes
+                if reply is None and row.reply
+                else result._reply_routes,
             )
         )
         await changed(tx, row.conversation_id)

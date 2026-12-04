@@ -4,6 +4,7 @@ import re
 from bisect import bisect_left
 from pathlib import PurePosixPath, PureWindowsPath
 
+from zeekagent.domain.hyper_batch_orders import batch_report_range
 from zeekagent.domain.hyper_source_text import mask_quoted_examples, prose_sentences
 
 _NAME = r'(?:"[^"\r\n]+"|\u201c[^\u201d\r\n]+\u201d|\x60[^\x60\r\n]+\x60|[\w./\\-]{1,200})'
@@ -59,6 +60,9 @@ def is_delivery_rollup(text: str) -> bool:
 
 def delivery_scope(text: str) -> list[tuple[int, int, str]]:
     """Return typed coordination spans only when at least two named local tasks are visible."""
+    batch = batch_report_range(text)
+    if batch:
+        return [(batch[0], batch[1], text[batch[0]:batch[1]])]
     protected = mask_quoted_examples(text)
     addresses = [m for m in _LOCAL.finditer(text) if not protected[m.start()].isspace()]
     names = {(m["english"] or m["chinese"]).strip('"\x60\u201c\u201d') for m in addresses}
