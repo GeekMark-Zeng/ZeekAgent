@@ -12,6 +12,10 @@ from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
+    ObservedPart,
+    combine_observations,
+)
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
@@ -22,6 +26,7 @@ from zeekagent.modules.storage.api.artifacts import ArtifactService
 class RetainedCriteria:
     requirements: dict[str, str] = field(default_factory=dict)
     coverage: dict[str, str] = field(default_factory=dict)
+    assigned: frozenset[str] = frozenset()
 
 
 def presented_criterion(index: int, criterion: str, formal: bool) -> str:
@@ -42,10 +47,16 @@ async def retained_requirements(
         identifier, separator, requirement = value.partition("\n")
         if separator and re.fullmatch(r"criterion:[a-f0-9]{64}", identifier):
             declared[identifier] = requirement
-    initial = RetainedCriteria(declared)
+    context = parse_review_context(task.contract.context)
+    tagged = context.get("assigned_original_ids")
+    assigned = (
+        frozenset(value for value in tagged if isinstance(value, str) and value in declared)
+        if isinstance(tagged, list)
+        else frozenset()
+    )
+    initial = RetainedCriteria(declared, assigned=assigned)
     if task.verification_strategy != "goal":
         return initial
-    context = parse_review_context(task.contract.context)
     review = context.get("review", context)
     if not isinstance(review, dict) or review.get("review_mode") != "follow_up":
         return initial
@@ -78,7 +89,7 @@ async def retained_requirements(
     }
     coverage = coverage_identities(item.model_dump(mode="json") for item in items)
     return RetainedCriteria(
-        required, {key: value for key, value in coverage.items() if value in required}
+        required, {key: value for key, value in coverage.items() if value in required}, assigned
     )
 
 
@@ -89,7 +100,7 @@ class CriterionBinding(StrictModel):
     )
     item_index: Annotated[int, Field(strict=True, ge=0, le=63)] | None = Field(
         description="Existing item whose evidence demonstrates the entire original requirement. "
-        "Use null when no such observation exists; the requirement stays unverified."
+        "Use null when no single observation suffices. A composable original may use parts."
     )
     evidence_quote: Annotated[str, Field(min_length=1, max_length=4096)] | None = Field(
         default=None,
@@ -102,6 +113,11 @@ class CriterionBinding(StrictModel):
         "demonstrates the full original requirement. The service retains that exact evidence, "
         "verdict, dependencies and receipts. It cannot refer to another item or create evidence.",
     )
+    parts: Annotated[list[ObservedPart], Field(max_length=64)] = Field(
+        default_factory=list,
+        description="Only for composable originals: quote consecutive source parts covering the "
+        "entire original, including punctuation. Bind each to an exact excerpt in this review.",
+    )
 
 
 class GoalCriterionPatch(StrictModel):
@@ -109,8 +125,15 @@ class GoalCriterionPatch(StrictModel):
 
 
 class GoalCriterionGuard:
-    def __init__(self, required: dict[str, str], coverage: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        required: dict[str, str],
+        coverage: dict[str, str] | None = None,
+        *,
+        assigned: frozenset[str] = frozenset(),
+    ) -> None:
         self.required = required
+        self.assigned = assigned
         self.coverage = coverage or {}
         self.references = LocalReferences("criterion", required)
         self.original: VerificationReport | None = None
@@ -217,6 +240,15 @@ class GoalCriterionGuard:
         return {
             "required": {self.references.short(key): text for key, text in self.missing.items()},
             "references": self.references.references,
+            **(
+                {
+                    "composable_originals": [
+                        self.references.short(key) for key in self.missing if key in self.assigned
+                    ]
+                }
+                if self.assigned
+                else {}
+            ),
             "observed_items": [
                 {
                     "item_index": i,
@@ -275,6 +307,24 @@ class GoalCriterionGuard:
         unsupported = []
         for binding in bindings:
             index = binding.item_index
+            if binding.parts:
+                if (
+                    binding.criterion_id not in self.assigned
+                    or binding.criterion_id not in self.missing
+                    or index is not None
+                    or binding.evidence_ref is not None
+                    or binding.evidence_quote is not None
+                ):
+                    raise ValueError("Only an unbound assigned original can combine observations.")
+                items.append(
+                    combine_observations(
+                        binding.criterion_id,
+                        self.missing[binding.criterion_id],
+                        binding.parts,
+                        self.original.acceptance_items,
+                    )
+                )
+                continue
             if binding.criterion_id not in self.missing:
                 # Some formatters also repeat bindings that are already resolved.
                 # Accept only an exact acknowledgment; it cannot reassign evidence,

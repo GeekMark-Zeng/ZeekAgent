@@ -59,7 +59,29 @@ def misrouted_completion(message: AIMessage, schema: dict[str, Any]) -> dict[str
     if {"message", "reason", "missing_fact", "conflicting_requirements"} & arguments.keys():
         return None
     if not Draft202012Validator(schema).is_valid(arguments):
-        return None
+        # A verifier can choose the wrong endpoint and misformat a nested observation
+        # in the same response. Send this envelope to the normal report validators.
+        # Recognizing the destination does not validate its contents or grant a pass.
+        report_fields = {
+            "status",
+            "summary",
+            "findings",
+            "dependency_paths",
+            "process_ids",
+            "user_answer",
+        }
+        properties = schema.get("properties", {})
+        items = arguments.get("acceptance_items")
+        if (
+            "acceptance_items" not in properties
+            or not report_fields <= arguments.keys() <= properties.keys()
+            or not isinstance(items, list)
+            or not any(isinstance(item, dict) and "assertions" in item for item in items)
+            or arguments.get("status") not in ("passed", "failed", "blocked", "skipped")
+            or arguments.get("status") == "passed"
+            and not arguments.get("user_answer")
+        ):
+            return None
     return deepcopy(dict(call))
 
 

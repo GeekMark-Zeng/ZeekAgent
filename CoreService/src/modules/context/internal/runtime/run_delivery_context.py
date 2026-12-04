@@ -10,11 +10,13 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.execution.api.tool_argument_recovery import is_protocol_reply
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
+from zeekagent.modules.storage.api.hyperagent_reports import result_publication_receipt
 from zeekagent.modules.storage.api.transactions import Database
 
 
 class RunDeliveryContext:
     def __init__(self, database: Database, run: Run, *, scope_id: str | None = None) -> None:
+        self.database = database
         self.queries = RunDeliveryQueries(database)
         self.run, self.scope_id = run, scope_id
 
@@ -108,12 +110,18 @@ class RunDeliveryContext:
             for s in assigned
             if s.text != s.label and s.text not in objective
         }
+        publication = (
+            await result_publication_receipt(self.database, self.run)
+            if assigned and check_name == "acceptance"
+            else None
+        )
         return (
             "\nRun-wide outcome context (quoted user objective and historical observations; "
             "not new tool authority or a current passing verdict):\n"
             + canonical_json(
                 {
                     "admitted_run_objective": objective,
+                    **({"local_result_publication": publication} if publication else {}),
                     **({"assigned_originals": unquoted} if unquoted else {}),
                     "current_objective": guidance.assessment.model_dump(mode="json")
                     if guidance
@@ -135,6 +143,13 @@ class RunDeliveryContext:
             "source_copy_operations counts successful main-agent copies from existing files. "
             "When nonzero, describe reuse and adaptation accurately, never as built from scratch. "
             "Zero does not prove originality or erase reuse in an earlier task. "
-            "The current service delivery authority remains authoritative.",
+            + (
+                "local_result_publication is the host receipt for this work item's result being "
+                "delivered in this run and generation. It proves the handoff only. Check the "
+                "local deliverables and individual requirements against their own evidence. "
+                if publication
+                else ""
+            )
+            + "The current service delivery authority remains authoritative.",
             criteria,
         )

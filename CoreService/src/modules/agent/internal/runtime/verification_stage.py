@@ -18,8 +18,12 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
+from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
+    assigned_review_context,
+)
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import coverage_input_paths
 from zeekagent.modules.agent.internal.runtime.check_task_recovery import existing_verification_task
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import assigned_cli_entry
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.regression_coverage import (
     validate_regression_coverage,
@@ -675,6 +679,14 @@ class VerificationStage:
             if not criteria:
                 criteria = [check.instructions if len(check.instructions) <= 4096 else check.name]
             criteria = review_criteria(criteria, check.outcome_requirements, sources)
+            if (
+                sources
+                and run.execution_limit
+                and run.execution_limit.permission_level == "workspace_full"
+            ):
+                # Only the service can tag original passages for multi-observation attribution.
+                # Old or already full contracts retain their previous single-observation behavior.
+                context = assigned_review_context(context, retained_context, sources)
         try:
             result = await self.delegation.execute_report(
                 call,
@@ -738,6 +750,7 @@ class VerificationStage:
                     self.parent.mutations.writes.store if self.parent.mutations else None
                 ),
                 browser_audits=browser_audits,
+                command_entry=assigned_cli_entry(sources),
             )
             report = await validate_regression_coverage(
                 self.parent,

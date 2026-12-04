@@ -1,16 +1,54 @@
-"""Read-only availability of claimed receipt IDs within one run's session."""
+"""Read-only availability of claimed receipts and their pinned inputs within one session."""
+
+from typing import Any
 
 from sqlalchemy import select
 
+from zeekagent.modules.storage.internal.persistence.artifact_tables import artifacts
+from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
 
 class ReportReceiptQueries:
     def __init__(self, database: Database, run_id: str) -> None:
         self._database = database
         self._run_id = run_id
+
+    async def command_test_inputs(
+        self, identifiers: frozenset[str]
+    ) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+        """Locate each completed command's original snapshot and its own stderr artifact."""
+        if not identifiers:
+            return {}
+        owned = await self.known_ids(identifiers, passing=True)
+        if not owned:
+            return {}
+        action = operations.c.snapshot_json["normalized_action"]
+        query = (
+            select(
+                processes.c.id,
+                file_snapshots.c.snapshot_json["manifest"],
+                artifacts.c.snapshot_json,
+            )
+            .join_from(processes, operations, processes.c.operation_id == operations.c.id)
+            .join(file_snapshots, file_snapshots.c.id == action["before_snapshot_id"].as_string())
+            .join(
+                artifacts,
+                artifacts.c.id == processes.c.snapshot_json["stderr_artifact_id"].as_string(),
+            )
+            .where(
+                processes.c.id.in_(owned),
+                operations.c.status == "succeeded",
+                action["tool"].as_string() == "run_validation",
+                action["execution_scope"].as_string() == "readonly_snapshot",
+                action["before_snapshot_id"].as_string() == action["after_snapshot_id"].as_string(),
+            )
+        )
+        async with self._database.engine.connect() as connection:
+            return {pid: (manifest, log) for pid, manifest, log in await connection.execute(query)}
 
     async def known_ids(self, identifiers: frozenset[str], passing: bool = False) -> frozenset[str]:
         if not identifiers:

@@ -23,6 +23,7 @@ from zeekagent.domain.verification import (
     enforce_check_requirement,
 )
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import cli_witnesses
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
 from zeekagent.modules.agent.internal.runtime.verification_audits import (
     ScopedAudit,
@@ -35,6 +36,7 @@ from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes
+from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.modules.storage.api.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.api.transactions import Database
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
@@ -330,6 +332,7 @@ async def validate_receipts(
     reusable_process_snapshots: dict[str, str] | None = None,
     snapshot_store: SnapshotWriter | None = None,
     browser_audits: tuple[ScopedAudit, ...] = (),
+    command_entry: str | None = None,
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
     report = enforce_check_requirement(check, report)
     if not report.process_ids:
@@ -580,7 +583,11 @@ async def validate_receipts(
                     }
                 )
                 break
-    report = enforce_behavior_coverage(report, check, actions)
+    witnesses = await cli_witnesses(
+        ReportReceiptQueries(database, run_id),
+        snapshot_store, command_entry, report, records, actions,
+    )
+    report = enforce_behavior_coverage(report, check, actions, cli_witnesses=witnesses)
     return report, [
         {
             "process_id": record.id,

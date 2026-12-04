@@ -1,7 +1,7 @@
 import { request } from "../../bridge/channel-client";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { compactRequirement } from "./RequirementText";
-import { readWorkspaceAnswers } from "./delivery-answers";
+import { pendingWorkspaceResults, readWorkspaceAnswers } from "./delivery-answers";
 import { peerEvidence } from "./workspace-evidence";
 import { synthesisLabel, synthesisRequirements, synthesisSources } from "./synthesis-status";
 
@@ -103,6 +103,7 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   const rows = await readRows(source, signal);
   const published = source.kind === "delivery";
   const answers = await readWorkspaceAnswers(source.goal, rows, published, signal);
+  const pending = source.kind === "progress" ? await pendingWorkspaceResults(source.goal, rows, signal) : [];
   if (source.kind === "progress") {
     const response = await request("getHyperObjective", {
       path: { objective_id: source.goal }, query: { plan_view: "summary" }, signal,
@@ -195,6 +196,13 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
     if (refs.length) references.push(["", "### " + (i + 1) + ". " + name, "", ...refs.map(ref => "- " + ref)]);
   }
   if (!rows.length) lines.push("", t("No delivery requirements."));
+  if (pending.length) lines.push("", "## " + t("Workspace-reported results pending acceptance"));
+  for (const { report, verification } of pending) {
+    lines.push("", "### " + plain(report.workspace_name), "",
+      verification === "incomplete" ? t("Verification incomplete") : t("Awaiting verification evidence"),
+      "", quoteAnswer(text(report.summary)), "",
+      plain(report.created_at) + " · " + plain(report.id) + " · v" + number(report.version) + " · " + plain(report.digest));
+  }
   for (const [i, { source: reply, requirements, body }] of answers.entries()) {
     if (i % 4 === 0) {
       const range = answers.length > 4 ? ` · ${i + 1}–${Math.min(i + 4, answers.length)}` : "";

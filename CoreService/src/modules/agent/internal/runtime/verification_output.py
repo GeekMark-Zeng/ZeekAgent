@@ -141,6 +141,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.receipt_lookup = receipt_lookup
         self.required_criteria: dict[str, str] = {}
         self.required_coverage: dict[str, str] = {}
+        self.assigned_criteria: frozenset[str] = frozenset()
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -265,7 +266,9 @@ class ReportOutputFormat(StructuredOutputFormat):
         recovered_messages: list[Any] = []
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
-        criteria = GoalCriterionGuard(self.required_criteria, self.required_coverage)
+        criteria = GoalCriterionGuard(
+            self.required_criteria, self.required_coverage, assigned=self.assigned_criteria
+        )
         assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
         scenarios = ObservationScenarioGuard() if self.report_model is VerificationReport else None
 
@@ -631,6 +634,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "wording alone is insufficient. No tools execute or repeat verification."
                     )
                     patch_context = criteria.context()
+                    if criteria.assigned:
+                        instruction += (
+                            " For a composable original proved by multiple current observations, "
+                            "use parts with null item_index. Quote the entire original in order "
+                            "and the exact evidence for each part. Leave evidence gaps unverified."
+                        )
                 else:
                     assert references is not None
                     schema = ReceiptCitationPatch
@@ -752,6 +761,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
+        assigned_criteria: frozenset[str] = frozenset(),
         compact_criteria: bool = False,
         managed_review_handoff: bool = False,
         report_name: str = "VerificationReport",
@@ -769,6 +779,7 @@ class VerificationOutputFormat(ReportOutputFormat):
             ),
         )
         self.report_name = report_name
+        self.assigned_criteria = assigned_criteria
         self.managed_review_handoff = managed_review_handoff
         self.schema["title"] = report_name
         self.criterion_references = GoalCriterionGuard(required_criteria or {})

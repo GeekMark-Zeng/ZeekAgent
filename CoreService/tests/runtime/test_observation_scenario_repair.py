@@ -203,6 +203,63 @@ async def test_native_graph_acknowledges_a_scenario_patch_without_dispatching_it
     assert len(acknowledgments) == 1 and acknowledgments[0].status == "success"
 
 
+async def test_wrong_channel_and_flat_assertions_retain_the_observed_failed_verdict():
+    original, criteria = observed()
+    original.update(
+        status="failed", user_answer=None, findings=["The second saved field was lost."]
+    )
+    original["acceptance_items"][1]["status"] = "failed"
+    calls = [
+        ("report_agent_blocked", original),
+        (
+            "ObservationScenarioPatch",
+            {
+                "scenarios": [story()],
+                "bindings": [{"item_index": 0, "scenario_index": 0}],
+            },
+        ),
+    ]
+    model = AutomaticModel(
+        responses=[
+            AIMessage(content="", tool_calls=[{"name": k, "args": v, "id": k}]) for k, v in calls
+        ],
+        profile={"tool_calling": True, "structured_output": False},
+        metadata={"zeek_capabilities": {"native_schema": False, "forced_tools": False}},
+    )
+    interruptions = []
+
+    def report_agent_blocked(message: str = "") -> str:
+        """Ask a specific coordinator question during investigation."""
+        interruptions.append(message)
+        return "The coordinator received a question."
+
+    graph = create_agent(
+        model,
+        tools=[report_agent_blocked],
+        response_format=AutoStrategy(VerificationReport),
+        middleware=[
+            VerificationOutputFormat(
+                require_items=True,
+                required_criteria=criteria,
+                compact_criteria=True,
+                receipt_lookup=available,
+                managed_review_handoff=True,
+            )
+        ],
+    )
+    state = await graph.ainvoke(
+        {"messages": [HumanMessage(content="Verify the current delivery.")]},
+        config={"recursion_limit": 6},
+    )
+    result = state["structured_response"]
+    assert result["status"] == "failed" and result["findings"] == original["findings"]
+    assert result["acceptance_items"][1]["status"] == "failed" and interruptions == []
+    assert [t["function"]["name"] for t in model.bindings[1]["tools"]] == [
+        "ObservationScenarioPatch"
+    ]
+    assert len(model.bindings) == 2
+
+
 @pytest.mark.parametrize("wrong", ["receipt", "site", "verdict"])
 async def test_failed_scenario_repair_preserves_other_items_and_original_failure(wrong):
     original, criteria = observed()

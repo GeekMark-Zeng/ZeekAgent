@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 在阶段报告列出工作区已交回的结果
+
+五项目实测中，原阶段报告只有七条等待证据的要求，五张工单的项目回报均不可见。新版按执行代次列出各工作区最新自报结果，同时保留正式验收计数。在真实客户端从同一目标导出两版 Markdown，复核新版的五段正文、回执编号和摘要均与日常库一致。[阶段报告行为](../../../implementation/studio-client/execution-delivery.md) · [五工作区执行数据与独立验收](../../verification/shared/2026-12-04-zeektest-five-projects.md)
+
 ## 2026-12-04 从原消息恢复未派出的工单
 
 一条明确要求为每个项目派工的消息收到普通答复后，可以在原答复旁重试派工。客户端提交原消息编号和数据库代次，服务重新检查消息是否仍为当前输入。已产生目标或已有后续用户指令时，不提供这项重试。[协调行为](../../../implementation/core-service/hyperagent.md)

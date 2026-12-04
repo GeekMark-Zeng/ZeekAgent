@@ -13,6 +13,37 @@ const reference = {
 };
 const response = (data: unknown) => ({ data, status: 200, headers: {} });
 
+it("includes the current work item's reported results in progress without counting them as accepted", async () => {
+  const objective = { id: "audit", version: 7, requirements_revision: 3 };
+  const participant = { task_id: "measure", workspace_id: "metrics", workspace_name: "Metrics" };
+  const update = { ...reference, kind: "result", summary: "Six CLI tests passed; streaming output is pending.",
+    created_at: "2026-12-04T01:00:00Z" };
+  const row = { state: "awaiting_evidence", participants: [participant], owner_task_id: "measure" };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperObjective") return response(objective);
+    if (op === "listHyperRequirements") return response({ items: [
+      { ...row, text: "Build metrics" }, { ...row, text: "Exercise the CLI" },
+    ] });
+    if (op === "getHyperTask") return response({ ...participant, id: "measure", objective_id: "audit",
+      run_id: "run", session_id: "session", execution: { generation: 1, delivery: { verification_status: "incomplete" } } });
+    if (op === "listHyperTaskReports") {
+      expect(options.path).toEqual({ task_id: "measure" });
+      expect(options.query.objective_id).toBe("audit");
+      return response(options.query.cursor ? { items: [update, { ...update, id: "older", summary: "Obsolete." }] }
+        : { items: [{ ...update, run_id: "prior", summary: "Old run." },
+          { ...update, workspace_id: "other", summary: "Other workspace." }], next_cursor: "next" });
+    }
+    throw Error("Unexpected request " + op);
+  });
+  const md = await acceptanceMarkdown({ kind: "progress", goal: "audit", objective }, k => k, new AbortController().signal);
+  expect(md).toContain("0 of 2 requirements have current evidence");
+  expect(md).toContain("Workspace-reported results pending acceptance");
+  expect(md).toContain("Verification incomplete");
+  expect(md.split(update.summary)).toHaveLength(2);
+  expect(md).not.toMatch(/Obsolete|Old run|Other workspace/);
+  expect(bridge.request.mock.calls.filter(([op]) => op === "getHyperTask")).toHaveLength(1);
+});
+
 it.each(["progress", "delivery"] as const)(
   "attributes a separate check to both verified workspaces in the %s report without redundant task or message reads",
   async kind => {

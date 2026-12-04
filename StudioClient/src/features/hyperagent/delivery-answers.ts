@@ -1,5 +1,5 @@
 import { request } from "../../bridge/channel-client";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../state/records";
 import { conversationBlocks } from "../conversation/conversation-activity";
 import { evidenceReply, peerEvidence } from "./workspace-evidence";
 
@@ -90,4 +90,51 @@ export async function readWorkspaceAnswers(goal: string, rows: RecordValue[], pu
     }));
   }
   return answers;
+}
+
+export async function pendingWorkspaceResults(goal: string, rows: RecordValue[], signal: AbortSignal) {
+  const owners = new Map<string, string>();
+  for (const row of rows) {
+    if (row.state !== "awaiting_evidence" && row.state !== "joint_evidence_required") continue;
+    for (const participant of records(row.participants)) {
+      if (participant.task_id && participant.workspace_id)
+        owners.set(text(participant.task_id), text(participant.workspace_id));
+    }
+  }
+  async function latest(taskId: string, workspace: string) {
+    const path = { task_id: taskId }, query = { objective_id: goal };
+    try {
+      const task = record((await request("getHyperTask", { path, query, signal })).data);
+      const execution = record(task.execution);
+      if (task.id !== taskId || task.workspace_id !== workspace || task.objective_id !== goal ||
+          !task.run_id || !task.session_id || !number(execution.generation)) return null;
+      let cursor = "";
+      const seen = new Set<string>();
+      do {
+        const page = record((await request("listHyperTaskReports", {
+          path, query: { ...query, limit: 50, ...(cursor && { cursor }) }, signal,
+        })).data);
+        if (!Array.isArray(page.items)) throw Error("The report data is unavailable.");
+        const report = records(page.items).find(item => item.kind === "result" && item.id && item.digest &&
+          number(item.version) > 0 && item.task_id === taskId && item.workspace_id === workspace &&
+          item.run_id === task.run_id && item.generation === execution.generation &&
+          item.session_id === task.session_id && text(item.summary).trim());
+        if (report) return { report, verification: text(record(execution.delivery).verification_status) };
+        cursor = text(page.next_cursor);
+        if (cursor && seen.has(cursor)) throw Error("The report pages changed. Reopen the report.");
+        seen.add(cursor);
+      } while (cursor);
+    } catch (error) {
+      if (record(error).code !== "resource_not_found") throw error;
+    }
+    return null;
+  }
+  const pending = [...owners];
+  const results = [];
+  for (let i = 0; i < pending.length; i += 4) {
+    signal.throwIfAborted();
+    const batch = await Promise.all(pending.slice(i, i + 4).map(([id, workspace]) => latest(id, workspace)));
+    for (const result of batch) if (result) results.push(result);
+  }
+  return results;
 }

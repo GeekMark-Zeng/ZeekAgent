@@ -6,6 +6,7 @@ from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX, OutcomeRequire
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import Witnesses
 
 NATIVE_INPUT = {"browser_type", "browser_fill_form", "browser_select_option"}
 NATIVE_COMMIT = {
@@ -184,7 +185,10 @@ def _browser_witness(
 
 
 def _evidence_error(
-    requirement: OutcomeRequirement, item: AcceptanceEvidence, actions: dict[str, dict[str, Any]]
+    requirement: OutcomeRequirement,
+    item: AcceptanceEvidence,
+    actions: dict[str, dict[str, Any]],
+    cli_witnesses: Witnesses | None,
 ) -> str | None:
     from zeekagent.modules.agent.internal.runtime.behavior_coverage import _assertion_error
 
@@ -215,6 +219,17 @@ def _evidence_error(
     if requirement.kind == "data_semantics" and len(distinct) < 2:
         return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
     if browser_required:
+        if (
+            cli_witnesses
+            and requirement.viewport == "any"
+            and requirement.kind in {"transaction", "editing"}
+        ):
+            for ref in item.scenario.assertions:
+                if ref.test_path and ref.test_name:
+                    witness = cli_witnesses.get((ref.process_id, ref.test_path, ref.test_name))
+                    minimum = 2 if requirement.persistent else 1
+                    if witness and witness[0] in item.dependency_paths and witness[1] >= minimum:
+                        return None
         for identifier, steps in browser_steps.items():
             calls = actions[identifier].get("browser_scenario", {}).get("calls", [])
             if all(0 <= i < len(calls) and calls[i].get("tool") in ASSERTION_TOOLS for i in steps):
@@ -231,7 +246,11 @@ def _evidence_error(
 
 
 def enforce_outcomes(
-    report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
+    report: VerificationReport,
+    check: VerificationCheck,
+    actions: dict[str, dict[str, Any]],
+    *,
+    cli_witnesses: Witnesses | None = None,
 ) -> VerificationReport:
     if not check.outcome_requirements:
         return report
@@ -262,7 +281,7 @@ def enforce_outcomes(
             error = (
                 "The frozen user requirement cannot be renamed or split into ambiguous outcomes."
                 if len(matches) != 1 or item.requirement != required.requirement
-                else _evidence_error(required, item, actions)
+                else _evidence_error(required, item, actions, cli_witnesses)
                 if item.status == "passed"
                 else None
             )

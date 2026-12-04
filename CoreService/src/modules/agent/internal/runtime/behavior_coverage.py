@@ -6,6 +6,7 @@ from typing import Any
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference, CoverageRequirement
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import Witnesses
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
     RECOVERY,
@@ -215,14 +216,18 @@ def _unassigned_outcomes(candidates: dict[int, list[tuple[Any, ...]]]) -> set[in
 
 
 def enforce_behavior_coverage(
-    report: VerificationReport, check: VerificationCheck, actions: dict[str, dict[str, Any]]
+    report: VerificationReport,
+    check: VerificationCheck,
+    actions: dict[str, dict[str, Any]],
+    *,
+    cli_witnesses: Witnesses | None = None,
 ) -> VerificationReport:
     from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
         enforce_outcomes,
         paired_viewport_outcomes,
     )
 
-    report = enforce_outcomes(report, check, actions)
+    report = enforce_outcomes(report, check, actions, cli_witnesses=cli_witnesses)
     if report.status == "skipped":
         return report
     items = list(report.acceptance_items)

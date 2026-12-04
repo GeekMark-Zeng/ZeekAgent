@@ -1,6 +1,7 @@
 """Project workspace execution while preserving the global acceptance boundary."""
 
 import asyncio
+import json
 
 import pytest
 from sqlalchemy import insert, select, update
@@ -19,8 +20,10 @@ from tests.api.test_hyperagent_planning import accepted
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_snapshot_continuation import answer
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import Run
+from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.storage.api.hyperagent_reports import result_publication_receipt
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import workspace_reports
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
@@ -72,6 +75,13 @@ async def test_a_result_with_a_withdrawn_model_route_exposes_only_its_receipt(tm
         with pytest.raises(ServiceError) as rejected:
             await result_publication_receipt(database, run, include_candidate=True)
         assert rejected.value.status_code == 403
+        original = "Implement the ledger and report the results to the coordinator."
+        context, _ = await RunDeliveryContext(database, run).outcomes(
+            check_name="acceptance", assigned=[AssignedOutcome("input", 0, len(original), original)]
+        )
+        facts, _ = json.JSONDecoder().raw_decode(context[context.index("{"):])
+        assert facts["local_result_publication"] == receipt
+        assert "candidate" not in facts["local_result_publication"]
 
 
 async def test_finished_run_reports_its_published_answer_and_leaves_overall_acceptance_open(

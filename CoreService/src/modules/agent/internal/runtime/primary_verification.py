@@ -12,6 +12,7 @@ from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import assigned_cli_entry
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import (
     missing_primary_requirements,
@@ -341,6 +342,7 @@ async def primary_evidence(
         for identifier in report.process_ids
     ):
         return PrimaryEvidenceDecision(reasons=["missing_scoped_process_evidence"])
+    sources = await assigned_sources(parent)
     report, receipts = await validate_receipts(
         parent.journal.database,
         report,
@@ -355,8 +357,8 @@ async def primary_evidence(
             parent, snapshot, report.process_ids
         ),
         snapshot_store=parent.mutations.writes.store if parent.mutations else None,
+        command_entry=assigned_cli_entry(sources),
     )
-    sources = await assigned_sources(parent)
     report, inspections = await verify_inspections(
         parent, report, parent.observer.invocation_id, snapshot, manifest=after
     )
