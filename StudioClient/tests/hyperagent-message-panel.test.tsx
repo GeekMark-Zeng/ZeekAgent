@@ -11,6 +11,19 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
+
+it("shows a settled negative decision in its own conversation and offers the acceptance report", async () => {
+  bridge.request.mockResolvedValue(ok({ items: [] }));
+  const objective = { id: "release", synthesis: { status: "blocked", reason: "workspace_acceptance_incomplete",
+    assessment_digest: "sha256:current" } };
+  const history = (id: string) => <InputHistory id={id} epoch="db" onLatest={0} settledObjective={objective} />;
+  const view = mount(history("release"));
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("Delivery did not pass acceptance")).toBeTruthy();
+  expect(log.getByRole("button", { name: "View acceptance report" })).toBeTruthy();
+  view(history("another"));
+  expect(log.queryByText("Delivery did not pass acceptance")).toBeNull();
+});
 afterEach(() => {
   cleanup();
   localStorage.clear();

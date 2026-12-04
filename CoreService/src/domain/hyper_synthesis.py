@@ -51,6 +51,7 @@ class SynthesisCitation(StrictModel):
 class HyperSynthesis(StrictModel):
     requirements: list[str]
     status: Literal["awaiting_evidence", "reviewing", "blocked", "verified"]
+    assessment_digest: str | None = Field(default=None, exclude_if=lambda v: v is None)
     reason: str | None = Field(default=None, exclude_if=lambda v: v is None)
     summary: str | None = Field(default=None, exclude_if=lambda v: v is None)
     next_steps: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)

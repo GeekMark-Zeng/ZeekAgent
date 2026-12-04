@@ -900,6 +900,7 @@
 .hyper-delivery-receipt { margin-block-start: 14px; }
 .hyper-delivery-receipt header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }
 .hyper-delivery-receipt[data-current="true"] header > svg { color: var(--green); }
+.hyper-delivery-receipt[data-assessment="blocked"] header > svg { color: var(--amber); }
 .hyper-delivery-receipt p, .hyper-delivery-receipt time { font-size: var(--font-size-sm, 12px); color: var(--muted); }
 .hyper-delivery-receipt p { margin: 4px 0; }
 .hyper-delivery-toggle { margin-block: 4px; }

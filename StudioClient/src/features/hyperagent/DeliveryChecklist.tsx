@@ -58,7 +58,7 @@ function ReplacementInstruction({ goal, source, revision }: { goal: string; sour
   </>;
 }
 
-function Outcomes({ goal }: { goal: string }) {
+function Outcomes({ goal, settled }: { goal: string; settled: boolean }) {
   const page = useCoordinationPage("listHyperRequirements", {}, { objective_id: goal });
   const [expanded, setExpanded] = useState("");
   return (
@@ -70,7 +70,8 @@ function Outcomes({ goal }: { goal: string }) {
           const proofs = new Map([primary, ...peerEvidence(item)].map(proof => [proof.task_id, proof]));
           return (
             <DeliveryCard key={text(item.id)} requirement={text(item.text)}
-              state={text(item.state)} optional={item.required === false}>
+              state={settled && item.state === "awaiting_evidence" ? "unaccepted" : text(item.state)}
+              optional={item.required === false}>
               {item.state === "replaced" && <ReplacementInstruction goal={goal}
                 source={text(item.replacement_input_id)} revision={number(item.replacement_input_revision)} />}
               <div className="hyper-delivery-links">
@@ -100,8 +101,8 @@ function Outcomes({ goal }: { goal: string }) {
   );
 }
 
-export function DeliveryChecklist({ goal, revision, initiallyOpen = false }: {
-  goal: string; revision: string; initiallyOpen?: boolean;
+export function DeliveryChecklist({ goal, revision, initiallyOpen = false, settled = false }: {
+  goal: string; revision: string; initiallyOpen?: boolean; settled?: boolean;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
@@ -112,7 +113,7 @@ export function DeliveryChecklist({ goal, revision, initiallyOpen = false }: {
           <Glyph name={open ? "caret" : "chevron"} size={13} />
           <strong>Delivery checklist</strong>
         </button>
-        <div id={id}>{open && <Outcomes key={revision} goal={goal} />}</div>
+        <div id={id}>{open && <Outcomes key={revision} goal={goal} settled={settled} />}</div>
       </section>
     </Localized>
   );

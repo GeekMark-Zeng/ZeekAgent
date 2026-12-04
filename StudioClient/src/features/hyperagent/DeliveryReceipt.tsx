@@ -7,6 +7,16 @@ import { CoordinatorSignature } from "./CoordinationTranscript";
 import { DeliveryOutcomes } from "./DeliveryOutcomes";
 import { AcceptanceReport, OriginalReportFile } from "./AcceptanceReport";
 
+export function UnacceptedDelivery({ goal, objective }: { goal: string; objective: RecordValue }) {
+  const t = useTranslation();
+  return <ConversationMessage as="section" author="assistant" className="hyper-delivery-receipt"
+    data-assessment="blocked" aria-label={t("Coordinator decision")} footer={<CoordinatorSignature />}>
+    <header><Glyph name="warning" size={15} /><strong>{t("Delivery did not pass acceptance")}</strong></header>
+    <p>{t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted.")}</p>
+    <AcceptanceReport source={{ kind: "progress", goal, objective }} />
+  </ConversationMessage>;
+}
+
 export function DeliveryReceipt({
   goal,
   receipt,

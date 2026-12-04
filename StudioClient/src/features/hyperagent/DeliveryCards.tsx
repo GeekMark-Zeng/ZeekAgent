@@ -16,7 +16,7 @@ function ReviewBadge({ state, label, optional = false }: { state: string; label:
   if (verifiedOutcome(state) || state === "verified") {
     icon = "success";
     tone = "success";
-  } else if (["blocked", "evidence_stale", "joint_evidence_required", "review_required"].includes(state)
+  } else if (["unaccepted", "blocked", "evidence_stale", "joint_evidence_required", "review_required"].includes(state)
     || (state === "unassigned" && !optional)) {
     icon = "warning";
     tone = "attention";

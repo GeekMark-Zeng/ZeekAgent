@@ -1,9 +1,13 @@
 """Recognize a user-issued work order per workspace without inferring authority from examples."""
 
 import re
+from typing import TYPE_CHECKING
 
 from zeekagent.domain.hyper_conversation import is_conversation_only
 from zeekagent.domain.hyper_source_text import mask_quoted_examples
+
+if TYPE_CHECKING:
+    from zeekagent.domain.resources import ContentBlock, Message
 
 _ORDER = re.compile(
     r"\bone (?:independent |separate )?(?:work order|ticket|task) (?:per|for each) "
@@ -107,3 +111,112 @@ def explicit_batch_order(text: str) -> str | None:
         for m in _SECTION.finditer(prose, first.end())
     }
     return text[first.start() : first.end()] if len(targets) >= 2 else None
+
+
+_EN_NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+_ZH_DIGITS = "\u96f6\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d"
+_NUMBER = r"\d+|" + "|".join(_EN_NUMBERS) + "|[" + _ZH_DIGITS + "\u4e24\u5341]+"
+_COHORT = re.compile(
+    r"(?P<en>\b(?P<en_n>" + _NUMBER + r")\s+(?P<mods>(?:(?:independent|offline|separate|"
+    r"registered|local)\s+)*)(?P<noun>projects|workspaces)\b)|"
+    r"(?P<zh>(?P<zh_n>" + _NUMBER + r")\u4e2a(?P<zh_mods>(?:(?:\u72ec\u7acb|\u79bb\u7ebf|"
+    r"\u5df2\u6ce8\u518c|\u672c\u5730|\s))*)(?P<zh_noun>\u5de5\u4f5c\u533a|\u9879\u76ee))",
+    re.I,
+)
+_PER_MEMBER = re.compile(
+    r"\b(?:each|per|at least|at most|minimum|maximum|combined|jointly)\b|"
+    r"\u6bcf|\u81f3\u5c11|\u81f3\u591a|\u5408\u8ba1|\u8054\u5408",
+    re.I,
+)
+
+
+def _member_count(value: str) -> int | None:
+    if value.isascii() and value.isdecimal() and len(value) < 6:
+        return int(value)
+    if value.lower() in _EN_NUMBERS:
+        return _EN_NUMBERS.index(value.lower())
+    value = value.replace("\u4e24", "\u4e8c")
+    if len(value) == 1 and value in _ZH_DIGITS:
+        return _ZH_DIGITS.index(value)
+    tens, ten, units = value.partition("\u5341")
+    if ten and len(tens) <= 1 and tens in _ZH_DIGITS and len(units) <= 1 and units in _ZH_DIGITS:
+        return (10 * (_ZH_DIGITS.index(tens) if tens else 1)) + (
+            _ZH_DIGITS.index(units) if units else 0
+        )
+    return None
+
+
+def batch_contribution(original: str, passage: str, participants: int) -> str | None:
+    """Project only a confirmed cohort quantifier. Keep every project-level constraint verbatim."""
+    if (
+        participants < 2
+        or passage != explicit_batch_order(original)
+        or len(batch_sections(original)) != participants
+    ):
+        return None
+    return workspace_order_text(passage, participants)
+
+
+def workspace_order_text(passage: str, participants: int) -> str | None:
+    """Render an admitted source excerpt without storing another instruction in history."""
+    if participants < 2:
+        return None
+    masked = mask_quoted_examples(passage)
+    marker = _ORDER.search(masked)
+    if not marker:
+        return None
+    prefix = masked[: marker.start()]
+    if _PER_MEMBER.search(prefix):
+        return None
+    result: list[str] = []
+    previous = 0
+    for match in _COHORT.finditer(prefix):
+        if _member_count(match["en_n"] or match["zh_n"]) != participants:
+            return None
+        lead = prefix[: match.start()].rstrip()
+        cut = match.start()
+        if match["en"]:
+            if not re.search(
+                r"\b(?:assign|dispatch|start|build|implement|develop|create|following|these|across|in|all)$",
+                lead,
+                re.I,
+            ):
+                return None
+            demonstrative = re.search(r"\b(?:the following|these)$", lead, re.I)
+            if demonstrative:
+                cut = demonstrative.start()
+            local = ("this " if demonstrative else "one ") + match["mods"] + match["noun"][:-1]
+        else:
+            if not lead.endswith(
+                ("\u4ee5\u4e0b", "\u8fd9", "\u5f00\u53d1", "\u5b9e\u73b0", "\u521b\u5efa")
+            ):
+                return None
+            local = "\u4e00\u4e2a" + match["zh_mods"] + match["zh_noun"]
+            if demonstrative_zh := re.search(r"(?:\u4ee5\u4e0b|\u8fd9)$", lead):
+                cut = demonstrative_zh.start()
+                local = "\u8fd9\u4e2a" + match["zh_mods"] + match["zh_noun"]
+        result.extend((passage[previous:cut], local))
+        previous = match.end()
+    result.append(passage[previous : marker.start()])
+    order = marker[0]
+    if order.lower().startswith("one "):
+        result.append(
+            re.split(r"\s+(?:per|for each)\s+", order, flags=re.I)[0] + " for this workspace"
+        )
+    else:
+        result.append("\u672c\u5de5\u4f5c\u533a" + order[order.index("\u4e00") :])
+    result.append(passage[marker.end() :])
+    return "".join(result)
+
+
+def workspace_message_text(message: "Message", block: "ContentBlock") -> str:
+    wording = block.text or ""
+    if (
+        message.role == "user"
+        and isinstance(block.data, dict)
+        and block.data.get("kind") == "coordination_source_excerpt"
+        and block.data.get("input_id") in message.source_ids
+        and type(participants := block.data.get("separate_participants")) is int
+    ):
+        return workspace_order_text(wording, participants) or wording
+    return wording

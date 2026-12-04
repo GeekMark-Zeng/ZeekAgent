@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 工作区结束后向用户报告正式验收结果
+
+原五项目目标的五张工单已执行结束，协调对话却停留在派工方案，导出也只有阶段报告。现在可在原会话读到本轮未通过的结论，并直接打开验收报告。实窗导出的文件与日常库逐项核对了五个目录、18 个文件、五份自报、五份正式判定及 48 次进程尝试。当前已通过的综合报告只补入与其已签认回执相符的执行资料。[原场景实测](../../verification/shared/2026-12-04-zeektest-five-projects.md)
+
 ## 2026-12-04 在阶段报告列出工作区已交回的结果
 
 五项目实测中，原阶段报告只有七条等待证据的要求，五张工单的项目回报均不可见。新版按执行代次列出各工作区最新自报结果，同时保留正式验收计数。在真实客户端从同一目标导出两版 Markdown，复核新版的五段正文、回执编号和摘要均与日常库一致。[阶段报告行为](../../../implementation/studio-client/execution-delivery.md) · [五工作区执行数据与独立验收](../../verification/shared/2026-12-04-zeektest-five-projects.md)

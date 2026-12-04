@@ -20,7 +20,9 @@ def assigned_review_context(
     context: str, retained: dict[str, Any], sources: list[AssignedOutcome]
 ) -> str:
     identifiers: list[JsonValue] = [
-        source.criterion_id for source in sources if source.text == source.label
+        source.criterion_id
+        for source in sources
+        if (source.local_text or source.text) == source.label
     ]
     if not identifiers or not retained:
         return context

@@ -50,6 +50,7 @@ class HistoryService:
                     "revision": p.revision,
                     "start_offset": p.start,
                     "end_offset": p.end,
+                    **({"separate_participants": p.separate_participants} if p.local_text else {}),
                 },
             )
             for p in passages

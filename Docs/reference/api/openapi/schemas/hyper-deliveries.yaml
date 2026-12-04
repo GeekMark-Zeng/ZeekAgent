@@ -251,6 +251,12 @@ HyperRequirementEvidence:
 HyperSynthesis:
   additionalProperties: false
   properties:
+    assessment_digest:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Assessment Digest
     requirements:
       items:
         type: string

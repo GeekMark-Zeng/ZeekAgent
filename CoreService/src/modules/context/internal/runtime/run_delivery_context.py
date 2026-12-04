@@ -45,11 +45,14 @@ class RunDeliveryContext:
         guidance = guidance if guidance is not None and guidance.run_id == self.run.id else None
         original, values = facts.original, facts.contexts
         task_values, source_copies = facts.tasks, facts.source_copies
-        objective = "\n".join(
+        blocks = [
             block["text"]
             for block in (original or {}).get("content_blocks", [])
             if block.get("type") == "text" and isinstance(block.get("text"), str)
-        )
+        ]
+        contributions = {s.text: s.local_text for s in assigned if s.local_text}
+        blocks = [contributions.get(block, block) for block in blocks]
+        objective = "\n".join(blocks)
         stages: dict[str, list[dict[str, str]]] = {}
         for value in values:
             for item in value.get("diagnostics", []):
@@ -93,7 +96,16 @@ class RunDeliveryContext:
                 "findings": report.get("findings", []),
             }
             reports[name] = entry
-        criteria = guidance.assessment.acceptance_criteria if guidance else [objective.strip()]
+        if guidance:
+            criteria = [
+                contributions.get(item, item) for item in guidance.assessment.acceptance_criteria
+            ]
+        elif contributions:
+            # The admitted source slots cover these blocks. Joining them would reintroduce
+            # an extra, unbound whole-batch criterion on top of the local ones.
+            criteria = [block for block in blocks if block not in {s.label for s in assigned}]
+        else:
+            criteria = [objective.strip()]
         if not all(criteria):
             criteria = []
         elif any(len(item) > 4096 for item in criteria):
@@ -106,9 +118,9 @@ class RunDeliveryContext:
             criteria = [criterion for criterion in criteria if criterion not in labels]
             criteria.extend(f"{source.criterion_id}\n{source.label}" for source in assigned)
         unquoted: dict[str, JsonValue] = {
-            s.criterion_id: s.text
+            s.criterion_id: s.local_text or s.text
             for s in assigned
-            if s.text != s.label and s.text not in objective
+            if (s.local_text or s.text) != s.label and (s.local_text or s.text) not in objective
         }
         publication = (
             await result_publication_receipt(self.database, self.run)

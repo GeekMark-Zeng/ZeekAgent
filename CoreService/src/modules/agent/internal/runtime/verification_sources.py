@@ -117,6 +117,21 @@ def require_source_evidence(
 ) -> VerificationReport:
     if report.status != "passed" or not sources:
         return report
+    local_slots = {s.label: s.criterion_id for s in sources if s.work_item_id}
+    if local_slots:
+        unique = Counter(s.label for s in sources)
+        report = report.model_copy(
+            update={
+                "acceptance_items": [
+                    item.model_copy(update={"criterion_id": local_slots[item.requirement]})
+                    if item.criterion_id is None
+                    and item.requirement in local_slots
+                    and unique[item.requirement] == 1
+                    else item
+                    for item in report.acceptance_items
+                ]
+            }
+        )
     counts = Counter(source.text for source in sources)
     proven = [
         item

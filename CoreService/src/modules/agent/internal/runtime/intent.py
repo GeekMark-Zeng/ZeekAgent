@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_orders import workspace_message_text
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision, PipelineSettings
@@ -265,7 +266,7 @@ class IntentStage:
                     else ""
                 )
                 + "\n".join(
-                    block.text
+                    workspace_message_text(item, block)
                     for block in item.content_blocks
                     if block.type == "text" and block.text
                 )

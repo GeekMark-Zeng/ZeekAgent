@@ -6,7 +6,7 @@ import { useClient } from "../../state/client-context";
 import { number, record } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
-import { acceptanceMarkdown, type ReportSource } from "./acceptance-markdown";
+import { acceptanceMarkdown, reportIsProgress, type ReportSource } from "./acceptance-markdown";
 import { BrowserReportLink } from "./BrowserReportLink";
 
 export function OriginalReportFile({ artifact, process }: { artifact: string; process: string }) {
@@ -60,7 +60,7 @@ export function ReportReader({ source, close }: { source: ReportSource; close: (
     });
     return () => controller.abort();
   }, [source, t, attempt]);
-  const title = t(source.kind === "progress" ? "Progress report" : "Acceptance report");
+  const title = t(reportIsProgress(source) ? "Progress report" : "Acceptance report");
   async function save() {
     if (!markdown || saving) return;
     setSaving(true);
@@ -99,7 +99,7 @@ export function AcceptanceReport({ source }: { source: ReportSource }) {
   return <>
     <button type="button" className="text-button hyper-open-report" aria-haspopup="dialog"
       onClick={() => setOpened(source)}>
-      <Glyph name="file" size={15} />{t(source.kind === "progress" ? "View progress report" : "View acceptance report")}
+      <Glyph name="file" size={15} />{t(reportIsProgress(source) ? "View progress report" : "View acceptance report")}
       <Glyph name="right" size={12} />
     </button>
     {opened && <ReportReader source={opened} close={() => setOpened(null)} />}

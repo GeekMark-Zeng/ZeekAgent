@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_orders import workspace_message_text
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock, Message
@@ -450,7 +451,7 @@ class ContextAssembler:
         for block in message.content_blocks:
             part: dict[str, Any] | None = None
             if block.type == "text" and block.text:
-                part = {"type": "text", "text": block.text}
+                part = {"type": "text", "text": workspace_message_text(message, block)}
             elif block.type == "image":
                 if not profile.vision:
                     raise ServiceError(

@@ -30,6 +30,7 @@ import { ObjectiveHistory } from "./ObjectiveHistory";
 import { ConversationDrawer, ConversationNavigation } from "./ConversationNavigation";
 import { chatKey, readLocation, rememberLocation } from "./conversation-location";
 import { objectiveStatus } from "./objective-status";
+import { assessmentDigest } from "./settled-workspace-report";
 import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
@@ -213,6 +214,7 @@ function ObjectiveStatus({
               key={text(detail.id)}
               goal={text(detail.id)}
               initiallyOpen
+              settled={!!assessmentDigest(detail)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
             <details className="hyper-card hyper-disclosure-card hyper-objective-technical">

@@ -10,6 +10,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_batch_orders import batch_contribution
 from zeekagent.domain.hyper_source_text import addressed_ranges, native_execution_reference
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.workspace_profile import label_key
@@ -247,16 +248,24 @@ async def receiver_passages(
             if start >= row.end_offset:
                 break
             mentioned.add((row.source_input_id, reference))
+        wording = text[row.start_offset : row.end_offset]
+        local = (
+            batch_contribution(text, wording, row.participant_count)
+            if not row.joint_required and row.participant_count > 1
+            else None
+        )
         result.append(
             ReceiverPassage(
                 row.source_input_id,
                 revision,
                 row.start_offset,
                 row.end_offset,
-                text[row.start_offset : row.end_offset],
+                wording,
                 row.owner_index == target.proposal_index
                 or (not row.joint_required and row.participant_count > 1),
                 row.joint_required,
+                local,
+                row.participant_count if local else 0,
             )
         )
     own = target.workspace or {}
@@ -383,7 +392,11 @@ async def require_legacy_receiver_scope(conn: AsyncConnection, item: str, mandat
 
 def acceptance_notes(passages: tuple[ReceiverPassage, ...]) -> str:
     duties: list[JsonValue] = [
-        {"original_outcome": passage.text, "joint": passage.joint}
+        {
+            "original_outcome": passage.local_text or passage.text,
+            "joint": passage.joint,
+            **({"scope": "this_workspace"} if passage.local_text else {}),
+        }
         for passage in passages
         if passage.acceptance_owner
     ]

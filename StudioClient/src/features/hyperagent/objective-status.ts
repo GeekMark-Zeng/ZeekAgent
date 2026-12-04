@@ -12,6 +12,8 @@ export function objectiveStatus(
     return { label: "Recovery review required", tone: "attention", icon: "history" };
   if (objective.closure === "completed")
     return { label: "Objective delivered", tone: "success", icon: "success" };
+  if (record(objective.synthesis).reason === "workspace_acceptance_incomplete")
+    return { label: "Delivery did not pass acceptance", tone: "attention", icon: "warning" };
   const directory = directoryStatuses[text(objective.directory_status)];
   if (directory) return directory;
   if (view === "history")

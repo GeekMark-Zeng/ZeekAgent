@@ -939,6 +939,7 @@ Additional properties: false. Conditional definitions: none.
 | summary | no | `(string \| null)` | default: null |
 | next_steps | no | `Array<string>` |  |
 | citations | no | `Array<Schemas["SynthesisCitation"]>` |  |
+| assessment_digest | no | `(string \| null)` | default: null |
 
 ## SynthesisCitation
 

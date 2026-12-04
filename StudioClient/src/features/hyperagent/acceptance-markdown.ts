@@ -4,6 +4,8 @@ import { compactRequirement } from "./RequirementText";
 import { pendingWorkspaceResults, readWorkspaceAnswers } from "./delivery-answers";
 import { peerEvidence } from "./workspace-evidence";
 import { synthesisLabel, synthesisRequirements, synthesisSources } from "./synthesis-status";
+import { escapedLine, plain, quoteAnswer } from "./report-markdown-text";
+import { assessmentDigest, settledReportSections } from "./settled-workspace-report";
 
 export const requirementLabels: Record<string, string> = {
   unassigned: "No acceptance owner", awaiting_workspace: "Workspace selection pending",
@@ -12,6 +14,7 @@ export const requirementLabels: Record<string, string> = {
   coordinator_verified: "Coordinator verification passed",
   evidence_stale: "Evidence needs rechecking", review_required: "Recovery review required",
   optional_not_delivered: "Not delivered", replaced: "Replaced",
+  unaccepted: "No accepted evidence for this requirement",
 };
 
 export type ReportSource =
@@ -21,21 +24,8 @@ export type ReportSource =
 
 type Translate = (key: string) => string;
 
-// Requirements and observations are data, including when their text looks like a Markdown link.
-function escapedLine(value: string) {
-  return value.replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_[\]~|#!()+]/g, "\\$&")
-    .replace(/^(-+)(?=\s|$)/, "\\$1");
-}
-
-function plain(value: unknown) {
-  return escapedLine(text(value).replace(/\s+/gu, " ").trim());
-}
-
-function quoteAnswer(body: string) {
-  // Keep the workspace's tables and lists inside its quotation. Treat HTML, links and images as text.
-  return body.split(/\r\n?|\n/u).map(line => "> " + line.replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\[/g, "&#91;").replace(/\]/g, "&#93;")).join("\n");
+export function reportIsProgress(source: ReportSource) {
+  return source.kind === "progress" && !assessmentDigest(source.objective);
 }
 
 export function jointResult(check: RecordValue, t: Translate) {
@@ -92,7 +82,7 @@ async function readRows(source: Exclude<ReportSource, { kind: "joint" }>, signal
 }
 
 export async function acceptanceMarkdown(source: ReportSource, t: Translate, signal: AbortSignal) {
-  const lines = ["# " + t(source.kind === "progress" ? "Progress report" : "Acceptance report"), ""];
+  const lines = ["# " + t(reportIsProgress(source) ? "Progress report" : "Acceptance report"), ""];
   if (source.kind === "joint") {
     const check = record(source.attempt.check);
     lines.push("## " + plain(check.requirement), "", plain(source.task.workspace_name),
@@ -102,29 +92,50 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
   }
   const rows = await readRows(source, signal);
   const published = source.kind === "delivery";
+  const assessment = source.kind === "progress" ? assessmentDigest(source.objective) : "";
+  const pins = new Map<string, RecordValue>();
+  if (published && source.current && record(source.receipt.synthesis).status === "verified") {
+    for (const { source: ref } of synthesisSources(record(source.receipt.synthesis))) {
+      if (ref.kind === "result" && ref.task_id && ref.id && ref.digest) pins.set(text(ref.task_id), ref);
+    }
+  }
   const answers = await readWorkspaceAnswers(source.goal, rows, published, signal);
-  const pending = source.kind === "progress" ? await pendingWorkspaceResults(source.goal, rows, signal) : [];
+  const pending = reportIsProgress(source) ? await pendingWorkspaceResults(source.goal, rows, signal) : [];
+  const sections = assessment && source.kind === "progress"
+    ? await settledReportSections(source.goal, number(source.objective.input_revision), t, signal)
+    : published && pins.size ? await settledReportSections(source.goal, number(source.receipt.input_revision), t, signal, pins) : [];
   if (source.kind === "progress") {
     const response = await request("getHyperObjective", {
       path: { objective_id: source.goal }, query: { plan_view: "summary" }, signal,
     });
     const latest = record(response.data);
     if (latest.id !== source.goal || latest.version !== source.objective.version ||
-        latest.requirements_revision !== source.objective.requirements_revision)
+        latest.requirements_revision !== source.objective.requirements_revision || assessmentDigest(latest) !== assessment)
       throw Error("The requirements changed. Reopen the report.");
     const decision = record(latest.synthesis);
     if (decision.status) rows.push({ text: synthesisRequirements(decision), synthesis: decision });
+  } else if (pins.size) {
+    const latest = record((await request("getHyperObjective", { path: { objective_id: source.goal },
+      query: { plan_view: "summary" }, signal })).data);
+    if (latest.id !== source.goal || latest.closure !== "completed" || record(latest.completion).id !== source.receipt.id)
+      throw Error("The requirements changed. Reopen the report.");
   }
   const info = published ? source.receipt : source.objective;
   const observed = rows.filter(item => ["joint_verified", "local_verified", "coordinator_verified"]
     .includes(text(item.state))).length;
-  const verdict = published ? t(source.current ? "Objective delivered" : "Previously delivered") : plain(info.title);
+  const verdict = assessment ? t("Delivery did not pass acceptance") :
+    published ? t(source.current ? "Objective delivered" : "Previously delivered") : plain(info.title);
   lines.push("**" + verdict + "** · " + t("{verified} of {total} requirements have current evidence")
     .replace("{verified}", String(observed)).replace("{total}", String(rows.length)));
   if (published) {
     lines.push("", t("Published at") + " · " + plain(info.published_at));
   } else {
     lines.push("", t("Captured at") + " · " + new Date().toISOString());
+  }
+  if (assessment) {
+    lines.push("", "## " + t("Coordinator decision"), "",
+      t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted."),
+      "", t("Assessment reference") + " · " + plain(assessment), ...sections);
   }
   const signed = record(rows.find(row => row.state === "coordinator_verified")?.synthesis);
   if (signed.status === "verified") {
@@ -140,6 +151,7 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
       lines.push("", "### " + (index + 1) + ". " + plain(ref.workspace_name) + " · v" + number(ref.version),
         "", ...passages.map(passage => "> " + plain(passage)), "", plain(ref.id) + " · " + plain(ref.digest));
     }
+    if (published && sections.length) lines.push(...sections);
   }
   const entries = rows.map(item => {
     const state = text(item.state), evidence = record(item.evidence), reply = record(item.reply);
@@ -151,6 +163,7 @@ export async function acceptanceMarkdown(source: ReportSource, t: Translate, sig
       : [reply.workspace_name || owner?.workspace_name, ...peers.map(peer => peer.workspace_name)]
         .map(plain).filter(Boolean).join(" / ");
     const label = t(item.synthesis ? synthesisLabel(record(item.synthesis)) :
+      assessment && state === "awaiting_evidence" ? "No accepted evidence for this requirement" :
       requirementLabels[state] || "Source unavailable");
     const original = text(item.requirement || item.text);
     return { item, evidence, reply, peers, original, name: plain(compactRequirement(original)) || t("Source unavailable"),

@@ -46,6 +46,8 @@ class ReceiverPassage:
     text: str
     acceptance_owner: bool
     joint: bool
+    local_text: str | None = None
+    separate_participants: int = 0
 
 
 @dataclass(frozen=True, slots=True)

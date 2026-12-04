@@ -92,6 +92,29 @@ export async function readWorkspaceAnswers(goal: string, rows: RecordValue[], pu
   return answers;
 }
 
+export async function latestWorkspaceResult(goal: string, task: RecordValue, signal: AbortSignal, pin?: RecordValue) {
+  const execution = record(task.execution);
+  const path = { task_id: text(task.id) }, query = { objective_id: goal };
+  let cursor = "";
+  const seen = new Set<string>();
+  do {
+    const page = record((await request("listHyperTaskReports", {
+      path, query: { ...query, limit: 50, ...(pin && { report_id: text(pin.id) }), ...(cursor && { cursor }) }, signal,
+    })).data);
+    if (!Array.isArray(page.items)) throw Error("The report data is unavailable.");
+    const report = records(page.items).find(item => item.kind === "result" && item.id && item.digest &&
+      number(item.version) > 0 && item.task_id === task.id && item.workspace_id === task.workspace_id &&
+      item.run_id === task.run_id && item.generation === execution.generation &&
+      item.session_id === task.session_id && (!pin ||
+        (item.id === pin.id && item.digest === pin.digest && item.version === pin.version)) && text(item.summary).trim());
+    if (report) return report;
+    cursor = text(page.next_cursor);
+    if (cursor && seen.has(cursor)) throw Error("The report pages changed. Reopen the report.");
+    seen.add(cursor);
+  } while (cursor);
+  return null;
+}
+
 export async function pendingWorkspaceResults(goal: string, rows: RecordValue[], signal: AbortSignal) {
   const owners = new Map<string, string>();
   for (const row of rows) {
@@ -102,32 +125,19 @@ export async function pendingWorkspaceResults(goal: string, rows: RecordValue[],
     }
   }
   async function latest(taskId: string, workspace: string) {
-    const path = { task_id: taskId }, query = { objective_id: goal };
     try {
-      const task = record((await request("getHyperTask", { path, query, signal })).data);
+      const task = record((await request("getHyperTask", {
+        path: { task_id: taskId }, query: { objective_id: goal }, signal,
+      })).data);
       const execution = record(task.execution);
       if (task.id !== taskId || task.workspace_id !== workspace || task.objective_id !== goal ||
           !task.run_id || !task.session_id || !number(execution.generation)) return null;
-      let cursor = "";
-      const seen = new Set<string>();
-      do {
-        const page = record((await request("listHyperTaskReports", {
-          path, query: { ...query, limit: 50, ...(cursor && { cursor }) }, signal,
-        })).data);
-        if (!Array.isArray(page.items)) throw Error("The report data is unavailable.");
-        const report = records(page.items).find(item => item.kind === "result" && item.id && item.digest &&
-          number(item.version) > 0 && item.task_id === taskId && item.workspace_id === workspace &&
-          item.run_id === task.run_id && item.generation === execution.generation &&
-          item.session_id === task.session_id && text(item.summary).trim());
-        if (report) return { report, verification: text(record(execution.delivery).verification_status) };
-        cursor = text(page.next_cursor);
-        if (cursor && seen.has(cursor)) throw Error("The report pages changed. Reopen the report.");
-        seen.add(cursor);
-      } while (cursor);
+      const report = await latestWorkspaceResult(goal, task, signal);
+      return report ? { report, verification: text(record(execution.delivery).verification_status) } : null;
     } catch (error) {
       if (record(error).code !== "resource_not_found") throw error;
+      return null;
     }
-    return null;
   }
   const pending = [...owners];
   const results = [];

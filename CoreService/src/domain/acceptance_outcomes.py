@@ -1,6 +1,6 @@
 """User-result obligations, selected before implementation and frozen in each check."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool
@@ -17,18 +17,33 @@ class AssignedOutcome:
     start: int
     end: int
     text: str
+    local_text: str | None = None
+    work_item_id: str | None = None
+
+    def for_participant(self, original: str, item: str, participants: int) -> "AssignedOutcome":
+        if not item or participants < 2 or original[self.start : self.end] != self.text:
+            return self
+        from zeekagent.domain.hyper_batch_orders import batch_contribution
+
+        local = batch_contribution(original, self.text, participants)
+        return replace(self, local_text=local, work_item_id=item) if local else self
 
     @property
     def criterion_id(self) -> str:
-        digest = content_digest([self.input_id, self.start, self.end, self.text])
+        digest = content_digest(
+            [self.input_id, self.start, self.end, self.text, self.work_item_id]
+            if self.work_item_id
+            else [self.input_id, self.start, self.end, self.text]
+        )
         return "criterion:" + digest.removeprefix("sha256:")
 
     @property
     def label(self) -> str:
-        if len(self.text) <= 2048:
-            return self.text
+        wording = self.local_text or self.text
+        if len(wording) <= 2048:
+            return wording
         # AcceptanceEvidence has a bounded label. The review context carries the full passage.
-        return f"{self.text[:256]}\u2026 [{self.input_id}:{self.start}:{self.end}]"
+        return f"{wording[:256]}\u2026 [{self.input_id}:{self.start}:{self.end}]"
 
 
 OutcomeKind = Literal[

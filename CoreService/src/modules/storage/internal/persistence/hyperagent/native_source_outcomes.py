@@ -137,9 +137,16 @@ async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[
             owned.source_input_id,
             owned.start_offset,
             owned.end_offset,
-            text,
+            text.label("passage"),
             owned.joint_required,
             case((owned.joint_required, waiting_for_producer), else_=False).label("deferred"),
+            func.json_array_length(owned.participant_indices).label("participants"),
+            case(
+                (
+                    ~owned.joint_required & (func.json_array_length(owned.participant_indices) > 1),
+                    original.text,
+                )
+            ).label("batch_source"),
         )
         .select_from(
             claims.join(inputs, original.id == owned.source_input_id)
@@ -180,7 +187,13 @@ async def native_source_outcomes(connection: AsyncConnection, run: Run) -> list[
     # requires the outstanding joint proof, including its original participants and handoff.
     has_local_duty = any(not row.joint_required for row in rows)
     return [
-        AssignedOutcome(source, start, end, passage)
-        for source, start, end, passage, _, deferred in rows
-        if not (has_local_duty and deferred)
+        AssignedOutcome(
+            row.source_input_id, row.start_offset, row.end_offset, row.passage
+        ).for_participant(
+            row.batch_source or "",
+            limit.work_item_id,
+            1 if row.joint_required else row.participants,
+        )
+        for row in rows
+        if not (has_local_duty and row.deferred)
     ]

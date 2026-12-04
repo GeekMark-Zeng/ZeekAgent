@@ -21,7 +21,8 @@ import { CoordinationViewport, CoordinatorSignature, UserInstruction } from "./C
 import { ConversationTurn } from "./ConversationTurn";
 import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
-import { DeliveryReceipt } from "./DeliveryReceipt";
+import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
+import { assessmentDigest } from "./settled-workspace-report";
 import { CoordinationBlocker } from "./CoordinationAttention";
 import { ReportingAcknowledgment } from "./DeliveryOutcomes";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
@@ -227,6 +228,7 @@ export function InputHistory({
   liveUpdates = false,
   reviewRequired = false,
   workingWorkspaces,
+  settledObjective,
 }: {
   id: string;
   conversation?: string;
@@ -249,6 +251,7 @@ export function InputHistory({
   liveUpdates?: boolean;
   reviewRequired?: boolean;
   workingWorkspaces?: string[];
+  settledObjective?: RecordValue;
 }) {
   const t = useTranslation();
   const [previous, setPrevious] = useState<string[]>([]);
@@ -346,6 +349,8 @@ export function InputHistory({
                 expanded={row === rows.at(-1) || focus?.kind === "input"} />
             ) : undefined}
         </ObjectiveTurn>)}
+        {currentPage && settledObjective?.id === id && !!assessmentDigest(settledObjective) &&
+          <UnacceptedDelivery goal={id} objective={settledObjective} />}
         {live && !!workingWorkspaces?.length && <ActivityStatus running icon="activity"
           label={t("Running...")} detail={workingWorkspaces.join(" · ")} />}
         {liveUpdates && !cursor && !focus && !!id && <CoordinationBlocker goal={id} />}
@@ -913,6 +918,7 @@ export function ObjectiveConversation({
               focusedTargetRevision={focusedTargetRevision}
               onCurrentPage={setOnCurrentPage}
               currentCompletion={text(record(detail.completion).id)}
+                settledObjective={detail}
               targets={hasPlan && targetPage.loaded && !targetPage.error ? targetPage.rows : undefined}
               partialTargets={!!cursor || !!targetPage.row.next_cursor || focus?.kind === "target"}
               liveUpdates={detail.id === id && detail.intent === "active" && detail.closure !== "completed"}

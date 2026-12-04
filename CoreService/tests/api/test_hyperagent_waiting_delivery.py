@@ -118,7 +118,13 @@ async def waiting_goal(
 
     def classify(body):
         intent = decision("question")
-        intent["needs_verification"] = cover_report or names[1] not in json.dumps(body)
+        # The classifier receives the recipient's original user excerpt, not the plan title.
+        optional = any(
+            "Optional: verify the cover in" in str(message["content"])
+            for message in body["messages"]
+            if message["role"] == "user"
+        )
+        intent["needs_verification"] = cover_report or not optional
         return intent
 
     plan = [
@@ -217,6 +223,13 @@ async def test_answering_the_original_question_closes_with_only_verified_workspa
         assert response["question_id"] == question["id"]
         finished = await wait_status(task.client, task.run_id, "succeeded", database=task.database)
         assert finished["generation"] == task.generation
+        if not cover_report:
+            assert (
+                next(p["intent"] for p in finished["phases"] if p["phase"] == "intent")[
+                    "needs_verification"
+                ]
+                is False
+            )
         await assert_final(task.client, task.database, task.goal_url, 1 + int(cover_report))
 
 

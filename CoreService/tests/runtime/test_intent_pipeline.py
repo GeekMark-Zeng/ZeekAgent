@@ -199,7 +199,9 @@ async def test_required_intent_failure_prevents_execution(execution, tmp_path, f
     path.write_text(json.dumps(document))
 
     async def respond(payload):
-        return tool_stream([("IntentDecision", {"intent": "invented"})])
+        # The fallback requested JSON data, so exercise all schema-correction attempts.
+        assert not payload.get("tools")
+        return json_stream({"intent": "invented"})
 
     transport(execution, respond)
     accepted = await runs.create_turn(
@@ -213,6 +215,33 @@ async def test_required_intent_failure_prevents_execution(execution, tmp_path, f
     assert len(requests) == 3
     intent = next(phase for phase in run.phases if phase.phase == "intent")
     assert intent.status == "failed" and intent.intent is None
+    assert not any(phase.phase == "execute" for phase in run.phases)
+
+
+async def test_undeclared_intent_tool_call_stops_without_format_retry_or_execution(
+    execution, tmp_path
+):
+    runs, driver, _, requests, path, document = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    profile = document["providers"]["test"]["definition"]["model_profiles"][0]
+    profile.update(structured_output=False, tool_calling=False)
+    document["settings"]["pipeline"] = {"intent": "always"}
+    path.write_text(json.dumps(document))
+
+    async def respond(payload):
+        assert not payload.get("tools")
+        return tool_stream([("IntentDecision", {"intent": "invented"})])
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement a change"}]}),
+        "undeclared-intent-tool",
+    )
+    await driver.execute(await runs.claim("undeclared-intent-tool"))
+    run = await runs.get(accepted.body["run_id"])
+    assert len(requests) == 1 and run.status == "failed"
+    assert "no tool was executed" in run.reason
     assert not any(phase.phase == "execute" for phase in run.phases)
 
 

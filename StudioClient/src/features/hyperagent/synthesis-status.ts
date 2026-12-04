@@ -12,6 +12,7 @@ const reviewIssues: Record<string, string> = {
 
 export function synthesisLabel(decision: RecordValue): string {
   if (decision.status === "verified") return "Coordinator verification passed";
+  if (decision.reason === "workspace_acceptance_incomplete") return "Delivery did not pass acceptance";
   if (decision.reason === "missing_workspace_result") return "Waiting for published workspace findings";
   if (decision.reason === "invalid_synthesis_citation") return "A citation could not be verified";
   if (decision.reason === "unsupported_synthesis_decision") return "The findings do not support this decision";

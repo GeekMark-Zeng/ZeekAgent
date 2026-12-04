@@ -23,6 +23,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources im
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission import (
     restore_input_floor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.settled_assessment import (
+    settled_assessment_digest,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
     source_model_routes,
 )
@@ -122,6 +125,10 @@ async def synthesis_state(
         return None
     result = HyperSynthesis(requirements=reporting.synthesis, status="awaiting_evidence")
     if not manifest:
+        if digest := await settled_assessment_digest(conn, goal):
+            result.status = "blocked"
+            result.reason = "workspace_acceptance_incomplete"
+            result.assessment_digest = digest
         return result
     refs = await published_results(conn, goal, manifest)
     if not refs:

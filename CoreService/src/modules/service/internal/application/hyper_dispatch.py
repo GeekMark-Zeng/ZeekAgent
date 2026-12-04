@@ -261,7 +261,8 @@ class WorkspaceDispatch:
                     {
                         "input": {
                             "content_blocks": [
-                                {"type": "text", "text": p.text} for p in ticket.passages
+                                {"type": "text", "text": p.local_text or p.text}
+                                for p in ticket.passages
                             ]
                             or [{"type": "text", "text": ticket.instruction}]
                         },
@@ -314,7 +315,9 @@ class WorkspaceDispatch:
 
     async def _receiver(self, reserved: DispatchReservation) -> PreparedSessionTurn:
         user_input = UserInput(
-            content_blocks=[InputTextBlock(type="text", text=p.text) for p in reserved.passages]
+            content_blocks=[
+                InputTextBlock(type="text", text=p.local_text or p.text) for p in reserved.passages
+            ]
             or [InputTextBlock(type="text", text=reserved.outcome)]
         )
         selected = reserved.adoption or reserved.session_destination

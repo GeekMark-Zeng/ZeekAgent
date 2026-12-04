@@ -378,7 +378,15 @@ async def publish_evidence(tx: Transaction, run: Run) -> bool:
     updates = []
     for row, text in zip(claimed, passages, strict=True):
         source = AssignedOutcome(row.source_input_id, row.start_offset, row.end_offset, text)
-        matched = matches.get((source.label, source.criterion_id))
+        local = source.for_participant(
+            originals[row.source_input_id],
+            task.id,
+            1 if row.joint_required else len(row.participant_indices),
+        )
+        matched = matches.get((local.label, local.criterion_id))
+        if matched is None and local != source:
+            # A complete receipt for the original wording predates per-participant contracts.
+            matched = matches.get((source.label, source.criterion_id))
         if matched is None and occurrences[text] == 1:
             matched = matches.get(text)
         if matched is None:
