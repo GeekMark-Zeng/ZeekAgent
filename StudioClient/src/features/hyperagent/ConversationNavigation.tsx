@@ -1,18 +1,21 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { number, text, type RecordValue } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
+import { DeleteConversationDialog } from "./DeleteConversationDialog";
 import { compactRequirement } from "./RequirementText";
 import { objectiveStatus } from "./objective-status";
 
 type Props = {
   conversation: string;
   objective: string;
+  epoch: string;
   newChat: () => void;
   openChat: (row: RecordValue) => void;
   openGoal: (id: string) => void;
+  removed: (id: string) => void;
 };
 
 function ConversationGoals({ chat, current, open }: { chat: string; current: string; open: (id: string) => void }) {
@@ -33,9 +36,10 @@ function ConversationGoals({ chat, current, open }: { chat: string; current: str
   </div>;
 }
 
-export function ConversationNavigation({ conversation, objective, newChat, openChat, openGoal }: Props) {
+export function ConversationNavigation({ conversation, objective, epoch, newChat, openChat, openGoal, removed }: Props) {
   const t = useTranslation();
   const page = useCoordinationPage("listHyperConversations", { limit: 30 });
+  const [deleteTarget, setDeleteTarget] = useState<RecordValue>();
   return <nav className="hyper-session-nav" aria-label={t("HyperAgent conversations")}>
     <header><h2>{t("Conversations")}</h2>
       <IconButton icon="plus" label="New conversation" onClick={newChat} />
@@ -48,17 +52,23 @@ export function ConversationNavigation({ conversation, objective, newChat, openC
         const total = count === 0 ? t("Conversation") :
           count === 1 ? t("1 objective") : t("{count} objectives").replace("{count}", String(count));
         return <div key={id} className="hyper-session-entry">
-          <button type="button" className="hyper-session-row" aria-label={title}
-            aria-current={active || undefined} aria-description={total} onClick={() => openChat(row)}>
-            <Glyph name="chat" size={16} />
-            <span><strong data-no-i18n title={title}>{compactRequirement(title)}</strong><small>{total}</small></span>
-          </button>
+          <div className="hyper-session-main" data-active={active}>
+            <button type="button" className="hyper-session-row" aria-label={title}
+              aria-current={active || undefined} aria-description={total} onClick={() => openChat(row)}>
+              <Glyph name="chat" size={16} />
+              <span><strong data-no-i18n title={title}>{compactRequirement(title)}</strong><small>{total}</small></span>
+            </button>
+            <IconButton icon="trash" label="Delete conversation" aria-label={t("Delete conversation") + " · " + title}
+              className="hyper-session-delete" onClick={() => setDeleteTarget(row)} />
+          </div>
           {active && count > 0 && (count > 1 || !objective) &&
             <ConversationGoals key={id} chat={id} current={objective} open={openGoal} />}
         </div>;
       })}
       <Pager page={page} />
     </div>
+    {deleteTarget && <DeleteConversationDialog chat={deleteTarget} epoch={epoch}
+      close={() => setDeleteTarget(undefined)} removed={removed} />}
   </nav>;
 }
 

@@ -10,6 +10,7 @@ export interface Operations {
   confirmHyperMemory: { path: { "memory_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["CoordinationMemoryReceipt"] };
   listHyperConversations: { path: {  }; query: { "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperConversationPage"] };
   getHyperConversation: { path: { "conversation_id": string }; query: {  }; body: never; response: Schemas["HyperConversation"] };
+  deleteHyperConversation: { path: { "conversation_id": string }; query: { "database_epoch": string; "updated_at": string }; body: never; response: unknown };
   listHyperConversationTurns: { path: { "conversation_id": string }; query: { "limit"?: number; "cursor"?: (string | null); "objective_id"?: (string | null) }; body: never; response: Schemas["HyperConversationTurnPage"] };
   retryHyperConversationTurn: { path: { "conversation_id": string; "turn_id": string }; query: {  }; body: Schemas["HyperEpochRequest"]; response: Schemas["HyperConversationReceipt"] };
   listHyperObjectives: { path: {  }; query: { "conversation_id"?: (string | null); "limit"?: number; "cursor"?: (string | null) }; body: never; response: Schemas["HyperObjectivePage"] };

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
+import { ServiceError } from "../src/bridge/protocol";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -34,8 +35,10 @@ function setup(context: Parameters<typeof clientContext>[0] = {}) {
     { id: "pay", conversation_id: "billing", title: "Check invoices" },
   ];
   const chats = [
-    { id: "harbor", title: "Harbor ledger", latest_objective_id: "page", objective_count: 2 },
-    { id: "billing", title: "Billing audit", latest_objective_id: "pay", objective_count: 1 },
+    { id: "harbor", title: "Harbor ledger", latest_objective_id: "page", objective_count: 2,
+      updated_at: "2026-12-04T10:00:00Z" },
+    { id: "billing", title: "Billing audit", latest_objective_id: "pay", objective_count: 1,
+      updated_at: "2026-12-04T10:01:00Z" },
   ];
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async (op, args) => {
@@ -61,13 +64,48 @@ function setup(context: Parameters<typeof clientContext>[0] = {}) {
   const show = () => render(<PreferencesProvider><ClientTestContext value={clientContext(context)}>
     <HyperAgentPage />
   </ClientTestContext></PreferencesProvider>);
-  return { view: show(), show };
+  return { view: show(), show, chats };
 }
 
 const composer = () => screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
 const nav = () => screen.getByRole("navigation", { name: "HyperAgent conversations" });
 function write(value: string) { fireEvent.change(composer(), { target: { value } }); }
 function send() { fireEvent.keyDown(composer(), { key: "Enter" }); }
+
+it("confirms a selected conversation and retains it when work blocks deletion", async () => {
+  const { chats } = setup();
+  const existing = bridge.request.getMockImplementation()!;
+  let blocked = true;
+  bridge.request.mockImplementation(async (op, args) => {
+    if (op !== "deleteHyperConversation") return existing(op, args);
+    if (blocked) throw new ServiceError({
+      code: "dependency_conflict", status: 409, message: "Busy.", retryable: false,
+      details: { reason: "coordination_conversation_busy" },
+    });
+    chats.splice(0, 1);
+    return { status: 204, headers: {}, data: null };
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  expect(await screen.findByText("Original: Verify the page")).toBeTruthy();
+  fireEvent.click(within(nav()).getByRole("button", { name: "Delete conversation · Harbor ledger" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete conversation" });
+  expect(bridge.request.mock.calls.some(([op]) => op === "deleteHyperConversation")).toBe(false);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toContain("Wait for the work to finish");
+  expect(within(nav()).getByRole("button", { name: "Harbor ledger" })).toBeTruthy();
+  blocked = false;
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  await waitFor(() => expect(within(nav()).queryByRole("button", { name: "Harbor ledger" })).toBeNull());
+  expect(screen.queryByText("Original: Verify the page")).toBeNull();
+  expect(within(nav()).getByRole("button", { name: "Billing audit" })).toBeTruthy();
+  const attempts = bridge.request.mock.calls.filter(([op]) => op === "deleteHyperConversation");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]?.[1]).toMatchObject({
+    path: { conversation_id: "harbor" },
+    query: { database_epoch: "epoch", updated_at: "2026-12-04T10:00:00Z" },
+  });
+  expect(attempts[0]?.[1].headers).toEqual(attempts[1]?.[1].headers);
+});
 
 it("submits a greeting as conversation and shows the answer without selecting an objective", async () => {
   setup();

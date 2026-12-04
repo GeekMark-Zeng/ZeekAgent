@@ -10,7 +10,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { serviceScope } from "../../state/service-scope";
-import { interruptedConnection } from "../../state/resource-errors";
+import { interruptedConnection, resourceUnavailable } from "../../state/resource-errors";
 import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { OverlaySuspended } from "../shared/overlay-suspension";
@@ -37,7 +37,7 @@ import { CoordinationAttention } from "./CoordinationAttention";
 import { AcceptanceReport } from "./AcceptanceReport";
 import { SynthesisCard } from "./DeliveryCards";
 import { compactRequirement, RequirementText } from "./RequirementText";
-import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
+import { NotificationInbox, ObjectiveNoticeUpdates, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 import "./coordination-console.css";
 import "./coordination-review.css";
@@ -299,9 +299,7 @@ function Coordination({
   const [draftSession, setDraftSession] = useState(() => {
     try { return id ? "" : localStorage.getItem(sessionKey) || ""; } catch { return ""; }
   });
-  const [view, setView] = useState<"conversation" | "directory" | "notifications">(
-    "conversation",
-  );
+  const [view, setView] = useState<"conversation" | "directory">("conversation");
   const [watchTurn, setWatchTurn] = useState("");
   const [history, setHistory] = useState(false);
   const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
@@ -339,6 +337,40 @@ function Coordination({
     }
   }, [selectionKey, origin]);
   const { unread, reminders } = useNoticeCounts();
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [noticeStage, setNoticeStage] = useState<RecordValue | null>(null);
+  const noticePanel = useRef<HTMLDivElement>(null);
+  const noticeTrigger = useRef<HTMLDivElement>(null);
+  const noticePanelId = useId();
+  function showNotices(stage: RecordValue | null = null) {
+    setNoticeStage(stage);
+    setNoticesOpen(true);
+    setHistory(false);
+  }
+  function closeNotices(restoreFocus = false) {
+    setNoticesOpen(false);
+    setNoticeStage(null);
+    if (restoreFocus) noticeTrigger.current?.querySelector("button")?.focus();
+  }
+  useEffect(() => {
+    if (!noticesOpen) return;
+    noticePanel.current?.querySelector("section")?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!noticePanel.current?.contains(target) && !noticeTrigger.current?.contains(target)) closeNotices();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closeNotices(true);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [noticesOpen]);
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const navigationLayout = useObjectiveLayout(1020);
@@ -409,12 +441,14 @@ function Coordination({
       /* The current window can still navigate without persistent storage. */
     }
     setView("conversation");
+    closeNotices();
     setHistory(false);
     setDrawer(false);
     setChatDrawer(false);
   }
   const navigation = {
     conversation: activeChat, objective: id,
+    epoch,
     newChat: () => select("", undefined, "", ""),
     openChat: (row: RecordValue) => {
       const conversation = text(row.id);
@@ -422,7 +456,14 @@ function Coordination({
       select(location?.objective ?? text(row.latest_objective_id), undefined, location?.workspaceSession, conversation);
     },
     openGoal: (goal: string) => select(goal, undefined, "", activeChat),
+    removed: (conversation: string) => {
+      try { localStorage.removeItem(chatKey(scope, epoch, conversation)); } catch { /* Optional cache. */ }
+      if (conversation === activeChat) select("", undefined, "", "");
+    },
   };
+  useEffect(() => {
+    if (activeChat && resourceUnavailable(chat.error)) navigation.removed(activeChat);
+  }, [activeChat, chat.error]);
   const status =
     detail.error && id ? (
       <QueryError message={detail.error.message} retry={detail.reload} />
@@ -505,11 +546,16 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
-            <div className="hyper-notice-trigger" data-unread={reminders > 0}>
-              <IconButton icon="bell" label="Coordination notifications" aria-pressed={view === "notifications"}
+            <div ref={noticeTrigger} className="hyper-notice-trigger" data-unread={reminders > 0}>
+              <IconButton icon="bell" label="Coordination notifications"
+                aria-expanded={noticesOpen} aria-controls={noticesOpen ? noticePanelId : undefined}
                 aria-description={t("{count} unread").replace("{count}", String(unread))}
-                onClick={() => { setView("notifications"); setHistory(false); }} />
+                onClick={() => noticesOpen ? closeNotices() : showNotices()} />
             </div>
+            {noticesOpen && <div id={noticePanelId} ref={noticePanel} className="hyper-notice-popover">
+              <NotificationInbox goal={id} epoch={epoch} openObjective={select}
+                stage={noticeStage} setStage={setNoticeStage} close={() => closeNotices(true)} />
+            </div>}
             {enabled && !dispatchEnabled ? (
               <button type="button" className="hyper-planning-mode" aria-label={t("Dispatch settings")}
                 aria-haspopup="dialog" aria-description={t("Planning only") + ". " + t("Enable automatic dispatch before sending tasks you want a workspace to execute.")}
@@ -558,9 +604,7 @@ function Coordination({
             </button>}
           </div>}
         </div>
-        {view === "notifications" ? (
-          <NotificationInbox goal={id} epoch={epoch} openObjective={select} />
-        ) : view === "directory" ? (
+        {view === "directory" ? (
           <HyperAgentDirectory startTask={session => select("", undefined, session, activeChat)} />
         ) : (
           <AssignmentNavigation.Provider value={{ open: inspectTask, selected: selectedTask?.id,
@@ -580,6 +624,9 @@ function Coordination({
               epoch={epoch}
               detail={detail.row}
               coordinationEnabled={enabled}
+              notices={visible && detail.row.id === id && !detail.error && !focus &&
+                <ObjectiveNoticeUpdates key={id} goal={id} epoch={epoch}
+                  openStage={showNotices} openObjective={select} showHistory={() => showNotices()} />}
               canSend={
                 !id ||
                 (detail.loaded &&

@@ -141,6 +141,9 @@ HyperConversationEventPayload:
     conversation_id:
       type: string
       minLength: 1
+    deleted:
+      type: boolean
+      description: True when the conversation and its goals have been removed from coordination.
   required:
   - conversation_id
   additionalProperties: false

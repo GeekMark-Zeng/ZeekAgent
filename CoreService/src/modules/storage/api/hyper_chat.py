@@ -12,3 +12,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import
 from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import (
     current_turn as current_turn,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_retirement import (
+    retire_conversation as retire_conversation,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    require_visible_objective as require_visible_objective,
+)

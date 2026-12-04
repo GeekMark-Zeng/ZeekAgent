@@ -17,6 +17,9 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationSources,
 )
 from zeekagent.domain.serialization import canonical_json, utc_now
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    retired_objective,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import (
@@ -84,7 +87,7 @@ class NotificationJournal:
         pending_only: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
-        filters: list[ColumnElement[bool]] = []
+        filters: list[ColumnElement[bool]] = [~retired_objective(n.objective_id)]
         if objective is not None:
             filters.append(n.objective_id == objective)
         async with self.database.engine.connect() as conn:
@@ -261,6 +264,7 @@ class NotificationJournal:
                         n.id == identity,
                         n.purpose.in_(("stage", "final")),
                         n.status.in_(("published", "restore_history")),
+                        ~retired_objective(n.objective_id),
                     )
                 )
             ).one_or_none()
@@ -304,7 +308,9 @@ class NotificationJournal:
             row = (
                 await tx.connection.execute(
                     select(n.objective_id, n.semantic_revision, n.read_revision).where(
-                        n.id == identity, n.status.in_(("published", "restore_history"))
+                        n.id == identity,
+                        n.status.in_(("published", "restore_history")),
+                        ~retired_objective(n.objective_id),
                     )
                 )
             ).one_or_none()

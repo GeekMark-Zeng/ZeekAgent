@@ -15,6 +15,11 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.serialization import new_id
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    require_visible_objective,
+    retired_chat,
+    retired_objective,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
@@ -93,7 +98,7 @@ async def create_membership(
         chat, mode = conversation, "existing"
         found = await conn.scalar(
             update(conversations)
-            .where(chat_fields.id == chat)
+            .where(chat_fields.id == chat, ~retired_chat(chat_fields.id))
             .values(
                 first_objective_id=func.coalesce(chat_fields.first_objective_id, goal),
                 latest_objective_id=goal,
@@ -131,6 +136,7 @@ async def same_creation(
 
 
 async def record_activity(conn: AsyncConnection, goal: str, now: str) -> None:
+    await require_visible_objective(conn, goal)
     chat = (
         select(memberships.conversation_id)
         .where(memberships.objective_id == goal)
@@ -169,20 +175,33 @@ async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[H
 
 
 async def get_chat(conn: AsyncConnection, identity: str) -> HyperConversation:
-    rows = (await conn.execute(chat_query.where(chat_fields.id == identity))).mappings().all()
+    rows = (
+        (
+            await conn.execute(
+                chat_query.where(chat_fields.id == identity, ~retired_chat(chat_fields.id))
+            )
+        )
+        .mappings()
+        .all()
+    )
     if not rows:
         raise missing()
     return (await summaries(conn, rows))[0]
 
 
 async def require_chat(conn: AsyncConnection, identity: str) -> None:
-    if await conn.scalar(select(chat_fields.id).where(chat_fields.id == identity)) is None:
+    if (
+        await conn.scalar(
+            select(chat_fields.id).where(chat_fields.id == identity, ~retired_chat(chat_fields.id))
+        )
+        is None
+    ):
         raise missing()
 
 
 async def chat_page(conn: AsyncConnection, limit: int, cursor: str | None) -> HyperConversationPage:
     scope = await DirectoryCursor.for_query(conn, "conversations", None)
-    query = chat_query
+    query = chat_query.where(~retired_chat(chat_fields.id))
     if cursor:
         stamp, identity = scope.after(cursor).split("|")
         query = query.where(tuple_(chat_fields.updated_at, chat_fields.id) < (stamp, identity))
@@ -215,6 +234,8 @@ async def objective_page(
         statement = statement.join(
             conversation_goals, memberships.objective_id == goal_fields.id
         ).where(memberships.conversation_id == conversation)
+    else:
+        statement = statement.where(~retired_objective(goal_fields.id))
     if cursor:
         statement = statement.where(position < int(scope.after(cursor)))
     rows = (

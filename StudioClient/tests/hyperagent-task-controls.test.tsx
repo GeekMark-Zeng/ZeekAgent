@@ -96,6 +96,21 @@ const run = {
   },
 };
 
+it("shows the recorded Run limit after its coordination ended", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockResolvedValue({
+    status: 200, headers: {}, data: { ...task, objective_intent: "stopped", run_permission: null },
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <WorkspaceCoordination run={{ ...run, execution_limit_ref: "limit", execution_limit: {
+      ...run.execution_limit, id: "limit",
+    } }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(await screen.findByText("Coordination stopped")).toBeTruthy();
+  expect(screen.getByText("Recorded Run limit")).toBeTruthy();
+  expect(screen.queryByText("Permission needs review")).toBeNull();
+});
+
 it("summarizes a single passed acceptance check without repeating the completed verdict", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>

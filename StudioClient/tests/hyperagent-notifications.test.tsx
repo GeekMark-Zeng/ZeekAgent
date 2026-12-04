@@ -34,6 +34,42 @@ function setup(language = "en") {
 }
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("shows current goal notifications proactively and keeps the conversation open under the bell", async () => {
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "epoch"]), "goal");
+  const notice = entry("live");
+  const stage = { ...entry("batch"), purpose: "stage", source_count: 1, source: null, state: "recorded" };
+  const incoming = { ...entry("other"), objective_id: "another" };
+  let published = false;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check both ledgers" });
+    if (op === "listHyperNotifications") return ok({
+      items: options.query.limit === 0 || !published ? [] : [notice, stage, incoming],
+      unread_count: 1,
+    });
+    if (op === "listHyperNotificationSources") return ok({
+      items: [{ source: { id: "reply", kind: "message", workspace_name: "West", label: "Ledger balanced." } }],
+    });
+    return ok({ items: [] });
+  });
+  const { api } = setup();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("listHyperNotifications",
+    expect.objectContaining({ query: { objective_id: "goal", unread_only: true, limit: 3 } })));
+  expect(screen.queryByRole("region", { name: "HyperAgent updates" })).toBeNull();
+  published = true;
+  api.refresh("listHyperNotifications", { objective_id: "goal" });
+  const reports = await screen.findByRole("region", { name: "HyperAgent updates" });
+  expect(within(reports).getByText("Review live")).toBeTruthy();
+  expect(await within(reports).findByText("Ledger balanced.")).toBeTruthy();
+  expect(within(reports).queryByText("Review other")).toBeNull();
+  expect(within(reports).getByRole("button", { name: "Review approval" })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "markHyperNotificationRead")).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Coordination notifications" }));
+  expect(await screen.findByRole("region", { name: "Coordination notifications" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Message HyperAgent" })).toBeTruthy();
+});
+
 it("keeps a read but unanswered approval in the pending view and leaves resolved notifications in history", async () => {
   const pending = { ...entry("waiting"), read_revision: 3 };
   const resolved = { ...entry("settled"), state: "resolved", source: null };

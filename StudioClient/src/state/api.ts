@@ -445,6 +445,14 @@ export class CoreApi {
       this.refresh("listHyperConversations");
       this.refresh("getHyperConversation", { conversation_id });
       this.refresh("listHyperConversationTurns", { conversation_id });
+    } else if (operation === "deleteHyperConversation") {
+      const conversation_id = options.path?.conversation_id;
+      this.refresh("listHyperConversations");
+      this.refresh("getHyperConversation", { conversation_id });
+      this.refresh("listHyperConversationTurns", { conversation_id });
+      this.refresh("listHyperObjectives");
+      this.refresh("listHyperNotifications");
+      this.refresh("getHyperTask");
     } else if (operation === "clearHyperObjectiveContext") {
       const objective_id = options.path?.objective_id;
       this.refresh("getHyperObjectiveContext", { objective_id });

@@ -7,7 +7,7 @@ import {
   type ConversationSource,
 } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import "./notifications.css";
@@ -104,6 +104,7 @@ function StageSources({ stage }: { stage: RecordValue }) {
               ) : (
                 t(states[text(row.state)] || "Source unavailable")
               )}
+              {!!source.label && <p data-no-i18n>{text(source.label)}</p>}
             </li>
           );
         })}
@@ -111,6 +112,21 @@ function StageSources({ stage }: { stage: RecordValue }) {
       <Pager page={page} />
     </>
   );
+}
+
+function StagePreview({ id }: { id: string }) {
+  const page = useQuery("listHyperNotificationSources", {
+    path: { notification_id: id }, query: { limit: 2 },
+  });
+  const sources = page.error ? [] : records(page.row.items).map(row => record(row.source))
+    .filter(source => source.kind === "message" && source.workspace_name);
+  if (!sources.length) return null;
+  return <div className="hyper-stage-preview" data-no-i18n>
+    {sources.map(source => <p key={text(source.id)}>
+      <strong>{text(source.workspace_name)}</strong>
+      {!!source.label && <span>{text(source.label)}</span>}
+    </p>)}
+  </div>;
 }
 
 type OpenObjective = (goal: string, focus: NoticeFocus) => void;
@@ -122,16 +138,19 @@ function NoticeList({
   epoch,
   openStage,
   openObjective,
+  showHistory,
 }: {
   goal: string;
   filter: NoticeFilter;
   epoch: string;
   openStage: (row: RecordValue) => void;
   openObjective: OpenObjective;
+  showHistory?: () => void;
 }) {
   const t = useTranslation();
   const client = useClient();
   const page = useCoordinationPage("listHyperNotifications", {
+    ...(showHistory && { limit: 3 }),
     ...(goal && { objective_id: goal }),
     ...(filter === "unread" && { unread_only: true }),
     ...(filter === "pending" && { pending_only: true }),
@@ -187,14 +206,17 @@ function NoticeList({
       setPending([...active.current]);
     }
   }
-  return (
+  const rows = showHistory ? page.rows.filter(row => row.objective_id === goal) : page.rows;
+  const latestStage = showHistory && rows.find(row => row.purpose === "stage")?.id;
+  if (showHistory && !rows.length && !error) return null;
+  const content = (
     <>
       {error && (
         <p className="hyper-read-error" role="alert">
           {error}
         </p>
       )}
-      <PageMessage
+      {!showHistory && <PageMessage
         page={page}
         empty={
           filter === "pending"
@@ -203,9 +225,9 @@ function NoticeList({
             ? "No unread notifications."
             : "No coordination notifications yet."
         }
-      />
-      <ul className="hyper-notice-list">
-        {page.rows.map((row) => {
+      />}
+      <ul className="hyper-notice-list" aria-live={showHistory ? "polite" : undefined}>
+        {rows.map((row) => {
           const id = text(row.id),
             purpose = text(row.purpose),
             state = text(row.state);
@@ -252,24 +274,25 @@ function NoticeList({
                     {dateFormat.format(new Date(published))}
                   </time>
                 </header>
-                <p className="hyper-notice-origin" data-no-i18n>
+                {(!showHistory || !!source.workspace_name) && <p className="hyper-notice-origin" data-no-i18n>
                   {!!source.workspace_name && (
                     <span className="hyper-notice-workspace">
                       {text(source.workspace_name)}
                     </span>
                   )}
-                  <span
+                  {!showHistory && <span
                     className="hyper-notice-objective"
                     title={text(row.objective_title)}
                   >
                     {text(row.objective_title)}
-                  </span>
-                </p>
+                  </span>}
+                </p>}
                 {!!source.label && (
                   <p className="hyper-notice-subject" data-no-i18n>
                     {text(source.label)}
                   </p>
                 )}
+                {id === latestStage && <StagePreview id={id} />}
                 <div className="hyper-notice-actions">
                   {open && state !== "review_required" && (
                     <button
@@ -309,28 +332,56 @@ function NoticeList({
           );
         })}
       </ul>
-      <Pager page={page} />
+      {!showHistory && <Pager page={page} />}
     </>
   );
+  if (!showHistory) return content;
+  return <section className="hyper-inline-reports" aria-label={t("HyperAgent updates")}>
+    <header className="hyper-inline-reports-header">
+      <Glyph name="tower" size={15} />
+      <strong>{t("HyperAgent updates")}</strong>
+      <button type="button" className="text-button" onClick={showHistory}>{t("Notification history")}</button>
+    </header>
+    {content}
+  </section>;
+}
+
+export function ObjectiveNoticeUpdates({
+  goal, epoch, openStage, openObjective, showHistory,
+}: {
+  goal: string;
+  epoch: string;
+  openStage: (row: RecordValue) => void;
+  openObjective: OpenObjective;
+  showHistory: () => void;
+}) {
+  return <NoticeList goal={goal} epoch={epoch} filter="unread" openStage={openStage}
+    openObjective={openObjective} showHistory={showHistory} />;
 }
 
 export function NotificationInbox({
   goal,
   epoch,
   openObjective,
+  stage,
+  setStage,
+  close,
 }: {
   goal: string;
   epoch: string;
   openObjective: OpenObjective;
+  stage: RecordValue | null;
+  setStage: (row: RecordValue | null) => void;
+  close: () => void;
 }) {
   const t = useTranslation();
   const [filter, setFilter] = useState<NoticeFilter>("all");
   const [onlyGoal, setOnlyGoal] = useState(false);
-  const [stage, setStage] = useState<RecordValue | null>(null);
   return (
     <section
       className="hyper-notice-inbox"
       aria-label={t("Coordination notifications")}
+      tabIndex={-1}
     >
       <header className="hyper-notice-heading">
         {stage ? (
@@ -343,6 +394,7 @@ export function NotificationInbox({
           <Glyph name="bell" />
         )}
         <h2>{t("Coordination notifications")}</h2>
+        <IconButton icon="close" label="Close notifications" onClick={close} />
       </header>
       {stage ? (
         stage.purpose === "workspace_report"

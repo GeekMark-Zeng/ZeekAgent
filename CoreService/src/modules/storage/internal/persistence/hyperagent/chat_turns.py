@@ -103,6 +103,7 @@ async def current_turn(conn: AsyncConnection, lease: JobLease) -> RowMapping:
         raise JobLeaseLost()
     if await database_epoch(conn) != lease.payload["database_epoch"]:
         raise ServiceError(ErrorCode.VERSION_CONFLICT, "The conversation database changed.", 409)
+    await require_chat(conn, row.conversation_id)
     await require_activation(conn, row.activation_epoch)
     if row.status == "pending":
         await check_goal(conn, row, delegation=False)
@@ -340,6 +341,7 @@ class ConversationTurnJournal:
 
         async def queue(tx: Transaction) -> MutationResult:
             conn = tx.connection
+            await require_chat(conn, chat)
             row = (
                 (
                     await conn.execute(

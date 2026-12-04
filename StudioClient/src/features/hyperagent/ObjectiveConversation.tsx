@@ -574,6 +574,7 @@ export function ObjectiveConversation({
   detail,
   canSend: canDraft,
   coordinationEnabled = true,
+  notices,
   select,
   focus,
   clearFocus,
@@ -588,6 +589,7 @@ export function ObjectiveConversation({
   detail: RecordValue;
   canSend: boolean;
   coordinationEnabled?: boolean;
+  notices?: ReactNode;
   select: (id: string) => void;
   focus?: NoticeFocus;
   clearFocus: () => void;
@@ -1007,6 +1009,7 @@ export function ObjectiveConversation({
                 <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
+        {notices}
         {id && detail.id === id && detail.intent !== "stopped" && detail.closure !== "completed" &&
           number(detail.work_item_count) > 0 && !focus && (
           <LatestWorkspaceProgress key={id} goal={id} title={text(detail.title)} epoch={epoch} />

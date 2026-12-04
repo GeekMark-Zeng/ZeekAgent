@@ -1,5 +1,6 @@
 """Native coordination API; a workspace filter narrows discovery, not user identity."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -114,9 +115,23 @@ from zeekagent.modules.service.internal.application.hyper_execution_settings imp
     WorkItemSettingsService,
 )
 from zeekagent.modules.service.internal.application.workspace_change_views import restore_files
-from zeekagent.modules.storage.api.hyper_chat import ConversationTurnJournal
+from zeekagent.modules.storage.api.hyper_chat import (
+    ConversationTurnJournal,
+    require_visible_objective,
+    retire_conversation,
+)
 
-router = APIRouter(prefix="/api/v1/hyperagent", tags=["HyperAgent"])
+
+async def visible_objective(request: Request) -> None:
+    identity = request.path_params.get("objective_id")
+    if identity:
+        async with database(request).engine.connect() as connection:
+            await require_visible_objective(connection, identity)
+
+
+router = APIRouter(
+    prefix="/api/v1/hyperagent", tags=["HyperAgent"], dependencies=[Depends(visible_objective)]
+)
 workspace_policy_router = APIRouter(prefix="/api/v1/workspaces", tags=["HyperAgent"])
 PageSize = Annotated[int, Query(ge=1, le=200)]
 Cursor = Annotated[str | None, Query(min_length=1, max_length=256)]
@@ -839,6 +854,27 @@ async def list_conversations(
 )
 async def get_conversation(conversation_id: str, coordinator: Coordinator) -> HyperConversation:
     return await coordinator.objectives.conversation(conversation_id)
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    operation_id="deleteHyperConversation",
+    summary="Delete a coordination conversation and retire its goals",
+    status_code=204,
+    response_class=Response,
+    openapi_extra=IDEMPOTENT,
+)
+async def delete_conversation(
+    conversation_id: str,
+    database_epoch: Annotated[str, Query(min_length=1, max_length=256)],
+    updated_at: Annotated[datetime, Query()],
+    request: Request,
+    key: IdempotencyKey,
+) -> Response:
+    result = await retire_conversation(
+        database(request), conversation_id, database_epoch, updated_at, key
+    )
+    return Response(status_code=result.status_code, headers=result.headers)
 
 
 @router.get("/objectives", operation_id="listHyperObjectives", summary="Browse global objectives")

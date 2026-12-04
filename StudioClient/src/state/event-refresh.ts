@@ -205,6 +205,11 @@ export class EventRefresh {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
       for (const operation of ["getHyperConversation", "listHyperConversationTurns"] as const)
         this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
+      if (event.payload.deleted === true) {
+        this.pending.set("listHyperObjectives", { operation: "listHyperObjectives" });
+        this.pending.set("listHyperNotifications", { operation: "listHyperNotifications" });
+        this.pending.set("getHyperTask", { operation: "getHyperTask" });
+      }
     }
     if (event.type === "hyper.objective.changed" && event.payload.plan_available === true) {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });

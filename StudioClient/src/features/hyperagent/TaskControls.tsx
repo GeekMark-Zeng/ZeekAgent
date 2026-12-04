@@ -274,24 +274,20 @@ export function WorkspaceCoordination({ run }: { run: RecordValue }) {
     task.management_state === "detached" &&
     task.session_id === run.session_id &&
     (linked || releasedParent);
-  const managed = linked && task.management_state === "managed";
+  const stopped = linked && task.objective_intent === "stopped";
+  const managed = linked && task.management_state === "managed" && !stopped;
+  const managedLabel = task.intent === "paused" ? "Follow-up paused" : "Managed by HyperAgent";
   const label = detached
     ? "Detached from HyperAgent"
-    : managed
-      ? task.intent === "paused"
-        ? "Follow-up paused"
-        : "Managed by HyperAgent"
-      : "Workspace execution";
+    : stopped
+      ? "Coordination stopped"
+      : managed ? managedLabel : "Workspace execution";
   const saved =
-    !linked &&
+    (!linked || stopped) &&
     !!limit.id &&
     limit.id === run.execution_limit_ref &&
     !!permissions[text(limit.permission_level)];
-  const level = linked
-    ? text(task.run_permission)
-    : saved
-      ? text(limit.permission_level)
-      : "";
+  const level = saved ? text(limit.permission_level) : linked ? text(task.run_permission) : "";
   const status = (
     <>
       <span>{t(label)}</span>

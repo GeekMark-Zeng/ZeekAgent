@@ -1,0 +1,34 @@
+"""Keep retired coordination records available for provenance without reopening their chats."""
+
+from sqlalchemy import ColumnElement, literal, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import conversation_goals
+from zeekagent.modules.storage.internal.persistence.tables import service_meta
+
+RETIRED_CHAT = "hyperagent.retired_conversation:"
+
+
+def retired_chat(identity: str | ColumnElement[str]) -> ColumnElement[bool]:
+    return (
+        select(service_meta.c.key)
+        .where(service_meta.c.key == literal(RETIRED_CHAT) + identity)
+        .correlate_except(service_meta)
+        .exists()
+    )
+
+
+def retired_objective(identity: str | ColumnElement[str]) -> ColumnElement[bool]:
+    members = conversation_goals.c
+    return (
+        select(members.objective_id)
+        .where(members.objective_id == identity, retired_chat(members.conversation_id))
+        .correlate_except(conversation_goals)
+        .exists()
+    )
+
+
+async def require_visible_objective(connection: AsyncConnection, identity: str) -> None:
+    if await connection.scalar(select(retired_objective(identity))):
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)

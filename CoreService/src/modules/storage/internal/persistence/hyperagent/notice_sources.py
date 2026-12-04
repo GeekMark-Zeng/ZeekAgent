@@ -122,6 +122,15 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
         runs.c,
     )
     digest = v.snapshot_json["content_digest"].as_string()
+    blocks = func.json_each(v.snapshot_json, "$.content_blocks").table_valued("key", "value")
+    excerpt = (
+        select(func.substr(func.json_extract(blocks.c.value, "$.text"), 1, 160))
+        .where(func.json_extract(blocks.c.value, "$.type") == "text")
+        .order_by(blocks.c.key)
+        .limit(1)
+        .correlate(message_versions)
+        .scalar_subquery()
+    )
     query = _bound.join(
         messages,
         (m.id == n.subject_id)
@@ -144,7 +153,7 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
         .add_columns(
             v.version.label("source_version"),
             digest.label("digest"),
-            literal(None).label("label"),
+            excerpt.label("label"),
             literal(False).label("pending"),
         )
     )
@@ -240,7 +249,7 @@ def bound_notice(kind: str, now: datetime) -> Select[tuple[Any, ...]]:
         ).add_columns(
             p.version.label("source_version"),
             p.content_digest.label("digest"),
-            literal(None).label("label"),
+            func.substr(p.summary, 1, 160).label("label"),
             literal(False).label("pending"),
         )
     elif kind == "blocked":

@@ -22,6 +22,10 @@
 }
 .hyper-session-nav h2 { margin: 0; font-size: 1em; font-weight: 600; }
 .hyper-session-scroll { min-height: 0; overflow: auto; padding: 8px 7px; }
+.hyper-session-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) 30px;
+  align-items: center; padding-inline-end: 3px; border-radius: 4px;
+}
 .hyper-session-row, .hyper-session-goals > button {
   width: 100%; display: flex; align-items: center; text-align: start; font: inherit;
   min-width: 0; gap: 9px; border: 0; border-radius: 4px; background: transparent; color: var(--muted);
@@ -35,10 +39,16 @@
 }
 .hyper-session-row strong { color: var(--text); font-weight: 540; }
 .hyper-session-row small { color: var(--muted); font-size: .82em; }
-.hyper-session-row:hover, .hyper-session-goals > button:hover, .hyper-show-sessions:hover { background: var(--hover); }
-.hyper-session-row[aria-current] {
-  background: color-mix(in srgb, var(--blue) 13%, transparent); color: var(--blue);
-}
+.hyper-session-main:hover, .hyper-session-goals > button:hover, .hyper-show-sessions:hover { background: var(--hover); }
+.hyper-session-main[data-active="true"] { background: color-mix(in srgb, var(--blue) 13%, transparent); }
+.hyper-session-row[aria-current] { color: var(--blue); }
+.hyper-session-delete { opacity: 0; }
+.hyper-session-main:hover .hyper-session-delete,
+.hyper-session-main:focus-within .hyper-session-delete,
+.hyper-session-main[data-active="true"] .hyper-session-delete { opacity: 1; }
+@media (hover: none) { .hyper-session-delete { opacity: 1; } }
+.hyper-session-delete:hover { color: var(--red); }
+.hyper-delete-conversation .modal-body { overflow-wrap: anywhere; }
 .hyper-session-goals { margin: 4px 0 9px 16px; padding-inline-start: 7px; border-inline-start: 1px solid var(--line); }
 .hyper-session-goals > button { min-height: 30px; gap: 6px; padding: 3px 5px; font-size: .88em; }
 .hyper-session-goals > button[aria-current] { color: var(--blue); }

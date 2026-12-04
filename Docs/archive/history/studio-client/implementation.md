@@ -5,6 +5,10 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 在主窗口查看 HyperAgent 汇报及删除会话
+
+目标对话会展示阶段结果的原答复摘录和需处理事项。铃铛打开浮层，保留当前对话和输入框。左侧会话新增删除确认，服务核对关联执行、数据库代次和会话更新时间。Windows 生产构建连接隔离服务后，核对了原答复摘录、通知浮层和取消删除。通过本地接口删除测试会话后，窗口无需重载即清除了该会话和蓝点，原工作区会话及答复仍可打开。[使用说明](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标) · [服务回归](../../../../CoreService/tests/api/test_hyperagent_conversation_deletion.py)
+
 ## 2026-12-04 工作区结束后向用户报告正式验收结果
 
 原五项目目标的五张工单已执行结束，协调对话却停留在派工方案，导出也只有阶段报告。现在可在原会话读到本轮未通过的结论，并直接打开验收报告。实窗导出的文件与日常库逐项核对了五个目录、18 个文件、五份自报、五份正式判定及 48 次进程尝试。当前已通过的综合报告只补入与其已签认回执相符的执行资料。[原场景实测](../../verification/shared/2026-12-04-zeektest-five-projects.md)
