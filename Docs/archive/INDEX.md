@@ -418,7 +418,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [发布前清理复审与目录整理](verification/shared/2026-10-12-cleanup.md) | expired | 2026-10-13 | 35a25950cf55 |
 | [内置服务启动失败修复](verification/shared/2026-10-12-service-startup.md) | historical | 2026-10-13 | 39e0a586976e |
 | [2026-12-03 仓库复核与真实开发任务](verification/shared/2026-12-03-project-review.md) | historical | 2026-12-03 | d7df601e59cb |
-| [ZeekTest 五工作区并行开发实测](verification/shared/2026-12-04-zeektest-five-projects.md) | historical | 2026-12-04 | bdebdbcca7ea |
+| [ZeekTest 五工作区并行开发实测](verification/shared/2026-12-04-zeektest-five-projects.md) | historical | 2026-12-04 | 5fcbcd3fde81 |
 | [ZeekTest 日常开发库桌面验收](verification/shared/2026-12-04-zeektest-live.md) | historical | 2026-12-04 | 23f5294c6c6b |
 
 ## verification/studio-client
