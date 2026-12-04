@@ -26,10 +26,11 @@ export function ReportingAcknowledgment({ request }: { request: RecordValue }) {
   );
 }
 
-export function DeliveryOutcomes({ goal, receipt, reporting }: {
+export function DeliveryOutcomes({ goal, receipt, reporting, presentedSummary }: {
   goal: string;
   receipt: string;
   reporting: RecordValue;
+  presentedSummary: string;
 }) {
   const page = useCoordinationPage("listHyperDeliveryOutcomes", { limit: 5 }, {
     objective_id: goal, delivery_id: receipt,
@@ -46,6 +47,8 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
           const source = record(item.reply), file = record(item.file_version);
           const snapshot = text(item.snapshot_digest), summary = text(item.verification_summary);
           const coordinator = state === "coordinator_verified";
+          const decision = record(item.synthesis);
+          const conclusion = text(decision.summary);
           const replyInHeader = verified && !coordinator && !!source.id && source.kind === "delivery";
           const peers = peerEvidence(item);
           return (
@@ -61,18 +64,20 @@ export function DeliveryOutcomes({ goal, receipt, reporting }: {
                     source={evidenceReply(proof)} showWorkspace />)}
                 </div>}
                 {coordinator && <>
-                  <p className="hyper-delivery-finding" data-no-i18n>{text(record(item.synthesis).summary)}</p>
+                  {conclusion && conclusion !== presentedSummary &&
+                    <p className="hyper-delivery-finding" data-no-i18n>{conclusion}</p>}
                   <div className="hyper-delivery-links">
-                    {synthesisSources(record(item.synthesis)).map(({ source: result }) => (
+                    {synthesisSources(decision).map(({ source: result }) => (
                       <div key={JSON.stringify([result.task_id, result.id, result.version, result.digest])}>
                         <ResultSourceLink goal={goal} source={result} showWorkspace originalReport />
                       </div>
                     ))}
                   </div>
                 </>}
-                {summary ? (
+                {summary && summary !== presentedSummary && (
                   <p className="hyper-delivery-finding" data-no-i18n>{summary}</p>
-                ) : fields.includes("limitations") && (
+                )}
+                {!summary && fields.includes("limitations") && (
                   <p>{t("No verification commentary was recorded for this version.")}</p>
                 )}
                 {!!source.id && !replyInHeader && <ResultSourceLink goal={goal} source={source} showWorkspace />}

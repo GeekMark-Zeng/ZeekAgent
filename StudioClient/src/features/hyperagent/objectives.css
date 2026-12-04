@@ -88,6 +88,18 @@
 .hyper-signature time { flex: none; white-space: nowrap; }
 .hyper-message > .message-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .hyper-message > .message-content > div + div { margin-top: 0; }
+.hyper-reply-excerpt { white-space: pre-line; overflow-wrap: anywhere; }
+.hyper-reply-excerpt > :last-child { margin-block-end: 0; }
+.hyper-reply-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  text-align: start;
+}
+.hyper-reply-link svg { flex: none; }
+.hyper-reply-sources { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.hyper-reply-sources p { margin: 3px 0 0; }
 .hyper-message > .message-content > .hyper-basis { border: 0; padding: 0; }
 .hyper-message > .message-content > .hyper-basis > button {
   width: fit-content;
@@ -903,6 +915,7 @@
 .hyper-delivery-receipt[data-assessment="blocked"] header > svg { color: var(--amber); }
 .hyper-delivery-receipt p, .hyper-delivery-receipt time { font-size: var(--font-size-sm, 12px); color: var(--muted); }
 .hyper-delivery-receipt p { margin: 4px 0; }
+.hyper-delivery-receipt .hyper-reply-excerpt p { font-size: inherit; color: var(--text); }
 .hyper-delivery-toggle { margin-block: 4px; }
 .hyper-report-ack {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;

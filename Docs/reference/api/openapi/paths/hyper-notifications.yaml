@@ -34,6 +34,13 @@
       schema:
         type: boolean
         default: false
+    - name: include_stage_previews
+      in: query
+      required: false
+      description: Include up to three authorized original workspace reply excerpts per published stage.
+      schema:
+        type: boolean
+        default: false
     - name: limit
       in: query
       required: false

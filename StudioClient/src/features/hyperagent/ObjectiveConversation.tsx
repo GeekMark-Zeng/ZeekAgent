@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
-import type { NoticeFocus } from "./NotificationInbox";
-import { LatestWorkspaceProgress } from "./LatestWorkspaceProgress";
+import type { NoticeFocus, OpenNoticeObjective } from "./NotificationInbox";
+import { LatestWorkspaceProgress, ProgressReportDialog, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
@@ -23,7 +23,8 @@ import { CoordinationBasis } from "./CoordinationContext";
 import { InquiryResponse, ResultSourceLink } from "./WorkspaceReports";
 import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
 import { assessmentDigest } from "./settled-workspace-report";
-import { CoordinationBlocker } from "./CoordinationAttention";
+import { CoordinationUpdate } from "./CoordinationUpdates";
+import { coordinationTimeline } from "./coordination-timeline";
 import { ReportingAcknowledgment } from "./DeliveryOutcomes";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
 import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
@@ -211,6 +212,7 @@ export function InputHistory({
   conversation = "",
   watchTurn,
   openGoal,
+  openNoticeObjective,
   epoch,
   onLatest,
   children,
@@ -234,6 +236,7 @@ export function InputHistory({
   conversation?: string;
   watchTurn?: string;
   openGoal?: (goal: string) => void;
+  openNoticeObjective?: OpenNoticeObjective;
   epoch: string;
   onLatest: number;
   children?: ReactNode;
@@ -255,6 +258,7 @@ export function InputHistory({
 }) {
   const t = useTranslation();
   const [previous, setPrevious] = useState<string[]>([]);
+  const [openedReport, setOpenedReport] = useState<{ source: RecordValue; review: boolean }>();
   const cursor = previous.at(-1);
   const { api, connected } = useClient();
   const options = {
@@ -268,6 +272,11 @@ export function InputHistory({
   const showTurns = !!conversation && !focus && !cursor;
   const turns = useCursorPage("listHyperConversationTurns", id ? { objective_id: id } : {},
     { conversation_id: conversation }, showTurns);
+  const showReports = !!id && settledObjective?.id === id && !focus && !cursor && !reviewRequired;
+  const reports = useCursorPage("listHyperNotifications", { objective_id: id, include_stage_previews: true },
+    undefined, showReports);
+  const progress = useLatestWorkspaceProgress(id, epoch, showReports && settledObjective.intent !== "stopped" &&
+    settledObjective.closure !== "completed" && number(settledObjective.work_item_count) > 0);
   const watching = showTurns && watchTurn ? turns.rows.find(row => row.id === watchTurn) : undefined;
   useEffect(() => {
     if (watching?.status === "delegated" && watching.objective_id && watching.objective_id !== id)
@@ -287,7 +296,8 @@ export function InputHistory({
   useEffect(() => {
     setPrevious([]);
     turns.first();
-  }, [onLatest, turns.first]);
+    reports.first();
+  }, [onLatest, reports.first, turns.first]);
   const next = hasSource && !page.error ? text(page.row.next_cursor) : "";
   const visible = focus?.kind === "input"
     ? page.rows.filter(row => row.id === focus.id && row.input_revision === focus.revision && row.issuer_kind !== "coordinator")
@@ -295,14 +305,18 @@ export function InputHistory({
   const rows = !hasSource || page.error ? [] : [...visible].reverse();
   const chatRows = showTurns && !turns.error ? [...turns.rows].reverse().filter(turn =>
     !(id && turn.status === "delegated" && turn.objective_id === id && rows.some(row => row.id === turn.input_id))) : [];
-  const transcript = [...rows, ...chatRows].sort((a, b) =>
-    (Date.parse(text(a.created_at)) || 0) - (Date.parse(text(b.created_at)) || 0));
-  const content = useMemo(() => [page.data, turns.data], [page.data, turns.data]);
+  const timeline = coordinationTimeline({ goal: id, inputs: rows, turns: chatRows, focus, progress,
+    notices: showReports && !reports.error ? reports.rows : [] });
+  const transcript = timeline.filter(entry => entry.kind === "input" || entry.kind === "turn").map(entry => entry.row);
+  const content = useMemo(() => [page.data, turns.data, reports.data, progress],
+    [page.data, turns.data, reports.data, progress]);
   const currentPage = !cursor && !focus && turns.number === 1;
   const live = connected && currentPage && liveUpdates && !reviewRequired;
+  const showLatest = () => { setPrevious([]); turns.first(); reports.first(); };
   return (
+    <>
     <CoordinationViewport key={cursor || "latest"} rows={transcript} data={content} sent={onLatest}
-      pending={!!pending} earlier={!!cursor || turns.number > 1} showLatest={() => { setPrevious([]); turns.first(); }}
+      pending={!!pending} earlier={!!cursor || turns.number > 1 || reports.number > 1} showLatest={showLatest}
       sourceId={focus?.kind === "input" ? focus.id : undefined}>
       <Localized>
         {leading}
@@ -311,6 +325,9 @@ export function InputHistory({
         {focus?.kind === "input" && page.loaded && !page.error && !rows.length &&
           <p role="status">Original coordination request unavailable.</p>}
         {hasSource && page.error && <QueryError message={page.error.message} retry={page.reload} />}
+        {showReports && reports.error && <QueryError message={reports.error.message} retry={reports.reload} />}
+        {showReports && (reports.next || reports.previous) &&
+          <nav aria-label={t("Coordination updates")}><Pager page={reports} /></nav>}
         {(next || previous.length > 0) && (
           <div className="hyper-page-links">
             {next && (
@@ -336,27 +353,43 @@ export function InputHistory({
             Loading…
           </p>
         )}
-        {transcript.map(row => row.conversation_id && row.status ? (
-          <ConversationTurn key={text(row.id)} row={row} epoch={epoch} openGoal={openGoal} current={currentPage} />
-        ) : <ObjectiveTurn key={text(row.id)} row={row} id={id} epoch={epoch}
-          targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
-          partialTargets={partialTargets} live={live} currentPlan={revision === row.input_revision}
-          currentCompletion={currentCompletion} focus={focus} onContinue={onContinue}>
-          {(focusedTargetRevision || revision) === row.input_revision ? children
-            : row.additional_targets_plan_revision ? (
-              <AdditionalRecipients id={id} epoch={epoch} source={number(row.input_revision)}
-                enabled={canSelectOriginal && row.additional_targets_plan_revision === revision}
-                expanded={row === rows.at(-1) || focus?.kind === "input"} />
-            ) : undefined}
-        </ObjectiveTurn>)}
+        {timeline.map(entry => {
+          const { row, kind } = entry;
+          const key = `${kind}-${text(row.id)}`;
+          if (kind === "turn")
+            return <ConversationTurn key={key} row={row} epoch={epoch} openGoal={openGoal} current={currentPage} />;
+          if (kind === "delivery")
+            return <DeliveryReceipt key={key} goal={id} receipt={row} current={row.id === currentCompletion} />;
+          if (kind === "notice")
+            return <CoordinationUpdate key={key} row={row} openObjective={openNoticeObjective}
+              openReport={(source, review) => setOpenedReport({ source, review })} />;
+          if (kind === "progress")
+            return <LatestWorkspaceProgress key={key} source={row}
+              openReport={source => setOpenedReport({ source, review: false })} />;
+          if (entry.kind !== "input") return null;
+          return <ObjectiveTurn key={key} row={row} id={id} epoch={epoch}
+            targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
+            partialTargets={partialTargets} live={live} currentPlan={revision === row.input_revision}
+            currentCompletion={currentCompletion} completions={entry.embeddedReceipts} focus={focus}
+            onContinue={onContinue}>
+            {(focusedTargetRevision || revision) === row.input_revision ? children
+              : row.additional_targets_plan_revision ? (
+                <AdditionalRecipients id={id} epoch={epoch} source={number(row.input_revision)}
+                  enabled={canSelectOriginal && row.additional_targets_plan_revision === revision}
+                  expanded={row === rows.at(-1) || focus?.kind === "input"} />
+              ) : undefined}
+          </ObjectiveTurn>;
+        })}
         {currentPage && settledObjective?.id === id && !!assessmentDigest(settledObjective) &&
           <UnacceptedDelivery goal={id} objective={settledObjective} />}
         {live && !!workingWorkspaces?.length && <ActivityStatus running icon="activity"
           label={t("Running...")} detail={workingWorkspaces.join(" · ")} />}
-        {liveUpdates && !cursor && !focus && !!id && <CoordinationBlocker goal={id} />}
         {pending && <UserInstruction row={{ text: pending }} status="Submitting…" pending source />}
       </Localized>
     </CoordinationViewport>
+    {showReports && openedReport && <ProgressReportDialog goal={id} title={text(settledObjective.title)}
+      source={openedReport.source} showReview={openedReport.review} close={() => setOpenedReport(undefined)} />}
+    </>
   );
 }
 
@@ -365,6 +398,7 @@ function ObjectiveTurn({
   id,
   epoch,
   currentCompletion,
+  completions,
   focus,
   onContinue,
   targets,
@@ -377,6 +411,7 @@ function ObjectiveTurn({
   id: string;
   epoch: string;
   currentCompletion?: string;
+  completions: RecordValue[];
   focus?: NoticeFocus;
   onContinue?: (source: RecordValue) => void;
   targets?: RecordValue[];
@@ -393,9 +428,6 @@ function ObjectiveTurn({
   const deliveries = records(row.deliveries);
   const settingsChanges = records(row.setting_changes);
   const directories = records(row.workspace_registrations);
-  const completions = records(row.completions).filter(
-    (receipt) => focus?.kind !== "delivery" || receipt.id === focus.id,
-  );
   const issuedByAgent = row.issuer_kind === "coordinator";
   const pendingPlan = plan.status === "queued" || plan.status === "planning";
   const planning = live && currentPlan && pendingPlan;
@@ -574,7 +606,7 @@ export function ObjectiveConversation({
   detail,
   canSend: canDraft,
   coordinationEnabled = true,
-  notices,
+  openNoticeObjective,
   select,
   focus,
   clearFocus,
@@ -589,7 +621,7 @@ export function ObjectiveConversation({
   detail: RecordValue;
   canSend: boolean;
   coordinationEnabled?: boolean;
-  notices?: ReactNode;
+  openNoticeObjective?: OpenNoticeObjective;
   select: (id: string) => void;
   focus?: NoticeFocus;
   clearFocus: () => void;
@@ -913,6 +945,7 @@ export function ObjectiveConversation({
               conversation={conversation}
               watchTurn={watchTurn}
               openGoal={select}
+              openNoticeObjective={openNoticeObjective}
               epoch={epoch}
               onLatest={latest}
               revision={revision}
@@ -1009,11 +1042,6 @@ export function ObjectiveConversation({
                 <p role="status" className="hyper-muted">{t("Loading…")}</p>
               ) : undefined}
             </InputHistory>
-        {notices}
-        {id && detail.id === id && detail.intent !== "stopped" && detail.closure !== "completed" &&
-          number(detail.work_item_count) > 0 && !focus && (
-          <LatestWorkspaceProgress key={id} goal={id} title={text(detail.title)} epoch={epoch} />
-        )}
         {stopped ? (
           <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply} error={error} />
         ) : <form

@@ -34,36 +34,48 @@ function setup(language = "en") {
 }
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
-it("shows current goal notifications proactively and keeps the conversation open under the bell", async () => {
+it("adds substantiated stage results, blockers, and delivery replies to the conversation in time order", async () => {
   localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "epoch"]), "goal");
   const notice = entry("live");
-  const stage = { ...entry("batch"), purpose: "stage", source_count: 1, source: null, state: "recorded" };
+  const source = { ...notice.source, id: "reply", kind: "message", label: "Ledger balanced." };
+  const stage = { ...entry("batch"), purpose: "stage", source_count: 1, source: null, state: "recorded",
+    published_at: "2026-11-21T02:00:00Z", stage_previews: [source] };
+  const final = { ...entry("delivery"), purpose: "final", state: "recorded", source: null };
+  const completion = { id: final.id, outcome_count: 1, published_at: "2026-11-21T05:00:00Z",
+    synthesis: { status: "verified", summary: "Both ledgers reconcile." } };
   const incoming = { ...entry("other"), objective_id: "another" };
   let published = false;
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
-    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check both ledgers" });
-    if (op === "listHyperNotifications") return ok({
-      items: options.query.limit === 0 || !published ? [] : [notice, stage, incoming],
-      unread_count: 1,
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check both ledgers", completion });
+    if (op === "listHyperObjectiveInputs") return ok({ items: [
+      { id: "followup", input_revision: 2, text: "Check the West ledger too.", created_at: "2026-11-21T03:00:00Z" },
+      { id: "first", input_revision: 1, text: "Reconcile the ledgers.", created_at: "2026-11-21T00:00:00Z",
+        completions: [completion] },
+    ] });
+    if (op === "listHyperNotifications") return ok({ unread_count: 1, items:
+      options.query.limit === 0 || !published ? [] : [final, notice, stage, incoming],
     });
-    if (op === "listHyperNotificationSources") return ok({
-      items: [{ source: { id: "reply", kind: "message", workspace_name: "West", label: "Ledger balanced." } }],
-    });
+    if (op === "listHyperNotificationSources") return ok({ items: [{ source }] });
     return ok({ items: [] });
   });
   const { api } = setup();
-  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("listHyperNotifications",
-    expect.objectContaining({ query: { objective_id: "goal", unread_only: true, limit: 3 } })));
-  expect(screen.queryByRole("region", { name: "HyperAgent updates" })).toBeNull();
+  const log = await screen.findByRole("log");
+  await within(log).findByText("Reconcile the ledgers.");
   published = true;
   api.refresh("listHyperNotifications", { objective_id: "goal" });
-  const reports = await screen.findByRole("region", { name: "HyperAgent updates" });
-  expect(within(reports).getByText("Review live")).toBeTruthy();
-  expect(await within(reports).findByText("Ledger balanced.")).toBeTruthy();
-  expect(within(reports).queryByText("Review other")).toBeNull();
-  expect(within(reports).getByRole("button", { name: "Review approval" })).toBeTruthy();
+  const stageReply = (await within(log).findByText("Ledger balanced.")).closest(".message.assistant");
+  const blockerReply = within(log).getByText("Review live").closest(".message.assistant");
+  expect(stageReply?.querySelector("footer")?.textContent).toContain("HyperAgent");
+  expect(blockerReply?.querySelector("time")?.getAttribute("datetime")).toBe(notice.published_at);
+  expect(within(log).queryByText("Review other")).toBeNull();
+  expect(within(log).getByRole("button", { name: "Review approval" })).toBeTruthy();
+  const conversation = log.textContent!;
+  expect(conversation).toMatch(/Reconcile the ledgers\..*Ledger balanced\..*Check the West ledger too\..*Review live.*Both ledgers reconcile\./s);
+  expect(within(log).getAllByText("Objective delivered")).toHaveLength(1);
+  expect(screen.queryByRole("region", { name: "HyperAgent updates" })).toBeNull();
   expect(bridge.request.mock.calls.some(([op]) => op === "markHyperNotificationRead")).toBe(false);
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);
 
   fireEvent.click(screen.getByRole("button", { name: "Coordination notifications" }));
   expect(await screen.findByRole("region", { name: "Coordination notifications" })).toBeTruthy();

@@ -197,9 +197,10 @@ async def test_nearby_workspace_replies_share_one_stage_with_both_original_messa
     ):
         for p in roots:
             await register(client, p)
+        epoch = await allow_dispatch(client)
         goal = await accepted(
             client,
-            await allow_dispatch(client),
+            epoch,
             "\n".join(f'Inspect "{p}".' for p in roots),
             "both",
         )
@@ -233,6 +234,15 @@ async def test_nearby_workspace_replies_share_one_stage_with_both_original_messa
         ).json()
         links = [part["items"][0]["source"] for part in (first, second)]
         assert all(s["kind"] == "message" for s in links) and not second["next_cursor"]
+        assert "stage_previews" not in stage
+        assert (await read(client, stage, epoch, "read-stage-reply")).status_code == 200
+        (transcript_stage,) = (await page(client, objective_id=goal, include_stage_previews=True))[
+            "items"
+        ]
+        assert transcript_stage["id"] == stage["id"]
+        assert transcript_stage["read_revision"] == stage["semantic_revision"]
+        assert transcript_stage["stage_previews"] == links
+        assert all(link["label"] for link in links)
         for item in tasks:
             info = (await client.get(f"{ROOT}/tasks/{item['id']}")).json()
             native = info["execution"]["delivery"]

@@ -1,8 +1,10 @@
 """Seek pages of published notifications and version-specific, side-effect-free read receipts."""
 
 from collections import defaultdict
+from datetime import datetime
 
 from sqlalchemy import case, func, select, tuple_, update
+from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -14,6 +16,7 @@ from zeekagent.domain.hyper_notifications import (
     HyperNotificationPreferencesPatch,
     HyperNotificationRead,
     HyperNotificationReadReceipt,
+    HyperNotificationSource,
     HyperNotificationSources,
 )
 from zeekagent.domain.serialization import canonical_json, utc_now
@@ -63,6 +66,36 @@ def missing() -> ServiceError:
     return ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination notification not found.", 404)
 
 
+async def stage_previews(
+    conn: AsyncConnection, stage_ids: list[str], now: datetime
+) -> dict[str, list[HyperNotificationSource]]:
+    n, stage = notifications.c, notifications.alias("stage")
+    members = (
+        select(
+            n.id,
+            n.batch_key,
+            func.row_number().over(partition_by=n.batch_key, order_by=n.id).label("position"),
+        )
+        .join(stage, (stage.c.id == n.batch_key) & (stage.c.objective_id == n.objective_id))
+        .where(n.batch_key.in_(stage_ids), n.purpose == "stage_result", n.status == "included")
+        .subquery()
+    )
+    rows = (
+        await conn.execute(
+            select(members.c.id, members.c.batch_key)
+            .where(members.c.position <= 3)
+            .order_by(members.c.batch_key, members.c.position)
+        )
+    ).all()
+    sources = await resolve_sources(conn, {"stage_result": [row.id for row in rows]}, now=now)
+    previews: dict[str, list[HyperNotificationSource]] = defaultdict(list)
+    for row in rows:
+        member = sources.get(row.id)
+        if member and member.source:
+            previews[row.batch_key].append(member.source)
+    return previews
+
+
 class NotificationJournal:
     def __init__(self, database: Database) -> None:
         self.database = database
@@ -85,6 +118,7 @@ class NotificationJournal:
         cursor: str | None,
         include_reminder_count: bool = False,
         pending_only: bool = False,
+        include_stage_previews: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = [~retired_objective(n.objective_id)]
@@ -202,6 +236,11 @@ class NotificationJournal:
                 if not row.review_required:
                     groups[row.purpose].append(row.id)
             sources = await resolve_sources(conn, groups, now=now)
+            previews = (
+                await stage_previews(conn, groups["stage"], now)
+                if include_stage_previews and groups.get("stage")
+                else {}
+            )
             titles = await display_titles(conn, {r.objective_id: r.title for r in rows[:limit]})
         items = []
         for row in rows[:limit]:
@@ -230,6 +269,7 @@ class NotificationJournal:
                         "published_at": row.created_at,
                         "state": state,
                         "source": member.source if member else None,
+                        "stage_previews": previews.get(row.id, []),
                         "source_count": (row.members or 0)
                         if collective
                         else int(bool(member and member.source)),

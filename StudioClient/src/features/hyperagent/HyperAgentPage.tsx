@@ -37,7 +37,7 @@ import { CoordinationAttention } from "./CoordinationAttention";
 import { AcceptanceReport } from "./AcceptanceReport";
 import { SynthesisCard } from "./DeliveryCards";
 import { compactRequirement, RequirementText } from "./RequirementText";
-import { NotificationInbox, ObjectiveNoticeUpdates, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
+import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
 import "./coordination-console.css";
 import "./coordination-review.css";
@@ -64,7 +64,6 @@ function ObjectiveStatus({
   enabled,
   capacity,
   selected,
-  focusAttention,
   back,
   openObjective,
 }: {
@@ -75,7 +74,6 @@ function ObjectiveStatus({
   enabled: boolean;
   capacity: unknown;
   selected: AssignmentSelection | null;
-  focusAttention: number;
   back: () => void;
   openObjective: (id: string, focus: NoticeFocus) => void;
 }) {
@@ -206,7 +204,7 @@ function ObjectiveStatus({
               ? <AcceptanceReport source={{ kind: "delivery", goal: text(detail.id),
                 receipt: record(detail.completion), current: true }} />
               : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
-            <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} focusRequest={focusAttention} />
+            <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} />
             {!!detail.synthesis && <SynthesisCard decision={record(detail.synthesis)} />}
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
@@ -342,8 +340,8 @@ function Coordination({
   const noticePanel = useRef<HTMLDivElement>(null);
   const noticeTrigger = useRef<HTMLDivElement>(null);
   const noticePanelId = useId();
-  function showNotices(stage: RecordValue | null = null) {
-    setNoticeStage(stage);
+  function showNotices() {
+    setNoticeStage(null);
     setNoticesOpen(true);
     setHistory(false);
   }
@@ -379,10 +377,8 @@ function Coordination({
   useEffect(() => { if (!navigationLayout.compact) setChatDrawer(false); }, [navigationLayout.compact]);
   const [drawer, setDrawer] = useState(false);
   const [selectedTask, setSelectedTask] = useState<AssignmentSelection | null>(null);
-  const [focusAttention, setFocusAttention] = useState(0);
   const sourceButton = useRef<HTMLElement | null>(null);
   function inspectTask(item: AssignmentSelection) {
-    setFocusAttention(0);
     sourceButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedTask(item);
     if (compact) setDrawer(true);
@@ -423,7 +419,6 @@ function Coordination({
   function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
     setWatchTurn("");
     setSelectedTask(null);
-    setFocusAttention(0);
     sourceButton.current = null;
     setFocus(destination);
     setId(value);
@@ -477,7 +472,6 @@ function Coordination({
         dispatchEnabled={dispatchEnabled}
         capacity={capacity}
         selected={selectedTask}
-        focusAttention={focusAttention}
         back={overview}
         openObjective={select}
       />
@@ -608,11 +602,6 @@ function Coordination({
           <HyperAgentDirectory startTask={session => select("", undefined, session, activeChat)} />
         ) : (
           <AssignmentNavigation.Provider value={{ open: inspectTask, selected: selectedTask?.id,
-            attention: () => {
-              setSelectedTask(null);
-              setFocusAttention(value => value + 1);
-              if (compact) setDrawer(true);
-            },
             delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
@@ -624,9 +613,7 @@ function Coordination({
               epoch={epoch}
               detail={detail.row}
               coordinationEnabled={enabled}
-              notices={visible && detail.row.id === id && !detail.error && !focus &&
-                <ObjectiveNoticeUpdates key={id} goal={id} epoch={epoch}
-                  openStage={showNotices} openObjective={select} showHistory={() => showNotices()} />}
+              openNoticeObjective={select}
               canSend={
                 !id ||
                 (detail.loaded &&

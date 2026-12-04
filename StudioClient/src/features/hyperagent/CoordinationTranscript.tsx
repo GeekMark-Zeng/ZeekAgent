@@ -94,6 +94,15 @@ export function CoordinatorSignature({
   );
 }
 
+export function CoordinatorReply({ id, instant, children }: {
+  id: string; instant: string; children: ReactNode;
+}) {
+  return <ConversationMessage author="assistant" className="hyper-message" data-message-id={id}
+    footer={<CoordinatorSignature instant={instant} />}>
+    {children}
+  </ConversationMessage>;
+}
+
 export function CoordinationViewport({
   rows,
   data,

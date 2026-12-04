@@ -46,12 +46,10 @@
 .hyper-progress-highlights { display: grid; gap: .4rem; list-style: none; }
 .hyper-inquiry .hyper-progress-highlights { padding: 0; }
 .hyper-progress-highlights li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
-.hyper-attention-list, .hyper-coordination-blocker {
+.hyper-attention-list {
   margin-block: .85rem; border-inline-start: 2px solid var(--amber); padding-inline-start: .7rem;
 }
-.hyper-coordination-blocker { display: flex; gap: .55rem; align-items: flex-start; max-inline-size: 58rem; }
-.hyper-coordination-blocker > svg, .hyper-attention-list h3 > svg { color: var(--amber); }
-.hyper-coordination-blocker p { margin: .2rem 0; overflow-wrap: anywhere; }
+.hyper-attention-list h3 > svg { color: var(--amber); }
 .hyper-attention-list h3 { font-size: .94em; }
 .hyper-attention-list > button {
   display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%;

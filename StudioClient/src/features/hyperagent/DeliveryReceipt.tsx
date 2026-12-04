@@ -32,10 +32,15 @@ export function DeliveryReceipt({
   const open = expanded ?? current;
   const details = useId();
   const reporting = record(receipt.reporting);
+  const decision = record(receipt.synthesis);
+  const summary = decision.status === "verified" ? text(decision.summary) : "";
+  const nextSteps = decision.status === "verified" && Array.isArray(decision.next_steps)
+    ? [...new Set(decision.next_steps.map(step => text(step)).filter(Boolean))] : [];
   const skipped = number(receipt.unverified_optional_count);
   const notes: string[] = Array.isArray(reporting.notes) ? reporting.notes : [];
   return (
     <ConversationMessage as="section" author="assistant" className="hyper-delivery-receipt" data-current={current}
+      data-message-id={`delivery-${text(receipt.id)}`}
       aria-label={t(current ? "Objective delivered" : "Previously delivered")}
       footer={<CoordinatorSignature instant={published} />}>
       <header>
@@ -44,6 +49,10 @@ export function DeliveryReceipt({
           {t(current ? "Objective delivered" : "Previously delivered")}
         </strong>
       </header>
+      {(summary || nextSteps.length > 0) && <div className="markdown-body hyper-reply-excerpt" data-no-i18n>
+        {summary && <p>{summary}</p>}
+        {nextSteps.length > 0 && <ul>{nextSteps.map(step => <li key={step}>{step}</li>)}</ul>}
+      </div>}
       <button type="button" className="text-button hyper-delivery-toggle"
         aria-expanded={open} aria-controls={details} onClick={() => setExpanded(!open)}>
         <Glyph name={open ? "caret" : "chevron"} size={12} />
@@ -54,7 +63,8 @@ export function DeliveryReceipt({
         {skipped > 0 && <> · {t("{count} optional not delivered").replace("{count}", String(skipped))}</>}
       </button>
       <div id={details}>
-        {open && <DeliveryOutcomes goal={goal} receipt={text(receipt.id)} reporting={reporting} />}
+        {open && <DeliveryOutcomes goal={goal} receipt={text(receipt.id)} reporting={reporting}
+          presentedSummary={summary} />}
       </div>
       {notes.map(note => <p className="hyper-report-note" key={note}>
         <strong>{t("Report note")}</strong> <span data-no-i18n>{note}</span>

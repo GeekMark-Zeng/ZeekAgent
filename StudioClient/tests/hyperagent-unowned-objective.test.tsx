@@ -18,8 +18,9 @@ it("identifies missing owners and the pending workspace choice when other work h
     let data: unknown = { items: [] };
     if (operation === "getHyperAgent") data = { database_epoch: "db", enabled: true };
     if (operation === "getHyperObjective") data = goal;
-    if (operation === "listHyperNotifications" && options.query?.pending_only) data = { items: [{
+    if (operation === "listHyperNotifications" && options.query?.objective_id === goal.id) data = { items: [{
       id: "decision", purpose: "workspace_choice", state: "pending", objective_id: goal.id,
+      published_at: "2026-11-21T04:00:00Z", semantic_revision: 1, read_revision: 0,
       source: { kind: "target", id: "unowned", label: "Make the release recommendation" },
     }] };
     return { status: 200, headers: {}, data };
@@ -29,5 +30,5 @@ it("identifies missing owners and the pending workspace choice when other work h
   expect(await screen.findByText("Acceptance owners still needed (2)")).toBeTruthy();
   const log = within(screen.getByRole("log"));
   expect(await log.findByText("Make the release recommendation")).toBeTruthy();
-  expect(log.getByRole("button", { name: "View pending action" })).toBeTruthy();
+  expect(log.getByRole("button", { name: "Choose a workspace" })).toBeTruthy();
 });

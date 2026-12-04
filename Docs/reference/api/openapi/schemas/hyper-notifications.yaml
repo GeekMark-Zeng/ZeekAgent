@@ -52,6 +52,12 @@ HyperNotification:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/HyperNotificationSource
       - type: 'null'
+    stage_previews:
+      type: array
+      maxItems: 3
+      description: Version-bound excerpts for the conversation when requested.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperNotificationSource
   additionalProperties: false
   type: object
   required:

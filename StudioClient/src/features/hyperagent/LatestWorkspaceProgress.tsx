@@ -1,22 +1,24 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "../../i18n";
-import { usePreferences } from "../../preferences";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
-import { Button, Glyph, IconButton } from "../../ui";
+import { Glyph, IconButton } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
+import { CoordinatorReply } from "./CoordinationTranscript";
 import { OriginalReport } from "./WorkspaceReports";
 
-function ProgressReportDialog({
+export function ProgressReportDialog({
   goal,
   title,
   source,
   close,
+  showReview,
 }: {
   goal: string;
   title: string;
   source: RecordValue;
   close: () => void;
+  showReview?: boolean;
 }) {
   const panel = useRef<HTMLElement>(null);
   const t = useTranslation();
@@ -40,25 +42,16 @@ function ProgressReportDialog({
           <IconButton icon="close" label="Close" onClick={close} />
         </header>
         <div className="modal-body">
-          <OriginalReport goal={goal} goalTitle={title} source={source} />
+          <OriginalReport goal={goal} goalTitle={title} source={source} showReview={showReview} />
         </div>
       </section>
     </div>,
   );
 }
 
-export function LatestWorkspaceProgress({
-  goal,
-  title,
-  epoch,
-}: {
-  goal: string;
-  title: string;
-  epoch: string;
-}) {
-  const prefs = useQuery("getHyperNotificationPreferences");
-  const enabled =
-    !prefs.error &&
+export function useLatestWorkspaceProgress(goal: string, epoch: string, eligible: boolean) {
+  const prefs = useQuery("getHyperNotificationPreferences", {}, eligible);
+  const enabled = eligible && !prefs.error &&
     prefs.row.database_epoch === epoch &&
     prefs.row.progress_in_conversation === true;
   const summary = useQuery(
@@ -66,64 +59,26 @@ export function LatestWorkspaceProgress({
     { path: { objective_id: goal } },
     enabled,
   );
-  const [opened, setOpened] = useState<RecordValue>();
-  const { preferences } = usePreferences();
-  const t = useTranslation();
   const source = record(summary.row.report);
-  const date = text(source.created_at);
+  return enabled && !summary.error && summary.row.objective_id === goal && source.id && source.excerpt
+    ? source : undefined;
+}
+
+export function LatestWorkspaceProgress({ source, openReport }: {
+  source: RecordValue; openReport: (source: RecordValue) => void;
+}) {
+  const t = useTranslation();
   return (
-    <>
-      {enabled &&
-        (summary.error ? (
-          <div className="hyper-latest-error" role="alert">
-            {summary.error.message}{" "}
-            <Button
-              icon="refresh"
-              onClick={() => void summary.reload().catch(() => {})}
-            >
-              Retry
-            </Button>
-          </div>
-        ) : (
-          summary.row.objective_id === goal &&
-          !!source.id && (
-            <button
-              type="button"
-              className="hyper-latest-progress"
-              aria-haspopup="dialog"
-              onClick={() => setOpened(source)}
-            >
-              <Glyph name="activity" size={15} />
-              <span className="hyper-progress-copy">
-                <span className="hyper-progress-origin">
-                  <strong>{t("Latest workspace progress")}</strong>
-                  <span data-no-i18n>{text(source.workspace_name)}</span>
-                  {date && (
-                    <time dateTime={date}>
-                      {new Date(date).toLocaleTimeString(preferences.language, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hourCycle: "h23",
-                      })}
-                    </time>
-                  )}
-                </span>
-                <span className="hyper-progress-excerpt" data-no-i18n>
-                  {text(source.excerpt)}
-                </span>
-              </span>
-              <Glyph name="right" size={14} />
-            </button>
-          )
-        ))}
-      {opened && (
-        <ProgressReportDialog
-          goal={goal}
-          title={title}
-          source={opened}
-          close={() => setOpened(undefined)}
-        />
-      )}
-    </>
+    <CoordinatorReply id={`progress-${text(source.id)}`} instant={text(source.created_at)}>
+      <div className="markdown-body hyper-reply-excerpt">
+        <p><strong>{t("Latest workspace progress")}</strong>{" · "}
+          <span data-no-i18n>{text(source.workspace_name)}</span></p>
+        <p data-no-i18n>{text(source.excerpt)}</p>
+      </div>
+      <button type="button" className="text-button hyper-reply-link" aria-haspopup="dialog"
+        onClick={() => openReport(source)}>
+        {t("Open workspace report")} <Glyph name="right" size={13} />
+      </button>
+    </CoordinatorReply>
   );
 }

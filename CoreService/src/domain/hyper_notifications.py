@@ -43,6 +43,9 @@ class HyperNotification(StrictModel):
     published_at: datetime
     source_count: int = Field(ge=0)
     source: HyperNotificationSource | None = None
+    stage_previews: list[HyperNotificationSource] = Field(
+        default_factory=list, max_length=3, exclude_if=lambda value: not value
+    )
 
 
 class HyperNotificationPage(StrictModel):

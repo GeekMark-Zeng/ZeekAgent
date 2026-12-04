@@ -280,8 +280,10 @@ it("keeps a muted unread stage in the inbox and opens live progress by its origi
       { ...defaults, progress_in_conversation: true },
     );
   });
-  const latest = await screen.findByRole("button", { name: /Counted pallets/ });
-  fireEvent.click(latest);
+  const log = within(screen.getByRole("log"));
+  const reply = (await log.findByText(/Counted pallets/)).closest<HTMLElement>(".message.assistant")!;
+  expect(reply.querySelector("footer")?.textContent).toContain("HyperAgent");
+  fireEvent.click(within(reply).getByRole("button", { name: "Open workspace report" }));
   const dialog = await screen.findByRole("dialog", { name: "Progress report" });
   expect(
     await within(dialog).findByText("Counted pallets. Full original report."),
@@ -305,7 +307,7 @@ it("keeps a muted unread stage in the inbox and opens live progress by its origi
     within(dialog).getByText("Counted pallets. Full original report."),
   ).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-  expect(screen.getByRole("button", { name: /Checked the bay/ })).toBeTruthy();
+  expect(log.getByText("Checked the bay.")).toBeTruthy();
   expect(
     bridge.request.mock.calls.some(
       ([op]) => op === "markHyperNotificationRead",

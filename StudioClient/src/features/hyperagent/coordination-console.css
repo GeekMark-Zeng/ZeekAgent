@@ -293,27 +293,4 @@
   .hyper-assignment-state { grid-column: 2; justify-self: start; }
   .hyper-assignment-chevron { grid-column: 3; grid-row: 1 / 3; }
 }
-.hyper-latest-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 0 0 auto;
-  margin: 0 12px 2px;
-  padding: 8px 6px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  text-align: start;
-}
-.hyper-latest-progress:hover, .hyper-latest-progress:focus-visible { background: var(--surface); color: var(--blue); }
-.hyper-latest-progress > svg { flex: 0 0 auto; }
-.hyper-progress-copy { flex: 1; min-width: 0; }
-.hyper-progress-origin { display: flex; align-items: baseline; gap: 8px; font-size: .86em; color: var(--muted); }
-.hyper-progress-origin strong, .hyper-progress-origin time { flex-shrink: 0; }
-.hyper-progress-origin strong { font-weight: 600; color: var(--text); }
-.hyper-progress-origin > span, .hyper-progress-excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hyper-progress-excerpt { display: block; margin-top: 2px; color: var(--text); }
 .hyper-progress-dialog { width: min(560px, calc(100% - 24px)); }
-.hyper-latest-error { color: var(--muted); margin: 4px 16px; }

@@ -5,6 +5,12 @@ reviewed: 2026-12-04
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-04 HyperAgent 在消息流里主动汇报
+
+阶段成果、关键阻塞和正式交付使用带时间的 HyperAgent 助手回复。对话按发布时间排列，铃铛仍可筛选未读和待处理事项。服务随通知页批量读取已授权的原答复摘录，最终结论复用已签发的验收回执和综合意见。浏览和标记阶段成果已读均不增加模型调用。[使用说明](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标)
+
+Windows 上启动生产构建连接隔离 CoreService。实窗核对了阶段回复与工作区原文一致、工作区选择阻塞出现在对话中，以及正式交付回复能打开两项都可核验的 Markdown 报告。输入框随原布局显示。前端 51 项相关测试通过，另有 1 项跳过，服务与 OpenAPI 16 项通过。桌面验收用固定模型输出生成回执，没有访问外部模型服务。
+
 ## 2026-12-04 在主窗口查看 HyperAgent 汇报及删除会话
 
 目标对话会展示阶段结果的原答复摘录和需处理事项。铃铛打开浮层，保留当前对话和输入框。左侧会话新增删除确认，服务核对关联执行、数据库代次和会话更新时间。Windows 生产构建连接隔离服务后，核对了原答复摘录、通知浮层和取消删除。通过本地接口删除测试会话后，窗口无需重载即清除了该会话和蓝点，原工作区会话及答复仍可打开。[使用说明](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标) · [服务回归](../../../../CoreService/tests/api/test_hyperagent_conversation_deletion.py)

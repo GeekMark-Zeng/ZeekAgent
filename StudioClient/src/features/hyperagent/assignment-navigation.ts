@@ -7,7 +7,6 @@ export type AssignmentSelection = {
 export const PlanRequirements = createContext<RecordValue[]>([]);
 export const AssignmentNavigation = createContext<{
   open: (item: AssignmentSelection) => void;
-  attention: () => void;
   delivery: (receipt: string, revision: number) => void;
   selected?: string;
 } | null>(null);
