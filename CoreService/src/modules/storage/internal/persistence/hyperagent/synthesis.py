@@ -8,13 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_inquiries import HyperProgressSnapshot, HyperReportReference
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
-from zeekagent.domain.hyper_synthesis import HyperSynthesis
+from zeekagent.domain.hyper_synthesis import HyperSynthesis, SynthesisCitation
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     PREFIX,
     REPORTING,
     goal_reporting,
+    original_factual_rollup,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     current_report_sources,
@@ -133,6 +134,31 @@ async def synthesis_state(
     refs = await published_results(conn, goal, manifest)
     if not refs:
         result.reason = "missing_workspace_result"
+        return result
+    if (
+        len(result.requirements) == 1
+        and await original_factual_rollup(conn, goal) == result.requirements[0]
+    ):
+        # All required original outcomes and snapshot/process references were admitted by
+        # workspace_manifest. Reproduce the versioned reports verbatim; infer no new facts.
+        p = workspace_reports.c
+        bodies = dict(
+            (
+                await conn.execute(
+                    select(p.id, p.summary).where(
+                        p.objective_id == goal, p.id.in_([ref.id for ref in refs])
+                    )
+                )
+            ).all()
+        )
+        result.status = "verified"
+        result.summary = (
+            f"Formal acceptance is complete for {len(refs)} workspaces. "
+            "The versioned workspace findings and verification evidence are attached below."
+        )
+        result.citations = [
+            SynthesisCitation(source=ref, quote=bodies[ref.id], claim_numbers=[1]) for ref in refs
+        ]
         return result
     epoch = await database_epoch(conn)
     controls = (

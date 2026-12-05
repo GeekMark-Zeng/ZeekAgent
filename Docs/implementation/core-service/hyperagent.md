@@ -640,6 +640,14 @@ Windows x64 客户端的打包验收先让 North 核对发布记录，再用一�
 
 ## 已验证的协调合同
 
+### 独立开发工单与事实汇总
+
+一条初始指令完整列出独立工作区的各自任务，并单独要求汇总产物、测试结果和局限时，规划服务使用原文标题和段落绑定工单。公共交付要求由各工作区分别验收，最终汇总由 HyperAgent 负责。工作区身份仍通过已登记的路径或候选确认。若旧构建在引用核对时退回这类尚未派出的任务，可以暂停后继续。系统从同一输入修订重新规划，核对上下文、数据库代次和工单状态后再派工。
+
+对已授权写入的工作区，若原文要求可运行实现、README 和自动化测试，首轮文件约束不会仅因原文指定了入口文件而排除其余交付文件。用户已明确的文件范围、排除项和既有约束仍生效。如果任务从空工作区开始并交回空快照，宿主在开始正式验收前给实现阶段一次继续机会。后续验收仍需要实际文件和适用的运行证据。
+
+原生工作区登记 `result` 后立即发布带来源版本的对话事件。阶段消息可以早于正式验收，原回执和正式验收继续分别记录。独立工单的事实汇总复用所有通过正式验收的工作区和其当前绑定汇报，原快照、测试回执和逐项结论可在正式 Markdown 中核对。需要另作判断的交付继续走已有的独立复核。[五工单闭环](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py) · [开发范围与实时汇报](../../../CoreService/tests/api/test_hyperagent_batch_development.py)
+
 2026-11-25 在当前实现上重新验证了十工作区共享五席、满席时获批工单等待普通会话让位、三工作区分别成功／失败／停止后重启恢复，以及实际服务返回另一条同名记录时阻止联合交付。最后一例在接收工作区修复页面、重新取得浏览器证据后才结案。[容量回归](../../../CoreService/tests/api/test_hyperagent_capacity.py) · [停止与恢复](../../../CoreService/tests/api/test_hyperagent_three_workspace_lifecycle.py) · [同名记录联调](../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
 
 目录阶段的全量结果和失败节点见[原生目录与并发回归](../../archive/verification/core-service/hyperagent-directory-review-2026-11-20.md)。后续目标受理、数据库恢复和完整桌面重启见[目标对话验收](../../archive/verification/core-service/hyperagent-objectives-review-2026-11-21.md)。

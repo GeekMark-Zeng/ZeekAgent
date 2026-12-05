@@ -215,7 +215,8 @@ function NoticeList({
           const isUnread =
               state !== "review_required" && number(row.read_revision) < number(row.semantic_revision);
           const taskChoice = kind === "target" && !!source.workspace_id;
-          const title = t(taskChoice ? "Choose the original task" : noticeTitles[purpose]);
+          const title = t(taskChoice ? "Choose the original task"
+            : source.report_kind === "result" ? "Workspace results" : noticeTitles[purpose]);
           const disabled = pending.includes(id);
           const published = text(row.published_at);
           const goalId = text(row.objective_id);
@@ -352,7 +353,7 @@ export function NotificationInbox({
       {stage ? (
         stage.purpose === "workspace_report"
           ? <OriginalReport key={text(stage.id)} goal={text(stage.objective_id)} goalTitle={text(stage.objective_title)}
-              source={record(stage.source)} showReview/>
+              source={record(stage.source)} showReview={record(stage.source).report_kind !== "result"}/>
           : <StageSources stage={stage} />
       ) : (
         <>

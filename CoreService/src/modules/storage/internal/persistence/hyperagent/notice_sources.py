@@ -249,7 +249,8 @@ def bound_notice(kind: str, now: datetime) -> Select[tuple[Any, ...]]:
         ).add_columns(
             p.version.label("source_version"),
             p.content_digest.label("digest"),
-            func.substr(p.summary, 1, 160).label("label"),
+            func.substr(p.summary, 1, 1200).label("label"),
+            p.kind.label("report_kind"),
             literal(False).label("pending"),
         )
     elif kind == "blocked":
@@ -392,6 +393,7 @@ async def resolve_sources(
                         else {"blocked": "run", "stage_result": "message"}.get(kind, kind),
                         "version": row.source_version,
                         "digest": row.get("digest"),
+                        "report_kind": row.get("report_kind"),
                     }
                 )
             result[row.notice] = HyperNotificationMember(

@@ -58,6 +58,19 @@ _EXTRA_ACTION = re.compile(
     r"|\u5bfc\u51fa(?!\s*(?:\u6b63\u5f0f)?(?:Markdown\s*)?(?:\u9a8c\u6536)?\u62a5\u544a)",
     re.I,
 )
+_FACTUAL_TAIL = re.compile(
+    r"(?:finally|lastly)[, ]+(?:please )?(?:report|list|summari[sz]e)\s+"
+    r"(?:the\s+)?(?:tested deliveries|deliverables|workspace results|test results)"
+    r"(?:[, ]+(?:and )?(?:arte?fact locations|test results|(?:known |remaining )?limitations))*\.?"
+    r"|(?:\u6700\u540e|\u6700\u7ec8)[ \uff0c,]*(?:\u8bf7)?(?:\u5206\u522b)?"
+    r"(?:\u5217\u51fa|\u6c47\u603b)"
+    r"(?:[\w]{1,4}\u9879)?\u4ea7\u7269\u7684?\u4f4d\u7f6e"
+    r"[\u3001\uff0c,](?:\u771f\u5b9e|\u5b9e\u9645)?\u6d4b\u8bd5\u7ed3\u679c"
+    r"(?:[\u548c\u3001\uff0c,](?:\u5269\u4f59|\u5df2\u77e5)?\u5c40\u9650)?"
+    r"(?:[\uff0c,]\s*\u7ed9\u51fa\u8de8\u5de5\u4f5c\u533a\u7684?\u4ea4\u4ed8\u7ed3\u8bba)?"
+    r"(?:[\uff0c,]\s*\u5e76?\u5bfc\u51fa(?:\u6b63\u5f0f)?(?:\u9a8c\u6536)?\u62a5\u544a)?\u3002?",
+    re.I,
+)
 
 
 def batch_sections(text: str) -> dict[str, str]:
@@ -88,6 +101,25 @@ def batch_report_range(text: str) -> tuple[int, int] | None:
         return None
     start = text.rfind(tail)
     return start, start + len(tail)
+
+
+def complete_batch_report(text: str) -> tuple[int, int] | None:
+    """A reporting tail accounts for all text outside the issuing and local paragraphs."""
+    header, tail = explicit_batch_order(text), batch_report_range(text)
+    sections = batch_sections(text)
+    if not header or not tail or len(sections) < 2:
+        return None
+    paragraphs = re.split(r"\r?\n[ \t]*\r?\n", text.strip())
+    if [p.strip() for p in paragraphs] != [header, *sections.values(), text[slice(*tail)]]:
+        return None
+    return tail
+
+
+def factual_batch_report(text: str) -> str | None:
+    tail = complete_batch_report(text)
+    if tail and _FACTUAL_TAIL.fullmatch(report := text[slice(*tail)]):
+        return report
+    return None
 
 
 def explicit_batch_order(text: str) -> str | None:

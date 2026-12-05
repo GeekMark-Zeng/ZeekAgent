@@ -49,6 +49,7 @@ READ_CONTROLS = frozenset(
         "run_browser",
         "submit_verification",
         "report_agent_blocked",
+        "report_to_coordinator",
         "configure_module_pipeline",
         "get_module_pipeline",
         "publish_module_delivery",

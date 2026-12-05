@@ -76,6 +76,7 @@ class MainState(CoordinationProgressState):
     verification_evidence: NotRequired[dict[str, Any]]
     verification_cursor: NotRequired[dict[str, Any] | None]
     entry_readiness_checked: NotRequired[bool]
+    empty_project_handoff_checked: NotRequired[bool]
     verification_policy_revision: NotRequired[int]
     zeek_workflow_stage: NotRequired[WorkflowStage]
     zeek_delivery: NotRequired[dict[str, Any] | None]

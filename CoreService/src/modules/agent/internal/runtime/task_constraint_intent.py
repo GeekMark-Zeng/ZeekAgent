@@ -193,8 +193,31 @@ async def apply_scope(
     observed_tasks: list[AgentTask] | None = None,
 ) -> None:
     database = stage.driver.runs.database
+    from zeekagent.modules.agent.internal.runtime.batch_development import contradicts_project_order
     from zeekagent.modules.agent.internal.runtime.task_constraint_paths import path_problem
 
+    if (
+        stage.run.execution_limit
+        and stage.run.execution_limit.source_passages_verified
+        and proposal.action == "restrict"
+        and not state.restrictions
+        and state.processed == 0
+        and len(state.inputs) == 1
+        and (
+            state.inputs[0].kind == "user_excerpt"
+            or (state.inputs[0].kind == "turn" and state.inputs[0].id == stage.run.turn_id)
+        )
+        and state.inputs[0].run_id == stage.run.id
+    ):
+        from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
+
+        sources = await RunDeliveryQueries(database).assigned_outcomes(stage.run)
+        if contradicts_project_order(stage.run, sources, proposal):
+            # A named entry file is a deliverable. The original order also requires other files.
+            # No accepted restriction is released and the workspace execution limit stays in force.
+            proposal = TaskConstraintProposal(
+                action="keep", evidence="", write_scope=None, release_ids=[], question=""
+            )
     problem = await path_problem(database, stage.configuration.workspace_id, proposal.write_scope)
     if problem:
         proposal = TaskConstraintProposal(

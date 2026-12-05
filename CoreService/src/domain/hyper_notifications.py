@@ -29,6 +29,9 @@ class HyperNotificationSource(StrictModel):
     generation: PositiveInt | None = None
     label: str | None = None
     digest: str | None = None
+    report_kind: Literal["result", "needs_decision"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperNotification(StrictModel):

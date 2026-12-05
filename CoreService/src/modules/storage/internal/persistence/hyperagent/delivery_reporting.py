@@ -7,6 +7,7 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.events import EventDraft
+from zeekagent.domain.hyper_batch_orders import factual_batch_report
 from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting, ReportPassage, project_text
@@ -15,6 +16,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.restore_admission
     restore_input_floor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
     notifications,
     objectives,
     transitions,
@@ -23,6 +25,23 @@ from zeekagent.modules.storage.internal.persistence.transactions import Transact
 
 REPORTING = "delivery_reporting"
 PREFIX = "delivery-report:"
+
+
+async def original_factual_rollup(conn: AsyncConnection, goal: str) -> str | None:
+    """Only the current original order can opt a batch into factual aggregation."""
+    i, g = inputs.c, objectives.c
+    original = await conn.scalar(
+        select(i.text)
+        .join(objectives, g.id == i.objective_id)
+        .where(
+            g.id == goal,
+            g.input_revision == 1,
+            i.input_revision == 1,
+            i.issuer_kind == "user",
+            restore_input_floor(goal) == 1,
+        )
+    )
+    return factual_batch_report(original) if original else None
 
 
 async def record_reporting(

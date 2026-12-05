@@ -14,6 +14,9 @@ from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
+    original_factual_rollup,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import progress_snapshot
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import publish_subject
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
@@ -111,7 +114,7 @@ async def publish_workspace_report(
             parent = await conn.scalar(
                 select(work_items.c.objective_id).where(work_items.c.id == limit.work_item_id)
             )
-            if parent:
+            if parent and not await original_factual_rollup(conn, parent):
                 snapshot = await progress_snapshot(
                     conn, parent, WorkItemQueue(database, shared_limit)
                 )
@@ -202,10 +205,13 @@ async def publish_workspace_report(
                 )
         if report.kind == "result" or report.workspace_purpose:
             await record_activity(tx, owned.task_id, instant)
-        if snapshot is not None:
+        if snapshot is not None and not await original_factual_rollup(
+            tx.connection, owned.objective_id
+        ):
             await admit_review(
                 tx, database, owned.objective_id, snapshot, lookup, report_id=identity
             )
+        if report.kind in {"result", "needs_decision"}:
             await publish_subject(
                 tx,
                 owned.objective_id,

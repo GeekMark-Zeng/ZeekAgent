@@ -3,7 +3,9 @@
 import asyncio
 import json
 
-from tests.api.test_hyperagent_dispatch import accepted, allow_dispatch, dispatch_service
+import pytest
+
+from tests.api.test_hyperagent_dispatch import accepted, allow_dispatch, control, dispatch_service
 from tests.api.test_hyperagent_objectives import ROOT
 from tests.api.test_hyperagent_planning import wait_plan
 from tests.api.test_hyperagent_receiver_instructions import dispatched
@@ -13,6 +15,47 @@ from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_pipeline import schema_name
+from zeekagent.domain.hyper_plan_graph import invalid_plan
+from zeekagent.modules.service.internal.application import hyper_planning
+
+
+async def test_unstarted_direct_batch_recovers_exact_sources_without_another_message(
+    tmp_path, monkeypatch
+):
+    header = "Assign two independent projects, one work order per workspace."
+    sections = ["North: Inspect release.txt.", "South: Review handoff.txt."]
+    tail = "Finally, report the workspace results and remaining limitations."
+    original = "\n\n".join([header, *sections, tail])
+    proposals = [
+        dict(outcome=section, workspace_reference=section.split(":")[0]) for section in sections
+    ]
+    claims = [
+        dict(
+            input_revision=1,
+            quote="North: Check the release.",
+            owner_index=0,
+            participant_indices=[0],
+        )
+    ]
+
+    def earlier_binding(*_):
+        raise invalid_plan("source_quote_missing")
+
+    async with dispatch_service(tmp_path, proposals, source_assignments=claims) as (_, client, *_):
+        for name in ("North", "South"):
+            await profile(client, tmp_path / name / "project", name=name, aliases=[name])
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        with monkeypatch.context() as older:
+            older.setattr(hyper_planning, "bind_batch_sources", earlier_binding)
+            goal = await accepted(client, epoch, original, "blocked-direct-batch")
+            blocked = await wait_plan(client, goal, "blocked")
+            assert blocked["planning"]["reason"] == "source_quote_missing"
+        await control(client, goal, epoch, "pause")
+        await control(client, goal, epoch, "resume")
+        detail = await wait_plan(client, goal, "proposed")
+        assert detail["input_revision"] == 1 and detail["synthesis"]["requirements"] == [tail]
+        requirements = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()["items"]
+        assert {item["text"] for item in requirements} == {header, *sections}
 
 
 async def test_five_local_contributions_and_the_joint_rollup_close_seven_original_requirements(
@@ -43,24 +86,7 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
     async def respond(body):
         schema = schema_name(body)
         if schema in {"HyperSynthesisAdvice", "SynthesisReview"}:
-            citations = [dict(source_number=i + 1, passage_number=1) for i in range(len(names))]
-            if schema == "HyperSynthesisAdvice":
-                return json_stream(
-                    dict(
-                        summary="Each workspace recorded its expected value.",
-                        next_steps=[],
-                        source_numbers=list(range(1, 6)),
-                        citations=citations,
-                        status="answered",
-                    )
-                )
-            return json_stream(
-                dict(
-                    supported=True,
-                    assessment="Each stated value is supported.",
-                    support=[dict(claim_number=1, citations=citations)],
-                )
-            )
+            pytest.fail(f"A factual delivery rollup requested model generation: {schema}")
         prompt = str(body["messages"])
         (i,) = [index for index, duty in enumerate(duties) if duty in prompt]
         assert header not in prompt and local in prompt
@@ -97,8 +123,28 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
         dict(input_revision=1, quote=d, owner_index=i, participant_indices=[i])
         for i, d in enumerate(duties)
     ]
+    # The planner paraphrased an exact source even though the local owner is explicit.
+    claims[0]["quote"] = "North: Check release.txt and confirm the recorded value for North."
+    # A planner can mistake the final reporting request for another work order.
+    proposals.append(dict(outcome=summary, workspace_reference=None))
+    dependencies = [
+        dict(upstream_index=i, downstream_index=5, required_result="Verified local result")
+        for i in range(len(names))
+    ]
+    claims.append(
+        dict(
+            input_revision=1,
+            quote="and report its recorded value.",
+            owner_index=5,
+            participant_indices=list(range(6)),
+        )
+    )
     async with dispatch_service(
-        tmp_path, proposals, source_assignments=claims, main_reply=respond
+        tmp_path,
+        proposals,
+        dependencies=dependencies,
+        source_assignments=claims,
+        main_reply=respond,
     ) as (app, client, _release, _invoked, model_messages):
         for i, name in enumerate(names):
             directory = tmp_path / name / "project"
@@ -109,6 +155,7 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
         try:
             plan = await wait_plan(client, goal, ("proposed", "blocked"))
             assert plan["planning"]["status"] == "proposed", plan["planning"]
+            assert len(plan["planning"]["plan"]["proposals"]) == 5
             assert {t["workspace_name"] for t in await dispatched(client, goal, 5)} == set(names)
             db = app.state.connections.business
             async with asyncio.timeout(30):
@@ -128,7 +175,10 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
             while True:
                 changed = db.events_committed
                 detail = (await client.get(path)).json()
-                if detail["closure"] == "completed" or detail["synthesis"]["status"] == "blocked":
+                if detail["closure"] == "completed" or detail["synthesis"]["status"] in (
+                    "blocked",
+                    "reviewing",
+                ):
                     break
                 await changed.wait()
         assert detail["closure"] == "completed", detail["synthesis"]

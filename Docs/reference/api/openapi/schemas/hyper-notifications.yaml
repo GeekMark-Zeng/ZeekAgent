@@ -221,6 +221,14 @@ HyperNotificationSource:
       - type: string
       - type: 'null'
       title: Digest
+    report_kind:
+      anyOf:
+      - type: string
+        enum:
+        - result
+        - needs_decision
+      - type: 'null'
+      title: Report Kind
   additionalProperties: false
   type: object
   required:

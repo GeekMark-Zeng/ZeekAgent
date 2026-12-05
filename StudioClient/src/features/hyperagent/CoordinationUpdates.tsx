@@ -63,11 +63,13 @@ export function CoordinationUpdate({ row, openObjective, openReport }: {
   const kind = text(source.kind);
   const resolved = row.state === "resolved";
   const dialog = kind === "workspace_report";
-  const title = kind === "target" && source.workspace_id ? "Choose the original task" : noticeTitles[text(row.purpose)];
+  const result = dialog && source.report_kind === "result";
+  const title = kind === "target" && source.workspace_id ? "Choose the original task"
+    : result ? "Workspace results" : noticeTitles[text(row.purpose)];
   const action = kind === "target" ? title : dialog ? "Open workspace report" : noticeActions[kind] || "Open session";
   const canOpen = !resolved && (kind === "target" ? !!openObjective : !!source.session_id);
   function openSource() {
-    if (dialog) openReport(source, true);
+    if (dialog) openReport(source, !result);
     else if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
@@ -76,7 +78,8 @@ export function CoordinationUpdate({ row, openObjective, openReport }: {
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t(title)}</strong>{!!source.workspace_name && <>
           {" · "}<span data-no-i18n>{text(source.workspace_name)}</span>
-        </>}{resolved && <> · {t("Resolved")}</>}</p>
+        </>}{result && <> · <span>{t("Awaiting acceptance")}</span></>}
+        {resolved && <> · {t("Resolved")}</>}</p>
         {!!source.label && <p data-no-i18n>{text(source.label)}</p>}
       </div>
       {canOpen && <button type="button" className="text-button hyper-reply-link"

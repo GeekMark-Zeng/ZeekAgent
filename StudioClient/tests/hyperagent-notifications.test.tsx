@@ -40,6 +40,9 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
   const source = { ...notice.source, id: "reply", kind: "message", label: "Ledger balanced." };
   const stage = { ...entry("batch"), purpose: "stage", source_count: 1, source: null, state: "recorded",
     published_at: "2026-11-21T02:00:00Z", stage_previews: [source] };
+  const early = { ...stage, id: "early", purpose: "workspace_report", stage_previews: [],
+    published_at: "2026-11-21T01:00:00Z", source: { ...source, id: "live-result", kind: "workspace_report",
+      report_kind: "result", label: "The checked opening balance is 20." } };
   const final = { ...entry("delivery"), purpose: "final", state: "recorded", source: null };
   const completion = { id: final.id, outcome_count: 1, published_at: "2026-11-21T05:00:00Z",
     synthesis: { status: "verified", summary: "Both ledgers reconcile." } };
@@ -54,7 +57,7 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
         completions: [completion] },
     ] });
     if (op === "listHyperNotifications") return ok({ unread_count: 1, items:
-      options.query.limit === 0 || !published ? [] : [final, notice, stage, incoming],
+      options.query.limit === 0 || !published ? [] : [final, notice, stage, incoming, early],
     });
     if (op === "listHyperNotificationSources") return ok({ items: [{ source }] });
     return ok({ items: [] });
@@ -65,13 +68,16 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
   published = true;
   api.refresh("listHyperNotifications", { objective_id: "goal" });
   const stageReply = (await within(log).findByText("Ledger balanced.")).closest(".message.assistant");
+  const earlyReply = (await within(log).findByText(early.source.label)).closest(".message.assistant")!;
+  expect(within(earlyReply as HTMLElement).getByText("Awaiting acceptance")).toBeTruthy();
+  expect(within(earlyReply as HTMLElement).queryByText("Decision requested")).toBeNull();
   const blockerReply = within(log).getByText("Review live").closest(".message.assistant");
   expect(stageReply?.querySelector("footer")?.textContent).toContain("HyperAgent");
   expect(blockerReply?.querySelector("time")?.getAttribute("datetime")).toBe(notice.published_at);
   expect(within(log).queryByText("Review other")).toBeNull();
   expect(within(log).getByRole("button", { name: "Review approval" })).toBeTruthy();
   const conversation = log.textContent!;
-  expect(conversation).toMatch(/Reconcile the ledgers\..*Ledger balanced\..*Check the West ledger too\..*Review live.*Both ledgers reconcile\./s);
+  expect(conversation).toMatch(/Reconcile the ledgers\..*opening balance is 20\..*Ledger balanced\..*Check the West ledger too\..*Review live.*Both ledgers reconcile\./s);
   expect(within(log).getAllByText("Objective delivered")).toHaveLength(1);
   expect(screen.queryByRole("region", { name: "HyperAgent updates" })).toBeNull();
   expect(bridge.request.mock.calls.some(([op]) => op === "markHyperNotificationRead")).toBe(false);

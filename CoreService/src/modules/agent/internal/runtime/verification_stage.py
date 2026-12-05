@@ -1068,6 +1068,35 @@ class VerificationStage:
 
         required_reasons = required_independent_reasons(intent, before, after, changed)
         sources = [] if changed else await assigned_sources(self.parent)
+        if (
+            not state.get("empty_project_handoff_checked")
+            and not state.get("verification_cursor")
+            and not state.get("zeek_replay_delivery")
+            and not self.parent.configuration.workflow_parent
+            and not before.files
+            and not after.files
+            and sources
+        ):
+            from zeekagent.modules.agent.internal.runtime.batch_development import project_order
+
+            if project_order(self.parent.run, sources):
+                return {
+                    "empty_project_handoff_checked": True,
+                    "verification_status": "entry_incomplete",
+                    "execution_finished": False,
+                    "task_boundary_passed": False,
+                    "zeek_workflow_stage": "implementation",
+                    "messages": [
+                        *state["messages"],
+                        HumanMessage(
+                            content="The starting and current workspace snapshots have no files. "
+                            "Continue the assigned project from scratch inside the granted scope. "
+                            "Create the requested implementation, README and tests, then run "
+                            "the applicable checks before another handoff.",
+                            additional_kwargs={"zeek_runtime_context": "entry_readiness"},
+                        ),
+                    ],
+                }
         document = (
             scoped_document_review(self.parent.run, sources)
             if self.settings.automatic and not self.settings.checks
