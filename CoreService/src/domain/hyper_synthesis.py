@@ -6,7 +6,12 @@ from typing import Literal
 from pydantic import Field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_inquiries import HyperReportReference, HyperReviewAdvice, ReportText
+from zeekagent.domain.hyper_inquiries import (
+    HyperProgressReportPreview,
+    HyperReportReference,
+    HyperReviewAdvice,
+    ReportText,
+)
 from zeekagent.domain.hyper_source_text import prose_sentences
 from zeekagent.domain.models import PositiveInt, StrictModel
 
@@ -48,6 +53,16 @@ class SynthesisCitation(StrictModel):
     claim_numbers: list[PositiveInt] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
+class HyperSettledWorkspace(StrictModel):
+    task_id: str
+    workspace_name: str
+    status: Literal[
+        "completed", "incomplete", "not_applicable", "failed", "cancelled", "unavailable"
+    ]
+    blocker: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    result: HyperProgressReportPreview | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
 class HyperSynthesis(StrictModel):
     requirements: list[str]
     status: Literal["awaiting_evidence", "reviewing", "blocked", "verified"]
@@ -56,6 +71,9 @@ class HyperSynthesis(StrictModel):
     summary: str | None = Field(default=None, exclude_if=lambda v: v is None)
     next_steps: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     citations: list[SynthesisCitation] = Field(default_factory=list, exclude_if=lambda v: not v)
+    workspace_assessments: list[HyperSettledWorkspace] = Field(
+        default_factory=list, exclude_if=lambda v: not v
+    )
 
 
 type NumberedReport = tuple[HyperReportReference, tuple[str, ...]]

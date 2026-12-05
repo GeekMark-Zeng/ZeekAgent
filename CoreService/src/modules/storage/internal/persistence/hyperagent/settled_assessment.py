@@ -1,9 +1,13 @@
 """Recognize a settled, unsuccessful acceptance round without publishing a successful delivery."""
 
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import case, func, select, true
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.hyper_inquiries import PROGRESS_EXCERPT_LENGTH, HyperProgressReportPreview
+from zeekagent.domain.hyper_synthesis import HyperSettledWorkspace
+from zeekagent.domain.hyper_tasks import HyperDeliveryReference
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import reply_receipt
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
@@ -35,7 +39,74 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import database_epoch
 
 
-async def settled_assessment_digest(conn: AsyncConnection, goal: str) -> str | None:
+def _work_status(run: RowMapping, reply: HyperDeliveryReference | None) -> str:
+    if run.status in {"failed", "cancelled"}:
+        return run.status
+    if reply is None:
+        return "unavailable"
+    return "incomplete" if reply.user_ended else reply.verification_status
+
+
+async def _current_blockers(conn: AsyncConnection, run_ids: list[str]) -> dict[str, str]:
+    if not run_ids:
+        return {}
+    run = runs.c
+    phase = func.json_each(run.snapshot_json, "$.phases").table_valued("key", "value")
+    latest = (
+        select(
+            run.id.label("run_id"),
+            phase.c.value,
+            func.row_number()
+            .over(partition_by=run.id, order_by=phase.c.key.desc())
+            .label("position"),
+        )
+        .select_from(runs.join(phase, true()))
+        .where(
+            run.id.in_(run_ids),
+            func.json_extract(phase.c.value, "$.generation") == run.generation,
+            func.json_extract(phase.c.value, "$.phase") == "verify",
+        )
+        .subquery()
+    )
+    check = func.json_each(latest.c.value, "$.details.reports").table_valued("key", "value")
+    report = func.json_extract(check.c.value, "$.report")
+    item = func.json_each(report, "$.acceptance_items").table_valued("key", "value")
+    verdict = func.json_extract(report, "$.status")
+    item_status = func.json_extract(item.c.value, "$.status")
+    issue = (
+        select(func.json_extract(item.c.value, "$.evidence"))
+        .where(item_status.in_(("failed", "blocked")))
+        .order_by(case((item_status == "failed", 0), else_=1), item.c.key)
+        .limit(1)
+        .correlate(check)
+        .scalar_subquery()
+    )
+    rows = await conn.execute(
+        select(
+            latest.c.run_id,
+            func.substr(func.coalesce(issue, func.json_extract(report, "$.summary")), 1, 361),
+        )
+        .select_from(latest.join(check, true()))
+        .where(
+            latest.c.position == 1,
+            func.json_extract(check.c.value, "$.required") == 1,
+            func.coalesce(func.json_extract(check.c.value, "$.stale"), 0) == 0,
+            verdict.in_(("failed", "blocked")),
+        )
+        .order_by(latest.c.run_id, case((verdict == "failed", 0), else_=1), check.c.key)
+    )
+    result: dict[str, str] = {}
+    for run_id, reason in rows:
+        if reason:
+            result.setdefault(
+                run_id, reason if len(reason) <= 360 else reason[:359].rstrip() + "\u2026"
+            )
+    return result
+
+
+async def settled_assessment(
+    conn: AsyncConnection, goal: str
+) -> tuple[str, list[HyperSettledWorkspace]] | None:
     g, t, w, r = objectives.c, target_resolutions.c, work_items.c, runs.c
     epoch = await database_epoch(conn)
     pending = (
@@ -123,8 +194,10 @@ async def settled_assessment_digest(conn: AsyncConnection, goal: str) -> str | N
         required = {t.work_item_id for t in targets if t.proposal_index in indices}
     has_gap = False
     facts: list[JsonValue] = []
+    statuses: dict[str, str] = {}
     for run in settled:
         reply, _ = await reply_receipt(conn, run)
+        statuses[run.id] = _work_status(run, reply)
         if run.task in required and (
             not reply or reply.verification_status != "completed" or reply.user_ended
         ):
@@ -144,14 +217,54 @@ async def settled_assessment_digest(conn: AsyncConnection, goal: str) -> str | N
         )
     if not has_gap:
         return None
-    p = workspace_reports.c
-    refs = await conn.execute(
-        current_report_sources()
-        .with_only_columns(p.work_item_id, p.id, p.version, p.content_digest)
-        .where(p.objective_id == goal, p.kind == "result", ~newer_report_exists())
-        .order_by(p.work_item_id, p.id)
+    blockers = await _current_blockers(
+        conn, [run.id for run in settled if statuses[run.id] != "completed"]
     )
-    return content_digest(
+    p = workspace_reports.c
+    refs = (
+        (
+            await conn.execute(
+                current_report_sources()
+                .add_columns(
+                    p.id,
+                    p.kind,
+                    p.version,
+                    p.content_digest.label("digest"),
+                    p.created_at,
+                    func.substr(p.summary, 1, PROGRESS_EXCERPT_LENGTH + 1).label("excerpt"),
+                )
+                .where(p.objective_id == goal, p.kind == "result", ~newer_report_exists())
+                .order_by(p.work_item_id, p.id)
+            )
+        )
+        .mappings()
+        .all()
+    )
+    by_task = {ref.task_id: ref for ref in refs}
+    assessments = []
+    by_owner = {row.task: row for row in settled}
+    for target in targets:
+        run = by_owner[target.work_item_id]
+        source = by_task.get(run.task)
+        preview = None
+        if source:
+            fields = {key: source[key] for key in HyperProgressReportPreview.model_fields}
+            excerpt = source.excerpt
+            if len(excerpt) > PROGRESS_EXCERPT_LENGTH:
+                fields["excerpt"] = excerpt[: PROGRESS_EXCERPT_LENGTH - 1].rstrip() + "\u2026"
+            preview = HyperProgressReportPreview.model_validate(fields)
+        assessments.append(
+            HyperSettledWorkspace.model_validate(
+                {
+                    "task_id": run.task,
+                    "workspace_name": run.workspace["name"],
+                    "status": statuses[run.id],
+                    "blocker": blockers.get(run.id),
+                    "result": preview,
+                }
+            )
+        )
+    digest = content_digest(
         [
             epoch,
             goal,
@@ -159,6 +272,7 @@ async def settled_assessment_digest(conn: AsyncConnection, goal: str) -> str | N
             targets[0].requirements_revision,
             targets[0].control_epoch,
             facts,
-            [list(row) for row in refs],
+            [[ref.task_id, ref.id, ref.version, ref.digest] for ref in refs],
         ]
     )
+    return digest, assessments

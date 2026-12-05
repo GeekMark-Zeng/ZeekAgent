@@ -2,6 +2,7 @@
 
 import asyncio
 
+from tests.api.contracts import assert_design_schema
 from tests.api.test_hyperagent_dispatch import (
     accepted,
     allow_dispatch,
@@ -58,7 +59,7 @@ async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_asses
         main_reply=respond,
         verification_requested=True,
     ) as (app, client, *_):
-        await register(client, directory)
+        await register(client, directory, "journal")
         (directory / "release.txt").write_text("Unsigned.\n", encoding="utf-8")
         goal = await accepted(
             client, await allow_dispatch(client), duty + "\n" + rollup, "blocked-assessment"
@@ -82,6 +83,14 @@ async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_asses
             and assessment["reason"] == "workspace_acceptance_incomplete"
         )
         assert assessment["assessment_digest"].startswith("sha256:")
+        assert_design_schema("HyperSynthesis", assessment)
+        (workspace_result,) = assessment["workspace_assessments"]
+        assert workspace_result["task_id"] == item["id"]
+        assert workspace_result["workspace_name"] == "journal"
+        assert workspace_result["status"] == "incomplete"
+        assert workspace_result["blocker"] == "The reference is absent."
+        assert workspace_result["result"]["excerpt"] == "The local file exists."
+        assert workspace_result["result"]["run_id"] == item["run_id"]
         assert done["closure"] == "open" and not done.get("completion")
         assert (await client.get(path)).json()["synthesis"]["assessment_digest"] == assessment[
             "assessment_digest"
@@ -95,3 +104,4 @@ async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_asses
         assert archived.status_code == 200
         after = (await client.get(path)).json()["synthesis"]
         assert "assessment_digest" not in after
+        assert "workspace_assessments" not in after

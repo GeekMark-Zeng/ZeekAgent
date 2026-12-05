@@ -6,13 +6,36 @@ import { ConversationMessage } from "../conversation/ConversationMessage";
 import { CoordinatorSignature } from "./CoordinationTranscript";
 import { DeliveryOutcomes } from "./DeliveryOutcomes";
 import { AcceptanceReport, OriginalReportFile } from "./AcceptanceReport";
+import { ResultSourceLink } from "./WorkspaceReports";
+
+const settlementLabels: Record<string, string> = {
+  completed: "Verification completed",
+  incomplete: "Verification incomplete",
+  not_applicable: "Not applicable",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  unavailable: "No confirmed delivery receipt",
+};
 
 export function UnacceptedDelivery({ goal, objective }: { goal: string; objective: RecordValue }) {
   const t = useTranslation();
+  const workspaces = records(record(objective.synthesis).workspace_assessments);
   return <ConversationMessage as="section" author="assistant" className="hyper-delivery-receipt"
     data-assessment="blocked" aria-label={t("Coordinator decision")} footer={<CoordinatorSignature />}>
     <header><Glyph name="warning" size={15} /><strong>{t("Delivery did not pass acceptance")}</strong></header>
     <p>{t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted.")}</p>
+    {workspaces.length > 0 && <ul className="hyper-reply-sources" aria-label={t("Workspace results")}>
+      {workspaces.map(workspace => {
+        const result = record(workspace.result);
+        const status = settlementLabels[text(workspace.status)] || "Source unavailable";
+        return <li key={text(workspace.task_id)}>
+          <strong data-no-i18n>{text(workspace.workspace_name)}</strong><small> · {t(status)}</small>
+          {!!workspace.blocker && <p data-no-i18n>{text(workspace.blocker)}</p>}
+          {!!result.excerpt && <p>{t("Workspace-reported result")} · <span data-no-i18n>{text(result.excerpt)}</span></p>}
+          {!!result.id && <ResultSourceLink goal={goal} source={result} originalReport />}
+        </li>;
+      })}
+    </ul>}
     <AcceptanceReport source={{ kind: "progress", goal, objective }} />
   </ConversationMessage>;
 }

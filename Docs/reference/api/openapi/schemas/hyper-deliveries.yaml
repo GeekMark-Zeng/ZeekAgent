@@ -292,11 +292,37 @@ HyperSynthesis:
         $ref: ../openapi.yaml#/components/schemas/SynthesisCitation
       title: Citations
       type: array
+    workspace_assessments:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/HyperSettledWorkspace
+      type: array
   required:
   - requirements
   - status
   title: HyperSynthesis
   type: object
+HyperSettledWorkspace:
+  additionalProperties: false
+  type: object
+  properties:
+    task_id:
+      type: string
+    workspace_name:
+      type: string
+    status:
+      type: string
+      enum: [completed, incomplete, not_applicable, failed, cancelled, unavailable]
+    blocker:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+    result:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperProgressReportPreview
+      - type: 'null'
+      default: null
+  required: [task_id, workspace_name, status]
 SynthesisCitation:
   additionalProperties: false
   properties:

@@ -648,6 +648,8 @@ Windows x64 客户端的打包验收先让 North 核对发布记录，再用一�
 
 原生工作区登记 `result` 后立即发布带来源版本的对话事件。阶段消息可以早于正式验收，原回执和正式验收继续分别记录。独立工单的事实汇总复用所有通过正式验收的工作区和其当前绑定汇报，原快照、测试回执和逐项结论可在正式 Markdown 中核对。需要另作判断的交付继续走已有的独立复核。[五工单闭环](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py) · [开发范围与实时汇报](../../../CoreService/tests/api/test_hyperagent_batch_development.py)
 
+所有当前工单均已结算而必需验收仍有缺口时，HyperAgent 在原对话显示失败结论。每个工作区列出实际验收状态、当前运行最近的必需检查中的受阻原因，以及可打开原文的结果汇报。阶段汇报和最终汇报均复用已有记录。Markdown 导出包含本次文件变更，也能从同一工单、开发任务、会话和回合的重试链读出较早交付的文件变更。当前验收和进程统计仍使用当前运行及其绑定的证据。[未通过验收的服务回归](../../../CoreService/tests/api/test_hyperagent_settled_assessment.py) · [报告导出回归](../../../StudioClient/tests/hyperagent-settled-report.test.ts)
+
 2026-11-25 在当前实现上重新验证了十工作区共享五席、满席时获批工单等待普通会话让位、三工作区分别成功／失败／停止后重启恢复，以及实际服务返回另一条同名记录时阻止联合交付。最后一例在接收工作区修复页面、重新取得浏览器证据后才结案。[容量回归](../../../CoreService/tests/api/test_hyperagent_capacity.py) · [停止与恢复](../../../CoreService/tests/api/test_hyperagent_three_workspace_lifecycle.py) · [同名记录联调](../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
 
 目录阶段的全量结果和失败节点见[原生目录与并发回归](../../archive/verification/core-service/hyperagent-directory-review-2026-11-20.md)。后续目标受理、数据库恢复和完整桌面重启见[目标对话验收](../../archive/verification/core-service/hyperagent-objectives-review-2026-11-21.md)。

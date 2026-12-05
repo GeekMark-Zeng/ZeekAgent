@@ -15,6 +15,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { UnacceptedDelivery } from "../src/features/hyperagent/DeliveryReceipt";
 import { SettingsPage } from "../src/features/settings/SettingsPage";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -50,6 +51,23 @@ const source = {
   excerpt: "Counted pallets.",
   created_at: "2026-11-23T01:00:00Z",
 };
+
+it("shows the final blockers and published workspace results inside the coordinator reply", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <UnacceptedDelivery goal="goal" objective={{ id: "goal", synthesis: { workspace_assessments: [{
+      task_id: "work", workspace_name: "Harbor", status: "incomplete",
+      blocker: "Reopening the saved journal was not exercised.",
+      result: { ...source, kind: "result", excerpt: "Four command tests passed." },
+    }], status: "blocked", reason: "workspace_acceptance_incomplete", assessment_digest: "sha256:case" } }} />
+  </ClientTestContext></PreferencesProvider>);
+  const reply = within(screen.getByRole("region", { name: "Coordinator decision" }));
+  expect(reply.getByText("Delivery did not pass acceptance")).toBeTruthy();
+  expect(reply.getByText("Reopening the saved journal was not exercised.")).toBeTruthy();
+  expect(reply.getByText("Four command tests passed.")).toBeTruthy();
+  expect(reply.getByRole("button", { name: "Source report Harbor" })).toBeTruthy();
+  expect(bridge.request).not.toHaveBeenCalled();
+});
 
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
   "keeps the objective toolbar, progress and send action inside a compact desktop window",

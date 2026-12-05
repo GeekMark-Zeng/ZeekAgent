@@ -26,6 +26,46 @@ async function collectPages(read: (cursor: string) => Promise<RecordValue>) {
   return rows;
 }
 
+function responsePhase(run: RecordValue) {
+  return records(run.phases).filter(phase => phase.generation === run.generation && phase.phase === "response").at(-1);
+}
+
+function recordedPaths(delivery: RecordValue) {
+  return records(delivery.files).map(file => text(file.path)).filter(Boolean);
+}
+
+async function earlierFiles(run: RecordValue, task: RecordValue, files: string[], signal: AbortSignal) {
+  const seenRuns = new Set([text(run.id)]);
+  const seenPaths = new Set(files);
+  const paths: string[] = [];
+  let preceding = text(run.retry_of_run_id);
+  while (preceding) {
+    if (seenRuns.has(preceding)) throw Error(changed);
+    seenRuns.add(preceding);
+    let earlier: RecordValue;
+    try {
+      earlier = record((await request("getRun", { path: { run_id: preceding }, signal })).data);
+    } catch (error) {
+      if (record(error).code === "resource_not_found") break;
+      throw error;
+    }
+    if (earlier.id !== preceding || !run.turn_id || earlier.turn_id !== run.turn_id ||
+        earlier.session_id !== run.session_id || earlier.development_id !== run.development_id ||
+        record(earlier.execution_limit).work_item_id !== task.id ||
+        !["succeeded", "failed", "cancelled"].includes(text(earlier.status))) throw Error(changed);
+    const phase = responsePhase(earlier), delivery = record(record(phase?.details).delivery);
+    if (phase?.status === "completed" && delivery.final_message_id) {
+      for (const file of recordedPaths(delivery)) {
+        if (seenPaths.has(file)) continue;
+        seenPaths.add(file);
+        paths.push(file);
+      }
+    }
+    preceding = text(earlier.retry_of_run_id);
+  }
+  return paths;
+}
+
 async function workspaceSection(goal: string, target: RecordValue, t: Translate, signal: AbortSignal, pin?: RecordValue) {
   const workspace = record(target.workspace), taskId = text(target.work_item_id);
   const task = record((await request("getHyperTask", {
@@ -42,8 +82,24 @@ async function workspaceSection(goal: string, target: RecordValue, t: Translate,
   if (run.id !== runId || run.session_id !== task.session_id || run.generation !== generation ||
       run.status !== execution.run_status || record(run.execution_limit).work_item_id !== taskId ||
       !["succeeded", "failed", "cancelled"].includes(text(run.status))) throw Error(changed);
+  const response = responsePhase(run);
+  const native = record(record(response?.details).delivery), receipt = record(execution.delivery);
+  const lines = ["", "### " + plain(workspace.name || task.workspace_name), "", plain(workspace.root_path)];
+  let files: string[] = [];
+  if (receipt.message_id) {
+    if (response?.status !== "completed" || native.final_message_id !== receipt.message_id ||
+        native.verification_status !== receipt.verification_status ||
+        (native.final_message_version != null && native.final_message_version !== receipt.message_version) ||
+        (native.final_message_digest != null && native.final_message_digest !== receipt.message_digest) ||
+        !Array.isArray(native.files)) throw Error(changed);
+    files = recordedPaths(native);
+    lines.push("", t("Recorded file changes"), "", ...(files.length ? files.map(f => "- " + plain(f))
+      : [t("No recorded file changes")]));
+  } else {
+    lines.push("", t("No confirmed delivery receipt"));
+  }
   let snapshot = "";
-  const [report, processes] = await Promise.all([
+  const [report, processes, prior] = await Promise.all([
     latestWorkspaceResult(goal, task, signal, pin),
     collectPages(async cursor => {
       const result = record((await request("listRunProcesses", {
@@ -53,26 +109,13 @@ async function workspaceSection(goal: string, target: RecordValue, t: Translate,
       snapshot = text(result.snapshot_cursor);
       return result;
     }),
+    earlierFiles(run, task, files, signal),
   ]);
   if (pin && !report) throw Error(changed);
+  if (prior.length) lines.push("", t("Earlier recorded changes in this turn"), "", ...prior.map(file => "- " + plain(file)));
   const attempts = processes.filter(p => p.run_id === runId && p.generation === generation);
   const passed = attempts.filter(p => p.status === "exited" && p.exit_code === 0 && p.termination_reason === "completed");
   const phases = records(run.phases).filter(p => p.generation === generation);
-  const response = phases.filter(p => p.phase === "response").at(-1);
-  const native = record(record(response?.details).delivery), receipt = record(execution.delivery);
-  const lines = ["", "### " + plain(workspace.name || task.workspace_name), "", plain(workspace.root_path)];
-  if (receipt.message_id) {
-    if (response?.status !== "completed" || native.final_message_id !== receipt.message_id ||
-        native.verification_status !== receipt.verification_status ||
-        (native.final_message_version != null && native.final_message_version !== receipt.message_version) ||
-        (native.final_message_digest != null && native.final_message_digest !== receipt.message_digest) ||
-        !Array.isArray(native.files)) throw Error(changed);
-    const files = records(native.files).map(f => text(f.path)).filter(Boolean);
-    lines.push("", t("Recorded file changes"), "", ...(files.length ? files.map(f => "- " + plain(f))
-      : [t("No recorded file changes")]));
-  } else {
-    lines.push("", t("No confirmed delivery receipt"));
-  }
   const review = record(phases.filter(p => p.phase === "verify").at(-1)?.details);
   const pinned = !!execution.verification_snapshot_id &&
     record(review.snapshot).snapshot_id === execution.verification_snapshot_id;

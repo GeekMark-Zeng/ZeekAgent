@@ -200,7 +200,7 @@ export function ResultSourceLink({
           name={delivery ? "chat" : open ? "caret" : "chevron"}
           size={13}
         />
-        {originalReport && t("Source report")}
+        {originalReport && <>{t("Source report")}{" "}</>}
         {index === undefined && !originalReport && !showWorkspace ? t(open ? "Close referenced result" : "Open referenced result") : (
           <>
             <span data-no-i18n>{index !== undefined ? `[${index}] ` : ""}{text(source.workspace_name)}</span>

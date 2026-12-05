@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.175; 533 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.176; 534 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -934,13 +934,26 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| assessment_digest | no | `(string \| null)` | default: null |
 | requirements | yes | `Array<string>` |  |
 | status | yes | `"awaiting_evidence" \| "reviewing" \| "blocked" \| "verified"` |  |
 | reason | no | `(string \| null)` | default: null |
 | summary | no | `(string \| null)` | default: null |
 | next_steps | no | `Array<string>` |  |
 | citations | no | `Array<Schemas["SynthesisCitation"]>` |  |
-| assessment_digest | no | `(string \| null)` | default: null |
+| workspace_assessments | no | `Array<Schemas["HyperSettledWorkspace"]>` |  |
+
+## HyperSettledWorkspace
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| status | yes | `"completed" \| "incomplete" \| "not_applicable" \| "failed" \| "cancelled" \| "unavailable"` |  |
+| blocker | no | `(string \| null)` | default: null |
+| result | no | `(Schemas["HyperProgressReportPreview"] \| null)` | default: null |
 
 ## SynthesisCitation
 

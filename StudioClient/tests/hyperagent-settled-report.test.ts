@@ -97,3 +97,41 @@ it("includes the signed workspaces' file locations and process results in a curr
   expect(report).toContain("1/1");
   expect(fetchedNative).toBe(true);
 });
+
+it.each(["same turn", "another turn"])("binds earlier file changes to the retry chain (%s)", async ownership => {
+  const scope = { work_item_id: "work" };
+  const activeRun = { id: "run", status: "succeeded", generation: 1, session_id: "session", turn_id: "turn",
+    execution_limit: scope, retry_of_run_id: "first",
+    phases: [phase, { generation: 1, phase: "response", status: "completed", details: { delivery: {
+      final_message_id: "answer", final_message_version: 2, final_message_digest: "hash",
+      verification_status: "incomplete", files: [{ path: "test_journal.py" }] } } }] };
+  const earlierRun = { ...activeRun, id: "first", turn_id: ownership === "same turn" ? "turn" : "foreign",
+    retry_of_run_id: null, phases: [{ generation: 1, phase: "response",
+    status: "completed", details: { delivery: { final_message_id: "initial-answer", files: [{ path: "journal.py" },
+      { path: "test_journal.py" }], verification_status: "incomplete" } } }] };
+  bridge.request.mockImplementation(async (op, options) => {
+    let data: unknown;
+    if (op === "getHyperObjective") data = objective;
+    else if (op === "listHyperRequirements") data = { items: [] };
+    else if (op === "listHyperTargetResolutions") data = { items: [{ state: "registered", objective_id: "audit",
+      input_revision: 1, work_item_id: "work", workspace: { id: "space", name: "Delta", root_path: "C:/ZeekTest/Delta" } }] };
+    else if (op === "getHyperTask") data = task;
+    else if (op === "getRun") data = options.path.run_id === "first" ? earlierRun : activeRun;
+    else if (op === "listHyperTaskReports") data = { items: [evidence] };
+    else if (op === "listRunProcesses") {
+      expect(options.path.run_id).toBe("run");
+      data = { items: [] };
+    } else throw Error("Unexpected operation " + op);
+    return { data, status: 200, headers: {} };
+  });
+  const rendered = acceptanceMarkdown({ kind: "progress", goal: "audit", objective },
+    s => s, new AbortController().signal);
+  if (ownership === "another turn") {
+    await expect(rendered).rejects.toThrow("The requirements changed.");
+    return;
+  }
+  const markdown = await rendered;
+  expect(markdown).toContain("Earlier recorded changes in this turn\n\n- journal.py");
+  expect(markdown.match(/- test\\_journal\.py/g)).toHaveLength(1);
+  expect(markdown).toContain("Successful processes / attempts for this run · 0/0");
+});

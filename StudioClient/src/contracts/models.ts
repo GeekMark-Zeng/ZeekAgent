@@ -66,6 +66,7 @@ export interface Schemas {
   HyperFinalReport: import("./models/HyperFinalReport").HyperFinalReport;
   HyperFinalNotice: import("./models/HyperFinalNotice").HyperFinalNotice;
   HyperSynthesis: import("./models/HyperSynthesis").HyperSynthesis;
+  HyperSettledWorkspace: import("./models/HyperSettledWorkspace").HyperSettledWorkspace;
   SynthesisCitation: import("./models/SynthesisCitation").SynthesisCitation;
   HyperDeliveryReporting: import("./models/HyperDeliveryReporting").HyperDeliveryReporting;
   HyperDeliveryOutcome: import("./models/HyperDeliveryOutcome").HyperDeliveryOutcome;
