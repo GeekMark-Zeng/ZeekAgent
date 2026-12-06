@@ -514,6 +514,8 @@ Windows 打包版已验证两种情况。第一条消息直接给出已完成的
 
 正式复核按新到旧逐批查找回执，当前有效的回执才占用索引名额。较新的回执即使因输入或环境变更而失效，仍可在历史中查看，且不会挤掉旧的有效测试。复核仍按原规则核对所有被引用的回执。LumenBoard 的键盘修复只改了界面脚本，旧核心测试位于历史候选的第 56 条，其运行环境和两份封闭输入与当前任务一致。[目录淘汰回归](../../../CoreService/tests/runtime/test_verification_receipt_catalog.py)
 
+回执编号在结构化字段中抄错尾部时，如果每个受影响的观察都逐字写出了同一个已通过可用性核验的完整编号，服务直接恢复该引用，再走原有的归属、快照和行为覆盖校验。引用缺失、多个候选或回执不可用时，继续走原来的受阻和纠正流程。[回执引用回归](../../../CoreService/tests/runtime/test_report_receipt_correction.py)
+
 原工单明确要求根目录 README 时，正式复核会获得当前快照中对应的确切 README 文件，即使此次补验没有改动或预先读取它。文件必须来自工单自己获准使用的工作副本。限定文档的只读审查仍使用指定文件，其他目录与未获准的文件继续隔离。[工作区范围回归](../../../CoreService/tests/runtime/test_verification_read_scope.py) · [五工单直接读取 README 的回归](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py)
 
 多个工作区分别验收同一条原文时，当前清单与已签发的交付都按页解析每个参与方的证据。每个答复须属于该工单的原会话，并匹配运行代次、消息版本和内容摘要。历史交付另外核对签发时的证据摘要。任一方归档或证据过期会使整个共同要求回到待核对。客户端可直接读取已确认的原消息，一份答复覆盖多项要求时只读取一次并列出全部编号。连接到未提供原会话编号的旧服务时，客户端仍会先核对对应工单。[双方以不同顺序完成及归档后的回归](../../../CoreService/tests/api/test_hyperagent_independent_acceptance.py) · [报告与跨会话回归](../../../StudioClient/tests/hyperagent-delivery-answers.test.ts)

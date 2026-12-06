@@ -1,6 +1,7 @@
 """Check citation availability without replacing the authoritative evidence admission gate."""
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -12,6 +13,8 @@ from zeekagent.modules.agent.internal.runtime.report_citation_patch import (
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 
 ReceiptLookup = Callable[[frozenset[str], bool], Awaitable[frozenset[str]]]
+PROCESS_ID = re.compile(r"(?<![\w])process_[0-9a-f]{32}(?![\w])")
+PROCESS_PREFIX_LENGTH = len("process_") + 16
 
 
 def report_facts(report: VerificationReport) -> dict[str, Any]:
@@ -62,6 +65,31 @@ class ReportReceiptGuard:
         # Keep the original report available and freeze the exact conservative result.
         self._patched = report.model_copy(deep=True)
         return report
+
+    def restore_stated_receipts(self) -> VerificationReport | None:
+        original = self._original
+        if original is None or self._patched is not None:
+            return None
+        replacements = []
+        for identifier in sorted(self._unavailable):
+            if PROCESS_ID.fullmatch(identifier) is None:
+                return None
+            # Recover a miscopied suffix only when each affected observation already states
+            # the same full, available receipt. Never search for an approximate DB identity.
+            prefix = identifier[:PROCESS_PREFIX_LENGTH]
+            known = {key for key in self._known if key.startswith(prefix)}
+            matches = [
+                known.intersection(PROCESS_ID.findall(item.evidence))
+                for item in original.acceptance_items
+                if identifier in item.process_ids
+            ]
+            if not matches or len(matches[0]) != 1 or any(row != matches[0] for row in matches):
+                return None
+            replacements.append({"unavailable_id": identifier, "process_ids": sorted(matches[0])})
+        restored = apply_citation_patch(original, self._unavailable, {"replacements": replacements})
+        self._facts = None
+        self._original = None
+        return restored
 
     def patch_context(self) -> dict[str, Any]:
         assert self._original is not None

@@ -316,7 +316,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                 validated = self.retained_outcome(validated, anchors, attempt)
             if isinstance(validated, VerificationReport):
                 if references is not None and (reason := await references.check(validated)):
-                    raise InvalidVerificationReport(reason)
+                    restored = references.restore_stated_receipts()
+                    if restored is None:
+                        raise InvalidVerificationReport(reason)
+                    if reason := await references.check(restored):
+                        raise InvalidVerificationReport(reason)
+                    validated = restored
                 return criteria.check(validated)
             return validated
 

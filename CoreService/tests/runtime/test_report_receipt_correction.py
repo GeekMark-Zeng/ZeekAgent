@@ -53,6 +53,70 @@ def request():
     )
 
 
+async def test_report_reuses_the_exact_known_receipt_stated_in_the_same_observation():
+    receipt = "process_7e92ed78fb29483eae45e66bd1dff352"
+    wrong = "process_7e92ed78fb29483eae8cacafb232885b"
+    original = result_report()
+    original["process_ids"] = ["process-tests", receipt]
+    item = original["acceptance_items"][0]
+    item["process_ids"] = [wrong]
+    item["evidence"] = f"The reload assertion in `{receipt}` passed with the same record."
+    calls = []
+
+    async def lookup(ids, passing=False):
+        return ids & {"process-tests", receipt}
+
+    async def handle(actual):
+        calls.append(actual)
+        value = original if len(calls) == 1 else {"replacements": []}
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(
+        request(), handle
+    )
+    assert result.structured_response == {
+        **original,
+        "acceptance_items": [{**item, "process_ids": [receipt]}],
+    }
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("conflict", ["ambiguous", "unavailable"])
+async def test_report_only_recovers_a_unique_already_available_receipt(conflict):
+    first = "process_7e92ed78fb29483ea1111111111111111"
+    second = "process_7e92ed78fb29483ea2222222222222222"
+    wrong = "process_7e92ed78fb29483ea3333333333333333"
+    original = result_report()
+    original["process_ids"] = ["process-tests", first, second]
+    item = original["acceptance_items"][0]
+    item["process_ids"] = [wrong]
+    item["evidence"] = (
+        f"The assertion uses `{first}` and `{second}`."
+        if conflict == "ambiguous"
+        else f"The assertion uses `{second}`."
+    )
+    calls = 0
+
+    async def lookup(ids, passing=False):
+        known = {"process-tests", first}
+        if conflict == "ambiguous":
+            known.add(second)
+        return ids & known
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        value = original if calls == 1 else {"replacements": []}
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    with pytest.raises(VerificationReportFailure):
+        await VerificationOutputFormat(receipt_lookup=lookup).awrap_model_call(request(), handle)
+
+
 async def test_superseded_failed_probe_is_corrected_in_place_without_a_new_review():
     original = result_report()
     original["acceptance_items"][0]["process_ids"] = ["process-browser", "failed-probe"]
