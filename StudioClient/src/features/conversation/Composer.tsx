@@ -107,6 +107,9 @@ export function Composer({
   }, [scope]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
+  const [sending, setSending] = useState(false);
+  const isSlashCommand = draft.trimStart().startsWith("/");
+  const composerText = sending && !isSlashCommand ? "" : draft;
   const [selectedSkills, setSelectedSkills] = useState(
     () => skillDrafts.get(storageKey) || [],
   );
@@ -115,7 +118,7 @@ export function Composer({
     if (value.length) skillDrafts.set(storageKey, value);
     else skillDrafts.delete(storageKey);
   };
-  const input = useComposerHeight(draft);
+  const input = useComposerHeight(composerText);
   const workspaceTrigger = useRef<HTMLButtonElement>(null);
   const setDraft = (value: string) => {
     setDraftValue(value);
@@ -151,7 +154,6 @@ export function Composer({
   } | null>(null);
   const taskRelation =
     taskChoice?.inputKey === inputKey ? taskChoice.relation : null;
-  const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<{
     scope: string;
     message: string;
@@ -222,7 +224,7 @@ export function Composer({
       !isGoalCommand) ||
     (!draft.trim() && !attachments.length);
   const completion = useComposerCompletions({
-    draft,
+    draft: composerText,
     sessionId,
     workspaceId: text(session.workspace_id),
     onSkillSelect: (skill) => {
@@ -251,7 +253,7 @@ export function Composer({
         setDraft("");
         return;
       }
-      if (draft.trim().startsWith("/")) {
+      if (isSlashCommand) {
         const [name, ...rest] = draft.trim().slice(1).split(/\s+/);
         if (
           wasDraft &&
@@ -539,7 +541,7 @@ export function Composer({
                   ? "Ask a follow-up or steer the task…"
                   : "Ask ZeekAgent to start a task…"
             }
-            value={draft}
+            value={composerText}
             onChange={(e) => setDraft(e.target.value)}
             onFocus={() =>
               workspaceRequired ? chooseWorkspace() : completion.reopen()

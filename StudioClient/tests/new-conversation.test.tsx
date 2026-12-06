@@ -256,6 +256,10 @@ it("shows the first message and animated submission state while session admissio
   ).toContain("Fix the build");
   expect(pending.querySelector(".activity-loading")).not.toBeNull();
   expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("");
+  expect(
     (
       screen.getByRole("button", {
         name: "Execution environment",

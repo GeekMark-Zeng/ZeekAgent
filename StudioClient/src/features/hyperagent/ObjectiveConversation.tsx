@@ -648,6 +648,7 @@ export function ObjectiveConversation({
   });
   const hasInstruction = !!draft.text.trim() && draft.text.trim() !== sessionPrompt;
   const [sending, setSending] = useState(false);
+  const composerText = sending ? "" : draft.text;
   const [confirming, setConfirming] = useState(false);
   const [confirmationError, setConfirmationError] = useState<{ id: string; version: number; message: string }>();
   const [savingModel, setSavingModel] = useState(false);
@@ -656,7 +657,7 @@ export function ObjectiveConversation({
   const alive = useRef(true),
     busy = useRef(false);
   const stopped = !!id && detail.intent === "stopped";
-  const textarea = useComposerHeight(draft.text, !stopped);
+  const textarea = useComposerHeight(composerText, !stopped);
   useEffect(() => {
     if (draftSession && textarea.current) {
       const editor = textarea.current;
@@ -1113,7 +1114,7 @@ export function ObjectiveConversation({
               )}
               rows={3}
               disabled={!canDraft || sending}
-              value={draft.text}
+              value={composerText}
               onChange={(e) => {
                 setError("");
                 const value = e.target.value;

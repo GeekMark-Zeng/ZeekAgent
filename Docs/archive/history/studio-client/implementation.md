@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-04
+reviewed: 2026-12-07
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-07 消息发送时清空输入框显示
+
+原界面在等待服务回执时会同时显示临时消息气泡和输入框原文。现在工作区会话和 HyperAgent 在点击发送后立即清空输入框显示，提交失败时恢复原文，未确认的请求保留原重试标识。通过延迟接收回执复现了新会话、已有会话和 HyperAgent 的重复显示，修复后 53 项相关测试和类型检查通过。[当前交互](../../../implementation/studio-client/panels-and-trace.md#会话内容和消息操作)
 
 ## 2026-12-04 HyperAgent 在消息流里主动汇报
 

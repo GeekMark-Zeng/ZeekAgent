@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
@@ -110,10 +110,11 @@ it("confirms a selected conversation and retains it when work blocks deletion", 
 it("submits a greeting as conversation and shows the answer without selecting an objective", async () => {
   setup();
   const existing = bridge.request.getMockImplementation()!;
+  let accept!: (value: ReturnType<typeof ok>) => void;
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "createHyperObjective") {
       expect(options.body.interpretation).toBe("conversation");
-      return ok({ conversation_id: "greeting-chat", turn_id: "greeting" });
+      return new Promise((resolve) => { accept = resolve; });
     }
     if (op === "listHyperConversationTurns") return ok({ items: [{
       id: "greeting", conversation_id: "greeting-chat", text: "hi", status: "reply", reply: "Hello from HyperAgent.",
@@ -123,6 +124,9 @@ it("submits a greeting as conversation and shows the answer without selecting an
   });
   await screen.findByRole("textbox", { name: "Message HyperAgent" });
   write("hi"); send();
+  expect(screen.getByText("hi", { selector: ".message-source-excerpt" })).toBeTruthy();
+  expect(composer().value).toBe("");
+  await act(async () => accept(ok({ conversation_id: "greeting-chat", turn_id: "greeting" })));
   expect(await screen.findByText("Hello from HyperAgent.")).toBeTruthy();
   expect(screen.queryByText("Which workspace should handle this?")).toBeNull();
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTargetResolutions")).toBe(false);

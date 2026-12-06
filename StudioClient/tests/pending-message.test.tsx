@@ -97,6 +97,10 @@ it("displays an existing session's submitted message before acceptance and repla
   expect(
     screen.getByRole("status", { name: "Submitting message" }),
   ).toBeTruthy();
+  expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("");
   await act(async () =>
     accept({
       status: 202,
