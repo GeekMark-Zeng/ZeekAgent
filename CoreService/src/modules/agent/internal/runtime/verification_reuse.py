@@ -33,6 +33,9 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
 
+RECEIPT_CATALOG_LIMIT = 32
+
+
 async def execution_observation_revision(parent: "FileToolMiddleware") -> str:
     """Detect new settled observations without admitting their ownership or coverage as evidence."""
     async with parent.journal.database.engine.connect() as connection:
@@ -105,189 +108,209 @@ async def reusable_processes(
         children = await accepted_child_invocations(
             connection, {run.id, *previous}, configuration.development_id
         )
-        rows = (
-            await connection.execute(
-                select(
-                    processes.c.snapshot_json,
-                    operations.c.snapshot_json,
-                    invocations.c.snapshot_json["kind"].as_string(),
-                    operations.c.logical_key,
-                )
-                .join(operations, operations.c.id == processes.c.operation_id)
-                .join(
-                    invocations,
-                    invocations.c.id == processes.c.snapshot_json["invocation_id"].as_string(),
-                )
-                .where(
-                    or_(
-                        and_(
-                            processes.c.run_id == run.id,
-                            processes.c.snapshot_json["generation"].as_integer() == run.generation,
-                            processes.c.snapshot_json["invocation_id"]
-                            .as_string()
-                            .in_([*main_ids, *children]),
-                        ),
-                        processes.c.run_id.in_(previous),
-                    ),
-                    processes.c.status == "exited",
-                    operations.c.status == "succeeded",
-                    processes.c.id.in_(identifiers) if identifiers is not None else true(),
-                )
-                .order_by(processes.c.updated_at.desc())
-                .limit(None if identifiers is not None else 32)
+        query = (
+            select(
+                processes.c.snapshot_json,
+                operations.c.snapshot_json,
+                invocations.c.snapshot_json["kind"].as_string(),
+                operations.c.logical_key,
             )
-        ).all()
+            .join(operations, operations.c.id == processes.c.operation_id)
+            .join(
+                invocations,
+                invocations.c.id == processes.c.snapshot_json["invocation_id"].as_string(),
+            )
+            .where(
+                or_(
+                    and_(
+                        processes.c.run_id == run.id,
+                        processes.c.snapshot_json["generation"].as_integer() == run.generation,
+                        processes.c.snapshot_json["invocation_id"]
+                        .as_string()
+                        .in_([*main_ids, *children]),
+                    ),
+                    processes.c.run_id.in_(previous),
+                ),
+                processes.c.status == "exited",
+                operations.c.status == "succeeded",
+                processes.c.id.in_(identifiers) if identifiers is not None else true(),
+            )
+            .order_by(processes.c.updated_at.desc(), processes.c.id.desc())
+        )
         candidates = {}
-        for process_value, operation_value, invocation_kind, logical_key in rows:
-            process = Process.model_validate(process_value)
-            operation = Operation.model_validate(operation_value)
-            argv = operation.normalized_action.get("argv")
-            if (
-                not isinstance(argv, list)
-                or not argv
-                or not all(isinstance(item, str) for item in argv)
-            ):
-                continue
-            try:
-                if operation.normalized_action.get("validation_backend") == "playwright_sdk":
-                    from zeekagent.modules.agent.internal.runtime.browser_tools import (
-                        BrowserValidation,
+        # Older current evidence can outlive many more recent expired receipts.
+        async with connection.stream(query) as rows:
+            async for (
+                process_value,
+                operation_value,
+                invocation_kind,
+                logical_key,
+            ) in rows.yield_per(RECEIPT_CATALOG_LIMIT):
+                process = Process.model_validate(process_value)
+                operation = Operation.model_validate(operation_value)
+                argv = operation.normalized_action.get("argv")
+                if (
+                    not isinstance(argv, list)
+                    or not argv
+                    or not all(isinstance(item, str) for item in argv)
+                ):
+                    continue
+                source = previous.get(process.run_id or "")
+                child = children.get(process.invocation_id or "")
+                child_identity = accepted_child_receipt(child, process, operation)
+                current_identity = (process.run_id, process.generation) == (
+                    run.id,
+                    run.generation,
+                ) and process.invocation_id in main_ids
+                previous_identity = (
+                    source is not None and source["generation"] == process.generation
+                )
+                if (
+                    not (current_identity or previous_identity or child_identity)
+                    or not (
+                        (process.run_id, process.generation) == (run.id, run.generation)
+                        or previous_identity
                     )
-
-                    current_environment = await BrowserValidation(parent).environment(
-                        cast(list[str], argv)
+                    or (invocation_kind != "main_agent" and not child_identity)
+                    or (operation.run_id, operation.generation, operation.invocation_id)
+                    != (process.run_id, process.generation, process.invocation_id)
+                    or operation.execution_context != process.execution_context
+                    or process.execution_context.mode != "trusted_local"
+                    or process.execution_context.working_copy_id != copy.id
+                    or process.execution_context.environment_id is not None
+                    or process.execution_context.trusted_host_mcp
+                    or (
+                        process.exit_code != 0
+                        and not logical_key.startswith("verification-command:")
                     )
-                else:
-                    current_environment = await asyncio.to_thread(
-                        environment_digest, cast(list[str], argv)
+                    or process.termination_reason != "completed"
+                    or process.finished_at is None
+                    or operation.normalized_action.get("tool")
+                    not in {"run_shell", "run_validation"}
+                    or operation.normalized_action.get(
+                        "verification_capture_config_digest"
+                        if child_identity
+                        or operation.normalized_action.get("tool") == "run_validation"
+                        and "verification_capture_config_digest" in operation.normalized_action
+                        else "capture_config_digest"
                     )
-            except (OSError, ServiceError, ValueError):
-                # Unavailable or invalid runtimes cannot validate retained evidence.
-                continue
-            if operation.normalized_action.get("environment_digest") != current_environment:
-                continue
-            source = previous.get(process.run_id or "")
-            child = children.get(process.invocation_id or "")
-            child_identity = accepted_child_receipt(child, process, operation)
-            current_identity = (process.run_id, process.generation) == (
-                run.id,
-                run.generation,
-            ) and process.invocation_id in main_ids
-            previous_identity = source is not None and source["generation"] == process.generation
-            if (
-                not (current_identity or previous_identity or child_identity)
-                or not (
-                    (process.run_id, process.generation) == (run.id, run.generation)
-                    or previous_identity
-                )
-                or (invocation_kind != "main_agent" and not child_identity)
-                or (operation.run_id, operation.generation, operation.invocation_id)
-                != (process.run_id, process.generation, process.invocation_id)
-                or operation.execution_context != process.execution_context
-                or process.execution_context.mode != "trusted_local"
-                or process.execution_context.working_copy_id != copy.id
-                or process.execution_context.environment_id is not None
-                or process.execution_context.trusted_host_mcp
-                or (process.exit_code != 0 and not logical_key.startswith("verification-command:"))
-                or process.termination_reason != "completed"
-                or process.finished_at is None
-                or operation.normalized_action.get("tool") not in {"run_shell", "run_validation"}
-                or operation.normalized_action.get(
-                    "verification_capture_config_digest"
-                    if child_identity
-                    or operation.normalized_action.get("tool") == "run_validation"
-                    and "verification_capture_config_digest" in operation.normalized_action
-                    else "capture_config_digest"
-                )
-                != snapshot["capture_config_digest"]
-                or operation.target.get("root_path") != copy.root_path
-            ):
-                continue
-            validation = operation.normalized_action.get("tool") == "run_validation"
-            proof = await matching_inputs(parent, operation, snapshot) if validation else None
-            if validation and (
-                (not configuration.task_scope_required)
-                or proof is None
-                or not valid_snapshot_receipt(
-                    process, operation_value, proof["source_snapshot_digest"]
-                )
-            ):
-                continue
-            try:
-                receipt = process_receipt(operation.result, process, operation)
-            except ValueError:
-                continue
-            if any(
-                receipt.get(key) != getattr(process, key)
-                for key in (
-                    "exit_code",
-                    "termination_reason",
-                    "stdout_artifact_id",
-                    "stderr_artifact_id",
-                )
-            ):
-                continue
-            snapshot_ids = [receipt.get(key) for key in ("before_snapshot_id", "after_snapshot_id")]
-            if any(not isinstance(identifier, str) for identifier in snapshot_ids):
-                continue
-            snapshots = (
-                await connection.scalars(
-                    select(file_snapshots.c.snapshot_json).where(
-                        file_snapshots.c.id.in_(snapshot_ids),
-                        file_snapshots.c.workspace_id == copy.workspace_id,
-                    )
-                )
-            ).all()
-            if len(snapshots) != len(set(snapshot_ids)) or any(
-                value["manifest"]["digest"]
-                != (proof["source_snapshot_digest"] if proof else snapshot["digest"])
-                for value in snapshots
-            ):
-                continue
-            summary = await process_summary(parent.processes, process, max_output_bytes=2048)
-            if (
-                operation.normalized_action.get("validation_backend")
-                in {"playwright_mcp", "playwright_sdk"}
-                and process.stdout_artifact_id is not None
-            ):
-                _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)
+                    != snapshot["capture_config_digest"]
+                    or operation.target.get("root_path") != copy.root_path
+                ):
+                    continue
                 try:
-                    browser = json.loads(data)
+                    if operation.normalized_action.get("validation_backend") == "playwright_sdk":
+                        from zeekagent.modules.agent.internal.runtime.browser_tools import (
+                            BrowserValidation,
+                        )
+
+                        current_environment = await BrowserValidation(parent).environment(
+                            cast(list[str], argv)
+                        )
+                    else:
+                        current_environment = await asyncio.to_thread(
+                            environment_digest, cast(list[str], argv)
+                        )
+                except (OSError, ServiceError, ValueError):
+                    # Unavailable or invalid runtimes cannot validate retained evidence.
+                    continue
+                if operation.normalized_action.get("environment_digest") != current_environment:
+                    continue
+                validation = operation.normalized_action.get("tool") == "run_validation"
+                proof = await matching_inputs(parent, operation, snapshot) if validation else None
+                if validation and (
+                    (not configuration.task_scope_required)
+                    or proof is None
+                    or not valid_snapshot_receipt(
+                        process, operation_value, proof["source_snapshot_digest"]
+                    )
+                ):
+                    continue
+                try:
+                    receipt = process_receipt(operation.result, process, operation)
                 except ValueError:
-                    browser = None
-                if isinstance(browser, dict):
-                    # A head/tail stdout preview hides the intervening assertions beneath
-                    # page trees. Offer every outcome; original stdout and trees remain durable.
-                    summary.pop("stdout", None)
-                    summary.pop("stdout_truncated", None)
-                    summary["browser"] = project_browser_report(
-                        browser, review=True, include_latest_snapshot=True
+                    continue
+                if any(
+                    receipt.get(key) != getattr(process, key)
+                    for key in (
+                        "exit_code",
+                        "termination_reason",
+                        "stdout_artifact_id",
+                        "stderr_artifact_id",
                     )
-                    summary["assertion_references"] = browser_assertion_references(
-                        process.id, operation.normalized_action.get("browser_scenario"), browser
+                ):
+                    continue
+                snapshot_ids = [
+                    receipt.get(key) for key in ("before_snapshot_id", "after_snapshot_id")
+                ]
+                if any(not isinstance(identifier, str) for identifier in snapshot_ids):
+                    continue
+                snapshots = (
+                    await connection.scalars(
+                        select(file_snapshots.c.snapshot_json).where(
+                            file_snapshots.c.id.in_(snapshot_ids),
+                            file_snapshots.c.workspace_id == copy.workspace_id,
+                        )
                     )
-            candidate = {
-                **summary,
-                "arguments": operation.normalized_action["arguments"],
-                "configuration_digest": source["config_digest"] if source else run.config_digest,
-                "snapshot_digest": snapshot["digest"],
-                "capture_config_digest": snapshot["capture_config_digest"],
-                **(proof if proof else {}),
-                **(
-                    {"delegation_task_id": child.id, "delegation_epoch": child.execution_epoch}
-                    if child_identity and child is not None
-                    else {}
-                ),
-                **(
-                    {
-                        "tool": "run_validation",
-                        "execution_scope": "readonly_snapshot",
-                        "validation_snapshot_id": operation.normalized_action["before_snapshot_id"],
-                        "closed_input_paths": operation.normalized_action.get("closed_input_paths"),
-                    }
-                    if validation
-                    else {}
-                ),
-            }
-            candidates[process.id] = candidate
+                ).all()
+                if len(snapshots) != len(set(snapshot_ids)) or any(
+                    value["manifest"]["digest"]
+                    != (proof["source_snapshot_digest"] if proof else snapshot["digest"])
+                    for value in snapshots
+                ):
+                    continue
+                summary = await process_summary(parent.processes, process, max_output_bytes=2048)
+                if (
+                    operation.normalized_action.get("validation_backend")
+                    in {"playwright_mcp", "playwright_sdk"}
+                    and process.stdout_artifact_id is not None
+                ):
+                    _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)
+                    try:
+                        browser = json.loads(data)
+                    except ValueError:
+                        browser = None
+                    if isinstance(browser, dict):
+                        # A head/tail stdout preview hides the intervening assertions beneath
+                        # page trees. Offer every outcome; original stdout and trees remain durable.
+                        summary.pop("stdout", None)
+                        summary.pop("stdout_truncated", None)
+                        summary["browser"] = project_browser_report(
+                            browser, review=True, include_latest_snapshot=True
+                        )
+                        summary["assertion_references"] = browser_assertion_references(
+                            process.id, operation.normalized_action.get("browser_scenario"), browser
+                        )
+                candidate = {
+                    **summary,
+                    "arguments": operation.normalized_action["arguments"],
+                    "configuration_digest": source["config_digest"]
+                    if source
+                    else run.config_digest,
+                    "snapshot_digest": snapshot["digest"],
+                    "capture_config_digest": snapshot["capture_config_digest"],
+                    **(proof if proof else {}),
+                    **(
+                        {"delegation_task_id": child.id, "delegation_epoch": child.execution_epoch}
+                        if child_identity and child is not None
+                        else {}
+                    ),
+                    **(
+                        {
+                            "tool": "run_validation",
+                            "execution_scope": "readonly_snapshot",
+                            "validation_snapshot_id": operation.normalized_action[
+                                "before_snapshot_id"
+                            ],
+                            "closed_input_paths": operation.normalized_action.get(
+                                "closed_input_paths"
+                            ),
+                        }
+                        if validation
+                        else {}
+                    ),
+                }
+                candidates[process.id] = candidate
+                if identifiers is None and len(candidates) == RECEIPT_CATALOG_LIMIT:
+                    break
         return candidates

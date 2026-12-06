@@ -3,10 +3,13 @@
 import json
 
 import pytest
+from sqlalchemy import select, update
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.storage.api.operation_tables import operations
+from zeekagent.modules.storage.api.process_tables import processes
 
 
 @pytest.mark.parametrize("large", [False, True])
@@ -61,6 +64,43 @@ async def test_more_than_eight_matching_receipts_remain_available_to_the_verifie
     assert {item["arguments"]["command"] for item in candidates.values()} == {
         f"check {index}" for index in range(9)
     }
+
+
+async def test_obsolete_recent_receipts_do_not_hide_an_unchanged_older_check(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime import verification_reuse
+
+    *_, config_path, config = execution
+    model = config["providers"]["test"]["definition"]["model_profiles"][0]
+    model["context_window_tokens"] = 65536 + model["max_output_tokens"]
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    parent, snapshot = await validation_run(
+        execution,
+        tmp_path,
+        monkeypatch,
+        commands=["check core", *(f"check stale {index}" for index in range(32))],
+    )
+    core_operation = select(operations.c.id).where(
+        operations.c.snapshot_json["normalized_action"]["arguments"]["command"].as_string()
+        == "check core"
+    )
+    async with parent.journal.database.transaction() as transaction:
+        await transaction.connection.execute(
+            update(processes)
+            .where(processes.c.operation_id.in_(core_operation))
+            .values(updated_at="2000-01-01T00:00:00+00:00")
+        )
+    environment_digest = verification_reuse.environment_digest
+
+    def current_environment(argv):
+        if argv[-1] == "check core":
+            return environment_digest(argv)
+        return "obsolete-runtime"
+
+    monkeypatch.setattr(verification_reuse, "environment_digest", current_environment)
+    candidates = await reusable_processes(parent, snapshot)
+    assert [item["arguments"]["command"] for item in candidates.values()] == ["check core"]
 
 
 async def test_reusable_receipt_inputs_include_registered_browser_outputs_only(
