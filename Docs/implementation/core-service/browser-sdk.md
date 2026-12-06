@@ -189,6 +189,8 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
 
 文本可见性按全部匹配项判断：`browser_verify_text_visible` 与 `browser_wait_for.text` 等待至少一个可见匹配；`browser_wait_for.textGone` 只有在不存在可见匹配时才通过。隐藏的菜单、模板或离屏页面内的同名文本不能造成误失败，也不能掩盖仍然可见的文本。`browser_verify_list_visible` 对每个条目应用同一规则，但查询仍限定在 `target` 内。实现先使用公开的 [Locator.filter({visible:true})](https://playwright.dev/docs/api/class-locator#locator-filter)，再执行 SDK 原生等待，不绕过超时或用观察值伪造断言。共享可见性实现的隐藏同名、全隐藏、仍可见与容器外匹配由 WebKit 原生回归覆盖，Chromium 另有真实宿主链路验证。
 
+`browser_verify_list_visible` 可指定 `item_role` 来核对容器中一种 ARIA 角色的完整可见列表。此时 `items` 是按页面顺序排列的完整可访问名称，数量、顺序和逐项名称都必须一致。依赖列表可用每行带前置与后续任务名称的操作按钮验证配对，避免受分隔箭头或空格影响。失败回执指出可见数量或首个名称不符的位置，页面树仍随回执保存。普通文本模式继续逐项核对容器内至少一个可见匹配。[Chromium 回归](../../../CoreService/tests/integrations/test_browser_control_observations.py)
+
 场景最多 128 个动作，单次场景最长 600 秒，并保留输出字节边界，不增加任务总时限或模型 Token 预算。动作顺序执行，首错停止。只有 `browser_verify_*` 的真实成功断言才计入执行验证；打开页面、求值和截图不能独自通过必需的执行质量门禁。
 
 页面树由真实 SDK 可访问性快照生成，截图由真实浏览器生成。完整文本、图片及长求值结果作为有操作归属的产物保留，模型预览沿用已有精确页面树差分。图片能力模型继续收到原生图片块；纯文本模型不能声称看过图片。

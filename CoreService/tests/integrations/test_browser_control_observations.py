@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.integrations.test_electron_browser_preparation import browser_workspace
 from tests.integrations.test_electron_browser_preparation import pytestmark as pytestmark
 
@@ -130,3 +132,45 @@ async def test_failed_expression_retains_the_css_geometry_without_changing_the_v
     assert '"viewport_width":390' in report["error"]
     assert '"document_client_width":375' in report["error"]
     assert '"document_scroll_width":375' in report["error"]
+
+
+@pytest.mark.parametrize(
+    ("names", "error"),
+    [
+        (["Remove A to B", "Remove B to C"], None),
+        (["Remove B to C", "Remove A to B"], "position 1"),
+        (["Remove A to C", "Remove B to C"], '"Remove A to C"'),
+        (["Remove A to B"], "Expected 1 visible button"),
+    ],
+)
+async def test_list_assertion_checks_exact_visible_accessible_names(tmp_path, names, error):
+    async with browser_workspace(tmp_path, isolated_pages=True) as (_, verify, _, _):
+        (tmp_path / "snapshot/index.html").write_text(
+            "<!doctype html><ul id='connections'>"
+            "<li>A<span aria-hidden='true'>&rarr;</span>B"
+            "<button aria-label='Remove A to B'>x</button></li>"
+            "<li>B<span aria-hidden='true'>&rarr;</span>C"
+            "<button aria-label='Remove B to C'>x</button></li>"
+            "<li hidden><button aria-label='Remove A to C'>x</button></li></ul>"
+            "<button aria-label='Remove A to C'>x</button>",
+            encoding="utf-8",
+        )
+        result = await verify(
+            "visible-connection-names",
+            calls=[
+                action(
+                    "browser_verify_list_visible",
+                    target="#connections",
+                    item_role="button",
+                    items=names,
+                )
+            ],
+        )
+    report = json.loads(result.stdout)
+    if error is None:
+        assert result.exit_code == 0, report
+        assert report["assertions"] == 1 and report["security"]["isolated_session"]
+    else:
+        assert result.exit_code == 1
+        assert error in report["error"]
+        assert report["assertions"] == 0

@@ -86,6 +86,22 @@ async function selectOption(locator, args, observations) {
   }
 }
 
+async function verifyVisibleAccessibleNames(container, { target, item_role: role, items }) {
+  assert.equal(await container.count(), 1, `Expected one container matching ${JSON.stringify(target)}.`);
+  const visible = container.getByRole(role).filter({ visible: true });
+  const count = await visible.count();
+  assert.equal(count, items.length, `Expected ${items.length} visible ${role} items in ${target}; found ${count}.`);
+  for (const [index, name] of items.entries()) {
+    const exact = container.getByRole(role, { name, exact: true });
+    assert.equal(
+      await visible.nth(index).and(exact).count(),
+      1,
+      `Expected exact accessible name ${JSON.stringify(name)} at position ${index + 1} in ${target}.`,
+    );
+  }
+  return { role, visible_items: items };
+}
+
 exports.validateScripts = async function validateScripts(page, calls) {
   const scripts = calls.flatMap((call, index) => {
     const expression = [
@@ -386,6 +402,10 @@ exports.perform = async function perform(
       await locator(args.target).waitFor({ state: "hidden" });
       break;
     case "browser_verify_list_visible":
+      if (args.item_role) {
+        value = await verifyVisibleAccessibleNames(locator(args.target), args);
+        break;
+      }
       for (const text of args.items)
         await locator(args.target)
           .getByText(text)

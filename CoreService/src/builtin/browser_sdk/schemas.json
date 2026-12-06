@@ -507,8 +507,14 @@
         "minLength": 1,
         "description": "An observed unique CSS or role selector, for example button#start. MCP refs are not accepted."
       },
+      "item_role": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*$",
+        "description": "An observed ARIA role such as button. Use this mode to check one exact ordered list of accessible names within the container. Visible items with other roles are ignored."
+      },
       "items": {
         "type": "array",
+        "description": "With item_role, assert the exact count and ordered accessible names. Otherwise check each text for visibility within the container.",
         "items": {
           "type": "string",
           "minLength": 1

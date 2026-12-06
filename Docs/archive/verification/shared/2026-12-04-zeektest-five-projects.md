@@ -164,3 +164,9 @@ RillMetrics 最后一次签发核对了同一快照下三份已完成的回执�
 | 1280 × 900 | 1,265 | 1,265 | 无 |
 
 回放共 25 步，全部成功，复验前后四个输入文件的摘要一致。Chromium 回执确认渲染进程沙箱、独立 Session 和禁用 Node 集成。反例覆盖了文档滚动宽度等于视口却超过内容区的情况，仍按真实溢出失败。混用选择参数、重复标签和选不到值的诊断也通过回归。本次只在新运行时复验该组合和相关工具，原 7/7 正式交付仍可查看。[动作与验收证据约定](../../../implementation/core-service/browser-sdk.md) · [配对 Chromium 回归](../../../../CoreService/tests/integrations/test_browser_control_observations.py)
+
+### 2026-12-07 同模型实测及依赖关系断言改进
+
+OpenAI 凭据更新后，在同一 LumenBoard 工作区用 `gpt-6-luna`（medium）新建只读会话，提交一次原浏览器组合描述，未追加引导。实模 Run `run_719f7541fdf741daa1700f5e82eef2f5` 在 144.8 秒后结束，服务商记录 577,367 Token。模型主动在四个选择步骤中传入 `labels`，成功选择 Research、Design、Design、Build。在最终回执 `process_28bf42a1d68d45ec8e8c9961d74a8496` 中，两种视口均执行了 `browser_check_viewport`，文档可用宽度和滚动宽度分别相等于 375、1,265 像素。原四种失败均未复现。成功回执有 34 步，确认从离线入口通过表单创建三项任务与两条依赖，关键路径 9 天，控件可见，原始 PNG 为 390 × 844 和 1,280 × 900。
+
+本轮另有三份失败探针。第一次假设 `textContent` 含箭头两侧的空格，第二次修正时把分隔箭头当作后续任务。第三次窄屏已通过，桌面仍用了首次失败的文本表达式。模型在同一次运行内修正了这些表达式。随后新增在 `browser_verify_list_visible` 中按指定 ARIA 角色精确匹配可见名称的模式，在两种视口直接核对 `Remove Research to Design connection` 和 `Remove Design to Build connection`，继续单独核对任务总数、关键路径、时长和视口。原项目快照回放 36 步、13 项断言通过。27 项相关测试覆盖了错配、顺序错误、数量不符和隐藏同名控件。补强后的回放沿用只读快照和浏览器沙箱，未发起额外实模任务。[精确列表验证约定](../../../implementation/core-service/browser-sdk.md) · [配对 Chromium 回归](../../../../CoreService/tests/integrations/test_browser_control_observations.py)
