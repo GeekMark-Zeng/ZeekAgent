@@ -7,9 +7,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_primary_collection import outcome
 from tests.runtime.test_retained_review_handoff import reviewed_task
+from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
 from zeekagent.modules.context.api.final_response_context import FinalResponseContext
+from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
 
 async def test_collection_preserves_original_tool_audit(execution, tmp_path, monkeypatch):
@@ -62,6 +64,49 @@ async def test_collection_preserves_original_tool_audit(execution, tmp_path, mon
     }
     assert final.additional_kwargs == {}
     assert result.envelope is None
+
+
+async def test_managed_primary_collection_receives_the_current_registration(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+
+    parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
+    parent.run = parent.run.model_copy(
+        update={
+            "execution_limit": RunExecutionLimit(
+                id="limit",
+                work_item_id="work-item",
+                mandate_id="mandate",
+                mandate_revision=1,
+                permission_level="workspace_full",
+                source_passages_verified=True,
+            )
+        }
+    )
+    registration = '{"registered_workspace":{"work_item_id":"work-item","name":"North"}}'
+    observed = []
+
+    async def delivery(self, *, check_name, include_history):
+        assert self.run.id == parent.run.id and check_name == "acceptance"
+        assert not include_history
+        return registration, []
+
+    async def invoke(graph, state):
+        observed.extend(message.text for message in state["messages"])
+        return {
+            "messages": state["messages"],
+            "structured_response": VerificationReport.model_validate(outcome("blocked")),
+        }
+
+    monkeypatch.setattr(RunDeliveryContext, "outcomes", delivery)
+    monkeypatch.setattr(module, "create_agent", lambda *args, **kwargs: object())
+    monkeypatch.setattr(module, "invoke_agent", invoke)
+    collected = await PrimaryEvidenceCollector(parent, object(), [])(
+        {"baseline": snapshot, "checks": [], "reports": {}, "intent": {}}, []
+    )
+    assert any(registration in message for message in observed)
+    assert collected.report.status == "blocked" and collected.envelope is None
 
 
 async def test_collection_format_repair_cannot_replace_the_user_delivery_request(

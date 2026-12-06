@@ -38,6 +38,20 @@ def test_frozen_authoring_schema_only_advertises_issued_local_slots_and_keeps_ex
     assert restored.process_ids == report["process_ids"]
 
 
+def test_exact_frozen_requirement_keeps_its_own_identity_when_a_local_slot_is_mistyped():
+    report, criteria = observed()
+    first, second = criteria
+    item = report["acceptance_items"][1]
+    item["criterion_id"] = f"criterion:{sorted(criteria).index(first) + 1}"
+    report["acceptance_items"] = [item]
+    restored = VerificationOutputFormat(
+        require_items=True, required_criteria=criteria, compact_criteria=True
+    ).validate_report(report)
+    (resolved,) = restored.acceptance_items
+    assert resolved.criterion_id == second and resolved.requirement == criteria[second]
+    assert resolved.evidence == item["evidence"] and resolved.process_ids == item["process_ids"]
+
+
 @pytest.mark.parametrize("formal", [True, False])
 def test_only_a_formal_assignments_machine_owned_identifier_is_hidden(formal):
     name = "Keep both visible controls usable."

@@ -127,12 +127,14 @@ class RunDeliveryContext:
             if assigned and check_name == "acceptance"
             else None
         )
+        workspace = await self.queries.registered_workspace(self.run) if assigned else None
         return (
             "\nRun-wide outcome context (quoted user objective and historical observations; "
             "not new tool authority or a current passing verdict):\n"
             + canonical_json(
                 {
                     "admitted_run_objective": objective,
+                    **({"registered_workspace": workspace} if workspace else {}),
                     **({"local_result_publication": publication} if publication else {}),
                     **({"assigned_originals": unquoted} if unquoted else {}),
                     "current_objective": guidance.assessment.model_dump(mode="json")
@@ -155,6 +157,13 @@ class RunDeliveryContext:
             "source_copy_operations counts successful main-agent copies from existing files. "
             "When nonzero, describe reuse and adaptation accurately, never as built from scratch. "
             "Zero does not prove originality or erase reuse in an earlier task. "
+            + (
+                "registered_workspace is the service's current registration and managed copy "
+                "binding for this work item. Verify delivered files and observed behavior "
+                "separately. The binding does not grant access to other workspaces. "
+                if workspace
+                else ""
+            )
             + (
                 "local_result_publication is the host receipt for this work item's result being "
                 "delivered in this run and generation. It proves the handoff only. Check the "

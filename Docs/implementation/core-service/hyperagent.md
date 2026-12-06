@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-04
+reviewed: 2026-12-06
 ---
 
 # HyperAgent 原生实现进度
@@ -505,6 +505,12 @@ Windows 打包版已验证两种情况。第一条消息直接给出已完成的
 历史交付按需展开。读取某项时，服务核对发布时的证据摘要、原会话、Run 和执行代次、答复版本、快照及当前授权。来源已换版或交接已撤回时，该项显示「证据需要重新核对」。还原备份后，历史页可读原始要求并显示「需要恢复核对」。较早版本的记录仍能打开有效原答复，只有发布时已经保存了验收说明摘要的记录才展示对应说明。[交付、已读与还原回归](../../../CoreService/tests/api/test_hyperagent_delivery_summary.py) · [真实浏览器文件交接和撤权回归](../../../CoreService/tests/api/test_hyperagent_browser_delivery.py)
 
 总体结案和查看单项交付使用同一套来源核对规则。生成总体清单时，SQLite 先在同一个事务中查找失效项。发现一项就停止返回完整回执，目标保持未完成。全部有效时，服务按原话顺序每批读取 200 份回执，生成通知所需的版本引用。停止、恢复核对、尚未结算的操作和文件交接仍参与结案判断。[结案查询](../../../CoreService/src/modules/storage/internal/persistence/hyperagent/completion.py) · [来源有效性查询](../../../CoreService/src/modules/storage/internal/persistence/hyperagent/source_evidence.py)
+
+受管工单的正式复核可读取当前登记的工作区与工作副本绑定，以及本工单实际发给 HyperAgent 的成果正文。服务核对工单、原会话、执行代次、有效授权、工作区登记和成果版本。正文仍受原来源的模型路由授权约束，较长的正文通过复核子任务获准读取的不可变产物传递。主代理收集正式证据时也能看到登记绑定。实现行为、测试覆盖和汇报中列出的局限仍须用相应证据核对。[工作区登记与交付回归](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py) · [主代理证据收集回归](../../../CoreService/tests/runtime/test_primary_collection_audit.py) · [已撤回模型路由的回归](../../../CoreService/tests/api/test_hyperagent_execution_reports.py)
+
+在同一个开发任务续验时，服务为复核者保留来自兼容历史运行的命令回执和已采纳的只读复核。命令回执仍核对归属、代次、运行环境和封闭输入。独立复核还核对完整基线、执行纪元和它自己的回执。命令回执索引列明封闭输入，便于将命名测试引用到实际包含该测试的运行。简短编号写错时，唯一、逐字相同的已冻结原文可以恢复正确绑定。其他错配保留原有观察和结论，只进入引用修正，未获证实的原要求保持受阻。[续验回归](../../../CoreService/tests/runtime/test_retained_review_handoff.py) · [回执目录回归](../../../CoreService/tests/runtime/test_verification_receipt_catalog.py) · [原文编号回归](../../../CoreService/tests/runtime/test_observation_scenario_repair.py) · [部分受阻报告的补引回归](../../../CoreService/tests/runtime/test_goal_report_identity.py)
+
+原工单明确要求根目录 README 时，正式复核会获得当前快照中对应的确切 README 文件，即使此次补验没有改动或预先读取它。文件必须来自工单自己获准使用的工作副本。限定文档的只读审查仍使用指定文件，其他目录与未获准的文件继续隔离。[工作区范围回归](../../../CoreService/tests/runtime/test_verification_read_scope.py) · [五工单直接读取 README 的回归](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py)
 
 多个工作区分别验收同一条原文时，当前清单与已签发的交付都按页解析每个参与方的证据。每个答复须属于该工单的原会话，并匹配运行代次、消息版本和内容摘要。历史交付另外核对签发时的证据摘要。任一方归档或证据过期会使整个共同要求回到待核对。客户端可直接读取已确认的原消息，一份答复覆盖多项要求时只读取一次并列出全部编号。连接到未提供原会话编号的旧服务时，客户端仍会先核对对应工单。[双方以不同顺序完成及归档后的回归](../../../CoreService/tests/api/test_hyperagent_independent_acceptance.py) · [报告与跨会话回归](../../../StudioClient/tests/hyperagent-delivery-answers.test.ts)
 

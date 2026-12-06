@@ -14,7 +14,9 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
     execution, tmp_path, monkeypatch, large
 ):
     command = "check " + ("valid_argument " * 2000 if large else "small")
-    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch, command=command)
+    parent, snapshot = await validation_run(
+        execution, tmp_path, monkeypatch, command=command, input_paths=["file.txt"]
+    )
     candidates = await reusable_processes(parent, snapshot)
     assert len(candidates) == 1
     ((identifier, candidate),) = candidates.items()
@@ -32,6 +34,7 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
         entry = catalog["receipts"][0]
         assert entry["id"] == identifier
         assert entry["exit_code"] == 0
+        assert entry["closed_input_paths"] == ["file.txt"]
         assert artifact_inputs == {entry["evidence_artifact_id"]}
         assert entry["read_artifact"] == {"artifact_id": entry["evidence_artifact_id"]}
         assert entry["read_artifact"]["artifact_id"] != identifier

@@ -64,13 +64,13 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
     names = ["North", "South", "East", "West", "Central"]
     header = (
         "Assign five independent projects in the following five registered workspaces, "
-        "one work order per workspace. Each project must inspect release.txt "
-        "and report its recorded value."
+        "one work order per workspace. Each project must inspect release.txt, "
+        "include a README, and report its recorded value."
     )
     local = (
         "Assign one independent project in this registered workspace, "
-        "one work order for this workspace. Each project must inspect release.txt "
-        "and report its recorded value."
+        "one work order for this workspace. Each project must inspect release.txt, "
+        "include a README, and report its recorded value."
     )
     duties = [
         f"{name}: Inspect release.txt and verify the recorded value for {name}." for name in names
@@ -80,6 +80,8 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
     published = set()
     visited = set()
     inspected = set()
+    inspected_readmes = set()
+    confirmed_handoffs = set()
     held = asyncio.Event()
     reports = [f"{name} records value {i + 1}." for i, name in enumerate(names)]
 
@@ -92,10 +94,26 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
         assert header not in prompt and local in prompt
         visited.add(i)
         if schema == "VerificationReport":
+            verifier_context = "\n".join(str(m["content"]) for m in body["messages"])
+            if all(
+                fact in verifier_context
+                for fact in ("registered_workspace", names[i], "published_result", reports[i])
+            ):
+                confirmed_handoffs.add(i)
+            assert not any(value in verifier_context for j, value in enumerate(reports) if j != i)
             if i == 4:
                 await held.wait()
             if not any(m["role"] == "tool" for m in body["messages"]):
-                return tool_stream([("read_file", {"path": "release.txt"})])
+                return tool_stream(
+                    [
+                        ("read_file", {"path": "release.txt"}),
+                        ("read_file", {"path": "README.md"}),
+                        ("read_file", {"path": "private.txt"}),
+                    ]
+                )
+            if f"Run {names[i]} release check" in verifier_context:
+                inspected_readmes.add(i)
+            assert "PRIVATE_NEIGHBOR_TEXT" not in verifier_context
             report = submission(paths=["release.txt"])["report"]
             row = report["acceptance_items"][0]
             report["acceptance_items"] = [
@@ -150,6 +168,8 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
             directory = tmp_path / name / "project"
             await profile(client, directory, name=name, aliases=[name])
             (directory / "release.txt").write_text(reports[i] + "\n", encoding="utf8")
+            (directory / "README.md").write_text(f"Run {name} release check.\n", encoding="utf8")
+            (directory / "private.txt").write_text("PRIVATE_NEIGHBOR_TEXT\n", encoding="utf8")
         goal = await accepted(client, await allow_dispatch(client), original, "five-receivers")
         path = f"{ROOT}/objectives/{goal}"
         try:
@@ -194,6 +214,8 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
         shared = next(row for row in rows if row["requirement"] == header)
         assert len({p["run_id"] for p in [shared["reply"], *shared["peer_evidence"]]}) == 5
         assert visited == inspected == published == set(range(5))
+        assert inspected_readmes == set(range(5))
+        assert confirmed_handoffs == set(range(5))
         classified = [
             "\n".join(str(m["content"]) for m in json.loads(serialized) if m["role"] == "user")
             for serialized in model_messages

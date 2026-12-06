@@ -38,6 +38,7 @@ from zeekagent.modules.context.api.context_compression_middleware import (
     ContextCompressionMiddleware,
 )
 from zeekagent.modules.context.api.report_context import report_context
+from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.execution.api.graph_budgets import invoke_agent
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 
@@ -87,6 +88,14 @@ class PrimaryEvidenceCollector:
         changed = await snapshots.task_changes(changed)
         reusable = await reusable_processes(parent, snapshot)
         catalog = await receipt_catalog_context(parent, reusable)
+        limit = parent.run.execution_limit
+        outcome_context = ""
+        if limit is not None and limit.source_passages_verified:
+            outcome_context, _ = await RunDeliveryContext(
+                parent.journal.database,
+                parent.run,
+                scope_id=parent.configuration.execution_scope_id,
+            ).outcomes(check_name="acceptance", include_history=False)
         configuration = parent.configuration.model_copy(deep=True)
         permissions = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
         assert permissions.agent is not None
@@ -169,7 +178,8 @@ class PrimaryEvidenceCollector:
                 + "\nCurrent changed inputs:\n"
                 + canonical_json(cast(JsonValue, changed))
                 + "\nAvailable current execution receipts:\n"
-                + catalog,
+                + catalog
+                + outcome_context,
                 additional_kwargs={"zeek_runtime_context": "verification_collection"},
             ),
         ]

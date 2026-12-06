@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import JsonValue
 from sqlalchemy import exists, func, select
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
@@ -10,11 +11,26 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.task_constraints import TaskConstraintState
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.context_tables import contexts
-from zeekagent.modules.storage.internal.persistence.conversation_tables import turns
+from zeekagent.modules.storage.internal.persistence.conversation_tables import (
+    sessions,
+    turns,
+    workspaces,
+)
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
+    live_owner,
+    registered_location,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    assignments,
+    target_resolutions,
+    work_items,
+)
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 from zeekagent.modules.storage.internal.persistence.transactions import Database
+from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
 @dataclass(frozen=True)
@@ -37,6 +53,50 @@ class RunDeliveryQueries:
 
         async with self._database.engine.connect() as connection:
             return await native_source_outcomes.native_source_outcomes(connection, run)
+
+    async def registered_workspace(self, run: Run) -> dict[str, JsonValue] | None:
+        """Describe the currently admitted workspace and copy for this assignment alone."""
+        limit = run.execution_limit
+        if not limit or not limit.source_passages_verified:
+            return None
+        copy = working_copies.c
+        async with self._database.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        live_owner()
+                        .join(target_resolutions, registered_location())
+                        .join(
+                            working_copies,
+                            (copy.id == sessions.c.working_copy_id)
+                            & (copy.session_id == sessions.c.id)
+                            & (copy.workspace_id == workspaces.c.id),
+                        )
+                        .with_only_columns(
+                            work_items.c.id.label("work_item_id"),
+                            workspaces.c.id.label("workspace_id"),
+                            workspaces.c.display_name.label("name"),
+                            workspaces.c.canonical_root.label("registered_root"),
+                            copy.id.label("working_copy_id"),
+                            copy.snapshot_json["root_path"].as_string().label("working_copy_root"),
+                        )
+                        .where(
+                            runs.c.id == run.id,
+                            runs.c.generation == run.generation,
+                            work_items.c.session_id == run.session_id,
+                            work_items.c.id == limit.work_item_id,
+                            assignments.c.run_limit_ref == limit.id,
+                            target_resolutions.c.state == "registered",
+                            target_resolutions.c.workspace["root_path"].as_string()
+                            == workspaces.c.canonical_root,
+                            copy.status == "ready",
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        return dict(row) if row is not None else None
 
     async def read(
         self, run: Run, check_name: str | None, *, include_reports: bool = True

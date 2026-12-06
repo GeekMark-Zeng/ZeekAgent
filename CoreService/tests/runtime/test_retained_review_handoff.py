@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_verification_child_receipts import accepted_child
 from zeekagent.domain.verification import (
@@ -14,6 +15,9 @@ from zeekagent.domain.verification import (
     VerificationSettings,
 )
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    retained_verification_reports,
+)
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
@@ -96,10 +100,6 @@ async def test_final_assignment_keeps_prior_coverage_separate_from_its_own_outco
 async def test_retained_verification_does_not_offer_unproven_or_truncated_judgments(
     execution, tmp_path, monkeypatch, invalid
 ):
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
-        retained_verification_reports,
-    )
-
     parent, snapshot, identifier, repository, task, report = await reviewed_task(
         execution, tmp_path, monkeypatch
     )
@@ -126,6 +126,30 @@ async def test_retained_verification_does_not_offer_unproven_or_truncated_judgme
         parent, snapshot, reusable, max_chars=8 if invalid == "size" else 8192
     )
     assert result == []
+
+
+async def test_continuing_the_same_development_retains_the_accepted_review(
+    execution, tmp_path, monkeypatch
+):
+    parent, snapshot, identifier, _, task, report = await reviewed_task(
+        execution, tmp_path, monkeypatch
+    )
+    runs, *_ = execution
+    run = await accept(runs, parent.run.session_id, key="continue-without-rechecking")
+    continuation = SimpleNamespace(
+        run=run,
+        configuration=await runs.configuration(run.id),
+        copy=parent.copy,
+        journal=parent.journal,
+        processes=parent.processes,
+        observer=SimpleNamespace(invocation_id="next-main-invocation"),
+    )
+    reusable = await reusable_processes(continuation, snapshot)
+    assert identifier in reusable
+    retained = await retained_verification_reports(continuation, snapshot, reusable)
+    assert [(item["task_id"], item["report"]) for item in retained] == [
+        (task.id, report.model_dump(mode="json"))
+    ]
 
 
 async def test_complete_long_verification_report_uses_existing_context_capacity(

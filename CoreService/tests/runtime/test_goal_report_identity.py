@@ -83,6 +83,46 @@ async def test_mixed_verdict_can_address_existing_requirements_by_id_on_first_su
     assert len(calls) == 1
 
 
+async def test_partial_report_can_correct_a_misbound_observation_without_changing_verdicts():
+    report, criteria = follow_up()
+    first, second = criteria
+    observed, blocked = report["acceptance_items"]
+    report.update(status="blocked", user_answer=None)
+    observed.update(criterion_id=first, requirement="The board remained after reloading.")
+    blocked.update(criterion_id=second, requirement=criteria[second], status="blocked")
+    calls = []
+
+    async def handle(actual):
+        calls.append(actual)
+        candidate = (
+            report
+            if len(calls) == 1
+            else {
+                "bindings": [
+                    {
+                        "criterion_id": first,
+                        "item_index": 0,
+                        "evidence_ref": "observation:1",
+                    }
+                ]
+            }
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(candidate))], structured_response=candidate
+        )
+
+    result = (
+        await VerificationOutputFormat(
+            receipt_lookup=available, require_items=True, required_criteria=criteria
+        ).awrap_model_call(request(), handle)
+    ).structured_response
+    assert len(calls) == 2
+    assert result["status"] == "blocked" and result.get("user_answer") is None
+    actual = result["acceptance_items"]
+    assert actual[0] == {**observed, "requirement": criteria[first]}
+    assert actual[1] == blocked
+
+
 @pytest.mark.parametrize("quote_is_real", [True, False])
 async def test_shared_observation_requires_explicit_current_evidence_for_each_original(
     quote_is_real,

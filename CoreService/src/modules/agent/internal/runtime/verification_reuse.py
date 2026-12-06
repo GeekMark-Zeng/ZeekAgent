@@ -283,6 +283,7 @@ async def reusable_processes(
                         "tool": "run_validation",
                         "execution_scope": "readonly_snapshot",
                         "validation_snapshot_id": operation.normalized_action["before_snapshot_id"],
+                        "closed_input_paths": operation.normalized_action.get("closed_input_paths"),
                     }
                     if validation
                     else {}

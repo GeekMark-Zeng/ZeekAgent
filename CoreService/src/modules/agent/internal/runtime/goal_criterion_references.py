@@ -169,6 +169,16 @@ class GoalCriterionGuard:
                         isinstance(text, str) and text in {ref, key, canonical, *labels}
                     ):
                         item = {**item, "criterion_id": key, "requirement": canonical}
+                    elif isinstance(text, str) and text in unique:
+                        # Exact wording identifies this observation without lending it to
+                        # the mistyped slot. That slot still needs its own evidence.
+                        item = {**item, "criterion_id": unique[text], "requirement": text}
+                    elif allow_unbound and isinstance(text, str):
+                        # Keep the observation, but leave the mismatched requirement open
+                        # for the reference-only correction path, even in a blocked report.
+                        item = {
+                            field: value for field, value in item.items() if field != "criterion_id"
+                        }
                 elif (
                     re.fullmatch(r"criterion:[a-f0-9]{16,128}", ref)
                     and len(ref) != len("criterion:") + 64

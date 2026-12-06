@@ -12,6 +12,7 @@ from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     accepted_child_invocations,
 )
+from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
@@ -75,6 +76,7 @@ async def receipt_catalog_context(
                 "kind": "browser" if isinstance(browser, dict) else "command",
                 "command_preview": arguments[:96],
                 "command_preview_complete": len(arguments) <= 96,
+                "closed_input_paths": candidate.get("closed_input_paths"),
                 "evidence_artifact_id": artifact.id,
                 "read_artifact": {"artifact_id": artifact.id},
                 "total_chars": len(content),
@@ -95,6 +97,7 @@ async def receipt_catalog_context(
             "process identity for report citations, not an artifact; never change its prefix. "
             "set max_chars to the needed size within the tool schema, using offsets if required. "
             "The artifact retains complete arguments, observations and receipt metadata. "
+            "A named test can only be cited with the receipt whose closed inputs include it. "
             "A short command_preview is not execution evidence or permission. "
             "Do not repeat a check because its full receipt is stored in an artifact.",
         }
@@ -141,9 +144,14 @@ async def retained_verification_reports(
     if not reusable or max_chars < 2:
         return []
     async with parent.journal.database.engine.connect() as connection:
+        previous = await prior_evidence_runs(connection, parent.run.id)
+        generations = {run_id: source["generation"] for run_id, source in previous.items()}
+        generations[parent.run.id] = parent.run.generation
         tasks = await accepted_child_invocations(
-            connection, {parent.run.id}, parent.configuration.development_id
+            connection, set(generations), parent.configuration.development_id
         )
+        if not tasks:
+            return []
         baseline_rows = (
             await connection.execute(
                 select(
@@ -161,7 +169,7 @@ async def retained_verification_reports(
         if (
             task.contract.purpose != "verification"
             or task.contract.writable_paths
-            or (task.run_id, task.generation) != (parent.run.id, parent.run.generation)
+            or task.generation != generations.get(task.run_id)
             or task.result.get("invocation_id") != task.invocation_id
             or baselines.get(task.baseline_snapshot_id or "") != snapshot["digest"]
         ):
@@ -172,6 +180,8 @@ async def retained_verification_reports(
             continue
         if not report.process_ids or any(
             identifier not in reusable
+            or reusable[identifier].get("run_id") != task.run_id
+            or reusable[identifier].get("generation") != task.generation
             or reusable[identifier].get("invocation_id") != task.invocation_id
             or reusable[identifier].get("delegation_task_id") != task.id
             or reusable[identifier].get("delegation_epoch") != task.execution_epoch
