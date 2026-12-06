@@ -59,7 +59,7 @@ exports.nativeEdit = async function nativeEdit(locator, observations, action) {
       .evaluate(controlState, undefined, { timeout: 250 })
       .catch(() => null);
   const before = await inspect();
-  await action();
+  const result = await action();
   const after = await inspect();
   if (
     observations.formEditBaseline &&
@@ -71,6 +71,7 @@ exports.nativeEdit = async function nativeEdit(locator, observations, action) {
     observations.formEdits ||= new Map();
     observations.formEdits.set(after.key, after);
   }
+  return result;
 };
 
 async function formInventory(page, target) {

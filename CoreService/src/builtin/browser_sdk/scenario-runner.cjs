@@ -1,6 +1,6 @@
 // One action implementation is shared by native workers and the paired desktop host.
 const { perform, snapshot, validateScripts } = require("./actions.cjs");
-const { observe, readDocumentFocus } = require("./observations.cjs");
+const { observe, readDocumentFocus, readViewport } = require("./observations.cjs");
 const { controlDialogs } = require("./dialogs.cjs");
 const { controlFileSelection } = require("./file-selection.cjs");
 
@@ -65,11 +65,20 @@ exports.runScenario = async function runScenario({
           ...result,
         };
       } catch (error) {
+        let text = error.message;
+        if (call.tool === "browser_verify_expression") {
+          const viewport = await readViewport(page).catch(() => null);
+          if (viewport) {
+            const [headline, ...details] = text.split("\n");
+            text = [headline, `Observed geometry in CSS pixels: ${JSON.stringify(viewport)}`,
+              ...details].join("\n");
+          }
+        }
         step = {
           tool: call.tool,
           requirement: call.requirement || "",
           status: "error",
-          text: error.message.slice(0, 8000),
+          text: text.slice(0, 8000),
           files: [],
         };
         const focus = await readDocumentFocus(page);

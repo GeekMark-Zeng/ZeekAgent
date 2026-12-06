@@ -45,6 +45,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
         "browser_take_screenshot",
         "browser_evaluate",
         "browser_resize",
+        "browser_check_viewport",
         "browser_navigate",
         "browser_reload",
         "browser_expect_dialog",

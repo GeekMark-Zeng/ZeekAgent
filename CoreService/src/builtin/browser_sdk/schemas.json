@@ -257,6 +257,7 @@
   },
   "browser_select_option": {
     "type": "object",
+    "description": "Select a choice from a native select. Use exact visible labels for values generated at runtime, or supply known DOM values. Ambiguous labels fail without selecting anything.",
     "properties": {
       "target": {
         "type": "string",
@@ -269,10 +270,19 @@
           "type": "string"
         },
         "minItems": 1
+      },
+      "labels": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "Exact, case-sensitive option labels read from this select in the current page. Use one label for a single-select control."
       }
     },
-    "required": ["target", "values"],
-    "additionalProperties": false
+    "required": ["target"],
+    "oneOf": [{ "required": ["values"] }, { "required": ["labels"] }],
+    "additionalProperties": false,
+    "examples": [{ "target": "#dependent-select", "labels": ["Build"] }]
   },
   "browser_mouse_click_xy": {
     "type": "object",
@@ -404,6 +414,7 @@
   },
   "browser_resize": {
     "type": "object",
+    "description": "Resize in CSS pixels and report separate viewport, document client and document scroll dimensions at this step.",
     "properties": {
       "width": {
         "type": "integer",
@@ -418,6 +429,18 @@
     },
     "required": ["width", "height"],
     "additionalProperties": false
+  },
+  "browser_check_viewport": {
+    "type": "object",
+    "description": "Check the exact CSS viewport size. To check document-level horizontal overflow, set no_horizontal_overflow; compare scroll width to the measured client width. This layout precondition does not replace behavior assertions.",
+    "properties": {
+      "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
+      "height": { "type": "integer", "minimum": 1, "maximum": 8192 },
+      "no_horizontal_overflow": { "type": "boolean" }
+    },
+    "required": ["width", "height"],
+    "additionalProperties": false,
+    "examples": [{ "width": 390, "height": 844, "no_horizontal_overflow": true }]
   },
   "browser_console_messages": {
     "type": "object",

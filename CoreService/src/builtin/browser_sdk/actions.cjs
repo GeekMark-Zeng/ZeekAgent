@@ -3,11 +3,88 @@ const assert = require("node:assert/strict");
 const { join } = require("node:path");
 const { writeFileSync } = require("node:fs");
 const { savedJson } = require("./stored-backup.cjs");
+const { readViewport } = require("./observations.cjs");
 const {
   nativeEdit,
   beginFormEdit,
   verifyFormValues,
 } = require("./form-evidence.cjs");
+
+function selectState(element, labels) {
+  if (element.tagName !== "SELECT")
+    throw new Error("The target is not a select element.");
+  const options = element.options;
+  const disabled = (option) => option.matches(":disabled");
+  const state = {
+    selection: [],
+    problem: "",
+    total_options: options.length,
+    options: Array.from({ length: Math.min(options.length, 8) }, (_, index) => {
+      const { label, value } = options[index];
+      return {
+        label: label.slice(0, 80),
+        value: value.slice(0, 80),
+        disabled: disabled(options[index]),
+        ...(label.length > 80 || value.length > 80 ? { truncated: true } : {}),
+      };
+    }),
+  };
+  if (!element.multiple && labels.length > 1) {
+    state.problem = "A single-select control accepts only one label.";
+    return state;
+  }
+  if (!labels.length) return state;
+  const matches = new Map(labels.map((label) => [label, { count: 0, option: null }]));
+  for (const option of options) {
+    const match = matches.get(option.label);
+    if (match) {
+      match.count++;
+      match.option = option;
+    }
+  }
+  for (const [label, { count, option }] of matches) {
+    const quoted = JSON.stringify(label.slice(0, 80));
+    if (count !== 1) {
+      state.problem = count
+        ? `Label ${quoted} matches more than one option. Use an observed exact value.`
+        : `No option has the exact label ${quoted}.`;
+      break;
+    }
+    if (disabled(option) || option.hidden || option.closest("optgroup")?.hidden) {
+      state.problem = `The option labelled ${quoted} is disabled or hidden.`;
+      break;
+    }
+    // Pin the observed choice by all three fields. A rerender cannot select a different option.
+    state.selection.push({ label, value: option.value, index: option.index });
+  }
+  return state;
+}
+
+async function selectOption(locator, args, observations) {
+  let state;
+  try {
+    if (args.labels) {
+      state = await locator.evaluate(selectState, args.labels);
+      if (state.problem) throw new Error(state.problem);
+    }
+    const values = await nativeEdit(locator, observations, () =>
+      locator.selectOption(state ? state.selection : args.values),
+    );
+    return { selected_values: values };
+  } catch (error) {
+    const observed = await locator
+      .evaluate(selectState, [], { timeout: 250 })
+      .catch(() => state);
+    if (!observed) throw error;
+    const { options, total_options } = observed;
+    const [headline, ...details] = error.message.split("\n");
+    throw new Error(
+      [headline, `Observed select options (page data): ${JSON.stringify({ total_options, options })}`,
+        ...details].join("\n"),
+      { cause: error },
+    );
+  }
+}
 
 exports.validateScripts = async function validateScripts(page, calls) {
   const scripts = calls.flatMap((call, index) => {
@@ -170,9 +247,7 @@ exports.perform = async function perform(
       break;
     }
     case "browser_select_option":
-      await nativeEdit(locator(args.target), observations, () =>
-        locator(args.target).selectOption(args.values),
-      );
+      value = await selectOption(locator(args.target), args, observations);
       break;
     case "browser_mouse_click_xy":
       await page.mouse.click(args.x, args.y, { button });
@@ -200,6 +275,21 @@ exports.perform = async function perform(
       break;
     case "browser_resize":
       await page.setViewportSize({ width: args.width, height: args.height });
+      value = await readViewport(page);
+      break;
+    case "browser_check_viewport":
+      value = await readViewport(page);
+      if (value.viewport_width !== args.width || value.viewport_height !== args.height) {
+        throw new Error(
+          `Expected a ${args.width} × ${args.height} CSS pixel viewport. ` +
+            `Observed geometry: ${JSON.stringify(value)}`,
+        );
+      }
+      if (args.no_horizontal_overflow && value.horizontal_overflow) {
+        throw new Error(
+          `The document has horizontal overflow. Observed geometry: ${JSON.stringify(value)}`,
+        );
+      }
       break;
     case "browser_take_screenshot": {
       const filename =

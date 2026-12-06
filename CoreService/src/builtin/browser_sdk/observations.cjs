@@ -2,6 +2,24 @@
 const { appendFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 
+exports.readViewport = async function readViewport(page) {
+  return page.evaluate(() => {
+    const root = document.compatMode === "BackCompat" && document.body
+      ? document.body
+      : document.documentElement;
+    const scroller = document.scrollingElement || root;
+    return {
+      viewport_width: innerWidth,
+      viewport_height: innerHeight,
+      document_client_width: root.clientWidth,
+      document_client_height: root.clientHeight,
+      document_scroll_width: scroller.scrollWidth,
+      document_scroll_height: scroller.scrollHeight,
+      horizontal_overflow: scroller.scrollWidth > root.clientWidth,
+    };
+  });
+};
+
 exports.readDocumentFocus = async function readDocumentFocus(page) {
   try {
     return await page.evaluate(() => {

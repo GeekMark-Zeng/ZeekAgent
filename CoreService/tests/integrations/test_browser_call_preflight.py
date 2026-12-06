@@ -15,6 +15,16 @@ from zeekagent.modules.capabilities.browser.internal.integrations import browser
         ("browser_evaluate", {"function": "() => 1", "expected": 1}, "Declared fields"),
         ("browser_press_key", {"keys": ["Enter"]}, "key"),
         ("browser_resize", {"width": "390", "height": 844}, "width"),
+        (
+            "browser_check_viewport",
+            {"width": 390, "height": 844, "no_horizontal_overflow": "true"},
+            "no_horizontal_overflow",
+        ),
+        (
+            "browser_select_option",
+            {"target": "#task", "labels": ["Build"], "values": ["known-value"]},
+            "oneOf",
+        ),
         ("browser_press_keys", {"keys": []}, "keys"),
         ("browser_press_keys", {"keys": "ArrowRight"}, "keys"),
         ("browser_press_key", {"key": "ArrowRight", "hold_ms": -1}, "hold_ms"),
