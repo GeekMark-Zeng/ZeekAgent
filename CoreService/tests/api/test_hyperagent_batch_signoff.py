@@ -64,13 +64,13 @@ async def test_five_local_contributions_and_the_joint_rollup_close_seven_origina
     names = ["North", "South", "East", "West", "Central"]
     header = (
         "Assign five independent projects in the following five registered workspaces, "
-        "one work order per workspace. Each project must inspect release.txt, "
-        "include a README, and report its recorded value."
+        "one work order per workspace. Each project must inspect release.txt "
+        "and report its recorded value. Include a README.md."
     )
     local = (
         "Assign one independent project in this registered workspace, "
-        "one work order for this workspace. Each project must inspect release.txt, "
-        "include a README, and report its recorded value."
+        "one work order for this workspace. Each project must inspect release.txt "
+        "and report its recorded value. Include a README.md."
     )
     duties = [
         f"{name}: Inspect release.txt and verify the recorded value for {name}." for name in names

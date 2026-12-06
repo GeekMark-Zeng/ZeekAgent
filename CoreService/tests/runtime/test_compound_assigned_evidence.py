@@ -58,7 +58,7 @@ async def test_only_declared_originals_of_managed_reviews_are_composable(origin)
     assert retained.assigned == ({key} if origin == "host" else set())
 
 
-@pytest.mark.parametrize("fault", [None, "omission", "fabricated", "native", "failed"])
+@pytest.mark.parametrize("fault", [None, "reference", "omission", "fabricated", "native", "failed"])
 def test_combined_source_requires_full_original_text_and_keeps_observed_verdicts(fault):
     data, original_criteria = follow_up()
     rows = data["acceptance_items"]
@@ -93,6 +93,9 @@ def test_combined_source_requires_full_original_text_and_keeps_observed_verdicts
         parts[1]["source_quote"] = "its consistency guarantees."
     if fault == "fabricated":
         parts[0]["evidence_quote"] = "All balances always pass."
+    if fault == "reference":
+        for part in parts:
+            part.pop("evidence_quote")
     patch = {"bindings": [{"criterion_id": criterion, "item_index": None, "parts": parts}]}
     if fault in {"omission", "fabricated", "native"}:
         with pytest.raises(ValueError):
@@ -102,6 +105,6 @@ def test_combined_source_requires_full_original_text_and_keeps_observed_verdicts
     assert result.acceptance_items[:-1] == guard.original.acceptance_items
     merged = result.acceptance_items[-1]
     assert merged.criterion_id == criterion and merged.requirement == required[criterion]
-    assert merged.status == result.status == ("failed" if fault else "passed")
+    assert merged.status == result.status == ("failed" if fault == "failed" else "passed")
     assert merged.process_ids == ["process-real"] and merged.dependency_paths == ["app.py"]
     assert all(row["evidence"] in merged.evidence for row in rows)

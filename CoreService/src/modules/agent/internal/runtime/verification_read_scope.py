@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 ROOT_README = re.compile(
-    r"(?<![a-z0-9_./\\-])(?:\./)?(readme(?:\.[a-z0-9]+)?)(?![a-z0-9_./\\-])",
+    r"(?<![a-z0-9_./\\-])(?:\./)?(readme(?:\.[a-z0-9]+)*)(?![a-z0-9_/\\-])",
     re.IGNORECASE,
 )
 README_VARIANTS = {"readme.md", "readme.markdown", "readme.rst", "readme.txt"}

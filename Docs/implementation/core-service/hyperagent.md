@@ -510,6 +510,8 @@ Windows 打包版已验证两种情况。第一条消息直接给出已完成的
 
 在同一个开发任务续验时，服务为复核者保留来自兼容历史运行的命令回执和已采纳的只读复核。命令回执仍核对归属、代次、运行环境和封闭输入。独立复核还核对完整基线、执行纪元和它自己的回执。命令回执索引列明封闭输入，便于将命名测试引用到实际包含该测试的运行。简短编号写错时，唯一、逐字相同的已冻结原文可以恢复正确绑定。其他错配保留原有观察和结论，只进入引用修正，未获证实的原要求保持受阻。[续验回归](../../../CoreService/tests/runtime/test_retained_review_handoff.py) · [回执目录回归](../../../CoreService/tests/runtime/test_verification_receipt_catalog.py) · [原文编号回归](../../../CoreService/tests/runtime/test_observation_scenario_repair.py) · [部分受阻报告的补引回归](../../../CoreService/tests/runtime/test_goal_report_identity.py)
 
+一条原要求需要多项观察时，补引可以引用本次报告中完整、原样保留的观察，避免重新抄写证据。原要求仍须按原顺序完整覆盖，至少使用两项不同的观察及实际执行回执。指定局部引文时，服务逐字核对原观察。失败或受阻观察的结论随绑定一并保留。[复合要求补引回归](../../../CoreService/tests/runtime/test_compound_assigned_evidence.py)
+
 原工单明确要求根目录 README 时，正式复核会获得当前快照中对应的确切 README 文件，即使此次补验没有改动或预先读取它。文件必须来自工单自己获准使用的工作副本。限定文档的只读审查仍使用指定文件，其他目录与未获准的文件继续隔离。[工作区范围回归](../../../CoreService/tests/runtime/test_verification_read_scope.py) · [五工单直接读取 README 的回归](../../../CoreService/tests/api/test_hyperagent_batch_signoff.py)
 
 多个工作区分别验收同一条原文时，当前清单与已签发的交付都按页解析每个参与方的证据。每个答复须属于该工单的原会话，并匹配运行代次、消息版本和内容摘要。历史交付另外核对签发时的证据摘要。任一方归档或证据过期会使整个共同要求回到待核对。客户端可直接读取已确认的原消息，一份答复覆盖多项要求时只读取一次并列出全部编号。连接到未提供原会话编号的旧服务时，客户端仍会先核对对应工单。[双方以不同顺序完成及归档后的回归](../../../CoreService/tests/api/test_hyperagent_independent_acceptance.py) · [报告与跨会话回归](../../../StudioClient/tests/hyperagent-delivery-answers.test.ts)

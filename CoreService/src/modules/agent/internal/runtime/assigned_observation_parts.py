@@ -13,7 +13,11 @@ from zeekagent.domain.verification import AcceptanceEvidence
 class ObservedPart(StrictModel):
     source_quote: Annotated[str, Field(min_length=1, max_length=2048)]
     evidence_ref: Annotated[str, Field(pattern=r"^observation:[1-9][0-9]{0,1}$")]
-    evidence_quote: Annotated[str, Field(min_length=1, max_length=4096)]
+    evidence_quote: Annotated[str, Field(min_length=1, max_length=4096)] | None = Field(
+        default=None,
+        description="Omit to use the complete exact observation identified by evidence_ref. "
+        "If present, this must be a verbatim excerpt of that observation.",
+    )
 
 
 def assigned_review_context(
@@ -47,7 +51,7 @@ def combine_observations(
         if index >= len(observed):
             raise ValueError("Use an observation from this report.")
         item = observed[index]
-        excerpt = part.evidence_quote.strip()
+        excerpt = item.evidence if part.evidence_quote is None else part.evidence_quote.strip()
         if item.obligation_id or not excerpt or excerpt not in item.evidence:
             raise ValueError("Quote unchanged evidence from the selected observation.")
         if item.status == "passed" and not (
@@ -71,7 +75,7 @@ def combine_observations(
         else "blocked"
         if "blocked" in statuses
         else "passed",
-        evidence="\n".join(evidence),
+        evidence="\n".join(dict.fromkeys(evidence)),
         dependency_paths=sorted(
             {path for item in sources.values() for path in item.dependency_paths}
         ),

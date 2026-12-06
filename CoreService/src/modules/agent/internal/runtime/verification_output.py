@@ -637,8 +637,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if criteria.assigned:
                         instruction += (
                             " For a composable original proved by multiple current observations, "
-                            "use parts with null item_index. Quote the entire original in order "
-                            "and the exact evidence for each part. Leave evidence gaps unverified."
+                            "use parts with null item_index. Quote the entire original in order. "
+                            "Use each observation_ref as evidence_ref and omit evidence_quote to "
+                            "retain its exact evidence. Quote an excerpt only when necessary. "
+                            "Leave evidence gaps unverified."
                         )
                 else:
                     assert references is not None
