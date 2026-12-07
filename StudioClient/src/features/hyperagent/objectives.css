@@ -67,6 +67,78 @@
   flex: 1;
   border: 0;
 }
+.hyper-dialogue .message { margin-block-end: 9px; }
+.hyper-dialogue .message.user:not([aria-busy="true"]) > .message-content { padding-inline-end: 36px; }
+.hyper-dialogue .message[data-message-id]:focus > .message-content { outline: 1px solid var(--blue); outline-offset: -1px; }
+.hyper-chat-time {
+  display: block;
+  margin-block: 17px 12px;
+  text-align: center;
+  font-size: .84em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.hyper-chat-time:first-child { margin-block-start: 0; }
+.hyper-user-actions:has(> .hyper-copy-message:only-child) { position: absolute; inset: 0; pointer-events: none; }
+.hyper-user-actions .hyper-copy-message {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  opacity: 0;
+  pointer-events: auto;
+}
+.hyper-dialogue .message.user:is(:hover, :focus-within) .hyper-copy-message { opacity: 1; }
+.hyper-quote-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin-block-end: 6px;
+  padding: 6px 9px;
+  border: 0;
+  border-inline-start: 2px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--hover);
+  text-align: start;
+  font-size: .88em;
+  line-height: 1.4;
+}
+.hyper-quote-preview:is(button:hover, button:focus-visible) { color: var(--text); }
+.hyper-quote-preview > svg { flex: none; }
+.hyper-quote-preview > span {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.hyper-composer > .hyper-quote-preview { margin: 0; }
+.hyper-quote-menu {
+  position: fixed;
+  z-index: 100;
+  inline-size: 160px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 7px 22px rgb(0 0 0 / 25%);
+}
+.hyper-quote-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+.hyper-quote-menu button:is(:hover, :focus-visible) { background: var(--hover); }
 .hyper-dialogue .message.assistant {
   inline-size: fit-content;
   max-inline-size: min(100%, 48rem);
@@ -98,14 +170,6 @@
   color: var(--muted);
 }
 .hyper-goal-source { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
-.hyper-signature {
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.hyper-signature-author { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: 600; }
-.hyper-signature-author svg { flex: none; color: var(--blue); }
-.hyper-signature-model { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hyper-signature time { flex: none; white-space: nowrap; }
 .hyper-message > .message-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .hyper-message > .message-content > div + div { margin-top: 0; }
 .hyper-reply-excerpt { margin: 0; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }

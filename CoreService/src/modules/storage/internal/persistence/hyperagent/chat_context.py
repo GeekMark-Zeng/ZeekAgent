@@ -119,4 +119,5 @@ async def chat_context(
         "objective": facts,
         "designated_files": [file.model_dump(mode="json") for file in body.file_handoffs],
         "continues_a_selected_result": body.continue_from is not None,
+        **({"quoted_message": body.reply_to.excerpt} if body.reply_to is not None else {}),
     }

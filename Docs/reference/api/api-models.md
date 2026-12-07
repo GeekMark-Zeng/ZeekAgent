@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.177; 535 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.178; 536 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -377,6 +377,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| reply_to | no | `(Schemas["HyperMessageQuote"] \| null)` | Optional quote for a conversation message. The server validates its source in the same conversation. |
 | interpretation | no | `("conversation" \| null)` |  |
 | continue_from | no | `(Schemas["HyperReportReference"] \| null)` |  |
 | file_handoffs | no | `Array<Schemas["HyperFileHandoff"]>` |  |
@@ -606,6 +607,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| reply_to | no | `(Schemas["HyperMessageQuote"] \| null)` |  |
 | reporting | no | `(Schemas["HyperDeliveryReporting"] \| null)` | default: null |
 | additional_targets_plan_revision | no | `(number \| null)` | Active plan extended by this original user input. |
 | workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` |  |
@@ -639,6 +641,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| reply_to | no | `(Schemas["HyperMessageQuote"] \| null)` |  |
 | id | yes | `string` | minLength: 1 |
 | conversation_id | yes | `string` | minLength: 1 |
 | text | yes | `string` |  |
@@ -651,6 +654,17 @@ Additional properties: false. Conditional definitions: none.
 | objective_id | no | `(string \| null)` |  |
 | input_id | no | `(string \| null)` |  |
 | activity | no | `("queued" \| "running" \| "cancelling" \| null)` |  |
+
+## HyperMessageQuote
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | yes | `string` | minLength: 1; maxLength: 256 |
+| excerpt | yes | `string` | minLength: 1; maxLength: 240 |
+| objective_id | no | `(string \| null)` | Source objective resolved by the server. Omitted for conversation-only messages. |
+| source_task_id | no | `(string \| null)` | Workspace work item resolved by the server for a progress report. |
 
 ## HyperConversationTurnPage
 

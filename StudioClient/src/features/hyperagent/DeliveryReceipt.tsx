@@ -45,7 +45,7 @@ export function DeliveryReceipt({ receipt, current, completion }: {
   const sources = records(decision.citations).map(citation => record(citation.source));
   const skipped = number(receipt.unverified_optional_count);
   return (
-    <CoordinatorReply id={`delivery-${text(receipt.id)}`} instant={text(receipt.published_at)}>
+    <CoordinatorReply id={`delivery-${text(receipt.id)}`}>
       <header className="hyper-reply-status" data-tone={current ? "success" : undefined}>
         <Glyph name={current ? "check" : "history"} size={15} />
         <strong>{t(current ? "Objective delivered" : "Previously delivered")}</strong>

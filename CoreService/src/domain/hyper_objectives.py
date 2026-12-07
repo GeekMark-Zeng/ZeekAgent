@@ -9,6 +9,7 @@ from pydantic.json_schema import SkipJsonSchema
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
 from zeekagent.domain.hyper_joint import HyperJointCheck, HyperSourceVersion
+from zeekagent.domain.hyper_message_quote import HyperMessageQuote
 from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_profile_commands import HyperProfileEdit
 from zeekagent.domain.hyper_reporting import HyperDeliveryReporting
@@ -95,6 +96,7 @@ class HyperInputSubmit(HyperEpochRequest):
     interpretation: Literal["conversation"] | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    reply_to: HyperMessageQuote | None = Field(default=None, exclude_if=lambda value: value is None)
     continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_settings: HyperExecutionPreferences | None = None
     file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
@@ -122,6 +124,12 @@ class HyperInputSubmit(HyperEpochRequest):
         if not value.strip():
             raise ValueError("Enter a coordination message.")
         return value
+
+    @model_validator(mode="after")
+    def quote_requires_conversation(self) -> Self:
+        if self.reply_to is not None and self.interpretation != "conversation":
+            raise ValueError("Reply to quoted messages through the conversation.")
+        return self
 
 
 class HyperInputReceipt(StrictModel):
@@ -267,6 +275,7 @@ class HyperInputSummary(StrictModel):
     id: str
     issuer_kind: Literal["user", "coordinator"]
     text: str
+    reply_to: HyperMessageQuote | None = Field(default=None, exclude_if=lambda value: value is None)
     input_revision: PositiveInt
     delivery_state: str
     reporting: HyperDeliveryReporting | None = Field(default=None, exclude_if=lambda v: v is None)

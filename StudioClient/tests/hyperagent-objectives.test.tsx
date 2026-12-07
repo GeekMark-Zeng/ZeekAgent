@@ -158,10 +158,10 @@ it("opens objective history from the current title and returns focus after Escap
   expect(picker.textContent).toContain(goal.title);
 });
 
-it("copies only the original request and attributes the plan to its recorded model and time", async () => {
+it("copies only the original request and shows time groups from the recorded instruction and reply", async () => {
   const goal = { id: "ledger", title: "Quarterly ledger", intent: "active", version: 3, input_revision: 1 };
   const instruction = "Check the first total.\nKeep the second total unchanged.";
-  const submitted = "2026-11-17T07:15:00Z", answered = "2026-11-17T07:17:00Z";
+  const submitted = "2026-11-17T07:15:00Z", answered = "2026-11-17T07:21:00Z";
   const row = {
     id: "source", issuer_kind: "user", text: instruction, created_at: submitted, input_revision: 1,
     planning: { status: "proposed", summary: "Inspect both totals", job_id: "first-job",
@@ -182,15 +182,15 @@ it("copies only the original request and attributes the plan to its recorded mod
     fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
     fireEvent.click(await screen.findByRole("button", { name: goal.title }));
     const user = await screen.findByRole("group", { name: "You" });
-    expect(user.querySelector("time")?.dateTime).toBe(submitted);
+    expect(user.previousElementSibling?.getAttribute("datetime")).toBe(submitted);
+    expect(user.querySelector("time")).toBeNull();
     fireEvent.click(within(user).getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(copied).toHaveBeenCalledWith(instruction));
     const agent = within(screen.getByRole("log")).getByRole("group", { name: "HyperAgent" });
     expect(within(agent).getByText("Inspect both totals")).toBeTruthy();
-    const signature = within(agent.querySelector("footer")!);
-    expect(signature.getByRole("time").getAttribute("datetime")).toBe(answered);
-    expect(signature.getByText("reviewer")).toBeTruthy();
-    expect(signature.queryByLabelText("Recorded model")).toBeNull();
+    expect(agent.previousElementSibling?.getAttribute("datetime")).toBe(answered);
+    expect(agent.getAttribute("title")).toBe("reviewer · Local");
+    expect(agent.querySelector("footer, time")).toBeNull();
   } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original);
     else Reflect.deleteProperty(navigator, "clipboard");
@@ -1296,9 +1296,8 @@ it("shows a proposal beside its source message and the reason another decision w
   fireEvent.click(await screen.findByRole("button", { name: "Review totals" }));
   const first = (await screen.findByText("Compare counts")).closest("article");
   expect(first?.textContent).toContain("Reconcile totals");
-  expect(first?.textContent).toContain("first · Desk");
+  expect(first?.querySelector('[title="first · Desk"]')).not.toBeNull();
   expect(first?.textContent).not.toContain("provider_17");
-  expect(first?.querySelector('[title="provider_17/first"]')).not.toBeNull();
   expect(first?.textContent).toContain("Ledger");
   expect(screen.getByText("Recheck").closest("article")?.textContent).toContain(
     "Earlier messages are restricted to their original model route.",

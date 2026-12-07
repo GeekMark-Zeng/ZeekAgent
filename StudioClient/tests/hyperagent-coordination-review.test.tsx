@@ -149,7 +149,7 @@ it("keeps a previous delivery with its original input and exact workspace link",
   expect((await screen.findByRole("button", { name: "Delivery checklist" })).getAttribute("aria-expanded")).toBe("false");
   const previous = (await screen.findByText("Previously delivered")).closest<HTMLElement>(".message.assistant")!;
   expect(previous.parentElement?.textContent).toContain("Ledger request 1");
-  expect(previous.querySelector("footer time")?.getAttribute("datetime")).toBe(completed(1).published_at);
+  expect(previous.previousElementSibling?.getAttribute("datetime")).toBe(completed(1).published_at);
   expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
   fireEvent.click(within(previous).getByRole("button", { name: "Open workspace conversation · Ledger Web" }));
   expect(client.selectWorkspace).toHaveBeenCalledWith("web");

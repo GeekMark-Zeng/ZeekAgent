@@ -28,6 +28,7 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     ModelLookup,
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobLeaseLost, JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.chat_quotes import scoped_quote
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversations import require_chat
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
@@ -285,6 +286,10 @@ class ConversationTurnJournal:
                 if parent is None:
                     raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Objective not found.", 404)
                 owner, version, context_epoch = parent
+            stored_request = request
+            if body.reply_to is not None:
+                quote = await scoped_quote(conn, owner, body.reply_to)
+                stored_request = {**request, "reply_to": quote.model_dump(mode="json")}
             if owner:
                 await require_chat(conn, owner)
                 await conn.execute(
@@ -309,7 +314,7 @@ class ConversationTurnJournal:
                     conversation_id=owner,
                     request_key=key,
                     request_digest=digest,
-                    body=request,
+                    body=stored_request,
                     scope_goal=goal,
                     objective_id=goal,
                     scope_version=version,
@@ -454,6 +459,7 @@ class ConversationTurnJournal:
                     turns.id,
                     turns.conversation_id,
                     turns.body["text"].as_string().label("text"),
+                    turns.body["reply_to"].label("reply_to"),
                     turns.status,
                     turns.created_at,
                     turns.responded_at,

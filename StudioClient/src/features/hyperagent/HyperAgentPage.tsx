@@ -23,6 +23,7 @@ import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { SynthesisCard } from "./DeliveryCards";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
+import type { MessageQuote } from "./ConversationQuotes";
 import {
   ObjectiveStatusDrawer,
   useObjectiveLayout,
@@ -294,6 +295,7 @@ function Coordination({
   });
   const [view, setView] = useState<"conversation" | "directory">("conversation");
   const [watchTurn, setWatchTurn] = useState("");
+  const [quoteJump, setQuoteJump] = useState<MessageQuote>();
   const [history, setHistory] = useState(false);
   const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
   const historyId = useId();
@@ -413,6 +415,7 @@ function Coordination({
   }, [api, id, visible]);
   function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
     setWatchTurn("");
+    setQuoteJump(undefined);
     setSelectedTask(null);
     sourceButton.current = null;
     setFocus(destination);
@@ -607,6 +610,7 @@ function Coordination({
               scope={scope}
               epoch={epoch}
               detail={detail.row}
+              objectiveLoading={visible && !detail.loaded && !detail.error}
               coordinationEnabled={enabled}
               openNoticeObjective={select}
               canSend={
@@ -617,6 +621,11 @@ function Coordination({
               }
               select={value => select(value, undefined, "", activeChat)}
               watchTurn={watchTurn}
+              quoteJump={quoteJump}
+              jumpQuote={quote => {
+                select(quote.objective_id ?? "", undefined, "", activeChat);
+                setQuoteJump({ ...quote });
+              }}
               acceptTurn={(chatId, turn) => {
                 if (chatId !== activeChat) select(id, undefined, "", chatId);
                 setWatchTurn(turn);

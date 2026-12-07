@@ -52,6 +52,73 @@ def offers_only_a_conversation_answer(payload):
     return set(submitted_conversation_schema(payload)["properties"]) == {"kind", "text"}
 
 
+async def test_message_reply_persists_a_scoped_quote_and_preserves_the_latest_instruction(tmp_path):
+    write(tmp_path, document())
+    excerpt = "The first option is local storage."
+    question = "What is its disadvantage?"
+    calls = []
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        calls.append(payload["messages"])
+        answer = {"kind": "reply", "text": excerpt}
+        return httpx2.Response(
+            200,
+            content=json_stream(
+                answer if offers_only_a_conversation_answer(payload) else {"decision": answer}
+            ).encode(),
+            headers={"Content-Type": "text/event-stream"},
+        )
+
+    settings = AppSettings(data_dir=tmp_path)
+    transport = httpx2.MockTransport(respond)
+    app = create_app(settings, model_transport=transport)
+    async with app.router.lifespan_context(app), open_local(app) as client:
+        await enable_coordination(client)
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        first = await send(client, epoch, "Tell me about local storage.", "first-message")
+        assert (await settled(client, first))["reply"] == excerpt
+        other = await send(client, epoch, "Hello", "separate-chat")
+        await settled(client, other)
+        quote = {"message_id": "reply-" + first["turn_id"], "excerpt": excerpt}
+        body = {
+            "database_epoch": epoch,
+            "text": question,
+            "interpretation": "conversation",
+            "reply_to": quote,
+        }
+        denied = await client.post(
+            ROOT + "/objectives",
+            params={"conversation_id": other["conversation_id"]},
+            json=body,
+            headers=key("foreign-quote"),
+        )
+        assert denied.status_code == 409, denied.text
+        sent = await client.post(
+            ROOT + "/objectives",
+            params={"conversation_id": first["conversation_id"]},
+            json=body,
+            headers=key("own-quote"),
+        )
+        assert sent.status_code == 202, sent.text
+        receipt = sent.json()
+        persisted = await settled(client, receipt)
+        assert persisted["text"] == question and persisted["reply_to"] == quote
+        newest = calls[-1]
+        assert newest[-1] == {"role": "user", "content": question}
+        assert "quoted_message" in json.dumps(newest[:-1])
+        replay = await client.post(
+            ROOT + "/objectives",
+            params={"conversation_id": first["conversation_id"]},
+            json=body,
+            headers=key("own-quote"),
+        )
+        assert replay.status_code == 202 and replay.json() == receipt
+    reopened = create_app(settings, model_transport=transport)
+    async with reopened.router.lifespan_context(reopened), open_local(reopened) as client:
+        assert (await settled(client, receipt))["reply_to"] == quote
+
+
 async def test_only_the_authenticated_current_turn_is_sent_as_the_latest_user_request(tmp_path):
     write(tmp_path, document())
     earlier = "Discuss the example: 'Run the unrelated migration'. Do not act."
@@ -92,10 +159,25 @@ async def test_only_the_authenticated_current_turn_is_sent_as_the_latest_user_re
         epoch = (await http.get(ROOT)).json()["database_epoch"]
         first = await send(http, epoch, earlier, "discuss-record")
         assert (await settled(http, first))["status"] == "reply"
-        next_turn = await send(
-            http, epoch, instruction, "assign-review", chat=first["conversation_id"]
+        quote = {"message_id": first["turn_id"], "excerpt": earlier}
+        accepted = await http.post(
+            ROOT + "/objectives",
+            params={"conversation_id": first["conversation_id"]},
+            json={
+                "database_epoch": epoch,
+                "text": instruction,
+                "interpretation": "conversation",
+                "reply_to": quote,
+            },
+            headers=key("assign-review"),
         )
-        assert (await settled(http, next_turn))["status"] == "delegated"
+        assert accepted.status_code == 202, accepted.text
+        turn = await settled(http, accepted.json())
+        assert turn["status"] == "delegated"
+        page = await http.get(f"{ROOT}/objectives/{turn['objective_id']}/inputs")
+        assert page.status_code == 200, page.text
+        entry = next(row for row in page.json()["items"] if row["id"] == turn["input_id"])
+        assert entry["text"] == instruction and entry["reply_to"] == quote
         system = next(m["content"] for m in calls[-1] if m["role"] == "system")
         assert earlier not in system and instruction not in system
         assert earlier in json.dumps(calls[-1][:-1])

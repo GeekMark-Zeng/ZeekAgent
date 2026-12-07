@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
-import { InputHistory } from "../src/features/hyperagent/ObjectiveConversation";
+import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -40,6 +40,149 @@ function mount(content: ReactNode, context = clientContext()) {
   const view = render(wrap(content));
   return (next: ReactNode) => view.rerender(wrap(next));
 }
+
+it("shows time above the first bubble and after gaps, without per-message signatures", async () => {
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperConversationTurns" ? [
+    { id: "third", status: "reply", text: "Third question", reply: "Third answer",
+      created_at: "2026-12-06T12:00:00Z", responded_at: "2026-12-06T12:00:30Z" },
+    { id: "second", status: "reply", text: "Second question", reply: "Second answer",
+      created_at: "2026-12-05T01:04:00Z", responded_at: "2026-12-05T01:10:00Z" },
+    { id: "first", status: "reply", text: "First question", reply: "First answer",
+      created_at: "2026-12-05T01:00:00Z", responded_at: "2026-12-05T01:00:30Z" },
+  ] : [] }));
+  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText("Second answer");
+  const timeLabels = [...log.querySelectorAll("time")];
+  expect(timeLabels.map(label => label.dateTime)).toEqual([
+    "2026-12-05T01:00:00Z", "2026-12-05T01:10:00Z", "2026-12-06T12:00:00Z",
+  ]);
+  expect(log.querySelector(".message time, .message-sender, .hyper-signature")).toBeNull();
+});
+
+it("shows a new time above the next day's first bubble even after a short pause", async () => {
+  const before = new Date(2026, 11, 5, 23, 58).toISOString();
+  const after = new Date(2026, 11, 6, 0, 1).toISOString();
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperConversationTurns" ? [
+    { id: "turn", status: "reply", text: "Late question", reply: "Early answer",
+      created_at: before, responded_at: after },
+  ] : [] }));
+  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  const answer = await screen.findByText("Early answer");
+  expect(answer.closest(".message")?.previousElementSibling?.getAttribute("datetime")).toBe(after);
+  expect(screen.getByRole("log").querySelector("time")?.dateTime).toBe(before);
+});
+
+it("quotes an assistant reply through the context menu and sends it separately from the text", async () => {
+  bridge.request.mockImplementation(async op => {
+    if (op === "createHyperObjective") return ok({ conversation_id: "chat", turn_id: "new-turn" });
+    if (op === "listHyperConversationTurns") return ok({ items: [
+      { id: "earlier", status: "reply", text: "How do we save it?", reply: "Use local storage." },
+    ] });
+    return ok({ items: [] });
+  });
+  mount(<ObjectiveConversation id="" conversation="chat" scope="local" epoch="db" detail={{}} canSend
+    select={vi.fn()} clearFocus={vi.fn()} />);
+  fireEvent.contextMenu(await screen.findByText("Use local storage."), { clientX: 160, clientY: 100 });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Reply" }));
+  expect(within(screen.getByRole("group", { name: "Quoted message" })).getByText("Use local storage.")).toBeTruthy();
+  const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "Why use it?" } });
+  fireEvent.submit(editor.closest("form")!);
+  expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", expect.objectContaining({
+    body: expect.objectContaining({ text: "Why use it?",
+      reply_to: { message_id: "reply-earlier", excerpt: "Use local storage." } }),
+  }));
+});
+
+it("loads older history and focuses the quoted original without replacing the reply", async () => {
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op !== "listHyperConversationTurns") return ok({ items: [] });
+    return ok(options.query?.cursor ? { items: [
+      { id: "original", status: "reply", text: "Original question", reply: "Original answer" },
+    ] } : { items: [
+      { id: "recent", status: "reply", text: "Why did you choose that?", reply: "A recent reply",
+        reply_to: { message_id: "reply-original", excerpt: "Original answer" } },
+    ], next_cursor: "older" });
+  });
+  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  const log = within(screen.getByRole("log"));
+  fireEvent.click(await log.findByRole("button", { name: "Jump to quoted message" }));
+  const earlier = await log.findByText("Original answer", { selector: ".markdown-body p" });
+  expect(document.activeElement).toBe(earlier.closest(".message.assistant"));
+  expect(log.getByText("A recent reply")).toBeTruthy();
+});
+
+it("can quote a user message and remove its preview without changing the draft", async () => {
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperConversationTurns" ? [
+    { id: "first", status: "reply", text: "How are we doing?", reply: "Ready." },
+  ] : [] }));
+  mount(<ObjectiveConversation id="" conversation="chat" scope="local" epoch="db" detail={{}} canSend
+    select={vi.fn()} clearFocus={vi.fn()} />);
+  const editor = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "Please explain." } });
+  fireEvent.contextMenu(await screen.findByText("How are we doing?"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Reply" }));
+  const quote = screen.getByRole("group", { name: "Quoted message" });
+  expect(within(quote).getByText("How are we doing?")).toBeTruthy();
+  fireEvent.click(within(quote).getByRole("button", { name: "Remove quote" }));
+  expect(screen.queryByRole("group", { name: "Quoted message" })).toBeNull();
+  expect(editor.value).toBe("Please explain.");
+});
+
+it("opens an earlier workspace progress reply from its original report after the objective ends", async () => {
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "listHyperConversationTurns") return ok({ items: [{ id: "later", status: "reply",
+      text: "Was the opening balance checked?", reply: "Yes.", created_at: "2026-12-05T02:00:00Z",
+      reply_to: { message_id: "progress-original", excerpt: "Opening balance checked.", objective_id: "goal",
+        source_task_id: "ledger-check" } }] });
+    if (op === "listHyperTaskReports") {
+      expect(options.path).toEqual({ task_id: "ledger-check" });
+      expect(options.query).toEqual({ objective_id: "goal", report_id: "original", limit: 1 });
+      return ok({ items: [{ id: "original", summary: "Opening balance checked.", kind: "progress",
+        workspace_name: "Ledger", workspace_id: "ledger", session_id: "ledger-session",
+        created_at: "2026-12-05T01:00:00Z" }] });
+    }
+    return ok({ items: [] });
+  });
+  const context = clientContext();
+  mount(<InputHistory id="goal" conversation="chat" epoch="db" onLatest={0}
+    settledObjective={{ id: "goal", closure: "completed" }} />, context);
+  const log = within(screen.getByRole("log"));
+  fireEvent.click(await log.findByRole("button", { name: "Jump to quoted message" }));
+  const original = await log.findByText("Opening balance checked.", { selector: ".markdown-body p" });
+  expect(document.activeElement).toBe(original.closest(".message.assistant"));
+  fireEvent.click(log.getByRole("button", { name: "Open workspace conversation · Ledger" }));
+  expect(context.selectSession).toHaveBeenCalledWith("ledger-session", undefined);
+});
+
+it("opens the original milestone in another objective of the same chat", async () => {
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "db"]), "active");
+  const context = clientContext();
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "db" });
+    if (op === "getHyperObjective") {
+      const id = options.path.objective_id;
+      return ok({ id, title: `Objective ${id}`, conversation_id: "chat", intent: "active" });
+    }
+    if (op === "getHyperConversation") return ok({ id: "chat", title: "Release chat", objective_count: 2 });
+    if (op === "listHyperConversationTurns" && options.query.objective_id === "active") {
+      return ok({ items: [{ id: "followup", status: "reply", text: "What was the first result?", reply: "Ready.",
+        reply_to: { message_id: "notice-shipped", excerpt: "The prototype is ready.", objective_id: "original" } }] });
+    }
+    if (op === "listHyperNotifications" && options.query.objective_id === "original") {
+      return ok({ items: [{ id: "shipped", objective_id: "original", purpose: "workspace_report", state: "recorded",
+        source: { id: "report", kind: "workspace_report", report_kind: "result", workspace_name: "Web",
+          label: "The prototype is ready." } }] });
+    }
+    return ok({ items: [] });
+  });
+  mount(<HyperAgentPage />, context);
+  fireEvent.click(await screen.findByRole("button", { name: "Jump to quoted message" }));
+  const original = await within(screen.getByRole("log")).findByText("The prototype is ready.");
+  expect(document.activeElement).toBe(original.closest(".message.assistant"));
+  expect(context.notice).not.toHaveBeenCalledWith("Quoted message is unavailable in this conversation.");
+});
 
 it("inserts older conversation turns above the current messages", async () => {
   bridge.request.mockImplementation(async (op, options) => {
@@ -152,7 +295,8 @@ it("shows accepted chat activity in the assistant turn and replaces it with the 
     />,
   );
   expect(assistant().getByRole("heading", { name: "Inventory review" })).toBeTruthy();
-  expect(assistant().getByRole("time").getAttribute("datetime")).toBe("2026-12-01T09:00:00Z");
+  expect(assistant().queryByRole("time")).toBeNull();
+  expect(screen.getByTitle("model")).toBe(screen.getByRole("group", { name: "HyperAgent" }));
   expect(assistant().queryByRole("status", { name: "Run activity" })).toBeNull();
 });
 

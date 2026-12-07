@@ -72,8 +72,8 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
   expect(within(earlyReply as HTMLElement).getByText("Awaiting acceptance")).toBeTruthy();
   expect(within(earlyReply as HTMLElement).queryByText("Decision requested")).toBeNull();
   const blockerReply = within(log).getByText("Review live").closest(".message.assistant");
-  expect(stageReply?.querySelector("footer")?.textContent).toContain("HyperAgent");
-  expect(blockerReply?.querySelector("time")?.getAttribute("datetime")).toBe(notice.published_at);
+  expect(stageReply?.getAttribute("aria-label")).toBe("HyperAgent");
+  expect(blockerReply?.previousElementSibling?.getAttribute("datetime")).toBe(notice.published_at);
   expect(within(log).queryByText("Review other")).toBeNull();
   expect(within(log).getByRole("button", { name: "Review approval" })).toBeTruthy();
   const conversation = log.textContent!;

@@ -156,7 +156,7 @@ ChatTurns = Annotated[ConversationTurnJournal, Depends(chat_journal)]
 def interpret_message(body: HyperInputSubmit, *, existing: bool) -> bool:
     if not body.interpretation:
         return False
-    if body.file_handoffs or body.continue_from:
+    if body.file_handoffs or body.continue_from or body.reply_to:
         return True
     if existing and inquiry_kind(body.text) and body.execution_settings is None:
         return False

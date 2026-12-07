@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.177
+  version: 1.0.0-rc.178
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -499,6 +499,7 @@ components:
     HyperInputSummary: {$ref: './schemas/hyper-objectives.yaml#/HyperInputSummary'}
     HyperConversationReceipt: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationReceipt'}
     HyperConversationTurn: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationTurn'}
+    HyperMessageQuote: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperMessageQuote'}
     HyperConversationTurnPage: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationTurnPage'}
     HyperConversationJobResult: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationJobResult'}
     HyperConversationEventPayload: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationEventPayload'}

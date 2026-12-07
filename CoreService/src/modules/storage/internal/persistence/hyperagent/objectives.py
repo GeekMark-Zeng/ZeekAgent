@@ -185,6 +185,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.source_requiremen
     requirement_page,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    conversation_turns,
     inputs,
     objectives,
     transitions,
@@ -355,11 +356,17 @@ class ObjectiveJournal:
                     "inquiry",
                     "workspace_registrations",
                     "additional_targets_plan_revision",
+                    "reply_to",
                 }
             ]
             statement = (
                 select(
                     *(inputs.c[name] for name in fields),
+                    select(conversation_turns.c.body["reply_to"])
+                    .where(conversation_turns.c.input_id == inputs.c.id)
+                    .correlate(inputs)
+                    .scalar_subquery()
+                    .label("reply_to"),
                     *planning_fields(plan_view),
                     case(
                         (
@@ -425,6 +432,7 @@ class ObjectiveJournal:
             HyperInputSummary.model_validate(
                 {
                     **{name: row[name] for name in fields},
+                    "reply_to": row.reply_to,
                     "planning": planning_receipt(row),
                     "file_handoffs": rules.get(row.id, []),
                     "workspace_registrations": directories.get(row.id, []),

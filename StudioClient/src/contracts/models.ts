@@ -45,6 +45,7 @@ export interface Schemas {
   HyperInputSummary: import("./models/HyperInputSummary").HyperInputSummary;
   HyperConversationReceipt: import("./models/HyperConversationReceipt").HyperConversationReceipt;
   HyperConversationTurn: import("./models/HyperConversationTurn").HyperConversationTurn;
+  HyperMessageQuote: import("./models/HyperMessageQuote").HyperMessageQuote;
   HyperConversationTurnPage: import("./models/HyperConversationTurnPage").HyperConversationTurnPage;
   HyperConversationJobResult: import("./models/HyperConversationJobResult").HyperConversationJobResult;
   HyperConversationEventPayload: import("./models/HyperConversationEventPayload").HyperConversationEventPayload;

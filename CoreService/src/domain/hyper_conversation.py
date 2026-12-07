@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.hyper_message_quote import HyperMessageQuote
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.hyper_source_text import (
     mask_quoted_examples,
@@ -111,9 +112,7 @@ _NUMBERED_PREFIX = r"([1-9][0-9]?)(?:[.)][ \t]+|\u3001[ \t]*)"
 _NUMBERED_LINE = re.compile(
     rf"(?m)^{_NUMBERED_PREFIX}(\S[^\r\n]*(?:\r?\n(?:[ \t]*\r?\n)*[ \t]+\S[^\r\n]*)*)"
 )
-_INLINE_NUMBERED_MARKER = re.compile(
-    rf"(?:^|(?<=[:;\uff1a\uff1b]))[ \t]*{_NUMBERED_PREFIX}(?=\S)"
-)
+_INLINE_NUMBERED_MARKER = re.compile(rf"(?:^|(?<=[:;\uff1a\uff1b]))[ \t]*{_NUMBERED_PREFIX}(?=\S)")
 
 
 def is_conversation_only(message: str, *, selected_result: bool) -> bool:
@@ -155,7 +154,7 @@ def _inline_options(line: str) -> list[str]:
         if last and option.endswith(("?", "\uff1f")):
             sentences = list(prose_sentences(option))
             if sentences:
-                option = option[:sentences[-1][0]].rstrip()
+                option = option[: sentences[-1][0]].rstrip()
         if not re.search(r"\w", option):
             return []
         options.append(option)
@@ -167,9 +166,7 @@ def recent_numbered_options(replies: Iterable[str]) -> list[str]:
     for reply in replies:
         ranges = list(unquoted_ranges(reply))
         items = [
-            item
-            for start, end in ranges
-            for item in _NUMBERED_LINE.finditer(reply, start, end)
+            item for start, end in ranges for item in _NUMBERED_LINE.finditer(reply, start, end)
         ]
         if _sequential_options(items):
             return [item[2].strip() for item in items]
@@ -202,6 +199,7 @@ class HyperConversationTurn(StrictModel):
     id: NonemptyString
     conversation_id: NonemptyString
     text: str
+    reply_to: HyperMessageQuote | None = Field(default=None, exclude_if=lambda value: value is None)
     status: Literal["pending", "reply", "clarify", "delegated", "failed"]
     created_at: datetime
     responded_at: datetime | None = None

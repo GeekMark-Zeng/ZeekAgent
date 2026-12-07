@@ -79,6 +79,10 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       if (op === "getHyperObjective") return ok({ id: "goal", title, intent: "active", work_item_count: 1 });
       if (op === "getHyperNotificationPreferences") return ok({ ...defaults, progress_in_conversation: true });
       if (op === "getHyperLatestProgressReport") return ok({ objective_id: "goal", report: { ...source, excerpt } });
+      if (op === "listHyperObjectiveInputs") return ok({ items: [{
+        id: "follow-up", text: "Which shipment arrived last?", created_at: "2026-12-07T09:00:00Z",
+        reply_to: { message_id: "progress-arrival", excerpt: "C:/shipping/" + "north-loading-yard/".repeat(10) },
+      }] });
       return ok({ items: [] });
     });
     // Select the compact component tree here. Chromium measures the actual control bounds below.
@@ -96,6 +100,10 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         screen.getByRole("button", { name }).dataset.measure = name;
       }
       screen.getByRole("button", { name: "Open workspace conversation · Harbor" }).dataset.measure = "Progress";
+      const reference = screen.getByRole("button", { name: "Jump to quoted message" });
+      reference.dataset.measure = "Quoted message";
+      const divider = reference.closest(".message")?.previousElementSibling as HTMLElement;
+      divider.dataset.measure = "Timestamp";
       markup = container.innerHTML;
     } finally {
       measured.mockRestore();
@@ -123,7 +131,8 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       }[] = JSON.parse(await readFile(join(root, "bounds.json"), "utf8"));
       expect(samples.map(sample => sample.width)).toEqual([635, 560]);
       for (const { width, controls, headingFits } of samples) {
-        expect(controls).toHaveLength(5);
+        expect(controls.map(control => control.name)).toEqual(expect.arrayContaining(["Quoted message", "Timestamp"]));
+        expect(controls).toHaveLength(7);
         const clipped = controls.filter(({ left, right }) => left < 0 || right > width || right <= left);
         expect(clipped, `Controls clipped at ${width}px`).toEqual([]);
         expect(headingFits, `The HyperAgent label must stay readable at ${width}px`).toBe(true);
@@ -298,7 +307,7 @@ it("keeps a muted unread stage in the inbox and links current progress to the wo
   });
   const log = within(screen.getByRole("log"));
   const reply = (await log.findByText(/Counted pallets/)).closest<HTMLElement>(".message.assistant")!;
-  expect(reply.querySelector("footer")?.textContent).toContain("HyperAgent");
+  expect(reply.getAttribute("aria-label")).toBe("HyperAgent");
   fireEvent.click(within(reply).getByRole("button", { name: "Open workspace conversation · Harbor" }));
   expect(client.selectSession).toHaveBeenCalledWith("chat", undefined);
   expect(screen.queryByRole("dialog", { name: "Progress report" })).toBeNull();

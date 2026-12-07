@@ -5,8 +5,7 @@ import { useClient } from "../../state/client-context";
 import { text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { ActivityStatus } from "../conversation/ActivityStatus";
-import { ConversationMessage } from "../conversation/ConversationMessage";
-import { CoordinatorSignature, UserInstruction } from "./CoordinationTranscript";
+import { HyperMessage, UserInstruction } from "./CoordinationTranscript";
 
 const pendingLabels: Record<string, string> = {
   queued: "Queued for execution...",
@@ -53,21 +52,19 @@ export function ConversationTurn({
   const activity = connected
     ? pendingLabels[text(row.activity)] || "Preparing a reply…"
     : "Run updates unavailable";
+  const model = text(row.model_ref);
   return (
     <article>
       <UserInstruction row={row} status="" />
-      <ConversationMessage
+      <HyperMessage
         as="div"
         author="assistant"
         role="group"
         aria-label="HyperAgent"
         aria-busy={active}
-        data-message-id={`reply-${text(row.id)}`}
-        footer={
-          !!row.responded_at && (
-            <CoordinatorSignature model={text(row.model_ref)} instant={text(row.responded_at)} />
-          )
-        }
+        messageId={`reply-${text(row.id)}`}
+        quotable={!pending}
+        title={model.slice(model.indexOf("/") + 1) || undefined}
       >
         {pending ? (
           <ActivityStatus
@@ -99,7 +96,7 @@ export function ConversationTurn({
             {error && <div role="alert">{error}</div>}
           </>
         )}
-      </ConversationMessage>
+      </HyperMessage>
     </article>
   );
 }

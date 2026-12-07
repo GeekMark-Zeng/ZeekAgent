@@ -5,6 +5,10 @@ reviewed: 2026-12-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-07 HyperAgent 消息时间分组和引用回复
+
+双方连续气泡使用居中的时间分隔，首条消息、间隔达到 5 分钟及本地日期变化时显示。右键「回复」生成可移除的灰色引用，发送后可定位同一会话中的原消息，包括历史目标和已结束工单的进度。服务保存引用关系并验证归属，重启后仍可读取。客户端与服务端专项回归、生产构建、560 和 635 像素宽的 Electron 排版检查均已通过。[对话使用说明](../../../guides/studio-client.md#阅读协调进展) · [引用回归](../../../../StudioClient/tests/hyperagent-message-panel.test.tsx)
+
 ## 2026-12-07 HyperAgent 独立汇总工单执行结果
 
 普通委托安全结算后，服务发布一条独立的执行汇总。客户端从同一条对话实时展示完成、失败和未完成的工单，以及可用的工作区会话入口。接口回归覆盖正式验收缺证、失败工单、停止未启动的工单，以及归档后收起原会话入口。客户端回归核对了实时更新、简短气泡和正确跳转。[使用说明](../../../guides/studio-client.md#阅读协调进展) · [服务实现](../../../implementation/core-service/hyperagent.md#工单如何显示实际执行结果)

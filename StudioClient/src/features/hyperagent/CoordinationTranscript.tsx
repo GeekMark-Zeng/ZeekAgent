@@ -1,12 +1,16 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
+import { usePreferences } from "../../preferences";
 import { record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { ConversationMessage } from "../conversation/ConversationMessage";
 import { TranscriptViewport } from "../conversation/ConversationViewport";
-import { MessageFooter, MessageTime } from "../conversation/MessageFooter";
 import { useConversationScroll } from "../conversation/use-conversation-scroll";
+import { CopyTextButton } from "../shared/CopyTextButton";
+import { QuoteActionsContext, QuotePreview, readMessageQuote, useQuoteMenu, type MessageQuote } from "./ConversationQuotes";
+
+const TimeDividers = createContext<ReadonlyMap<string, string>>(new Map());
 
 function asUserMessage(row: RecordValue): RecordValue {
   return {
@@ -29,25 +33,30 @@ export function UserInstruction({
   source?: boolean;
 }) {
   const t = useTranslation();
+  const goal = row.delivery_state !== "workspace_registration" &&
+    record(row.execution_settings).verification_strategy === "goal";
   return (
-    <ConversationMessage
+    <HyperMessage
       as="div"
       author="user"
       role="group"
       aria-label={t("You")}
       aria-busy={pending || undefined}
-      data-message-id={pending ? undefined : text(row.id)}
+      messageId={pending ? undefined : text(row.id)}
+      quoted={readMessageQuote(row.reply_to)}
       footer={
-        <MessageFooter message={asUserMessage(row)} pending={pending}>
-          {row.delivery_state !== "workspace_registration" &&
-            record(row.execution_settings).verification_strategy === "goal" && (
+        <footer className="message-footer hyper-user-actions">
+          {goal && (
               <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
                 <Glyph name="goal" size={12} />
                 Goal
               </small>
             )}
           {status && <span>{t(status)}</span>}
-        </MessageFooter>
+          {!pending && <span className="hyper-copy-message">
+            <CopyTextButton content={text(row.text)} label="Copy message" />
+          </span>}
+        </footer>
       }
     >
       {source ? (
@@ -57,50 +66,56 @@ export function UserInstruction({
       ) : (
         <MarkdownMessage text={text(row.text)} />
       )}
-    </ConversationMessage>
+    </HyperMessage>
   );
 }
 
-export function CoordinatorSignature({
-  model,
-  provider,
-  instant,
-}: {
-  model?: string;
-  provider?: string;
-  instant?: string;
-}) {
+function TimeDivider({ instant }: { instant: string }) {
   const t = useTranslation();
+  const { preferences } = usePreferences();
+  const date = new Date(instant);
+  const today = new Date();
+  const sameDay = date.toDateString() === today.toDateString();
+  const label = date.toLocaleString(preferences.language, {
+    ...(sameDay ? {} : { month: "short", day: "numeric",
+      ...(date.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) }),
+    hour: "2-digit", minute: "2-digit",
+  });
+  return <time className="hyper-chat-time" dateTime={instant} data-no-i18n
+    title={date.toLocaleString(preferences.language)}>{sameDay ? `${t("Today")} ${label}` : label}</time>;
+}
+
+export function HyperMessage({ messageId, quoted, quotable = true, children, ...props }:
+  ComponentProps<typeof ConversationMessage> & { messageId?: string; quoted?: MessageQuote; quotable?: boolean }) {
+  const dividers = useContext(TimeDividers);
+  const actions = useContext(QuoteActionsContext);
+  const instant = messageId && dividers.get(messageId);
   return (
-    <footer className="message-footer hyper-signature" data-no-i18n>
-      <span className="hyper-signature-author">
-        <Glyph name="tower" size={14} />
-        HyperAgent
-      </span>
-      {model && (
-        <span className="hyper-signature-model" title={model}>
-          <span className="sr-only">{t("Recorded model")} </span>
-          <bdi>{model.slice(model.indexOf("/") + 1)}</bdi>
-          {provider && (
-            <>
-              {" "}
-              · <bdi>{provider}</bdi>
-            </>
-          )}
-        </span>
-      )}
-      <MessageTime instant={instant} />
-    </footer>
+    <>
+      {instant && <TimeDivider instant={instant} />}
+      <ConversationMessage {...props} data-message-id={messageId || undefined}
+        onContextMenu={event => {
+          if (quotable && actions?.offer(event.currentTarget, { x: event.clientX, y: event.clientY }))
+            event.preventDefault();
+        }}
+        onKeyDown={event => {
+          if (!quotable || event.key !== "ContextMenu" && (event.key !== "F10" || !event.shiftKey)) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (actions?.offer(event.currentTarget, { x: bounds.left, y: bounds.bottom })) event.preventDefault();
+        }}>
+        {quoted && <QuotePreview quote={quoted} pending={props["aria-busy"] === true} />}
+        {children}
+      </ConversationMessage>
+    </>
   );
 }
 
-export function CoordinatorReply({ id, instant, children }: {
-  id: string; instant?: string; children: ReactNode;
+export function CoordinatorReply({ id, children }: {
+  id: string; children: ReactNode;
 }) {
-  return <ConversationMessage author="assistant" className="hyper-message" data-message-id={id}
-    footer={<CoordinatorSignature instant={instant} />}>
+  return <HyperMessage author="assistant" className="hyper-message" aria-label="HyperAgent" messageId={id}>
     {children}
-  </ConversationMessage>;
+  </HyperMessage>;
 }
 
 export function CoordinationViewport({
@@ -109,6 +124,13 @@ export function CoordinationViewport({
   sent,
   pending,
   sourceId,
+  dividers,
+  onQuote,
+  onJumpQuote,
+  onUnavailableQuote,
+  resolveQuoteAnchor,
+  quoteJump,
+  findOlderQuote,
   children,
 }: {
   rows: RecordValue[];
@@ -116,9 +138,19 @@ export function CoordinationViewport({
   sent: number;
   pending: boolean;
   sourceId?: string;
+  dividers?: ReadonlyMap<string, string>;
+  onQuote?: (quote: MessageQuote) => void;
+  onJumpQuote?: (quote: MessageQuote) => void;
+  onUnavailableQuote?: () => void;
+  resolveQuoteAnchor?: (id: string) => string;
+  quoteJump?: MessageQuote;
+  findOlderQuote?: (message: string) => boolean;
   children: ReactNode;
 }) {
   const scroll = useConversationScroll(sent, data);
+  const { offer, popup } = useQuoteMenu(onQuote);
+  const requested = quoteJump;
+  const handled = useRef<MessageQuote | undefined>(undefined);
   const focused = useRef("");
   const source = sourceId && rows.some((row) => row.id === sourceId) ? sourceId : "";
   useLayoutEffect(() => {
@@ -139,13 +171,26 @@ export function CoordinationViewport({
   useLayoutEffect(() => {
     if (!sourceId && (pending || sent)) scroll.jumpToLatest();
   }, [pending, sent, sourceId, scroll.jumpToLatest]);
+  useLayoutEffect(() => {
+    if (!requested || !scroll.area || handled.current === requested) return;
+    const anchor = resolveQuoteAnchor?.(requested.message_id) ?? requested.message_id;
+    const target = [...scroll.area.querySelectorAll<HTMLElement>(".message[data-message-id]")]
+      .find(element => element.dataset.messageId === anchor);
+    if (target) {
+      handled.current = requested;
+      scroll.jumpToMessage(anchor, true);
+      target.focus({ preventScroll: true });
+    } else if (!findOlderQuote?.(requested.message_id)) {
+      handled.current = requested;
+      onUnavailableQuote?.();
+    }
+  }, [requested, data, scroll.area, scroll.jumpToMessage, findOlderQuote, onUnavailableQuote, resolveQuoteAnchor]);
   return (
-    <TranscriptViewport
-      scroll={scroll}
-      messages={rows.map(asUserMessage)}
-      role="log"
-    >
-      {children}
-    </TranscriptViewport>
+    <QuoteActionsContext.Provider value={{ offer, jump: quote => onJumpQuote?.(quote) }}>
+      <TranscriptViewport scroll={scroll} messages={rows.map(asUserMessage)} role="log">
+        {dividers ? <TimeDividers.Provider value={dividers}>{children}</TimeDividers.Provider> : children}
+      </TranscriptViewport>
+      {popup}
+    </QuoteActionsContext.Provider>
   );
 }

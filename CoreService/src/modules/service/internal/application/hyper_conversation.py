@@ -112,7 +112,9 @@ async def interpret_turn(
         result.model_ref = row.model_ref
         return result
     frozen = FrozenCoordinationModel.model_validate(row.binding)
-    body = HyperInputSubmit.model_validate(row.body).model_copy(update={"interpretation": None})
+    body = HyperInputSubmit.model_validate(row.body).model_copy(
+        update={"interpretation": None, "reply_to": None}
+    )
 
     async def decide(
         attempt: CoordinationAttempt, binding: ModelBinding, result: HyperConversationJobResult

@@ -37,7 +37,7 @@ const executionResults = [
 function ExecutionUpdate({ row }: { row: RecordValue }) {
   const t = useTranslation();
   const results = records(row.execution_summary);
-  return <CoordinatorReply id={`notice-${text(row.id)}`} instant={text(row.published_at)}>
+  return <CoordinatorReply id={`notice-${text(row.id)}`}>
     <header className="hyper-reply-status">
       <Glyph name="checklist" size={15} /> <strong>{t("Workspace execution finished")}</strong>
     </header>
@@ -108,7 +108,7 @@ function WorkspaceUpdate({ row, openObjective }: { row: RecordValue; openObjecti
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
-  return <CoordinatorReply id={`notice-${text(row.id)}`} instant={text(row.published_at)}>
+  return <CoordinatorReply id={`notice-${text(row.id)}`}>
     {row.purpose === "stage" ? <StageUpdate row={row} /> : <>
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t(title)}</strong>{!!source.workspace_name && <>

@@ -16,6 +16,10 @@ HyperConversationReceipt:
   title: HyperConversationReceipt
 HyperConversationTurn:
   properties:
+    reply_to:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperMessageQuote'
+      - type: 'null'
     id:
       type: string
       minLength: 1
@@ -86,6 +90,23 @@ HyperConversationTurn:
   - status
   - created_at
   title: HyperConversationTurn
+HyperMessageQuote:
+  type: object
+  additionalProperties: false
+  required: [message_id, excerpt]
+  properties:
+    message_id: {type: string, minLength: 1, maxLength: 256}
+    excerpt: {type: string, minLength: 1, maxLength: 240}
+    objective_id:
+      description: Source objective resolved by the server. Omitted for conversation-only messages.
+      anyOf:
+      - type: string
+      - type: 'null'
+    source_task_id:
+      description: Workspace work item resolved by the server for a progress report.
+      anyOf:
+      - type: string
+      - type: 'null'
 HyperConversationTurnPage:
   properties:
     items:
