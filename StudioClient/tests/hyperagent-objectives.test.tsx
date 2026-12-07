@@ -197,7 +197,7 @@ it("copies only the original request and attributes the plan to its recorded mod
   }
 });
 
-it("returns from an earlier history page directly to the latest requests in the same objective", async () => {
+it("loads original objective requests above the latest requests in the same conversation", async () => {
   const goal = { id: "ledger", title: "Monthly statements", intent: "paused", input_revision: 4 };
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "database" });
@@ -217,11 +217,11 @@ it("returns from an earlier history page directly to the latest requests in the 
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: goal.title }));
-  fireEvent.click(await screen.findByRole("button", { name: "Older messages" }));
-  await screen.findByText("Original instruction");
-  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
-  await screen.findByText("Most recent instruction");
-  expect(screen.queryByText("Original instruction")).toBeNull();
+  const latest = await screen.findByText("Most recent instruction");
+  fireEvent.click(await screen.findByRole("button", { name: "Load older messages" }));
+  const original = await screen.findByText("Original instruction");
+  expect(original.compareDocumentPosition(latest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("Most recent instruction")).toBe(latest);
   expect(bridge.request.mock.calls.filter(([op]) => op === "submitHyperObjectiveInput")).toHaveLength(0);
 });
 
@@ -599,7 +599,7 @@ it("shows both joint attempts and the HTTP result for each tested page version",
       id: "source:0:31", state: "joint_verified", text: outcome, owner_task_id: "web",
       participants: [{ task_id: "web", workspace_name: "Ledger Web" }],
     }] });
-    if (op === "getHyperTask") return reply({ id: "web", dependency_count: 1 });
+    if (op === "getHyperTask") return reply({ id: "web", dependency_count: 1, workspace_id: "work", session_id: "web" });
     if (op === "listHyperJointAttempts") return reply({ items: ["passed", "failed", "passed"].map((status, index) => ({
       process_id: "p" + index, report_artifact_id: "report" + index,
       snapshot_digest: "sha256:" + (index ? "b" : "a").repeat(64),
@@ -628,7 +628,8 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   expect(versions.textContent).toContain("v2");
   const earlier = screen.getByText("Earlier verification").closest("li");
   expect(earlier?.textContent).toContain("The read could not be matched to the saved record.");
-  expect(screen.getAllByRole("button", { name: "View acceptance report" })).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "View acceptance report" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "View verification screenshots" })).toHaveLength(3);
   for (const raw of document.querySelectorAll(".hyper-joint-attempts .hyper-report-originals > summary"))
     fireEvent.click(raw);
   expect(screen.getAllByRole("button", { name: "Download original JSON" })).toHaveLength(3);

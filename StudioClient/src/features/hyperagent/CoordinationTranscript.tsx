@@ -95,7 +95,7 @@ export function CoordinatorSignature({
 }
 
 export function CoordinatorReply({ id, instant, children }: {
-  id: string; instant: string; children: ReactNode;
+  id: string; instant?: string; children: ReactNode;
 }) {
   return <ConversationMessage author="assistant" className="hyper-message" data-message-id={id}
     footer={<CoordinatorSignature instant={instant} />}>
@@ -108,18 +108,14 @@ export function CoordinationViewport({
   data,
   sent,
   pending,
-  earlier,
   sourceId,
-  showLatest,
   children,
 }: {
   rows: RecordValue[];
   data: unknown;
   sent: number;
   pending: boolean;
-  earlier: boolean;
   sourceId?: string;
-  showLatest: () => void;
   children: ReactNode;
 }) {
   const scroll = useConversationScroll(sent, data);
@@ -148,7 +144,6 @@ export function CoordinationViewport({
       scroll={scroll}
       messages={rows.map(asUserMessage)}
       role="log"
-      onShowLatest={earlier ? showLatest : undefined}
     >
       {children}
     </TranscriptViewport>

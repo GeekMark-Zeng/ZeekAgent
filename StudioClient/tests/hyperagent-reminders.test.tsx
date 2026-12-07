@@ -52,20 +52,18 @@ const source = {
   created_at: "2026-11-23T01:00:00Z",
 };
 
-it("shows the final blockers and published workspace results inside the coordinator reply", () => {
+it("summarizes a final blocker and links to the workspace inside the coordinator reply", () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <UnacceptedDelivery goal="goal" objective={{ id: "goal", synthesis: { workspace_assessments: [{
+    <UnacceptedDelivery objective={{ id: "goal", synthesis: { workspace_assessments: [{
       task_id: "work", workspace_name: "Harbor", status: "incomplete",
       blocker: "Reopening the saved journal was not exercised.",
       result: { ...source, kind: "result", excerpt: "Four command tests passed." },
     }], status: "blocked", reason: "workspace_acceptance_incomplete", assessment_digest: "sha256:case" } }} />
   </ClientTestContext></PreferencesProvider>);
-  const reply = within(screen.getByRole("region", { name: "Coordinator decision" }));
-  expect(reply.getByText("Delivery did not pass acceptance")).toBeTruthy();
+  const reply = within(screen.getByText("Delivery did not pass acceptance").closest("article")!);
   expect(reply.getByText("Reopening the saved journal was not exercised.")).toBeTruthy();
-  expect(reply.getByText("Four command tests passed.")).toBeTruthy();
-  expect(reply.getByRole("button", { name: "Source report Harbor" })).toBeTruthy();
+  expect(reply.getByRole("button", { name: "Open workspace conversation · Harbor" })).toBeTruthy();
   expect(bridge.request).not.toHaveBeenCalled();
 });
 
@@ -93,11 +91,11 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
           <ClientTestContext value={clientContext()}><HyperAgentPage /></ClientTestContext>
         </PreferencesProvider>,
       );
-      await screen.findByRole("button", { name: /Counted 42 inbound pallets/ });
+      await screen.findByText(/Counted 42 inbound pallets/);
       for (const name of ["Objective history", "Coordination notifications", "Open objective status", "Send message"]) {
         screen.getByRole("button", { name }).dataset.measure = name;
       }
-      screen.getByRole("button", { name: /Counted 42 inbound pallets/ }).dataset.measure = "Progress";
+      screen.getByRole("button", { name: "Open workspace conversation · Harbor" }).dataset.measure = "Progress";
       markup = container.innerHTML;
     } finally {
       measured.mockRestore();
@@ -217,7 +215,7 @@ it("changes only the selected user reminder setting and leaves critical and read
   ).toBe(false);
 });
 
-it("keeps a muted unread stage in the inbox and opens live progress by its original revision", async () => {
+it("keeps a muted unread stage in the inbox and links current progress to the workspace", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -301,11 +299,9 @@ it("keeps a muted unread stage in the inbox and opens live progress by its origi
   const log = within(screen.getByRole("log"));
   const reply = (await log.findByText(/Counted pallets/)).closest<HTMLElement>(".message.assistant")!;
   expect(reply.querySelector("footer")?.textContent).toContain("HyperAgent");
-  fireEvent.click(within(reply).getByRole("button", { name: "Open workspace report" }));
-  const dialog = await screen.findByRole("dialog", { name: "Progress report" });
-  expect(
-    await within(dialog).findByText("Counted pallets. Full original report."),
-  ).toBeTruthy();
+  fireEvent.click(within(reply).getByRole("button", { name: "Open workspace conversation · Harbor" }));
+  expect(client.selectSession).toHaveBeenCalledWith("chat", undefined);
+  expect(screen.queryByRole("dialog", { name: "Progress report" })).toBeNull();
   await act(async () => {
     client.api.set(
       "getHyperLatestProgressReport",
@@ -321,11 +317,8 @@ it("keeps a muted unread stage in the inbox and opens live progress by its origi
       },
     );
   });
-  expect(
-    within(dialog).getByText("Counted pallets. Full original report."),
-  ).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   expect(log.getByText("Checked the bay.")).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskReports")).toBe(false);
   expect(
     bridge.request.mock.calls.some(
       ([op]) => op === "markHyperNotificationRead",

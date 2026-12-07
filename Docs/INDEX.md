@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-06
+reviewed: 2026-12-07
 ---
 
 # Current Documentation Catalog
@@ -35,7 +35,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 品牌标志](design/studio-client/brand.md) | current | 2026-10-28 | 02b752cb3b16 |
-| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-12-03 | 2af5737599a8 |
+| [HyperAgent UI 设计](design/studio-client/hyperagent-ui.md) | planned | 2026-12-07 | df2d90f18d31 |
 
 ## guides
 
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | a433ef8e8de5 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-04 | fb7bafc9834d |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-04 | 8f2745454c1f |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5a505071551b |
 
 ## implementation/core-service
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-06 | 2be9db5d63f9 |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-06 | eef516566eab |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-03 | 0c54e33df376 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-11-24 | 6d2a0d21204f |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-12-04 | 04b3a0a71e40 |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-03 | bf64761b04ba |
-| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-04 | 0328e8dcff85 |
+| [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-07 | 4c55d3499179 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-03 | 7e854fc27a7f |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 8e600be3f5d4 |

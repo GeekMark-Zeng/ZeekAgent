@@ -62,6 +62,7 @@ export function ConversationTurn({
         role="group"
         aria-label="HyperAgent"
         aria-busy={active}
+        data-message-id={`reply-${text(row.id)}`}
         footer={
           !!row.responded_at && (
             <CoordinatorSignature model={text(row.model_ref)} instant={text(row.responded_at)} />

@@ -293,4 +293,3 @@
   .hyper-assignment-state { grid-column: 2; justify-self: start; }
   .hyper-assignment-chevron { grid-column: 3; grid-row: 1 / 3; }
 }
-.hyper-progress-dialog { width: min(560px, calc(100% - 24px)); }

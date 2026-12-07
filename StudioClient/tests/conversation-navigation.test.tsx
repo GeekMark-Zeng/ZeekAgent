@@ -276,8 +276,7 @@ it("keeps the opened dispatch source visible as the rest of its long plan loads"
   const rows = [{ id: "u1", text: "Inspect the export contract." }];
   mainHeight = 200;
   const { container } = render(<PreferencesProvider>
-    <CoordinationViewport rows={rows} data={rows} sent={0} pending={false} earlier={false}
-      sourceId="u1" showLatest={() => {}}>
+    <CoordinationViewport rows={rows} data={rows} sent={0} pending={false} sourceId="u1">
       <article className="message user" data-message-id="u1" tabIndex={-1}>{rows[0].text}</article>
     </CoordinationViewport>
   </PreferencesProvider>);

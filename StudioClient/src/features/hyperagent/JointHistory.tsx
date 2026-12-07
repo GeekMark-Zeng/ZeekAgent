@@ -1,10 +1,20 @@
 import { useId, useState } from "react";
+import { downloadFile } from "../../bridge/channel-client";
 import { Localized, useTranslation } from "../../i18n";
+import { useClient } from "../../state/client-context";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { AcceptanceReport, OriginalReportFile } from "./AcceptanceReport";
 import { BrowserReportLink } from "./BrowserReportLink";
+
+function OriginalReportFile({ artifact, process }: { artifact: string; process: string }) {
+  const t = useTranslation();
+  const { notice } = useClient();
+  return <button type="button" className="text-button" onClick={() =>
+    void downloadFile(artifact, `verification-${process}.json`).catch(error => {
+      if (error.code !== "client_cancelled") notice(String(error.message || error));
+    })}><Glyph name="download" size={13} />{t("Download original JSON")}</button>;
+}
 
 function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
   const page = useCoordinationPage(
@@ -70,10 +80,9 @@ function Attempts({ goal, task }: { goal: string; task: RecordValue }) {
               {check.resource_confirmed === false && check.value_confirmed === true && (
                 <small>{t("The read could not be matched to the saved record.")}</small>
               )}
-              <AcceptanceReport source={{ kind: "joint", task, attempt: row }} />
-              <details className="hyper-report-originals"><summary>{t("Technical details")}</summary>
+              {!!row.report_artifact_id && <details className="hyper-report-originals"><summary>{t("Technical details")}</summary>
                 <OriginalReportFile artifact={text(row.report_artifact_id)} process={text(row.process_id)} />
-              </details>
+              </details>}
               <BrowserReportLink task={task} report={row} />
             </li>
           );

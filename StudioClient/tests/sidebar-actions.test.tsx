@@ -110,6 +110,12 @@ function sidebar() {
   return { context, mutate };
 }
 
+it("places HyperAgent first in the main navigation", () => {
+  sidebar();
+  const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+  expect(navigation.getAllByRole("button")[0]).toBe(navigation.getByRole("button", { name: "HyperAgent" }));
+});
+
 it("collapses the explorer first and opens it as an overlay without shrinking the conversation", () => {
   sidebar();
   const toggle = screen.getByRole("button", {

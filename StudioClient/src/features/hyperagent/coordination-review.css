@@ -28,7 +28,7 @@
 .hyper-plan-panel .hyper-plan-acceptance {
   padding: .65rem var(--hyper-plan-inset); border-block-start: 1px solid var(--line-soft);
 }
-.hyper-plan-acceptance > strong, .hyper-attention-list h3, .hyper-report-reader > header > span {
+.hyper-plan-acceptance > strong, .hyper-attention-list h3 {
   display: flex; align-items: center; gap: .45rem;
 }
 .hyper-plan-acceptance > strong { font-size: .86em; color: var(--muted); }
@@ -82,25 +82,3 @@
 .hyper-requirement-evidence p { margin: .3rem 0; }
 .hyper-open-report { color: var(--blue); }
 .hyper-report-originals { margin-block: .4rem; font-size: .88em; }
-.modal.hyper-report-reader {
-  width: min(900px, calc(100vw - 32px)); max-height: min(84vh, 900px); padding: 0;
-  display: flex; flex-direction: column; overflow: hidden;
-}
-.hyper-report-reader > header, .hyper-report-reader > footer {
-  display: flex; align-items: center; justify-content: space-between; flex: none; padding: .65rem 1.25rem;
-}
-.hyper-report-reader > header { border-bottom: 1px solid var(--line); color: var(--muted); }
-.hyper-report-reader > footer { justify-content: flex-end; border-top: 1px solid var(--line); }
-.hyper-report-pager { display: flex; align-items: center; gap: .35rem; margin-inline-end: auto; }
-.hyper-report-page { min-height: 0; overflow: auto; padding: 1rem clamp(1rem, 3vw, 2rem) 2rem; }
-.hyper-report-page .markdown-body { overflow-wrap: anywhere; }
-.hyper-report-page .markdown-body > :is(p, ul, ol, blockquote) { max-inline-size: 76ch; }
-.hyper-report-page .markdown-body h2 { border-top: 1px solid var(--line); padding-top: .8rem; }
-.hyper-report-page .markdown-body table { width: 100%; font-size: .92em; }
-.hyper-report-page .markdown-body :is(td, th) { text-align: start; vertical-align: top; }
-.hyper-report-page .markdown-body th:first-child { min-width: 12ch; }
-@media (min-width: 620px) {
-  .hyper-report-page .markdown-body th { white-space: nowrap; }
-  .hyper-report-page .markdown-body > .markdown-table-scroll :is(th, td):nth-child(2) { min-width: 15ch; }
-  .hyper-report-page .markdown-body :is(th, td):last-child { min-width: 8em; }
-}

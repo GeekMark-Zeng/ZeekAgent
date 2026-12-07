@@ -3,7 +3,8 @@ import { useClient } from "../../state/client-context";
 import { record, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { Pager, useCoordinationPage } from "./CoordinationPage";
-import { openNoticeWorkspace, type NoticeFocus } from "./NotificationInbox";
+import type { NoticeFocus } from "./NotificationInbox";
+import { openNoticeWorkspace } from "./workspace-navigation";
 
 const titles: Record<string, string> = {
   approval: "Approval requested", question: "Question from the workspace", workspace_choice: "Choose a workspace",

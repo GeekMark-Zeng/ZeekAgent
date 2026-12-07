@@ -21,6 +21,7 @@ import { CoordinationBasis } from "./CoordinationContext";
 import { RestoreReview } from "./RestoreReview";
 import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
+import { SynthesisCard } from "./DeliveryCards";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
 import {
   ObjectiveStatusDrawer,
@@ -34,8 +35,6 @@ import { assessmentDigest } from "./settled-workspace-report";
 import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
-import { AcceptanceReport } from "./AcceptanceReport";
-import { SynthesisCard } from "./DeliveryCards";
 import { compactRequirement, RequirementText } from "./RequirementText";
 import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
 import "./objectives.css";
@@ -200,18 +199,13 @@ function ObjectiveStatus({
                 )}
               </div>
             )}
-            {record(detail.completion).id
-              ? <AcceptanceReport source={{ kind: "delivery", goal: text(detail.id),
-                receipt: record(detail.completion), current: true }} />
-              : <AcceptanceReport source={{ kind: "progress", goal: text(detail.id), objective: detail }} />}
             <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} />
-            {!!detail.synthesis && <SynthesisCard decision={record(detail.synthesis)} />}
             {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
             <DeliveryChecklist
               key={text(detail.id)}
               goal={text(detail.id)}
-              initiallyOpen
+              initiallyOpen={detail.closure !== "completed" && !assessmentDigest(detail)}
               settled={!!assessmentDigest(detail)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
@@ -232,6 +226,7 @@ function ObjectiveStatus({
                   </div>
                 </dl>
                 <ExecutionCapacity snapshot={capacity} />
+                {!!detail.synthesis && <SynthesisCard decision={record(detail.synthesis)} />}
                 <CoordinationBasis key={text(detail.id) + ":context"} goal={text(detail.id)}
                   epoch={number(detail.context_epoch)} />
               </div>

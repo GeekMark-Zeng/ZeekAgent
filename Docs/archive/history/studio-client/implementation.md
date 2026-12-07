@@ -5,6 +5,12 @@ reviewed: 2026-12-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-07 简化 HyperAgent 导航和对话
+
+HyperAgent 移到左侧导航首位。原先交付明细每页显示五项，聊天和协调通知也分别翻页。现在阶段成果、关键阻塞和最终结论以简短助手气泡展示，点击工作区名称直达原会话。历史从同一消息流顶部按需补载。已结案目标默认收起交付清单，原验收结论和证据可从清单或工作区会话查看。[当前使用说明](../../../guides/studio-client.md#阅读协调进展)
+
+用生产构建打开日常开发库的五工作区会话，确认最终气泡显示五个入口。点击 LumenBoard 进入它的原会话并读到完整回复。加载更早的消息后，最新结论仍留在消息流中。124 项受影响测试通过，另在 Electron 的 560 和 635 像素窗口内核对了控件边界。会话回放使用已有结果。
+
 ## 2026-12-07 消息发送时清空输入框显示
 
 原界面在等待服务回执时会同时显示临时消息气泡和输入框原文。现在工作区会话和 HyperAgent 在点击发送后立即清空输入框显示，提交失败时恢复原文，未确认的请求保留原重试标识。通过延迟接收回执复现了新会话、已有会话和 HyperAgent 的重复显示，修复后 53 项相关测试和类型检查通过。[当前交互](../../../implementation/studio-client/panels-and-trace.md#会话内容和消息操作)

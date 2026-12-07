@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
@@ -12,7 +12,7 @@ const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
-it("shows a settled negative decision in its own conversation and offers the acceptance report", async () => {
+it("keeps a settled negative decision in its own conversation without an acceptance report", async () => {
   bridge.request.mockResolvedValue(ok({ items: [] }));
   const objective = { id: "release", synthesis: { status: "blocked", reason: "workspace_acceptance_incomplete",
     assessment_digest: "sha256:current" } };
@@ -20,7 +20,7 @@ it("shows a settled negative decision in its own conversation and offers the acc
   const view = mount(history("release"));
   const log = within(screen.getByRole("log"));
   expect(await log.findByText("Delivery did not pass acceptance")).toBeTruthy();
-  expect(log.getByRole("button", { name: "View acceptance report" })).toBeTruthy();
+  expect(log.queryByRole("button", { name: "View acceptance report" })).toBeNull();
   view(history("another"));
   expect(log.queryByText("Delivery did not pass acceptance")).toBeNull();
 });
@@ -30,9 +30,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function mount(content: ReactNode) {
+function mount(content: ReactNode, context = clientContext()) {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  const context = clientContext();
   const wrap = (view: ReactNode) => (
     <PreferencesProvider>
       <ClientTestContext value={context}>{view}</ClientTestContext>
@@ -41,6 +40,48 @@ function mount(content: ReactNode) {
   const view = render(wrap(content));
   return (next: ReactNode) => view.rerender(wrap(next));
 }
+
+it("inserts older conversation turns above the current messages", async () => {
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op !== "listHyperConversationTurns") return ok({ items: [] });
+    const older = !!options.query?.cursor;
+    return ok({
+      items: [{ id: older ? "older" : "recent", status: "reply",
+        text: older ? "Older question" : "Recent question", reply: older ? "Older answer" : "Recent answer",
+        created_at: older ? "2026-12-05T01:00:00Z" : "2026-12-05T02:00:00Z" }],
+      ...(older ? {} : { next_cursor: "older-turn", snapshot_cursor: "history" }),
+    });
+  });
+  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  const log = within(screen.getByRole("log"));
+  const recent = await log.findByText("Recent answer");
+  fireEvent.click(log.getByRole("button", { name: "Load older messages" }));
+  const older = await log.findByText("Older answer");
+  expect(log.getByText("Recent answer")).toBe(recent);
+  expect(older.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(log.queryByRole("button", { name: "Next page" })).toBeNull();
+});
+
+it("shows a concise workspace update and opens its original conversation", async () => {
+  const context = clientContext();
+  const update = {
+    id: "notice", objective_id: "release", purpose: "workspace_report", state: "recorded",
+    published_at: "2026-12-05T02:00:00Z",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", workspace_name: "Web",
+      workspace_id: "web", session_id: "workspace-chat",
+      label: "The release is ready. " + "Technical details. ".repeat(30) },
+  };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<InputHistory id="release" epoch="db" onLatest={0} settledObjective={{ id: "release" }} />, context);
+  const log = within(screen.getByRole("log"));
+  const excerpt = await log.findByText(/^The release is ready\./);
+  expect(excerpt.textContent!.length).toBeLessThan(250);
+  expect(excerpt.closest(".message.assistant")).toBeTruthy();
+  fireEvent.click(log.getByRole("button", { name: "Open workspace conversation · Web" }));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("web");
+  expect(context.selectSession).toHaveBeenCalledWith("workspace-chat", undefined);
+  expect(log.queryByRole("button", { name: "Open workspace report" })).toBeNull();
+});
 
 it("explains an invalid coordination reply and keeps its retry on the original message", () => {
   mount(<ConversationTurn row={{ id: "turn", text: "Review the ledger.", status: "failed",

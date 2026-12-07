@@ -34,22 +34,26 @@ it("opens the exact peer reply on a signed per-workspace outcome and hides stale
   const context = clientContext();
   const peer = { task_id: "roster-task", workspace_name: "Roster", workspace_id: "roster-w", session_id: "roster-s",
     run_id: "roster-r", generation: 2, message_id: "roster-m", message_digest: "bound", message_version: 4 };
-  const reply = { id: "ledger-m", kind: "delivery", task_id: "ledger-task", workspace_name: "Ledger" };
-  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [
-    { id: "verified", requirement: "Verify independently", state: "local_verified", reply, peer_evidence: [peer] },
-    { id: "stale", requirement: "Previous acceptance", state: "evidence_stale", reply, peer_evidence: [peer] },
-  ] } });
+  const results = ["local_verified", "evidence_stale"].map((state, index) => ({
+    id: state, text: index ? "Previous acceptance" : "Verify independently", state, separate_acceptance: true,
+    owner_task_id: "ledger-task", participants: [peer], peer_evidence: [peer],
+  }));
+  bridge.request.mockImplementation(async op => ({ status: 200, headers: {}, data: op === "getHyperTask"
+    ? { id: peer.task_id, run_id: peer.run_id, workspace_id: peer.workspace_id, session_id: peer.session_id,
+      execution: { generation: peer.generation } }
+    : { items: results } }));
   render(<PreferencesProvider><ClientTestContext value={context}>
-    <DeliveryReceipt current goal="goal" receipt={{ id: "signed", outcome_count: 2 }} />
+    <DeliveryChecklist goal="goal" revision="1" initiallyOpen />
   </ClientTestContext></PreferencesProvider>);
-  const link = await screen.findByRole("button", { name: /Roster.*Open final reply/ });
+  fireEvent.click(await screen.findByRole("button", { name: "View evidence · Roster" }));
+  const link = await screen.findByRole("button", { name: "Open final reply" });
   fireEvent.click(link);
   expect(context.selectWorkspace).toHaveBeenCalledWith("roster-w");
   expect(context.selectSession).toHaveBeenCalledWith("roster-s", {
     kind: "message", id: "roster-m", version: 4, digest: "bound", runId: "roster-r", generation: 2,
   });
   const stale = screen.getByText("Previous acceptance").closest("li")!;
-  expect(within(stale).queryByRole("button", { name: /Open final reply/ })).toBeNull();
+  expect(within(stale).queryByRole("button", { name: "View evidence · Roster" })).toBeNull();
 });
 
 it("updates an open checklist when one workspace verifies its outcome", async () => {
@@ -178,30 +182,32 @@ it("shows a blocked coordinator decision and keeps the original requirements leg
   expect(screen.queryByText("Coordinator verification passed")).toBeNull();
 });
 
-it("separates optional work without a receipt from the verified delivery count", async () => {
+it("shows optional work left open in the summary and its actual state in the checklist", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockImplementation(async op => ({
     status: 200, headers: {}, data: { items: op === "listHyperRequirements"
       ? [{ id: "cover", text: "Add a cover", required: false, state: "unassigned", participants: [] }]
-      : [{ id: "cover", requirement: "Add a cover", required: false, state: "optional_not_delivered" }] },
+      : [] },
   }));
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <DeliveryReceipt goal="release" current receipt={{ id: "notice", outcome_count: 2, unverified_optional_count: 1 }} />
+    <DeliveryReceipt current receipt={{ id: "notice", outcome_count: 2, unverified_optional_count: 1 }} />
     <DeliveryChecklist goal="release" revision="1" />
   </ClientTestContext></PreferencesProvider>);
-  expect(await screen.findByText("Optional · Not delivered")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /2 verified outcomes.*1 optional not delivered/ })).toBeTruthy();
+  expect(screen.getByText("1 optional not delivered")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Open final reply" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Delivery checklist" }));
   expect(await screen.findByText("Optional · No acceptance owner")).toBeTruthy();
 });
 
-it("opens the verified workspace reply from the final summary and loads historical outcomes on demand", async () => {
+it("hydrates the current summary only from the matching receipt and opens the workspace", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const selectWorkspace = vi.fn();
   const selectSession = vi.fn();
-  const fetched: string[] = [];
-  bridge.request.mockImplementation(async (op, args) => {
+  const completion = {
+    id: "current", synthesis: { status: "verified", summary: "Release checked on Windows only.",
+      citations: [{ source: { kind: "result", workspace_id: "west", workspace_name: "West", session_id: "session" } }] },
+  };
+  bridge.request.mockImplementation(async op => {
     let data: unknown = { items: [] };
     if (op === "listHyperObjectiveInputs") data = { items: [
       { id: "note", input_revision: 2, issuer_kind: "user", text: "In the final summary, list versions.",
@@ -212,69 +218,22 @@ it("opens the verified workspace reply from the final summary and loads historic
           { id: "historical", outcome_count: 1, joint_reports: [] },
         ] },
     ] };
-    if (op === "listHyperDeliveryOutcomes") {
-      const delivery = args.path.delivery_id;
-      expect(args.path.objective_id).toBe("goal");
-      fetched.push(delivery);
-      data = { items: [delivery === "current" ? {
-        id: "r1", requirement: "Check the west release.", state: "local_verified", check: "inspection",
-        verification_summary: "Release checked on Windows only.", snapshot_digest: "f".repeat(64),
-        reply: { id: "msg", kind: "delivery", workspace_id: "west", workspace_name: "West",
-          session_id: "session", run_id: "run", version: 3, generation: 2, digest: "pinned" },
-      } : { id: "old", requirement: "Check the earlier release.", state: "evidence_stale" }] };
-    }
     return { status: 200, headers: {}, data };
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext({ selectWorkspace, selectSession })}>
-    <InputHistory id="goal" epoch="epoch" onLatest={0} currentCompletion="current" />
+    <InputHistory id="goal" epoch="epoch" onLatest={0} currentCompletion="current"
+      settledObjective={{ id: "goal", completion }} />
   </ClientTestContext></PreferencesProvider>);
   expect(await screen.findByText("Release checked on Windows only.")).toBeTruthy();
-  expect(screen.getByText("Final report instructions saved")).toBeTruthy();
-  const current = screen.getByText("Objective delivered").closest("section")!;
-  expect(within(current).getByText("PORT")).toBeTruthy();
-  expect(within(current).getByText("Reply v3")).toBeTruthy();
-  fireEvent.click(within(current).getByRole("button", { name: /Open final reply/ }));
+  expect(screen.getByText("Delivery instructions saved")).toBeTruthy();
+  const current = screen.getByText("Objective delivered").closest<HTMLElement>(".message.assistant")!;
+  fireEvent.click(within(current).getByRole("button", { name: "Open workspace conversation · West" }));
   expect(selectWorkspace).toHaveBeenCalledWith("west");
-  expect(selectSession).toHaveBeenCalledWith("session", {
-    kind: "message", id: "msg", version: 3, digest: "pinned", runId: "run", generation: 2,
-  });
-  expect(fetched).toEqual(["current"]);
-  const old = screen.getByText("Previously delivered").closest("section")!;
-  const disclosure = within(old).getByRole("button", { name: /verified outcomes/ });
-  expect(disclosure.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(disclosure);
-  expect(await within(old).findByText("Check the earlier release.")).toBeTruthy();
-  expect(within(old).queryByRole("button", { name: /Open final reply/ })).toBeNull();
-  expect(fetched).toEqual(["current", "historical"]);
-});
-
-it("keeps source versions in the individual outcome and opens them when the report requests versions", async () => {
-  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  const context = clientContext();
-  bridge.request.mockResolvedValue({ status: 200, headers: {}, data: { items: [
-    { id: "audit", requirement: "Reconcile the ledger", state: "local_verified",
-      snapshot_digest: "a".repeat(64), verification_summary: "Totals matched the source." },
-    { id: "restore", requirement: "Check the restore", state: "evidence_stale", snapshot_digest: "b".repeat(64) },
-  ] } });
-  const view = (id: string, fields: string[]) => (
-    <PreferencesProvider><ClientTestContext value={context}>
-      <DeliveryReceipt key={id} goal="audit" current receipt={{ id, outcome_count: 1, reporting: { fields } }} />
-    </ClientTestContext></PreferencesProvider>
-  );
-  const page = render(view("first", []));
-  const audit = within(await screen.findByRole("listitem", { name: "Reconcile the ledger" }));
-  expect(audit.getByText("Totals matched the source.")).toBeTruthy();
-  const versions = audit.getByText("Source versions", { selector: "summary" });
-  expect(versions.closest("details")?.open).toBe(false);
-  fireEvent.click(versions);
-  expect(versions.closest("details")?.open).toBe(true);
-  expect(audit.getByText("Snapshot " + "a".repeat(12))).toBeTruthy();
-  const stale = within(screen.getByRole("listitem", { name: "Check the restore" }));
-  expect(stale.getByText("Evidence needs rechecking")).toBeTruthy();
-  expect(stale.queryByText("Source versions")).toBeNull();
-  page.rerender(view("second", ["versions"]));
-  const requested = within(await screen.findByRole("listitem", { name: "Reconcile the ledger" }));
-  expect(requested.getByText("Source versions", { selector: "summary" }).closest("details")?.open).toBe(true);
+  expect(selectSession).toHaveBeenCalledWith("session", undefined);
+  const old = screen.getByText("Previously delivered").closest<HTMLElement>(".message.assistant")!;
+  expect(within(old).queryByText("Release checked on Windows only.")).toBeNull();
+  expect(within(old).queryByRole("button", { name: /Open workspace conversation/ })).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperDeliveryOutcomes")).toBe(false);
 });
 
 it("shows when a targeted settings decision takes effect under its original message", async () => {

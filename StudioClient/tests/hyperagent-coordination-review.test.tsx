@@ -3,12 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { DeliveryReceipt } from "../src/features/hyperagent/DeliveryReceipt";
-import { AcceptanceReport } from "../src/features/hyperagent/AcceptanceReport";
 import { LastJointCheck } from "../src/features/hyperagent/LastJointCheck";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
-const bridge = vi.hoisted(() => ({ request: vi.fn(), saveVerificationMarkdown: vi.fn(), downloadFile: vi.fn() }));
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); vi.resetAllMocks(); });
@@ -88,7 +87,7 @@ it("surfaces an already read pending decision above the requirements and opens t
   });
 });
 
-it("shows the recorded failing browser step before opening that run's original screenshots", async () => {
+it("opens the recorded failing step in the workspace's original verification preview", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext();
   bridge.request.mockResolvedValue(reply({ id: "web", objective_id: "g", run_id: "run", workspace_id: "w",
@@ -100,35 +99,35 @@ it("shows the recorded failing browser step before opening that run's original s
         write: { method: "POST", status: 201 }, read: { method: "GET", status: 200 } } },
   }} /></ClientTestContext></PreferencesProvider>);
   fireEvent.click(screen.getByRole("button", { name: "View failed step" }));
-  const reader = await screen.findByRole("dialog", { name: "Acceptance report" });
-  expect(await within(reader).findByText("Browser step 5")).toBeTruthy();
-  expect(within(reader).getByText("The read could not be matched to the saved record.")).toBeTruthy();
-  fireEvent.click(within(reader).getByRole("button", { name: "View verification screenshots" }));
-  expect(context.selectSession).toHaveBeenCalledWith("s", {
+  await waitFor(() => expect(context.selectSession).toHaveBeenCalledWith("s", {
     kind: "browser_report", id: "p", reportId: "raw", runId: "run", generation: 2,
-  });
+  }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("refuses to export a progress report assembled across a requirements change", async () => {
+it("does not jump to browser evidence from a different execution generation", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  bridge.request.mockImplementation(async op => op === "listHyperRequirements" ? reply({ items: [
-    { id: "old", text: criterion, state: "awaiting_evidence", participants: [] },
-  ] }) : reply({ id: "g", version: 3, requirements_revision: 2 }));
-  render(<PreferencesProvider><ClientTestContext value={clientContext()}><AcceptanceReport source={{
-    kind: "progress", goal: "g", objective: { id: "g", version: 2, input_revision: 1, requirements_revision: 1 },
+  const notice = vi.fn();
+  const client = clientContext({ notice });
+  bridge.request.mockResolvedValue(reply({ id: "web", objective_id: "g", run_id: "run", workspace_id: "w",
+    session_id: "s", execution: { generation: 3 } }));
+  render(<PreferencesProvider><ClientTestContext value={client}><LastJointCheck goal="g" item={{ owner_task_id: "web",
+    last_joint_attempt: { process_id: "p", report_artifact_id: "raw", run_id: "run", generation: 2,
+      check: { status: "failed" } },
   }} /></ClientTestContext></PreferencesProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "View progress report" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("The requirements changed");
-  expect((screen.getByRole("button", { name: "Download Markdown" }) as HTMLButtonElement).disabled).toBe(true);
-  expect(bridge.saveVerificationMarkdown).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "View failed step" }));
+  await waitFor(() => expect(notice).toHaveBeenCalledWith("Source unavailable"));
+  expect(client.selectSession).not.toHaveBeenCalled();
 });
 
-it("keeps a previous delivery with its original input and downloads that revision's report", async () => {
+it("keeps a previous delivery with its original input and exact workspace link", async () => {
   const goal = { id: "history", title: "Ledger history", input_revision: 2, intent: "active" };
   const completed = (revision: number) => ({
     id: "notice-" + revision, input_revision: revision, requirements_revision: revision,
     outcome_count: 3, published_at: "2026-11-21T00:00:00Z",
-    joint_reports: [{ task_id: "web", process_id: "process-" + revision, artifact_id: "report-" + revision }],
+    synthesis: { status: "verified", summary: "Reopened the original record.",
+      citations: [{ source: { kind: "result", workspace_id: "web", workspace_name: "Ledger Web",
+        session_id: "session-" + revision } }] },
   });
   bridge.request.mockImplementation(async (op) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "delivery" });
@@ -140,54 +139,48 @@ it("keeps a previous delivery with its original input and downloads that revisio
     })) });
     return reply({ items: [] });
   });
-  bridge.downloadFile.mockResolvedValue(undefined);
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+  const client = clientContext();
+  render(<PreferencesProvider><ClientTestContext value={client}>
     <HyperAgentPage />
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByText(goal.title));
-  const previous = (await screen.findByText("Previously delivered")).closest("article")!;
-  expect(previous.textContent).toContain("Ledger request 1");
-  const delivery = within(previous).getByText("Previously delivered").closest("section")!;
-  expect(delivery.querySelector("footer time")?.getAttribute("datetime")).toBe(completed(1).published_at);
+  expect((await screen.findByRole("button", { name: "Delivery checklist" })).getAttribute("aria-expanded")).toBe("false");
+  const previous = (await screen.findByText("Previously delivered")).closest<HTMLElement>(".message.assistant")!;
+  expect(previous.parentElement?.textContent).toContain("Ledger request 1");
+  expect(previous.querySelector("footer time")?.getAttribute("datetime")).toBe(completed(1).published_at);
   expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
-  fireEvent.click(within(delivery).getByText("Technical details"));
-  fireEvent.click(within(delivery).getByRole("button", { name: "Download original JSON" }));
-  expect(bridge.downloadFile).toHaveBeenCalledWith("report-1", "verification-process-1.json");
+  fireEvent.click(within(previous).getByRole("button", { name: "Open workspace conversation · Ledger Web" }));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("web");
+  expect(client.selectSession).toHaveBeenCalledWith("session-1", undefined);
 });
 
-it("previews and saves every page of the historical delivery as the same Markdown document", async () => {
+it("presents a single compact delivery bubble without fetching the paged report", () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  const original = 'Save the record to "C:/' + "long-project-name/".repeat(4) + 'service/ledger.json".';
-  bridge.request.mockImplementation(async (op, args) => {
-    if (op !== "listHyperDeliveryOutcomes") return reply({ items: [] });
-    expect(args.path).toEqual({ objective_id: "g", delivery_id: "older" });
-    return reply(args.query.cursor ? { items: [{ id: "b", requirement: "Reopen the **same** record",
-      state: "evidence_stale" }] } : { items: [{ id: "a", requirement: original, state: "local_verified",
-      check: "browser", verification_summary: "Stored record 51", reply: { workspace_name: "Web", version: 3 } }],
-      next_cursor: "more" });
-  });
+  const source = { kind: "result", workspace_id: "web", workspace_name: "Web", session_id: "original-chat" };
+  const receipt = { id: "older", outcome_count: 7, synthesis: { status: "verified",
+    summary: "Reopened record 51. " + "A recorded observation. ".repeat(60),
+    citations: [{ source }, { source }] } };
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <DeliveryReceipt goal="g" current={false} receipt={{ id: "older", input_revision: 2, requirements_revision: 3,
-      outcome_count: 2, published_at: "2026-11-23T01:05:00Z" }} />
+    <DeliveryReceipt current={false} receipt={receipt} />
   </ClientTestContext></PreferencesProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "View acceptance report" }));
-  const dialog = await screen.findByRole("dialog", { name: "Acceptance report" });
-  expect(await within(dialog).findByText("Stored record 51")).toBeTruthy();
-  const result = within(dialog).getByRole("row", { name: /Reopen the \*\*same\*\* record/ });
-  expect(within(result).getByText("Evidence needs rechecking")).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Download Markdown" }));
-  await waitFor(() => expect(bridge.saveVerificationMarkdown).toHaveBeenCalledOnce());
-  const [markdown] = bridge.saveVerificationMarkdown.mock.calls[0];
-  expect(markdown).toContain("# Acceptance report");
-  expect(markdown).toContain("Stored record 51");
-  expect(markdown).toContain("Evidence needs rechecking");
-  expect(markdown).toContain("2026-11-23T01:05:00Z");
-  expect(markdown).toContain(original);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Close dialog" }));
-  fireEvent.click(screen.getByRole("button", { name: "2 verified outcomes" }));
-  expect(await screen.findByText('Save the record to "…/service/ledger.json".')).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Show full paths" }));
-  expect(screen.getByText(original)).toBeTruthy();
+  expect(screen.getByText(/^Reopened record 51\./).textContent!.length).toBeLessThanOrEqual(220);
+  expect(screen.getAllByRole("button", { name: "Open workspace conversation · Web" })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "View acceptance report" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
+it("states the workspace count without referring to an attached report", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const receipt = { id: "rollup", synthesis: { status: "verified",
+    summary: "Formal acceptance is complete for 5 workspaces. " +
+      "The versioned workspace findings and verification evidence are attached below.",
+  } };
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <DeliveryReceipt current receipt={receipt} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText("Work is complete in 5 workspaces.")).toBeTruthy();
+  expect(screen.queryByText(/evidence are attached/)).toBeNull();
 });

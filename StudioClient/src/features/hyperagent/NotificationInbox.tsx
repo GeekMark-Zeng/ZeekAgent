@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
-import {
-  useClient,
-  type ClientContext,
-  type ConversationSource,
-} from "../../state/client-context";
+import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import "./notifications.css";
 import { OriginalReport } from "./WorkspaceReports";
+import { openNoticeWorkspace } from "./workspace-navigation";
+import { briefWorkspaceSummary } from "./WorkspaceSummary";
 
 export type NoticeFocus =
   | { kind: "target"; id: string }
@@ -51,27 +49,7 @@ export const noticeActions: Record<string, string> = {
   working_copy: "View workspace preparation",
 };
 
-export function openNoticeWorkspace(client: ClientContext, source: RecordValue) {
-  const kind = text(source.kind);
-  const workspace = text(source.workspace_id);
-  const session = text(source.session_id);
-  if (!workspace || !session) return;
-  const reference = {
-    id: text(source.id),
-    version: number(source.version),
-    runId: text(source.run_id),
-    generation: number(source.generation),
-  };
-  let destination: ConversationSource | undefined;
-  if (kind === "approval" || kind === "question")
-    destination = { kind, ...reference };
-  else if (kind === "message")
-    destination = { kind, ...reference, digest: text(source.digest) };
-  client.selectWorkspace(workspace);
-  client.selectSession(session, destination);
-}
-
-export function StageSources({ stage, inline = false }: { stage: RecordValue; inline?: boolean }) {
+function StageSources({ stage }: { stage: RecordValue }) {
   const t = useTranslation();
   const client = useClient();
   const page = useCoordinationPage(
@@ -81,10 +59,8 @@ export function StageSources({ stage, inline = false }: { stage: RecordValue; in
   );
   return (
     <>
-      {!inline && <>
-        <h3>{t("Workspace results")}</h3>
-        <p className="hyper-muted" data-no-i18n>{text(stage.objective_title)}</p>
-      </>}
+      <h3>{t("Workspace results")}</h3>
+      <p className="hyper-muted" data-no-i18n>{text(stage.objective_title)}</p>
       <PageMessage page={page} empty="No workspace results." />
       <ul className="hyper-notice-list">
         {page.rows.map((row) => {
@@ -104,7 +80,7 @@ export function StageSources({ stage, inline = false }: { stage: RecordValue; in
               ) : (
                 t(states[text(row.state)] || "Source unavailable")
               )}
-              {!!source.label && <p data-no-i18n>{text(source.label)}</p>}
+              {!!source.label && <p data-no-i18n>{briefWorkspaceSummary(source.label)}</p>}
             </li>
           );
         })}
