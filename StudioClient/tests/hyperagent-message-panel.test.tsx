@@ -83,6 +83,45 @@ it("shows a concise workspace update and opens its original conversation", async
   expect(log.queryByRole("button", { name: "Open workspace report" })).toBeNull();
 });
 
+it("shows live execution results independently of the acceptance status", async () => {
+  const context = clientContext();
+  const summary = {
+    id: "settled-run", objective_id: "release", purpose: "execution_summary", state: "recorded",
+    semantic_revision: 1, published_at: "2026-12-07T02:00:00Z",
+    execution_summary: [
+      { task_id: "web-task", workspace_id: "web", workspace_name: "Web",
+        session_id: "web-chat", status: "completed" },
+      { task_id: "api-task", workspace_id: "api", workspace_name: "API",
+        session_id: "api-chat", status: "failed" },
+      { task_id: "data-task", workspace_id: "data", workspace_name: "Data",
+        session_id: null, status: "incomplete" },
+    ],
+  };
+  let finished = false;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "listHyperObjectiveInputs") return ok({ items: [{ id: "order", text: "Inspect the release." }] });
+    if (op === "listHyperNotifications" && options.query.include_execution_summaries && finished)
+      return ok({ items: [summary] });
+    return ok({ items: [] });
+  });
+  mount(<InputHistory id="release" epoch="db" onLatest={0}
+    settledObjective={{ id: "release", closure: "open" }} />, context);
+  const log = within(screen.getByRole("log"));
+  await log.findByText("Inspect the release.");
+  finished = true;
+  context.api.refresh("listHyperNotifications", { objective_id: "release" });
+  expect(await log.findByText("Workspace execution finished")).toBeTruthy();
+  expect(log.getByText("1 completed")).toBeTruthy();
+  expect(log.getByText("1 failed")).toBeTruthy();
+  expect(log.getByText("1 unfinished")).toBeTruthy();
+  expect(log.queryByText("Objective delivered")).toBeNull();
+  expect(log.queryByRole("button", { name: "Open workspace conversation · Data" })).toBeNull();
+  expect(log.getByText("Data")).toBeTruthy();
+  fireEvent.click(log.getByRole("button", { name: "Open workspace conversation · API" }));
+  expect(context.selectWorkspace).toHaveBeenCalledWith("api");
+  expect(context.selectSession).toHaveBeenCalledWith("api-chat", undefined);
+});
+
 it("explains an invalid coordination reply and keeps its retry on the original message", () => {
   mount(<ConversationTurn row={{ id: "turn", text: "Review the ledger.", status: "failed",
     reason: "structured_validation_failed" }} epoch="db" />);

@@ -9,6 +9,7 @@ from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_notifications import (
+    HyperExecutionResult,
     HyperNotification,
     HyperNotificationMember,
     HyperNotificationPage,
@@ -24,6 +25,10 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visi
     retired_objective,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_summary import (
+    EXECUTION_SUMMARY,
+    available_sessions,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import signal
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import (
     pending_subjects,
@@ -119,11 +124,14 @@ class NotificationJournal:
         include_reminder_count: bool = False,
         pending_only: bool = False,
         include_stage_previews: bool = False,
+        include_execution_summaries: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = [~retired_objective(n.objective_id)]
         if objective is not None:
             filters.append(n.objective_id == objective)
+        if not include_execution_summaries:
+            filters.append(n.purpose != EXECUTION_SUMMARY)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
             now = utc_now()
@@ -178,7 +186,12 @@ class NotificationJournal:
                 conn,
                 "notifications",
                 canonical_json(
-                    [objective, unread, "pending"] if pending_only else [objective, unread]
+                    [
+                        objective,
+                        unread,
+                        *(["pending"] if pending_only else []),
+                        *(["execution_summary"] if include_execution_summaries else []),
+                    ]
                 ),
             )
             if unread:
@@ -214,13 +227,18 @@ class NotificationJournal:
                             n.read_revision,
                             n.created_at,
                             g.title,
-                            ((g.review_required & legacy) | (n.status == "restore_history")).label(
-                                "review_required"
-                            ),
+                            (
+                                (g.review_required & legacy)
+                                | (g.review_required & (n.purpose == EXECUTION_SUMMARY))
+                                | (n.status == "restore_history")
+                            ).label("review_required"),
                             case(
                                 (n.purpose == "final", final_sources),
                                 else_=n.source_refs["count"].as_integer(),
                             ).label("members"),
+                            case((n.purpose == EXECUTION_SUMMARY, n.source_refs["results"])).label(
+                                "execution_results"
+                            ),
                         )
                         .join(objectives, g.id == n.objective_id)
                         .where(*filters)
@@ -242,10 +260,20 @@ class NotificationJournal:
                 else {}
             )
             titles = await display_titles(conn, {r.objective_id: r.title for r in rows[:limit]})
+            execution_summaries = {
+                row.id: [
+                    HyperExecutionResult.model_validate(result) for result in row.execution_results
+                ]
+                for row in rows[:limit]
+                if row.purpose == EXECUTION_SUMMARY and not row.review_required
+            }
+            visible_sessions = await available_sessions(
+                conn, (result for summary in execution_summaries.values() for result in summary)
+            )
         items = []
         for row in rows[:limit]:
             member = sources.get(row.id)
-            collective = row.purpose in {"final", "stage"}
+            collective = row.purpose in {"final", "stage", EXECUTION_SUMMARY}
             state = member.state if member else "unavailable"
             if row.review_required:
                 state = "review_required"
@@ -270,6 +298,12 @@ class NotificationJournal:
                         "state": state,
                         "source": member.source if member else None,
                         "stage_previews": previews.get(row.id, []),
+                        "execution_summary": [
+                            result
+                            if (result.workspace_id, result.session_id) in visible_sessions
+                            else result.model_copy(update={"session_id": None})
+                            for result in execution_summaries.get(row.id, [])
+                        ],
                         "source_count": (row.members or 0)
                         if collective
                         else int(bool(member and member.source)),

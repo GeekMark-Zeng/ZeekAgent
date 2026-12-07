@@ -5,6 +5,10 @@ reviewed: 2026-12-07
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-07 HyperAgent 独立汇总工单执行结果
+
+普通委托安全结算后，服务发布一条独立的执行汇总。客户端从同一条对话实时展示完成、失败和未完成的工单，以及可用的工作区会话入口。接口回归覆盖正式验收缺证、失败工单、停止未启动的工单，以及归档后收起原会话入口。客户端回归核对了实时更新、简短气泡和正确跳转。[使用说明](../../../guides/studio-client.md#阅读协调进展) · [服务实现](../../../implementation/core-service/hyperagent.md#工单如何显示实际执行结果)
+
 ## 2026-12-07 简化 HyperAgent 导航和对话
 
 HyperAgent 移到左侧导航首位。原先交付明细每页显示五项，聊天和协调通知也分别翻页。现在阶段成果、关键阻塞和最终结论以简短助手气泡展示，点击工作区名称直达原会话。历史从同一消息流顶部按需补载。已结案目标默认收起交付清单，原验收结论和证据可从清单或工作区会话查看。[当前使用说明](../../../guides/studio-client.md#阅读协调进展)

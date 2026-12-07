@@ -53,28 +53,30 @@ async def publish_workspace_delivery(tx: Transaction, run: Run, *, announce_repl
     # A settled optional execution can unblock an already verified delivery even when the
     # workspace submitted no usable proof. Its status alone never supplies that proof.
     w, a = work_items.c, assignments.c
-    if current or await tx.connection.scalar(
-        select(w.id)
-        .join(assignments, a.work_item_id == w.id)
-        .join(objectives, objectives.c.id == w.objective_id)
-        .where(
-            w.id == limit.work_item_id,
-            w.session_id == run.session_id,
-            w.input_revision == objectives.c.input_revision,
-            assignment_in_plan(w.input_revision),
-            a.run_id == run.id,
-            a.generation == run.generation,
-            a.run_limit_ref == limit.id,
-            or_(
-                and_(a.status == "active", w.management_state == "managed"),
-                and_(a.status == "detached", w.management_state == "detached"),
-            ),
-            has_optional(w.objective_id),
+    check_acceptance = current or bool(
+        await tx.connection.scalar(
+            select(w.id)
+            .join(assignments, a.work_item_id == w.id)
+            .join(objectives, objectives.c.id == w.objective_id)
+            .where(
+                w.id == limit.work_item_id,
+                w.session_id == run.session_id,
+                w.input_revision == objectives.c.input_revision,
+                assignment_in_plan(w.input_revision),
+                a.run_id == run.id,
+                a.generation == run.generation,
+                a.run_limit_ref == limit.id,
+                or_(
+                    and_(a.status == "active", w.management_state == "managed"),
+                    and_(a.status == "detached", w.management_state == "detached"),
+                ),
+                has_optional(w.objective_id),
+            )
         )
-    ):
-        await completion.publish_completion(
-            tx, limit.work_item_id, evidence_changed=evidence_changed
-        )
+    )
+    await completion.publish_completion(
+        tx, limit.work_item_id, evidence_changed=evidence_changed, check_acceptance=check_acceptance
+    )
 
 
 async def settle_resumed_delivery(database: Database) -> bool:

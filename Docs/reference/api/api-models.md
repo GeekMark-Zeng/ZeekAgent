@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.176; 534 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.177; 535 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1502,6 +1502,18 @@ Additional properties: false. Conditional definitions: none.
 | questions | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 | approvals | no | `Array<Schemas["HyperPendingSubject"]>` |  |
 
+## HyperExecutionResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| task_id | yes | `string` |  |
+| workspace_id | yes | `string` |  |
+| workspace_name | yes | `string` |  |
+| session_id | yes | `string \| null` |  |
+| status | yes | `"completed" \| "failed" \| "incomplete"` |  |
+
 ## HyperNotification
 
 Additional properties: false. Conditional definitions: none.
@@ -1511,7 +1523,7 @@ Additional properties: false. Conditional definitions: none.
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |
 | objective_title | yes | `string` |  |
-| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final" \| "workspace_report"` |  |
+| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final" \| "workspace_report" \| "execution_summary"` |  |
 | subject_id | yes | `string` |  |
 | state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | semantic_revision | yes | `number` | minimum: 1 |
@@ -1520,6 +1532,7 @@ Additional properties: false. Conditional definitions: none.
 | source_count | yes | `number` | minimum: 0 |
 | source | no | `(Schemas["HyperNotificationSource"] \| null)` |  |
 | stage_previews | no | `Array<Schemas["HyperNotificationSource"]>` | Version-bound excerpts for the conversation when requested.; maxItems: 3 |
+| execution_summary | no | `Array<Schemas["HyperExecutionResult"]>` | Recorded outcomes of ordinary work item execution. Formal acceptance is tracked separately. |
 
 ## HyperNotificationMember
 

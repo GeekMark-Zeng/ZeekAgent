@@ -350,6 +350,7 @@ async def list_notifications(
     include_reminder_count: bool = False,
     pending_only: bool = False,
     include_stage_previews: bool = False,
+    include_execution_summaries: bool = False,
     limit: Annotated[int, Query(ge=0, le=200)] = 50,
     cursor: Cursor = None,
 ) -> HyperNotificationPage:
@@ -361,6 +362,7 @@ async def list_notifications(
         include_reminder_count,
         pending_only,
         include_stage_previews,
+        include_execution_summaries,
     )
 
 

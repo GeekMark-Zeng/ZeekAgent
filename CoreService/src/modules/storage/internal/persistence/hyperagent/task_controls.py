@@ -23,6 +23,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_revisi
     retain_detached_run,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_settings import RESTART
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_summary import (
+    publish_execution_summary,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.optional_sources import (
     RECHECK_COMPLETION,
     activate_deferred,
@@ -633,6 +636,8 @@ async def control_task(
                     },
                 )
             )
+            if action in {"stop", "detach"} and settlement != RECHECK_COMPLETION:
+                await publish_execution_summary(tx, item.objective_id)
             tx.may_unblock_runs = True
         receipt = HyperTaskControlReceipt(
             objective_id=item.objective_id,

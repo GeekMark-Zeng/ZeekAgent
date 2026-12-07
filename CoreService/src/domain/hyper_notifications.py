@@ -10,7 +10,14 @@ from zeekagent.domain.hyper_objectives import HyperEpochRequest
 from zeekagent.domain.models import PositiveInt, StrictModel
 
 NoticePurpose = Literal[
-    "approval", "question", "workspace_choice", "blocked", "stage", "final", "workspace_report"
+    "approval",
+    "question",
+    "workspace_choice",
+    "blocked",
+    "stage",
+    "final",
+    "workspace_report",
+    "execution_summary",
 ]
 NoticeState = Literal["pending", "resolved", "recorded", "unavailable", "review_required"]
 
@@ -34,6 +41,14 @@ class HyperNotificationSource(StrictModel):
     )
 
 
+class HyperExecutionResult(StrictModel):
+    task_id: str
+    workspace_id: str
+    workspace_name: str
+    session_id: str | None
+    status: Literal["completed", "failed", "incomplete"]
+
+
 class HyperNotification(StrictModel):
     id: str
     objective_id: str
@@ -48,6 +63,9 @@ class HyperNotification(StrictModel):
     source: HyperNotificationSource | None = None
     stage_previews: list[HyperNotificationSource] = Field(
         default_factory=list, max_length=3, exclude_if=lambda value: not value
+    )
+    execution_summary: list[HyperExecutionResult] = Field(
+        default_factory=list, exclude_if=lambda value: not value
     )
 
 

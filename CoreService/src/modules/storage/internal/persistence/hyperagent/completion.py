@@ -369,13 +369,23 @@ def delivery_key(manifest: dict[str, Any]) -> str:
 
 
 async def publish_completion(
-    tx: Transaction, work_item: str, *, evidence_changed: bool = False
+    tx: Transaction,
+    work_item: str,
+    *,
+    evidence_changed: bool = False,
+    check_acceptance: bool = True,
 ) -> None:
+    from zeekagent.modules.storage.internal.persistence.hyperagent.execution_summary import (
+        publish_execution_summary,
+    )
+
     goal = await tx.connection.scalar(
         select(work_items.c.objective_id).where(work_items.c.id == work_item)
     )
     if goal:
-        await publish_goal_completion(tx, goal, evidence_changed=evidence_changed)
+        if check_acceptance:
+            await publish_goal_completion(tx, goal, evidence_changed=evidence_changed)
+        await publish_execution_summary(tx, goal)
 
 
 async def publish_goal_completion(

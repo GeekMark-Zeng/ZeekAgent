@@ -41,6 +41,13 @@
       schema:
         type: boolean
         default: false
+    - name: include_execution_summaries
+      in: query
+      required: false
+      description: Include ordinary work item execution summaries in the conversation history.
+      schema:
+        type: boolean
+        default: false
     - name: limit
       in: query
       required: false

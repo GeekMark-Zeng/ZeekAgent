@@ -309,3 +309,10 @@ async def test_goal_signs_the_original_from_a_paraphrased_independent_inspection
         assert (await client.get(path)).json()["closure"] == "completed"
         assert outcome["text"] == original and outcome["state"] == "local_verified"
         assert outcome["evidence"]["run_id"] == task["run_id"]
+        notices = (
+            await client.get(
+                ROOT + "/notifications",
+                params={"objective_id": goal, "include_execution_summaries": True},
+            )
+        ).json()["items"]
+        assert all(notice["purpose"] != "execution_summary" for notice in notices)

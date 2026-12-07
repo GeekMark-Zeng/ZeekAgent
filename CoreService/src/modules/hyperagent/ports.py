@@ -107,6 +107,8 @@ class NotificationPort(Protocol):
         cursor: str | None,
         include_reminder_count: bool = False,
         pending_only: bool = False,
+        include_stage_previews: bool = False,
+        include_execution_summaries: bool = False,
     ) -> HyperNotificationPage: ...
     async def sources(
         self, identity: str, limit: int, cursor: str | None

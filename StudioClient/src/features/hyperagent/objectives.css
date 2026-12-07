@@ -135,6 +135,16 @@
   min-inline-size: 0;
   color: var(--blue);
 }
+.hyper-execution-result {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--muted);
+}
+.hyper-execution-result > small { font-weight: 600; }
+.hyper-execution-result[data-status="completed"] > small { color: var(--green); }
+.hyper-execution-result[data-status="failed"] > small { color: var(--red); }
 .hyper-message > .message-content > .hyper-basis { border: 0; padding: 0; }
 .hyper-message > .message-content > .hyper-basis > button {
   width: fit-content;

@@ -12,6 +12,8 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 export function hasCoordinationUpdate(row: RecordValue, goal: string) {
   if (row.objective_id !== goal || !row.id) return false;
   switch (row.purpose) {
+    case "execution_summary":
+      return row.state === "recorded" && records(row.execution_summary).length > 0;
     case "stage":
       return row.state === "recorded" && records(row.stage_previews).some(source => source.kind === "message");
     case "workspace_report":
@@ -24,6 +26,33 @@ export function hasCoordinationUpdate(row: RecordValue, goal: string) {
     default:
       return false;
   }
+}
+
+const executionResults = [
+  { status: "completed", label: "{count} completed" },
+  { status: "failed", label: "{count} failed" },
+  { status: "incomplete", label: "{count} unfinished" },
+] as const;
+
+function ExecutionUpdate({ row }: { row: RecordValue }) {
+  const t = useTranslation();
+  const results = records(row.execution_summary);
+  return <CoordinatorReply id={`notice-${text(row.id)}`} instant={text(row.published_at)}>
+    <header className="hyper-reply-status">
+      <Glyph name="checklist" size={15} /> <strong>{t("Workspace execution finished")}</strong>
+    </header>
+    {executionResults.map(({ status, label }) => {
+      const group = results.filter(result => result.status === status);
+      return group.length > 0 && (
+        <div key={status} className="hyper-execution-result" data-status={status}>
+          <small>{t(label).replace("{count}", String(group.length))}</small>
+          <WorkspaceSessionLinks sources={group} />
+          {group.filter(result => !result.session_id).map(result =>
+            <span key={text(result.task_id)} data-no-i18n>{text(result.workspace_name)}</span>)}
+        </div>
+      );
+    })}
+  </CoordinatorReply>;
 }
 
 function StageUpdate({ row }: { row: RecordValue }) {
@@ -59,6 +88,11 @@ export function CoordinationUpdate({ row, openObjective }: {
   row: RecordValue;
   openObjective?: OpenNoticeObjective;
 }) {
+  if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} />;
+  return <WorkspaceUpdate row={row} openObjective={openObjective} />;
+}
+
+function WorkspaceUpdate({ row, openObjective }: { row: RecordValue; openObjective?: OpenNoticeObjective }) {
   const t = useTranslation();
   const client = useClient();
   const source = record(row.source);

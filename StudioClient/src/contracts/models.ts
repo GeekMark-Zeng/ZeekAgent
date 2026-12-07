@@ -107,6 +107,7 @@ export interface Schemas {
   HyperCheckSummary: import("./models/HyperCheckSummary").HyperCheckSummary;
   HyperDeliveryReference: import("./models/HyperDeliveryReference").HyperDeliveryReference;
   HyperTaskExecution: import("./models/HyperTaskExecution").HyperTaskExecution;
+  HyperExecutionResult: import("./models/HyperExecutionResult").HyperExecutionResult;
   HyperNotification: import("./models/HyperNotification").HyperNotification;
   HyperNotificationMember: import("./models/HyperNotificationMember").HyperNotificationMember;
   HyperNotificationPreferences: import("./models/HyperNotificationPreferences").HyperNotificationPreferences;

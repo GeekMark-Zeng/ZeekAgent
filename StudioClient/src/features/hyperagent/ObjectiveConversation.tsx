@@ -273,7 +273,7 @@ export function InputHistory({
   }, showTurns, epoch);
   const showReports = !!id && settledObjective?.id === id && !focus && !reviewRequired;
   const reports = useTranscriptHistory("listHyperNotifications", {
-    query: { limit: 50, objective_id: id, include_stage_previews: true },
+    query: { limit: 50, objective_id: id, include_stage_previews: true, include_execution_summaries: true },
   }, showReports, epoch);
   const progress = useLatestWorkspaceProgress(id, epoch, showReports && settledObjective.intent !== "stopped" &&
     settledObjective.closure !== "completed" && number(settledObjective.work_item_count) > 0);
