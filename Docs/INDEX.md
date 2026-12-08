@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-08
+reviewed: 2026-12-09
 ---
 
 # Current Documentation Catalog
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | a433ef8e8de5 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-08 | 1bf02d895bb0 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-09 | 4292ff612f28 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5a505071551b |
 
 ## implementation/core-service
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-08 | af6c5f9a05d9 |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-09 | 59a3963f8361 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-03 | 0c54e33df376 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -115,7 +115,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | c4b3fd0f1faf |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | ba88c7cae27f |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | f0bde0432943 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | a68a65fae68b |

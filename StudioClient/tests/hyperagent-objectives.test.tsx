@@ -72,34 +72,6 @@ it("keeps a link from a restored database away from a different objective", asyn
     .toBe(false);
 });
 
-it("requires an explicit workspace write choice and clears the grant from the next objective", async () => {
-  const bodies: Record<string, unknown>[] = [];
-  bridge.request.mockImplementation(async (op, options) => {
-    if (op === "getHyperAgent") return reply({ database_epoch: "write-choice" });
-    if (op === "createHyperObjective") {
-      bodies.push(options.body);
-      return reply({ objective_id: "saved", input_id: "source", input_revision: 1 });
-    }
-    return reply({ items: [] });
-  });
-  setup();
-  const permissions = await screen.findByRole("button", { name: "Workspace task permissions" });
-  expect(permissions.textContent).toContain("Workspace read-only");
-  fireEvent.click(permissions);
-  const writeChoice = await screen.findByRole("option", { name: "Workspace access" });
-  expect(writeChoice.textContent).toContain("Edit files and run commands in the workspace");
-  fireEvent.click(writeChoice);
-  const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
-  fireEvent.change(editor, { target: { value: "Fix Harbor stock." } });
-  fireEvent.keyDown(editor, { key: "Enter" });
-  await waitFor(() => expect(bodies).toEqual([{
-    interpretation: "conversation", database_epoch: "write-choice", text: "Fix Harbor stock.", execution_settings: { permission_level: "workspace_full" },
-  }]));
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
-  expect((await screen.findByRole("button", { name: "Workspace task permissions" })).textContent)
-    .toContain("Workspace read-only");
-});
-
 it("saves Goal with the new objective draft and retries the unchanged instruction once", async () => {
   const prompt = "Verify the Harbor release.";
   const submissions: { body: unknown; headers: Record<string, string> }[] = [];
@@ -116,12 +88,18 @@ it("saves Goal with the new objective draft and retries the unchanged instructio
   const editor = await screen.findByRole("textbox", { name: "Message HyperAgent" });
   fireEvent.change(editor, { target: { value: "/goal" } });
   fireEvent.keyDown(editor, { key: "Enter" });
-  await screen.findByRole("button", { name: "Turn off Goal" });
+  fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
+  expect((await screen.findByRole("switch", { name: "Goal mode" })).getAttribute("aria-checked")).toBe("true");
   expect(submissions).toEqual([]);
   cleanup();
   render(view());
-  fireEvent.click(await screen.findByRole("button", { name: "Turn off Goal" }));
-  fireEvent.click(screen.getByRole("button", { name: "Use Goal for new workspace tasks" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
+  const goal = await screen.findByRole("switch", { name: "Goal mode" });
+  expect(goal.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(goal);
+  expect(goal.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(goal);
+  fireEvent.keyDown(goal, { key: "Escape" });
   const restored = screen.getByRole("textbox", { name: "Message HyperAgent" });
   fireEvent.change(restored, { target: { value: prompt } });
   fireEvent.keyDown(restored, { key: "Enter" });
@@ -1308,6 +1286,7 @@ it("reads the current stop state when a previously viewed objective is opened ag
   let intent = "active";
   const objective = () => ({
     id: "revisited",
+    conversation_id: "refunds",
     title: "Check refunds",
     version: intent === "active" ? 1 : 2,
     intent,
@@ -1332,13 +1311,14 @@ it("reads the current stop state when a previously viewed objective is opened ag
   }
   await open();
   await screen.findByRole("button", { name: "Pause coordination" });
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
   intent = "stopped";
   await open();
   await screen.findByText("This objective was stopped.");
   expect(screen.queryByRole("textbox", { name: "Message HyperAgent" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
-  expect(screen.getByRole("button", { name: "New objective" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Return to conversation" }));
+  expect(await screen.findByRole("textbox", { name: "Message HyperAgent" })).toBeTruthy();
 });
 
 it("retries the same global submission after a lost response and opens its durable message on restart", async () => {

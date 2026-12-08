@@ -137,6 +137,11 @@ HyperInputSubmit:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/HyperExecutionPreferences
       - type: 'null'
+    new_task_settings:
+      description: Settings for a new objective delegated from a conversation message. Requires conversation interpretation and is mutually exclusive with execution_settings.
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HyperExecutionPreferences
+      - type: 'null'
   additionalProperties: false
   type: object
   required:

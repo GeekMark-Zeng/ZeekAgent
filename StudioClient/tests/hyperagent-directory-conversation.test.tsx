@@ -50,7 +50,7 @@ it("opens a separate addressed draft from a directory session without replacing 
   expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
   const message = editor().value + "Inspect new arrivals.";
   fireEvent.change(editor(), { target: { value: message } });
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
+  fireEvent.click(screen.getByRole("button", { name: "Return to conversation" }));
   expect(editor().value).toBe("Keep my general draft");
   await chooseSession();
   expect(editor().value).toBe(message);

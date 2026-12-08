@@ -204,32 +204,73 @@ it("keeps new goals, follow-ups and independent chats on their intended destinat
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
   expect(await screen.findByText("Original: Verify the page")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "New objective" })).toBeNull();
   fireEvent.click(within(nav()).getByRole("button", { name: "Publish the service" }));
   expect(await screen.findByText("Original: Publish the service")).toBeTruthy();
   write("Check the status"); send();
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
     expect.objectContaining({ path: { objective_id: "api" } })));
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
-  write("Check the docs"); send();
-  expect(await screen.findByText("Original: Check the docs")).toBeTruthy();
-  expect(bridge.request).toHaveBeenCalledWith("createHyperObjective",
-    expect.objectContaining({ query: { conversation_id: "harbor" } }));
   fireEvent.click(within(nav()).getByRole("button", { name: "New conversation" }));
-  expect(screen.queryByText("Original: Check the docs")).toBeNull();
+  expect(screen.queryByText("Original: Publish the service")).toBeNull();
   write("Start a separate audit"); send();
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("createHyperObjective",
     expect.objectContaining({ query: { new_conversation: true } })));
 });
 
-it("restores each chat's selected goal and unfinished new-goal draft after reopening the page", async () => {
+it("uses the composer settings after clarifying a separate task from an existing goal", async () => {
+  setup();
+  const text = "Start a separate task to check the docs.";
+  const question = "Should this be added to the current task or be a separate task?";
+  const turns: object[] = [];
+  const request = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (op, args) => {
+    if (op === "submitHyperObjectiveInput") {
+      const newTask = args.body.text === text;
+      const id = newTask ? "new-task" : "clarified";
+      turns.unshift(newTask ? { id, status: "delegated", objective_id: "docs", input_id: "docs-source", text }
+        : { id, status: "clarify", objective_id: "page", text: args.body.text, reply: question });
+      return ok({ turn_id: id, conversation_id: "harbor" });
+    }
+    if (op === "listHyperConversationTurns") return ok({ items: turns });
+    if (op === "getHyperObjective" && args.path.objective_id === "docs")
+      return ok({ id: "docs", intent: "active", title: "Check docs", conversation_id: "harbor", input_revision: 1 });
+    if (op === "listHyperObjectiveInputs" && args.path.objective_id === "docs")
+      return ok({ items: [{ id: "docs-source", text, issuer_kind: "user", input_revision: 1 }] });
+    return request(op, args);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  await screen.findByText("Original: Verify the page");
+  const settings = screen.getByRole("button", { name: "Task settings" });
+  fireEvent.click(settings);
+  fireEvent.click(await screen.findByRole("option", { name: "Workspace access" }));
+  const goalMode = screen.getByRole("switch", { name: "Goal mode" });
+  fireEvent.click(goalMode);
+  fireEvent.keyDown(goalMode, { key: "Escape" });
+  expect(settings.getAttribute("aria-expanded")).toBe("false");
+  write("Add a docs check."); send();
+  expect(await screen.findByText(question)).toBeTruthy();
+  write(text); send();
+  await waitFor(() => expect(screen.queryByText("Original: Verify the page")).toBeNull());
+  expect(await screen.findByText(text, { selector: ".message-source-excerpt" })).toBeTruthy();
+  expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput", expect.objectContaining({
+    path: { objective_id: "page" },
+    body: { database_epoch: "epoch", interpretation: "conversation", text,
+      new_task_settings: { permission_level: "workspace_full", verification_strategy: "goal" } },
+  }));
+  expect(within(nav()).getByRole("button", { name: "Harbor ledger" }).getAttribute("aria-current")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
+  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
+    .getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("switch", { name: "Goal mode" }).getAttribute("aria-checked")).toBe("false");
+});
+
+it("restores each chat's selected goal and unfinished task draft after reopening the page", async () => {
   const { view, show } = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
   await screen.findByText("Original: Verify the page");
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
   write("Draft for Harbor");
   fireEvent.click(within(nav()).getByRole("button", { name: "Billing audit" }));
   await screen.findByText("Original: Check invoices");
-  fireEvent.click(screen.getByRole("button", { name: "New objective" }));
   expect(composer().value).toBe("");
   write("Draft for billing");
   fireEvent.click(within(nav()).getByRole("button", { name: "Harbor ledger" }));

@@ -68,7 +68,7 @@ it("summarizes a final blocker and links to the workspace inside the coordinator
 });
 
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
-  "keeps the objective toolbar, progress and send action inside a compact desktop window",
+  "keeps the objective toolbar, progress and composer controls inside a compact desktop window",
   async () => {
     const title = "Inspect the incoming shipments at C:/projects/" + "north-loading-yard/".repeat(7);
     const excerpt = "Counted 42 inbound pallets and matched each label to the shipping manifest. ".repeat(2);
@@ -96,7 +96,8 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         </PreferencesProvider>,
       );
       await screen.findByText(/Counted 42 inbound pallets/);
-      for (const name of ["Objective history", "Dispatch settings", "Open objective status", "Send message"]) {
+      for (const name of ["Objective history", "Dispatch settings", "Open objective status",
+        "Task settings", "Send message"]) {
         screen.getByRole("button", { name }).dataset.measure = name;
       }
       screen.getByRole("button", { name: "Open workspace conversation · Harbor" }).dataset.measure = "Progress";
@@ -132,7 +133,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(samples.map(sample => sample.width)).toEqual([635, 560]);
       for (const { width, controls, headingFits } of samples) {
         expect(controls.map(control => control.name)).toEqual(expect.arrayContaining(["Quoted message", "Timestamp"]));
-        expect(controls).toHaveLength(7);
+        expect(controls).toHaveLength(8);
         const clipped = controls.filter(({ left, right }) => left < 0 || right > width || right <= left);
         expect(clipped, `Controls clipped at ${width}px`).toEqual([]);
         expect(headingFits, `The HyperAgent label must stay readable at ${width}px`).toBe(true);

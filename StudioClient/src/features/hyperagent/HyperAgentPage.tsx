@@ -380,7 +380,7 @@ function Coordination({
   const heading = id === currentChat?.latest_objective_id && currentChat.topic
     ? chatTitle : text(record(detail.row.planning).summary) || selectedTitle;
   const chatOnly = !!activeChat && !id && chat.row.id === activeChat && number(chat.row.objective_count) === 0;
-  const emptyHeading = chatOnly ? "Conversation" : activeChat ? "New objective" : "New conversation";
+  const emptyHeading = activeChat ? "Conversation" : "New conversation";
   useEffect(() => {
     if (visible)
       return () =>
@@ -541,11 +541,6 @@ function Coordination({
                 }}
               />
             )}
-            <button type="button" className="hyper-new-goal" aria-label={t("New objective")}
-              data-tooltip={compact ? t("New objective") : undefined}
-              disabled={!!id && !activeChat && !detail.loaded}
-              onClick={() => select("", undefined, "", activeChat)}
-            ><Glyph name="plus" size={15} /><span>{t("New objective")}</span></button>
           </div>
         </div>
         <div className="hyper-notices">
@@ -587,6 +582,7 @@ function Coordination({
                   detail.row.intent !== "stopped")
               }
               select={value => select(value, undefined, "", activeChat)}
+              resumeChat={draftSession || activeChat ? () => select("", undefined, "", activeChat) : undefined}
               watchTurn={watchTurn}
               quoteJump={quoteJump}
               jumpQuote={quote => {

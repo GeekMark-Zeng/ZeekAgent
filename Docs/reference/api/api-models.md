@@ -384,6 +384,7 @@ Additional properties: false. Conditional definitions: none.
 | database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
 | text | yes | `string` | minLength: 1 |
 | execution_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` |  |
+| new_task_settings | no | `(Schemas["HyperExecutionPreferences"] \| null)` | Settings for a new objective delegated from a conversation message. Requires conversation interpretation and is mutually exclusive with execution_settings. |
 
 ## HyperFileHandoff
 

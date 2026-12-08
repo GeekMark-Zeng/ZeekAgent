@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-08
+reviewed: 2026-12-09
 ---
 
 # HyperAgent 原生实现进度
@@ -30,6 +30,8 @@ reviewed: 2026-12-08
 `DELETE /api/v1/hyperagent/conversations/{conversation_id}` 使用删除确认时观察到的 `updated_at`、数据库代次和幂等键。服务在同一事务检查关联 Run、执行租约、审批和未知效果，撤销未领取的协调作业，停止该会话的目标并写入逻辑删除记录。执行仍未安全结束时返回 409，会话更新后返回 412。删除的会话、目标和提醒退出浏览入口，保留执行归属和审计数据，也保留原工作区会话、原项目文件和已经导出的报告。服务发出带 `deleted` 的会话变更事件刷新其他窗口，无需升级数据库格式。[删除及工作区保留回归](../../../CoreService/tests/api/test_hyperagent_conversation_deletion.py)
 
 客户端发送自然语言时，在输入中设置 `interpretation: conversation`。服务先返回 `conversation_id` 和 `turn_id`，再由无工作区工具的协调模型给出答复、澄清或包含用户授权原话的分工。服务核对授权是否出自本条用户正文。如果模型将问候或引用示例判为委托，服务会丢弃该方案，沿同一模型路由再请求一次纯对话答复。已有目标的明确进度查询直接读取状态快照。普通答复只更新会话。委托经过原有准入和验收检查，创建目标与绑定会话消息在同一事务中提交。首个目标创建时，期间排队的追问也会关联到它。新目标的首份方案在模型路由和上下文匹配时可以直接复用。
+
+在已有目标的输入中，协调模型会明确选择跟进当前目标或在本会话另开目标。模型未指定委托归属时，服务返回一条澄清问题。输入框提交的 `new_task_settings` 只有在创建独立目标时才成为其执行设置。普通对话、澄清和跟进原目标均按各自的原有授权路径处理。旧调用方仍可使用 `execution_settings`。
 
 `GET …/conversations/{id}/turns` 分页读取对话，可按目标过滤。消息失败后可通过 `POST …/conversations/{id}/turns/{turn_id}/retry` 重试。历史只在所属会话和已授权的模型端点内用于后续决策，恢复或上下文变更后重新核对边界。[对话与派工回归](../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
 

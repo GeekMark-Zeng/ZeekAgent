@@ -894,13 +894,85 @@ async def test_explicit_independent_work_creates_a_sibling_goal_in_the_same_chat
         epoch = (await http.get(ROOT)).json()["database_epoch"]
         original = await accepted(http, epoch, "Prepare notes.", "old")
         before = await wait_plan(http, original, "proposed")
-        turn = await send(http, epoch, instruction, "sibling", goal=original)
+        selected_settings = {"permission_level": "workspace_full", "verification_strategy": "goal"}
+        response = await http.post(
+            f"{ROOT}/objectives/{original}/inputs",
+            json={
+                "database_epoch": epoch,
+                "text": instruction,
+                "interpretation": "conversation",
+                "new_task_settings": selected_settings,
+            },
+            headers=key("sibling"),
+        )
+        assert response.status_code == 202, response.text
+        turn = response.json()
         row = await settled(http, turn)
         sibling = row["objective_id"]
         assert row["status"] == "delegated" and sibling != original
         new = await wait_plan(http, sibling, "proposed")
         assert new["conversation_id"] == before["conversation_id"]
         assert new["planning"]["plan"]["summary"] == "Check API"
+        inputs = await http.get(f"{ROOT}/objectives/{sibling}/inputs")
+        settings = inputs.json()["items"][0]["execution_settings"]
+        assert {name: settings[name] for name in selected_settings} == selected_settings
         assert (await http.get(f"{ROOT}/objectives/{original}")).json()["input_revision"] == before[
             "input_revision"
         ]
+
+
+@pytest.mark.parametrize("destination", ["current", None])
+async def test_scoped_chat_keeps_new_task_settings_out_of_the_current_objective(tmp_path, destination):
+    from tests.api.test_hyperagent_planning import accepted
+
+    write(tmp_path, document())
+    instruction = "Add an API check."
+    plan = {
+        "summary": "Check API",
+        "proposals": [{"outcome": "Check API", "workspace_reference": None}],
+        "dependencies": [],
+    }
+    question = "Should I add this to the current task or start a separate one?"
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        schema = submitted_conversation_schema(payload)
+        if "decision" in schema["properties"]:
+            choice = {"kind": "delegate", "authorization": instruction, "plan": plan}
+            if destination is not None:
+                choice["destination"] = destination
+            output = {"decision": choice}
+        elif offers_only_a_conversation_answer(payload):
+            output = {"kind": "clarify", "text": question}
+        else:
+            output = plan
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=json_stream(output).encode()
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        epoch = (await http.get(ROOT)).json()["database_epoch"]
+        original = await accepted(http, epoch, "Prepare release notes.", "original")
+        await wait_plan(http, original, "proposed")
+        response = await http.post(
+            f"{ROOT}/objectives/{original}/inputs",
+            json={
+                "database_epoch": epoch,
+                "text": instruction,
+                "interpretation": "conversation",
+                "new_task_settings": {"permission_level": "full", "verification_strategy": "goal"},
+            },
+            headers=key("follow-up"),
+        )
+        assert response.status_code == 202, response.text
+        row = await settled(http, response.json())
+        inputs = (await http.get(f"{ROOT}/objectives/{original}/inputs")).json()["items"]
+        if destination is None:
+            assert (row["status"], row["reply"]) == ("clarify", question)
+            assert [item["text"] for item in inputs] == ["Prepare release notes."]
+        else:
+            assert (row["status"], row["objective_id"]) == ("delegated", original)
+            current = next(item for item in inputs if item["text"] == instruction)
+            assert current["execution_settings"] is None

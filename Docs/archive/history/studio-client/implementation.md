@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-12-08
+reviewed: 2026-12-09
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-09 HyperAgent 从对话派工和设置新任务
+
+移除工具栏的「新建目标」。输入框的「任务设置」集中选择新任务的权限和 Goal 模式。澄清期间保留选择，另开目标后按新的草稿显示默认设置。服务根据对话区分直接回复、跟进当前目标和另开目标，归属缺失时先澄清。停止的目标仍可查看原草稿，并可返回同一会话。
+
+生产构建启动后从隔离 CoreService 加载了 Harbor 工作区。通过本地预设模型回复验证了问候、原任务、跟进、澄清和另开任务。同一会话只有两个目标，所选权限和 Goal 仅记录在新目标。Electron 在 560 和 635 像素窗口检查了「任务设置」与发送按钮。[使用指南](../../../guides/studio-client.md#在一条-hyperagent-会话中开展多个目标) · [对话回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)
 
 ## 2026-12-08 HyperAgent 分工卡片宽度
 

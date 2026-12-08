@@ -99,6 +99,7 @@ class HyperInputSubmit(HyperEpochRequest):
     reply_to: HyperMessageQuote | None = Field(default=None, exclude_if=lambda value: value is None)
     continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_settings: HyperExecutionPreferences | None = None
+    new_task_settings: HyperExecutionPreferences | None = Field(default=None, exclude_if=lambda v: v is None)
     file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
 
     @field_validator("file_handoffs")
@@ -126,9 +127,13 @@ class HyperInputSubmit(HyperEpochRequest):
         return value
 
     @model_validator(mode="after")
-    def quote_requires_conversation(self) -> Self:
+    def validate_conversation_fields(self) -> Self:
         if self.reply_to is not None and self.interpretation != "conversation":
             raise ValueError("Reply to quoted messages through the conversation.")
+        if self.new_task_settings is not None and (
+            self.interpretation != "conversation" or self.execution_settings is not None
+        ):
+            raise ValueError("New task settings apply only to an independent task requested through conversation.")
         return self
 
 

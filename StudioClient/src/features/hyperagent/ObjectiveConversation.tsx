@@ -7,11 +7,9 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
-import { GoalControl } from "../conversation/GoalControl";
 import { ActivityStatus } from "../conversation/ActivityStatus";
 import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../conversation/goal-command";
-import { MenuSelect } from "../shared/MenuSelect";
 import { isInputMethodKey } from "../shared/input-method";
 import { CopyTextButton } from "../shared/CopyTextButton";
 import { Pager, useCursorPage } from "../shared/CursorPage";
@@ -39,7 +37,7 @@ import {
 } from "./FileHandoffs";
 import { PlanReceipt, planStatus } from "./PlanReceipt";
 import { assignmentActivity } from "./work-item-activity";
-import { permissionOptions } from "../shared/permission-options";
+import { TaskSettings, taskPermission, type TaskPermission } from "./TaskSettings";
 import {
   WorkspaceTargets,
   isOfferedAnswer,
@@ -58,7 +56,8 @@ type Draft = {
   fromResult?: RecordValue;
   quote?: MessageQuote;
   goal?: true;
-  permission?: "workspace_readonly" | "workspace_full" | "full";
+  permission?: TaskPermission;
+  settingsTurn?: string;
 };
 const volatileDrafts = new Map<string, Draft>();
 const selectQuestion = "Choose which question to answer.";
@@ -66,8 +65,9 @@ const changedQuestion =
   "The workspace choices changed while you were typing. Choose a current question or send a new instruction.";
 const unclearReceiverSettings = "Choose one explicit setting for the addressed work item.";
 
-function draftPermission(value: unknown): Draft["permission"] {
-  return value === "workspace_readonly" || value === "workspace_full" || value === "full" ? value : undefined;
+function objectiveDraftSlot(scope: string, epoch: string, id: string, conversation: string, session = "") {
+  return JSON.stringify(["zeek-hyper-draft", scope, epoch, id, ...(!id && conversation ? ["conversation", conversation] : []),
+    ...(session ? [session] : [])]);
 }
 
 function resultReference(source: RecordValue): RecordValue {
@@ -105,7 +105,8 @@ function readDraft(slot: string): Draft {
           recipient,
           files: fileDrafts(value.files),
           goal: value.goal === true ? true : undefined,
-          permission: draftPermission(value.permission),
+          permission: taskPermission(value.permission),
+          settingsTurn: text(value.settingsTurn) || undefined,
           fromResult: value.fromResult ? resultReference(record(value.fromResult)) : undefined,
           quote: readMessageQuote(value.quote),
         }
@@ -163,8 +164,8 @@ function RelatedDraft({ draft, reply }: { draft: Draft; reply?: WorkspaceReply |
   );
 }
 
-function StoppedObjective({ base, slot, draft, reply, error }: {
-  base: string; slot: string; draft: Draft; reply: WorkspaceReply | null; error: string;
+function StoppedObjective({ base, slot, draft, reply, error, resumeChat }: {
+  base: string; slot: string; draft: Draft; reply: WorkspaceReply | null; error: string; resumeChat?: () => void;
 }) {
   const t = useTranslation();
   const [saved] = useState(() => {
@@ -190,6 +191,7 @@ function StoppedObjective({ base, slot, draft, reply, error }: {
       {error && <p role="alert">{t(error)}</p>}
       <RelatedDraft draft={draft} reply={reply} />
       {saved.map(key => <RelatedDraft key={key} draft={readDraft(key)} />)}
+      {resumeChat && <Button type="button" icon="chat" onClick={resumeChat}>Return to conversation</Button>}
     </footer>
   );
 }
@@ -219,6 +221,7 @@ export function InputHistory({
   unreadJump,
   watchTurn,
   openGoal,
+  onNewObjective,
   openNoticeObjective,
   epoch,
   onLatest,
@@ -250,6 +253,7 @@ export function InputHistory({
   unreadJump?: { message_id: string };
   watchTurn?: string;
   openGoal?: (goal: string) => void;
+  onNewObjective?: (goal: string, turn: string) => void;
   openNoticeObjective?: OpenNoticeObjective;
   epoch: string;
   onLatest: number;
@@ -309,9 +313,11 @@ export function InputHistory({
     ? sourceProgress.rows.find(row => row.id === progressId && row.kind === "progress") : undefined;
   const watching = showTurns && watchTurn ? turns.rows.find(row => row.id === watchTurn) : undefined;
   useEffect(() => {
-    if (watching?.status === "delegated" && watching.objective_id && watching.objective_id !== id)
-      openGoal?.(text(watching.objective_id));
-  }, [watching, openGoal, id]);
+    if (watching?.status !== "delegated" || !watching.objective_id || watching.objective_id === id) return;
+    const goal = text(watching.objective_id);
+    if (onNewObjective) onNewObjective(goal, text(watching.id));
+    else openGoal?.(goal);
+  }, [watching, openGoal, onNewObjective, id]);
   const containsCurrent =
     hasSource && page.loaded &&
     !page.error &&
@@ -651,6 +657,7 @@ export function ObjectiveConversation({
   unreadJump,
   watchTurn,
   acceptTurn,
+  resumeChat,
   draftSession,
   scope,
   epoch,
@@ -671,6 +678,7 @@ export function ObjectiveConversation({
   unreadJump?: { message_id: string };
   watchTurn?: string;
   acceptTurn?: (chat: string, turn: string) => void;
+  resumeChat?: () => void;
   draftSession?: string;
   scope: string;
   epoch: string;
@@ -688,8 +696,7 @@ export function ObjectiveConversation({
   const { api, notice, connected } = useClient();
   const t = useTranslation();
   const canSend = canDraft && coordinationEnabled;
-  const baseSlot = JSON.stringify(["zeek-hyper-draft", scope, epoch, id,
-    ...(!id && conversation ? ["conversation", conversation] : []), ...(draftSession ? [draftSession] : [])]);
+  const baseSlot = objectiveDraftSlot(scope, epoch, id, conversation, draftSession);
   const sessionPrompt = draftSession
     ? t("Start a new task in session {session}:").replace("{session}", draftSession)
     : "";
@@ -825,9 +832,8 @@ export function ObjectiveConversation({
     textarea.current?.focus();
   }
   function chooseGoal(enabled: boolean, text = draft.text) {
-    update({ ...draft, text, key: "", goal: enabled || undefined });
+    update({ ...draft, text, key: "", goal: enabled || undefined, settingsTurn: undefined });
     setError("");
-    textarea.current?.focus();
   }
   async function sendWorkspaceChoice(recipient: WorkspaceReply, submission: Draft) {
     const answer = recipient.action === "answer";
@@ -883,13 +889,12 @@ export function ObjectiveConversation({
     if (command && !reply && !draft.fromResult) {
       if (command === "invalid") {
         notice(t("Use /goal, /goal on, /goal off or /goal status."));
-      } else if (id) {
-        notice(t("Change an existing task's verification strategy in its workspace conversation."));
       } else if (command === "status") {
         notice(t(draft.goal ? "New workspace tasks will use Goal." : "New workspace tasks will use Standard."));
         update({ ...draft, text: "", key: "" });
       } else {
         chooseGoal(command === "on", "");
+        textarea.current?.focus();
       }
       return;
     }
@@ -924,6 +929,10 @@ export function ObjectiveConversation({
       goal: draft.goal,
       permission: draft.permission,
     };
+    const settings = submission.goal || submission.permission ? {
+      ...(submission.goal && { verification_strategy: "goal" as const }),
+      ...(submission.permission && { permission_level: submission.permission }),
+    } : undefined;
     busy.current = true;
     update(submission);
     setSending(true);
@@ -953,12 +962,8 @@ export function ObjectiveConversation({
             ...(submission.quote && { reply_to: {
               message_id: submission.quote.message_id, excerpt: submission.quote.excerpt,
             } }),
-            ...(!id && (submission.goal || submission.permission) && {
-              execution_settings: {
-                ...(submission.goal && { verification_strategy: "goal" }),
-                ...(submission.permission && { permission_level: submission.permission }),
-              },
-            }),
+            ...(!id && settings && { execution_settings: settings }),
+            ...(id && submission.conversationTurn && settings && { new_task_settings: settings }),
             ...(submission.fromResult && { continue_from: submission.fromResult }),
             ...(submission.files?.length && {
               file_handoffs: submission.files.map((file) => ({
@@ -975,11 +980,18 @@ export function ObjectiveConversation({
       );
       const accepted = record(response.data);
       if (accepted.turn_id && accepted.conversation_id && submission.conversationTurn) {
-        if (readDraft(slot).key === submission.key) saveDraft(slot, { text: "", key: "" });
+        const turn = text(accepted.turn_id);
+        const chat = text(accepted.conversation_id);
+        const remaining: Draft = { text: "", key: "", goal: submission.goal, permission: submission.permission,
+          settingsTurn: settings ? turn : undefined };
+        if (readDraft(slot).key === submission.key) {
+          saveDraft(slot, !id && chat !== conversation ? { text: "", key: "" } : remaining);
+          if (!id && chat !== conversation && settings) saveDraft(objectiveDraftSlot(scope, epoch, "", chat), remaining);
+        }
         if (alive.current) {
-          setDraft({ text: "", key: "" });
+          setDraft(remaining);
           setLatest(value => value + 1);
-          acceptTurn?.(text(accepted.conversation_id), text(accepted.turn_id));
+          acceptTurn?.(chat, turn);
         }
         return;
       }
@@ -1017,6 +1029,13 @@ export function ObjectiveConversation({
               unreadJump={unreadJump}
               watchTurn={watchTurn}
               openGoal={select}
+              onNewObjective={(goal, turn) => {
+                const saved = readDraft(baseSlot);
+                if (saved.settingsTurn === turn) saveDraft(baseSlot, {
+                  ...saved, goal: undefined, permission: undefined, settingsTurn: undefined,
+                });
+                select(goal);
+              }}
               openNoticeObjective={openNoticeObjective}
               epoch={epoch}
               onLatest={latest}
@@ -1124,7 +1143,8 @@ export function ObjectiveConversation({
               ) : undefined}
             </InputHistory>
         {stopped ? (
-          <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply} error={error} />
+          <StoppedObjective key={slot} base={baseSlot} slot={slot} draft={draft} reply={reply}
+            error={error} resumeChat={resumeChat} />
         ) : <form
           className="composer-wrap"
           onSubmit={(e) => {
@@ -1206,6 +1226,7 @@ export function ObjectiveConversation({
                   files: draft.files,
                   goal: draft.goal,
                   permission: draft.permission,
+                  settingsTurn: draft.settingsTurn,
                   fromResult: draft.fromResult,
                   quote: draft.quote,
                   text: value,
@@ -1242,24 +1263,15 @@ export function ObjectiveConversation({
             )}
             <div className="composer-toolbar">
               <div className="composer-context">
-                {!id && !reply && !draft.fromResult && (
-                  <MenuSelect label="Workspace task permissions" icon="shield" className="permission-picker"
-                    value={draft.permission ?? ""} disabled={sending || !canSend}
-                    options={[{
-                      value: "", label: t("Workspace read-only by default"), icon: "book",
-                      description: t("A named task can use an access level explicitly granted in your instruction."),
-                    }, ...permissionOptions("full", t)]} panelWidth={290}
-                    onChange={value => update({
-                      ...draft, key: "", permission: draftPermission(value),
-                    })} />
+                {!reply && !draft.fromResult && (
+                  <TaskSettings permission={draft.permission} goal={!!draft.goal} disabled={sending || !canSend}
+                    onPermission={permission => update({ ...draft, key: "", permission, settingsTurn: undefined })}
+                    onGoal={chooseGoal} />
                 )}
-                {!id && !reply && !draft.fromResult && (draft.goal ? (
-                  <GoalControl enabled pending={false} disabled={sending || !canSend}
-                    hint={t("New workspace tasks will use Goal.")} onClose={() => chooseGoal(false)} />
-                ) : (
-                  <IconButton type="button" icon="goal" label="Use Goal for new workspace tasks"
-                    disabled={sending || !canSend} onClick={() => chooseGoal(true)} />
-                ))}
+                {draftSession && resumeChat && (
+                  <IconButton type="button" icon="chat" label="Return to conversation" disabled={sending}
+                    onClick={resumeChat} />
+                )}
                 {!reply && !draft.fromResult && id && !draft.text && !draft.files?.length && (
                   <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
                     onClick={() => {

@@ -51,7 +51,7 @@ it("keeps an explicit all-tasks read-only ceiling when reopening and sending a d
     <HyperAgentPage />
   </ClientTestContext></PreferencesProvider>;
   const first = render(page());
-  const control = await screen.findByRole("button", { name: "Workspace task permissions" });
+  const control = await screen.findByRole("button", { name: "Task settings" });
   fireEvent.click(control);
   fireEvent.click(await screen.findByRole("option", { name: "Workspace read-only" }));
   const command = "For Shipping: grant workspace write access to record the boxes.";
@@ -65,6 +65,42 @@ it("keeps an explicit all-tasks read-only ceiling when reopening and sending a d
     database_epoch: "ceiling", text: command, interpretation: "conversation",
     execution_settings: { permission_level: "workspace_readonly" },
   }]));
+});
+
+it("requires an explicit workspace write choice and clears the grant from the next objective", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const bodies: Record<string, unknown>[] = [];
+  const reply = (data: unknown) => ({ status: 200, headers: {}, data });
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return reply({ database_epoch: "write-choice" });
+    if (op === "createHyperObjective") {
+      bodies.push(options.body);
+      return reply({ objective_id: "saved", input_id: "source", input_revision: 1 });
+    }
+    return reply({ items: [] });
+  });
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
+  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
+    .getAttribute("aria-selected")).toBe("true");
+  const writeChoice = await screen.findByRole("option", { name: "Workspace access" });
+  expect(writeChoice.textContent).toContain("Edit files and run commands in the workspace");
+  fireEvent.click(writeChoice);
+  const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
+  fireEvent.change(editor, { target: { value: "Fix Harbor stock." } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(bodies).toEqual([{
+    interpretation: "conversation", database_epoch: "write-choice", text: "Fix Harbor stock.",
+    execution_settings: { permission_level: "workspace_full" },
+  }]));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("getHyperObjective", expect.objectContaining({
+    path: { objective_id: "saved" },
+  })));
+  fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
+  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
+    .getAttribute("aria-selected")).toBe("true");
 });
 
 it("shows localized save and cancel controls when editing a blocked work item", async () => {

@@ -54,7 +54,8 @@ INSTRUCTIONS = (
     "requests to talk before acting. Give the answer itself in Markdown. Explain an existing "
     "decision only from the supplied objective facts; acknowledge missing evidence. Use "
     "clarify with one concrete question if the user may mean either discussing or executing "
-    "something. Use delegate only when the user actually requests workspace work or "
+    "something, or when it is unclear whether to start an independent task or follow up on "
+    "the selected goal. Use delegate only when the user actually requests workspace work or "
     "explicitly adopts a discussed option. Work can be read-only. A selected workspace, Goal "
     "mode, a file reference or an earlier suggestion alone does not request execution. A "
     "request to discuss without acting takes precedence. Do not claim to have examined files "
@@ -96,6 +97,10 @@ ASK_OPTION = (
     "The selected option could not be verified in the dialogue. Ask which option the user "
     "meant, in their language."
 )
+ASK_DESTINATION = (
+    "Ask one question in the user's language to clarify whether the requested work should be "
+    "added to the selected task or started as a separate task."
+)
 
 
 async def interpret_turn(
@@ -112,9 +117,8 @@ async def interpret_turn(
         result.model_ref = row.model_ref
         return result
     frozen = FrozenCoordinationModel.model_validate(row.binding)
-    body = HyperInputSubmit.model_validate(row.body).model_copy(
-        update={"interpretation": None, "reply_to": None}
-    )
+    request = HyperInputSubmit.model_validate(row.body)
+    body = request.model_copy(update={"interpretation": None, "reply_to": None, "new_task_settings": None})
 
     async def decide(
         attempt: CoordinationAttempt, binding: ModelBinding, result: HyperConversationJobResult
@@ -206,6 +210,7 @@ async def interpret_turn(
             if option is not None:
                 choice = ConversationDelegation(
                     kind="delegate",
+                    destination="current" if row.scope_goal else "new",
                     authorization=body.text,
                     plan=HyperPlanningOutput(
                         summary=original_title(option.replace("**", "")),
@@ -234,6 +239,9 @@ async def interpret_turn(
             body.text, choice.authorization
         ):
             choice = await generate(ConversationAnswer, ANSWER_INSTRUCTIONS)
+        if isinstance(choice, ConversationDelegation) and row.scope_goal and choice.destination is None:
+            question = await generate(ConversationAnswer, ASK_DESTINATION)
+            choice = ConversationAnswer(kind="clarify", text=question.text)
         await authorize(binding)
         result.model_ref = attempt.route.model_ref
         if isinstance(choice, ConversationAnswer):
@@ -242,9 +250,14 @@ async def interpret_turn(
             return
         validate_plan(choice.plan)
         destination = None if choice.destination == "new" else row.scope_goal
+        delegated_body = (
+            body.model_copy(update={"execution_settings": request.new_task_settings})
+            if destination is None and request.new_task_settings is not None
+            else body
+        )
         await objectives.submit(
             destination,
-            body,
+            delegated_body,
             "chat-delegate-" + row.id,
             conversation=None if destination else row.conversation_id,
             delegation=DelegatedTurn(lease, attempt.route, choice.plan),

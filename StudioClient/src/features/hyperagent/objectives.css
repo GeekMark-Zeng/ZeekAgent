@@ -341,6 +341,15 @@
   overflow-wrap: anywhere;
 }
 .hyper-composer .composer-toolbar { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto); }
+.hyper-task-settings.is-configured { color: var(--blue); }
+.hyper-task-goal-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--text);
+  font-size: .875rem;
+}
 .hyper-model-control { min-width: 0; }
 .hyper-model-control .menu-select-trigger {
   min-width: 0;

@@ -38,7 +38,7 @@ class DiscussionOptions(StrictModel):
 class ConversationDelegation(StrictModel):
     kind: Literal["delegate"]
     authorization: NonemptyString
-    destination: Literal["current", "new"] = "current"
+    destination: Literal["current", "new"] | None = None
     plan: HyperPlanningOutput
 
 

@@ -71,12 +71,6 @@
   display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0;
   border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer;
 }
-.hyper-new-goal {
-  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding-inline: 8px;
-  border: 0; border-radius: 4px; background: transparent; color: var(--blue); font: inherit; cursor: pointer;
-}
-.hyper-new-goal:hover { background: var(--hover); }
-.hyper-new-goal:disabled { color: var(--faint); cursor: default; }
 .modal-backdrop.hyper-sessions-backdrop {
   inset-block-start: var(--frame-size, 0px);
   display: flex; justify-content: flex-start; align-items: stretch; padding: 0;
@@ -85,6 +79,3 @@
 .hyper-sessions-drawer .hyper-session-nav { height: 100%; }
 .hyper-sessions-drawer .hyper-session-nav header { padding-inline-end: 43px; }
 .hyper-sessions-close { position: absolute; inset: 5px 5px auto auto; z-index: 1; }
-@container (max-width: 500px) {
-  .hyper-new-goal span { display: none; }
-}
