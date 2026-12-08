@@ -144,6 +144,11 @@
   max-inline-size: min(100%, 48rem);
   min-inline-size: 0;
 }
+/* The assignment list uses inline-size containment, so it cannot size the bubble around it. */
+.hyper-dialogue .message.assistant:has(.hyper-plan-panel) {
+  inline-size: 100%;
+  max-inline-size: none;
+}
 .hyper-dialogue .message.assistant > .message-content {
   min-inline-size: 0;
   padding: 10px 14px;
@@ -384,7 +389,7 @@
 .hyper-plan-heading {
   display: inline-flex;
   align-items: center;
-  flex: 1 1 10rem;
+  flex: 1 1 auto;
   min-inline-size: 0;
   gap: 8px;
   font-weight: 650;

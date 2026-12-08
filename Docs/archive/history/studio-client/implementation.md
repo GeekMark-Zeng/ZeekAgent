@@ -5,6 +5,10 @@ reviewed: 2026-12-08
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-08 HyperAgent 分工卡片宽度
+
+分工列表根据自身宽度调整排版，浏览器计算外层气泡的内容宽度时会忽略这份列表。此前即使对话栏变宽，「已分派给 ZeekTest」的气泡仍只有约 316 像素。分工气泡现在采用对话栏可用宽度，标题按文字长度为「原始分工建议」留出空间。Electron 在 360、600、960 像素栏宽下分别实测到 332、572、916 像素的气泡宽度，均无横向溢出。[使用指南](../../../guides/studio-client.md#阅读协调进展) · [排版回归](../../../../StudioClient/tests/hyperagent-plan-layout.test.tsx)
+
 ## 2026-12-08 HyperAgent 会话列表与未读消息
 
 会话列表使用当前话题短标题，消息在前台展示后按目标记为已读。普通回复、阶段成果、待处理事项和交付结论可从原对话查看，待审批操作继续由工作区办理。删除按钮在鼠标悬停或键盘聚焦会话时出现。专项回归核对了重启、过期已读请求和审批隔离，Electron 窗口验证了选中行在鼠标移出后恢复完整宽度。[使用指南](../../../guides/studio-client.md#阅读协调进展) · [服务端回归](../../../../CoreService/tests/api/test_hyperagent_conversation_activity.py)
