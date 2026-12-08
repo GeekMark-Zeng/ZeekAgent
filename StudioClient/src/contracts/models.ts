@@ -51,6 +51,8 @@ export interface Schemas {
   HyperConversationEventPayload: import("./models/HyperConversationEventPayload").HyperConversationEventPayload;
   HyperConversationEvent: import("./models/HyperConversationEvent").HyperConversationEvent;
   HyperConversation: import("./models/HyperConversation").HyperConversation;
+  HyperConversationRead: import("./models/HyperConversationRead").HyperConversationRead;
+  HyperUnreadMessages: import("./models/HyperUnreadMessages").HyperUnreadMessages;
   HyperConversationPage: import("./models/HyperConversationPage").HyperConversationPage;
   HyperObjectiveDetail: import("./models/HyperObjectiveDetail").HyperObjectiveDetail;
   HyperObjectivePage: import("./models/HyperObjectivePage").HyperObjectivePage;

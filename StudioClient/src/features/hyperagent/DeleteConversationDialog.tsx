@@ -75,7 +75,7 @@ export function DeleteConversationDialog({
         <IconButton icon="close" label="Close" disabled={deleting} onClick={dismiss} />
       </header>
       <div className="modal-body">
-        <strong data-no-i18n>{text(chat.title)}</strong>
+        <strong data-no-i18n>{text(chat.topic || chat.title)}</strong>
         <p>{t("This removes the conversation and its goals from HyperAgent. Workspace conversations, project files, and exported reports are kept.")}</p>
         {error && <p role="alert" className="hyper-read-error">{error}</p>}
       </div>

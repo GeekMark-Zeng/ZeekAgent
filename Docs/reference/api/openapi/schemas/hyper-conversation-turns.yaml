@@ -1,3 +1,23 @@
+HyperConversationRead:
+  type: object
+  additionalProperties: false
+  required: [database_epoch, token]
+  properties:
+    database_epoch: {type: string, minLength: 1, maxLength: 256}
+    objective_id:
+      anyOf: [{type: string, minLength: 1}, {type: 'null'}]
+    token: {type: string, minLength: 1, maxLength: 128}
+HyperUnreadMessages:
+  type: object
+  additionalProperties: false
+  required: [objective_id, message_id, revision, changed_at, token]
+  properties:
+    objective_id:
+      anyOf: [{type: string}, {type: 'null'}]
+    message_id: {type: string}
+    revision: {type: integer, minimum: 1}
+    changed_at: {type: string, format: date-time}
+    token: {type: string}
 HyperConversationReceipt:
   properties:
     conversation_id:

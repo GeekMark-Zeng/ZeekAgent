@@ -96,7 +96,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         </PreferencesProvider>,
       );
       await screen.findByText(/Counted 42 inbound pallets/);
-      for (const name of ["Objective history", "Coordination notifications", "Open objective status", "Send message"]) {
+      for (const name of ["Objective history", "Dispatch settings", "Open objective status", "Send message"]) {
         screen.getByRole("button", { name }).dataset.measure = name;
       }
       screen.getByRole("button", { name: "Open workspace conversation · Harbor" }).dataset.measure = "Progress";
@@ -163,7 +163,7 @@ it("renders visible reminder labels in the selected language as well as the acce
     name: "\u534f\u8c03\u63d0\u9192",
   });
   const label =
-    "\u5728\u4fa7\u680f\u548c\u94c3\u94db\u4e0a\u63d0\u793a\u9636\u6bb5\u7ed3\u679c";
+    "\u5728\u5bfc\u822a\u56fe\u6807\u4e0a\u63d0\u793a\u9636\u6bb5\u6210\u679c";
   expect(within(group).getByText(label)).toBeTruthy();
   expect(within(group).getByRole("switch", { name: label })).toBeTruthy();
   expect(
@@ -195,7 +195,7 @@ it("changes only the selected user reminder setting and leaves critical and read
     </PreferencesProvider>,
   );
   const stage = await screen.findByRole("switch", {
-    name: "Show stage results on the sidebar and bell",
+    name: "Show stage reminders on the navigation icon",
   });
   await waitFor(() => expect(stage.getAttribute("aria-checked")).toBe("true"));
   fireEvent.click(stage);
@@ -224,7 +224,7 @@ it("changes only the selected user reminder setting and leaves critical and read
   ).toBe(false);
 });
 
-it("keeps a muted unread stage in the inbox and links current progress to the workspace", async () => {
+it("shows stage results in the conversation and links opt-in progress to the workspace", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -252,6 +252,7 @@ it("keeps a muted unread stage in the inbox and links current progress to the wo
           {
             id: "stage",
             purpose: "stage",
+            stage_previews: [{ ...source, kind: "message", label: "Stock counted." }],
             objective_id: "goal",
             objective_title: "Harbor stock",
             source_count: 2,
@@ -279,25 +280,10 @@ it("keeps a muted unread stage in the inbox and links current progress to the wo
       </ClientTestContext>
     </PreferencesProvider>,
   );
-  const bell = await screen.findByRole("button", {
-    name: "Coordination notifications",
-  });
-  await waitFor(() =>
-    expect(bell.getAttribute("aria-description")).toBe("1 unread"),
-  );
-  expect(bell.parentElement?.getAttribute("data-unread")).toBe("false");
-  expect(
-    bridge.request.mock.calls.some(
-      ([op]) => op === "getHyperLatestProgressReport",
-    ),
-  ).toBe(false);
-  fireEvent.click(bell);
-  expect(
-    await screen.findByRole("button", { name: "Workspace results (2)" }),
-  ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Objective conversation" }),
-  );
+  const transcript = within(await screen.findByRole("log"));
+  expect(await transcript.findByText("Workspace results")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Coordination notifications" })).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperLatestProgressReport")).toBe(false);
   await act(async () => {
     client.api.set(
       "getHyperNotificationPreferences",

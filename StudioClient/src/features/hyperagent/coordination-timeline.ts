@@ -1,6 +1,6 @@
 import { record, records, text, type RecordValue } from "../../state/records";
 import { hasCoordinationUpdate } from "./CoordinationUpdates";
-import type { NoticeFocus } from "./NotificationInbox";
+import type { NoticeFocus } from "./coordination-notices";
 
 type TimelineReply = {
   kind: "turn" | "delivery" | "notice" | "progress";

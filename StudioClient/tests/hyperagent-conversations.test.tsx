@@ -6,6 +6,11 @@ import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
 import { ServiceError } from "../src/bridge/protocol";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
@@ -72,6 +77,43 @@ const nav = () => screen.getByRole("navigation", { name: "HyperAgent conversatio
 function write(value: string) { fireEvent.change(composer(), { target: { value } }); }
 function send() { fireEvent.keyDown(composer(), { key: "Enter" }); }
 
+it("opens the unread objective from its chat row and acknowledges only the displayed reply", async () => {
+  let foreground = false;
+  const focus = vi.spyOn(document, "hasFocus").mockImplementation(() => foreground);
+  const { chats } = setup();
+  const original = bridge.request.getMockImplementation()!;
+  const marker = { objective_id: "api", message_id: "reply-api-source", token: "read-api", revision: 1 };
+  let unread = true;
+  bridge.request.mockImplementation(async (op, options) => {
+    const present = (row: typeof chats[number]) => ({
+      ...row, topic: row.id === "harbor" ? "Service handoff" : row.title,
+      unread: row.id === "harbor" && unread ? [marker] : [],
+    });
+    if (op === "listHyperConversations") return ok({ items: chats.map(present) });
+    if (op === "getHyperConversation")
+      return ok(present(chats.find(chat => chat.id === options.path.conversation_id)!));
+    if (op === "listHyperObjectiveInputs" && options.path.objective_id === "api") return ok({items: [{
+      id: "api-source", text: "Review the handoff", planning: { status: "proposed", summary: "Service is ready" },
+    }]});
+    if (op === "markHyperConversationRead") { unread = false; return { status: 204, headers: {}, data: null }; }
+    return original(op, options);
+  });
+  const row = await screen.findByRole("button", { name: "Service handoff" });
+  expect(within(row).getByLabelText("Unread messages")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Coordination notifications" })).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "markHyperConversationRead")).toBe(false);
+  fireEvent.click(row);
+  await screen.findByText("Service is ready");
+  expect(bridge.request.mock.calls.some(([op]) => op === "markHyperConversationRead")).toBe(false);
+  foreground = true;
+  fireEvent.focus(window);
+  await waitFor(() => expect(within(row).queryByLabelText("Unread messages")).toBeNull());
+  expect(bridge.request).toHaveBeenCalledWith("markHyperConversationRead", expect.objectContaining({
+    path: { conversation_id: "harbor" }, body: { database_epoch: "epoch", objective_id: "api", token: "read-api" },
+  }));
+  focus.mockRestore();
+});
+
 it("confirms a selected conversation and retains it when work blocks deletion", async () => {
   const { chats } = setup();
   const existing = bridge.request.getMockImplementation()!;
@@ -106,6 +148,32 @@ it("confirms a selected conversation and retains it when work blocks deletion", 
   });
   expect(attempts[0]?.[1].headers).toEqual(attempts[1]?.[1].headers);
 });
+
+it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("uses the full width until hover or keyboard focus", async () => {
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  await screen.findByText("Original: Verify the page");
+  const owner = resolve("../.dev/studio-client/tmp/conversation-sidebar");
+  await mkdir(owner, { recursive: true });
+  const root = await mkdtemp(join(owner, "case-"));
+  try {
+    const css = ["src/styles.css", "src/features/hyperagent/conversations.css"]
+      .map(path => `<link rel="stylesheet" href="${pathToFileURL(resolve(path)).href}">`).join("");
+    await writeFile(join(root, "page.html"), `<!doctype html><meta charset=utf-8>${css}
+      <section style="width:225px;height:400px">${nav().outerHTML}</section>`);
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const electron = (await import("electron")).default as unknown as string;
+    await promisify(execFile)(electron, [resolve("tests/helpers/measure-conversation-row.cjs"), root],
+      { env, windowsHide: true, timeout: 18000 });
+    const { idle, hovered, left, focused } = JSON.parse(await readFile(join(root, "layout.json"), "utf8"));
+    expect([idle.visible, hovered.visible, left.visible, focused.visible]).toEqual([false, true, false, true]);
+    expect(idle.width - hovered.width).toBeGreaterThan(20);
+    expect(left.width).toBe(idle.width);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  }
+}, 25000);
 
 it("submits a greeting as conversation and shows the answer without selecting an objective", async () => {
   setup();

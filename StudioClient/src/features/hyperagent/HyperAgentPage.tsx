@@ -5,6 +5,7 @@ import { useQuery } from "../../state/queries";
 import {
   number,
   record,
+  records,
   text,
   versionHeaders,
   type RecordValue,
@@ -37,7 +38,7 @@ import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
 import { compactRequirement, RequirementText } from "./RequirementText";
-import { NotificationInbox, useNoticeCounts, type NoticeFocus } from "./NotificationInbox";
+import type { NoticeFocus } from "./coordination-notices";
 import "./objectives.css";
 import "./coordination-console.css";
 import "./coordination-review.css";
@@ -296,6 +297,7 @@ function Coordination({
   const [view, setView] = useState<"conversation" | "directory">("conversation");
   const [watchTurn, setWatchTurn] = useState("");
   const [quoteJump, setQuoteJump] = useState<MessageQuote>();
+  const [unreadJump, setUnreadJump] = useState<{ message_id: string }>();
   const [history, setHistory] = useState(false);
   const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
   const historyId = useId();
@@ -331,41 +333,6 @@ function Coordination({
       try { localStorage.setItem(selectionKey, origin.objectiveId); } catch { /* Window-local selection still works. */ }
     }
   }, [selectionKey, origin]);
-  const { unread, reminders } = useNoticeCounts();
-  const [noticesOpen, setNoticesOpen] = useState(false);
-  const [noticeStage, setNoticeStage] = useState<RecordValue | null>(null);
-  const noticePanel = useRef<HTMLDivElement>(null);
-  const noticeTrigger = useRef<HTMLDivElement>(null);
-  const noticePanelId = useId();
-  function showNotices() {
-    setNoticeStage(null);
-    setNoticesOpen(true);
-    setHistory(false);
-  }
-  function closeNotices(restoreFocus = false) {
-    setNoticesOpen(false);
-    setNoticeStage(null);
-    if (restoreFocus) noticeTrigger.current?.querySelector("button")?.focus();
-  }
-  useEffect(() => {
-    if (!noticesOpen) return;
-    noticePanel.current?.querySelector("section")?.focus({ preventScroll: true });
-    const outside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!noticePanel.current?.contains(target) && !noticeTrigger.current?.contains(target)) closeNotices();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      event.preventDefault();
-      closeNotices(true);
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [noticesOpen]);
   const [dispatchSettings, setDispatchSettings] = useState(false);
   const { ref, compact } = useObjectiveLayout();
   const navigationLayout = useObjectiveLayout(1020);
@@ -393,8 +360,12 @@ function Coordination({
   const detail = useQuery("getHyperObjective", options, visible);
   const confirmedChat = id && detail.row.id === id ? text(detail.row.conversation_id) : "";
   const activeChat = confirmedChat || rememberedChat;
-  const chat = useQuery("getHyperConversation", { path: { conversation_id: activeChat } }, !!activeChat);
-  const chatTitle = chat.row.id === activeChat ? text(chat.row.title) : "";
+  const chat = useQuery("getHyperConversation", {
+    path: { conversation_id: activeChat }, query: { include_activity: true },
+  }, !!activeChat);
+  const currentChat = activeChat && chat.row.id === activeChat ? chat.row : undefined;
+  const chatTitle = text(currentChat?.topic || currentChat?.title);
+  const unread = records(currentChat?.unread).find(group => text(group.objective_id) === id);
   useEffect(() => {
     if (!confirmedChat) return;
     setRememberedChat(confirmedChat);
@@ -406,6 +377,8 @@ function Coordination({
     if (currentTitle) setKnownHeading({ id, title: currentTitle });
   }, [id, currentTitle]);
   const selectedTitle = currentTitle || (knownHeading.id === id ? knownHeading.title : "");
+  const heading = id === currentChat?.latest_objective_id && currentChat.topic
+    ? chatTitle : text(record(detail.row.planning).summary) || selectedTitle;
   const chatOnly = !!activeChat && !id && chat.row.id === activeChat && number(chat.row.objective_count) === 0;
   const emptyHeading = chatOnly ? "Conversation" : activeChat ? "New objective" : "New conversation";
   useEffect(() => {
@@ -416,6 +389,7 @@ function Coordination({
   function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
     setWatchTurn("");
     setQuoteJump(undefined);
+    setUnreadJump(undefined);
     setSelectedTask(null);
     sourceButton.current = null;
     setFocus(destination);
@@ -434,7 +408,6 @@ function Coordination({
       /* The current window can still navigate without persistent storage. */
     }
     setView("conversation");
-    closeNotices();
     setHistory(false);
     setDrawer(false);
     setChatDrawer(false);
@@ -445,6 +418,12 @@ function Coordination({
     newChat: () => select("", undefined, "", ""),
     openChat: (row: RecordValue) => {
       const conversation = text(row.id);
+      const [incoming] = records(row.unread);
+      if (incoming) {
+        select(text(incoming.objective_id), undefined, "", conversation);
+        setUnreadJump({ message_id: text(incoming.message_id) });
+        return;
+      }
       const location = readLocation(chatKey(scope, epoch, conversation));
       select(location?.objective ?? text(row.latest_objective_id), undefined, location?.workspaceSession, conversation);
     },
@@ -485,10 +464,6 @@ function Coordination({
             aria-haspopup="dialog" aria-expanded={chatDrawer} onClick={() => setChatDrawer(true)}>
             <Glyph name="sidebar" size={17} />
           </button>}
-          {chatTitle && !chatOnly && chatTitle !== selectedTitle && <>
-            <span aria-hidden="true" className="hyper-heading-slash">/</span>
-            <span className="hyper-chat-heading" title={chatTitle} data-no-i18n>{compactRequirement(chatTitle)}</span>
-          </>}
           <span aria-hidden="true" className="hyper-heading-slash">/</span>
           <div ref={historyAnchor} className="hyper-objective-picker" onBlur={event => {
             if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
@@ -499,7 +474,7 @@ function Coordination({
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
               <span data-no-i18n title={selectedTitle}>
-                {compactRequirement(selectedTitle) || t(id ? "Objective history" : emptyHeading)}
+                {compactRequirement(heading) || t(id ? "Objective history" : emptyHeading)}
               </span>
               <Glyph name="down" size={13} />
             </button>}
@@ -538,16 +513,6 @@ function Coordination({
             </button>
           </div>
           <div className="hyper-toolbar-actions">
-            <div ref={noticeTrigger} className="hyper-notice-trigger" data-unread={reminders > 0}>
-              <IconButton icon="bell" label="Coordination notifications"
-                aria-expanded={noticesOpen} aria-controls={noticesOpen ? noticePanelId : undefined}
-                aria-description={t("{count} unread").replace("{count}", String(unread))}
-                onClick={() => noticesOpen ? closeNotices() : showNotices()} />
-            </div>
-            {noticesOpen && <div id={noticePanelId} ref={noticePanel} className="hyper-notice-popover">
-              <NotificationInbox goal={id} epoch={epoch} openObjective={select}
-                stage={noticeStage} setStage={setNoticeStage} close={() => closeNotices(true)} />
-            </div>}
             {enabled && !dispatchEnabled ? (
               <button type="button" className="hyper-planning-mode" aria-label={t("Dispatch settings")}
                 aria-haspopup="dialog" aria-description={t("Planning only") + ". " + t("Enable automatic dispatch before sending tasks you want a workspace to execute.")}
@@ -606,6 +571,8 @@ function Coordination({
               key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession, !id && activeChat])}
               id={id}
               conversation={activeChat}
+              unread={unread}
+              unreadJump={unreadJump}
               draftSession={draftSession}
               scope={scope}
               epoch={epoch}

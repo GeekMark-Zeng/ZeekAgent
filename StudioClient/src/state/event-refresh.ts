@@ -13,8 +13,10 @@ const operations: Record<string, readonly OperationId[]> = {
   "run.recovery.changed": runOperationQueries,
   "hyper.dispatch.changed": ["listHyperTasks", "getHyperTask", "getHyperLatestProgressReport"],
   "hyper.context.recorded": ["getHyperObjectiveContext"],
-  "hyper.notification.published": ["listHyperNotifications"],
-  "hyper.notification.changed": ["listHyperNotifications", "getHyperReportReview"],
+  "hyper.notification.published": ["listHyperNotifications", "listHyperConversations", "getHyperConversation"],
+  "hyper.notification.changed": [
+    "listHyperNotifications", "getHyperReportReview", "listHyperConversations", "getHyperConversation",
+  ],
   "hyper.objective.changed": [
     "getHyperLatestProgressReport",
     "getHyperRestoreReview",
@@ -203,7 +205,12 @@ export class EventRefresh {
     if (event.type === "hyper.conversation.changed" && typeof event.payload.conversation_id === "string") {
       const conversation_id = event.payload.conversation_id;
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
-      for (const operation of ["getHyperConversation", "listHyperConversationTurns"] as const)
+      const readReceipt = event.payload.messages_read === true;
+      if (readReceipt)
+        this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
+      const changed = readReceipt ? ["getHyperConversation"] as const :
+        ["getHyperConversation", "listHyperConversationTurns"] as const;
+      for (const operation of changed)
         this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
       if (event.payload.deleted === true) {
         this.pending.set("listHyperObjectives", { operation: "listHyperObjectives" });
@@ -211,7 +218,8 @@ export class EventRefresh {
         this.pending.set("getHyperTask", { operation: "getHyperTask" });
       }
     }
-    if (event.type === "hyper.objective.changed" && event.payload.plan_available === true) {
+    if ((event.type === "hyper.objective.changed" && typeof event.payload.plan_available === "boolean") ||
+      (event.type === "hyper.task.changed" && event.payload.conversation_message === true)) {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
       this.pending.set("getHyperConversation", { operation: "getHyperConversation" });
     }

@@ -15,8 +15,12 @@ export function useLatestWorkspaceProgress(goal: string, epoch: string, eligible
     enabled,
   );
   const source = record(summary.row.report);
-  return enabled && !summary.error && summary.row.objective_id === goal && source.id && source.excerpt
-    ? source : undefined;
+  return {
+    source: enabled && !summary.error && summary.row.objective_id === goal && source.id && source.excerpt
+      ? source : undefined,
+    settled: !eligible || (prefs.loaded && !prefs.error && prefs.row.database_epoch === epoch &&
+      (!enabled || summary.loaded && !summary.error && summary.row.objective_id === goal)),
+  };
 }
 
 export function LatestWorkspaceProgress({ source }: { source: RecordValue }) {

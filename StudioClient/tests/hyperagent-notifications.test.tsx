@@ -4,7 +4,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -83,53 +82,10 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
   expect(bridge.request.mock.calls.some(([op]) => op === "markHyperNotificationRead")).toBe(false);
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);
 
-  fireEvent.click(screen.getByRole("button", { name: "Coordination notifications" }));
-  expect(await screen.findByRole("region", { name: "Coordination notifications" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Coordination notifications" })).toBeNull();
   expect(screen.getByRole("textbox", { name: "Message HyperAgent" })).toBeTruthy();
 });
 
-it("keeps a read but unanswered approval in the pending view and leaves resolved notifications in history", async () => {
-  const pending = { ...entry("waiting"), read_revision: 3 };
-  const resolved = { ...entry("settled"), state: "resolved", source: null };
-  bridge.request.mockImplementation(async (op, options) => {
-    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
-    if (op === "listHyperNotifications") return ok({
-      items: options.query.limit === 0 ? [] : options.query.pending_only ? [pending] : [resolved, pending],
-      unread_count: 0,
-    });
-    return ok({ items: [] });
-  });
-  setup();
-  fireEvent.click(await screen.findByRole("button", { name: /Coordination notifications/ }));
-  expect(await screen.findByText("Resolved")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Awaiting action" }));
-  await waitFor(() => expect(screen.queryByText("Resolved")).toBeNull());
-  const row = (await screen.findByText("Review waiting")).closest("li")!;
-  expect(row.getAttribute("data-unread")).toBe("false");
-  expect(within(row).getByRole("button", { name: "Review approval" })).toBeTruthy();
-  expect(bridge.request.mock.calls).toContainEqual([
-    "listHyperNotifications", expect.objectContaining({ query: { limit: 50, pending_only: true } }),
-  ]);
-});
-
-it("identifies the requesting workspace when a decision notification opens its original report", async () => {
-  const source = {kind:"workspace_report",id:"report",version:1,task_id:"work",workspace_id:"west",
-    workspace_name:"West ledger",session_id:"chat",run_id:"run",generation:2,digest:"digest"};
-  const notice = {...entry("decision"),purpose:"workspace_report",state:"recorded",source};
-  bridge.request.mockImplementation(async (op) => {
-    if (op === "getHyperAgent") return ok({database_epoch:"local"});
-    if (op === "listHyperNotifications") return ok({items:[notice],unread_count:1});
-    if (op === "markHyperNotificationRead") return ok({notification_id:"decision",read_revision:3});
-    if (op === "listHyperTaskReports") return ok({items:[{...source,summary:"Confirm the export version."}]});
-    return ok({items:[]});
-  });
-  setup();
-  fireEvent.click(await screen.findByRole("button",{name:"Coordination notifications"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Open workspace report"}));
-  expect(await screen.findByText("Confirm the export version.")).toBeTruthy();
-  expect(screen.getByRole("heading",{name:"West ledger"})).toBeTruthy();
-  expect(screen.getByText("Check both ledgers")).toBeTruthy();
-});
 const entry = (id: string) => ({
   id,
   objective_id: "goal",
@@ -152,209 +108,89 @@ const entry = (id: string) => ({
   },
 });
 
-it("uses the selected interface language for notification timestamps", async () => {
+
+function openGoal(language = "en") {
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "epoch"]), "goal");
+  return setup(language);
+}
+
+it("keeps a read but unanswered approval actionable and leaves the resolved reply in the transcript", async () => {
+  const pending = { ...entry("waiting"), read_revision: 3 };
+  const resolved = { ...entry("settled"), state: "resolved", source: null };
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check ledgers" });
+    if (op === "listHyperNotifications")
+      return ok({ items: options.query.pending_only ? [pending] : [resolved, pending] });
+    return ok({ items: [] });
+  });
+  const client = openGoal();
+  const log = within(await screen.findByRole("log"));
+  expect(await log.findByText(/Resolved/)).toBeTruthy();
+  const bubble = (await log.findByText("Review waiting")).closest<HTMLElement>(".message")!;
+  fireEvent.click(within(bubble).getByRole("button", { name: "Review approval" }));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("west");
+  expect(client.selectSession).toHaveBeenCalledWith("session", {
+    kind: "approval", id: "approval-waiting", version: 5, runId: "run", generation: 2,
+  });
+  expect(bridge.request.mock.calls.some(([op]) => /approve|resolveApproval/i.test(op))).toBe(false);
+});
+
+it("opens the requesting workspace from its decision message", async () => {
+  const source = { kind: "workspace_report", id: "report", task_id: "work", workspace_id: "west",
+    workspace_name: "West ledger", session_id: "chat", label: "Confirm the export version." };
+  const notice = { ...entry("decision"), purpose: "workspace_report", state: "recorded", source };
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check ledgers" });
+    return ok({ items: op === "listHyperNotifications" ? [notice] : [] });
+  });
+  const client = openGoal();
+  const log = within(await screen.findByRole("log"));
+  const bubble = (await log.findByText(source.label)).closest<HTMLElement>(".message")!;
+  fireEvent.click(within(bubble).getByRole("button", { name: "Open workspace conversation · West ledger" }));
+  expect(client.selectWorkspace).toHaveBeenCalledWith("west");
+  expect(client.selectSession).toHaveBeenCalledWith("chat", undefined);
+});
+
+it("uses the interface locale for a workspace message's time divider", async () => {
   const notice = entry("localized");
-  bridge.request.mockImplementation(async (op) =>
-    op === "getHyperAgent"
-      ? ok({ database_epoch: "local" })
-      : ok({ items: [notice], unread_count: 1 }),
-  );
-  setup("zh-CN");
-  fireEvent.click(
-    await screen.findByRole("button", { name: "\u534f\u8c03\u901a\u77e5" }),
-  );
-  const row = (await screen.findByText("Review localized")).closest("li")!;
-  const localized = new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    hourCycle: "h23",
+  bridge.request.mockImplementation(async op => {
+    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Check ledgers" });
+    return ok({ items: op === "listHyperNotifications" ? [notice] : [] });
   });
-  expect(row.querySelector("time")?.textContent).toBe(
-    localized.format(new Date(notice.published_at)),
-  );
+  openGoal("zh-CN");
+  const log = await screen.findByRole("log");
+  await within(log).findByText("Review localized");
+  const divider = log.querySelector("time")!;
+  expect(divider.dateTime).toBe(notice.published_at);
+  expect(divider.title).toBe(new Date(notice.published_at).toLocaleString("zh-CN"));
 });
 
-it("opens exactly the selected native approval and acknowledges only its displayed revision", async () => {
-  const notices = [entry("first"), entry("second")];
+it("loads additional stage sources on demand and opens the recorded reply version", async () => {
+  const source = { kind: "message", id: "message-a", workspace_id: "ws", workspace_name: "West",
+    session_id: "source-session", run_id: "local-run", generation: 4, version: 6, digest: "sha256:original" };
+  const stage = { ...entry("stage"), purpose: "stage", state: "recorded", source: null, source_count: 2,
+    stage_previews: [source] };
   bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
-    if (op === "listHyperNotifications")
-      return ok({
-        items: notices.slice(0, options.query.limit),
-        unread_count: notices.filter((n) => !n.read_revision).length,
-      });
-    if (op === "markHyperNotificationRead") {
-      const match = notices.find((n) => n.id === options.path.notification_id)!;
-      match.read_revision = options.body.semantic_revision;
-      return ok({
-        notification_id: match.id,
-        read_revision: match.read_revision,
-      });
-    }
+    if (op === "getHyperObjective") return ok({ id: "goal", title: "Compare ledgers" });
+    if (op === "listHyperNotifications") return ok({ items: [stage] });
+    if (op === "listHyperNotificationSources") return ok(options.query.cursor
+      ? { items: [{id: "b", source: { ...source, id: "message-b", workspace_name: "East", session_id: "east-chat" }}] }
+      : { items: [{id: "a", source}], next_cursor: "next" });
     return ok({ items: [] });
   });
-  const context = setup();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Coordination notifications/ }),
-  );
-  const first = (await screen.findByText("Review first")).closest("li")!;
-  expect(
-    bridge.request.mock.calls.filter(
-      ([op]) => op === "markHyperNotificationRead",
-    ),
-  ).toHaveLength(0);
-  fireEvent.click(
-    within(first).getByRole("button", { name: "Review approval" }),
-  );
-  await waitFor(() =>
-    expect(context.selectSession).toHaveBeenCalledWith("session", {
-      kind: "approval",
-      id: "approval-first",
-      version: 5,
-      runId: "run",
-      generation: 2,
-    }),
-  );
-  expect(context.selectWorkspace).toHaveBeenCalledWith("west");
-  expect(
-    bridge.request.mock.calls.filter(
-      ([op]) => op === "markHyperNotificationRead",
-    ),
-  ).toEqual([
-    [
-      "markHyperNotificationRead",
-      expect.objectContaining({
-        path: { notification_id: "first" },
-        body: { database_epoch: "epoch", semantic_revision: 3 },
-        headers: { "Idempotency-Key": expect.any(String) },
-      }),
-    ],
-  ]);
-  expect(notices[1].read_revision).toBe(0);
-});
-
-it("loads stage sources on demand and opens the recorded version of a workspace reply", async () => {
-  const stage = {
-    ...entry("stage"),
-    purpose: "stage",
-    state: "recorded",
-    source: null,
-    source_count: 2,
-  };
-  bridge.request.mockImplementation(async (op, options) => {
-    if (op === "getHyperAgent") return ok({ database_epoch: "epoch" });
-    if (op === "listHyperNotifications")
-      return ok({ items: [stage], unread_count: 1 });
-    if (op === "markHyperNotificationRead")
-      return ok({ notification_id: "stage", read_revision: 3 });
-    if (op === "listHyperNotificationSources") {
-      const next = options.query.cursor === "next";
-      return ok({
-        next_cursor: next ? null : "next",
-        items: [
-          {
-            id: next ? "b" : "a",
-            state: "recorded",
-            source: {
-              kind: "message",
-              id: next ? "message-b" : "message-a",
-              workspace_id: "ws",
-              workspace_name: next ? "East" : "West",
-              session_id: "source-session",
-              run_id: "local-run",
-              generation: 4,
-              version: 6,
-              digest: "sha256:original",
-            },
-          },
-        ],
-      });
-    }
-    return ok({ items: [] });
-  });
-  const context = setup();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Coordination notifications/ }),
-  );
-  const toggle = await screen.findByRole("button", {
-    name: /Workspace results/,
-  });
-  expect(
-    bridge.request.mock.calls.some(
-      ([op]) => op === "listHyperNotificationSources",
-    ),
-  ).toBe(false);
+  const client = openGoal();
+  const log = within(await screen.findByRole("log"));
+  const toggle = await log.findByRole("button", { name: "Show more workspaces" });
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);
   fireEvent.click(toggle);
-  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
-  fireEvent.click(await screen.findByRole("button", { name: /East/ }));
-  expect(context.selectSession).toHaveBeenCalledWith("source-session", {
-    kind: "message",
-    id: "message-b",
-    version: 6,
-    digest: "sha256:original",
-    runId: "local-run",
-    generation: 4,
+  fireEvent.click(await log.findByRole("button", { name: "Load more workspaces" }));
+  fireEvent.click(await log.findByRole("button", {name: "Open workspace conversation · East"}));
+  expect(log.getByRole("button", { name: "Open workspace conversation · West" })).toBeTruthy();
+  expect(client.selectSession).toHaveBeenCalledWith("east-chat", {
+    kind: "message", id: "message-b", version: 6, digest: "sha256:original", runId: "local-run", generation: 4,
   });
-});
-
-it("opens a historical delivery at the original input revision after the goal has changed", async () => {
-  const final = {
-    ...entry("old-report"),
-    purpose: "final",
-    state: "recorded",
-    source: null,
-    source_count: 0,
-  };
-  bridge.request.mockImplementation(async (op, options) => {
-    if (op === "getHyperAgent") return ok({ database_epoch: "archive" });
-    if (op === "listHyperNotifications")
-      return ok({ items: [final], unread_count: 1 });
-    if (op === "markHyperNotificationRead")
-      return ok({
-        notification_id: final.id,
-        objective_id: "goal",
-        read_revision: 3,
-      });
-    if (op === "getHyperObjective")
-      return ok({ id: "goal", input_revision: 100, intent: "active" });
-    if (op === "listHyperObjectiveInputs" && options.query.input_revision === 3)
-      return ok({
-        items: [
-          {
-            id: "first",
-            text: "Original delivery request",
-            input_revision: 3,
-            completions: [
-              {
-                id: final.id,
-                outcome_count: 2,
-                published_at: final.published_at,
-              },
-            ],
-          },
-        ],
-      });
-    return ok({ items: [] });
-  });
-  setup();
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Coordination notifications/ }),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Open delivery receipt" }),
-  );
-  expect(await screen.findByText("Original delivery request")).toBeTruthy();
-  expect(screen.getByText("Previously delivered")).toBeTruthy();
-  expect(screen.queryByText("Objective delivered")).toBeNull();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Show full conversation" }),
-  );
-  await waitFor(() =>
-    expect(
-      bridge.request.mock.calls.some(
-        ([op, opt]) =>
-          op === "listHyperObjectiveInputs" && !opt.query.input_revision,
-      ),
-    ).toBe(true),
-  );
 });

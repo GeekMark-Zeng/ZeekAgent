@@ -25,8 +25,6 @@ from zeekagent.domain.hyper_inquiries import (
 )
 from zeekagent.domain.hyper_native_reference import NativeReference
 from zeekagent.domain.hyper_objectives import (
-    HyperConversation,
-    HyperConversationPage,
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
@@ -34,7 +32,6 @@ from zeekagent.domain.hyper_objectives import (
     HyperInputSummary,
     HyperIntent,
     HyperObjectiveDetail,
-    HyperObjectivePage,
 )
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_planning import PlanView
@@ -87,6 +84,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.context_journal i
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
     input_passages,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    require_visible_chat,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_outcomes import outcome_page
 from zeekagent.modules.storage.internal.persistence.hyperagent.directed_inputs import (
@@ -210,7 +210,7 @@ from zeekagent.modules.storage.internal.persistence.transactions import (
 CONTROL_INTENT: dict[str, HyperIntent] = {"pause": "paused", "resume": "active", "stop": "stopped"}
 
 
-class ObjectiveJournal:
+class ObjectiveJournal(conversations.ConversationDirectory):
     async def restore_review(
         self, identity: str, limit: int, cursor: str | None
     ) -> HyperRestoreReview:
@@ -229,7 +229,7 @@ class ObjectiveJournal:
         *,
         registrations: WorkspaceRegistrationJournal | None = None,
     ):
-        self.database = database
+        super().__init__(database)
         self.planning = planning
         self.preferences = preferences
         self.verify_root = verify_root
@@ -295,23 +295,6 @@ class ObjectiveJournal:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             return await requirement_page(connection, identity, limit, cursor)
-
-    async def list(
-        self, limit: int, cursor: str | None, conversation: str | None = None
-    ) -> HyperObjectivePage:
-        async with self.database.engine.connect() as conn:
-            await conn.exec_driver_sql("BEGIN")
-            return await conversations.objective_page(conn, limit, cursor, conversation)
-
-    async def conversations(self, limit: int, cursor: str | None) -> HyperConversationPage:
-        async with self.database.engine.connect() as conn:
-            await conn.exec_driver_sql("BEGIN")
-            return await conversations.chat_page(conn, limit, cursor)
-
-    async def conversation(self, identity: str) -> HyperConversation:
-        async with self.database.engine.connect() as conn:
-            await conn.exec_driver_sql("BEGIN")
-            return await conversations.get_chat(conn, identity)
 
     async def review(self, identity: str, review_id: str) -> HyperInquiryReceipt:
         async with self.database.engine.connect() as conn:
@@ -602,7 +585,7 @@ class ObjectiveJournal:
                 async with self.database.engine.connect() as connection:
                     existing, _ = await previous_submission(connection, identity, key, route_marker)
                     if existing is None and conversation:
-                        await conversations.require_chat(connection, conversation)
+                        await require_visible_chat(connection, conversation)
                 if existing is not None:
                     # Only the commit path may replay the receipt or reject changed parameters.
                     return

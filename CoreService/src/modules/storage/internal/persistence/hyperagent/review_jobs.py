@@ -27,6 +27,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.assignment_option
     assignment_options,
     invalid,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    received_reply,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.dependency_options import (
     DependencyOptions,
     conflict,
@@ -178,6 +181,8 @@ async def admit_review(
     }
     if input_id:
         await conn.execute(update(inquiries).where(q.id == identity).values(**values))
+        if not model:
+            await received_reply(conn, goal, "reply-" + input_id, utc_now().isoformat())
     else:
         await conn.execute(
             insert(inquiries).values(
@@ -601,6 +606,19 @@ async def publish_review(
             processed_routes=result._checked_routes if result._analysis else None,
         )
     )
+    if current is not None and current.input_id and state in ("answered", "blocked"):
+        await received_reply(
+            conn, current.objective_id, "reply-" + current.input_id, utc_now().isoformat()
+        )
+        await tx.append_event(
+            EventDraft(
+                type="hyper.input.changed",
+                payload={
+                    "objective_id": current.objective_id,
+                    "input_id": current.input_id,
+                },
+            )
+        )
     if lease.payload.get("synthesis") and current is not None:
         from zeekagent.modules.storage.internal.persistence.hyperagent.completion import (
             publish_goal_completion,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
-import type { NoticeFocus, OpenNoticeObjective } from "./NotificationInbox";
+import type { NoticeFocus, OpenNoticeObjective } from "./coordination-notices";
 import { LatestWorkspaceProgress, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -26,6 +26,7 @@ import { assessmentDigest } from "./settled-workspace-report";
 import { CoordinationUpdate } from "./CoordinationUpdates";
 import { coordinationTimeline, transcriptDividers } from "./coordination-timeline";
 import { useTranscriptHistory } from "./use-transcript-history";
+import { useReadConversation } from "./use-read-conversation";
 import { briefWorkspaceSummary } from "./WorkspaceSummary";
 import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
 import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
@@ -214,6 +215,8 @@ function AdditionalRecipients({ id, epoch, source, enabled, expanded }: {
 export function InputHistory({
   id,
   conversation = "",
+  unread,
+  unreadJump,
   watchTurn,
   openGoal,
   openNoticeObjective,
@@ -243,6 +246,8 @@ export function InputHistory({
 }: {
   id: string;
   conversation?: string;
+  unread?: RecordValue;
+  unreadJump?: { message_id: string };
   watchTurn?: string;
   openGoal?: (goal: string) => void;
   openNoticeObjective?: OpenNoticeObjective;
@@ -288,9 +293,11 @@ export function InputHistory({
   const reports = useTranscriptHistory("listHyperNotifications", {
     query: { limit: 50, objective_id: id, include_stage_previews: true, include_execution_summaries: true },
   }, showReports, epoch);
-  const progress = useLatestWorkspaceProgress(id, epoch, showReports && settledObjective.intent !== "stopped" &&
+  const { source: progress, settled: progressSettled } = useLatestWorkspaceProgress(id, epoch,
+    showReports && settledObjective.intent !== "stopped" &&
     settledObjective.closure !== "completed" && number(settledObjective.work_item_count) > 0);
   const [localJump, setLocalJump] = useState<MessageQuote>();
+  useEffect(() => { setLocalJump(undefined); }, [quoteJump, unreadJump]);
   const requestedQuote = localJump ?? quoteJump;
   const progressId = requestedQuote?.message_id.startsWith("progress-")
     ? requestedQuote.message_id.slice("progress-".length) : "";
@@ -334,6 +341,27 @@ export function InputHistory({
   const history = [page, turns, reports].filter(source => source.hasOlder);
   const loadingOlder = history.some(source => source.loadingOlder);
   const completion = record(settledObjective?.completion);
+  const anchor = text(unread?.message_id);
+  const replyId = anchor.startsWith("reply-") ? anchor.slice(6) : "";
+  const seenTurn = replyId && turns.rows.find(row => row.id === replyId && row.status !== "pending");
+  const seenInput = replyId && rows.find(row => row.id === replyId && (
+    ["proposed", "blocked"].includes(text(record(row.planning).status)) ||
+    (row.inquiry && !["queued", "running"].includes(text(record(row.inquiry).status))) ||
+    row.profile_edit || row.reporting || records(row.setting_changes).length ||
+    records(row.workspace_registrations).length
+  ));
+  const noticeId = anchor.slice(anchor.indexOf("-") + 1);
+  const seenNotice = anchor.startsWith("notice-") && reports.rows.some(row =>
+    row.id === noticeId && row.semantic_revision === unread?.revision);
+  const seenDelivery = anchor.startsWith("delivery-") && rows.some(row =>
+    records(row.completions).some(receipt => receipt.id === noticeId));
+  const seenProgress = anchor.startsWith("progress-") && settledObjective?.id === id && progressSettled &&
+    (!progress || progress.id === anchor.slice(9));
+  useReadConversation(conversation, id, epoch, text(unread?.token), !focus && !!unread && (
+    !!seenInput || (!!seenTurn && (!unread.changed_at ||
+      Date.parse(text(seenTurn.responded_at)) === Date.parse(text(unread.changed_at)))) ||
+    seenNotice || seenDelivery || seenProgress
+  ));
   function findOlderQuote(messageId: string) {
     const anchor = messageId.replace(/^reply-/, "");
     if (!connected) return false;
@@ -352,7 +380,7 @@ export function InputHistory({
   return (
     <CoordinationViewport rows={transcript} data={content} sent={onLatest} pending={!!pending}
       sourceId={focus?.kind === "input" ? focus.id : undefined} dividers={transcriptDividers(timeline)}
-      onQuote={onQuote} quoteJump={requestedQuote} findOlderQuote={findOlderQuote}
+      onQuote={onQuote} quoteJump={requestedQuote} unreadJump={unreadJump} findOlderQuote={findOlderQuote}
       onUnavailableQuote={() => notice(t("Quoted message is unavailable in this conversation."))}
       resolveQuoteAnchor={messageId => {
         const prefix = messageId.startsWith("reply-") ? "reply-" : "";
@@ -395,7 +423,7 @@ export function InputHistory({
             return <DeliveryReceipt key={key} receipt={row} current={row.id === currentCompletion}
               completion={completion} />;
           if (kind === "notice")
-            return <CoordinationUpdate key={key} row={row} openObjective={openNoticeObjective} />;
+            return <CoordinationUpdate key={key} row={row} openObjective={openNoticeObjective} epoch={epoch} />;
           if (kind === "progress")
             return <LatestWorkspaceProgress key={key} source={row} />;
           if (entry.kind !== "input") return null;
@@ -416,7 +444,8 @@ export function InputHistory({
           <UnacceptedDelivery objective={settledObjective} />}
         {live && !!workingWorkspaces?.length && <ActivityStatus running icon="activity"
           label={t("Running...")} detail={workingWorkspaces.join(" · ")} />}
-        {pending && <UserInstruction row={{ text: pending, reply_to: pendingQuote }} status="Submitting…" pending />}
+        {pending && <UserInstruction row={{ text: pending, reply_to: pendingQuote }}
+          status="Submitting…" pending source />}
       </Localized>
     </CoordinationViewport>
   );
@@ -618,6 +647,8 @@ export function QueryError({
 export function ObjectiveConversation({
   id,
   conversation = "",
+  unread,
+  unreadJump,
   watchTurn,
   acceptTurn,
   draftSession,
@@ -636,6 +667,8 @@ export function ObjectiveConversation({
 }: {
   id: string;
   conversation?: string;
+  unread?: RecordValue;
+  unreadJump?: { message_id: string };
   watchTurn?: string;
   acceptTurn?: (chat: string, turn: string) => void;
   draftSession?: string;
@@ -980,6 +1013,8 @@ export function ObjectiveConversation({
             <InputHistory
               id={id}
               conversation={conversation}
+              unread={unread}
+              unreadJump={unreadJump}
               watchTurn={watchTurn}
               openGoal={select}
               openNoticeObjective={openNoticeObjective}

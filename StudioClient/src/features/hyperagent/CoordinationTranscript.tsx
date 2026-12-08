@@ -130,6 +130,7 @@ export function CoordinationViewport({
   onUnavailableQuote,
   resolveQuoteAnchor,
   quoteJump,
+  unreadJump,
   findOlderQuote,
   children,
 }: {
@@ -144,13 +145,14 @@ export function CoordinationViewport({
   onUnavailableQuote?: () => void;
   resolveQuoteAnchor?: (id: string) => string;
   quoteJump?: MessageQuote;
+  unreadJump?: { message_id: string };
   findOlderQuote?: (message: string) => boolean;
   children: ReactNode;
 }) {
   const scroll = useConversationScroll(sent, data);
   const { offer, popup } = useQuoteMenu(onQuote);
-  const requested = quoteJump;
-  const handled = useRef<MessageQuote | undefined>(undefined);
+  const requested = quoteJump ?? unreadJump;
+  const handled = useRef<{ message_id: string } | undefined>(undefined);
   const focused = useRef("");
   const source = sourceId && rows.some((row) => row.id === sourceId) ? sourceId : "";
   useLayoutEffect(() => {
@@ -182,9 +184,10 @@ export function CoordinationViewport({
       target.focus({ preventScroll: true });
     } else if (!findOlderQuote?.(requested.message_id)) {
       handled.current = requested;
-      onUnavailableQuote?.();
+      if (quoteJump) onUnavailableQuote?.();
     }
-  }, [requested, data, scroll.area, scroll.jumpToMessage, findOlderQuote, onUnavailableQuote, resolveQuoteAnchor]);
+  }, [requested, quoteJump, data, scroll.area, scroll.jumpToMessage, findOlderQuote,
+    onUnavailableQuote, resolveQuoteAnchor]);
   return (
     <QuoteActionsContext.Provider value={{ offer, jump: quote => onJumpQuote?.(quote) }}>
       <TranscriptViewport scroll={scroll} messages={rows.map(asUserMessage)} role="log">

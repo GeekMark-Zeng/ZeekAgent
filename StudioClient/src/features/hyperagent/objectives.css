@@ -815,7 +815,12 @@
 .hyper-objective-heading { position: relative; z-index: 3; }
 .hyper-objective-heading .breadcrumb { min-width: 0; overflow: visible; }
 .hyper-heading-slash { color: var(--faint); }
-.hyper-objective-picker { position: relative; min-width: 0; }
+.hyper-objective-picker { position: relative; min-width: 0; max-inline-size: min(48ch, 100%); }
+@container (max-width: 510px) {
+  .hyper-toolbar { padding-inline: 4px; }
+  .hyper-views, .hyper-toolbar-actions { gap: 2px; }
+  .hyper-views button { gap: 3px; }
+}
 .hyper-objective-title {
   display: flex;
   align-items: center;

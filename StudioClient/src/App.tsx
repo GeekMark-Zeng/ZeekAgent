@@ -20,7 +20,7 @@ import {
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { HyperAgentPage } from "./features/hyperagent/HyperAgentPage";
-import { useNoticeCounts } from "./features/hyperagent/NotificationInbox";
+import { useNoticeCounts } from "./features/hyperagent/coordination-notices";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";

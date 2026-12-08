@@ -41,6 +41,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent import (
     batch_plan_recovery,
     native_bindings,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    received_reply,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     reporting_records,
     work_from_record,
@@ -768,6 +771,10 @@ class PlanningJournal:
         self, tx: Transaction, decision: RowMapping, state: str, reason: str | None
     ) -> None:
         now = utc_now().isoformat()
+        if state in ("proposed", "blocked"):
+            await received_reply(
+                tx.connection, decision["objective_id"], "reply-" + decision["cause_ref"], now
+            )
         await tx.connection.execute(
             update(inputs).where(inputs.c.id == decision["cause_ref"]).values(delivery_state=state)
         )
@@ -926,7 +933,7 @@ class PlanningJournal:
                 payload={
                     "objective_id": result.objective_id,
                     "version": version,
-                    **({"plan_available": True} if result.plan else {}),
+                    "plan_available": bool(result.plan),
                 },
             )
         )

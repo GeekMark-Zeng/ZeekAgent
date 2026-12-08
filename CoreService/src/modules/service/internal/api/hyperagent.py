@@ -45,6 +45,7 @@ from zeekagent.domain.hyper_notifications import (
 from zeekagent.domain.hyper_objectives import (
     HyperConversation,
     HyperConversationPage,
+    HyperConversationRead,
     HyperDeliveryOutcomePage,
     HyperEpochRequest,
     HyperInputPage,
@@ -117,6 +118,7 @@ from zeekagent.modules.service.internal.application.hyper_execution_settings imp
 from zeekagent.modules.service.internal.application.workspace_change_views import restore_files
 from zeekagent.modules.storage.api.hyper_chat import (
     ConversationTurnJournal,
+    mark_conversation_read,
     require_visible_objective,
     retire_conversation,
 )
@@ -851,9 +853,12 @@ async def withdraw_file(
     summary="Browse coordination conversations",
 )
 async def list_conversations(
-    coordinator: Coordinator, limit: PageSize = 50, cursor: Cursor = None
+    coordinator: Coordinator,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    include_activity: bool = False,
 ) -> HyperConversationPage:
-    return await coordinator.objectives.conversations(limit, cursor)
+    return await coordinator.objectives.conversations(limit, cursor, include_activity)
 
 
 @router.get(
@@ -861,8 +866,30 @@ async def list_conversations(
     operation_id="getHyperConversation",
     summary="Read a coordination conversation",
 )
-async def get_conversation(conversation_id: str, coordinator: Coordinator) -> HyperConversation:
-    return await coordinator.objectives.conversation(conversation_id)
+async def get_conversation(
+    conversation_id: str,
+    coordinator: Coordinator,
+    include_activity: bool = False,
+) -> HyperConversation:
+    return await coordinator.objectives.conversation(conversation_id, include_activity)
+
+
+@router.post(
+    "/conversations/{conversation_id}/read",
+    operation_id="markHyperConversationRead",
+    summary="Mark the displayed conversation messages as read",
+    status_code=204,
+    response_class=Response,
+    openapi_extra=IDEMPOTENT,
+)
+async def read_conversation_messages(
+    conversation_id: str,
+    body: HyperConversationRead,
+    request: Request,
+    key: IdempotencyKey,
+) -> Response:
+    result = await mark_conversation_read(database(request), conversation_id, body, key)
+    return Response(status_code=result.status_code, headers=result.headers)
 
 
 @router.delete(

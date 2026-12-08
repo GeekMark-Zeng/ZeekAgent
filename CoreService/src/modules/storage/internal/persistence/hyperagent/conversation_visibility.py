@@ -4,7 +4,10 @@ from sqlalchemy import ColumnElement, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import conversation_goals
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    conversation_goals,
+    conversations,
+)
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 RETIRED_CHAT = "hyperagent.retired_conversation:"
@@ -32,3 +35,9 @@ def retired_objective(identity: str | ColumnElement[str]) -> ColumnElement[bool]
 async def require_visible_objective(connection: AsyncConnection, identity: str) -> None:
     if await connection.scalar(select(retired_objective(identity))):
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Coordination objective not found.", 404)
+
+
+async def require_visible_chat(connection: AsyncConnection, identity: str) -> None:
+    c = conversations.c
+    if not await connection.scalar(select(c.id).where(c.id == identity, ~retired_chat(c.id))):
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "HyperAgent conversation not found.", 404)

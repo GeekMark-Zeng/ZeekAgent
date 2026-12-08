@@ -1404,6 +1404,15 @@ HyperDispatchEvent:
 
 HyperConversation:
   properties:
+    topic:
+      anyOf: [{type: string}, {type: 'null'}]
+      description: Short current subject, available with include_activity.
+    unread:
+      anyOf:
+      - type: array
+        items: {$ref: '../openapi.yaml#/components/schemas/HyperUnreadMessages'}
+      - type: 'null'
+      description: Unread scopes, newest first. Available with include_activity.
     id:
       type: string
       title: Id

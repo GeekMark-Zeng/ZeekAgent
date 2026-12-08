@@ -232,6 +232,11 @@ button svg {
 .rail-link:hover {
   background: var(--hover);
 }
+.rail-link[data-unread="true"] { position: relative; }
+.rail-link[data-unread="true"]::after {
+  content: ""; position: absolute; top: 4px; inset-inline-end: 4px;
+  width: 6px; height: 6px; background: var(--blue); border-radius: 50%; pointer-events: none;
+}
 .rail-link.active {
   color: var(--blue);
   background: var(--blue-soft);

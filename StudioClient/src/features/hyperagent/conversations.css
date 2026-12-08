@@ -23,7 +23,7 @@
 .hyper-session-nav h2 { margin: 0; font-size: 1em; font-weight: 600; }
 .hyper-session-scroll { min-height: 0; overflow: auto; padding: 8px 7px; }
 .hyper-session-main {
-  display: grid; grid-template-columns: minmax(0, 1fr) 30px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
   align-items: center; padding-inline-end: 3px; border-radius: 4px;
 }
 .hyper-session-row, .hyper-session-goals > button {
@@ -34,6 +34,16 @@
 .hyper-session-row { min-height: 44px; padding: 7px 9px; }
 .hyper-session-row > svg, .hyper-session-goals > button > svg { flex-shrink: 0; }
 .hyper-session-row > span { min-width: 0; display: grid; gap: 2px; }
+.hyper-session-icon { position: relative; flex: none; }
+.hyper-session-unread {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -3px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--surface);
+}
 .hyper-session-row strong, .hyper-session-goals > button span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -42,19 +52,20 @@
 .hyper-session-main:hover, .hyper-session-goals > button:hover, .hyper-show-sessions:hover { background: var(--hover); }
 .hyper-session-main[data-active="true"] { background: color-mix(in srgb, var(--blue) 13%, transparent); }
 .hyper-session-row[aria-current] { color: var(--blue); }
-.hyper-session-delete { opacity: 0; }
-.hyper-session-main:hover .hyper-session-delete,
-.hyper-session-main:focus-within .hyper-session-delete,
-.hyper-session-main[data-active="true"] .hyper-session-delete { opacity: 1; }
-@media (hover: none) { .hyper-session-delete { opacity: 1; } }
+.hyper-session-main > .hyper-session-delete { display: none; }
+.hyper-session-main:is(:hover, :has(:focus-visible)) > .hyper-session-delete { display: inline-flex; }
+@media (hover: none) {
+  .hyper-session-main:focus-within > .hyper-session-delete { display: inline-flex; }
+}
 .hyper-session-delete:hover { color: var(--red); }
 .hyper-delete-conversation .modal-body { overflow-wrap: anywhere; }
 .hyper-session-goals { margin: 4px 0 9px 16px; padding-inline-start: 7px; border-inline-start: 1px solid var(--line); }
 .hyper-session-goals > button { min-height: 30px; gap: 6px; padding: 3px 5px; font-size: .88em; }
 .hyper-session-goals > button[aria-current] { color: var(--blue); }
+.hyper-goal-unread { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
 .hyper-session-nav .hyper-empty { padding: 8px; font-size: .9em; }
 .hyper-chat-heading {
-  min-width: 0; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted);
+  display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .hyper-show-sessions {
   display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0;
@@ -75,6 +86,5 @@
 .hyper-sessions-drawer .hyper-session-nav header { padding-inline-end: 43px; }
 .hyper-sessions-close { position: absolute; inset: 5px 5px auto auto; z-index: 1; }
 @container (max-width: 500px) {
-  .hyper-chat-heading { max-width: 14ch; }
   .hyper-new-goal span { display: none; }
 }

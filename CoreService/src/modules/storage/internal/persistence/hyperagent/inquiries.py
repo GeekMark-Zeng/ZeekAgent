@@ -22,6 +22,9 @@ from zeekagent.domain.hyper_reporting import ReportPassage, report_passages
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    received_reply,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     record_local_reporting,
 )
@@ -193,6 +196,8 @@ async def record_local_input(
         report_passages(body.text) if reporting is None else reporting,
         now,
     )
+    if state not in ("report_review", "coordination_preference"):
+        await received_reply(tx.connection, goal, "reply-" + source, now)
     return source, revision, current.version
 
 

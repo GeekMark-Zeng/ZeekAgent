@@ -6,7 +6,8 @@ import { items, record, text, type RecordValue } from "../../state/records";
 import { snapshotExpired } from "../../state/resource-errors";
 import { serviceScope } from "../../state/service-scope";
 
-type TranscriptOperation = "listHyperConversationTurns" | "listHyperObjectiveInputs" | "listHyperNotifications";
+type TranscriptOperation = "listHyperConversationTurns" | "listHyperObjectiveInputs" | "listHyperNotifications"
+  | "listHyperNotificationSources";
 
 function mergeRows(latest: RecordValue[], older: RecordValue[]) {
   const rows = new Map(latest.map(row => [row.id, row]));

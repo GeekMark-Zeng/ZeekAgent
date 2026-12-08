@@ -2,13 +2,16 @@
 
 from datetime import datetime
 
-from sqlalchemy import insert, or_, select, union_all, update
+from sqlalchemy import delete, insert, literal, or_, select, union_all, update
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.mutations import MutationResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.application.jobs import JobService
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    REPLY_MARKER,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
     RETIRED_CHAT,
     retired_chat,
@@ -135,6 +138,15 @@ async def retire_conversation(
             update(notifications)
             .where(n.objective_id.in_(goals), n.status.in_(("aggregating", "staged")))
             .values(status="superseded", version=n.version + 1, updated_at=now)
+        )
+        goal_markers = select(literal(REPLY_MARKER) + members.objective_id).where(
+            members.conversation_id == identity
+        )
+        await connection.execute(
+            delete(service_meta).where(
+                (service_meta.c.key == REPLY_MARKER + identity)
+                | service_meta.c.key.in_(goal_markers)
+            )
         )
         await connection.execute(
             insert(service_meta).values(key=RETIRED_CHAT + identity, value_json={"deleted_at": now})

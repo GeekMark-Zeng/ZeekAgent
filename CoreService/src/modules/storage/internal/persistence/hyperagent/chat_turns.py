@@ -29,7 +29,13 @@ from zeekagent.modules.contracts.api.coordinator_models import (
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobLeaseLost, JobService
 from zeekagent.modules.storage.internal.persistence.hyperagent.chat_quotes import scoped_quote
-from zeekagent.modules.storage.internal.persistence.hyperagent.conversations import require_chat
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    promote_chat_replies,
+    received_reply,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    require_visible_chat,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
@@ -104,7 +110,7 @@ async def current_turn(conn: AsyncConnection, lease: JobLease) -> RowMapping:
         raise JobLeaseLost()
     if await database_epoch(conn) != lease.payload["database_epoch"]:
         raise ServiceError(ErrorCode.VERSION_CONFLICT, "The conversation database changed.", 409)
-    await require_chat(conn, row.conversation_id)
+    await require_visible_chat(conn, row.conversation_id)
     await require_activation(conn, row.activation_epoch)
     if row.status == "pending":
         await check_goal(conn, row, delegation=False)
@@ -214,6 +220,7 @@ class DelegatedTurn:
                         context_epoch=1,
                     )
                 )
+                await promote_chat_replies(tx.connection, row.conversation_id, goal)
             await changed(tx, row.conversation_id)
             return result
 
@@ -291,9 +298,14 @@ class ConversationTurnJournal:
                 quote = await scoped_quote(conn, owner, body.reply_to)
                 stored_request = {**request, "reply_to": quote.model_dump(mode="json")}
             if owner:
-                await require_chat(conn, owner)
+                await require_visible_chat(conn, owner)
                 await conn.execute(
-                    update(conversations).where(conversations.c.id == owner).values(updated_at=now)
+                    update(conversations)
+                    .where(conversations.c.id == owner)
+                    .values(
+                        updated_at=now,
+                        **({"latest_objective_id": goal} if goal else {}),
+                    )
                 )
             else:
                 owner = new_id("hchat")
@@ -328,6 +340,8 @@ class ConversationTurnJournal:
                     created_at=now,
                 )
             )
+            if not frozen:
+                await received_reply(conn, goal or owner, "reply-" + turn, now)
             await changed(tx, owner)
             return accepted(owner, turn)
 
@@ -346,7 +360,7 @@ class ConversationTurnJournal:
 
         async def queue(tx: Transaction) -> MutationResult:
             conn = tx.connection
-            await require_chat(conn, chat)
+            await require_visible_chat(conn, chat)
             row = (
                 (
                     await conn.execute(
@@ -449,7 +463,7 @@ class ConversationTurnJournal:
     ) -> HyperConversationTurnPage:
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
-            await require_chat(conn, chat)
+            await require_visible_chat(conn, chat)
             scope = await DirectoryCursor.for_query(
                 conn, "conversation-turns", chat + "/" + (goal or "")
             )
@@ -525,6 +539,7 @@ class ConversationTurnJournal:
         if row.status == "delegated":
             return
         status, reply = result._answer or ("failed", None)
+        now = utc_now().isoformat()
         await tx.connection.execute(
             update(conversation_turns)
             .where(turns.id == row.id)
@@ -533,11 +548,14 @@ class ConversationTurnJournal:
                 reply=reply if reply is not None else row.reply,
                 reason=result.reason,
                 model_ref=result.model_ref,
-                responded_at=utc_now().isoformat(),
+                responded_at=now,
                 reply_routes=row.reply_routes
                 if reply is None and row.reply
                 else result._reply_routes,
             )
+        )
+        await received_reply(
+            tx.connection, row.objective_id or row.conversation_id, "reply-" + row.id, now
         )
         await changed(tx, row.conversation_id)
 

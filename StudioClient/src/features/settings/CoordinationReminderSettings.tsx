@@ -7,7 +7,7 @@ import { Button, Toggle } from "../../ui";
 
 const choices = [
   ["progress_in_conversation", "Show progress in the objective conversation"],
-  ["stage_badge", "Show stage results on the sidebar and bell"],
+  ["stage_badge", "Show stage reminders on the navigation icon"],
 ] as const;
 type Preference = (typeof choices)[number][0];
 

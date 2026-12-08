@@ -445,6 +445,10 @@ export class CoreApi {
       this.refresh("listHyperConversations");
       this.refresh("getHyperConversation", { conversation_id });
       this.refresh("listHyperConversationTurns", { conversation_id });
+    } else if (operation === "markHyperConversationRead") {
+      this.refresh("listHyperConversations");
+      this.refresh("getHyperConversation", { conversation_id: options.path?.conversation_id });
+      this.refresh("listHyperNotifications", { reminderCounts: true });
     } else if (operation === "deleteHyperConversation") {
       const conversation_id = options.path?.conversation_id;
       this.refresh("listHyperConversations");

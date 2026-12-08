@@ -12,6 +12,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import
 from zeekagent.modules.storage.internal.persistence.hyperagent.chat_turns import (
     current_turn as current_turn,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    mark_conversation_read as mark_conversation_read,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_retirement import (
     retire_conversation as retire_conversation,
 )

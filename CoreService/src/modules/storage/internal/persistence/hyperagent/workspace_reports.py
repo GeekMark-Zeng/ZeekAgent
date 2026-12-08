@@ -14,11 +14,17 @@ from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordinator_models import ModelLookup
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    received_reply,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     original_factual_rollup,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import progress_snapshot
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import publish_subject
+from zeekagent.modules.storage.internal.persistence.hyperagent.notification_preferences import (
+    read_preferences,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     record_activity,
 )
@@ -211,6 +217,12 @@ async def publish_workspace_report(
             await admit_review(
                 tx, database, owned.objective_id, snapshot, lookup, report_id=identity
             )
+        conversation_progress = (
+            report.kind == "progress"
+            and (await read_preferences(tx.connection)).progress_in_conversation
+        )
+        if conversation_progress:
+            await received_reply(tx.connection, owned.objective_id, "progress-" + identity, now)
         if report.kind in {"result", "needs_decision"}:
             await publish_subject(
                 tx,
@@ -230,6 +242,7 @@ async def publish_workspace_report(
                     "source_version": 1,
                     "generation": run.generation,
                     "run_status": "running",
+                    **({"conversation_message": True} if conversation_progress else {}),
                     **(
                         {"workspace_id": owned.workspace_id}
                         if report.kind == "result" or report.workspace_purpose

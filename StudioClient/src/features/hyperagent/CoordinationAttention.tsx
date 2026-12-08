@@ -3,7 +3,7 @@ import { useClient } from "../../state/client-context";
 import { record, text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { Pager, useCoordinationPage } from "./CoordinationPage";
-import type { NoticeFocus } from "./NotificationInbox";
+import type { NoticeFocus } from "./coordination-notices";
 import { openNoticeWorkspace } from "./workspace-navigation";
 
 const titles: Record<string, string> = {

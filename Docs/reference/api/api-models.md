@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.178; 536 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.179; 538 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -723,12 +723,36 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| topic | no | `(string \| null)` | Short current subject, available with include_activity. |
+| unread | no | `(Array<Schemas["HyperUnreadMessages"]> \| null)` | Unread scopes, newest first. Available with include_activity. |
 | id | yes | `string` |  |
 | title | yes | `string` |  |
 | latest_objective_id | yes | `(string \| null)` |  |
 | objective_count | yes | `number` | minimum: 0 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
+
+## HyperConversationRead
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| objective_id | no | `(string \| null)` |  |
+| token | yes | `string` | minLength: 1; maxLength: 128 |
+
+## HyperUnreadMessages
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| objective_id | yes | `(string \| null)` |  |
+| message_id | yes | `string` |  |
+| revision | yes | `number` | minimum: 1 |
+| changed_at | yes | `string` | format: "date-time" |
+| token | yes | `string` |  |
 
 ## HyperConversationPage
 

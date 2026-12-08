@@ -174,6 +174,19 @@ class HyperObjectivePage(StrictModel):
     next_cursor: str | None = None
 
 
+class HyperUnreadMessages(StrictModel):
+    objective_id: str | None
+    message_id: str
+    revision: int = Field(ge=1)
+    changed_at: datetime
+    token: str
+
+
+class HyperConversationRead(HyperEpochRequest):
+    objective_id: NonemptyString | None = None
+    token: str = Field(min_length=1, max_length=128)
+
+
 class HyperConversation(StrictModel):
     id: str
     title: str
@@ -181,6 +194,10 @@ class HyperConversation(StrictModel):
     objective_count: int = Field(ge=0)
     created_at: datetime
     updated_at: datetime
+    topic: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    unread: list[HyperUnreadMessages] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperConversationPage(StrictModel):

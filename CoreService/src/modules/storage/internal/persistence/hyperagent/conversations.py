@@ -15,7 +15,14 @@ from zeekagent.domain.hyper_objectives import (
 )
 from zeekagent.domain.serialization import new_id
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
+    unread_messages,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_topics import (
+    current_topics,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    require_visible_chat,
     require_visible_objective,
     retired_chat,
     retired_objective,
@@ -38,6 +45,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     transitions,
 )
 from zeekagent.modules.storage.internal.persistence.job_tables import plan_headings
+from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 SUMMARY_TITLE_LIMIT = 64
 chat_fields = conversations.c
@@ -149,7 +157,14 @@ async def record_activity(conn: AsyncConnection, goal: str, now: str) -> None:
     )
 
 
-async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[HyperConversation]:
+async def summaries(
+    conn: AsyncConnection,
+    rows: Sequence[RowMapping],
+    include_activity: bool,
+) -> list[HyperConversation]:
+    ids = [row.id for row in rows]
+    unread = await unread_messages(conn, ids) if include_activity else {}
+    topics = await current_topics(conn, ids) if include_activity else {}
     planned = {row.origin: " ".join((row.plan_summary or "").split()) for row in rows}
     titles = await display_titles(
         conn, {row.origin: row.title for row in rows if row.origin and not planned[row.origin]}
@@ -169,12 +184,16 @@ async def summaries(conn: AsyncConnection, rows: Sequence[RowMapping]) -> list[H
             objective_count=row.objective_count,
             created_at=row.created_at,
             updated_at=row.updated_at,
+            topic=topics.get(row.id),
+            unread=unread.get(row.id, []) if include_activity else None,
         )
         for row in rows
     ]
 
 
-async def get_chat(conn: AsyncConnection, identity: str) -> HyperConversation:
+async def get_chat(
+    conn: AsyncConnection, identity: str, include_activity: bool = False
+) -> HyperConversation:
     rows = (
         (
             await conn.execute(
@@ -186,20 +205,15 @@ async def get_chat(conn: AsyncConnection, identity: str) -> HyperConversation:
     )
     if not rows:
         raise missing()
-    return (await summaries(conn, rows))[0]
+    return (await summaries(conn, rows, include_activity))[0]
 
 
-async def require_chat(conn: AsyncConnection, identity: str) -> None:
-    if (
-        await conn.scalar(
-            select(chat_fields.id).where(chat_fields.id == identity, ~retired_chat(chat_fields.id))
-        )
-        is None
-    ):
-        raise missing()
-
-
-async def chat_page(conn: AsyncConnection, limit: int, cursor: str | None) -> HyperConversationPage:
+async def chat_page(
+    conn: AsyncConnection,
+    limit: int,
+    cursor: str | None,
+    include_activity: bool = False,
+) -> HyperConversationPage:
     scope = await DirectoryCursor.for_query(conn, "conversations", None)
     query = chat_query.where(~retired_chat(chat_fields.id))
     if cursor:
@@ -220,7 +234,9 @@ async def chat_page(conn: AsyncConnection, limit: int, cursor: str | None) -> Hy
     if len(rows) > limit:
         last = rows[limit - 1]
         next_cursor = scope.encode(last.updated_at + "|" + last.id)
-    return HyperConversationPage(items=await summaries(conn, rows[:limit]), next_cursor=next_cursor)
+    return HyperConversationPage(
+        items=await summaries(conn, rows[:limit], include_activity), next_cursor=next_cursor
+    )
 
 
 async def objective_page(
@@ -230,7 +246,7 @@ async def objective_page(
     position = memberships.position if conversation else goal_fields.position
     statement = select(*OBJECTIVE_FIELDS, position.label("position")).select_from(objectives)
     if conversation:
-        await require_chat(conn, conversation)
+        await require_visible_chat(conn, conversation)
         statement = statement.join(
             conversation_goals, memberships.objective_id == goal_fields.id
         ).where(memberships.conversation_id == conversation)
@@ -255,3 +271,31 @@ async def objective_page(
         items=items,
         next_cursor=scope.encode(str(rows[limit - 1].position)) if len(rows) > limit else None,
     )
+
+
+class ConversationDirectory:
+    """Read the chat list and objective history from consistent snapshots."""
+
+    def __init__(self, database: Database):
+        self.database = database
+
+    async def list(
+        self, limit: int, cursor: str | None, conversation: str | None = None
+    ) -> HyperObjectivePage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await objective_page(conn, limit, cursor, conversation)
+
+    async def conversations(
+        self, limit: int, cursor: str | None, include_activity: bool = False
+    ) -> HyperConversationPage:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await chat_page(conn, limit, cursor, include_activity)
+
+    async def conversation(
+        self, identity: str, include_activity: bool = False
+    ) -> HyperConversation:
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            return await get_chat(conn, identity, include_activity)

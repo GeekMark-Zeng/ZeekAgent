@@ -63,6 +63,22 @@ async def test_conversation_title_uses_its_first_planned_task_summary(tmp_path):
             chat: "Check session workflows",
             other_detail["conversation_id"]: "Check workspace registration",
         }
+        sidebar = (await http.get(chat_path, params={"include_activity": True})).json()
+        assert sidebar["topic"] == "Review the offline database upgrade"
+        groups = {item["objective_id"]: item for item in sidebar["unread"]}
+        assert set(groups) == {first, sibling}
+        seen = await http.post(
+            chat_path + "/read",
+            headers=key("view-second-goal"),
+            json={
+                "database_epoch": epoch,
+                "objective_id": sibling,
+                "token": groups[sibling]["token"],
+            },
+        )
+        assert seen.status_code == 204
+        reopened = (await http.get(chat_path, params={"include_activity": True})).json()
+        assert reopened["unread"] == [groups[first]]
 
 
 async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp_path):

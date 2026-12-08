@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-07
+reviewed: 2026-12-08
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-08 HyperAgent 会话列表与未读消息
+
+会话列表使用当前话题短标题，消息在前台展示后按目标记为已读。普通回复、阶段成果、待处理事项和交付结论可从原对话查看，待审批操作继续由工作区办理。删除按钮在鼠标悬停或键盘聚焦会话时出现。专项回归核对了重启、过期已读请求和审批隔离，Electron 窗口验证了选中行在鼠标移出后恢复完整宽度。[使用指南](../../../guides/studio-client.md#阅读协调进展) · [服务端回归](../../../../CoreService/tests/api/test_hyperagent_conversation_activity.py)
 
 ## 2026-12-07 HyperAgent 消息时间分组和引用回复
 

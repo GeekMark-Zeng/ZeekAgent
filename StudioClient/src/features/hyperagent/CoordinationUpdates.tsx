@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { useQuery } from "../../state/queries";
+import { useTranscriptHistory } from "./use-transcript-history";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
-import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./NotificationInbox";
+import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";
 import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
 import { openNoticeWorkspace } from "./workspace-navigation";
 
@@ -55,14 +55,14 @@ function ExecutionUpdate({ row }: { row: RecordValue }) {
   </CoordinatorReply>;
 }
 
-function StageUpdate({ row }: { row: RecordValue }) {
+function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const previews = records(row.stage_previews).filter(source => source.kind === "message");
   const canExpand = number(row.source_count) > previews.length;
-  const sources = useQuery("listHyperNotificationSources", {
+  const sources = useTranscriptHistory("listHyperNotificationSources", {
     path: { notification_id: text(row.id) }, query: { limit: 200 },
-  }, canExpand && expanded);
+  }, canExpand && expanded, JSON.stringify([epoch, row.semantic_revision]));
   const links = expanded && sources.loaded && !sources.error
     ? sources.rows.map(item => record(item.source)).filter(source => source.kind === "message")
     : previews;
@@ -71,6 +71,11 @@ function StageUpdate({ row }: { row: RecordValue }) {
     {number(row.source_count) === 1 && !!previews[0]?.label &&
       <p className="hyper-reply-excerpt" data-no-i18n>{briefWorkspaceSummary(previews[0].label)}</p>}
     <WorkspaceSessionLinks sources={links} />
+    {expanded && sources.hasOlder && <button type="button" className="text-button hyper-reply-link"
+      disabled={sources.loadingOlder} onClick={() => void sources.loadOlder()}>
+      {t(sources.loadingOlder ? "Loading…" : "Load more workspaces")}
+    </button>}
+    {expanded && sources.olderError && <small role="status">{t("Could not load older messages. Try again.")}</small>}
     {expanded && sources.error && <small role="status">{t("Source unavailable")}</small>}
     {expanded && !sources.loaded && !sources.error && <small role="status">{t("Loading…")}</small>}
     {canExpand && <button type="button" className="text-button hyper-reply-link" aria-expanded={expanded}
@@ -84,15 +89,18 @@ function StageUpdate({ row }: { row: RecordValue }) {
   </>;
 }
 
-export function CoordinationUpdate({ row, openObjective }: {
+export function CoordinationUpdate({ row, openObjective, epoch }: {
   row: RecordValue;
+  epoch: string;
   openObjective?: OpenNoticeObjective;
 }) {
   if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} />;
-  return <WorkspaceUpdate row={row} openObjective={openObjective} />;
+  return <WorkspaceUpdate row={row} openObjective={openObjective} epoch={epoch} />;
 }
 
-function WorkspaceUpdate({ row, openObjective }: { row: RecordValue; openObjective?: OpenNoticeObjective }) {
+function WorkspaceUpdate({ row, openObjective, epoch }: {
+  row: RecordValue; openObjective?: OpenNoticeObjective; epoch: string;
+}) {
   const t = useTranslation();
   const client = useClient();
   const source = record(row.source);
@@ -109,7 +117,7 @@ function WorkspaceUpdate({ row, openObjective }: { row: RecordValue; openObjecti
     else openNoticeWorkspace(client, source);
   }
   return <CoordinatorReply id={`notice-${text(row.id)}`}>
-    {row.purpose === "stage" ? <StageUpdate row={row} /> : <>
+    {row.purpose === "stage" ? <StageUpdate row={row} epoch={epoch} /> : <>
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t(title)}</strong>{!!source.workspace_name && <>
           {" · "}<span data-no-i18n>{text(source.workspace_name)}</span>

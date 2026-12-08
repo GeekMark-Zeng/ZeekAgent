@@ -173,6 +173,25 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         assert [row["id"] for row in outstanding["items"]] == [second["id"]]
         assert outstanding["next_cursor"] is None
         assert len(model_calls) == before
+        chat = (await client.get(f"{ROOT}/objectives/{goal}")).json()["conversation_id"]
+        card = (
+            await client.get(f"{ROOT}/conversations/{chat}", params={"include_activity": True})
+        ).json()
+        (group,) = card["unread"]
+        assert group["objective_id"] == goal
+        seen = await client.post(
+            f"{ROOT}/conversations/{chat}/read",
+            headers=key("view-pending"),
+            json={"database_epoch": epoch, "objective_id": goal, "token": group["token"]},
+        )
+        assert seen.status_code == 204, seen.text
+        assert (await page(client, objective_id=goal, unread_only=True))["items"] == []
+        assert [
+            item["id"]
+            for item in (await page(client, objective_id=goal, pending_only=True))["items"]
+        ] == [second["id"]]
+        assert (await client.get(f"/api/v1/approvals/{b.id}")).json()["status"] == "pending"
+        assert len(model_calls) == before
         rejected = await decide(client, b, decision="reject", key="other-review")
         assert rejected.status_code == 200, rejected.text
         assert (await page(client, objective_id=goal, pending_only=True))["items"] == []
