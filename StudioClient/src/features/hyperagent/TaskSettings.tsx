@@ -1,5 +1,4 @@
 import { useTranslation } from "../../i18n";
-import { Toggle } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../shared/permission-options";
 
@@ -33,10 +32,18 @@ export function TaskSettings({ permission, goal, disabled, onPermission, onGoal 
     onChange={value => onPermission(taskPermission(value))}
     panelWidth={320}
     closeOnSelect={false}
+    renderInWindow
     hint="Applies to an independent new task."
-    footer={<div className="hyper-task-goal-switch">
+    footer={<button
+      type="button"
+      className="hyper-task-goal-switch"
+      role="switch"
+      aria-checked={goal}
+      disabled={disabled}
+      onClick={() => onGoal(!goal)}
+    >
       <span>{t("Goal mode")}</span>
-      <Toggle label="Goal mode" checked={goal} disabled={disabled} onChange={() => onGoal(!goal)} />
-    </div>}
+      <span className={`toggle${goal ? " on" : ""}`} aria-hidden="true"><span /></span>
+    </button>}
   />;
 }

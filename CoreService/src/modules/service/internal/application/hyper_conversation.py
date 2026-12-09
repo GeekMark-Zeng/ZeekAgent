@@ -13,6 +13,7 @@ from zeekagent.domain.hyper_conversation import (
     ConversationOptionResolution,
     DiscussionOptions,
     confirms_delegation,
+    explicitly_follows_current_task,
     is_bare_continuation,
     is_conversation_only,
     recent_numbered_options,
@@ -118,20 +119,13 @@ async def interpret_turn(
         return result
     frozen = FrozenCoordinationModel.model_validate(row.binding)
     request = HyperInputSubmit.model_validate(row.body)
-    body = request.model_copy(update={"interpretation": None, "reply_to": None, "new_task_settings": None})
+    body = request.model_copy(
+        update={"interpretation": None, "reply_to": None, "new_task_settings": None}
+    )
 
     async def decide(
         attempt: CoordinationAttempt, binding: ModelBinding, result: HyperConversationJobResult
     ) -> None:
-        async with journal.database.engine.connect() as conn:
-            await conn.exec_driver_sql("BEGIN")
-            context = await chat_context(
-                conn,
-                lease,
-                attempt.route,
-                continue_discussion=body.continue_from is None and is_bare_continuation(body.text),
-            )
-
         async def authorize(actual: ModelBinding) -> None:
             await worker.policy.authorize_coordinator(actual)
             if attempt.route.routes.get(actual.provider_resource_id or "") != activation_digest(
@@ -143,6 +137,35 @@ async def interpret_turn(
             await attempt.binding()
             async with journal.database.engine.connect() as conn:
                 await current_turn(conn, lease)
+
+        async def delegate(destination: str | None, plan: HyperPlanningOutput | None) -> None:
+            delegated_body = body
+            if destination is None and request.new_task_settings is not None:
+                delegated_body = body.model_copy(
+                    update={"execution_settings": request.new_task_settings}
+                )
+            await objectives.submit(
+                destination,
+                delegated_body,
+                "chat-delegate-" + row.id,
+                conversation=None if destination else row.conversation_id,
+                delegation=DelegatedTurn(lease, attempt.route, plan, follow_current=plan is None),
+            )
+
+        if row.scope_goal and explicitly_follows_current_task(body.text):
+            await authorize(binding)
+            result.model_ref = attempt.route.model_ref
+            await delegate(row.scope_goal, None)
+            return
+
+        async with journal.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            context = await chat_context(
+                conn,
+                lease,
+                attempt.route,
+                continue_discussion=body.continue_from is None and is_bare_continuation(body.text),
+            )
 
         native = StructuredJobModel(
             ModelFactory(
@@ -239,7 +262,11 @@ async def interpret_turn(
             body.text, choice.authorization
         ):
             choice = await generate(ConversationAnswer, ANSWER_INSTRUCTIONS)
-        if isinstance(choice, ConversationDelegation) and row.scope_goal and choice.destination is None:
+        if (
+            isinstance(choice, ConversationDelegation)
+            and row.scope_goal
+            and choice.destination is None
+        ):
             question = await generate(ConversationAnswer, ASK_DESTINATION)
             choice = ConversationAnswer(kind="clarify", text=question.text)
         await authorize(binding)
@@ -250,18 +277,7 @@ async def interpret_turn(
             return
         validate_plan(choice.plan)
         destination = None if choice.destination == "new" else row.scope_goal
-        delegated_body = (
-            body.model_copy(update={"execution_settings": request.new_task_settings})
-            if destination is None and request.new_task_settings is not None
-            else body
-        )
-        await objectives.submit(
-            destination,
-            delegated_body,
-            "chat-delegate-" + row.id,
-            conversation=None if destination else row.conversation_id,
-            delegation=DelegatedTurn(lease, attempt.route, choice.plan),
-        )
+        await delegate(destination, choice.plan)
 
     return await run_decision(
         frozen, journal.load_models, result, decide, "invalid_conversation_decision"

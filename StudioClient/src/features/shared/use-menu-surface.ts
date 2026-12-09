@@ -13,6 +13,7 @@ export function useMenuSurface({
   width,
   closeOnBlur = true,
   focusable = true,
+  renderInWindow = false,
   onClose,
 }: {
   open: boolean;
@@ -21,11 +22,12 @@ export function useMenuSurface({
   width: number | "trigger";
   closeOnBlur?: boolean;
   focusable?: boolean;
+  renderInWindow?: boolean;
   onClose(): void;
 }) {
   const close = useRef(onClose);
   close.current = onClose;
-  const native = hasMenuSurfaces();
+  const native = !renderInWindow && hasMenuSurfaces();
   const surface = useRef<MenuSurface | null>(null);
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [style, setStyle] = useState<{

@@ -347,9 +347,14 @@
   align-items: center;
   gap: 8px;
   flex: none;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
   color: var(--text);
   font-size: .875rem;
 }
+.hyper-task-goal-switch:hover { background: var(--line-soft); }
 .hyper-model-control { min-width: 0; }
 .hyper-model-control .menu-select-trigger {
   min-width: 0;

@@ -43,6 +43,7 @@ export function MenuSelect({
   busy = false,
   closeOnSelect = true,
   closeOnWindowBlur = true,
+  renderInWindow = false,
   panelWidth,
   className = "",
   footer,
@@ -64,6 +65,7 @@ export function MenuSelect({
   busy?: boolean;
   closeOnSelect?: boolean;
   closeOnWindowBlur?: boolean;
+  renderInWindow?: boolean;
   panelWidth?: number | "trigger";
   className?: string;
   footer?: ReactNode;
@@ -118,6 +120,7 @@ export function MenuSelect({
     panel,
     width: panelWidth === "trigger" ? "trigger" : preferredWidth,
     closeOnBlur: closeOnWindowBlur,
+    renderInWindow,
     onClose: () => close(),
   });
   const show = (keyboard = false) => {

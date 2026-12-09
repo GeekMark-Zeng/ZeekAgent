@@ -604,6 +604,70 @@ async def test_discussing_a_closed_goal_reads_facts_without_reopening_its_accept
         assert (await http.get(evidence_path)).json() == evidence
 
 
+async def test_explicit_follow_up_is_appended_to_the_completed_objective(tmp_path):
+    from tests.api.test_hyperagent_delivery_summary import deliveries
+    from tests.api.test_hyperagent_dispatch import wait_status
+
+    async with deliveries(tmp_path, names=("North",)) as (_, http, goal, epoch, tasks, _, _, _):
+        (task,) = tasks
+        await wait_status(http, task["run_id"], "succeeded")
+        path = f"{ROOT}/objectives/{goal}"
+        original = (await http.get(path)).json()
+        assert original["closure"] == "completed"
+
+    instruction = "Also check the import notes for this task."
+    question = {
+        "kind": "clarify",
+        "text": "Should this follow the completed task or start a new one?",
+    }
+
+    async def respond(request):
+        payload = json.loads(request.content)
+        instructions = next(
+            row["content"] for row in payload["messages"] if row["role"] == "system"
+        )
+        if "Interpret the newest message" in instructions:
+            output = {"decision": question}
+        else:
+            output = {
+                "summary": "Check import notes",
+                "proposals": [{"outcome": "Check import notes", "workspace_reference": "North"}],
+                "dependencies": [],
+            }
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=json_stream(output).encode()
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        response = await http.post(
+            f"{path}/inputs",
+            json={
+                "database_epoch": epoch,
+                "text": instruction,
+                "interpretation": "conversation",
+                "new_task_settings": {"permission_level": "full", "verification_strategy": "goal"},
+            },
+            headers=key("closed-follow-up"),
+        )
+        assert response.status_code == 202, response.text
+        row = await settled(http, response.json())
+        assert (row["status"], row["objective_id"], row["reply"]) == ("delegated", goal, None), row
+        inputs = (await http.get(f"{path}/inputs")).json()["items"]
+        appended = next(item for item in inputs if item["id"] == row["input_id"])
+        assert (appended["text"], appended["input_revision"], appended["execution_settings"]) == (
+            instruction,
+            original["input_revision"] + 1,
+            None,
+        )
+        recipients = [delivery["work_item_id"] for delivery in appended.get("deliveries", [])]
+        assert recipients == [task["id"]]
+        planning = (await http.get(path)).json()["planning"]
+        assert planning["input_revision"] == original["input_revision"]
+        objectives = (await http.get(f"{ROOT}/objectives")).json()["items"]
+        assert [item["id"] for item in objectives] == [goal]
+
+
 async def test_unconfigured_model_keeps_the_message_for_an_explicit_retry(tmp_path):
     from tests.api.test_hyperagent_planning import choose
 
@@ -922,7 +986,9 @@ async def test_explicit_independent_work_creates_a_sibling_goal_in_the_same_chat
 
 
 @pytest.mark.parametrize("destination", ["current", None])
-async def test_scoped_chat_keeps_new_task_settings_out_of_the_current_objective(tmp_path, destination):
+async def test_scoped_chat_keeps_new_task_settings_out_of_the_current_objective(
+    tmp_path, destination
+):
     from tests.api.test_hyperagent_planning import accepted
 
     write(tmp_path, document())

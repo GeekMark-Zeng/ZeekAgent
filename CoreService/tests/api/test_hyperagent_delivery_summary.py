@@ -20,8 +20,7 @@ from tests.runtime.test_file_tools import tool_stream
 
 
 @asynccontextmanager
-async def deliveries(root, *, extra_line="", pause=False, followups=()):
-    names = ("North", "South")
+async def deliveries(root, *, extra_line="", pause=False, followups=(), names=("North", "South")):
     paths = [root / name / "release" for name in names]
     requirements = [f'Inspect the release note in "{path}".' for path in paths]
     plans = [
@@ -69,7 +68,7 @@ async def deliveries(root, *, extra_line="", pause=False, followups=()):
         prompt = "\n".join([*requirements, *([extra_line] if extra_line else [])])
         goal = await accepted(client, epoch, prompt, "start")
         try:
-            items = await dispatched(client, goal, 2)
+            items = await dispatched(client, goal, len(names))
             yield app, client, goal, epoch, items, gate, requirements, calls
         finally:
             gate.set()

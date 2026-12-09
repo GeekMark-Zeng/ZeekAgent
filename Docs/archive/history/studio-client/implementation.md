@@ -5,6 +5,14 @@ reviewed: 2026-12-09
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-09 HyperAgent 已完成目标的跟进与 Goal 开关
+
+服务会将明确指向已选目标的跟进原话追加到原目标。只有一个已派出的受管工单且允许派工时，跟进直接送达原工单，保留原分工和已交付结果。对话回合与输入在同一次提交中关联，继续检查目标版本、模型路由和权限。任务设置由输入框所在窗口渲染，可点击「Goal 模式」文字或开关，选择随草稿保存。[服务端说明](../../../implementation/core-service/hyperagent.md#当前服务接口) · [已完成目标回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py) · [任务设置回归](../../../../StudioClient/tests/hyperagent-execution-settings.test.tsx)
+
+最终生产构建连接真实 ZeekTest，在新会话使用 OpenAI `gpt-6-luna` 发送原来的五条消息。问候后有 0 个目标，原只读任务交付后有 1 个目标。跟进导入说明直接送达原工单，工单仍以普通模式和工作区只读执行，补查成功结束。含糊的导出页检查只收到一条澄清，目标数仍为 1。明确另开后有 2 个目标。通过分工卡片为新目标选定 `LumenBoard-1204` 后，核对实际执行记录确认新工单采用界面选择的 Goal 模式和显式工作区只读权限。会话中共 5 条用户消息，工作区查找单独记录。
+
+CoreService 的对话、定向追加和交付汇总共检查 45 项，其中一项首次等待超时，按原条件单独复跑通过。StudioClient 的任务设置与会话回归共 17 项通过，另有 1 项原有跳过。生产构建、内置服务导入、中文界面覆盖和文档索引校验通过。
+
 ## 2026-12-09 HyperAgent 从对话派工和设置新任务
 
 移除工具栏的「新建目标」。输入框的「任务设置」集中选择新任务的权限和 Goal 模式。澄清期间保留选择，另开目标后按新的草稿显示默认设置。服务根据对话区分直接回复、跟进当前目标和另开目标，归属缺失时先澄清。停止的目标仍可查看原草稿，并可返回同一会话。

@@ -41,6 +41,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages
     followup_instruction,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.seats import unsettled_work
+from zeekagent.modules.storage.internal.persistence.hyperagent.settings import selection
 from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import direct_command
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
@@ -82,6 +83,27 @@ class Recipient:
     permission: PermissionLevel
 
 
+async def sole_assigned_item(conn: AsyncConnection, objective: RowMapping) -> str | None:
+    if objective.review_required:
+        return None
+    w, t = work_items.c, target_resolutions.c
+    targets = (
+        await conn.execute(
+            select(w.id, w.session_id, w.intent, w.management_state)
+            .select_from(target_resolutions.outerjoin(work_items, w.id == t.work_item_id))
+            .where(t.objective_id == objective.id, t.input_revision == objective.input_revision)
+            .limit(2)
+        )
+    ).all()
+    if len(targets) != 1:
+        return None
+    (target,) = targets
+    if not target.session_id or target.intent == "stopped" or target.management_state != "managed":
+        return None
+    config, _ = await selection(conn)
+    return target.id if config.can_dispatch else None
+
+
 async def addressed_recipients(
     conn: AsyncConnection,
     objective: RowMapping,
@@ -90,10 +112,13 @@ async def addressed_recipients(
     selected: HyperReportReference | None,
     *,
     native_references: frozenset[str] = frozenset(),
+    follow_current: bool = False,
 ) -> dict[Recipient, list[tuple[int, int]]]:
     labels = list(addressed_ranges(text, single_sentence=True, keep_execution_line=True))
     if selected and not labels:
         labels = [(0, len(text), selected.id)]
+    if follow_current and not labels and (item := await sole_assigned_item(conn, objective)):
+        labels = [(0, len(text), item)]
     if not labels:
         return {}
     # Mixed unaddressed text still requires a coordination decision.

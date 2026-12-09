@@ -144,7 +144,8 @@ async def check_goal(conn: AsyncConnection, row: RowMapping, *, delegation: bool
 class DelegatedTurn:
     lease: JobLease
     route: FrozenModelRoute
-    plan: HyperPlanningOutput
+    plan: HyperPlanningOutput | None
+    follow_current: bool = False
 
     def bind(self, accept: Mutation, lookup: Callable[[], ModelLookup | None]) -> Mutation:
         async def apply(tx: Transaction) -> MutationResult:
@@ -176,10 +177,14 @@ class DelegatedTurn:
                         if not row.reply or (row.reply_routes or {}).get(provider) == digest
                     },
                     context_epoch=row.context_epoch if row.scope_goal == goal else 1,
-                    proposal={
-                        "binding_digest": self.route.binding_digest,
-                        "plan": self.plan.model_dump(mode="json"),
-                    },
+                    proposal=(
+                        {
+                            "binding_digest": self.route.binding_digest,
+                            "plan": self.plan.model_dump(mode="json"),
+                        }
+                        if self.plan is not None
+                        else None
+                    ),
                 )
             )
             if row.scope_goal is None:

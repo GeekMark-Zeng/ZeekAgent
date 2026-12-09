@@ -12,6 +12,7 @@ from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.hyper_source_text import (
     mask_quoted_examples,
     prose_sentences,
+    requests_independent_task,
     unquoted_ranges,
 )
 from zeekagent.domain.models import StrictModel
@@ -71,6 +72,24 @@ _BARE_CONTINUATION = re.compile(
     r"[\s.!?,\u3002\uff01\uff1f]*",
     re.IGNORECASE,
 )
+_ENGLISH_TASK = r"(?:this|the (?:current|same|selected|original))\s+(?:task|goal)"
+_ENGLISH_WORK = r"(?:add|check|verify|review|inspect|audit|read|test|update|fix|implement)\b"
+_CHINESE_TASK = r"(?:\u5f53\u524d|\u8fd9\u4e2a|\u539f)(?:\u4efb\u52a1|\u76ee\u6807)"
+_CHINESE_WORK = (
+    r"(?:\u8865\u67e5|\u8865\u5145|\u68c0\u67e5|\u6838\u5bf9|\u590d\u6838|\u9a8c\u8bc1|"
+    r"\u4fee\u6539|\u4fee\u590d|\u6d4b\u8bd5|\u5b9e\u73b0)"
+)
+_CURRENT_TASK_REQUEST = re.compile(
+    rf"(?:please\s+)?(?:"
+    rf"(?:continue|follow up on)\s+{_ENGLISH_TASK}(?:\s*[:,]\s*.+|\s+(?:and|by|with)\s+.+)?|"
+    rf"(?:in|for|on)\s+{_ENGLISH_TASK}[,:]?\s+(?:also\s+)?{_ENGLISH_WORK}\s+.+|"
+    rf"(?:also\s+)?{_ENGLISH_WORK}\s+.+\s+(?:in|for|on|to)\s+{_ENGLISH_TASK})"
+    rf"|(?:\u8bf7)?(?:"
+    rf"(?:\u7ee7\u7eed|\u8ddf\u8fdb){_CHINESE_TASK}(?:\s*[,\uff0c:\uff1a]?\s*{_CHINESE_WORK}.+)?|"
+    rf"\u5728{_CHINESE_TASK}(?:\u91cc|\u4e2d|\u5185)?\s*(?:\u518d|\u4e5f)?{_CHINESE_WORK}.+|"
+    rf"(?:\u628a|\u5c06).+(?:\u52a0\u5230|\u5e76\u5165){_CHINESE_TASK})",
+    re.IGNORECASE,
+)
 _TWO_DISCUSSION_OPTIONS = re.compile(
     r"(?:(?:just|only)\s+discuss\s+(?:two|2)\s+\w|"
     r"(?:\u53ea|\u4ec5)(?:\u8ba8\u8bba|\u804a\u804a)\s*(?:\u4e24|\u4e8c|2)"
@@ -123,6 +142,19 @@ def is_conversation_only(message: str, *, selected_result: bool) -> bool:
 
 def is_bare_continuation(prose: str) -> bool:
     return _BARE_CONTINUATION.fullmatch(prose.strip()) is not None
+
+
+def explicitly_follows_current_task(message: str) -> bool:
+    """Recognize a user's explicit work instruction addressed to the selected task."""
+    prose = mask_quoted_examples(message).strip()
+    clauses = [span for span in prose_sentences(prose) if prose[span[0] : span[1]].strip()]
+    if len(clauses) != 1 or _NO_DELEGATION.search(prose) or requests_independent_task(prose):
+        return False
+    start, stop, end = clauses[0]
+    return bool(
+        prose[stop:end] not in ("?", "\uff1f")
+        and _CURRENT_TASK_REQUEST.fullmatch(prose[start:stop].strip())
+    )
 
 
 def requests_two_discussion_options(message: str) -> bool:

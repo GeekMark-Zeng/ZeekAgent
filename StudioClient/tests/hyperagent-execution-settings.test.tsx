@@ -39,7 +39,7 @@ const item = {
   },
 };
 
-it("keeps an explicit all-tasks read-only ceiling when reopening and sending a draft", async () => {
+it("keeps the selected read-only ceiling and Goal when reopening and sending a draft", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const bodies: unknown[] = [];
   bridge.request.mockImplementation(async (op, options) => {
@@ -54,16 +54,20 @@ it("keeps an explicit all-tasks read-only ceiling when reopening and sending a d
   const control = await screen.findByRole("button", { name: "Task settings" });
   fireEvent.click(control);
   fireEvent.click(await screen.findByRole("option", { name: "Workspace read-only" }));
+  fireEvent.click(screen.getByText("Goal mode"));
+  expect(screen.getByRole("switch", { name: "Goal mode" }).getAttribute("aria-checked")).toBe("true");
   const command = "For Shipping: grant workspace write access to record the boxes.";
   fireEvent.change(screen.getByRole("textbox", { name: "Message HyperAgent" }), { target: { value: command } });
   first.unmount();
   render(page());
   const editor = await screen.findByRole("textbox", { name: "Message HyperAgent" });
   expect((editor as HTMLTextAreaElement).value).toBe(command);
+  fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
+  expect(screen.getByRole("switch", { name: "Goal mode" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.keyDown(editor, { key: "Enter" });
   await waitFor(() => expect(bodies).toEqual([{
     database_epoch: "ceiling", text: command, interpretation: "conversation",
-    execution_settings: { permission_level: "workspace_readonly" },
+    execution_settings: { permission_level: "workspace_readonly", verification_strategy: "goal" },
   }]));
 });
 

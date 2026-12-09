@@ -898,6 +898,9 @@ class ObjectiveJournal(conversations.ConversationDirectory):
                         resolved,
                         chosen,
                         native_references=frozenset(native),
+                        follow_current=(
+                            not corrections and delegation is not None and delegation.follow_current
+                        ),
                     )
                 if managed_refs and not routed:
                     raise ServiceError(
