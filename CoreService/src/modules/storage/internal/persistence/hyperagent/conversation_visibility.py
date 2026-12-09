@@ -2,6 +2,7 @@
 
 from sqlalchemy import ColumnElement, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import Select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
@@ -11,6 +12,11 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 
 RETIRED_CHAT = "hyperagent.retired_conversation:"
+
+
+def goals_in_chat(identity: str) -> Select[tuple[str]]:
+    members = conversation_goals.c
+    return select(members.objective_id).where(members.conversation_id == identity)
 
 
 def retired_chat(identity: str | ColumnElement[str]) -> ColumnElement[bool]:

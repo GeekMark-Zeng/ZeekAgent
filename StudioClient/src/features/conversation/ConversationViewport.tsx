@@ -50,16 +50,17 @@ export function ConversationViewport({
   );
 }
 
-export function TranscriptViewport({ scroll, messages, role = "region", onShowLatest, children }: {
+export function TranscriptViewport({ scroll, messages, role = "region", onShowLatest, navigateMessages = true, children }: {
   scroll: ReturnType<typeof useConversationScroll>;
   messages: RecordValue[];
   role?: "region" | "log";
   onShowLatest?: () => void;
+  navigateMessages?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslation();
   const byId = new Map(messages.map((message) => [text(message.id), message]));
-  const users = scroll.userIds
+  const users = (navigateMessages ? scroll.userIds : [])
     .map((id) => byId.get(id))
     .filter((message): message is RecordValue => !!message);
   return (

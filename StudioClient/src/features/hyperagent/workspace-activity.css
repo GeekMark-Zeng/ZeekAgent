@@ -1,0 +1,179 @@
+.hyper-activity-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+}
+.hyper-activity-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.hyper-activity-header h2 { flex: 1; margin: 0; font-size: 1.04rem; font-weight: 640; }
+.hyper-activity-header h2:focus { outline: none; }
+.hyper-activity-emblem { flex: none; color: var(--blue); }
+.hyper-status-drawer .hyper-activity-header { padding-inline-end: 47px; }
+.hyper-status-drawer .hyper-drawer-close { inset-block-start: 8px; }
+.hyper-activity-filter {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .82rem;
+}
+.hyper-activity-filter:is(:hover, [aria-pressed="true"]) {
+  background: var(--hover);
+  color: var(--text);
+}
+.hyper-activity-filter[aria-pressed="true"] { border-color: var(--line); color: var(--blue); }
+.hyper-activity-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 12px 18px;
+  scrollbar-gutter: stable;
+}
+.hyper-activity-scroll h3 {
+  margin: 10px 4px 5px;
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 600;
+}
+.hyper-activity-item + .hyper-activity-item > h3 { margin-block-start: 16px; }
+.hyper-activity-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 9px;
+  min-height: 57px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.hyper-activity-row:is(:hover, :focus-visible) { background: var(--hover); }
+.hyper-activity-row:focus-visible { outline-offset: -2px; }
+.hyper-activity-row strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: .91rem;
+  line-height: 1.44;
+  font-weight: 600;
+}
+.hyper-activity-row small {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: .82rem;
+}
+.hyper-activity-panel [data-tone] { --activity-tint: var(--muted); color: var(--activity-tint); }
+.hyper-activity-panel [data-tone="active"] { --activity-tint: var(--blue); }
+.hyper-activity-panel [data-tone="success"] { --activity-tint: var(--green); }
+.hyper-activity-panel [data-tone="attention"],
+.hyper-activity-panel [data-tone="waiting"] { --activity-tint: var(--amber); }
+.hyper-activity-panel [data-tone="error"] { --activity-tint: var(--red); }
+.hyper-activity-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--activity-tint, var(--muted)) 13%, var(--surface));
+}
+.hyper-activity-task-heading {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 4px;
+}
+.hyper-activity-task-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.hyper-activity-task-heading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.hyper-activity-task-heading > div:last-child { min-width: 0; }
+.hyper-activity-session { margin: 10px 4px 4px; }
+.hyper-activity-timeline {
+  display: grid;
+  gap: 18px;
+  list-style: none;
+  padding: 15px 0 14px;
+  margin: 8px 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.hyper-activity-timeline > li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; position: relative; }
+.hyper-activity-timeline > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block: 22px -18px;
+  border-inline-start: 1px solid var(--line);
+}
+.hyper-activity-step-icon {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--base);
+  color: var(--muted);
+}
+.hyper-activity-timeline h4 { margin: 2px 0 7px; font-size: .90rem; font-weight: 650; }
+.hyper-activity-timeline p { margin: 0 0 5px; line-height: 1.55; }
+.hyper-activity-step-body { padding: 2px 0 6px; overflow-wrap: anywhere; }
+.hyper-activity-step-body time { display: block; font-size: .80rem; color: var(--muted); }
+.hyper-activity-tools {
+  margin: 6px 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.hyper-activity-tools > summary { cursor: pointer; font-size: .87rem; color: var(--muted); }
+.hyper-activity-tools[open] > summary { margin-bottom: 10px; color: var(--text); }
+.hyper-activity-decisions > article + article { margin-block-start: 16px; }
+.hyper-activity-decisions > article > p { margin: 6px 0; overflow-wrap: anywhere; }
+.hyper-activity-empty, .hyper-activity-error { color: var(--muted); padding: 4px 8px; }
+.hyper-activity-target-form { display: grid; gap: 10px; padding: 10px 4px; }
+.hyper-activity-target-form label { display: grid; gap: 5px; }
+.hyper-activity-target-form input { width: 100%; min-width: 0; }
+.hyper-activity-target-form > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.hyper-chat-entry { min-width: 0; }
+.hyper-chat-entry + .hyper-chat-entry:has(> .hyper-chat-time:first-child) { margin-block-start: 18px; }
+.hyper-chat-older { display: flex; margin: 0 auto 8px; }
+.hyper-reply-image {
+  display: block;
+  max-inline-size: min(100%, 540px);
+  max-block-size: 440px;
+  margin: 7px 0;
+  border-radius: 7px;
+  object-fit: contain;
+}
+.hyper-dialogue .hyper-chat-entry .message.assistant { max-width: min(86%, 660px); }
+.hyper-dialogue .hyper-chat-entry .message .message-content { border-radius: 12px; }
+.hyper-dialogue .hyper-chat-entry .message.assistant > .message-content { border-end-start-radius: 4px; }
+.hyper-dialogue .hyper-chat-entry .message.user > .message-content { border-end-end-radius: 4px; }
+.hyper-dialogue .hyper-chat-entry .message-content:has(> .hyper-reply-image) { max-width: 100%; }

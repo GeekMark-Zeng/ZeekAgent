@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
 from zeekagent.domain.hyper_message_quote import HyperMessageQuote
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.hyper_source_text import (
@@ -246,3 +247,18 @@ class HyperConversationTurn(StrictModel):
 class HyperConversationTurnPage(StrictModel):
     items: list[HyperConversationTurn]
     next_cursor: str | None = Field(default=None)
+
+
+class HyperConversationInput(StrictModel):
+    id: NonemptyString
+    objective_id: NonemptyString
+    text: str
+    created_at: datetime
+    inquiry: HyperInquiryReceipt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
+class HyperConversationInputPage(StrictModel):
+    items: list[HyperConversationInput]
+    next_cursor: str | None = None

@@ -86,6 +86,8 @@ paths:
     $ref: ./paths/hyper-conversations.yaml#/~1api~1v1~1hyperagent~1conversations~1{conversation_id}~1read
   /api/v1/hyperagent/conversations/{conversation_id}/turns:
     $ref: ./paths/hyper-conversation-turns.yaml#/~1api~1v1~1hyperagent~1conversations~1{conversation_id}~1turns
+  /api/v1/hyperagent/conversations/{conversation_id}/inputs:
+    $ref: ./paths/hyper-conversation-turns.yaml#/~1api~1v1~1hyperagent~1conversations~1{conversation_id}~1inputs
   /api/v1/hyperagent/conversations/{conversation_id}/turns/{turn_id}/retry:
     $ref: ./paths/hyper-conversation-turns.yaml#/~1api~1v1~1hyperagent~1conversations~1{conversation_id}~1turns~1{turn_id}~1retry
   /api/v1/hyperagent/objectives:
@@ -503,6 +505,8 @@ components:
     HyperConversationTurn: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationTurn'}
     HyperMessageQuote: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperMessageQuote'}
     HyperConversationTurnPage: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationTurnPage'}
+    HyperConversationInput: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationInput'}
+    HyperConversationInputPage: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationInputPage'}
     HyperConversationJobResult: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationJobResult'}
     HyperConversationEventPayload: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationEventPayload'}
     HyperConversationEvent: {$ref: './schemas/hyper-conversation-turns.yaml#/HyperConversationEvent'}

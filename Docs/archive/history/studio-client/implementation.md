@@ -5,6 +5,14 @@ reviewed: 2026-12-09
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-10 HyperAgent 对话与活动分栏
+
+主对话以文字和图片气泡连续呈现同一条会话的内容。右侧活动按日期列出派发与接续的工单。点开工单可以核对原指令、对应的 WorkspaceAgent 结论和原执行链接。工作区选择和执行操作移入活动，原有审批、隔离和恢复判断由服务核对。服务端新增会话范围的工单、通知和旧输入查询，避免切换目标时丢失会话历史。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展) · [服务端实现](../../../implementation/core-service/hyperagent.md#协调通知与原记录)
+
+生产 Electron 构建连接日常库，打开了 ZeekTest 已完成的 LumenBoard 导出检查，核对工单指令与原会话答复。在独立配置接入本机模型回放，先发送一次问候，再在同一会话派发 North Ledger 和 Release Notes 两项只读工单。两项工单的结论与一张本地图表均实时进入主对话，活动详情分别命中对应的指令和结论。原会话链接可双向跳转。在 1,442 和 731 像素窗口检查了分栏、图片和活动抽屉。回放共收到两次协调对话、两次工作区意图分类和两次工作区执行请求，发布汇报使用已记录结果。
+
+StudioClient 七个相关测试文件中 91 项通过，另有一项原有跳过。CoreService 的活动范围、旧输入和原生任务接续共 11 项通过，OpenAPI 契约共 9 项通过。桌面契约、中文界面、内置服务和文档索引校验均通过。[客户端回归](../../../../StudioClient/tests/hyperagent-activity-panel.test.tsx) · [会话范围回归](../../../../CoreService/tests/api/test_hyperagent_workspace_activity.py)
+
 ## 2026-12-09 HyperAgent 已完成目标的跟进与 Goal 开关
 
 服务会将明确指向已选目标的跟进原话追加到原目标。只有一个已派出的受管工单且允许派工时，跟进直接送达原工单，保留原分工和已交付结果。对话回合与输入在同一次提交中关联，继续检查目标版本、模型路由和权限。任务设置由输入框所在窗口渲染，可点击「Goal 模式」文字或开关，选择随草稿保存。[服务端说明](../../../implementation/core-service/hyperagent.md#当前服务接口) · [已完成目标回归](../../../../CoreService/tests/api/test_hyperagent_conversation_turns.py) · [任务设置回归](../../../../StudioClient/tests/hyperagent-execution-settings.test.tsx)

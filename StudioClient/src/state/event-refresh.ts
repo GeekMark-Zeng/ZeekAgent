@@ -33,7 +33,7 @@ const operations: Record<string, readonly OperationId[]> = {
     "listHyperTaskDependencies",
     "listHyperJointAttempts",
     "listHyperTaskInstructions",
-    "listHyperTaskReports", "getHyperReportReview",
+    "listHyperTaskReports", "getHyperReportReview", "listHyperConversationInputs",
     "listHyperNotifications",
     "listHyperNotificationSources",
     "listHyperWorkspaceActivity",
@@ -41,7 +41,7 @@ const operations: Record<string, readonly OperationId[]> = {
   ],
   "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective",
     "listHyperObjectives", "listHyperConversations", "getHyperConversation",
-    "listHyperObjectiveInputs", "getHyperReportReview"],
+    "listHyperObjectiveInputs", "listHyperConversationInputs", "getHyperReportReview"],
   "hyper.task.changed": [
     "getHyperLatestProgressReport", "getHyperObjective",
     "listHyperMemories", "getHyperMemory",
@@ -209,12 +209,13 @@ export class EventRefresh {
       if (readReceipt)
         this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
       const changed = readReceipt ? ["getHyperConversation"] as const :
-        ["getHyperConversation", "listHyperConversationTurns"] as const;
+        ["getHyperConversation", "listHyperConversationTurns", "listHyperConversationInputs"] as const;
       for (const operation of changed)
         this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
       if (event.payload.deleted === true) {
         this.pending.set("listHyperObjectives", { operation: "listHyperObjectives" });
         this.pending.set("listHyperNotifications", { operation: "listHyperNotifications" });
+        this.pending.set("listHyperTasks", { operation: "listHyperTasks" });
         this.pending.set("getHyperTask", { operation: "getHyperTask" });
       }
     }

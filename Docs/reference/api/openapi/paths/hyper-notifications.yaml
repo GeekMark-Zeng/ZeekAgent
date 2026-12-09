@@ -5,6 +5,12 @@
     summary: Browse published coordination notifications
     operationId: listHyperNotifications
     parameters:
+    - name: conversation_id
+      in: query
+      required: false
+      description: Restrict results and counts to this conversation's objectives.
+      schema:
+        type: string
     - name: objective_id
       in: query
       required: false
@@ -37,7 +43,7 @@
     - name: include_stage_previews
       in: query
       required: false
-      description: Include up to three authorized original workspace reply excerpts per published stage.
+      description: Include up to three authorized original workspace reply excerpts per published stage or final delivery.
       schema:
         type: boolean
         default: false

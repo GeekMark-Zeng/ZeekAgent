@@ -13,7 +13,8 @@ import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { DeliveryChecklist } from "../src/features/hyperagent/DeliveryChecklist";
 import { SynthesisCard } from "../src/features/hyperagent/DeliveryCards";
 import { DeliveryReceipt } from "../src/features/hyperagent/DeliveryReceipt";
-import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
+import { InputHistory } from "../src/features/hyperagent/ObjectiveConversation";
+import { WorkspaceActivity } from "../src/features/hyperagent/WorkspaceActivity";
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { PreferencesProvider } from "../src/preferences";
@@ -301,34 +302,32 @@ it("shows continuing and newly included recipients on the message that addressed
     .queryByText("Continue the manifest")).toBeNull();
 });
 
-it("opens a recipient notification at its original message without fetching unrelated input text", async () => {
+it("opens a pending workspace choice on its owning objective without pulling unrelated input text", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  let resolveTarget!: (value: unknown) => void;
-  const target = new Promise(resolve => { resolveTarget = resolve; });
-  const revisions: number[] = [];
+  const other = { id: "other", source_input_revision: 5, input_revision: 1, state: "needs_choice",
+    outcome: "A private instruction" };
+  const target = { id: "choice", source_input_revision: 4, input_revision: 1, state: "needs_choice",
+    existing_task_required: true, outcome: "Review the shipment", workspace: { name: "Depot" } };
   bridge.request.mockImplementation(async (op, args) => {
-    if (op === "listHyperTargetResolutions") return target;
     let data: unknown = { items: [] };
-    if (op === "listHyperObjectiveInputs") {
-      revisions.push(args.query.input_revision);
-      data = { items: [{ id: "mixed", input_revision: 4, issuer_kind: "user", text: "Follow the shipment",
-        delivery_state: "addressed", additional_targets_plan_revision: 1 }] };
-    }
+    if (op === "getHyperObjective") data = {
+      id: args.path.objective_id, intent: "active", input_revision: 5, planning: { input_revision: 1, status: "proposed" },
+    };
+    if (op === "listHyperTargetResolutions") data = { items: [other, target] };
     return { status: 200, headers: {}, data };
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <ObjectiveConversation id="goal" scope="server" epoch="epoch" canSend={false}
-      detail={{ id: "goal", intent: "paused", input_revision: 4, planning: { input_revision: 1, status: "proposed" } }}
-      select={() => {}} clearFocus={() => {}} focus={{ kind: "target", id: "choice" }} />
+    <WorkspaceActivity conversation="chat" objective="other-goal" epoch="epoch" enabled
+      selected={{ kind: "target", id: "choice", goal: "goal", title: "Review the shipment" }} select={() => {}} />
   </ClientTestContext></PreferencesProvider>);
-  await act(async () => resolveTarget({ status: 200, headers: {}, data: { items: [
-    { id: "choice", source_input_revision: 4, input_revision: 1, state: "needs_choice",
-      existing_task_required: true, outcome: "Review the shipment", workspace: { name: "Depot" } },
-  ] } }));
-  const article = (await screen.findByText("Follow the shipment")).closest("article")!;
-  expect(await within(article).findByText("Review the shipment")).toBeTruthy();
-  expect(within(article).getByText("Awaiting original task selection")).toBeTruthy();
-  expect(revisions).toEqual([4]);
+  const activity = within(screen.getByRole("complementary", { name: "Activity" }));
+  expect(await activity.findByText("Review the shipment")).toBeTruthy();
+  expect(activity.getByRole("group", { name: "Choose the original task" })).toBeTruthy();
+  expect(activity.queryByText("A private instruction")).toBeNull();
+  expect(bridge.request).toHaveBeenCalledWith("listHyperTargetResolutions", {
+    path: { objective_id: "goal" }, query: { input_revision: 1, resolution_id: "choice", limit: 20 },
+  });
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperObjectiveInputs")).toBe(false);
 });
 
 it("keeps keyboard focus outside history when the user tabs away before objectives load", async () => {
@@ -630,7 +629,8 @@ it("updates an open work item when an unrelated ordinary run takes the last slot
   const goal = { id: "release", title: "Check releases", intent: "active", input_revision: 1, work_item_count: 1 };
   let occupied = false;
   bridge.request.mockImplementation(async (op) => {
-    const item = { id: "ledger", outcome: "Review the ledger", activity: occupied ? "waiting_capacity" : "ready" };
+    const item = { id: "ledger", objective_id: "release", workspace_name: "Ledger", outcome: "Review the ledger",
+      activity: occupied ? "waiting_capacity" : "ready" };
     let data: unknown = { items: [] };
     if (op === "getHyperAgent") data = { database_epoch: "test", dispatch_enabled: true, capacity: {
       service_limit: 1, managed_limit: 1, foreground_active: Number(occupied), managed_executing: 0,
@@ -647,20 +647,23 @@ it("updates an open work item when an unrelated ordinary run takes the last slot
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: "Check releases" }));
+  fireEvent.click(screen.getByText("Manage objective", { selector: "summary" }));
   fireEvent.click(await screen.findByText("Technical details", { selector: "summary" }));
   const capacity = within(screen.getByRole("region", { name: "Shared execution slots" }));
   expect(capacity.getByText("0 of 1 occupied")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Review the ledger.*Ready for dispatch/ }));
-  await screen.findByText("Source revision");
+  await screen.findByRole("heading", { name: "WorkspaceAgent conclusion" });
   bridge.request.mockClear();
   occupied = true;
   const updates = new EventRefresh(context.api);
   try {
     updates.accept({ type: "run.status", run_id: "ordinary", session_id: "other", payload: { status: "running" },
       sequence: 1, event_id: "outside", timestamp: "" });
-    await screen.findByRole("button", { name: /Review the ledger.*Waiting for an execution slot/ });
-    expect(await capacity.findByText("1 of 1 occupied")).toBeTruthy();
+    await screen.findByText("Waiting for an execution slot");
     expect(bridge.request.mock.calls.filter(([op]) => op === "getHyperTask")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Back to activity" }));
+    fireEvent.click(await screen.findByText("Technical details", { selector: "summary" }));
+    expect(await screen.findByText("1 of 1 occupied")).toBeTruthy();
   } finally {
     updates.dispose();
   }

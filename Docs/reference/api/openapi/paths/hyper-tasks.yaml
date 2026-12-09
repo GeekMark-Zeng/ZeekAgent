@@ -5,6 +5,12 @@
     summary: Browse coordination work items
     operationId: listHyperTasks
     parameters:
+    - name: conversation_id
+      in: query
+      required: false
+      description: Include work items across this conversation's objectives, newest first.
+      schema:
+        type: string
     - name: objective_id
       in: query
       required: false

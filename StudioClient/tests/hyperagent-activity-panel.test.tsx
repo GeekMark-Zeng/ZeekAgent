@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("adds a published result live and displays its session-owned image", async () => {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL() { return "blob:retained-image"; }
+    static revokeObjectURL() {}
+  });
+  const timestamp = "2026-12-09T08:00:00Z";
+  const source = { kind: "message", id: "ledger-result", session_id: "ledger-session",
+    version: 2, digest: "sha256:ledger-result" };
+  const reply = "The four ledger totals match.";
+  const responses: Record<string, unknown> = {
+    getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
+    listHyperConversations: { items: [{ id: "chat", title: "Check the totals", latest_objective_id: "goal" }] },
+    getHyperConversation: { id: "chat", title: "Check the totals", objective_count: 1 },
+    getHyperObjective: { id: "goal", conversation_id: "chat", title: "Check the totals", intent: "active" },
+    listHyperNotifications: { items: [] },
+    getMessage: { id: source.id, session_id: source.session_id, role: "assistant", status: "completed",
+      version: source.version, content_digest: source.digest, content_blocks: [{ type: "text", text:
+        reply + "\n\n![Ledger](/api/v1/artifacts/ledger-chart/content)\n![Foreign](/api/v1/artifacts/private-chart/content)" }] },
+  };
+  bridge.request.mockImplementation(async (op, args) => {
+    const id = args?.path?.artifact_id;
+    if (op === "getArtifact") return { status: 200, headers: {}, data: {
+      id, filename: id + ".png", status: "ready", media_type: "image/png",
+      origin: { session_id: id === "ledger-chart" ? source.session_id : "another-session" },
+    } };
+    if (op === "getArtifactContent") return { status: 200, headers: {}, body_base64: "iVBORw0KGgo=" };
+    return { status: 200, headers: {}, data: responses[op] ?? { items: [] } };
+  });
+  const client = clientContext();
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={client}><HyperAgentPage /></ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Check the totals" }));
+  const chat = within(await screen.findByRole("log"));
+  expect(chat.queryByText(reply)).toBeNull();
+  responses.listHyperNotifications = { items: [{ id: "ledger-event", objective_id: "goal", purpose: "stage",
+    state: "recorded", published_at: timestamp, stage_previews: [source] }] };
+  act(() => client.api.refresh("listHyperNotifications", { conversation_id: "chat" }));
+  expect(await chat.findByText(reply)).toBeTruthy();
+  expect((await chat.findByRole("img", { name: "ledger-chart.png" })).getAttribute("src")).toBe("blob:retained-image");
+  expect(bridge.request).not.toHaveBeenCalledWith("getArtifactContent",
+    expect.objectContaining({ path: { artifact_id: "private-chart" } }));
+});
+
+it("keeps task records beside the chat and opens the work item's actual instruction and conclusion", async () => {
+  const timestamp = "2026-12-09T08:00:00Z";
+  const task = {
+    id: "task-inventory", objective_id: "goal", workspace_id: "ledger", workspace_name: "Ledger",
+    outcome: "Check the opening balance", state: "dispatched", activity: "execution_finished",
+    session_id: "session-ledger", run_id: "run-ledger", updated_at: timestamp,
+    execution: { generation: 1, run_status: "succeeded", delivery: {
+      message_id: "result", message_version: 2, message_digest: "sha256:conclusion",
+    } },
+  };
+  const conclusion = "The opening balance matches the audit log.";
+  const instruction = "Compare the January opening balance with the latest audit log.";
+  const responses: Record<string, unknown> = {
+    getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
+    listHyperConversations: { items: [{ id: "chat", title: "Inventory", latest_objective_id: "goal" }] },
+    getHyperConversation: { id: "chat", title: "Inventory", status: "active", objective_count: 2 },
+    getHyperObjective: { id: "goal", conversation_id: "chat", title: "Review invoices", intent: "active",
+      work_item_count: 1, input_revision: 1, planning: { status: "proposed", input_revision: 1 } },
+    listHyperConversationTurns: { items: [
+      { id: "hturn_earlier", objective_id: "earlier", status: "reply", text: "Hello", reply: "How can I help?" },
+      { id: "hturn_check", objective_id: "goal", status: "delegated", text: "Please check the accounts." },
+    ] },
+    listHyperNotifications: { items: [{ id: "result-notice", objective_id: "goal", purpose: "workspace_report",
+      state: "recorded", published_at: timestamp, source: { kind: "workspace_report", report_kind: "result",
+        label: conclusion, workspace_name: "Ledger", session_id: "session-ledger", workspace_id: "ledger" } }] },
+    listHyperTasks: { items: [task] },
+    getHyperTask: task,
+    listHyperTaskInstructions: { items: [{ id: "instruction", text: instruction, delivered_at: timestamp }] },
+    getMessage: { id: "result", status: "completed", role: "assistant", session_id: "session-ledger",
+      version: 2, content_digest: "sha256:conclusion", content_blocks: [{ type: "text", text: conclusion }] },
+  };
+  bridge.request.mockImplementation(async op => ({ status: 200, headers: {}, data: responses[op] ?? { items: [] } }));
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Inventory" }));
+  const chat = within(await screen.findByRole("log"));
+  expect(await chat.findByText(conclusion)).toBeTruthy();
+  expect(chat.getByText("How can I help?")).toBeTruthy();
+  expect(chat.queryByText("Workspace results")).toBeNull();
+  expect(chat.queryByRole("button", { name: /open workspace conversation/i })).toBeNull();
+
+  const activity = within(screen.getByRole("complementary", { name: "Activity" }));
+  fireEvent.click(await activity.findByRole("button", { name: /Check the opening balance/ }));
+  expect(await activity.findByText(instruction)).toBeTruthy();
+  expect(await activity.findByText(conclusion)).toBeTruthy();
+  expect(activity.getByRole("button", { name: "Open workspace conversation" })).toBeTruthy();
+  expect(chat.queryByText(instruction)).toBeNull();
+});

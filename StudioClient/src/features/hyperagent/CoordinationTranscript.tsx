@@ -132,6 +132,7 @@ export function CoordinationViewport({
   quoteJump,
   unreadJump,
   findOlderQuote,
+  navigateMessages = true,
   children,
 }: {
   rows: RecordValue[];
@@ -147,6 +148,7 @@ export function CoordinationViewport({
   quoteJump?: MessageQuote;
   unreadJump?: { message_id: string };
   findOlderQuote?: (message: string) => boolean;
+  navigateMessages?: boolean;
   children: ReactNode;
 }) {
   const scroll = useConversationScroll(sent, data);
@@ -190,7 +192,7 @@ export function CoordinationViewport({
     onUnavailableQuote, resolveQuoteAnchor]);
   return (
     <QuoteActionsContext.Provider value={{ offer, jump: quote => onJumpQuote?.(quote) }}>
-      <TranscriptViewport scroll={scroll} messages={rows.map(asUserMessage)} role="log">
+      <TranscriptViewport scroll={scroll} messages={rows.map(asUserMessage)} role="log" navigateMessages={navigateMessages}>
         {dividers ? <TimeDividers.Provider value={dividers}>{children}</TimeDividers.Provider> : children}
       </TranscriptViewport>
       {popup}

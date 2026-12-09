@@ -64,7 +64,7 @@ async def test_adoption_continues_the_selected_native_development_once(tmp_path,
         )
         assert created.status_code == 202, created.text
         goal = created.json()["objective_id"]
-        await wait_plan(client, goal, "proposed")
+        objective = await wait_plan(client, goal, "proposed")
         (target,) = (await placements(client, goal))["items"]
         (source,) = await candidates(client, workspace["id"])
         assert source["run_id"] == private["id"]
@@ -87,6 +87,19 @@ async def test_adoption_continues_the_selected_native_development_once(tmp_path,
         assert item["execution"]["verification_strategy"] == original_policy
         assert item["run_id"] != private["id"]
         managed = await wait_status(client, item["run_id"], "succeeded")
+        activity = await client.get(
+            ROOT + "/tasks", params={"conversation_id": objective["conversation_id"]}
+        )
+        assert activity.status_code == 200, activity.text
+        (linked,) = activity.json()["items"]
+        assert (linked["id"], linked["activity"]) == (item["id"], "execution_finished")
+        instructions = await client.get(
+            f"{ROOT}/tasks/{linked['id']}/instructions", params={"objective_id": goal}
+        )
+        assert instructions.status_code == 200, instructions.text
+        assert [receipt["text"] for receipt in instructions.json()["items"]] == [
+            "Review the amber report"
+        ]
         assert managed["execution_limit"]["work_item_id"] == item["id"]
         assert managed["execution_limit"]["permission_level"] == "workspace_readonly"
         assert managed["execution_limit"]["authorized_permission"] == "workspace_readonly"

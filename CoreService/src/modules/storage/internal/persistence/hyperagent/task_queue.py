@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import and_, case, false, func, literal, or_, select
+from sqlalchemy import and_, case, false, func, literal, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, Select
 
@@ -31,6 +31,10 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import narrower_permission
 from zeekagent.modules.storage.internal.persistence.browser_reports import latest_screenshot_report
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    goals_in_chat,
+    require_visible_chat,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch_candidates import (
     ready_candidate,
@@ -217,6 +221,7 @@ def task_rows(
             literal("ready") if unbound_ready else activity(state, full=full, candidate=candidate)
         ).label("activity"),
         case((state == "ready", work_items.c.ready_since)).label("ready_since"),
+        work_items.c.created_at,
         count.label("dependency_count"),
         work_items.c.version,
     )
@@ -411,6 +416,7 @@ class WorkItemQueue:
         cursor: str | None,
         activity_filter: HyperTaskActivity | None = None,
         task_ids: list[str] | None = None,
+        conversation_id: str | None = None,
     ) -> HyperTaskPage:
         filters: list[JsonValue] = [objective_id, workspace_id, state]
         if activity_filter is not None:
@@ -419,12 +425,25 @@ class WorkItemQueue:
             filters.append({"task_ids": [*sorted(set(task_ids))]})
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
+            if conversation_id is not None:
+                await require_visible_chat(connection, conversation_id)
+                filters.append({"conversation_id": conversation_id})
             scope = await DirectoryCursor.for_query(
                 connection,
                 "hyper_tasks",
                 canonical_json(filters),
             )
-            criteria = [work_items.c.id > scope.after(cursor)]
+            order = (work_items.c.id,)
+            if conversation_id is None:
+                criteria = [work_items.c.id > scope.after(cursor)]
+            else:
+                criteria = [work_items.c.objective_id.in_(goals_in_chat(conversation_id))]
+                order = (work_items.c.created_at.desc(), work_items.c.id.desc())
+                if cursor:
+                    stamp, identity = scope.after(cursor).split("|", 1)
+                    criteria.append(
+                        tuple_(work_items.c.created_at, work_items.c.id) < (stamp, identity)
+                    )
             if task_ids is not None:
                 criteria.append(work_items.c.id.in_(task_ids))
             if objective_id is not None:
@@ -462,13 +481,18 @@ class WorkItemQueue:
                     )
                 statement = statement.where(visible.selected_columns.activity == activity_filter)
             rows = (
-                (await connection.execute(statement.order_by(work_items.c.id).limit(limit + 1)))
+                (await connection.execute(statement.order_by(*order).limit(limit + 1)))
                 .mappings()
                 .all()
             )
+        next_cursor = None
+        if len(rows) > limit:
+            last = rows[limit - 1]
+            edge = last.id if conversation_id is None else f"{last.created_at}|{last.id}"
+            next_cursor = scope.encode(edge)
         return HyperTaskPage(
             items=[HyperTaskSummary.model_validate(r) for r in rows[:limit]],
-            next_cursor=scope.encode(rows[limit - 1]["id"]) if len(rows) > limit else None,
+            next_cursor=next_cursor,
         )
 
     async def instructions(

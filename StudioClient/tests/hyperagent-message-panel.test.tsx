@@ -166,11 +166,11 @@ it("opens the original milestone in another objective of the same chat", async (
       return ok({ id, title: `Objective ${id}`, conversation_id: "chat", intent: "active" });
     }
     if (op === "getHyperConversation") return ok({ id: "chat", title: "Release chat", objective_count: 2 });
-    if (op === "listHyperConversationTurns" && options.query.objective_id === "active") {
+    if (op === "listHyperConversationTurns" && options.path.conversation_id === "chat") {
       return ok({ items: [{ id: "followup", status: "reply", text: "What was the first result?", reply: "Ready.",
         reply_to: { message_id: "notice-shipped", excerpt: "The prototype is ready.", objective_id: "original" } }] });
     }
-    if (op === "listHyperNotifications" && options.query.objective_id === "original") {
+    if (op === "listHyperNotifications" && options.query.conversation_id === "chat" && !options.query.pending_only) {
       return ok({ items: [{ id: "shipped", objective_id: "original", purpose: "workspace_report", state: "recorded",
         source: { id: "report", kind: "workspace_report", report_kind: "result", workspace_name: "Web",
           label: "The prototype is ready." } }] });
@@ -179,7 +179,9 @@ it("opens the original milestone in another objective of the same chat", async (
   });
   mount(<HyperAgentPage />, context);
   fireEvent.click(await screen.findByRole("button", { name: "Jump to quoted message" }));
-  const original = await within(screen.getByRole("log")).findByText("The prototype is ready.");
+  const original = await within(screen.getByRole("log")).findByText("The prototype is ready.", {
+    selector: ".message.assistant .markdown-body p",
+  });
   expect(document.activeElement).toBe(original.closest(".message.assistant"));
   expect(context.notice).not.toHaveBeenCalledWith("Quoted message is unavailable in this conversation.");
 });
@@ -323,7 +325,7 @@ it("shows planning activity only for the current live instruction and stops it w
   expect(log.queryByRole("status", { name: "Run activity" })).toBeNull();
 });
 
-it("links the current plan to each workspace task's own execution state", async () => {
+it("shows each work item's own execution state beside the chat", async () => {
   const goal = {
     id: "release",
     title: "Release audit",
@@ -358,12 +360,14 @@ it("links the current plan to each workspace task's own execution state", async 
         ],
       });
     if (op === "listHyperTargetResolutions") return ok({ items: targets });
-    if (op === "listHyperTasks" && options.query?.task_id?.includes("task-Web"))
+    if (op === "listHyperTasks" && options.query?.objective_id === goal.id)
       return ok({
         items: targets.map((row, index) => ({
           id: row.work_item_id,
           objective_id: goal.id,
           workspace_id: row.workspace.id,
+          workspace_name: row.workspace.name,
+          outcome: row.outcome,
           activity: index ? "waiting_approval" : "running",
         })),
       });
@@ -371,11 +375,12 @@ it("links the current plan to each workspace task's own execution state", async 
   });
   mount(<HyperAgentPage />);
   const log = within(await screen.findByRole("log"));
-  const service = within(await log.findByRole("button", { name: "Check Service · Service" }));
-  const web = within(log.getByRole("button", { name: "Check Web · Web" }));
-  expect(await service.findByText("Running")).toBeTruthy();
+  const activity = within(await screen.findByRole("complementary", { name: "Activity" }));
+  const service = within(await activity.findByRole("button", { name: /Check Service.*Running/ }));
+  const web = within(activity.getByRole("button", { name: /Check Web.*Waiting for approval/ }));
+  expect(service.getByText("Running")).toBeTruthy();
   expect(web.getByText("Waiting for approval")).toBeTruthy();
   expect(web.queryByText("Running")).toBeNull();
-  const work = log.getByRole("status", { name: "Run activity", description: "Service" });
-  expect(work.textContent).toBe("Running...");
+  expect(log.getByText("Check both projects.")).toBeTruthy();
+  expect(log.queryByText("Waiting for approval")).toBeNull();
 });

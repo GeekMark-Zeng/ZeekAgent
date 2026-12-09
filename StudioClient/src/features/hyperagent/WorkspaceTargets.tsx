@@ -1,4 +1,5 @@
 import { useContext, useState, type ReactNode } from "react";
+import type { CoreApi } from "../../state/api";
 import { AssignmentNavigation, PlanRequirements } from "./assignment-navigation";
 import { compactRequirement } from "./RequirementText";
 import { Localized, useTranslation } from "../../i18n";
@@ -36,6 +37,25 @@ export type WorkspaceReply = {
   outcome: string;
   action: "answer" | "lookup";
 };
+
+export async function resolveWorkspaceChoice(api: CoreApi, goal: string, epoch: string,
+  recipient: WorkspaceReply, reference: string, key: string) {
+  const answer = recipient.action === "answer";
+  const response = await api.mutate(answer ? "answerHyperTargetResolution" : "resolveHyperTarget", {
+    path: { objective_id: goal, ...(answer && { resolution_id: recipient.id }) },
+    headers: { "Idempotency-Key": key, "If-Match": `"${recipient.version}"` },
+    body: answer ? { database_epoch: epoch, text: reference }
+      : { database_epoch: epoch, resolution_id: recipient.id, reference },
+  });
+  const row = record(response.data);
+  const waitingForTask = row.state === "needs_choice" && row.existing_task_required === true &&
+    !!record(row.workspace).id && row.work_item_id === null;
+  if (row.id !== recipient.id || row.objective_id !== goal ||
+    (answer && !waitingForTask && (row.state !== "registered" || !row.work_item_id))) {
+    throw Error("Invalid workspace receipt.");
+  }
+  return row;
+}
 
 export function workspaceReply(
   row: RecordValue,

@@ -19,6 +19,7 @@ export const operationIconPlans = {
   markHyperConversationRead: ["coordinationConversations", "edit"],
   deleteHyperConversation: ["coordinationConversations", "delete"],
   listHyperConversationTurns: ["coordinationConversations", "content"],
+  listHyperConversationInputs: ["coordinationConversations", "content"],
   retryHyperConversationTurn: ["coordinationConversations", "retry"],
   getHyperObjectiveContext: ["coordinationContext", "read"],
   listHyperContextSources: ["coordinationContext", "list"],

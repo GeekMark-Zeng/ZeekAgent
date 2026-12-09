@@ -49,12 +49,12 @@ export function ObjectiveStatusDrawer({
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label={t("Objective status")}
+        aria-label={t("Activity")}
         className="hyper-status-drawer"
       >
         <IconButton
           icon="close"
-          label="Close objective status"
+          label="Close activity"
           className="hyper-drawer-close"
           onClick={close}
         />

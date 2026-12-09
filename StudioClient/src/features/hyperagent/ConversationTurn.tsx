@@ -18,11 +18,13 @@ export function ConversationTurn({
   epoch,
   openGoal,
   current = true,
+  replyOnly = false,
 }: {
   row: RecordValue;
   epoch: string;
   openGoal?: (goal: string) => void;
   current?: boolean;
+  replyOnly?: boolean;
 }) {
   const { api, connected } = useClient();
   const t = useTranslation();
@@ -53,9 +55,10 @@ export function ConversationTurn({
     ? pendingLabels[text(row.activity)] || "Preparing a reply…"
     : "Run updates unavailable";
   const model = text(row.model_ref);
+  if (replyOnly && row.status === "delegated") return null;
   return (
     <article>
-      <UserInstruction row={row} status="" />
+      {!replyOnly && <UserInstruction row={row} status="" />}
       <HyperMessage
         as="div"
         author="assistant"

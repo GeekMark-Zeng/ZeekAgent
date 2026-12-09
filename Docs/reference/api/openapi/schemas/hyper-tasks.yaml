@@ -106,6 +106,10 @@ HyperPrerequisitePage:
   title: HyperPrerequisitePage
 HyperTaskDetail:
   properties:
+    created_at:
+      anyOf:
+      - {type: string, format: date-time}
+      - {type: 'null'}
     browser_report:
       anyOf:
       - {$ref: '../openapi.yaml#/components/schemas/BrowserReportReference'}
@@ -360,6 +364,10 @@ HyperTaskPage:
   title: HyperTaskPage
 HyperTaskSummary:
   properties:
+    created_at:
+      anyOf:
+      - {type: string, format: date-time}
+      - {type: 'null'}
     priority: {type: string, enum: [normal, urgent], default: normal}
     id:
       type: string

@@ -54,6 +54,9 @@ function setup(context: Parameters<typeof clientContext>[0] = {}) {
     if (op === "listHyperObjectives") return ok({ items: goals.filter(row =>
       !args.query?.conversation_id || row.conversation_id === args.query.conversation_id).slice().reverse() });
     if (op === "getHyperObjective") return ok({ ...goal, intent: "active", input_revision: 1 });
+    if (op === "listHyperConversationInputs") return ok({ items: goals
+      .filter(row => row.conversation_id === args.path.conversation_id)
+      .map(row => ({ id: row.id + "-source", objective_id: row.id, text: "Original: " + row.title })) });
     if (op === "listHyperObjectiveInputs") return ok({ items: goal ? [
       { id: goal.id + "-source", text: "Original: " + goal.title, input_revision: 1, issuer_kind: "user" }
     ] : [] });
@@ -82,7 +85,7 @@ it("opens the unread objective from its chat row and acknowledges only the displ
   const focus = vi.spyOn(document, "hasFocus").mockImplementation(() => foreground);
   const { chats } = setup();
   const original = bridge.request.getMockImplementation()!;
-  const marker = { objective_id: "api", message_id: "reply-api-source", token: "read-api", revision: 1 };
+  const marker = { objective_id: "api", message_id: "reply-hturn-service", token: "read-api", revision: 1 };
   let unread = true;
   bridge.request.mockImplementation(async (op, options) => {
     const present = (row: typeof chats[number]) => ({
@@ -92,9 +95,9 @@ it("opens the unread objective from its chat row and acknowledges only the displ
     if (op === "listHyperConversations") return ok({ items: chats.map(present) });
     if (op === "getHyperConversation")
       return ok(present(chats.find(chat => chat.id === options.path.conversation_id)!));
-    if (op === "listHyperObjectiveInputs" && options.path.objective_id === "api") return ok({items: [{
-      id: "api-source", text: "Review the handoff", planning: { status: "proposed", summary: "Service is ready" },
-    }]});
+    if (op === "listHyperConversationTurns" && options.path.conversation_id === "harbor") return ok({ items: [{
+      id: "hturn-service", objective_id: "api", text: "Review the handoff", status: "reply", reply: "Service is ready",
+    }] });
     if (op === "markHyperConversationRead") { unread = false; return { status: 204, headers: {}, data: null }; }
     return original(op, options);
   });
@@ -192,7 +195,7 @@ it("submits a greeting as conversation and shows the answer without selecting an
   });
   await screen.findByRole("textbox", { name: "Message HyperAgent" });
   write("hi"); send();
-  expect(screen.getByText("hi", { selector: ".message-source-excerpt" })).toBeTruthy();
+  expect(within(screen.getByRole("log")).getByText("hi").closest(".message.user")).toBeTruthy();
   expect(composer().value).toBe("");
   await act(async () => accept(ok({ conversation_id: "greeting-chat", turn_id: "greeting" })));
   expect(await screen.findByText("Hello from HyperAgent.")).toBeTruthy();
@@ -205,7 +208,8 @@ it("keeps new goals, follow-ups and independent chats on their intended destinat
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
   expect(await screen.findByText("Original: Verify the page")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "New objective" })).toBeNull();
-  fireEvent.click(within(nav()).getByRole("button", { name: "Publish the service" }));
+  fireEvent.click(screen.getByRole("button", { name: "Objective history" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Publish the service" }));
   expect(await screen.findByText("Original: Publish the service")).toBeTruthy();
   write("Check the status"); send();
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
@@ -250,8 +254,8 @@ it("uses the composer settings after clarifying a separate task from an existing
   write("Add a docs check."); send();
   expect(await screen.findByText(question)).toBeTruthy();
   write(text); send();
-  await waitFor(() => expect(screen.queryByText("Original: Verify the page")).toBeNull());
-  expect(await screen.findByText(text, { selector: ".message-source-excerpt" })).toBeTruthy();
+  expect(await within(screen.getByRole("log")).findByText(text)).toBeTruthy();
+  expect(await within(screen.getByRole("log")).findByText("Original: Verify the page")).toBeTruthy();
   expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput", expect.objectContaining({
     path: { objective_id: "page" },
     body: { database_epoch: "epoch", interpretation: "conversation", text,
@@ -302,6 +306,7 @@ it("opens the original goal and its conversation from a workspace while another 
   expect(await screen.findByText("Original: Publish the service")).toBeTruthy();
   await waitFor(() => expect(within(nav()).getByRole("button", { name: "Harbor ledger" })
     .getAttribute("aria-current")).toBe("true"));
-  expect(within(nav()).getByRole("button", { name: "Publish the service" }).getAttribute("aria-current")).toBe("true");
+  const original = within(screen.getByRole("log")).getByText("Original: Publish the service");
+  await waitFor(() => expect(document.activeElement).toBe(original.closest(".message.user")));
   expect(screen.queryByText("Original: Check invoices")).toBeNull();
 });

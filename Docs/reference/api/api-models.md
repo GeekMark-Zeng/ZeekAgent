@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.179; 538 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.179; 540 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -674,6 +674,27 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperConversationTurn"]>` |  |
+| next_cursor | no | `(string \| null)` |  |
+
+## HyperConversationInput
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| objective_id | yes | `string` | minLength: 1 |
+| text | yes | `string` |  |
+| created_at | yes | `string` | format: "date-time" |
+| inquiry | no | `(Schemas["HyperInquiryReceipt"] \| null)` |  |
+
+## HyperConversationInputPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["HyperConversationInput"]>` |  |
 | next_cursor | no | `(string \| null)` |  |
 
 ## HyperConversationJobResult
@@ -1871,6 +1892,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| created_at | no | `(string \| null)` |  |
 | browser_report | no | `(Schemas["BrowserReportReference"] \| null)` |  |
 | priority | no | `"normal" \| "urgent"` | default: "normal" |
 | dependency_revision | no | `(number \| null)` |  |
@@ -1922,6 +1944,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| created_at | no | `(string \| null)` |  |
 | priority | no | `"normal" \| "urgent"` | default: "normal" |
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |

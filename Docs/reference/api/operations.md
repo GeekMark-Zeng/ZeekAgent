@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.179; 241 operations, 194 paths, 538 models.
+Generated from OpenAPI 1.0.0-rc.179; 242 operations, 195 paths, 540 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -23,6 +23,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="deletehyperconversation"></a>deleteHyperConversation | DELETE | `/api/v1/hyperagent/conversations/{conversation_id}` | HyperAgent |
 | <a id="markhyperconversationread"></a>markHyperConversationRead | POST | `/api/v1/hyperagent/conversations/{conversation_id}/read` | HyperAgent |
 | <a id="listhyperconversationturns"></a>listHyperConversationTurns | GET | `/api/v1/hyperagent/conversations/{conversation_id}/turns` | HyperAgent |
+| <a id="listhyperconversationinputs"></a>listHyperConversationInputs | GET | `/api/v1/hyperagent/conversations/{conversation_id}/inputs` | HyperAgent |
 | <a id="retryhyperconversationturn"></a>retryHyperConversationTurn | POST | `/api/v1/hyperagent/conversations/{conversation_id}/turns/{turn_id}/retry` | HyperAgent |
 | <a id="listhyperobjectives"></a>listHyperObjectives | GET | `/api/v1/hyperagent/objectives` | HyperAgent |
 | <a id="createhyperobjective"></a>createHyperObjective | POST | `/api/v1/hyperagent/objectives` | HyperAgent |

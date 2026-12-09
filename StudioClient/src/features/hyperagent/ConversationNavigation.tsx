@@ -6,42 +6,16 @@ import { useDialogPortal } from "../shared/overlay-suspension";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { DeleteConversationDialog } from "./DeleteConversationDialog";
 import { compactRequirement } from "./RequirementText";
-import { objectiveStatus } from "./objective-status";
 
 type Props = {
   conversation: string;
-  objective: string;
   epoch: string;
   newChat: () => void;
   openChat: (row: RecordValue) => void;
-  openGoal: (id: string) => void;
   removed: (id: string) => void;
 };
 
-function ConversationGoals({ chat, current, unread, open }: {
-  chat: string; current: string; unread: RecordValue[]; open: (id: string) => void;
-}) {
-  const t = useTranslation();
-  const page = useCoordinationPage("listHyperObjectives", { conversation_id: chat, limit: 20 });
-  return <div className="hyper-session-goals" role="group" aria-label={t("Goals in this conversation")}>
-    <PageMessage page={page} empty="No objectives yet." />
-    {page.rows.map(row => {
-      const id = text(row.id), title = text(row.title);
-      const status = objectiveStatus(row, "history");
-      const incoming = unread.some(group => group.objective_id === id);
-      return <button key={id} type="button" aria-label={title}
-        aria-description={incoming ? t(status.label) + " · " + t("Unread messages") : t(status.label)}
-        aria-current={id === current || undefined} title={title} onClick={() => open(id)}>
-        <Glyph name={status.icon === "chat" ? "goal" : status.icon} size={13} />
-        <span data-no-i18n>{compactRequirement(title)}</span>
-        {incoming && <i className="hyper-goal-unread" aria-hidden="true" />}
-      </button>;
-    })}
-    <Pager page={page} />
-  </div>;
-}
-
-export function ConversationNavigation({ conversation, objective, epoch, newChat, openChat, openGoal, removed }: Props) {
+export function ConversationNavigation({ conversation, epoch, newChat, openChat, removed }: Props) {
   const t = useTranslation();
   const page = useCoordinationPage("listHyperConversations", { limit: 30, include_activity: true });
   const [deleteTarget, setDeleteTarget] = useState<RecordValue>();
@@ -72,8 +46,6 @@ export function ConversationNavigation({ conversation, objective, epoch, newChat
             <IconButton icon="trash" label="Delete conversation" aria-label={t("Delete conversation") + " · " + title}
               className="hyper-session-delete" onClick={() => setDeleteTarget(row)} />
           </div>
-          {active && count > 0 && (count > 1 || !objective) &&
-            <ConversationGoals key={id} chat={id} current={objective} unread={groups} open={openGoal} />}
         </div>;
       })}
       <Pager page={page} />

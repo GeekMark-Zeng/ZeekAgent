@@ -10,17 +10,21 @@ export function ArtifactPreview({
   image = false,
   expected,
   actualSize,
+  inlineSession,
 }: {
   id: string;
   image?: boolean;
   expected?: { sessionId: string; digest: string };
   actualSize?: boolean;
+  inlineSession?: string;
 }) {
-  return id ? <ArtifactContent key={id} id={id} image={image} expected={expected} actualSize={actualSize} /> : null;
+  return id ? <ArtifactContent key={id} id={id} image={image} expected={expected} actualSize={actualSize}
+    inlineSession={inlineSession} /> : null;
 }
 
-function ArtifactContent({ id, image, expected, actualSize }: {
+function ArtifactContent({ id, image, expected, actualSize, inlineSession }: {
   id: string; image: boolean; expected?: { sessionId: string; digest: string }; actualSize?: boolean;
+  inlineSession?: string;
 }) {
   const t = useTranslation();
   const metadata = useQuery("getArtifact", { path: { artifact_id: id } }, !!id);
@@ -32,8 +36,11 @@ function ArtifactContent({ id, image, expected, actualSize }: {
   const origin = record(metadata.row.origin);
   const verified = !expected || (metadata.row.id === id && metadata.row.status === "ready" &&
     metadata.row.digest === expected.digest && origin.session_id === expected.sessionId && origin.purpose === "evidence");
+  const type = text(metadata.row.media_type);
+  const inlineAllowed = !inlineSession || (metadata.row.id === id && metadata.row.status === "ready" &&
+    origin.session_id === inlineSession && /^(image\/(?:png|jpeg|gif|webp))$/.test(type));
   useEffect(() => {
-    if (!verified || !image || !text(metadata.row.media_type).startsWith("image/")) return;
+    if (!verified || !inlineAllowed || !image || !type.startsWith("image/")) return;
     let disposed = false;
     let objectUrl = "";
     void request("getArtifactContent", { path: { artifact_id: id } })
@@ -47,7 +54,7 @@ function ArtifactContent({ id, image, expected, actualSize }: {
           character.charCodeAt(0),
         );
         objectUrl = URL.createObjectURL(
-          new Blob([bytes], { type: text(metadata.row.media_type) }),
+          new Blob([bytes], { type }),
         );
         setUrl(objectUrl);
       })
@@ -55,13 +62,16 @@ function ArtifactContent({ id, image, expected, actualSize }: {
         if (disposed) return;
         const message = error instanceof Error ? error.message : String(error);
         if (recorded) setLoadError(message);
-        else notice(message);
+        else if (!inlineSession) notice(message);
       });
     return () => {
       disposed = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, image, metadata.row.media_type, verified, attempt, recorded]);
+  }, [id, image, type, verified, attempt, recorded, inlineAllowed, inlineSession]);
+  if (inlineSession) return url && inlineAllowed
+    ? <img className="hyper-reply-image" src={url} alt={text(metadata.row.filename, t("Attached image"))} />
+    : null;
   if (expected && !verified) {
     return metadata.error || metadata.loaded
       ? <p role="alert">{t(metadata.error?.message || "The recorded browser evidence is unavailable.")}</p>

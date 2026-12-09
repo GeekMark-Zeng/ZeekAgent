@@ -7,7 +7,7 @@ import { snapshotExpired } from "../../state/resource-errors";
 import { serviceScope } from "../../state/service-scope";
 
 type TranscriptOperation = "listHyperConversationTurns" | "listHyperObjectiveInputs" | "listHyperNotifications"
-  | "listHyperNotificationSources";
+  | "listHyperNotificationSources" | "listHyperConversationInputs" | "listHyperTasks" | "listHyperTaskInstructions";
 
 function mergeRows(latest: RecordValue[], older: RecordValue[]) {
   const rows = new Map(latest.map(row => [row.id, row]));

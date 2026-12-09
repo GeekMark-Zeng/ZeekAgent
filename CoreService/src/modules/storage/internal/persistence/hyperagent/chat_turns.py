@@ -1,9 +1,10 @@
 """Persist messages without assigning work, and bind a confirmed delegation atomically."""
 
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import insert, or_, select, tuple_, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -11,10 +12,13 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.hyper_batch_orders import explicit_batch_order
 from zeekagent.domain.hyper_conversation import (
+    HyperConversationInput,
+    HyperConversationInputPage,
     HyperConversationReceipt,
     HyperConversationTurn,
     HyperConversationTurnPage,
 )
+from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES, HyperInquiryReceipt
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.hyper_source_text import objective_title
@@ -34,11 +38,13 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_acti
     received_reply,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    goals_in_chat,
     require_visible_chat,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import inquiry_receipts
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     require_activation,
@@ -48,6 +54,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     conversation_goals,
     conversation_turns,
     conversations,
+    inputs,
     objectives,
 )
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
@@ -535,6 +542,58 @@ class ConversationTurnJournal:
             items=items,
             next_cursor=(
                 scope.encode(str(rows[limit - 1].position)) if len(rows) > limit else None
+            ),
+        )
+
+    async def inputs_page(
+        self, chat: str, limit: int, cursor: str | None
+    ) -> HyperConversationInputPage:
+        """Read standalone user instructions that are not already represented by a chat turn."""
+        source = inputs.c
+        async with self.database.engine.connect() as conn:
+            await conn.exec_driver_sql("BEGIN")
+            await require_visible_chat(conn, chat)
+            scope = await DirectoryCursor.for_query(conn, "hyper-conversation-inputs", chat)
+            query = select(
+                source.id,
+                source.objective_id,
+                source.text,
+                source.created_at,
+                source.delivery_state,
+            ).where(
+                source.objective_id.in_(goals_in_chat(chat)),
+                source.issuer_kind == "user",
+                ~select(turns.id).where(turns.input_id == source.id).exists(),
+            )
+            if cursor:
+                stamp, identity = scope.after(cursor).split("|", 1)
+                query = query.where(tuple_(source.created_at, source.id) < (stamp, identity))
+            rows = await conn.execute(
+                query.order_by(source.created_at.desc(), source.id.desc()).limit(limit + 1)
+            )
+            result = rows.mappings().all()
+            requested: dict[str, list[str]] = defaultdict(list)
+            for row in result[:limit]:
+                if row.delivery_state in READ_ONLY_STATES:
+                    requested[row.objective_id].append(row.id)
+            replies: dict[str, HyperInquiryReceipt] = {}
+            for objective, identities in requested.items():
+                replies.update(await inquiry_receipts(conn, objective, identities))
+        return HyperConversationInputPage(
+            items=[
+                HyperConversationInput(
+                    id=row.id,
+                    objective_id=row.objective_id,
+                    text=row.text,
+                    created_at=row.created_at,
+                    inquiry=replies.get(row.id),
+                )
+                for row in result[:limit]
+            ],
+            next_cursor=(
+                scope.encode(f"{result[limit - 1].created_at}|{result[limit - 1].id}")
+                if len(result) > limit
+                else None
             ),
         )
 

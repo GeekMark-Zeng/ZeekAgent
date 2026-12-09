@@ -127,6 +127,31 @@ HyperMessageQuote:
       anyOf:
       - type: string
       - type: 'null'
+HyperConversationInput:
+  type: object
+  additionalProperties: false
+  required: [id, objective_id, text, created_at]
+  properties:
+    id: {type: string, minLength: 1}
+    objective_id: {type: string, minLength: 1}
+    text: {type: string}
+    created_at: {type: string, format: date-time}
+    inquiry:
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperInquiryReceipt'}
+      - {type: 'null'}
+HyperConversationInputPage:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperConversationInput'}
+    next_cursor:
+      anyOf:
+      - type: string
+      - type: 'null'
 HyperConversationTurnPage:
   properties:
     items:

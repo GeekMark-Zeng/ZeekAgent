@@ -24,20 +24,20 @@ import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { SynthesisCard } from "./DeliveryCards";
 import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
-import type { MessageQuote } from "./ConversationQuotes";
 import {
   ObjectiveStatusDrawer,
   useObjectiveLayout,
 } from "./ObjectiveStatusDrawer";
 import { ObjectiveHistory } from "./ObjectiveHistory";
+import { ObjectiveRecords } from "./ObjectiveRecords";
 import { ConversationDrawer, ConversationNavigation } from "./ConversationNavigation";
 import { chatKey, readLocation, rememberLocation } from "./conversation-location";
 import { objectiveStatus } from "./objective-status";
 import { assessmentDigest } from "./settled-workspace-report";
-import { TaskDetail, WorkItemQueue } from "./WorkItemQueue";
 import { AssignmentNavigation, type AssignmentSelection } from "./assignment-navigation";
 import { CoordinationAttention } from "./CoordinationAttention";
-import { compactRequirement, RequirementText } from "./RequirementText";
+import { compactRequirement } from "./RequirementText";
+import { WorkspaceActivity, type ActivitySelection } from "./WorkspaceActivity";
 import type { NoticeFocus } from "./coordination-notices";
 import "./objectives.css";
 import "./coordination-console.css";
@@ -64,9 +64,8 @@ function ObjectiveStatus({
   dispatchEnabled,
   enabled,
   capacity,
-  selected,
-  back,
   openObjective,
+  continueFrom,
 }: {
   detail: RecordValue;
   loading: boolean;
@@ -74,9 +73,8 @@ function ObjectiveStatus({
   dispatchEnabled: boolean;
   enabled: boolean;
   capacity: unknown;
-  selected: AssignmentSelection | null;
-  back: () => void;
   openObjective: (id: string, focus: NoticeFocus) => void;
+  continueFrom: (source: RecordValue) => void;
 }) {
   const t = useTranslation();
   const { api } = useClient();
@@ -86,8 +84,6 @@ function ObjectiveStatus({
   const intent = text(detail.intent);
   const status = objectiveStatus(detail, "detail");
   const canControl = !detail.review_required || detail.has_reviewed_tasks === true;
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (selected) heading.current?.focus({ preventScroll: true }); }, [selected]);
   type Control =
     "pauseHyperObjective" | "stopHyperObjective" | "resumeHyperObjective";
   const request = useRef<{
@@ -137,20 +133,6 @@ function ObjectiveStatus({
           </p>
         ) : !detail.id ? (
           <p className="hyper-muted">Submit an objective to see its status.</p>
-        ) : selected ? (
-          <section className="hyper-focused-assignment" aria-label={t("Work item details")}>
-            <button type="button" className="text-button" onClick={back}>
-              <Glyph name="back" size={13} />{t("Back to requirements")}
-            </button>
-            <small data-no-i18n>{selected.workspace}</small>
-            <h3 ref={heading} tabIndex={-1} data-no-i18n>{selected.outcome}</h3>
-            {selected.requirement && selected.requirement !== selected.outcome &&
-              <RequirementText value={selected.requirement} />}
-            <TaskDetail key={selected.id} row={{ id: selected.id }} goal={text(detail.id)} focused />
-            {selected.rootPath && <details className="hyper-workspace-path">
-              <summary>{t("Workspace details")}</summary>
-              <code data-no-i18n>{selected.rootPath}</code></details>}
-          </section>
         ) : (
           <>
             <h3 className="hyper-goal-name" data-no-i18n title={text(detail.title)}>
@@ -211,6 +193,7 @@ function ObjectiveStatus({
               settled={!!assessmentDigest(detail)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
+            <ObjectiveRecords key={text(detail.id)} goal={text(detail.id)} epoch={epoch} continueFrom={continueFrom} />
             <details className="hyper-card hyper-disclosure-card hyper-objective-technical">
               <summary>
                 <Glyph name="cpu" size={16} />{t("Technical details")}
@@ -233,13 +216,6 @@ function ObjectiveStatus({
                   epoch={number(detail.context_epoch)} />
               </div>
             </details>
-            {number(detail.work_item_count) > 0 && (
-              <WorkItemQueue
-                goal={text(detail.id)}
-                revision={number(detail.input_revision)}
-                total={number(detail.work_item_count)}
-              />
-            )}
             {enabled && !dispatchEnabled && intent !== "stopped" && (
               <p className="hyper-dispatch-note">
                 Workspace dispatch is disabled.
@@ -296,7 +272,6 @@ function Coordination({
   });
   const [view, setView] = useState<"conversation" | "directory">("conversation");
   const [watchTurn, setWatchTurn] = useState("");
-  const [quoteJump, setQuoteJump] = useState<MessageQuote>();
   const [unreadJump, setUnreadJump] = useState<{ message_id: string }>();
   const [history, setHistory] = useState(false);
   const [knownHeading, setKnownHeading] = useState({ id: "", title: "" });
@@ -340,17 +315,11 @@ function Coordination({
   const chatTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!navigationLayout.compact) setChatDrawer(false); }, [navigationLayout.compact]);
   const [drawer, setDrawer] = useState(false);
-  const [selectedTask, setSelectedTask] = useState<AssignmentSelection | null>(null);
-  const sourceButton = useRef<HTMLElement | null>(null);
+  const [selectedTask, setSelectedTask] = useState<ActivitySelection | null>(null);
+  const [resultContext, setResultContext] = useState<{ goal: string; source: RecordValue }>();
   function inspectTask(item: AssignmentSelection) {
-    sourceButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSelectedTask(item);
+    setSelectedTask({ kind: "task", id: item.id, goal: id, title: item.outcome });
     if (compact) setDrawer(true);
-  }
-  function overview() {
-    setSelectedTask(null);
-    if (compact) setDrawer(true);
-    else if (sourceButton.current?.isConnected) sourceButton.current.focus({ preventScroll: true });
   }
   useEffect(() => {
     if (!compact || view !== "conversation") setDrawer(false);
@@ -365,7 +334,7 @@ function Coordination({
   }, !!activeChat);
   const currentChat = activeChat && chat.row.id === activeChat ? chat.row : undefined;
   const chatTitle = text(currentChat?.topic || currentChat?.title);
-  const unread = records(currentChat?.unread).find(group => text(group.objective_id) === id);
+  const unread = records(currentChat?.unread);
   useEffect(() => {
     if (!confirmedChat) return;
     setRememberedChat(confirmedChat);
@@ -388,10 +357,10 @@ function Coordination({
   }, [api, id, visible]);
   function select(value: string, destination?: NoticeFocus, session = "", conversation = value === id ? activeChat : "") {
     setWatchTurn("");
-    setQuoteJump(undefined);
     setUnreadJump(undefined);
-    setSelectedTask(null);
-    sourceButton.current = null;
+    setResultContext(undefined);
+    setSelectedTask(destination?.kind === "target"
+      ? { kind: "target", id: destination.id, goal: value, title: "" } : null);
     setFocus(destination);
     setId(value);
     setDraftSession(session);
@@ -409,11 +378,11 @@ function Coordination({
     }
     setView("conversation");
     setHistory(false);
-    setDrawer(false);
+    setDrawer(Boolean(compact && destination?.kind === "target"));
     setChatDrawer(false);
   }
   const navigation = {
-    conversation: activeChat, objective: id,
+    conversation: activeChat,
     epoch,
     newChat: () => select("", undefined, "", ""),
     openChat: (row: RecordValue) => {
@@ -427,7 +396,6 @@ function Coordination({
       const location = readLocation(chatKey(scope, epoch, conversation));
       select(location?.objective ?? text(row.latest_objective_id), undefined, location?.workspaceSession, conversation);
     },
-    openGoal: (goal: string) => select(goal, undefined, "", activeChat),
     removed: (conversation: string) => {
       try { localStorage.removeItem(chatKey(scope, epoch, conversation)); } catch { /* Optional cache. */ }
       if (conversation === activeChat) select("", undefined, "", "");
@@ -436,8 +404,7 @@ function Coordination({
   useEffect(() => {
     if (activeChat && resourceUnavailable(chat.error)) navigation.removed(activeChat);
   }, [activeChat, chat.error]);
-  const status =
-    detail.error && id ? (
+  const controls = id && (detail.error ? (
       <QueryError message={detail.error.message} retry={detail.reload} />
     ) : (
       <ObjectiveStatus
@@ -448,11 +415,18 @@ function Coordination({
         enabled={enabled}
         dispatchEnabled={dispatchEnabled}
         capacity={capacity}
-        selected={selectedTask}
-        back={overview}
         openObjective={select}
+        continueFrom={source => setResultContext({ goal: id, source })}
       />
-    );
+    ));
+  const status = <WorkspaceActivity
+    conversation={activeChat} objective={id} epoch={epoch} enabled={enabled}
+    selected={selectedTask} select={setSelectedTask} controls={controls || undefined}
+    continueFrom={(goal, source) => {
+      if (goal !== id) select(goal, undefined, "", activeChat);
+      else setDrawer(false);
+      setResultContext({ goal, source });
+    }} />;
   return (
     <Localized>
       <div className="hyper-session-shell" ref={navigationLayout.ref} data-narrow={navigationLayout.compact !== false}>
@@ -473,8 +447,8 @@ function Coordination({
             <button ref={historyTrigger} type="button" aria-label={t("Objective history")}
               aria-description={selectedTitle || undefined} aria-expanded={history} aria-controls={historyId}
               className="hyper-objective-title" onClick={() => setHistory(!history)}>
-              <span data-no-i18n title={selectedTitle}>
-                {compactRequirement(heading) || t(id ? "Objective history" : emptyHeading)}
+              <span data-no-i18n title={chatTitle || selectedTitle}>
+                {compactRequirement(chatTitle || heading) || t(emptyHeading)}
               </span>
               <Glyph name="down" size={13} />
             </button>}
@@ -494,11 +468,11 @@ function Coordination({
           >
             <button
               aria-pressed={view === "conversation"}
-              title={t(chatOnly ? "Conversation" : "Objective conversation")}
+              title={t("Conversation")}
               onClick={() => setView("conversation")}
             >
               <Glyph name="chat" />
-              <span>{t(chatOnly ? "Conversation" : "Objective conversation")}</span>
+              <span>{t("Conversation")}</span>
             </button>
             <button
               aria-pressed={view === "directory"}
@@ -527,10 +501,10 @@ function Coordination({
             {dispatchSettings && (
               <DispatchSettings close={() => setDispatchSettings(false)} />
             )}
-            {compact && view === "conversation" && !chatOnly && (
+            {compact && view === "conversation" && (
               <IconButton
                 icon="checklist"
-                label="Open objective status"
+                label="Open activity"
                 aria-haspopup="dialog"
                 aria-expanded={drawer}
                 onClick={(event) => {
@@ -563,7 +537,7 @@ function Coordination({
             delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={JSON.stringify([id, focus?.kind === "input" ? undefined : focus, draftSession, !id && activeChat])}
+              key={JSON.stringify([id, draftSession, activeChat])}
               id={id}
               conversation={activeChat}
               unread={unread}
@@ -572,9 +546,8 @@ function Coordination({
               scope={scope}
               epoch={epoch}
               detail={detail.row}
-              objectiveLoading={visible && !detail.loaded && !detail.error}
               coordinationEnabled={enabled}
-              openNoticeObjective={select}
+              activityVisible={compact === false || drawer}
               canSend={
                 !id ||
                 (detail.loaded &&
@@ -584,23 +557,20 @@ function Coordination({
               select={value => select(value, undefined, "", activeChat)}
               resumeChat={draftSession || activeChat ? () => select("", undefined, "", activeChat) : undefined}
               watchTurn={watchTurn}
-              quoteJump={quoteJump}
-              jumpQuote={quote => {
-                select(quote.objective_id ?? "", undefined, "", activeChat);
-                setQuoteJump({ ...quote });
-              }}
               acceptTurn={(chatId, turn) => {
                 if (chatId !== activeChat) select(id, undefined, "", chatId);
                 setWatchTurn(turn);
               }}
               focus={focus}
               clearFocus={() => setFocus(undefined)}
+              continueSource={resultContext?.goal === id ? resultContext?.source : undefined}
+              clearContinueSource={() => setResultContext(undefined)}
             />
-            {compact === false && (!!id || !activeChat) && (
+            {compact === false && (
               <ResizableInspector
-                storageKey="zeek-studio-hyper-inspector-width"
+                storageKey="zeek-studio-hyper-activity-width"
                 minContentWidth={460}
-                label="Resize objective status"
+                label="Resize activity"
                 panelClassName="hyper-desktop-status"
               >
                 {status}

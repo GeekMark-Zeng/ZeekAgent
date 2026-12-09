@@ -22,6 +22,8 @@ from zeekagent.domain.hyper_notifications import (
 )
 from zeekagent.domain.serialization import canonical_json, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
+    goals_in_chat,
+    require_visible_chat,
     retired_objective,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
@@ -125,6 +127,7 @@ class NotificationJournal:
         pending_only: bool = False,
         include_stage_previews: bool = False,
         include_execution_summaries: bool = False,
+        conversation_id: str | None = None,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = [~retired_objective(n.objective_id)]
@@ -134,6 +137,9 @@ class NotificationJournal:
             filters.append(n.purpose != EXECUTION_SUMMARY)
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
+            if conversation_id is not None:
+                await require_visible_chat(conn, conversation_id)
+                filters.append(n.objective_id.in_(goals_in_chat(conversation_id)))
             now = utc_now()
             if pending_only:
                 filters.append(n.id.in_(pending_subjects(now, objective)))
@@ -191,6 +197,11 @@ class NotificationJournal:
                         unread,
                         *(["pending"] if pending_only else []),
                         *(["execution_summary"] if include_execution_summaries else []),
+                        *(
+                            [{"conversation_id": conversation_id}]
+                            if conversation_id is not None
+                            else []
+                        ),
                     ]
                 ),
             )
@@ -254,9 +265,10 @@ class NotificationJournal:
                 if not row.review_required:
                     groups[row.purpose].append(row.id)
             sources = await resolve_sources(conn, groups, now=now)
+            report_groups = [*groups.get("stage", ()), *groups.get("final", ())]
             previews = (
-                await stage_previews(conn, groups["stage"], now)
-                if include_stage_previews and groups.get("stage")
+                await stage_previews(conn, report_groups, now)
+                if include_stage_previews and report_groups
                 else {}
             )
             titles = await display_titles(conn, {r.objective_id: r.title for r in rows[:limit]})

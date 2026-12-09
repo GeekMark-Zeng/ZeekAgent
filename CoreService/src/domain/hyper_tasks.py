@@ -146,6 +146,7 @@ class HyperTaskSummary(StrictModel):
     activity: HyperTaskActivity
     priority: TaskPriority = Field(default="normal", exclude_if=lambda value: value == "normal")
     ready_since: datetime | None
+    created_at: datetime | None = Field(default=None, exclude_if=lambda value: value is None)
     dependency_count: int = Field(ge=0)
     version: PositiveInt
 

@@ -17,6 +17,44 @@ import { CoordinationBasis } from "./CoordinationContext";
 import { WorkItemLink } from "./WorkItemLink";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { activityLabels } from "./work-item-activity";
+import { briefWorkspaceSummary } from "./WorkspaceSummary";
+
+const deliveryReasons: Record<string, string> = {
+  awaiting_assignment: "Waiting for the first assignment",
+  execution_reference_unavailable: "The referenced result or execution changed",
+  ambiguous_session_task: "The referenced result or execution changed",
+  waiting_input: "Waiting for input",
+  waiting_approval: "Waiting for approval",
+  recovery_required: "Recovery required",
+  recovery_review_required: "Recovery required",
+  required_source_route_denied: "The source does not authorize this model route.",
+  source_dispatch_not_authorized: "The original permission record needs review.",
+  paused: "Execution paused",
+};
+
+const deliveryStates: Record<string, string> = {
+  delivered: "Workspace received", held: "On hold", superseded: "Superseded",
+  pending: "Awaiting workspace delivery", cancelled: "Cancelled",
+};
+
+export function AddressedDeliveries({ goal, rows }: { goal: string; rows: RecordValue[] }) {
+  const t = useTranslation();
+  const { selectWorkspace, selectSession } = useClient();
+  return <ul className="hyper-input-deliveries">
+    {rows.map(row => <li key={text(row.work_item_id)}>
+      <button type="button" className="text-button" disabled={!row.session_id} onClick={() => {
+        selectWorkspace(text(row.workspace_id));
+        selectSession(text(row.session_id));
+      }}>
+        <Glyph name="chat" size={13} />
+        <span data-no-i18n>{text(row.workspace_name)}</span>
+        <span data-no-i18n>{briefWorkspaceSummary(row.outcome)}</span>
+      </button>
+      <small>{t(deliveryReasons[text(row.reason)] || deliveryStates[text(row.state)] || text(row.state))}</small>
+      {!!row.continue_from && <ResultSourceLink goal={goal} source={record(row.continue_from)} />}
+    </li>)}
+  </ul>;
+}
 
 const reasons: Record<string, string> = {
   coordination_memory_changed: "A coordination preference changed while the model was working.",

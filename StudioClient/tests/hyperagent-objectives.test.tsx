@@ -42,6 +42,19 @@ function setup(overrides: Partial<ClientContext> = {}) {
 }
 const reply = (data: unknown) => ({ status: 200, headers: {}, data });
 
+const activity = () => within(screen.getByRole("complementary", { name: "Activity" }));
+
+async function openManagement() {
+  const summary = await activity().findByText("Manage objective", { selector: "summary" });
+  if (!summary.closest("details")?.open) fireEvent.click(summary);
+}
+
+async function openDecisions() {
+  await openManagement();
+  const summary = await activity().findByText("Decision records", { selector: "summary" });
+  if (!summary.closest("details")?.open) fireEvent.click(summary);
+}
+
 it("focuses the exact original request even when another objective was last open", async () => {
   localStorage.setItem(JSON.stringify(["zeek-hyper-selection", "http://127.0.0.1:8765", "db"]), "other");
   bridge.request.mockImplementation(async (op) => {
@@ -216,7 +229,8 @@ it("shows loading feedback for a selected objective while its details are in fli
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: goal.title }));
-  expect(screen.getByText("Loading objective…").closest('[role="status"]')).toBeTruthy();
+  await openManagement();
+  expect((await activity().findByText("Loading objective…")).closest('[role="status"]')).toBeTruthy();
   expect(screen.queryByText("Submit an objective to see its status.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Stop objective" })).toBeNull();
   await act(async () => complete(reply(goal)));
@@ -251,7 +265,8 @@ it("opens a summary first and loads only the selected original proposal on reque
     op === "getHyperObjective" || op === "listHyperObjectiveInputs");
   expect(initial.map(([, options]) => options.query?.plan_view)).toEqual(["summary", "summary"]);
   expect(screen.getByText("Original release plan")).toBeTruthy();
-  const disclosure = screen.getByRole("button", { name: "Original proposal" });
+  await openDecisions();
+  const disclosure = await activity().findByRole("button", { name: "Original proposal" });
   expect(disclosure.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(disclosure);
   expect(await screen.findByText("Archived release 1")).toBeTruthy();
@@ -296,6 +311,7 @@ it("inspects the sources of the selected decision and clears only the confirmed 
   const { context } = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: /Plan the monthly audit/ }));
+  await openManagement();
   fireEvent.click(await screen.findByText("Technical details", { selector: ".hyper-objective-technical > summary" }));
   const inspect = await screen.findByRole("button", { name: "Coordination context" });
   expect(bridge.request.mock.calls.some(([op]) => op === "getHyperObjectiveContext")).toBe(false);
@@ -429,7 +445,8 @@ it("opens the native task picker on demand and adopts only the confirmed executi
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", {name: /Check adopted totals/}));
-  const actions = within(await screen.findByRole("group", { name: "Workspace actions" }));
+  fireEvent.click(await activity().findByRole("button", { name: /Verify totals.*Choose a workspace/ }));
+  const actions = within(await activity().findByRole("group", { name: "Workspace actions" }));
   expect(actions.getByRole("button", { name: "Look up workspace" })).toBeTruthy();
   const choose = actions.getByRole("button", { name: "Continue an existing task" });
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperAdoptionCandidates")).toBe(false);
@@ -475,8 +492,10 @@ it("shows captured progress and opens only the cited original workspace report",
   setup();
   fireEvent.click(await screen.findByRole("button", {name:"Objective history"}));
   fireEvent.click(await screen.findByText("Check versions"));
-  expect((await screen.findByText("How is it going?")).closest("article")?.textContent).toMatch(/Running\s*2/);
-  expect(await screen.findByText("Versions differ.")).toBeTruthy();
+  expect(await within(screen.getByRole("log")).findByText("The task is still open.")).toBeTruthy();
+  await openDecisions();
+  expect((await activity().findByText("How is it going?")).closest("article")?.textContent).toMatch(/Running\s*2/);
+  expect(await activity().findByText("Versions differ.")).toBeTruthy();
   expect(screen.getByText("Align the exporter.")).toBeTruthy();
   expect(bridge.request.mock.calls.filter(([op]) => op === "listHyperTaskReports")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", {name:/Catalog/}));
@@ -507,7 +526,8 @@ it("shows the real recipient and delivery state of a follow-up and opens its wor
   const { context } = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: goal.title }));
-  const billing = await screen.findByRole("button", { name: /Billing.*Review accounts/ });
+  await openDecisions();
+  const billing = await activity().findByRole("button", { name: /Billing.*Review accounts/ });
   expect(billing.closest("li")?.textContent).toContain("Workspace received");
   expect(screen.getByText("Audit").closest("li")?.textContent).toContain("On hold");
   expect(screen.getByText("Shipping").closest("li")?.textContent).toContain("Waiting for the first assignment");
@@ -548,7 +568,8 @@ it("places a cited result in the objective composer and sends only after the use
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: goal.title }));
-  fireEvent.click(await screen.findByRole("button", { name: /\[1\] Ledger/ }));
+  await openDecisions();
+  fireEvent.click(await activity().findByRole("button", { name: /\[1\] Ledger/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Continue from this result" }));
   const composer = screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
   expect(composer.value).toBe("");
@@ -563,7 +584,7 @@ it("places a cited result in the objective composer and sends only after the use
     }),
   ));
   fireEvent.click(await screen.findByRole("button", { name: "Open referenced result" }));
-  expect(screen.getByText("Check the posted total.").closest("article")?.textContent).toContain("July is provisional.");
+  expect(activity().getByText("Check the posted total.").closest("article")?.textContent).toContain("July is provisional.");
 });
 
 it("shows both joint attempts and the HTTP result for each tested page version", async () => {
@@ -591,6 +612,7 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByText(goal.title));
+  await openManagement();
   expect((await screen.findByRole("button", { name: "Delivery checklist" })).getAttribute("aria-expanded")).toBe("true");
   expect(await screen.findByText("Joint verification passed")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Ledger Web/ }));
@@ -632,6 +654,7 @@ it("opens the original delivery checklist and distinguishes an unassigned result
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: "Review the ledger" }));
+  await openManagement();
   const toggle = await screen.findByRole("button", { name: "Delivery checklist" });
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(bridge.request.mock.calls.filter(([op]) => op === "listHyperRequirements")).toHaveLength(1);
@@ -768,6 +791,7 @@ it("opens the versioned reply and exact checkpoint from the workspace's executio
       name: /Review the totals.*Execution finished/,
     }),
   );
+  fireEvent.click(await activity().findByText("Evidence and dependencies", { selector: "summary" }));
   await screen.findByText("ledger-totals");
   expect(screen.getByText("Verification incomplete")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Open final reply" }));
@@ -836,7 +860,7 @@ it("saves the global dispatch window without replacing the coordinator model", a
   );
 });
 
-it("keeps the narrow conversation usable and returns keyboard focus when status closes", async () => {
+it("keeps the narrow conversation usable and returns keyboard focus when activity closes", async () => {
   bridge.request.mockImplementation(async (operation) =>
     reply(
       operation === "getHyperAgent"
@@ -854,14 +878,14 @@ it("keeps the narrow conversation usable and returns keyboard focus when status 
     });
     fireEvent.change(editor, { target: { value: "Keep this draft" } });
     const open = await screen.findByRole("button", {
-      name: "Open objective status",
+      name: "Open activity",
     });
     expect(screen.queryByRole("complementary")).toBeNull();
     open.focus();
     fireEvent.click(open);
-    await screen.findByRole("dialog", { name: "Objective status" });
+    await screen.findByRole("dialog", { name: "Activity" });
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Close objective status" }),
+      screen.getByRole("button", { name: "Close activity" }),
     );
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -899,6 +923,7 @@ it("opens a waiting work item and reads its actual prerequisite only on expansio
           },
           {
             id: "b",
+            objective_id: "goal",
             outcome: "Integrate forecast",
             workspace_name: "Console",
             state: "waiting_dependency",
@@ -911,6 +936,10 @@ it("opens a waiting work item and reads its actual prerequisite only on expansio
         id: "b",
         objective_id: "goal",
         input_revision: 2,
+        outcome: "Integrate forecast",
+        activity: "waiting_dependency",
+        workspace_name: "Console",
+        dependency_count: 1,
         session_id: null,
         requested_settings: {},
       });
@@ -934,245 +963,27 @@ it("opens a waiting work item and reads its actual prerequisite only on expansio
   fireEvent.click(
     await screen.findByRole("button", { name: "Release forecast" }),
   );
-  const task = await screen.findByRole("button", {
+  const task = await activity().findByRole("button", {
     name: /Integrate forecast/,
   });
-  expect(task.getAttribute("aria-expanded")).toBe("false");
+  expect(activity().queryByRole("heading", { name: "Task details" })).toBeNull();
   expect(
     bridge.request.mock.calls.some(
       ([op]) => op === "getHyperTask" || op === "listHyperTaskDependencies",
     ),
   ).toBe(false);
   fireEvent.click(task);
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTaskDependencies")).toBe(false);
+  fireEvent.click(await activity().findByText("Evidence and dependencies", { selector: "summary" }));
   await screen.findByText("Versioned forecast contract");
   expect(screen.getByText("Upstream workspace not chosen")).toBeTruthy();
   expect(bridge.request).toHaveBeenCalledWith("listHyperTaskDependencies", {
     path: { task_id: "b" },
     query: { objective_id: "goal", limit: 50 },
   });
-  fireEvent.click(task);
+  fireEvent.click(activity().getByRole("button", { name: "Back to activity" }));
   expect(screen.queryByText("Versioned forecast contract")).toBeNull();
 });
-
-it.each([false, true])("confirms the only workspace without sending the draft (retry: %s)", async (retry) => {
-  const workspace = { id: "workspace_release_docs", name: "Release Docs", root_path: "/release/docs" };
-  const choice = {
-    id: "choice", version: 4, source_input_id: "source", input_revision: 1,
-    outcome: "Read release notes", state: "needs_choice", candidates: [workspace],
-  };
-  const accepted = { ...choice, objective_id: "release", state: "registered", workspace, work_item_id: "work" };
-  let attempts = 0;
-  let registered = false;
-  bridge.request.mockImplementation(async op => {
-    if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
-    if (op === "getHyperObjective") return reply({
-      id: "release", title: "Release review", intent: "active", input_revision: 1, planning: { status: "proposed" },
-    });
-    if (op === "listHyperObjectiveInputs") return reply({ items: [
-      { id: "source", text: "Read the release notes.", input_revision: 1, issuer_kind: "user" },
-    ] });
-    if (op === "listHyperTargetResolutions") return reply({ items: [registered ? accepted : choice] });
-    if (op === "answerHyperTargetResolution") {
-      attempts++;
-      if (retry && attempts === 1) throw Error("Lost confirmation response");
-      registered = true;
-      return reply(accepted);
-    }
-    return reply({ items: [] });
-  });
-  setup({ objectiveSource: { databaseEpoch: "epoch", objectiveId: "release", inputId: "source", revision: 1 } });
-  await screen.findByRole("button", { name: "Show full conversation" });
-  fireEvent.click(screen.getByRole("button", { name: "Show full conversation" }));
-  const confirm = await screen.findByRole("button", { name: "Confirm workspace" });
-  const draft = screen.getByRole("textbox", { name: "Message HyperAgent" }) as HTMLTextAreaElement;
-  fireEvent.change(draft, { target: { value: "Keep this as an unsent draft." } });
-  fireEvent.click(confirm);
-  if (retry) {
-    await screen.findByText("Lost confirmation response");
-    fireEvent.click(screen.getByRole("button", { name: "Confirm workspace" }));
-  }
-  await screen.findByText("Work item registered");
-  expect(draft.value).toBe("Keep this as an unsent draft.");
-  expect(bridge.request.mock.calls.some(([op]) => op === "submitHyperObjectiveInput")).toBe(false);
-  const calls = bridge.request.mock.calls.filter(([op]) => op === "answerHyperTargetResolution");
-  expect(calls).toHaveLength(retry ? 2 : 1);
-  expect(calls[0][1]).toEqual({
-    path: { objective_id: "release", resolution_id: "choice" },
-    headers: { "If-Match": '"4"', "Idempotency-Key": expect.any(String) },
-    body: { database_epoch: "epoch", text: workspace.id },
-  });
-  if (retry) expect(calls[1][1]).toEqual(calls[0][1]);
-});
-
-it.each(["normal", "lost response", "navigate and edit", "two questions", "natural reply", "natural two questions"])(
-  "keeps a workspace answer tied to its displayed question (%s)",
-  async (scenario) => {
-    const answer = scenario.startsWith("natural") ? "\u652f\u4ed8\u4e3b\u7ebf\u90a3\u4e2a" : "2";
-    const choice = {
-      id: "choice-a",
-      version: 3,
-      source_input_id: "source",
-      input_revision: 1,
-      outcome: "Reconcile totals",
-      state: "needs_choice",
-      candidates: [
-        { id: "a", name: "ledger", root_path: "/main/ledger" },
-        { id: "b", name: "ledger", root_path: "/lab/ledger", aliases: ["\u652f\u4ed8\u4e3b\u7ebf"] },
-      ],
-    };
-    let registered = false;
-    let releaseAnswer: (() => void) | undefined;
-    bridge.request.mockImplementation(async (op) => {
-      if (op === "getHyperAgent") return reply({ database_epoch: "epoch" });
-      if (op === "listHyperObjectives")
-        return reply({ items: [{ id: "o", title: "Check the ledger" }] });
-      if (op === "getHyperObjective")
-        return reply({
-          id: "o",
-          intent: "active",
-          version: 2,
-          input_revision: 1,
-          planning: { status: "proposed" },
-        });
-      if (op === "listHyperObjectiveInputs")
-        return reply({
-          items: [
-            { id: "source", text: "Check the ledger", input_revision: 1 },
-          ],
-        });
-      if (op === "listHyperTargetResolutions")
-        return reply({
-          items: [
-            registered
-              ? {
-                  ...choice,
-                  state: "registered",
-                  work_item_id: "item",
-                  workspace: choice.candidates[1],
-                  answer_text: answer,
-                }
-              : choice,
-            ...(scenario.endsWith("two questions")
-              ? [{ ...choice, id: "choice-b", outcome: "Check receipts" }]
-              : []),
-          ],
-        });
-      if (op === "answerHyperTargetResolution") {
-        const first = !registered;
-        registered = true;
-        if (scenario === "lost response" && first)
-          throw Error("Lost response after commit");
-        if (scenario === "navigate and edit")
-          await new Promise<void>((resolve) => {
-            releaseAnswer = resolve;
-          });
-        return reply({
-          ...choice,
-          objective_id: "o",
-          state: "registered",
-          work_item_id: "item",
-        });
-      }
-      return reply({});
-    });
-    const { context } = setup();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Objective history" }),
-    );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Check the ledger" }),
-    );
-    await screen.findAllByText("/lab/ledger");
-    fireEvent.change(
-      screen.getByRole("textbox", { name: "Message HyperAgent" }),
-      { target: { value: answer } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    if (scenario.endsWith("two questions")) {
-      await screen.findByText("Choose which question to answer.");
-      expect(
-        bridge.request.mock.calls.some(
-          ([op]) =>
-            op === "submitHyperObjectiveInput" ||
-            op === "answerHyperTargetResolution",
-        ),
-      ).toBe(false);
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "Reply to this question" })[0],
-      );
-      expect(
-        (
-          screen.getByRole("textbox", {
-            name: "Message HyperAgent",
-          }) as HTMLTextAreaElement
-        ).value,
-      ).toBe(answer);
-      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    }
-    if (scenario === "navigate and edit") {
-      await waitFor(() => expect(releaseAnswer).toBeDefined());
-      fireEvent.click(
-        screen.getByRole("button", { name: "Workspace directory" }),
-      );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Objective conversation" }),
-      );
-      fireEvent.change(
-        await screen.findByRole("textbox", { name: "Message HyperAgent" }),
-        { target: { value: "A newer unsent message" } },
-      );
-      await act(async () => {
-        releaseAnswer?.();
-      });
-      fireEvent.click(
-        screen.getByRole("button", { name: "Workspace directory" }),
-      );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Objective conversation" }),
-      );
-      expect(
-        (
-          (await screen.findByRole("textbox", {
-            name: "Message HyperAgent",
-          })) as HTMLTextAreaElement
-        ).value,
-      ).toBe("A newer unsent message");
-    }
-    if (scenario === "lost response") {
-      await screen.findByText("Lost response after commit");
-      act(() =>
-        context.api.refresh("listHyperTargetResolutions", {
-          objective_id: "o",
-        }),
-      );
-      await screen.findByText("Work item registered");
-      fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
-      await waitFor(() => {
-        const attempts = bridge.request.mock.calls.filter(
-          ([op]) => op === "answerHyperTargetResolution",
-        );
-        expect(attempts).toHaveLength(2);
-        expect(attempts[0][1]).toEqual(attempts[1][1]);
-      });
-    }
-    await waitFor(() =>
-      expect(bridge.request).toHaveBeenCalledWith(
-        "answerHyperTargetResolution",
-        {
-          path: { objective_id: "o", resolution_id: "choice-a" },
-          headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
-          body: { database_epoch: "epoch", text: answer },
-        },
-      ),
-    );
-    await screen.findByText("Work item registered");
-    expect(
-      bridge.request.mock.calls.some(
-        ([op]) => op === "submitHyperObjectiveInput",
-      ),
-    ).toBe(false);
-  },
-);
 
 it("loads user model choices on demand and saves the global choice with its revision", async () => {
   const state = {
@@ -1220,7 +1031,7 @@ it("loads user model choices on demand and saves the global choice with its revi
   });
 });
 
-it("shows a proposal beside its source message and the reason another decision was blocked", async () => {
+it("keeps the original proposal and blocked reason in the decision records", async () => {
   bridge.request.mockImplementation(async (op) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "history" });
     if (op === "listHyperObjectives")
@@ -1272,12 +1083,16 @@ it("shows a proposal beside its source message and the reason another decision w
     await screen.findByRole("button", { name: "Objective history" }),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Review totals" }));
-  const first = (await screen.findByText("Compare counts")).closest("article");
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("Compare counts")).toBeTruthy();
+  expect(log.queryByText("Reconcile totals")).toBeNull();
+  await openDecisions();
+  const first = (await activity().findByText("Compare counts")).closest("article");
   expect(first?.textContent).toContain("Reconcile totals");
-  expect(first?.querySelector('[title="first · Desk"]')).not.toBeNull();
+  expect(log.getByText("Review both reports").closest('[title="first \u00b7 Desk"]')).not.toBeNull();
   expect(first?.textContent).not.toContain("provider_17");
   expect(first?.textContent).toContain("Ledger");
-  expect(screen.getByText("Recheck").closest("article")?.textContent).toContain(
+  expect(activity().getByText("Recheck").closest("article")?.textContent).toContain(
     "Earlier messages are restricted to their original model route.",
   );
 });
@@ -1310,6 +1125,7 @@ it("reads the current stop state when a previously viewed objective is opened ag
     );
   }
   await open();
+  await openManagement();
   await screen.findByRole("button", { name: "Pause coordination" });
   fireEvent.click(screen.getByRole("button", { name: "New conversation" }));
   intent = "stopped";
@@ -1376,6 +1192,7 @@ it("retries the same global submission after a lost response and opens its durab
   fireEvent.keyDown(editor, { key: "Enter" });
   await screen.findByText("Response lost");
   fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
+  await openManagement();
   await screen.findByRole("button", { name: "Pause coordination" });
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBeTruthy();
@@ -1432,7 +1249,7 @@ it("keeps the new conversation draft separate while browsing another objective a
   fireEvent.click(screen.getByRole("button", { name: "Workspace directory" }));
   await screen.findByRole("region", { name: "Workspaces" });
   fireEvent.click(
-    screen.getByRole("button", { name: "Objective conversation" }),
+    screen.getByRole("button", { name: "Conversation" }),
   );
   expect((editor() as HTMLTextAreaElement).value).toBe("A separate follow-up");
   fireEvent.click(screen.getByRole("button", { name: "New conversation" }));

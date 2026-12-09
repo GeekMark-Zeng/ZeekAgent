@@ -20,7 +20,11 @@ from zeekagent.domain.hyper_context import (
     HyperContextSources,
     HyperObjectiveContext,
 )
-from zeekagent.domain.hyper_conversation import HyperConversationReceipt, HyperConversationTurnPage
+from zeekagent.domain.hyper_conversation import (
+    HyperConversationInputPage,
+    HyperConversationReceipt,
+    HyperConversationTurnPage,
+)
 from zeekagent.domain.hyper_execution_settings import (
     HyperTaskSettingsPatch,
     HyperTaskSettingsReceipt,
@@ -187,6 +191,17 @@ async def list_chat_turns(
     return await chat.page(conversation_id, objective_id, limit, cursor)
 
 
+@router.get(
+    "/conversations/{conversation_id}/inputs",
+    operation_id="listHyperConversationInputs",
+    summary="Read standalone user instructions from all objectives in one conversation",
+)
+async def list_chat_inputs(
+    conversation_id: str, chat: ChatTurns, limit: PageSize = 50, cursor: Cursor = None
+) -> HyperConversationInputPage:
+    return await chat.inputs_page(conversation_id, limit, cursor)
+
+
 @router.post(
     "/conversations/{conversation_id}/turns/{turn_id}/retry",
     operation_id="retryHyperConversationTurn",
@@ -348,6 +363,7 @@ async def get_latest_progress_report(
 async def list_notifications(
     coordinator: Coordinator,
     objective_id: str | None = None,
+    conversation_id: str | None = None,
     unread_only: bool = False,
     include_reminder_count: bool = False,
     pending_only: bool = False,
@@ -365,6 +381,7 @@ async def list_notifications(
         pending_only,
         include_stage_previews,
         include_execution_summaries,
+        conversation_id,
     )
 
 
@@ -597,6 +614,7 @@ async def get_report_review(
 async def list_tasks(
     coordinator: Coordinator,
     objective_id: str | None = None,
+    conversation_id: str | None = None,
     workspace_id: str | None = None,
     state: HyperTaskState | None = None,
     activity: HyperTaskActivity | None = None,
@@ -605,7 +623,7 @@ async def list_tasks(
     task_id: Annotated[list[str] | None, Query(max_length=50)] = None,
 ) -> HyperTaskPage:
     return await coordinator.tasks.page(
-        objective_id, workspace_id, state, limit, cursor, activity, task_id
+        objective_id, workspace_id, state, limit, cursor, activity, task_id, conversation_id
     )
 
 
