@@ -14,6 +14,7 @@ afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.re
 
 const targets = ["API", "Web"].map((workspace, i) => ({
   id: "target-" + i, objective_id: "g", work_item_id: "task-" + i, state: "registered",
+  source_input_id: "input",
   input_revision: 1, instruction_received: true, outcome: i ? "Check the ledger page" : "Check the ledger service",
   workspace: { id: workspace, name: workspace, root_path: "C:/" + workspace },
 }));
@@ -57,29 +58,49 @@ function openConsole() {
   return context;
 }
 
+async function manageObjective() {
+  const panel = within(await screen.findByRole("complementary", { name: "Activity" }));
+  const summary = await panel.findByText("Manage objective", { selector: "summary" });
+  if (!summary.closest("details")?.open) fireEvent.click(summary);
+  await panel.findByRole("button", { name: "Delivery checklist" });
+  return panel;
+}
+
+async function decisions(panel: ReturnType<typeof within>) {
+  const summary = await panel.findByText("Decision records", { selector: "summary" });
+  fireEvent.click(summary);
+  return within(summary.closest("details")!);
+}
+
 it("shows accepted assignments and opens the recipient's instruction and dependencies in the inspector", async () => {
   const client = openConsole();
-  expect(await screen.findByText("Assigned to API and Web")).toBeTruthy();
-  expect(screen.queryByText("Assign local work")).toBeNull();
-  const checklist = await screen.findByRole("button", { name: "Delivery checklist" });
+  const panel = await manageObjective();
+  const checklist = panel.getByRole("button", { name: "Delivery checklist" });
   expect(checklist.getAttribute("aria-expanded")).toBe("true");
-  expect(await screen.findByText("Joint verification needed")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Check the ledger page/ }));
-  const detail = await screen.findByRole("region", { name: "Work item details" });
-  expect(await within(detail).findByText("Check the original record ID.")).toBeTruthy();
-  expect(await within(detail).findByText("ledger.py v3")).toBeTruthy();
-  fireEvent.click(within(detail).getByRole("button", { name: "Open workspace conversation" }));
+  expect(await panel.findByText("Joint verification needed")).toBeTruthy();
+  const records = await decisions(panel);
+  expect(await records.findByText("Assigned to API and Web")).toBeTruthy();
+  expect(records.queryByText("Assign local work")).toBeNull();
+  fireEvent.click(records.getByRole("button", { name: /Check the ledger page/ }));
+  expect(await panel.findByRole("heading", { name: "Task details" })).toBeTruthy();
+  const timeline = await panel.findByRole("list", { name: "Assignment timeline" });
+  expect(within(timeline).getByText("Check the original record ID.")).toBeTruthy();
+  fireEvent.click(panel.getByText("Evidence and dependencies", { selector: "summary" }));
+  expect(await panel.findByText("ledger.py v3")).toBeTruthy();
+  const workspace = panel.getByRole("region", { name: "Workspace records" });
+  fireEvent.click(within(workspace).getByRole("button", { name: "Open workspace conversation" }));
   expect(client.selectWorkspace).toHaveBeenCalledWith("Web");
   expect(client.selectSession).toHaveBeenCalledWith("session-web");
-  fireEvent.click(within(detail).getByRole("button", { name: "Back to requirements" }));
-  const overview = (await screen.findByRole("button", { name: "Delivery checklist" })).closest("section")!;
+  fireEvent.click(panel.getByRole("button", { name: "Back to activity" }));
+  const overview = (await panel.findByRole("button", { name: "Delivery checklist" })).closest("section")!;
   expect(await within(overview).findByText(criterion)).toBeTruthy();
 });
 
 it("surfaces an already read pending decision above the requirements and opens the native approval", async () => {
   const client = openConsole();
-  const actions = await screen.findByRole("region", { name: "Needs your attention" });
-  const checklist = screen.getByRole("button", { name: "Delivery checklist" });
+  const panel = await manageObjective();
+  const actions = await panel.findByRole("region", { name: "Needs your attention" });
+  const checklist = panel.getByRole("button", { name: "Delivery checklist" });
   expect(actions.compareDocumentPosition(checklist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(within(actions).getByRole("button", { name: /Start ledger service/ }));
   expect(client.selectSession).toHaveBeenCalledWith("session-web", {
@@ -120,7 +141,8 @@ it("does not jump to browser evidence from a different execution generation", as
   expect(client.selectSession).not.toHaveBeenCalled();
 });
 
-it("keeps a previous delivery with its original input and exact workspace link", async () => {
+it.each(["embedded", "on demand"])("keeps a previous delivery with its original input and exact workspace link (%s)",
+async (sources) => {
   const goal = { id: "history", title: "Ledger history", input_revision: 2, intent: "active" };
   const completed = (revision: number) => ({
     id: "notice-" + revision, input_revision: revision, requirements_revision: revision,
@@ -129,14 +151,22 @@ it("keeps a previous delivery with its original input and exact workspace link",
       citations: [{ source: { kind: "result", workspace_id: "web", workspace_name: "Ledger Web",
         session_id: "session-" + revision } }] },
   });
-  bridge.request.mockImplementation(async (op) => {
+  bridge.request.mockImplementation(async (op, options) => {
     if (op === "getHyperAgent") return reply({ database_epoch: "delivery" });
     if (op === "listHyperObjectives") return reply({ items: [goal] });
     if (op === "getHyperObjective") return reply({ ...goal, closure: "completed", completion: completed(2) });
     if (op === "listHyperObjectiveInputs") return reply({ items: [2, 1].map((revision) => ({
       id: "input-" + revision, text: "Ledger request " + revision, input_revision: revision,
-      delivery_state: "proposed", completions: [completed(revision)],
+      delivery_state: "proposed", completions: [{
+        ...completed(revision), ...(sources === "on demand" && { synthesis: undefined }),
+      }],
     })) });
+    if (op === "listHyperNotificationSources" && options.path.notification_id === "notice-1")
+      return reply({ items: [
+        { id: "first", state: "recorded", source: { ...completed(1).synthesis.citations[0].source,
+          kind: "message", id: "reply-1", version: 4, digest: "original", run_id: "r1", generation: 1 } },
+        { id: "other", state: "review_required", source: completed(2).synthesis.citations[0].source },
+      ] });
     return reply({ items: [] });
   });
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
@@ -146,14 +176,22 @@ it("keeps a previous delivery with its original input and exact workspace link",
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByText(goal.title));
-  expect((await screen.findByRole("button", { name: "Delivery checklist" })).getAttribute("aria-expanded")).toBe("false");
-  const previous = (await screen.findByText("Previously delivered")).closest<HTMLElement>(".message.assistant")!;
+  const panel = await manageObjective();
+  expect(panel.getByRole("button", { name: "Delivery checklist" }).getAttribute("aria-expanded")).toBe("false");
+  const records = await decisions(panel);
+  const previous = (await records.findByText("Previously delivered")).closest<HTMLElement>(".message.assistant")!;
   expect(previous.parentElement?.textContent).toContain("Ledger request 1");
   expect(previous.previousElementSibling?.getAttribute("datetime")).toBe(completed(1).published_at);
-  expect((await screen.findByText("Ledger request 2")).closest("article")?.textContent).toContain("Objective delivered");
-  fireEvent.click(within(previous).getByRole("button", { name: "Open workspace conversation · Ledger Web" }));
+  expect(records.getByText("Ledger request 2").closest("article")?.textContent).toContain("Objective delivered");
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);
+  if (sources === "on demand")
+    fireEvent.click(within(previous).getByRole("button", { name: "Workspace conversations" }));
+  fireEvent.click(await within(previous).findByRole("button", { name: "Open workspace conversation · Ledger Web" }));
   expect(client.selectWorkspace).toHaveBeenCalledWith("web");
-  expect(client.selectSession).toHaveBeenCalledWith("session-1", undefined);
+  expect(client.selectSession).toHaveBeenCalledWith("session-1", sources === "embedded" ? undefined : {
+    kind: "message", id: "reply-1", version: 4, digest: "original", runId: "r1", generation: 1,
+  });
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperDeliveryOutcomes")).toBe(false);
 });
 
 it("presents a single compact delivery bubble without fetching the paged report", () => {

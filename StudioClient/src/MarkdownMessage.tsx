@@ -7,6 +7,8 @@ import {
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { Nodes, PhrasingContent, Root, Text } from "mdast";
+import type { VFile } from "vfile";
 import {
   highlightCode,
   languageLabels,
@@ -15,6 +17,52 @@ import {
 import { Glyph } from "./ui";
 import { useTranslation } from "./i18n";
 import { openExternal, downloadFile } from "./bridge/channel-client";
+
+// CommonMark leaves a closing ** literal between punctuation and a Han character.
+const cjkLabel = /(?<!\*)\*\*(?!\s)([^*\r\n]+[\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f])\*\*(?=\p{Script=Han})/gu;
+
+function strongLabels(node: Text, source: string): PhrasingContent[] {
+  const { value, position } = node;
+  if (!value.includes("**") || !position) return [node];
+  const raw = source.slice(position.start.offset, position.end.offset);
+  const escaped = new Set<number>();
+  if (raw !== value) {
+    // Escapes are decoded in text nodes. Ignore ambiguous ranges such as character references.
+    const decoded = raw.replace(/\\([\\*])/g, (_, char, offset) => {
+      escaped.add(offset - escaped.size);
+      return char;
+    });
+    if (decoded !== value) return [node];
+  }
+  const parts: PhrasingContent[] = [];
+  let start = 0;
+  for (const match of value.matchAll(cjkLabel)) {
+    const from = match.index;
+    const end = from + match[0].length;
+    if (escaped.has(from) || escaped.has(from + 1) || escaped.has(end - 2) || escaped.has(end - 1)) continue;
+    if (start < from) parts.push({ type: "text", value: value.slice(start, from) });
+    parts.push({ type: "strong", children: [{ type: "text", value: match[1] }] });
+    start = end;
+  }
+  if (!start) return [node];
+  if (start < value.length) parts.push({ type: "text", value: value.slice(start) });
+  return parts;
+}
+
+function remarkStrongLabels() {
+  return (tree: Root, file: VFile) => {
+    const source = String(file);
+    if (!source.includes("**")) return;
+    function visit(node: Nodes) {
+      if (node.type === "paragraph" || node.type === "heading" || node.type === "tableCell") {
+        node.children = node.children.flatMap(child => child.type === "text" ? strongLabels(child, source) : child);
+      } else if ("children" in node) {
+        node.children.forEach(visit);
+      }
+    }
+    visit(tree);
+  };
+}
 
 export const CodeBlock = memo(function CodeBlock({
   code,
@@ -121,7 +169,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
       translate="no"
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkStrongLabels]}
         skipHtml
         components={markdownComponents}
       >

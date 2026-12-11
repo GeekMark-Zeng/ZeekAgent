@@ -6,7 +6,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
-import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
+import { AssignmentDetails, instructionHeading, WorkspaceInstruction } from "../shared/WorkspaceInstruction";
 import { resolveWorkspaceChoice, WorkspaceTargets, type WorkspaceReply } from "./WorkspaceTargets";
 import { WorkspaceExecution } from "./WorkspaceExecution";
 import { workspaceReplyProse } from "./WorkspaceReplyContent";
@@ -61,6 +61,7 @@ function TaskReplyEntry({ reply, current, continueFrom }: {
     source.run_id === current.run_id && source.generation === current.generation;
   const summary = briefWorkspaceSummary(workspaceReplyProse(reply.summary) || workspaceReplyProse(reply.excerpt));
   return <li data-author="workspace">
+    <span className="hyper-task-marker"><Glyph name="chat" size={15} /></span>
     <header className="hyper-task-timeline-heading">
       <strong>{t("Workspace Agent reply summary")}</strong>
       <ActivityDate value={reply.replied_at} />
@@ -105,6 +106,9 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
   </div>;
   if (!task.loaded || row.id !== id || row.objective_id !== goal) return <p role="status">{t("Loading…")}</p>;
   const instructions = [...receipts.rows].reverse();
+  const title = text(row.outcome) || selected.title;
+  const titleInFirstInstruction = !receipts.hasOlder && !instructions[0]?.source_excerpt &&
+    instructionHeading(text(instructions[0]?.text)) === title.trim();
   const lastInstructionByTurn = new Map(instructions.map(receipt => [receipt.turn_id, receipt.id]));
   const continueWithReply = continueFrom ? (reply: RecordValue) => continueFrom(goal, reply) : undefined;
   return <div className="hyper-activity-detail">
@@ -118,7 +122,7 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
           {t(activityLabels[activity] || "Source unavailable")}
         </span>
       </div>
-      <h3 data-no-i18n>{text(row.outcome) || selected.title}</h3>
+      {!titleInFirstInstruction && <h3 data-no-i18n>{title}</h3>}
       {linked && <button type="button" className="text-button hyper-activity-link"
         onClick={() => openNoticeWorkspace(client, source.id && source.digest ? source : { ...source, kind: "session" })}>
         <Glyph name="chat" size={15} /><span>{t("Open workspace conversation")}</span><Glyph name="right" size={13} />
@@ -132,13 +136,18 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
     {instructions.length > 0 && <ol className="hyper-task-timeline" aria-label={t("Assignment timeline")}>
       {instructions.map(receipt => {
         const reply = record(receipt.reply);
+        const excerpt = text(receipt.source_excerpt);
         return <Fragment key={text(receipt.id)}>
           <li>
+            <span className="hyper-task-marker"><Glyph name="tower" size={15} /></span>
             <header className="hyper-task-timeline-heading">
               <strong>{t("HyperAgent instruction")}</strong>
               <ActivityDate value={receipt.delivered_at} />
             </header>
-            <WorkspaceInstruction value={text(receipt.text)} />
+            {excerpt ? <div className="workspace-instruction">
+              <MarkdownMessage text={excerpt} />
+              <AssignmentDetails value={text(receipt.text)} />
+            </div> : <WorkspaceInstruction value={text(receipt.text)} />}
           </li>
           {lastInstructionByTurn.get(receipt.turn_id) === receipt.id && Boolean(reply.message_id) &&
             <TaskReplyEntry reply={reply} current={source} continueFrom={continueWithReply} />}
@@ -240,7 +249,10 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
 }) {
   const t = useTranslation();
   const scope = conversation ? { conversation_id: conversation } : { objective_id: objective };
-  const tasks = useTranscriptHistory("listHyperTasks", { query: { ...scope, limit: 30 } }, !!(conversation || objective), epoch);
+  const [needsInput, setNeedsInput] = useState(false);
+  const tasks = useTranscriptHistory("listHyperTasks", {
+    query: { ...scope, limit: 30, ...(needsInput && { needs_input: true }) },
+  }, !!(conversation || objective), epoch);
   const pending = useQuery("listHyperNotifications", { query: { ...scope, pending_only: true, limit: 50 } },
     !!(conversation || objective));
   const detail = useQuery("getHyperObjective", { path: { objective_id: objective }, query: { plan_view: "summary" } },
@@ -261,7 +273,7 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
       kind: "target", id: text(row.id), goal: objective, title: text(row.outcome),
     });
   }
-  const [needsInput, setNeedsInput] = useState(false);
+  // Older remote services may ignore the optional filter.
   const rows = needsInput ? tasks.rows.filter(row => {
     const tone = activityAppearance(text(row.activity || row.state)).tone;
     return tone === "attention" || tone === "error";
@@ -291,9 +303,12 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
       {!selected && <Glyph name="activity" size={17} className="hyper-activity-emblem" />}
       <h2 ref={detailTitle} tabIndex={-1}>{t(selected ? "Task details" : "Activity")}</h2>
       {!selected && <button type="button" className="hyper-activity-filter" aria-pressed={needsInput}
-        onClick={() => setNeedsInput(!needsInput)}>{t("Needs input")}</button>}
+        onClick={() => setNeedsInput(!needsInput)}>
+        <Glyph name={needsInput ? "check" : "priority"} size={14} />{t("Needs input")}
+      </button>}
     </header>
-    <div ref={scroll} className="hyper-activity-scroll" key={selected ? `${selected.kind}:${selected.id}` : "activity"}>
+    <div ref={scroll} className="hyper-activity-scroll"
+      key={selected ? `${selected.kind}:${selected.id}` : needsInput ? "pending" : "activity"}>
       {selected ? (selected.kind === "task"
         ? <WorkActivityDetail selected={selected} epoch={epoch} continueFrom={enabled ? continueFrom : undefined} />
         : <TargetActivity selected={selected} epoch={epoch} enabled={enabled} openTask={select} />) : <>
@@ -316,12 +331,15 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
             {showDay && <h3><ActivityDate value={row.created_at} day /></h3>}
             <button type="button" className="hyper-activity-row" data-activity-id={id} title={title}
               onClick={() => open({ kind: "task", id, goal, title })}>
-              <span><strong data-no-i18n>{title}</strong>
-                <small><span data-tone={appearance.tone}>{t(activityLabels[status] || "Source unavailable")}</span>
-                  {!!row.workspace_name && <span data-no-i18n>{" · "}{text(row.workspace_name)}</span>}</small>
-              </span>
               <span className="hyper-activity-icon" data-tone={appearance.tone}>
                 <Glyph name={appearance.icon} size={18} className={appearance.busy ? "hyper-spinning" : undefined} />
+              </span>
+              <span className="hyper-activity-description">
+                <strong data-no-i18n>{title}</strong>
+                <small>
+                  {!!row.workspace_name && <span data-no-i18n>{text(row.workspace_name)}</span>}
+                  <span data-tone={appearance.tone}>{t(activityLabels[status] || "Source unavailable")}</span>
+                </small>
               </span>
             </button>
           </div>;

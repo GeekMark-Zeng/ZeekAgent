@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
+import { useTranscriptHistory } from "./use-transcript-history";
 import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
 
 const previousRollupSuffix = "The versioned workspace findings and verification evidence are attached below.";
@@ -26,10 +28,36 @@ export function UnacceptedDelivery({ objective }: { objective: RecordValue }) {
   );
 }
 
-export function DeliveryReceipt({ receipt, current, completion }: {
+function ReceiptWorkspaces({ id, epoch }: { id: string; epoch: string }) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const page = useTranscriptHistory("listHyperNotificationSources", {
+    path: { notification_id: id }, query: { limit: 200 },
+  }, open, epoch);
+  const links = page.rows.filter(item => item.state === "recorded").map(item => record(item.source))
+    .filter(source => source.kind === "message" && source.workspace_id && source.session_id);
+  return <>
+    <button type="button" className="text-button hyper-reply-link" aria-expanded={open}
+      onClick={() => setOpen(!open)}>
+      <Glyph name={open ? "caret" : "chevron"} size={12} />{t("Workspace conversations")}
+    </button>
+    {open && (page.error ? <button type="button" className="text-button"
+      onClick={() => void page.reload().catch(() => {})}>{t("Retry")}</button>
+      : !page.loaded ? <small role="status">{t("Loading…")}</small>
+        : !links.length && !page.hasOlder ? <small role="status">{t("Source unavailable")}</small>
+          : <WorkspaceSessionLinks sources={links} />)}
+    {open && !page.error && page.hasOlder && <button type="button" className="text-button"
+      disabled={page.loadingOlder} onClick={() => void page.loadOlder()}>
+      {t(page.olderError ? "Retry" : page.loadingOlder ? "Loading…" : "Load more workspaces")}
+    </button>}
+  </>;
+}
+
+export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
   receipt: RecordValue;
   current: boolean;
   completion?: RecordValue;
+  lookupEpoch?: string;
 }) {
   const t = useTranslation();
   const ownDecision = record(receipt.synthesis);
@@ -54,7 +82,9 @@ export function DeliveryReceipt({ receipt, current, completion }: {
       {skipped > 0 && <small className="hyper-muted">
         {t("{count} optional not delivered").replace("{count}", String(skipped))}
       </small>}
-      <WorkspaceSessionLinks sources={sources} />
+      {lookupEpoch && receipt.id && !sources.some(source => source.session_id && source.workspace_id)
+        ? <ReceiptWorkspaces id={text(receipt.id)} epoch={lookupEpoch} />
+        : <WorkspaceSessionLinks sources={sources} />}
     </CoordinatorReply>
   );
 }

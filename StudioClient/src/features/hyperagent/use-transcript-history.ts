@@ -17,6 +17,7 @@ function mergeRows(latest: RecordValue[], older: RecordValue[]) {
 
 interface History {
   scope: string;
+  filterHead?: unknown;
   rows: RecordValue[];
   next: string;
   cursors: string[];
@@ -30,6 +31,9 @@ export function useTranscriptHistory(
   const queryKey = api.key(operation, options);
   const key = JSON.stringify([serviceScope(client), epoch, api.connectionGeneration, queryKey]);
   const head = useQuery(operation, options, enabled);
+  // Pending work can leave the result set. Never merge a new filtered head with stale pages.
+  const filtered = operation === "listHyperTasks" && options.query?.needs_input === true;
+  const filterHead = filtered ? head.data : undefined;
   const [history, setHistory] = useState<History>();
   const [load, setLoad] = useState({ scope: "", pending: false, error: "" });
   const active = useRef<AbortController | null>(null);
@@ -41,11 +45,15 @@ export function useTranscriptHistory(
   }, [api, key, connected, enabled]);
   useEffect(() => {
     if (!enabled || !head.loaded || head.error) return;
+    if (filtered) {
+      setHistory(current => current?.filterHead === filterHead ? current : undefined);
+      return;
+    }
     setHistory(current => current?.scope === key
       ? { ...current, rows: mergeRows(items(head.data), current.rows) } : current);
-  }, [key, enabled, head.loaded, head.error, head.data]);
+  }, [key, enabled, filtered, filterHead, head.loaded, head.error, head.data]);
 
-  const older = history?.scope === key ? history : undefined;
+  const older = history?.scope === key && history.filterHead === filterHead ? history : undefined;
   const next = enabled ? (older?.next ?? text(head.row.next_cursor)) : "";
   const rows = useMemo(() => enabled ? mergeRows(items(head.data), older?.rows ?? []) : [],
     [enabled, older?.rows, head.data]);
@@ -67,14 +75,17 @@ export function useTranscriptHistory(
       const following = text(received.next_cursor);
       if (following && cursors.includes(following)) throw Error("CoreService repeated a pagination cursor.");
       const headRows = items(api.snapshot(queryKey).data);
-      setHistory({ scope: key, rows: mergeRows(headRows, mergeRows(rows, items(received))), next: following, cursors });
+      setHistory({ scope: key, filterHead, rows: mergeRows(headRows, mergeRows(rows, items(received))),
+        next: following, cursors });
       setLoad({ scope: key, pending: false, error: "" });
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (snapshotExpired(cause)) {
         try {
           const fresh = record(await head.reload());
-          if (!controller.signal.aborted) setHistory({ scope: key, rows, next: text(fresh.next_cursor), cursors: [] });
+          if (!controller.signal.aborted) {
+            setHistory(filtered ? undefined : { scope: key, rows, next: text(fresh.next_cursor), cursors: [] });
+          }
         } catch { /* Keep the visible history and allow another attempt. */ }
       }
       if (!controller.signal.aborted) setLoad({ scope: key, pending: false,

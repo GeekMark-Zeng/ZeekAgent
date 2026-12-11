@@ -12,6 +12,7 @@ export function workspaceReplyProse(value: unknown) {
   const paragraphs = text(value).replace(artifactImage, "").trim().split(/\n\s*\n/);
   return paragraphs.filter(paragraph => {
     const start = paragraph.trimStart();
+    if (/^\[[^\]\r\n]+\]\(/.test(start)) return true;
     return start.length > 0 && !/^(?:```(?:json)?\s*[{[]|[\[{]|(?:source assignment|criterion id)\s*:)/i.test(start);
   }).join("\n\n");
 }

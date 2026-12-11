@@ -146,6 +146,27 @@ describe("Localization and appearance", () => {
 });
 
 describe("Markdown and code rendering", () => {
+  const label = "\u4ecd\u6709\u9a8c\u8bc1\u7f3a\u53e3\uff1a";
+  const note = "\u672a\u5b9e\u6d4b";
+  const phrase = `**${label}**${note}`;
+  it("renders strong labels ending in CJK punctuation immediately before Han text", () => {
+    const html = renderToStaticMarkup(<MarkdownMessage text={phrase} streaming />);
+    expect(html).toContain(`<strong>${label}</strong>${note}`);
+  });
+  it("keeps escaped markers, code and links intact alongside a strong label", () => {
+    const literal = phrase.replaceAll("*", "\\*");
+    const text = [
+      [phrase, literal, "`" + phrase + "`"].join(" "),
+      "```text\n" + phrase + "\n```",
+      `[${phrase}](javascript:alert(1))`,
+    ].join("\n\n");
+    const { container } = render(<MarkdownMessage text={text} />);
+    expect(container.querySelectorAll("strong")).toHaveLength(1);
+    expect(container.querySelector("p")?.textContent).toBe(`${label}${note} ${phrase} ${phrase}`);
+    expect(Array.from(container.querySelectorAll("code"), node => node.textContent)).toEqual([phrase, phrase]);
+    expect(container.querySelector("a")?.textContent).toBe(phrase);
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("");
+  });
   it("renders headings, tables, task lists, and fenced code", () => {
     const html = renderToStaticMarkup(
       <MarkdownMessage

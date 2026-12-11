@@ -45,7 +45,9 @@ it("adds a published result live and displays its session-owned image", async ()
   });
   const client = clientContext();
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  render(<PreferencesProvider><ClientTestContext value={client}><HyperAgentPage /></ClientTestContext></PreferencesProvider>);
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Check the totals" }));
   const chat = within(await screen.findByRole("log"));
   expect(chat.queryByText(reply)).toBeNull();
@@ -69,15 +71,16 @@ it("pairs each dispatch with its own brief reply and links to that original answ
     } },
   };
   const conclusion = "The opening balance matches the audit log.";
-  const instruction = "Compare the January opening balance with the latest audit log.";
+  const instruction = task.outcome;
   const steer = "Include the branch totals in the same check.";
   const followUp = "Also record which version of the ledger was checked.";
   const firstSummary = "The amount matched the audit log.";
   const secondSummary = "Checked the ledger against its November snapshot.";
   const firstReply = { run_id: "run-first", generation: 1, message_id: "first-result", message_version: 1,
-    message_digest: "sha256:first", replied_at: "2026-12-09T08:03:00Z", excerpt: firstSummary };
+    message_digest: "sha256:first", replied_at: "2026-12-09T08:03:00Z",
+    excerpt: firstSummary + " The next table contains `a part\u2026" };
   const secondReply = { run_id: task.run_id, generation: 1, ...task.execution.delivery,
-    replied_at: "2026-12-09T08:07:00Z", summary: secondSummary,
+    replied_at: "2026-12-09T08:07:00Z", summary: "[" + secondSummary + "](https://example.com/log)",
     excerpt: "The complete second reply includes a private log excerpt." };
   const responses: Record<string, unknown> = {
     getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
@@ -95,7 +98,8 @@ it("pairs each dispatch with its own brief reply and links to that original answ
     listHyperTasks: { items: [task] },
     getHyperTask: task,
     listHyperTaskInstructions: { items: [
-      { id: "follow-up", turn_id: "turn-follow-up", text: followUp,
+      { id: "follow-up", turn_id: "turn-follow-up", source_excerpt: followUp,
+        text: "Apply the accompanying user request to this work item.",
         delivered_at: "2026-12-09T08:05:00Z", reply: secondReply },
       { id: "steer", turn_id: "turn-first", text: steer,
         delivered_at: "2026-12-09T08:02:00Z", reply: firstReply },
@@ -126,9 +130,12 @@ it("pairs each dispatch with its own brief reply and links to that original answ
   expect(entries).toHaveLength(5);
   const [firstInstruction, steeringInstruction, firstAnswer, secondInstruction, secondAnswer] = entries;
   expect(within(firstInstruction).getByText(instruction)).toBeTruthy();
+  expect(activity.getAllByText(instruction)).toHaveLength(1);
   expect(within(steeringInstruction).getByText(steer)).toBeTruthy();
   expect(within(firstAnswer).getByText(firstSummary)).toBeTruthy();
+  expect(firstAnswer.textContent).not.toContain("a part");
   expect(within(secondInstruction).getByText(followUp)).toBeTruthy();
+  expect(timeline.queryByText(/accompanying user request/)).toBeNull();
   expect(within(secondAnswer).getByText(secondSummary)).toBeTruthy();
   expect(activity.queryByText(secondReply.excerpt)).toBeNull();
   expect(chat.queryByText(instruction)).toBeNull();
@@ -138,4 +145,43 @@ it("pairs each dispatch with its own brief reply and links to that original answ
     kind: "message", id: firstReply.message_id, version: 1, digest: firstReply.message_digest,
     runId: firstReply.run_id, generation: 1,
   });
+});
+
+it("finds pending tasks beyond the first activity page and removes them once resolved", async () => {
+  const responses: Record<string, unknown> = {
+    getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
+    listHyperConversations: { items: [{ id: "chat", title: "Triage" }] },
+    getHyperConversation: { id: "chat", title: "Triage", status: "active", objective_count: 2 },
+  };
+  const pending = { id: "older", activity: "waiting_approval", outcome: "Review ledger" };
+  let resolved = false;
+  bridge.request.mockImplementation(async (op, args) => {
+    let data = responses[op] ?? { items: [] };
+    if (op === "listHyperTasks") {
+      if (args.query?.needs_input) {
+        data = resolved ? { items: [] } : args.query.cursor ? { items: [pending] } :
+          { items: [{ ...pending, id: "newer", outcome: "Review invoice" }], next_cursor: "pending" };
+      } else data = { items: [{ id: "latest", activity: "execution_finished", outcome: "Closed" }],
+        next_cursor: "more" };
+    }
+    return { status: 200, headers: {}, data };
+  });
+  const client = clientContext();
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={client}>
+    <HyperAgentPage />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Triage" }));
+  const activity = within(await screen.findByRole("complementary", { name: "Activity" }));
+  await activity.findByText("Closed");
+  fireEvent.click(activity.getByRole("button", { name: "Needs input" }));
+  await activity.findByText("Review invoice");
+  fireEvent.click(activity.getByRole("button", { name: "Load more activity" }));
+  await activity.findByText("Review ledger");
+  resolved = true;
+  act(() => client.api.refresh("listHyperTasks", { conversation_id: "chat" }));
+  expect(await activity.findByText("Nothing needs your input.")).toBeTruthy();
+  expect(activity.queryByText("Review ledger")).toBeNull();
+  fireEvent.click(activity.getByRole("button", { name: "Needs input" }));
+  expect(await activity.findByText("Closed")).toBeTruthy();
 });
