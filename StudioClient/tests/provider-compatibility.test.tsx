@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -54,6 +55,92 @@ const definition = {
   credential_ref: "credential_test",
   model_profiles: [],
 };
+
+function showConnection() {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext({ workspaceId: "ledger" });
+  const display = (version: number) => (
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ProviderConnection provider={{
+          id: "p1",
+          version,
+          definition: { ...definition, name: `Gemini ${version}` },
+          source: { scope: "workspace_zeek", scope_id: "ledger" },
+        }} />
+      </ClientTestContext>
+    </PreferencesProvider>
+  );
+  const view = render(display(1));
+  return { context, refresh: (version: number) => view.rerender(display(version)) };
+}
+
+it("registers a workspace provider's credential in its own scope", () => {
+  const { context } = showConnection();
+  fireEvent.click(screen.getByRole("button", { name: "Register credential" }));
+  expect(context.openAction).toHaveBeenCalledWith(expect.objectContaining({
+    operation: "createCredential",
+    initial: expect.objectContaining({ write_scope: { scope: "workspace", workspace_id: "ledger" } }),
+  }));
+});
+
+it("updates untouched provider fields but retains a dirty draft until discarded", () => {
+  const { refresh } = showConnection();
+  refresh(2);
+  expect(screen.getByDisplayValue("Gemini 2")).toBeTruthy();
+  fireEvent.change(screen.getByDisplayValue("Gemini 2"), { target: { value: "Local name" } });
+  refresh(3);
+  expect(screen.getByDisplayValue("Local name")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+  expect(screen.getByDisplayValue("Gemini 3")).toBeTruthy();
+});
+
+it("keeps provider edits made while saving and uses the acknowledged version on the next save", async () => {
+  showConnection();
+  let finish: () => void = () => {};
+  bridge.request.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ data: { id: "p1", version: 2, definition: { ...definition, name: "First" } } });
+  })).mockResolvedValueOnce({ data: { id: "p1", version: 3, definition: { ...definition, name: "Next" } } });
+  const input = screen.getByDisplayValue("Gemini 1") as HTMLInputElement;
+  const save = screen.getByRole("button", { name: "Save connection" });
+  fireEvent.change(input, { target: { value: "First" } });
+  fireEvent.click(save);
+  fireEvent.change(input, { target: { value: "Next" } });
+  await act(async () => finish());
+  expect(input.value).toBe("Next");
+  await act(async () => { fireEvent.click(save); });
+  expect(bridge.request).toHaveBeenLastCalledWith("patchProvider", expect.objectContaining({
+    headers: { "If-Match": '"2"' },
+    body: { definition: { ...definition, name: "Next" } },
+  }));
+});
+
+it("ignores a credential registration returned by a previous connection", async () => {
+  const { context } = showConnection();
+  fireEvent.click(screen.getByRole("button", { name: "Register credential" }));
+  const [dialog] = vi.mocked(context.openAction).mock.calls[0];
+  context.api.clear();
+  await act(async () => { dialog.onSuccess?.({ id: "stale_credential" }); });
+  expect(screen.getByDisplayValue("credential_test")).toBeTruthy();
+  expect(context.closeDialog).not.toHaveBeenCalled();
+});
+
+it("keeps the provider draft when its save completes on a previous connection", async () => {
+  const { context } = showConnection();
+  let finish: () => void = () => {};
+  bridge.request.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ data: { id: "p1", version: 2, definition } });
+  }));
+  fireEvent.change(screen.getByDisplayValue("Gemini 1"), { target: { value: "Local name" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save connection" }));
+  expect(bridge.request).toHaveBeenCalledOnce();
+  await act(async () => {
+    context.api.clear();
+    finish();
+  });
+  expect(screen.getByDisplayValue("Local name")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Discard changes" })).toBeTruthy();
+});
 it.each(["google_genai", "ollama_chat"])(
   "accepts the rc.52 %s protocol and immutable SDK reference",
   (protocol) => {

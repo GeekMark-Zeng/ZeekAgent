@@ -1,5 +1,5 @@
 import { schemas } from "../../contracts/schemas";
-import { humanize } from "../../contracts/schema-tools";
+import { humanize } from "../../contracts/schema-values";
 import { record, text, type RecordValue } from "../../state/records";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";

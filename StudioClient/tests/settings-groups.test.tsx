@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -154,6 +155,50 @@ it("saves task capacity without changing model or child capacity", async () => {
       body: { limits: { ...limits, concurrent_runs: 4 } },
     }),
   );
+});
+
+it("discards a local draft to the latest settings and version after an external edit", async () => {
+  const { api } = show();
+  fireEvent.click(screen.getByRole("tab", { name: "Retention" }));
+  const input = screen.getByRole("spinbutton", { name: "Event retention days" }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "14" } });
+  act(() => api.set("getServiceSettings", {}, { version: 3, limits: { ...limits, event_retention_days: 30 } }));
+  expect(input.value).toBe("14");
+  fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+  expect(input.value).toBe("30");
+  fireEvent.change(input, { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
+    headers: { "If-Match": '"3"' },
+    body: { limits: { ...limits, event_retention_days: 15 } },
+  }));
+});
+
+it.each(["reconnected", "newer revision"])("ignores a late save after a %s service settings update", async (reason) => {
+  const { api, notice } = show();
+  let finish: () => void = () => {};
+  bridge.request.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ data: { version: 2, limits: { ...limits, event_retention_days: 14 } } });
+  }));
+  fireEvent.click(screen.getByRole("tab", { name: "Retention" }));
+  const input = screen.getByRole("spinbutton", { name: "Event retention days" }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "14" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(bridge.request).toHaveBeenCalledOnce();
+  const reconnected = reason === "reconnected";
+  const current = { version: reconnected ? 1 : 3, limits: { ...limits, event_retention_days: 30 } };
+  await act(async () => {
+    if (reconnected) api.clear();
+    api.set("getServiceSettings", {}, current);
+    finish();
+  });
+  expect(api.snapshot(api.key("getServiceSettings")).data).toEqual(current);
+  if (reconnected) {
+    expect(notice).not.toHaveBeenCalled();
+    expect(input.value).toBe("14");
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+  }
+  expect(input.value).toBe("30");
 });
 
 it("saving a retention edit preserves execution settings and the version precondition", async () => {

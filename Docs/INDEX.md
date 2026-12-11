@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-09
+reviewed: 2026-12-12
 ---
 
 # Current Documentation Catalog
@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | a433ef8e8de5 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-09 | c8c290e0d4af |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-12 | 587358ebc804 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5a505071551b |
 
 ## implementation/core-service
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
-| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-09 | c740aa85c118 |
+| [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-12 | 12ef2f2d11f2 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-03 | 0c54e33df376 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
@@ -71,7 +71,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
 | [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-11-07 | 8961e6d91e1b |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-03 | de9a8ac58977 |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | b533710ef3b6 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-22 | a90638e6c322 |
@@ -115,23 +115,23 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-11-21 | c4b3fd0f1faf |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 0fccb655ea81 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 2a27bd342156 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | c609d5770c56 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | a2c3bebf1f04 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-06 | e476d001078b |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-06 | a3beb672fbd5 |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-12-03 | 861ad986d948 |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-12-12 | a2dcb7888337 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

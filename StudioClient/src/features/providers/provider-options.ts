@@ -1,4 +1,4 @@
-import { defaultValue } from "../../contracts/schema-tools";
+import { defaultValue } from "../../contracts/schema-values";
 import { schemas } from "../../contracts/schemas";
 import { record, text, type RecordValue } from "../../state/records";
 

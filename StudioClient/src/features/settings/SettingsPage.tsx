@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppearanceSettings } from "../../AppearanceSettings";
 import { Button, Glyph, SectionTitle } from "../../ui";
 import { Localized } from "../../i18n";
 import { Context, useClient } from "../../state/client-context";
+import { captureConnection, serviceScope } from "../../state/service-scope";
 import { OperationMenu } from "../shared/OperationMenu";
 import { DataView } from "../shared/DataView";
 import { useQuery } from "../../state/queries";
@@ -11,7 +12,7 @@ import {
   getOperation,
   validateBody,
 } from "../../contracts/schema-tools";
-import { record, versionHeaders, type RecordValue } from "../../state/records";
+import { number, record, versionHeaders, type RecordValue } from "../../state/records";
 import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";
 import { MemorySettings } from "./MemorySettings";
@@ -51,7 +52,7 @@ export function SettingsPage(props: SettingsPageProps) {
       <SettingsContents
         {...props}
         target={target}
-        key={`${client.endpoint}:${target.kind}:${workspaceId}`}
+        key={JSON.stringify([serviceScope(client), target.kind, workspaceId])}
       />
     </Context.Provider>
   );
@@ -72,10 +73,17 @@ function SettingsContents({
     if (page.current) page.current.scrollTop = 0;
   }, [tab]);
   const settings = useQuery("getServiceSettings", {}, !workspaceScope);
-  const { api, setShowConnection, notice, openAction } = useClient();
-  const [base, setBase] = useState<RecordValue>({});
-  const [draft, setDraft] = useState<RecordValue>({});
-  const [dirty, setDirty] = useState(false);
+  const client = useClient();
+  const { api, setShowConnection, notice, openAction } = client;
+  const currentConnection = useRef(client);
+  currentConnection.current = client;
+  const [edit, setEdit] = useState<{ base: RecordValue; draft: RecordValue }>();
+  const dirty = !!edit;
+  const base = edit?.base ?? settings.row;
+  const draft = useMemo(
+    () => edit?.draft ?? editableValues(getOperation("patchServiceSettings").body, base),
+    [edit, base],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [workspaceDirty, setWorkspaceDirty] = useState(false);
@@ -93,23 +101,12 @@ function SettingsContents({
     onDirtyChange,
   ]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-  useEffect(() => {
-    if (settings.loaded && !dirty) {
-      setBase(settings.row);
-      setDraft(
-        editableValues(getOperation("patchServiceSettings").body, settings.row),
-      );
-    }
-  }, [settings.row.version]);
-  const update = (value: RecordValue) => {
-    setDraft(value);
-    setDirty(true);
-  };
+  const update = (value: RecordValue) => setEdit({ base, draft: value });
   const save = async () => {
     setError("");
     const body = settingsChanges(base, draft);
     if (!Object.keys(body).length) {
-      setDirty(false);
+      setEdit(undefined);
       return;
     }
     const issues = validateBody("patchServiceSettings", body);
@@ -118,24 +115,22 @@ function SettingsContents({
       return;
     }
     setBusy(true);
+    const ownsConnection = captureConnection(client);
     try {
       const response = await request("patchServiceSettings", {
         headers: versionHeaders(base),
         body,
       });
-      api.set("getServiceSettings", {}, response.data);
+      if (!ownsConnection(currentConnection.current)) return;
+      const latest = record(api.snapshot(api.key("getServiceSettings")).data);
+      if (number(latest.version) <= number(record(response.data).version))
+        api.set("getServiceSettings", {}, response.data);
       api.invalidateOperation("getWorkspaceConfiguration");
-      setBase(record(response.data));
-      setDraft(
-        editableValues(
-          getOperation("patchServiceSettings").body,
-          response.data,
-        ),
-      );
-      setDirty(false);
+      setEdit(undefined);
       notice("Settings saved.");
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      if (ownsConnection(currentConnection.current))
+        setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -164,13 +159,7 @@ function SettingsContents({
                 <Button
                   disabled={busy}
                   onClick={() => {
-                    setDraft(
-                      editableValues(
-                        getOperation("patchServiceSettings").body,
-                        base,
-                      ),
-                    );
-                    setDirty(false);
+                    setEdit(undefined);
                     setError("");
                   }}
                 >

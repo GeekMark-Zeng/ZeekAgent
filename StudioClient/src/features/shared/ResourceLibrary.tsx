@@ -13,7 +13,7 @@ import {
   editableValues,
   getOperation,
   operations,
-} from "../../contracts/schema-tools";
+} from "../../contracts/schema-values";
 import {
   SectionTitle,
   Button,

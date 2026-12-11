@@ -41,6 +41,10 @@ export const validationRuntime = `sdk_${"0".repeat(64)}`;
 export function canInstallSdk(id: string) {
   return providerSupport[id]?.sdkPlatforms.includes("win32-amd64") === true;
 }
+export function providerWriteScope(provider: RecordValue) {
+  const workspaceId = text(record(provider.source).scope_id);
+  return workspaceId ? { scope: "workspace", workspace_id: workspaceId } : { scope: "user" };
+}
 export function providerUsesCredential(definition: RecordValue) {
   if (["apple_foundation", "spendguard"].includes(text(definition.protocol)))
     return false;

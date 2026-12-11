@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -71,6 +72,19 @@ it("keeps home and sidebar actions in the global header while navigation remains
     "Settings",
   ])
     expect(navigation.getByRole("button", { name })).toBeTruthy();
+});
+
+it("opens search from the running shell and returns to the session when dismissed", async () => {
+  const { context, refresh } = show();
+  context.dialog = { operation: "searchMessages" };
+  refresh();
+  await act(() => vi.dynamicImportSettled());
+  const search = await screen.findByRole("dialog", { name: "Search sessions" });
+  expect(within(search).getByPlaceholderText("Search titles and messages\u2026")).toBe(document.activeElement);
+  context.dialog = null;
+  refresh();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("Session")).toBeTruthy();
 });
 
 it("keeps the bottom frame free of service status controls", () => {

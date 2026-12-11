@@ -5,7 +5,7 @@ import {
   getOperation,
   resolveSchema,
   type Operation,
-} from "../../contracts/schema-tools";
+} from "../../contracts/schema-values";
 import type { OperationId } from "../../contracts/operation-types";
 import type { ActionDialog } from "../../state/client-context";
 import { record, versionHeaders, type RecordValue } from "../../state/records";

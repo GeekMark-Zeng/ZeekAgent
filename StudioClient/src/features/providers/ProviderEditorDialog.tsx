@@ -22,6 +22,7 @@ import {
   providerDefinitionIssues,
   providerIntegrationIssues,
   providerUsesCredential,
+  providerWriteScope,
   runtimeInstalls,
   validationRuntime,
 } from "./provider-definition";
@@ -60,11 +61,8 @@ export function ProviderEditorDialog({
       : {}),
     ...record(dialog?.initial ?? dialog?.options?.body),
   };
-  const source = record(provider?.source);
   const writeScope = editing
-    ? source.scope_id
-      ? { scope: "workspace", workspace_id: source.scope_id }
-      : { scope: "user" }
+    ? providerWriteScope(provider)
     : (initial.write_scope ??
       (workspaceId
         ? { scope: "workspace", workspace_id: workspaceId }

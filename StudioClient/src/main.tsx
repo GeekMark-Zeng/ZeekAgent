@@ -6,7 +6,6 @@ import App from "./App";
 import { ClientProvider } from "./state/ClientProvider";
 import { PreferencesProvider } from "./preferences";
 import { TooltipLayer } from "./TooltipLayer";
-import "@xyflow/react/dist/style.css";
 import "dockview-react/dist/styles/dockview.css";
 import "./styles.css";
 import { installClientDiagnostics } from "./bridge/diagnostics";

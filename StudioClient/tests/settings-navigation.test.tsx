@@ -47,7 +47,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(initialPage: Page = "settings", language: Language = "en") {
+async function show(initialPage: Page = "settings", language: Language = "en") {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language }));
   const context = clientContext({ connected: false });
   context.api.set("getServiceSettings", {}, settings);
@@ -72,11 +72,15 @@ function show(initialPage: Page = "settings", language: Language = "en") {
     );
   }
   render(<Harness />);
+  if (initialPage === "settings") {
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.getByRole("tabpanel")).toBeTruthy();
+  }
   return context;
 }
 
-it("replaces conversation controls with vertical settings navigation in the sidebar", () => {
-  show();
+it("replaces conversation controls with vertical settings navigation in the sidebar", async () => {
+  await show();
   const sidebar = within(screen.getByRole("complementary"));
   const categories = sidebar.getByRole("tablist", {
     name: "Settings categories",
@@ -98,9 +102,9 @@ it("replaces conversation controls with vertical settings navigation in the side
   ).toBeNull();
 });
 
-it("keeps settings expanded on narrow windows and retains the previous conversation collapse choice", () => {
+it("keeps settings expanded on narrow windows and retains the previous conversation collapse choice", async () => {
   localStorage.setItem("zeek-studio-explorer-width", "480");
-  show("sessions");
+  await show("sessions");
   fireEvent.click(
     screen.getByRole("button", { name: "Toggle session explorer" }),
   );
@@ -138,8 +142,8 @@ it("keeps settings expanded on narrow windows and retains the previous conversat
   ).toBe("false");
 });
 
-it("opens a newly selected category at the top after scrolling another category", () => {
-  show();
+it("opens a newly selected category at the top after scrolling another category", async () => {
+  await show();
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   fireEvent.scroll(screen.getByRole("tabpanel", { name: "Execution" }), {
     target: { scrollTop: 800 },
@@ -150,8 +154,8 @@ it("opens a newly selected category at the top after scrolling another category"
 
 it.each<Language>(["en", "zh-CN"])(
   "finds setting content across languages in the %s interface",
-  (language) => {
-    show("settings", language);
+  async (language) => {
+    await show("settings", language);
     const label = (value: string) => translate(value, language);
     const query =
       language === "en"
@@ -175,7 +179,7 @@ it.each<Language>(["en", "zh-CN"])(
 );
 
 it("reveals matching advanced settings without losing an unsaved service draft", async () => {
-  show();
+  await show();
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   fireEvent.change(
     screen.getByRole("spinbutton", { name: "Tool timeout seconds" }),
@@ -207,8 +211,8 @@ it("reveals matching advanced settings without losing an unsaved service draft",
   );
 });
 
-it("supports empty search, keyboard navigation and the settings search shortcut", () => {
-  const context = show();
+it("supports empty search, keyboard navigation and the settings search shortcut", async () => {
+  const context = await show();
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   const input = screen.getByRole("searchbox", { name: "Search settings" });
   expect(document.activeElement).toBe(input);
@@ -251,9 +255,9 @@ function systemAppearance(dark: boolean) {
     });
 }
 
-it("defaults to system appearance and follows live operating system changes", () => {
+it("defaults to system appearance and follows live operating system changes", async () => {
   const changeSystem = systemAppearance(false);
-  show();
+  await show();
   expect(
     screen
       .getByRole("radio", { name: "Follow system" })
@@ -270,10 +274,10 @@ it("defaults to system appearance and follows live operating system changes", ()
   ).toBe("true");
 });
 
-it("keeps a saved manual appearance until the user chooses to follow the system", () => {
+it("keeps a saved manual appearance until the user chooses to follow the system", async () => {
   const changeSystem = systemAppearance(true);
   localStorage.setItem("zeek-studio-theme", "light");
-  show();
+  await show();
   expect(
     screen.getByRole("radio", { name: "Light" }).getAttribute("aria-checked"),
   ).toBe("true");

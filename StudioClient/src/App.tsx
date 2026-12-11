@@ -8,7 +8,6 @@ import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
-import { SettingsPage } from "./features/settings/SettingsPage";
 import { SettingsNavigation } from "./features/settings/SettingsNavigation";
 import {
   SettingsScopeHeading,
@@ -19,9 +18,7 @@ import {
   type SettingsCategory,
 } from "./features/settings/settings-navigation";
 import { ActivityPage } from "./features/activity/ActivityPage";
-import { HyperAgentPage } from "./features/hyperagent/HyperAgentPage";
 import { useNoticeCounts } from "./features/hyperagent/coordination-notices";
-import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { useRecentWorkspace } from "./features/workspaces/use-recent-workspace";
@@ -34,6 +31,17 @@ import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useResponsiveExplorer } from "./layout/use-responsive-explorer";
 import { ResizableExplorer } from "./layout/ResizableExplorer";
 import { useTheme } from "./use-theme";
+
+// Keep settings, the coordination console and the generated request validators off the chat startup path.
+const SettingsPage = lazy(() =>
+  import("./features/settings/SettingsPage").then(module => ({ default: module.SettingsPage })),
+);
+const HyperAgentPage = lazy(() =>
+  import("./features/hyperagent/HyperAgentPage").then(module => ({ default: module.HyperAgentPage })),
+);
+const ActionDialog = lazy(() =>
+  import("./features/shared/ActionDialog").then(module => ({ default: module.ActionDialog })),
+);
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -327,46 +335,44 @@ export default function App() {
                 <ViewErrorBoundary
                   resetKey={`${page}:${selectedSessionId}:${draftKey}`}
                 >
-                  {page === "sessions" ? (
-                    <ConversationPage heading={heading} draftKey={draftKey} />
-                  ) : page === "hyperagent" ? (
-                    <HyperAgentPage openUserSettings={() => {
-                      setSettingsTarget(userSettingsTarget);
-                      setSettingsCategory("General");
-                      setSettingsQuery("");
-                      navigate("settings");
-                    }} />
-                  ) : page === "settings" ? (
-                    <SettingsPage
-                      target={settingsTarget}
-                      onTargetChange={setSettingsTarget}
-                      onDirtyChange={setSettingsDirty}
-                      theme={themePreference}
-                      setTheme={setTheme}
-                      category={settingsCategory}
-                      searchQuery={settingsQuery}
-                    />
-                  ) : page === "workflows" ? (
-                    <Suspense
-                      fallback={
-                        <Localized>
-                          <p className="empty">Loading…</p>
-                        </Localized>
-                      }
-                    >
+                  <Suspense fallback={<p className="empty" role="status">{t("Loading…")}</p>}>
+                    {page === "sessions" ? (
+                      <ConversationPage heading={heading} draftKey={draftKey} />
+                    ) : page === "hyperagent" ? (
+                      <HyperAgentPage openUserSettings={() => {
+                        setSettingsTarget(userSettingsTarget);
+                        setSettingsCategory("General");
+                        setSettingsQuery("");
+                        navigate("settings");
+                      }} />
+                    ) : page === "settings" ? (
+                      <SettingsPage
+                        target={settingsTarget}
+                        onTargetChange={setSettingsTarget}
+                        onDirtyChange={setSettingsDirty}
+                        theme={themePreference}
+                        setTheme={setTheme}
+                        category={settingsCategory}
+                        searchQuery={settingsQuery}
+                      />
+                    ) : page === "workflows" ? (
                       <WorkflowPage />
-                    </Suspense>
-                  ) : page === "activity" ? (
-                    <ActivityPage />
-                  ) : (
-                    <ResourceLibrary kind={page} key={page} />
-                  )}
+                    ) : page === "activity" ? (
+                      <ActivityPage />
+                    ) : (
+                      <ResourceLibrary kind={page} key={page} />
+                    )}
+                  </Suspense>
                 </ViewErrorBoundary>
               </div>
             </div>
           </main>
         </div>
-        <ActionDialog />
+        {client.dialog && <ViewErrorBoundary resetKey={client.dialog.operation}>
+          <Suspense fallback={<div className="modal-backdrop" role="status">{t("Loading…")}</div>}>
+            <ActionDialog />
+          </Suspense>
+        </ViewErrorBoundary>}
         {client.showConnection && <ConnectionDialog />}
       </div>
     </Localized>

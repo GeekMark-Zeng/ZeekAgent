@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  number,
   record,
   text,
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
 import { useClient } from "../../state/client-context";
+import { captureConnection } from "../../state/service-scope";
 import { Button, Field } from "../../ui";
 import { request } from "../../bridge/channel-client";
 import { Localized } from "../../i18n";
@@ -14,6 +16,7 @@ import {
   providerDefinitionIssues,
   providerProtocols,
   providerUsesCredential,
+  providerWriteScope,
 } from "./provider-definition";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { credentialHint } from "./provider-options";
@@ -40,9 +43,17 @@ export function ProviderConnection({
   }, [showSdkSettings]);
   const dirty =
     JSON.stringify(definition) !== JSON.stringify(record(base.definition));
+  useEffect(() => {
+    if (busy || dirty || !provider.id || number(provider.version) <= number(base.version)) return;
+    setBase(provider);
+    setDefinition(record(provider.definition));
+  }, [provider, busy, dirty, base.version]);
   useEffect(() => onDirtyChange?.(dirty || busy), [dirty, busy, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-  const { api, openAction, closeDialog } = useClient();
+  const client = useClient();
+  const { api, openAction, closeDialog } = client;
+  const currentConnection = useRef(client);
+  currentConnection.current = client;
   const update = (key: string, value: unknown) =>
     setDefinition((current) => ({ ...current, [key]: value }));
   const save = async () => {
@@ -53,36 +64,43 @@ export function ProviderConnection({
     }
     setBusy(true);
     setError("");
+    const ownsConnection = captureConnection(client);
     try {
       const response = await request("patchProvider", {
         path: { provider_id: text(provider.id) },
         headers: versionHeaders(base),
         body: { definition },
       });
-      setBase(record(response.data));
-      setDefinition(record(record(response.data).definition));
+      if (!ownsConnection(currentConnection.current)) return;
+      const saved = record(response.data);
+      setBase(saved);
+      setDefinition((current) => current === definition ? record(saved.definition) : current);
       api.refresh("getProvider");
       api.refresh("listProviders");
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      if (ownsConnection(currentConnection.current))
+        setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
   };
-  const credential = () =>
+  const credential = () => {
+    const ownsConnection = captureConnection(client);
     openAction({
       operation: "createCredential",
       initial: {
         source: "env",
         kind: "provider_api_key",
-        write_scope: { scope: "user" },
+        write_scope: providerWriteScope(base),
         env_var: "",
       },
       onSuccess: (credential) => {
+        if (!ownsConnection(currentConnection.current)) return;
         update("credential_ref", credential.id);
         closeDialog();
       },
     });
+  };
   return (
     <Localized>
       <div className="provider-connection">
@@ -158,7 +176,7 @@ export function ProviderConnection({
             <Button
               icon="shield"
               iconOnly={false}
-              disabled={!providerUsesCredential(definition)}
+              disabled={!provider.id || !providerUsesCredential(definition)}
               onClick={credential}
             >
               Register credential
@@ -219,7 +237,7 @@ export function ProviderConnection({
           </p>
         )}
         <div className="settings-action-row">
-          <Button primary disabled={busy} onClick={() => void save()}>
+          <Button primary disabled={busy || !provider.id || !base.id} onClick={() => void save()}>
             Save connection
           </Button>
         </div>

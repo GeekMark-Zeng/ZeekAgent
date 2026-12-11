@@ -7,7 +7,7 @@ import {
   humanize,
   variants,
   type Schema,
-} from "../../contracts/schema-tools";
+} from "../../contracts/schema-values";
 import { record, text } from "../../state/records";
 import { Field, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
@@ -174,9 +174,14 @@ export function SchemaFields({
             <SchemaSelect
               label={label}
               value={index}
-              onChange={(value) => {
-                setChoice(Number(value));
-                onChange(defaultValue(choices[Number(value)]));
+              onChange={(option) => {
+                setChoice(Number(option));
+                const next = defaultValue(choices[Number(option)]);
+                // Carry only the credential identity across storage types, never the old secret.
+                if (sensitive && discriminator === "source" && record(value).write_scope) {
+                  const { kind, write_scope } = record(value);
+                  onChange({ ...record(next), kind, write_scope });
+                } else onChange(next);
               }}
               options={choices.map((variant, i) => {
                 const fields = record(variant.properties);

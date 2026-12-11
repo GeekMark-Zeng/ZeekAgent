@@ -1,4 +1,4 @@
-import { operations, humanize } from "../../contracts/schema-tools";
+import { operations, humanize } from "../../contracts/schema-values";
 import { useClient } from "../../state/client-context";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "./MenuSelect";

@@ -1,9 +1,21 @@
 ---
 status: historical
-reviewed: 2026-12-09
+reviewed: 2026-12-12
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-12 启动加载、长会话与多工单协作
+
+生产构建改为按需加载 HyperAgent、设置、操作对话框及工作流资源。请求校验保持在受信任的桌面主机中，编辑表单继续使用预编译校验器。按同一构建命令输出的入口脚本和 `modulepreload` 统计，入口 JavaScript 从 28 个文件共 4,345,393 字节降至 5 个文件共 2,615,668 字节。这里比较未压缩的构建文件大小，未计入按需加载的页面、样式和字体，也没有用该比例推算启动时间。
+
+会话直接查询最后一轮，并等待相应历史挂载后再定位原文。滚动时为顺序消息维护索引，按位置查找可见范围。在 Electron 中用 2,000 条消息重复 120 次滚动，处理函数读取元素位置的次数从 280,950 降到 2,877，单次 P95 从 2.5 ms 降至 0.1 ms。该测量仅含滚动处理函数。[会话打开](../../../../StudioClient/tests/conversation-failure.test.tsx) · [原文定位](../../../../StudioClient/tests/conversation-presentation.test.tsx) · [滚动与导航](../../../../StudioClient/tests/conversation-navigation.test.tsx)
+
+同类事件共用正在进行的查询，有更新再补一次。100 条连续子智能体事件的定向回放中，列表读取从 100 次降到 2 次。清理 500 条缓存时，全局广播从 500 次降到 1 次。切换并卸载 25 份不同文件的 Diff 后，留存的缓存条目从 25 降到 0。24 份各 4 MiB 的 JSON 响应分成每份 64 块，解码缓冲区的累计复制量从 192 MiB 降至 96 MiB。以上是独立场景，不代表整个应用的峰值内存。[事件回放](../../../../StudioClient/tests/run-stream.test.tsx) · [缓存释放](../../../../StudioClient/tests/lifecycle-cache.test.ts) · [文件变更](../../../../StudioClient/tests/changes-panel.test.tsx)
+
+服务切换后丢弃过期结果和旧文件树游标，凭据登记保留服务商写入范围，防止保存响应覆盖更新的草稿或高版本设置。[工作区预览](../../../../StudioClient/tests/workspace-file-preview.test.tsx) · [凭据](../../../../StudioClient/tests/provider-compatibility.test.tsx) · [设置](../../../../StudioClient/tests/settings-groups.test.tsx)
+
+活动卡片按工作区和执行状态展示，筛选覆盖会话所有工单。任务详情用同一条时间线配对指令、跟进原文和答复摘要，避免重复任务标题。历史交付按原通知查找会话。用最终 Electron 构建打开 ZeekTest 的 LumenBoard 历史会话，核对了 328 px 和 513 px 的布局、筛选、两轮回复、中文 Markdown、双向跳转和历史交付链接。没有向模型发出新任务。[任务时间线](../../../../StudioClient/tests/hyperagent-activity-panel.test.tsx) · [历史交付](../../../../StudioClient/tests/hyperagent-coordination-review.test.tsx) · [使用指南](../../../guides/studio-client.md#阅读协调进展)
 
 ## 2026-12-11 同一时间线上的派工与回复
 

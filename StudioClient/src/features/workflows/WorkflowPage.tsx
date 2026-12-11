@@ -15,8 +15,7 @@ import { schemas } from "../../contracts/schemas";
 import {
   defaultValue,
   resolveSchema,
-  validateBody,
-} from "../../contracts/schema-tools";
+} from "../../contracts/schema-values";
 import { Badge, Button, Glyph, SectionTitle, Tabs } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { SchemaFields } from "../shared/SchemaFields";

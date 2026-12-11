@@ -7,6 +7,22 @@ import { schemas } from "../src/contracts/schemas";
 import { translate } from "../src/i18n";
 afterEach(cleanup);
 const t = (value: string) => translate(value, "zh-CN");
+it("preserves the credential kind and workspace when switching from environment to keyring", () => {
+  const change = vi.fn();
+  const write_scope = { scope: "workspace", workspace_id: "ledger" };
+  render(
+    <SchemaFields
+      schema={schemas.CredentialCreate}
+      label="Credential source"
+      value={{ source: "env", kind: "provider_api_key", write_scope, env_var: "LEDGER_API_KEY" }}
+      onChange={change}
+      sensitive
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: t("Credential source") }));
+  fireEvent.click(screen.getByRole("option", { name: t("system_keyring") }));
+  expect(change).toHaveBeenCalledWith({ source: "system_keyring", kind: "provider_api_key", write_scope, secret: "" });
+});
 it("supports themed nested setting choices while preserving enum value types", () => {
   const change = vi.fn();
   render(

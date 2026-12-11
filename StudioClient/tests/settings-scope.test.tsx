@@ -36,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(overridden = false, directoryReady = true) {
+async function show(overridden = false, directoryReady = true) {
   const client = clientContext({
     page: "settings",
     workspaceId: directoryReady ? "w1" : "",
@@ -81,11 +81,13 @@ function show(overridden = false, directoryReady = true) {
       </ClientTestContext>
     </PreferencesProvider>,
   );
+  await act(() => vi.dynamicImportSettled());
+  expect(screen.getByRole("tabpanel")).toBeTruthy();
   return client;
 }
 
-it("defaults settings to user scope even when a session workspace is selected", () => {
-  show();
+it("defaults settings to user scope even when a session workspace is selected", async () => {
+  await show();
   const scope = within(screen.getByRole("group", { name: "Settings scope" }));
   expect(
     scope.getByRole("button", { name: "User" }).getAttribute("aria-pressed"),
@@ -104,7 +106,7 @@ it("defaults settings to user scope even when a session workspace is selected", 
 
 it("explains paused workspace dispatch in the selected language", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
-  const client = show();
+  const client = await show();
   act(() => client.api.set("getHyperWorkspacePolicy", { path: { workspace_id: "w1" } }, {
     workspace_id: "w1", database_epoch: "epoch", version: 3, intake: "paused",
   }));
@@ -116,7 +118,7 @@ it("explains paused workspace dispatch in the selected language", async () => {
 });
 
 it("pauses new assignments only for the displayed workspace and can restore inheritance", async () => {
-  const client = show();
+  const client = await show();
   const options = { path: { workspace_id: "w1" } };
   const policy = { workspace_id: "w1", version: 3, database_epoch: "epoch", intake: "inherit" };
   act(() => client.api.set("getHyperWorkspacePolicy", options, policy));
@@ -146,7 +148,7 @@ it("pauses new assignments only for the displayed workspace and can restore inhe
 });
 
 it("selects the first active workspace when the directory arrives after opening workspace settings", async () => {
-  const client = show(false, false);
+  const client = await show(false, false);
   const scope = within(screen.getByRole("group", { name: "Settings scope" }));
   fireEvent.click(scope.getByRole("button", { name: "Workspace" }));
   expect(document.querySelector(".breadcrumb")?.textContent).toContain("Select workspace");
@@ -163,7 +165,7 @@ it("selects the first active workspace when the directory arrives after opening 
 
 it("translates the active breadcrumb after switching to a named workspace", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
-  show();
+  await show();
   const tabs = document.querySelector(".settings-scope-tabs") as HTMLElement;
   fireEvent.click(within(tabs).getAllByRole("button")[1]);
   await waitFor(() => expect(document.querySelector(".breadcrumb")?.textContent)
@@ -171,7 +173,7 @@ it("translates the active breadcrumb after switching to a named workspace", asyn
 });
 
 it("invalidates cached workspace inheritance after a user default changes", async () => {
-  const client = show();
+  const client = await show();
   bridge.request.mockResolvedValueOnce({
     status: 200,
     headers: {},
@@ -204,8 +206,8 @@ it("invalidates cached workspace inheritance after a user default changes", asyn
   );
 });
 
-it("cannot bypass the scope guard through the workspace configuration shortcut", () => {
-  show();
+it("cannot bypass the scope guard through the workspace configuration shortcut", async () => {
+  await show();
   fireEvent.click(screen.getByRole("tab", { name: "Memory" }));
   fireEvent.click(screen.getByRole("switch", { name: "Memory retrieval" }));
   fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
@@ -221,8 +223,8 @@ it("cannot bypass the scope guard through the workspace configuration shortcut",
   ).toBe(false);
 });
 
-it("keeps the workspace archive view scoped to the chosen project", () => {
-  const client = show();
+it("keeps the workspace archive view scoped to the chosen project", async () => {
+  const client = await show();
   client.api.set(
     "listSessions",
     { query: { workspace_id: "w1" } },
@@ -259,7 +261,7 @@ it("keeps the workspace archive view scoped to the chosen project", () => {
 });
 
 it("restores a single field to inheritance instead of saving a copy of the user value", async () => {
-  show(true);
+  await show(true);
   fireEvent.click(
     within(screen.getByRole("group", { name: "Settings scope" })).getByRole(
       "button",
@@ -294,7 +296,7 @@ it("restores a single field to inheritance instead of saving a copy of the user 
 });
 
 it("saves only a changed workspace leaf and protects a pending draft from scope switching", async () => {
-  show();
+  await show();
   const scope = within(screen.getByRole("group", { name: "Settings scope" }));
   fireEvent.click(scope.getByRole("button", { name: "Workspace" }));
   fireEvent.click(screen.getByRole("tab", { name: "Memory" }));
