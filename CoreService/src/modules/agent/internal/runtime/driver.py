@@ -44,6 +44,7 @@ from zeekagent.modules.agent.internal.runtime.requested_tasks import (
     RequestedTasks,
     requested_task_set,
 )
+from zeekagent.modules.agent.internal.runtime.run_control_poll import RunControlPoll
 from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.verification_baseline import steered_baseline
@@ -152,6 +153,7 @@ class RunDriver:
             else asyncio.Semaphore(settings.limits.concurrent_model_requests)
         )
         self.controls: dict[str, ExecutionControl] = {}
+        self.control_poll = RunControlPoll(runs)
         self.memories = memories
         self.processes = processes or ProcessService(
             runs.database, ArtifactService(runs.database, settings), settings.processes
@@ -179,21 +181,30 @@ class RunDriver:
         await self.runs.account_active_time(run.id, run.generation)
         anchor = monotonic()
         while True:
-            await asyncio.sleep(0.1)
+            state = await self.control_poll.wait(run.id)
             if control.reason is not None:
                 return
-            current = await self.runs.get(run.id)
-            if current.status == "cancelling":
+            if state is None or state.generation != run.generation:
+                await control.stop("shutdown")
+                return
+            if state.status == "cancelling":
                 self.processes.request_stop_run(run.id)
                 await control.stop("cancelled")
                 return
-            if current.status != "running":
+            if state.status != "running":
                 self.processes.request_stop_run(run.id)
                 await control.stop("shutdown")
                 return
-            if current.pending_input_ids and configuration.workflow is None:
+            if state.has_pending_input and configuration.workflow is None:
                 from zeekagent.modules.execution.api.user_decisions import latest_completion
 
+                current = await self.runs.get(run.id)
+                if (
+                    current.generation != run.generation
+                    or current.status != "running"
+                    or not current.pending_input_ids
+                ):
+                    continue
                 if await latest_completion(self.runs.database, current, pending=True):
                     self.processes.request_stop_run(run.id)
                     await control.stop("user_finished")

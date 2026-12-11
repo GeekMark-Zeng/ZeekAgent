@@ -170,25 +170,40 @@ class AgentTaskScheduler:
         for run_id, controller in list(self.controllers.items()):
             if controller.done() and run_id not in self.entries:
                 self.controllers.pop(run_id)
-        for run_id, entry in list(self.entries.items()):
+        entries = self.entries.copy()
+        now = asyncio.get_running_loop().time()
+        # Busy controllers still need cancellation checks. Quiet runs need only a
+        # status probe until their next full reconciliation or an explicit wake.
+        probes = [
+            run_id
+            for run_id in entries
+            if (run_id in self.controllers and not self.controllers[run_id].done())
+            or (run_id not in self.dirty and now < self.next_reconcile.get(run_id, 0))
+        ]
+        states = await self.driver.runs.control_states(probes) if probes else {}
+        for run_id, entry in entries.items():
+            # The worker may have finished or been rebound while the query was in flight.
+            if self.stopping or self.entries.get(run_id) is not entry:
+                continue
             previous = self.controllers.get(run_id)
+            state = states.get(run_id)
             if previous is not None and not previous.done():
-                current = await self.driver.runs.get(run_id)
-                if current.status == "cancelling":
+                if state is not None and state.status == "cancelling" and not previous.cancelling():
+                    previous.add_done_callback(lambda _: self.wake.set())
                     previous.cancel()
-            if previous is None or previous.done():
-                now = asyncio.get_running_loop().time()
-                if run_id not in self.dirty and now < self.next_reconcile.get(run_id, 0):
-                    # Keep cancellation responsive even if its event was missed. Expensive
-                    # task, mailbox and module reconciliation is event-driven with a fallback.
-                    current = await self.driver.runs.get(run_id)
-                    if current.status == "running":
-                        continue
-                self.dirty.discard(run_id)
-                self.next_reconcile[run_id] = now + RECONCILE_INTERVAL_SECONDS
-                self.controllers[run_id] = asyncio.create_task(
-                    self._control(run_id, entry), name="task-control:" + run_id, context=Context()
-                )
+                continue
+            if (
+                run_id not in self.dirty
+                and now < self.next_reconcile.get(run_id, 0)
+                and state is not None
+                and state.status == "running"
+            ):
+                continue
+            self.dirty.discard(run_id)
+            self.next_reconcile[run_id] = now + RECONCILE_INTERVAL_SECONDS
+            self.controllers[run_id] = asyncio.create_task(
+                self._control(run_id, entry), name="task-control:" + run_id, context=Context()
+            )
 
     async def _control(self, run_id: str, entry: "AgentTaskTools") -> None:
         try:

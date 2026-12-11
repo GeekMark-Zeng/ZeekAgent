@@ -1,6 +1,7 @@
 """Transactional run projections and lifecycle invariants."""
 
-from typing import Any, Never
+from collections.abc import Sequence
+from typing import Any, NamedTuple, Never
 
 from pydantic import JsonValue
 from sqlalchemy import bindparam, or_, select, update
@@ -45,17 +46,44 @@ TRANSITIONS: dict[RunStatus, frozenset[str]] = {
 }
 
 
-_visible_run = (
+_visible_runs = (
     select(tables.runs)
     .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
     .outerjoin(history.workspaces, history.workspaces.c.id == history.sessions.c.workspace_id)
     .where(
-        tables.runs.c.id == bindparam("run_id"),
         history.sessions.c.deleted_at.is_(None),
         or_(history.sessions.c.workspace_id.is_(None), history.workspaces.c.id.is_not(None)),
         history.workspaces.c.deleted_at.is_(None),
     )
 )
+_visible_run = _visible_runs.where(tables.runs.c.id == bindparam("run_id"))
+
+
+class RunControlState(NamedTuple):
+    status: RunStatus
+    generation: int
+    has_pending_input: bool
+
+
+_control_states = _visible_runs.with_only_columns(
+    tables.runs.c.id,
+    tables.runs.c.status,
+    tables.runs.c.generation,
+    select(1)
+    .where(tables.run_inputs.c.run_id == tables.runs.c.id, tables.run_inputs.c.status == "pending")
+    .exists(),
+).where(tables.runs.c.id.in_(bindparam("identifiers", expanding=True)))
+
+
+async def read_control_states(
+    connection: AsyncConnection, identifiers: Sequence[str]
+) -> dict[str, RunControlState]:
+    """Poll visible execution state without loading snapshots or model/tool output."""
+    rows = await connection.execute(_control_states, {"identifiers": identifiers})
+    return {
+        identifier: RunControlState(status, generation, has_pending)
+        for identifier, status, generation, has_pending in rows
+    }
 
 
 async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:

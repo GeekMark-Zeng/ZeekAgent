@@ -87,6 +87,42 @@ async def test_overlapping_releases_close_the_child_scope_once():
     child.cancel.assert_awaited_once()
 
 
+async def test_run_released_while_its_status_is_being_read_is_not_restarted():
+    read_started, finish_read = asyncio.Event(), asyncio.Event()
+    run = SimpleNamespace(id="finished-run", generation=1, status="cancelling")
+
+    async def read(identifiers):
+        read_started.set()
+        await finish_read.wait()
+        return {identifier: run for identifier in identifiers}
+
+    runs = SimpleNamespace(
+        database=object(), get=AsyncMock(return_value=run), control_states=read, finish=AsyncMock()
+    )
+    processes = SimpleNamespace(stop_run=AsyncMock())
+    scheduler = AgentTaskScheduler(SimpleNamespace(runs=runs, controls={}, processes=processes))
+    entry = SimpleNamespace(
+        parent=SimpleNamespace(run=run),
+        coordinator=SimpleNamespace(close=AsyncMock()),
+        child_scope=SimpleNamespace(cancel=AsyncMock()),
+    )
+    scheduler.entries[run.id] = entry
+    scheduler.next_reconcile[run.id] = asyncio.get_running_loop().time() + 10
+    tick = asyncio.create_task(scheduler.tick())
+    try:
+        await asyncio.wait_for(read_started.wait(), 1)
+        await scheduler.release(run.id, cancelled=True)
+        finish_read.set()
+        await tick
+        await asyncio.gather(*scheduler.controllers.values())
+        processes.stop_run.assert_not_awaited()
+        runs.finish.assert_not_awaited()
+    finally:
+        finish_read.set()
+        await tick
+        await scheduler.close()
+
+
 @pytest.mark.parametrize("signal", ["notification", "external_failure"])
 async def test_a_late_task_signal_does_not_retain_an_unattached_run(signal):
     class RunId(str):
@@ -166,7 +202,10 @@ async def test_unchanged_runs_skip_expensive_reconciliation_but_notifications_ar
 ):
     driver = SimpleNamespace(
         runs=SimpleNamespace(
-            database=object(), get=AsyncMock(return_value=SimpleNamespace(status="running"))
+            database=object(),
+            control_states=AsyncMock(
+                side_effect=lambda ids: {i: SimpleNamespace(status="running") for i in ids}
+            ),
         )
     )
     scheduler = AgentTaskScheduler(driver)
@@ -218,6 +257,7 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
         runs=SimpleNamespace(
             database=object(),
             get=AsyncMock(side_effect=lambda identifier: records[identifier]),
+            control_states=AsyncMock(side_effect=lambda ids: {i: records[i] for i in ids}),
             account_active_time=AsyncMock(side_effect=lambda identifier, _: records[identifier]),
             set_waiting=AsyncMock(),
             finish=AsyncMock(),

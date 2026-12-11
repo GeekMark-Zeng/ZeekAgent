@@ -1,6 +1,6 @@
 """Accept and claim persistent runs independently of HTTP client lifetimes."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from time import monotonic_ns
 from typing import TYPE_CHECKING, Any, Literal
@@ -48,9 +48,11 @@ from zeekagent.modules.storage.api.resource_scope import require_session
 from zeekagent.modules.storage.api.run_history import RunHistoryQueries
 from zeekagent.modules.storage.api.run_queue import NEXT_RUN, ClaimClass, ClaimGate
 from zeekagent.modules.storage.api.run_repository import (
+    RunControlState,
     accepted,
     check_identity,
     pending_run_queues,
+    read_control_states,
     read_run,
     run_event,
     run_record,
@@ -214,6 +216,10 @@ class RunService:
     async def get(self, run_id: str) -> Run:
         async with self.database.engine.connect() as connection:
             return await read_run(connection, run_id)
+
+    async def control_states(self, identifiers: Sequence[str]) -> dict[str, RunControlState]:
+        async with self.database.engine.connect() as connection:
+            return await read_control_states(connection, identifiers)
 
     async def configuration(self, run_id: str) -> RunConfiguration:
         from zeekagent.modules.storage.api.run_configuration import read_run_configuration
