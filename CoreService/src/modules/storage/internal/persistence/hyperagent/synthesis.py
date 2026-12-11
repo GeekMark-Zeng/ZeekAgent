@@ -142,15 +142,12 @@ async def synthesis_state(
         # All required original outcomes and snapshot/process references were admitted by
         # workspace_manifest. Reproduce the versioned reports verbatim; infer no new facts.
         p = workspace_reports.c
-        bodies = dict(
-            (
-                await conn.execute(
-                    select(p.id, p.summary).where(
-                        p.objective_id == goal, p.id.in_([ref.id for ref in refs])
-                    )
-                )
-            ).all()
+        rows = await conn.execute(
+            select(p.id, p.summary).where(
+                p.objective_id == goal, p.id.in_([ref.id for ref in refs])
+            )
         )
+        bodies = {identifier: summary for identifier, summary in rows}
         result.status = "verified"
         result.summary = (
             f"Formal acceptance is complete for {len(refs)} workspaces. "

@@ -12,8 +12,7 @@ from zeekagent.modules.execution.api.approvals import expire_approvals
 from zeekagent.modules.storage.api.approval_repository import approval_query, read_approvals
 from zeekagent.modules.storage.api.event_log import EventScope, event_window
 from zeekagent.modules.storage.api.execution_reads import execution_query, read_execution_collection
-from zeekagent.modules.storage.api.history_queries import message_view
-from zeekagent.modules.storage.api.pagination import Paginator
+from zeekagent.modules.storage.api.pagination import MessageSnapshot, Paginator
 from zeekagent.modules.storage.api.run_repository import read_run
 from zeekagent.modules.storage.api.transactions import Database, Transaction
 
@@ -39,18 +38,10 @@ class RunSnapshotService:
                 limit=self.page_size,
             )
 
-            async def messages(reader: Transaction) -> list[dict[str, JsonValue]]:
-                values = (await reader.connection.execute(message_view(run.session_id))).scalars()
-                return [Message.model_validate(value).model_dump(mode="json") for value in values]
-
+            messages = MessageSnapshot(run.session_id)
             page = await self.paginator.page_in_transaction(
                 transaction,
-                {
-                    "resource": "messages",
-                    "session_id": run.session_id,
-                    "role": None,
-                    "invocation_id": None,
-                },
+                messages.query(),
                 messages,
                 limit=self.page_size,
             )

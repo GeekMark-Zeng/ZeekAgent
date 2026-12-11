@@ -18,8 +18,8 @@ from zeekagent.domain.resources import (
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.storage.internal.persistence import conversation_tables as tables
-from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 from zeekagent.modules.storage.internal.persistence.message_epochs import message_epoch
+from zeekagent.modules.storage.internal.persistence.message_pages import MessageSnapshot
 from zeekagent.modules.storage.internal.persistence.message_versions import (
     preserve_message_version,
     save_message_version,
@@ -336,17 +336,23 @@ class HistoryService:
         return Turn.model_validate(values)
 
     async def list_turns(
-        self, session_id: str, limit: int, cursor: str | None, snapshot_cursor: str | None
+        self,
+        session_id: str,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+        *,
+        latest_only: bool = False,
     ) -> SnapshotPage:
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
             await self._require_session(transaction, session_id)
-            rows = (
-                await transaction.connection.execute(
-                    select(tables.turns)
-                    .where(tables.turns.c.session_id == session_id)
-                    .order_by(tables.turns.c.ordinal)
-                )
-            ).mappings()
+            query = select(tables.turns).where(tables.turns.c.session_id == session_id)
+            ordinal = tables.turns.c.ordinal
+            if latest_only:
+                query = query.order_by(ordinal.desc()).limit(1)
+            else:
+                query = query.order_by(ordinal)
+            rows = (await transaction.connection.execute(query)).mappings()
             result: list[dict[str, JsonValue]] = []
             for row in rows:
                 values = dict(row)
@@ -354,8 +360,11 @@ class HistoryService:
                 result.append(Turn.model_validate(values).model_dump(mode="json"))
             return result
 
+        filters: dict[str, JsonValue] = {"resource": "turns", "session_id": session_id}
+        if latest_only:
+            filters["latest_only"] = True
         return await self.paginator.page(
-            {"resource": "turns", "session_id": session_id},
+            filters,
             reader,
             limit=limit,
             cursor=cursor,
@@ -375,21 +384,10 @@ class HistoryService:
         role: MessageRole | None = None,
         invocation_id: str | None = None,
     ) -> SnapshotPage:
-        async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
-            await self._require_session(transaction, session_id)
-            values = (
-                await transaction.connection.execute(message_view(session_id, role, invocation_id))
-            ).scalars()
-            return [Message.model_validate(value).model_dump(mode="json") for value in values]
-
+        messages = MessageSnapshot(session_id, role, invocation_id)
         return await self.paginator.page(
-            {
-                "resource": "messages",
-                "session_id": session_id,
-                "role": role,
-                "invocation_id": invocation_id,
-            },
-            reader,
+            messages.query(),
+            messages,
             limit=limit,
             cursor=cursor,
             snapshot_cursor=snapshot_cursor,

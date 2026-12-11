@@ -215,6 +215,9 @@ class HyperInstructionReceipt(StrictModel):
     text: str
     status: Literal["delivered"] = "delivered"
     delivered_at: datetime
+    source_excerpt: str | None = Field(
+        default=None, max_length=INSTRUCTION_REPLY_LENGTH, exclude_if=lambda value: value is None
+    )
     reply: HyperInstructionReply | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

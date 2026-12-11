@@ -190,10 +190,14 @@ async def test_global_question_points_to_the_exact_original_and_disappears_after
         assert [
             it["id"] for it in (await tasks(client, goal, activity="waiting_input"))["items"]
         ] == [item["id"]]
+        assert [it["id"] for it in (await tasks(client, goal, needs_input=True))["items"]] == [
+            item["id"]
+        ]
         await answer(client, run_id, question, "November")
         await wait_status(client, run_id, "succeeded")
         assert (await client.get(path)).json()["execution"]["questions"] == []
         assert (await tasks(client, goal, activity="waiting_input"))["items"] == []
+        assert (await tasks(client, goal, needs_input=True))["items"] == []
 
 
 @pytest.mark.parametrize(

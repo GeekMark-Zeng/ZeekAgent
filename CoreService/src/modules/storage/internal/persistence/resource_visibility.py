@@ -1,7 +1,9 @@
 """Resolve lifecycle visibility through resource ownership and shared aliases."""
 
+from itertools import batched
+
 from pydantic import JsonValue
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ServiceError
@@ -10,12 +12,14 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
     session_messages,
     sessions,
+    workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.lifecycle_records import strings
 from zeekagent.modules.storage.internal.persistence.resource_scope import (
     require_session,
     require_workspace,
 )
+from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
 PARAMETERS = {
@@ -171,10 +175,42 @@ async def guard_mutation(
             )
 
 
+async def visible_inventory_ids(
+    connection: AsyncConnection, name: str, identifiers: list[str]
+) -> set[str]:
+    """Match require_session/require_workspace, including archived and projectless sessions."""
+    s, w = sessions.c, workspaces.c
+    if name == "workspace_id":
+        identity = w.id
+        query = select(identity).where(w.deleted_at.is_(None))
+    else:
+        identity = runs.c.id if name == "run_id" else s.id
+        source = sessions.outerjoin(workspaces, w.id == s.workspace_id)
+        if name == "run_id":
+            source = source.join(runs, runs.c.session_id == s.id)
+        query = (
+            select(identity)
+            .select_from(source)
+            .where(
+                s.deleted_at.is_(None),
+                w.deleted_at.is_(None),
+                or_(s.workspace_id.is_(None), w.id.is_not(None)),
+            )
+        )
+    visible: set[str] = set()
+    for batch in batched(identifiers, 500):
+        visible.update(await connection.scalars(query.where(identity.in_(batch))))
+    return visible
+
+
 async def filter_items(
-    connection: AsyncConnection, items: list[dict[str, JsonValue]], *, deleted: bool = False
+    connection: AsyncConnection,
+    items: list[dict[str, JsonValue]],
+    *,
+    deleted: bool = False,
+    resource: JsonValue = None,
 ) -> list[dict[str, JsonValue]]:
-    if deleted:
+    if deleted or not items:
         return items
     prefixes = {
         "workspace": "workspace_id",
@@ -187,6 +223,22 @@ async def filter_items(
         "copy": "copy_id",
         "connection": "connection_id",
     }
+    # The sidebar and run history are homogeneous inventories. Check their complete ownership
+    # paths in batches instead of issuing a second read of every row and each ancestor.
+    inventory = {
+        "workspaces": "workspace_id",
+        "sessions": "session_id",
+        "session_runs": "run_id",
+        "turn_runs": "run_id",
+    }
+    if isinstance(resource, str) and resource in inventory:
+        identifiers = [str(item["id"]) for item in items]
+        visible = await visible_inventory_ids(connection, inventory[resource], identifiers)
+        return [
+            item
+            for item, identifier in zip(items, identifiers, strict=True)
+            if identifier in visible
+        ]
     result = []
     for item in items:
         identifier = item.get("id")

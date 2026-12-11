@@ -2,9 +2,12 @@
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql.selectable import Subquery
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_source_text import addressed_instructions, may_hide_action
 from zeekagent.domain.hyper_tasks import (
+    INSTRUCTION_REPLY_LENGTH,
     HyperInstructionPage,
     HyperInstructionReceipt,
     HyperInstructionSource,
@@ -12,12 +15,25 @@ from zeekagent.domain.hyper_tasks import (
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     messages,
     session_messages,
+    sessions,
+    workspaces,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
 from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_replies import (
+    compact_excerpt,
     instruction_replies,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, work_items
+from zeekagent.modules.storage.internal.persistence.hyperagent.receiver_passages import (
+    FOLLOWUP_HEADING,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
+    task_requires_review,
+)
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
+    inputs,
+    objectives,
+    work_items,
+)
 from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
 from zeekagent.modules.storage.internal.persistence.transactions import database_epoch
 
@@ -36,6 +52,99 @@ delivered_instructions = session_messages.join(
         i.delivery_state == "delivered",
     ),
 )
+
+
+def verified_passages() -> Subquery:
+    """Only expose text present both in the authorized recipient and at the original offsets."""
+    excerpt = messages.alias("forwarded_excerpt")
+    member = session_messages.alias("excerpt_membership")
+    original = inputs.alias("passage_source")
+    e, source = excerpt.c, original.c
+    blocks = func.json_each(e.content_json).table_valued("key", "value")
+    value = blocks.c.value
+    start = func.json_extract(value, "$.data.start_offset")
+    end = func.json_extract(value, "$.data.end_offset")
+    body = func.json_extract(value, "$.text")
+    return (
+        select(
+            e.id,
+            e.owner_session_id,
+            e.turn_id,
+            e.version,
+            e.content_digest,
+            source.id.label("input_id"),
+            source.objective_id,
+            blocks.c.key,
+            body.label("body"),
+        )
+        .select_from(
+            excerpt.join(
+                member, (member.c.session_id == e.owner_session_id) & (member.c.message_id == e.id)
+            )
+            .join(blocks, func.json_extract(value, "$.type") == "text")
+            .join(original, func.json_extract(value, "$.data.input_id") == source.id)
+        )
+        .where(
+            e.role == "user",
+            e.status == "completed",
+            member.c.frozen_version.is_(None) | (member.c.frozen_version == e.version),
+            (e.source_ids[0].as_string() == source.id) | (e.source_ids[1].as_string() == source.id),
+            source.issuer_kind == "user",
+            func.json_extract(value, "$.data.kind") == "coordination_source_excerpt",
+            func.json_extract(value, "$.data.revision") == source.input_revision,
+            start >= 0,
+            end > start,
+            end <= func.length(source.text),
+            func.substr(source.text, start + 1, end - start) == body,
+        )
+        .subquery()
+    )
+
+
+async def followup_excerpts(
+    conn: AsyncConnection, task: str, session: str, commands: list[str]
+) -> dict[str, str]:
+    passages = verified_passages()
+    p, w = passages.c, work_items.c
+    query = (
+        select(i.id, func.substr(p.body, 1, 4096).label("body"))
+        .select_from(
+            delivered_instructions.join(work_items, w.id == i.work_item_id)
+            .join(objectives, objectives.c.id == i.objective_id)
+            .join(
+                sessions,
+                (sessions.c.id == w.session_id) & (sessions.c.workspace_id == w.workspace_id),
+            )
+            .join(workspaces, workspaces.c.id == w.workspace_id)
+            .join(passages, (p.owner_session_id == s.session_id) & (p.turn_id == m.turn_id))
+        )
+        .where(
+            i.id.in_(commands),
+            w.id == task,
+            w.objective_id == i.objective_id,
+            w.session_id == session,
+            s.session_id == session,
+            s.frozen_version.is_(None) | (s.frozen_version == m.version),
+            p.input_id == i.parent_input_id,
+            p.objective_id == i.objective_id,
+            ~task_requires_review(),
+            sessions.c.deleted_at.is_(None),
+            workspaces.c.deleted_at.is_(None),
+        )
+        .order_by(s.ordinal, p.key)
+    )
+    excerpts: dict[str, str] = {}
+    for row in await conn.execute(query):
+        body = row.body.strip()
+        if not body or row.id in excerpts:
+            continue
+        # A long absolute address can otherwise consume the entire preview.
+        if len(body) > INSTRUCTION_REPLY_LENGTH and may_hide_action(body):
+            address = next(addressed_instructions(body), None)
+            if address and address[1] == 0:
+                body = body[address[2] :].lstrip() or body
+        excerpts[row.id] = compact_excerpt(body)
+    return excerpts
 
 
 async def instruction_page(
@@ -91,12 +200,17 @@ async def instruction_page(
     )
     page = rows[:limit]
     replies = {}
+    excerpts = {}
     if include_replies and page:
         replies = await instruction_replies(conn, task, {row.turn_id for row in page})
+        followups = [row.id for row in page if row.text.partition("\n")[0] == FOLLOWUP_HEADING]
+        if followups:
+            excerpts = await followup_excerpts(conn, task, target.session_id, followups)
     results = [
         HyperInstructionReceipt.model_validate(
             {
                 **{key: value for key, value in row.items() if key != "ordinal"},
+                "source_excerpt": excerpts.get(row.id),
                 "reply": replies.get(row.turn_id),
             }
         )
@@ -138,38 +252,17 @@ async def instruction_source(
     if row is None:
         # One delivery may carry verbatim excerpts from earlier revisions of the same goal.
         # The host's receipt binds the turn to the goal; the excerpt identifies the original.
-        excerpt = messages.alias("forwarded_excerpt")
-        member = session_messages.alias("excerpt_membership")
+        excerpt = verified_passages()
         e = excerpt.c
-        blocks = func.json_each(e.content_json).table_valued("key", "value")
-        value = blocks.c.value
-        start = func.json_extract(value, "$.data.start_offset")
-        end = func.json_extract(value, "$.data.end_offset")
         forwarded = (
             query.join(excerpt, (e.owner_session_id == s.session_id) & (e.turn_id == m.turn_id))
-            .join(
-                member, (member.c.session_id == e.owner_session_id) & (member.c.message_id == e.id)
-            )
-            .join(blocks, func.json_extract(value, "$.data.input_id") == original.c.id)
             .where(
                 e.id == message,
                 e.version == version,
                 e.content_digest == digest,
-                e.role == "user",
-                e.status == "completed",
-                member.c.frozen_version.is_(None) | (member.c.frozen_version == e.version),
-                (e.source_ids[0].as_string() == original.c.id)
-                | (e.source_ids[1].as_string() == original.c.id),
-                func.json_extract(value, "$.type") == "text",
-                func.json_extract(value, "$.data.kind") == "coordination_source_excerpt",
-                func.json_extract(value, "$.data.revision") == original.c.input_revision,
-                start >= 0,
-                end > start,
-                end <= func.length(original.c.text),
-                func.substr(original.c.text, start + 1, end - start)
-                == func.json_extract(value, "$.text"),
+                e.input_id == original.c.id,
             )
-            .order_by(blocks.c.key)
+            .order_by(e.key)
             .limit(1)
         )
         row = (await conn.execute(forwarded)).one_or_none()

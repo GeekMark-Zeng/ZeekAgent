@@ -205,6 +205,12 @@ async def test_named_recipient_lines_are_separate_even_when_sent_as_one_message(
             )
             (delivered,) = await native_inputs(client, item["run_id"])
             assert [b["text"] for b in delivered["input"]["content_blocks"]] == [lines[n]]
+            timeline = await client.get(
+                f"{ROOT}/tasks/{item['id']}/instructions",
+                params={"objective_id": goal, "include_replies": True},
+            )
+            assert timeline.json()["items"][0]["source_excerpt"] == lines[n]
+            assert markers[1 - n] not in timeline.text
             run = await app.state.runs.get(item["run_id"])
             review = RunDeliveryContext(app.state.connections.business, run)
             _, criteria = await review.outcomes(check_name="acceptance")
@@ -512,6 +518,8 @@ async def test_instruction_history_pairs_each_dispatch_with_its_own_reply(tmp_pa
                 receipt["turn_id"],
             )
             if run == second:
+                assert "also check the invoice date." in receipt.get("source_excerpt", "")
+                assert "inspect the billing total" not in receipt["source_excerpt"]
                 assert page["next_cursor"]
                 page = (
                     await client.get(
@@ -519,7 +527,10 @@ async def test_instruction_history_pairs_each_dispatch_with_its_own_reply(tmp_pa
                     )
                 ).json()
         assert page["next_cursor"] is None
-        assert all("reply" not in row for row in (await client.get(instructions)).json()["items"])
+        assert all(
+            "reply" not in row and "source_excerpt" not in row
+            for row in (await client.get(instructions)).json()["items"]
+        )
         assert len(calls) == before
 
 

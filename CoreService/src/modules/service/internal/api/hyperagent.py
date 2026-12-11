@@ -621,9 +621,18 @@ async def list_tasks(
     limit: PageSize = 50,
     cursor: Cursor = None,
     task_id: Annotated[list[str] | None, Query(max_length=50)] = None,
+    needs_input: bool = False,
 ) -> HyperTaskPage:
     return await coordinator.tasks.page(
-        objective_id, workspace_id, state, limit, cursor, activity, task_id, conversation_id
+        objective_id,
+        workspace_id,
+        state,
+        limit,
+        cursor,
+        activity,
+        task_id,
+        conversation_id,
+        needs_input=needs_input,
     )
 
 

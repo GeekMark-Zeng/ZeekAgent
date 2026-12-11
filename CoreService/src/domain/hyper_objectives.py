@@ -99,7 +99,9 @@ class HyperInputSubmit(HyperEpochRequest):
     reply_to: HyperMessageQuote | None = Field(default=None, exclude_if=lambda value: value is None)
     continue_from: HyperReportReference | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_settings: HyperExecutionPreferences | None = None
-    new_task_settings: HyperExecutionPreferences | None = Field(default=None, exclude_if=lambda v: v is None)
+    new_task_settings: HyperExecutionPreferences | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     file_handoffs: list[HyperFileHandoff] = Field(default_factory=list, exclude_if=lambda v: not v)
 
     @field_validator("file_handoffs")
@@ -133,7 +135,10 @@ class HyperInputSubmit(HyperEpochRequest):
         if self.new_task_settings is not None and (
             self.interpretation != "conversation" or self.execution_settings is not None
         ):
-            raise ValueError("New task settings apply only to an independent task requested through conversation.")
+            raise ValueError(
+                "New task settings apply only to an independent task requested "
+                "through conversation."
+            )
         return self
 
 

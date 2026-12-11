@@ -3,6 +3,7 @@
 from collections import defaultdict
 from datetime import datetime
 
+from pydantic import JsonValue
 from sqlalchemy import case, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
@@ -188,22 +189,15 @@ class NotificationJournal:
                 return HyperNotificationPage(
                     items=[], unread_count=unread_count, reminder_count=reminder_count
                 )
+            cursor_scope: list[JsonValue] = [objective, unread]
+            if pending_only:
+                cursor_scope.append("pending")
+            if include_execution_summaries:
+                cursor_scope.append("execution_summary")
+            if conversation_id is not None:
+                cursor_scope.append({"conversation_id": conversation_id})
             scope = await DirectoryCursor.for_query(
-                conn,
-                "notifications",
-                canonical_json(
-                    [
-                        objective,
-                        unread,
-                        *(["pending"] if pending_only else []),
-                        *(["execution_summary"] if include_execution_summaries else []),
-                        *(
-                            [{"conversation_id": conversation_id}]
-                            if conversation_id is not None
-                            else []
-                        ),
-                    ]
-                ),
+                conn, "notifications", canonical_json(cursor_scope)
             )
             if unread:
                 filters.append(unread_filter)

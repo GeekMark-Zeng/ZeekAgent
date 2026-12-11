@@ -40,8 +40,9 @@ from zeekagent.modules.storage.internal.persistence.transactions import database
 
 
 def _work_status(run: RowMapping, reply: HyperDeliveryReference | None) -> str:
-    if run.status in {"failed", "cancelled"}:
-        return run.status
+    status: str = run.status
+    if status in {"failed", "cancelled"}:
+        return status
     if reply is None:
         return "unavailable"
     return "incomplete" if reply.user_ended else reply.verification_status

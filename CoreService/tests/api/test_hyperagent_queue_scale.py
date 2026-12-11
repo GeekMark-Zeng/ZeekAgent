@@ -225,6 +225,39 @@ async def test_sparse_ready_filters_page_past_blocked_and_paused_items(tmp_path)
             assert [item["id"] for item in second.json()["items"]] == expected[50:]
 
 
+async def test_conversation_needs_input_filters_before_paging_and_binds_the_cursor(tmp_path):
+    goal = await queued_objective(tmp_path)
+    database = tmp_path / "zeek.db"
+    extend_queue(database, 40)
+    with closing(sqlite3.connect(database)) as conn, conn:
+        conn.execute(
+            "UPDATE zeek_hyper_work_items SET dispatch_state='dispatch_blocked' "
+            "WHERE id IN ('scale-work-00001', 'scale-work-00002')"
+        )
+    app = create_app(AppSettings(data_dir=tmp_path), start_executor=False)
+    async with app.router.lifespan_context(app), open_local(app) as client:
+        detail = (await client.get(f"{ROOT}/objectives/{goal}")).json()
+        scope = {"conversation_id": detail["conversation_id"]}
+        path = ROOT + "/tasks"
+        page = (await client.get(path, params={**scope, "limit": 30})).json()
+        assert len(page["items"]) == 30 and all(row["activity"] == "ready" for row in page["items"])
+        query = {**scope, "limit": 1, "needs_input": True}
+        first = await client.get(path, params=query)
+        assert first.status_code == 200, first.text
+        (item,) = first.json()["items"]
+        assert (item["id"], item["activity"]) == ("scale-work-00002", "dispatch_blocked")
+        cursor = first.json()["next_cursor"]
+        assert cursor
+        older = (await client.get(path, params={**query, "cursor": cursor})).json()
+        assert [row["id"] for row in older["items"]] == ["scale-work-00001"]
+        assert older["next_cursor"] is None
+        assert (await client.get(path, params={**scope, "cursor": cursor})).status_code == 400
+        incompatible = {**query, "cursor": page["next_cursor"]}
+        assert (await client.get(path, params=incompatible)).status_code == 400
+        ready = await client.get(path, params={**query, "activity": "ready"})
+        assert ready.json()["items"] == []
+
+
 async def test_full_control_replays_the_complete_original_plan_after_a_later_control_and_restart(
     tmp_path,
 ):

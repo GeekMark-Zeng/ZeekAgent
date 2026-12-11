@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-09
+reviewed: 2026-12-12
 ---
 
 # HyperAgent 原生实现进度
@@ -140,6 +140,10 @@ reviewed: 2026-12-09
 候选与原报告的处理回执在同一事务登记，正文写入复用现有记忆 Store 的恢复日志。整份报告超出所选模型实际输入容量时，服务分段处理到报告结尾，各段沿用模型原有的输出上限。每段完成后保存原文位置、候选和用量，中断后从已保存的位置继续，最终引用定位到完整报告。已经完成提取的汇报在 Store 重试时复用原回执。接口 `POST /api/v1/hyperagent/memories/{id}/confirm` 使用数据库代次、版本 ETag 和幂等键，可安全重试。全局提取任务列表可以查看这次提取及模型用量，按工作区会话筛选时仅显示该会话自己的任务。[服务与恢复回归](../../../CoreService/tests/api/test_hyperagent_experience.py) · [桌面交互回归](../../../StudioClient/tests/coordination-memories.test.tsx)
 
 ## 协调通知与原记录
+
+`listHyperTasks?needs_input=true` 在分页前筛选等待答复、等待审批、派工受阻、恢复待复核、工作区不可用、会话不可用和执行失败的工单。筛选游标与普通列表相互隔离。关闭筛选保持原查询行为。[跨页回归](../../../CoreService/tests/api/test_hyperagent_queue_scale.py)
+
+请求指令历史并带上 `include_replies=true` 时，通用跟进指令可附带 `source_excerpt`。服务只取同一目标、同一接收会话和同一回合中实际转交给该工单的首个有效片段，核对原输入、版本、字符位置与内容，最多返回 220 字符。过长的工作区地址会让位给具体请求。不能确认原文归属时保留原指令。原回复链接仍按消息、版本、摘要、运行和代次定位。[分收件人回归](../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)
 
 Studio 的活动列表按 HyperAgent 会话读取所有关联目标下的工单。`listHyperTasks` 的 `conversation_id` 筛选在读事务中核对会话归属，按工单创建时间和 ID 倒序寻页。`listHyperNotifications` 可以用相同会话范围读取发布结果和待办。页面游标绑定查询范围，切到另一条会话后需要重新读取。原按目标读取的操作维持原有排序。[活动范围回归](../../../CoreService/tests/api/test_hyperagent_workspace_activity.py)
 

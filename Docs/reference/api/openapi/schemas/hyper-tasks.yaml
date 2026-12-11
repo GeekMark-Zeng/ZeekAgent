@@ -1015,6 +1015,13 @@ HyperInstructionReceipt:
       type: string
       format: date-time
       title: Delivered At
+    source_excerpt:
+      description: Verified portion of the follow-up actually forwarded to this work item.
+      anyOf:
+      - type: string
+        maxLength: 220
+      - type: 'null'
+      title: Source Excerpt
     reply:
       anyOf:
       - $ref: '../openapi.yaml#/components/schemas/HyperInstructionReply'

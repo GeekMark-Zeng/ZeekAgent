@@ -41,6 +41,28 @@ async def run(app, identifier, key):
     return value
 
 
+async def test_latest_turn_is_session_scoped_and_has_its_own_snapshot(app, client):
+    owner = await session(client, "first")
+    other = await session(client, "other")
+    first = await run(app, owner, "first-turn")
+    last = await run(app, owner, "last-turn")
+    await run(app, other, "different-session")
+    url = f"/api/v1/sessions/{owner}/turns"
+    latest = (await client.get(url, params={"latest_only": True})).json()
+    assert [row["id"] for row in latest["items"]] == [last.turn_id]
+    assert latest["items"][0]["effective_run_id"] == last.id
+    assert latest["next_cursor"] is None
+    full = (await client.get(url, params={"limit": 1})).json()
+    assert full["items"][0]["id"] == first.turn_id
+    crossed = await client.get(url, params={"cursor": full["next_cursor"], "latest_only": True})
+    assert crossed.status_code == 400
+    await run(app, owner, "after-snapshot")
+    snapshot = await client.get(
+        url, params={"latest_only": True, "snapshot_cursor": latest["snapshot_cursor"]}
+    )
+    assert snapshot.json()["items"] == latest["items"]
+
+
 async def test_session_runs_are_snapshot_paged_and_cursors_cannot_cross_sessions(app, client):
     first = await session(client, "first")
     second = await session(client, "second")

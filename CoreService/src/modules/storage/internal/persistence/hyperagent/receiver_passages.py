@@ -409,8 +409,11 @@ def acceptance_notes(passages: tuple[ReceiverPassage, ...]) -> str:
     )
 
 
+FOLLOWUP_HEADING = "Apply the accompanying user request to this work item."
+
+
 def followup_instruction(passages: tuple[ReceiverPassage, ...], scopes: list[ResultScope]) -> str:
-    text = "Apply the accompanying user request to this work item." + acceptance_notes(passages)
+    text = FOLLOWUP_HEADING + acceptance_notes(passages)
     if scopes:
         text += "\nReferenced workspace results: " + canonical_json(
             [s.model_dump(mode="json") for s in scopes]

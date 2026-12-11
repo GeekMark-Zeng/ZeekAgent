@@ -219,8 +219,12 @@ async def get_message(message_id: str, service: History, response: Response) -> 
 
 
 @router.get("/sessions/{session_id}/turns", operation_id="listTurns", tags=["Messages"])
-async def list_turns(session_id: str, service: History, page: Paging) -> TurnPage:
-    result = await service.list_turns(session_id, page.limit, page.cursor, page.snapshot_cursor)
+async def list_turns(
+    session_id: str, service: History, page: Paging, latest_only: bool = False
+) -> TurnPage:
+    result = await service.list_turns(
+        session_id, page.limit, page.cursor, page.snapshot_cursor, latest_only=latest_only
+    )
     return TurnPage.model_validate(result.model_dump())
 
 

@@ -120,6 +120,14 @@
           maxItems: 50
         - type: 'null'
         title: Task Id
+    - name: needs_input
+      in: query
+      required: false
+      description: Filter actionable and failed work items before pagination.
+      schema:
+        type: boolean
+        default: false
+        title: Needs Input
     responses:
       '200':
         description: Successful Response

@@ -109,6 +109,7 @@ class NotificationPort(Protocol):
         pending_only: bool = False,
         include_stage_previews: bool = False,
         include_execution_summaries: bool = False,
+        conversation_id: str | None = None,
     ) -> HyperNotificationPage: ...
     async def sources(
         self, identity: str, limit: int, cursor: str | None
@@ -152,6 +153,8 @@ class WorkItemQueuePort(Protocol):
         cursor: str | None,
         activity_filter: HyperTaskActivity | None = None,
         task_ids: list[str] | None = None,
+        conversation_id: str | None = None,
+        needs_input: bool = False,
     ) -> HyperTaskPage: ...
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
     async def instructions(

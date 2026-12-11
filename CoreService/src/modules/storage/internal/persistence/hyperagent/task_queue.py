@@ -100,6 +100,16 @@ from zeekagent.modules.storage.internal.persistence.run_access import read_run_a
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
+NEEDS_INPUT_ACTIVITIES: tuple[HyperTaskActivity, ...] = (
+    "waiting_input",
+    "waiting_approval",
+    "dispatch_blocked",
+    "review_required",
+    "workspace_unavailable",
+    "session_unavailable",
+    "execution_failed",
+)
+
 
 def dependency_revision() -> ColumnElement[Any]:
     return (
@@ -417,12 +427,15 @@ class WorkItemQueue:
         activity_filter: HyperTaskActivity | None = None,
         task_ids: list[str] | None = None,
         conversation_id: str | None = None,
+        needs_input: bool = False,
     ) -> HyperTaskPage:
         filters: list[JsonValue] = [objective_id, workspace_id, state]
         if activity_filter is not None:
             filters.append(activity_filter)
         if task_ids is not None:
             filters.append({"task_ids": [*sorted(set(task_ids))]})
+        if needs_input:
+            filters.append({"needs_input": True})
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             if conversation_id is not None:
@@ -433,7 +446,7 @@ class WorkItemQueue:
                 "hyper_tasks",
                 canonical_json(filters),
             )
-            order = (work_items.c.id,)
+            order: tuple[ColumnElement[Any], ...] = (work_items.c.id,)
             if conversation_id is None:
                 criteria = [work_items.c.id > scope.after(cursor)]
             else:
@@ -474,6 +487,10 @@ class WorkItemQueue:
                 )
             if state is not None:
                 statement = statement.where(visible.selected_columns.state == state)
+            if needs_input:
+                statement = statement.where(
+                    visible.selected_columns.activity.in_(NEEDS_INPUT_ACTIVITIES)
+                )
             if activity_filter is not None and not unbound_ready:
                 if activity_filter == "waiting_capacity":
                     statement = statement.where(

@@ -4,7 +4,7 @@
     - Runs
     operationId: listTurns
     summary: List session turns
-    description: List session turns.
+    description: List session turns or fetch only the last turn by session ordinal.
     responses:
       '200':
         description: Successful response.
@@ -46,6 +46,13 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       example: session_01
+    - name: latest_only
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Return only the last turn in this session.
     - name: limit
       in: query
       required: false
