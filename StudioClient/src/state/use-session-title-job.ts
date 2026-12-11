@@ -1,14 +1,14 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { ServiceError } from "../bridge/protocol";
 import { useClient } from "./client-context";
-import { useQuery } from "./queries";
+import { useQuery, useQuerySnapshot } from "./queries";
 import { number, text } from "./records";
 
 export function useSessionTitleJob(sessionId: string, observe = false) {
   const { api, connected } = useClient();
   const options = { path: { session_id: sessionId } };
   const key = api.key("getSessionTitleJob", options);
-  const state = useSyncExternalStore(api.subscribe, () => api.snapshot(key));
+  const state = useQuerySnapshot(api, key);
   const missing =
     state.error instanceof ServiceError && state.error.detail.status === 404;
   const job = useQuery(

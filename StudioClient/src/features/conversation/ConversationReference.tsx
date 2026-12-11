@@ -76,9 +76,22 @@ export function ConversationReference({
   const t = useTranslation();
   const [missing, setMissing] = useState(false);
   const handled = useRef(false);
+  const [timelineRevision, setTimelineRevision] = useState(0);
   useLayoutEffect(() => {
     if (!area || !ready || handled.current) return;
     const kind = source.kind;
+    // A snapshot can arrive before the timeline has resolved its earlier runs.
+    // Only fall back to a separate preview after the transcript has mounted.
+    if (kind === "message" && area.querySelector('.conversation-loading[role="status"]')) {
+      const observer = new MutationObserver(() => {
+        if (!area.querySelector('.conversation-loading[role="status"]')) {
+          observer.disconnect();
+          setTimelineRevision(value => value + 1);
+        }
+      });
+      observer.observe(area, { childList: true, subtree: true, attributeFilter: ["role"] });
+      return () => observer.disconnect();
+    }
     const nodes = area.querySelectorAll<HTMLElement>(`[data-${kind}-id]`);
     const target = [...nodes].find((node) => {
       if (
@@ -104,7 +117,7 @@ export function ConversationReference({
         target.focus({ preventScroll: true });
       } else focusSource(target);
     } else setMissing(true);
-  }, [area, ready, revision, source, jumpToMessage]);
+  }, [area, ready, revision, source, jumpToMessage, timelineRevision]);
   if (!missing) return null;
   if (source.kind === "message") return <ArchivedReply source={source} />;
   return (

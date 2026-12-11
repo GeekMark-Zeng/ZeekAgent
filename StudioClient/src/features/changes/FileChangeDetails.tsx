@@ -81,17 +81,15 @@ export function FileChangeDetails({
   }>();
   const [snapshots, setSnapshots] = useState(false);
   const requested = useRef<{ key: string; observation: unknown }>(undefined);
-  useEffect(
-    () => () => {
-      if (!api.snapshot(api.key(operation, options)).loading)
-        api.evict(operation, options);
-    },
-    [api, key, operation, options],
-  );
   const query = useQuery(
     operation,
     options,
     visible && connected && !refreshing,
+  );
+  // Run after the query has unsubscribed. A hidden panel still owns its preview.
+  useEffect(
+    () => () => api.evictAfterRead(operation, options),
+    [api, key, operation, options],
   );
   useEffect(() => {
     if (!visible || !connected || refreshing) return;

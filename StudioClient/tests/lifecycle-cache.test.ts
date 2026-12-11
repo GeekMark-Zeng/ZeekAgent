@@ -241,3 +241,36 @@ it("does not let a list response started before deletion repopulate the sidebar"
   complete(ok({ items: [{ id: "removed" }] }));
   await expect(list).rejects.toThrow("resource list changed");
 });
+
+it("publishes session deletion atomically without replaying inactive entries to every observer", async () => {
+  const api = new CoreApi();
+  const resources = Array.from({ length: 500 }, (_, index) => ({ path: { message_id: "message-" + index } }));
+  for (const options of resources) api.set("getMessage", options, { text: "Private" });
+  const last = api.key("getMessage", resources[resources.length - 1]);
+  const states: unknown[] = [];
+  api.subscribe(() => states.push(api.snapshot(last).data));
+  vi.mocked(request).mockResolvedValue(ok(null, 204));
+  await api.mutate("deleteSession", { path: { session_id: "s1" } });
+  expect(states.length).toBe(1);
+  expect(states[0]).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a private read overtaken by deletion and immediately refreshes an active inventory", async () => {
+  const api = new CoreApi();
+  let complete!: (value: ReturnType<typeof ok>) => void;
+  vi.mocked(request)
+    .mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }))
+    .mockResolvedValueOnce(ok(null, 204))
+    .mockResolvedValueOnce(ok({ items: [{ id: "kept" }] }));
+  const stop = api.watch("listSessions");
+  const obsolete = api.read("listSessions");
+  await api.mutate("deleteWorkspace");
+  const beforeCompletion = vi.mocked(request).mock.calls.length;
+  complete(ok({ items: [{ id: "deleted" }] }));
+  await expect(obsolete).rejects.toThrow(/resource list changed/);
+  expect(beforeCompletion).toBe(3);
+  await expect(api.read("listSessions")).resolves.toEqual({ items: [{ id: "kept" }] });
+  expect(request).toHaveBeenCalledTimes(3);
+  stop();
+});

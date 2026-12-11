@@ -14,6 +14,97 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+function liveRun(context = clientContext()) {
+  const subscriptions: Array<(event: BridgeEvent) => void> = [];
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    subscriptions.push(callback);
+    return () => {};
+  });
+  const hook = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  let sequence = 0;
+  function send(type: string, payload: Record<string, unknown>) {
+    sequence++;
+    subscriptions.at(-1)!({
+      type: "stream_event", subscription_id: "stream", cursor: String(sequence),
+      event: {
+        event_id: String(sequence), sequence, type, timestamp: "", run_id: "run", generation: 1, payload,
+      },
+    });
+  }
+  return { ...hook, send, subscriptions };
+}
+
+const initialSnapshot = {
+  run: { id: "run", status: "running", generation: 1, version: 1 },
+  snapshot_version: 0,
+  snapshot_cursor: "initial",
+};
+
+it("coalesces parallel worker events into one invocation read and a final update", async () => {
+  const context = clientContext();
+  bridge.request.mockResolvedValue({ data: initialSnapshot });
+  const child = { id: "child", generation: 1, version: 1, status: "running" };
+  let release!: () => void;
+  const list = vi.spyOn(context.api, "list")
+    .mockImplementationOnce(() => new Promise(resolve => { release = () => resolve([child]); }))
+    .mockResolvedValue([{ ...child, status: "completed", version: 2 }]);
+  const { result, send } = liveRun(context);
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  act(() => {
+    for (let index = 0; index < 100; index++)
+      send("subagent.event", { kind: "invocation", invocation_id: "child", status: "running" });
+  });
+  expect(list).toHaveBeenCalledTimes(1);
+  await act(async () => release());
+  expect(result.current.invocations).toEqual([{ ...child, status: "completed", version: 2 }]);
+  expect(list).toHaveBeenCalledTimes(2);
+});
+
+it("discards pending work from the previous stream after snapshot recovery", async () => {
+  const context = clientContext();
+  bridge.request.mockResolvedValue({ data: initialSnapshot });
+  let release!: () => void;
+  const list = vi.spyOn(context.api, "list").mockImplementation(
+    () => new Promise(resolve => { release = () => resolve([{ id: "obsolete", status: "running" }]); }),
+  );
+  const { result, send, subscriptions } = liveRun(context);
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  act(() => send("subagent.event", { kind: "invocation", invocation_id: "obsolete" }));
+  await act(async () => subscriptions[0]({
+    type: "stream_state", subscription_id: "stream", state: "reset_required",
+  }));
+  expect(subscriptions).toHaveLength(2);
+  await act(async () => release());
+  expect(result.current.invocations).toEqual([]);
+  expect(list.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  expect(context.notice).not.toHaveBeenCalled();
+});
+
+it("uses the final runtime when completion overtakes an earlier status read", async () => {
+  const context = clientContext();
+  let release!: () => void;
+  const run = initialSnapshot.run;
+  const pending = new Promise(resolve => {
+    release = () => resolve({ data: { ...run, status: "waiting_input", version: 2, elapsed_ms: 200 } });
+  });
+  const final = { ...run, status: "succeeded", version: 3, elapsed_ms: 700 };
+  const runtime = vi.fn().mockReturnValueOnce(pending).mockResolvedValue({ data: final });
+  bridge.request.mockImplementation(async op => op === "getRun" ? runtime() : { data: initialSnapshot });
+  const { result, send } = liveRun(context);
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  act(() => {
+    send("run.status", { status: "waiting_input", version: 2 });
+    send("run.finished", { status: "succeeded", version: 3 });
+  });
+  await act(async () => release());
+  expect(result.current.run).toMatchObject(final);
+  expect(runtime).toHaveBeenCalledTimes(2);
+});
+
 it("announces an error pause once and ignores replayed status events", async () => {
   const context = clientContext();
   let onEvent!: (event: BridgeEvent) => void;
@@ -213,6 +304,7 @@ it("refreshes cancelled invocations on resume without refreshing each running he
   });
   expect(list).toHaveBeenCalledExactlyOnceWith("listInvocations", {
     path: { run_id: "run" },
+    signal: expect.any(AbortSignal),
   });
 });
 

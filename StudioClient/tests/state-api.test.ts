@@ -19,6 +19,26 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it("notifies only observers of the changed query while retaining connection reset notifications", () => {
+    const api = new CoreApi();
+    const first = { path: { session_id: "billing" } };
+    const second = { path: { session_id: "audit" } };
+    const billing = vi.fn(), audit = vi.fn(), global = vi.fn();
+    const release = api.subscribeQuery(api.key("getSession", first), billing);
+    api.subscribeQuery(api.key("getSession", second), audit);
+    api.subscribe(global);
+    api.set("getSession", first, { version: 1 });
+    api.evict("getSession", first);
+    expect(billing).toHaveBeenCalledTimes(2);
+    expect(audit).not.toHaveBeenCalled();
+    release();
+    api.set("getSession", second, { version: 1 });
+    api.clear();
+    expect(billing).toHaveBeenCalledTimes(2);
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(global).toHaveBeenCalledTimes(4);
+  });
+
   it.each([
     { database_epoch: "current", version: 4 },
     { database_epoch: "restored", version: 1 },

@@ -151,7 +151,7 @@ export function CoordinationViewport({
   navigateMessages?: boolean;
   children: ReactNode;
 }) {
-  const scroll = useConversationScroll(sent, data);
+  const scroll = useConversationScroll(sent, data, navigateMessages);
   const { offer, popup } = useQuoteMenu(onQuote);
   const requested = quoteJump ?? unreadJump;
   const handled = useRef<{ message_id: string } | undefined>(undefined);
@@ -192,7 +192,7 @@ export function CoordinationViewport({
     onUnavailableQuote, resolveQuoteAnchor]);
   return (
     <QuoteActionsContext.Provider value={{ offer, jump: quote => onJumpQuote?.(quote) }}>
-      <TranscriptViewport scroll={scroll} messages={rows.map(asUserMessage)} role="log" navigateMessages={navigateMessages}>
+      <TranscriptViewport scroll={scroll} messages={navigateMessages ? rows.map(asUserMessage) : []} role="log">
         {dividers ? <TimeDividers.Provider value={dividers}>{children}</TimeDividers.Provider> : children}
       </TranscriptViewport>
       {popup}

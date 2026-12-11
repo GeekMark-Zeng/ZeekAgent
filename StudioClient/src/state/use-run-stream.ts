@@ -1,9 +1,54 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { request, subscribe } from "../bridge/channel-client";
+import type { CoreApi } from "./api";
 import { useClient } from "./client-context";
 import { RunProjection } from "./run-projection";
-import { record, text } from "./records";
+import { number, record, text } from "./records";
 import { loadRunSnapshot } from "./run-snapshot";
+
+const collections = {
+  approvals: "listApprovals",
+  questions: "listRunQuestions",
+  inputs: "listRunInputs",
+  invocations: "listInvocations",
+} as const;
+type RunResource = "run" | keyof typeof collections;
+
+// A burst needs at most one in-flight read and one outstanding refresh per resource.
+function streamRefresh(
+  api: CoreApi, runId: string, projection: RunProjection, signal: AbortSignal, notice: (message: string) => void,
+) {
+  const path = { run_id: runId };
+  const pending = new Set<RunResource>();
+  const dirty = new Set<RunResource>();
+  return async (key: RunResource) => {
+    if (pending.has(key)) {
+      dirty.add(key);
+      return;
+    }
+    pending.add(key);
+    do {
+      try {
+        if (key === "run") {
+          // An inventory read may already be in progress. Join the trailing read if it predates the event.
+          const version = number(projection.snapshot().run.version);
+          let run = record(await api.read("getRun", { path }, true));
+          if (!signal.aborted && !dirty.has(key) && number(run.version) < version)
+            run = record(await api.readFresh("getRun", { path }));
+          if (!signal.aborted) projection.replaceRun(run);
+        } else {
+          const options = key === "approvals" ? { query: path, signal } : { path, signal };
+          const rows = await api.list(collections[key], options);
+          if (!signal.aborted) projection.replaceCollection(key, rows);
+        }
+      } catch (error) {
+        if (!signal.aborted && !dirty.has(key)) notice(error instanceof Error ? error.message : String(error));
+      }
+    } while (!signal.aborted && dirty.delete(key));
+    pending.delete(key);
+  };
+}
+
 export function useRunStream(runId: string) {
   const { api, connected, notice } = useClient();
   const projection = useMemo(() => new RunProjection(), [runId]);
@@ -15,20 +60,25 @@ export function useRunStream(runId: string) {
     let disposed = false;
     let unsubscribe = () => {};
     let recovering = false;
+    let controller: AbortController | undefined;
     const restore = async () => {
       if (recovering || disposed) return;
       recovering = true;
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
       unsubscribe();
       setStreamState("recovering");
       try {
-        const snapshot = await loadRunSnapshot(api, runId);
-        if (disposed) return;
+        const snapshot = await loadRunSnapshot(api, runId, signal);
+        if (signal.aborted) return;
         projection.restore(snapshot);
         api.refresh("listAgentTasks");
+        const refresh = streamRefresh(api, runId, projection, signal, notice);
         unsubscribe = subscribe(
           { run_id: runId, after: text(snapshot.snapshot_cursor) },
           (event) => {
-            if (disposed) return;
+            if (signal.aborted) return;
             if (event.type === "stream_state") {
               setStreamState(event.state);
               if (event.state === "reset_required") void restore();
@@ -72,49 +122,23 @@ export function useRunStream(runId: string) {
               notice(text(event.event.payload.reason));
             if (["run.status", "run.finished"].includes(type)) {
               // Status events carry a version, not the final elapsed time or full run.
-              void api
-                .read("getRun", { path: { run_id: runId } }, true)
-                .then((run) => {
-                  if (!disposed) projection.replaceRun(record(run));
-                })
-                .catch((error) => {
-                  if (!disposed) notice(error.message);
-                });
+              void refresh("run");
             }
             if (type === "message.completed" || type === "message.failed") {
               const id = text(event.event.payload.message_id);
               if (id)
-                void request("getMessage", { path: { message_id: id } })
+                void request("getMessage", { path: { message_id: id }, signal })
                   .then((response) => {
-                    if (!disposed)
+                    if (!signal.aborted)
                       projection.replaceMessage(record(response.data));
                   })
-                  .catch((error) => notice(error.message));
+                  .catch((error) => { if (!signal.aborted) notice(error.message); });
             }
-            const refresh = (
-              key: "approvals" | "questions" | "inputs" | "invocations",
-              operation:
-                | "listApprovals"
-                | "listRunQuestions"
-                | "listRunInputs"
-                | "listInvocations",
-            ) =>
-              void api
-                .list(
-                  operation,
-                  operation === "listApprovals"
-                    ? { query: { run_id: runId } }
-                    : { path: { run_id: runId } },
-                )
-                .then((rows) => {
-                  if (!disposed) projection.replaceCollection(key, rows);
-                })
-                .catch((error) => notice(error.message));
             if (type.startsWith("approval."))
-              refresh("approvals", "listApprovals");
+              void refresh("approvals");
             if (type.startsWith("input.")) {
-              refresh("questions", "listRunQuestions");
-              refresh("inputs", "listRunInputs");
+              void refresh("questions");
+              void refresh("inputs");
             }
             if (
               type.startsWith("subagent.") ||
@@ -124,7 +148,7 @@ export function useRunStream(runId: string) {
               (type === "run.status" &&
                 (event.event.payload.status !== "running" || resumed))
             )
-              refresh("invocations", "listInvocations");
+              void refresh("invocations");
           },
         );
       } catch (error) {
@@ -139,6 +163,7 @@ export function useRunStream(runId: string) {
     void restore();
     return () => {
       disposed = true;
+      controller?.abort();
       unsubscribe();
       projection.dispose();
     };

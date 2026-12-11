@@ -223,9 +223,10 @@ export class CoreClient {
           "Use a file download or smaller page for this response.",
         );
       }
-      chunks.push(Buffer.from(chunk));
+      // IncomingMessage already owns each Buffer. Copy once when joining the response.
+      chunks.push(chunk);
     }
-    const body = Buffer.concat(chunks);
+    const body = Buffer.concat(chunks, bytes);
     const isJson = headers["content-type"]?.includes("json");
     let data: unknown = null;
     if (body.length && isJson) {

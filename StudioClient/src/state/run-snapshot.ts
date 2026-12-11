@@ -3,11 +3,11 @@ import type { CoreApi } from "./api";
 import { record, records, text } from "./records";
 import { snapshotExpired } from "./resource-errors";
 
-export async function loadRunSnapshot(api: CoreApi, runId: string) {
+export async function loadRunSnapshot(api: CoreApi, runId: string, signal?: AbortSignal) {
   for (let attempt = 0; ; attempt++) {
     try {
       const snapshot = record(
-        (await request("getRunSnapshot", { path: { run_id: runId } })).data,
+        (await request("getRunSnapshot", { path: { run_id: runId }, signal })).data,
       );
       for (const [key, initialLink] of Object.entries(
         record(snapshot.page_links),
@@ -18,7 +18,7 @@ export async function loadRunSnapshot(api: CoreApi, runId: string) {
         while (link) {
           if (seen.has(link)) throw new Error("Repeated snapshot page link.");
           seen.add(link);
-          const page = record((await api.follow(link)).data);
+          const page = record((await api.follow(link, signal)).data);
           rows.push(...records(page.items));
           const cursor = text(page.next_cursor);
           if (!cursor) break;

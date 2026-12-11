@@ -29,7 +29,7 @@ afterEach(() => {
 const capabilityError =
   "This stage requires structured output or tool calling support.";
 
-function setup(initial: RecordValue = { status: "succeeded" }) {
+function setup(initial: RecordValue = { status: "succeeded" }, effectiveRun?: string) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -67,7 +67,7 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
     if (operation === "getSession") data = session;
     if (operation === "getWorkspaceAvailability")
       data = { status: "available" };
-    if (operation === "listTurns") data = { items: [{ id: "turn-first" }] };
+    if (operation === "listTurns") data = { items: [{ id: "turn-first", effective_run_id: effectiveRun }] };
     if (["listSessionRuns", "listTurnRuns"].includes(operation))
       data = { items: [runs.first] };
     if (operation === "listMessages") data = { items: [reply] };
@@ -109,6 +109,15 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
   );
   return { context, streams };
 }
+
+it("reopens the effective run directly without paging through every turn and retry", async () => {
+  const { streams } = setup(undefined, "first");
+  await waitFor(() => expect(streams.has("first")).toBe(true));
+  expect(bridge.request).toHaveBeenCalledWith(
+    "listTurns", expect.objectContaining({ query: expect.objectContaining({ latest_only: true }) }),
+  );
+  expect(bridge.request.mock.calls.some(([op]) => op === "listTurnRuns")).toBe(false);
+});
 
 it("shows a failed follow-up from the native event stream and permits another turn", async () => {
   const { streams } = setup();

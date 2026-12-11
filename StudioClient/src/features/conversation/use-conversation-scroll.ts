@@ -12,16 +12,47 @@ interface ReadingPosition {
   anchor?: { id: string; offset: number };
 }
 const bottomTolerance = 8;
-const messageElements = (area: HTMLElement) => [
-  ...area.querySelectorAll<HTMLElement>(".message[data-message-id]"),
-];
+const messageSelector = ".message[data-message-id]";
+const emptyIds: string[] = [];
+
+function indexMessages(area: HTMLElement) {
+  const messages = [...area.querySelectorAll<HTMLElement>(messageSelector)]
+    .filter(node => !node.closest("[hidden]"));
+  const users = messages.filter(node => node.classList.contains("user"));
+  return { messages, users, userIds: users.map(node => node.dataset.messageId!) };
+}
+
+function messagesChanged(changes: MutationRecord[]) {
+  return changes.some(change => {
+    if (change.type === "attributes") return true;
+    return [...change.addedNodes, ...change.removedNodes].some(node =>
+      node instanceof HTMLElement && (node.matches(messageSelector) || node.querySelector(messageSelector)),
+    );
+  });
+}
+
+// The transcript lays out messages vertically. Measure only the nodes needed
+// to locate the viewport, even when a streamed reply changes their heights.
+function firstAfter(nodes: HTMLElement[], edge: "top" | "bottom", threshold: number) {
+  let start = 0;
+  let end = nodes.length;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    if (nodes[middle].getBoundingClientRect()[edge] <= threshold) start = middle + 1;
+    else end = middle;
+  }
+  return start;
+}
+
 const atBottom = (area: HTMLElement) =>
   area.scrollHeight - area.clientHeight - area.scrollTop <= bottomTolerance;
 
-export function useConversationScroll(revision: number, data: unknown) {
+export function useConversationScroll(revision: number, data: unknown, navigateMessages = true) {
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const areaRef = useRef<HTMLDivElement | null>(null);
+  const index = useRef<ReturnType<typeof indexMessages> | null>(null);
+  const mutations = useRef<MutationObserver | null>(null);
   const [viewId, setViewId] = useState("");
   const active = useRef("");
   const changing = useRef(false);
@@ -34,7 +65,30 @@ export function useConversationScroll(revision: number, data: unknown) {
   });
   const scrollRef = useCallback((element: HTMLDivElement | null) => {
     areaRef.current = element;
+    index.current = null;
     setArea(element);
+  }, []);
+  useLayoutEffect(() => {
+    if (!area) return;
+    const observer = new MutationObserver(changes => {
+      if (messagesChanged(changes)) index.current = null;
+    });
+    observer.observe(area, {
+      childList: true, subtree: true, attributeFilter: ["data-message-id", "data-message-role", "hidden"],
+    });
+    mutations.current = observer;
+    index.current = null;
+    return () => {
+      observer.disconnect();
+      mutations.current = null;
+      index.current = null;
+    };
+  }, [area]);
+  const messageIndex = useCallback((element: HTMLElement) => {
+    // A layout effect may run before the observer is notified of a React commit.
+    const pending = mutations.current?.takeRecords();
+    if (!index.current || !pending || messagesChanged(pending)) index.current = indexMessages(element);
+    return index.current;
   }, []);
   const current = useCallback(() => {
     let position = positions.current.get(active.current);
@@ -47,47 +101,41 @@ export function useConversationScroll(revision: number, data: unknown) {
   const measure = useCallback(() => {
     const element = areaRef.current;
     if (!element || element.clientHeight <= 0) return;
-    const users = active.current
-      ? []
-      : messageElements(element).filter((node) =>
-          node.classList.contains("user"),
-        );
-    const userIds = users.map((node) => node.dataset.messageId!);
-    const top = element.getBoundingClientRect().top + 48;
-    const activeId =
-      (atBottom(element)
-        ? users.at(-1)
-        : users
-            .filter((node) => node.getBoundingClientRect().top <= top)
-            .at(-1) || users[0]
-      )?.dataset.messageId || "";
+    const navigation = navigateMessages && !active.current ? messageIndex(element) : undefined;
+    const userIds = navigation?.userIds ?? emptyIds;
     const away = !atBottom(element);
+    const selected = navigation && away
+      ? Math.max(0, firstAfter(navigation.users, "top", element.getBoundingClientRect().top + 48) - 1)
+      : userIds.length - 1;
+    const activeId = userIds[selected] ?? "";
     setNavigation((previous) =>
       previous.away === away &&
       previous.activeId === activeId &&
-      previous.userIds.length === userIds.length &&
-      previous.userIds.every((id, index) => id === userIds[index])
+      previous.userIds === userIds
         ? previous
         : { away, userIds, activeId },
     );
-  }, []);
+  }, [messageIndex, navigateMessages]);
   const capture = useCallback(() => {
     const element = areaRef.current;
     if (!element || element.clientHeight <= 0) return;
     const position = current();
     position.top = element.scrollTop;
     position.following = atBottom(element);
+    if (position.following) {
+      position.anchor = undefined;
+      return;
+    }
     const top = element.getBoundingClientRect().top;
-    const anchor = messageElements(element).find(
-      (node) => node.getBoundingClientRect().bottom > top,
-    );
+    const { messages } = messageIndex(element);
+    const anchor = messages[firstAfter(messages, "bottom", top)];
     position.anchor = anchor
       ? {
           id: anchor.dataset.messageId!,
           offset: anchor.getBoundingClientRect().top - top,
         }
       : undefined;
-  }, [current]);
+  }, [current, messageIndex]);
   const writeTop = useCallback((top: number) => {
     const element = areaRef.current;
     if (!element) return;
@@ -105,7 +153,7 @@ export function useConversationScroll(revision: number, data: unknown) {
     else {
       const anchor =
         position.anchor &&
-        messageElements(element).find(
+        messageIndex(element).messages.find(
           (node) => node.dataset.messageId === position.anchor!.id,
         );
       writeTop(
@@ -118,7 +166,7 @@ export function useConversationScroll(revision: number, data: unknown) {
       );
     }
     measure();
-  }, [current, measure, writeTop]);
+  }, [current, measure, messageIndex, writeTop]);
   const switchView = useCallback(
     (id: string) => {
       if (id === active.current) return;
@@ -171,7 +219,7 @@ export function useConversationScroll(revision: number, data: unknown) {
       const element = areaRef.current;
       const target =
         element &&
-        messageElements(element).find((node) => node.dataset.messageId === id);
+        messageIndex(element).messages.find((node) => node.dataset.messageId === id);
       if (!element || !target) return;
       writeTop(
         element.scrollTop +
@@ -189,7 +237,7 @@ export function useConversationScroll(revision: number, data: unknown) {
       }
       measure();
     },
-    [capture, current, measure, writeTop],
+    [capture, current, measure, messageIndex, writeTop],
   );
   return {
     area,

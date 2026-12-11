@@ -165,10 +165,10 @@ function FileBody({
 }
 
 export function WorkspaceFilePreview({ workspaceId }: { workspaceId: string }) {
-  const { endpoint } = useClient();
+  const { api, endpoint } = useClient();
   return (
     <FileExplorer
-      key={JSON.stringify([endpoint, workspaceId])}
+      key={JSON.stringify([endpoint, api.connectionGeneration, workspaceId])}
       workspaceId={workspaceId}
     />
   );

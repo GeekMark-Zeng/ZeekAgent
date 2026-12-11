@@ -27,15 +27,15 @@ export function useContextOwners(
     }
     return result;
   }, [invocations, resolved]);
-  const missing = [
-    ...new Set([
-      ...messages.map((item) => text(item.invocation_id)),
-      requested || "",
-    ]),
-  ]
-    .filter((id) => id && !known[id])
-    .sort()
-    .join("|");
+  const missing = useMemo(() => {
+    const ids = new Set<string>();
+    for (const message of messages) {
+      const id = text(message.invocation_id);
+      if (id && !known[id]) ids.add(id);
+    }
+    if (requested && !known[requested]) ids.add(requested);
+    return [...ids].sort().join("|");
+  }, [messages, known, requested]);
   useEffect(() => {
     if (!missing) {
       setFailed(false);
@@ -72,7 +72,8 @@ export function useContextOwners(
       disposed = true;
     };
   }, [api, connected, missing, retry]);
-  return { known, failed, retry: () => setRetry((value) => value + 1) };
+  return { known, failed, resolving: connected && !!missing && !failed,
+    retry: () => setRetry((value) => value + 1) };
 }
 
 export function useContextOwner(
@@ -81,7 +82,7 @@ export function useContextOwner(
   requested?: string,
 ) {
   const owners = useContextOwners(invocations, messages, requested);
-  const known = Object.values(owners.known);
+  const known = useMemo(() => Object.values(owners.known), [owners.known]);
   const mainId =
     mainContextInvocation(invocations) || mainContextInvocation(known);
   const selected = requested === mainId ? "" : requested || "";

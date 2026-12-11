@@ -138,6 +138,7 @@ export class CoreApi {
   }
   private cache = new Map<string, QueryState>();
   private listeners = new Set<() => void>();
+  private queryListeners = new Map<string, Set<() => void>>();
   private pending = new Map<string, Promise<unknown>>();
   private revisions = new Map<string, number>();
   private dirty = new Set<string>();
@@ -179,6 +180,16 @@ export class CoreApi {
       this.listeners.delete(listener);
     };
   };
+  subscribeQuery(key: string, listener: () => void) {
+    const listeners = this.queryListeners.get(key) ?? new Set<() => void>();
+    listeners.add(listener);
+    this.queryListeners.set(key, listeners);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size && this.queryListeners.get(key) === listeners)
+        this.queryListeners.delete(key);
+    };
+  }
   // The bridge sends omitted parameter maps as empty objects.
   key = (
     operation: OperationId,
@@ -210,6 +221,10 @@ export class CoreApi {
   }
   private publish(key: string, state: QueryState) {
     this.cache.set(key, state);
+    this.notify(key);
+  }
+  private notify(key: string) {
+    this.queryListeners.get(key)?.forEach(listener => listener());
     for (const listener of this.listeners) listener();
   }
   invalidate(operation: OperationId, options: RequestOptions = {}) {
@@ -235,22 +250,38 @@ export class CoreApi {
   evict(operation: OperationId, options: RequestOptions = {}) {
     const key = this.key(operation, options);
     if (this.queries.has(key)) return;
-    this.cache.delete(key);
+    const changed = this.cache.delete(key);
     this.dirty.delete(key);
     this.pending.delete(key);
     this.revisions.delete(key);
-    for (const listener of this.listeners) listener();
+    if (changed) this.notify(key);
+  }
+  evictAfterRead(operation: OperationId, options: RequestOptions) {
+    const key = this.key(operation, options);
+    const epoch = this.epoch;
+    const release = () => {
+      if (this.epoch !== epoch || this.queries.has(key)) return;
+      const pending = this.pending.get(key);
+      if (pending) void pending.then(release, release);
+      else this.evict(operation, options);
+    };
+    release();
   }
   clear() {
     this.sessionActivity.resetStream();
     this.epoch++;
+    this.queries.clear();
+    this.clearResources();
+  }
+  private clearResources() {
     this.listedRunReads.clear();
     this.sessionStarts.clear();
     this.cache.clear();
     this.pending.clear();
     this.revisions.clear();
     this.dirty.clear();
-    this.queries.clear();
+    for (const listeners of this.queryListeners.values())
+      for (const listener of listeners) listener();
     for (const listener of this.listeners) listener();
   }
   // Independent observers want the current probe. Only an invalidation needs a trailing read.
@@ -273,6 +304,7 @@ export class CoreApi {
       return this.pending.get(key)!;
     }
     const epoch = this.epoch;
+    const inventory = this.inventoryRevision;
     const revision = this.revisions.get(key) || 0;
     let readResponse = request(operation, options);
     // Probe a briefly interrupted authority read once, shared by every current subscriber.
@@ -291,6 +323,8 @@ export class CoreApi {
           throw new Error(
             "The service connection changed while reading this resource.",
           );
+        if (inventory !== this.inventoryRevision)
+          throw new Error("The resource list changed. Refresh and try again.");
         if (this.pending.get(key) !== promise) return response.data;
         this.jobs.observe(response.data);
         if (revision === (this.revisions.get(key) || 0)) {
@@ -414,11 +448,8 @@ export class CoreApi {
     );
     if (operation === "deleteWorkspace" || operation === "deleteSession") {
       this.inventoryRevision++;
-      this.sessionStarts.clear();
-      for (const key of this.cache.keys()) {
-        this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
-        this.publish(key, empty);
-      }
+      // Clear private data atomically. Keep watches so visible resources reload immediately.
+      this.clearResources();
     }
     const result = record(response.data);
     if (operation === "resolveOperation" && result.run_id) {
@@ -576,7 +607,7 @@ export class CoreApi {
       }
     }
   }
-  async follow(link: string) {
+  async follow(link: string, signal?: AbortSignal) {
     if (!link.startsWith("/api/v1/"))
       throw new Error(
         "Snapshot links must reference CoreService API resources.",
@@ -607,7 +638,7 @@ export class CoreApi {
             : url.searchParams.get(name),
         ]),
       );
-      return request(operation.id as OperationId, { path, query });
+      return request(operation.id as OperationId, { path, query, signal });
     }
     throw new Error("Unknown snapshot continuation resource.");
   }

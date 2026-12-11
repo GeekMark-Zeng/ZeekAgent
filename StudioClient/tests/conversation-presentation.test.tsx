@@ -158,6 +158,35 @@ it("waits for prior run delivery metadata before revealing historical process me
   expect(screen.getByText("Historical implementation notes")).toBeTruthy();
 });
 
+it("waits for the original reply to render before falling back to an archived copy", async () => {
+  let release!: (value: unknown) => void;
+  const answer = {
+    id: "earlier-answer", role: "assistant", version: 3, status: "completed", session_id: "s1",
+    content_digest: "signed", turn_id: "previous", content_blocks: [{ type: "text", text: "Original reply" }],
+  };
+  bridge.request.mockImplementation(async (op: string) => {
+    if (op === "listSessionRuns") return new Promise(resolve => { release = resolve; });
+    const data = op === "getSession" ? { id: "s1", active_run_id: "run" }
+      : op === "getMessage" ? answer : { items: [] };
+    return { status: 200, headers: {}, data };
+  });
+  const previous = stream.value;
+  stream.value = { ...previous, messages: [answer], loaded: true, run: running };
+  const client = clientContext({ conversationSource: {
+    kind: "message", sessionId: "s1", runId: "prior", generation: 1, id: answer.id, version: 3, digest: "signed",
+  } });
+  try {
+    render(shell(<ConversationPage />, client));
+    await waitFor(() => expect(release).toBeTypeOf("function"));
+    await act(async () => release({ status: 200, headers: {}, data: { items: [] } }));
+    await waitFor(() => expect(screen.getAllByText("Original reply")).toHaveLength(1));
+    expect(document.activeElement?.getAttribute("data-message-id")).toBe(answer.id);
+    expect(bridge.request.mock.calls.some(([op]) => op === "getMessage")).toBe(false);
+  } finally {
+    stream.value = previous;
+  }
+});
+
 it("appends newly published prose after an already visible tool in the same response", () => {
   const view = (messages: RecordValue[]) =>
     shell(<CompactConversationMessages messages={messages} activeTools={[]} />);

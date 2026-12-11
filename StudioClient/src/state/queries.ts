@@ -1,8 +1,17 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import type { CoreApi } from "./api";
 import type { OperationId } from "../contracts/operation-types";
 import type { RequestOptions } from "../bridge/channel-client";
 import { useClient } from "./client-context";
 import { record, items } from "./records";
+export function useQuerySnapshot(api: CoreApi, key: string) {
+  const subscribe = useCallback(
+    (listener: () => void) => api.subscribeQuery(key, listener),
+    [api, key],
+  );
+  return useSyncExternalStore(subscribe, () => api.snapshot(key));
+}
+
 export function useQuery(
   operation: OperationId,
   options: RequestOptions = {},
@@ -10,7 +19,9 @@ export function useQuery(
 ) {
   const { api, connected } = useClient();
   const key = api.key(operation, options);
-  const state = useSyncExternalStore(api.subscribe, () => api.snapshot(key));
+  const state = useQuerySnapshot(api, key);
+  const row = useMemo(() => record(state.data), [state.data]);
+  const rows = useMemo(() => items(state.data), [state.data]);
   useEffect(() => {
     if (!connected || !enabled) return;
     const unwatch = api.watch(operation, options);
@@ -20,8 +31,8 @@ export function useQuery(
   return {
     ...state,
     reload: () => api.read(operation, options, true),
-    row: record(state.data),
-    rows: items(state.data),
+    row,
+    rows,
   };
 }
 export function useCurrentSession(enabled = true) {

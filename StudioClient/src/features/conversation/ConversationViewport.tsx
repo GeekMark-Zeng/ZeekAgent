@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
@@ -50,19 +50,20 @@ export function ConversationViewport({
   );
 }
 
-export function TranscriptViewport({ scroll, messages, role = "region", onShowLatest, navigateMessages = true, children }: {
+export function TranscriptViewport({ scroll, messages, role = "region", onShowLatest, children }: {
   scroll: ReturnType<typeof useConversationScroll>;
   messages: RecordValue[];
   role?: "region" | "log";
   onShowLatest?: () => void;
-  navigateMessages?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslation();
-  const byId = new Map(messages.map((message) => [text(message.id), message]));
-  const users = (navigateMessages ? scroll.userIds : [])
-    .map((id) => byId.get(id))
-    .filter((message): message is RecordValue => !!message);
+  const users = useMemo(() => {
+    if (!scroll.userIds.length) return [];
+    const byId = new Map(messages.map((message) => [text(message.id), message]));
+    return scroll.userIds.map((id) => byId.get(id))
+      .filter((message): message is RecordValue => !!message);
+  }, [messages, scroll.userIds]);
   return (
     <div
       className={`message-viewport ${users.length ? "has-message-navigation" : ""}`}

@@ -637,6 +637,35 @@ it("finishes loading after the panel is hidden and reopened during its first req
   ).toBeTruthy();
 });
 
+it.each(["ready", "pending"])("releases the previous %s diff when changing files", async (state) => {
+  const context = clientContext({ workspaceId: "w1" });
+  const { api } = context;
+  const original = bridge.request.getMockImplementation()!;
+  let finish: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (state === "pending" && operation === "getWorkspaceGitDiff" && options.query.area === "staged")
+      await held;
+    return original(operation, options);
+  });
+  const preview = (area: string) =>
+    api.snapshot(api.key("getWorkspaceGitDiff", {
+      path: { workspace_id: "w1" },
+      query: { area, path: "game.js", view: "diff", revision: "git-1" },
+    }));
+  setup(context);
+  await waitFor(() =>
+    expect(state === "pending" ? preview("staged").loading : preview("staged").loaded).toBe(true),
+  );
+  fireEvent.click(screen.getByRole("treeitem", { name: "Unstaged: game.js" }));
+  await waitFor(() => expect(preview("unstaged").loaded).toBe(true));
+  await act(async () => finish());
+  expect(preview("staged")).toEqual({ loaded: false, loading: false });
+  expect(preview("unstaged").data).toMatchObject({ path: "game.js" });
+});
+
 it("finishes a diff after switching away and back while the preview is loading", async () => {
   let finish: (value: unknown) => void = () => {};
   const original = bridge.request.getMockImplementation()!;
@@ -663,6 +692,9 @@ it("finishes a diff after switching away and back while the preview is loading",
   await act(async () => {
     finish(response({ path: "game.js", diff: "@@ -1 +1 @@\n-old\n+staged\n" }));
   });
+  expect(bridge.request.mock.calls.filter(
+    ([op, options]) => op === "getWorkspaceGitDiff" && options.query.area === "staged",
+  )).toHaveLength(1);
   await waitFor(() =>
     expect(
       screen.getByRole("region", { name: "File diff" }).textContent,

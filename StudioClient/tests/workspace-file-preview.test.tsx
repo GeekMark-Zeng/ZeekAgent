@@ -134,6 +134,44 @@ it("drops an outstanding file read when the current workspace changes", async ()
   expect(screen.queryByRole("button", { name: "first.html" })).toBeNull();
 });
 
+it("restarts a paginated tree on a new connection to the same endpoint and workspace", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  let restored = false;
+  vi.mocked(request).mockImplementation(async (_op, options = {}) => {
+    const offset = Number(options.query?.offset);
+    const files = restored ? ["fresh.txt"] : ["old.txt", "second.txt"];
+    return {
+      data: {
+        kind: "directory",
+        path: ".",
+        entries: files.slice(offset, offset + 1).map((path) => ({ path, kind: "file" })),
+        next_offset: offset + 1 < files.length ? offset + 1 : null,
+      },
+    } as never;
+  });
+  const context = clientContext();
+  const display = (connected: boolean) => (
+    <PreferencesProvider>
+      <ClientTestContext value={{ ...context, connected }}>
+        <WorkspaceFilePreview workspaceId="workspace" />
+      </ClientTestContext>
+    </PreferencesProvider>
+  );
+  const view = render(display(true));
+  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  await screen.findByRole("button", { name: "second.txt" });
+  expect(screen.getByRole("button", { name: "old.txt" })).toBeTruthy();
+
+  context.api.clear();
+  view.rerender(display(false));
+  restored = true;
+  await act(async () => view.rerender(display(true)));
+  expect(vi.mocked(request).mock.calls.map(([, options]) => options?.query?.offset)).toEqual([0, 1, 0]);
+  expect(screen.getByRole("button", { name: "fresh.txt" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "old.txt" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "second.txt" })).toBeNull();
+});
+
 it("jumps to the end of a large file with bounded pages and mounted rows", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

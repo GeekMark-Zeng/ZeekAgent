@@ -294,13 +294,17 @@ function SessionConversation({
     let disposed = false;
     setRunLookupError("");
     void api
-      .list("listTurns", { path: { session_id: selectedSessionId } })
+      .list("listTurns", { path: { session_id: selectedSessionId }, query: { latest_only: true } })
       .then(async (turns) => {
+        if (disposed) return;
         const last = turns.at(-1);
-        if (!last) {
-          if (!disposed) setRunResolved(true);
+        const effectiveRun = text(last?.effective_run_id);
+        if (!last || effectiveRun) {
+          setRunId(effectiveRun);
+          setRunResolved(true);
           return;
         }
+        // Older imported turns can lack an effective execution reference.
         const runs = await api.list("listTurnRuns", {
           path: { turn_id: text(last.id) },
         });
@@ -445,7 +449,8 @@ function SessionConversation({
                     source={source?.kind === "message" || source?.kind === "question" ||
                       source?.kind === "approval" ? source : undefined}
                     sourceReady={
-                      !!session.id && !historyLoading && !viewingAgent
+                      !!session.id && !historyLoading && !viewingAgent &&
+                      (source?.kind !== "message" || !contextOwner.resolving)
                     }
                     revision={view.revision}
                     data={messages.data}
