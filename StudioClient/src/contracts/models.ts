@@ -135,6 +135,7 @@ export interface Schemas {
   HyperTaskSettingsPatch: import("./models/HyperTaskSettingsPatch").HyperTaskSettingsPatch;
   HyperTaskSettingsReceipt: import("./models/HyperTaskSettingsReceipt").HyperTaskSettingsReceipt;
   HyperInstructionReceipt: import("./models/HyperInstructionReceipt").HyperInstructionReceipt;
+  HyperInstructionReply: import("./models/HyperInstructionReply").HyperInstructionReply;
   HyperInstructionSource: import("./models/HyperInstructionSource").HyperInstructionSource;
   HyperInstructionPage: import("./models/HyperInstructionPage").HyperInstructionPage;
   HyperTaskDetail: import("./models/HyperTaskDetail").HyperTaskDetail;

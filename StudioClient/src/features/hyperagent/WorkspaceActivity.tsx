@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
+import { MarkdownMessage } from "../../MarkdownMessage";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -8,7 +9,8 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { WorkspaceInstruction } from "../shared/WorkspaceInstruction";
 import { resolveWorkspaceChoice, WorkspaceTargets, type WorkspaceReply } from "./WorkspaceTargets";
 import { WorkspaceExecution } from "./WorkspaceExecution";
-import { WorkspaceReplyContent } from "./WorkspaceReplyContent";
+import { workspaceReplyProse } from "./WorkspaceReplyContent";
+import { briefWorkspaceSummary } from "./WorkspaceSummary";
 import { TaskControls } from "./TaskControls";
 import { TaskDetail } from "./WorkItemQueue";
 import { activityAppearance, activityLabels } from "./work-item-activity";
@@ -38,15 +40,44 @@ function ActivityDate({ value, day = false }: { value: unknown; day?: boolean })
   return <time dateTime={valueText} data-no-i18n>{label}</time>;
 }
 
-function TaskDetailDisclosure({ label, count, children }: { label: string; count?: string; children: ReactNode }) {
+function TaskDetailDisclosure({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return <details className="hyper-task-disclosure" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
-      <span>{label}</span>
-      {count && <small>{count}</small>}
+      {label}
     </summary>
     {open && <div className="hyper-task-disclosure-body">{children}</div>}
   </details>;
+}
+
+function TaskReplyEntry({ reply, current, continueFrom }: {
+  reply: RecordValue; current: RecordValue; continueFrom?: (source: RecordValue) => void;
+}) {
+  const t = useTranslation();
+  const client = useClient();
+  const source = { ...current, id: reply.message_id, version: reply.message_version, digest: reply.message_digest,
+    run_id: reply.run_id, generation: reply.generation };
+  const canContinue = source.id === current.id && source.version === current.version && source.digest === current.digest &&
+    source.run_id === current.run_id && source.generation === current.generation;
+  const summary = briefWorkspaceSummary(workspaceReplyProse(reply.summary) || workspaceReplyProse(reply.excerpt));
+  return <li data-author="workspace">
+    <header className="hyper-task-timeline-heading">
+      <strong>{t("Workspace Agent reply summary")}</strong>
+      <ActivityDate value={reply.replied_at} />
+    </header>
+    <div className="hyper-task-timeline-reply">
+      {summary ? <MarkdownMessage text={summary} /> : <p>{t("No reply summary is available.")}</p>}
+      <footer>
+        <button type="button" className="text-button hyper-activity-link" onClick={() => openNoticeWorkspace(client, source)}>
+          <span>{t("Open original reply")}</span><Glyph name="right" size={13} />
+        </button>
+        {continueFrom && canContinue &&
+          <button type="button" className="text-button hyper-activity-link" onClick={() => continueFrom(source)}>
+            <Glyph name="chat" size={14} /><span>{t("Continue from this result")}</span>
+          </button>}
+      </footer>
+    </div>
+  </li>;
 }
 
 function WorkActivityDetail({ selected, epoch, continueFrom }: {
@@ -60,16 +91,13 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
   const row = task.row;
   const linked = task.loaded && !task.error && !!row.session_id && !!row.workspace_id;
   const receipts = useTranscriptHistory("listHyperTaskInstructions", {
-    path: options.path, query: { objective_id: goal, limit: 20 },
+    path: options.path, query: { objective_id: goal, limit: 20, include_replies: true },
   }, linked, epoch);
   const execution = record(row.execution);
   const delivery = record(execution.delivery);
   const source = { kind: "message", id: delivery.message_id, version: delivery.message_version,
     digest: delivery.message_digest, session_id: row.session_id, workspace_id: row.workspace_id,
     run_id: row.run_id, generation: execution.generation, workspace_name: row.workspace_name, task_id: id };
-  const reports = useQuery("listHyperTaskReports", options, linked);
-  const result = reports.rows.find(report => report.kind === "result" && report.task_id === id &&
-    report.session_id === row.session_id && report.run_id === row.run_id && report.generation === execution.generation);
   const activity = text(row.activity || row.state);
   const appearance = activityAppearance(activity);
   if (task.error) return <div className="hyper-activity-error" role="alert">
@@ -77,8 +105,8 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
   </div>;
   if (!task.loaded || row.id !== id || row.objective_id !== goal) return <p role="status">{t("Loading…")}</p>;
   const instructions = [...receipts.rows].reverse();
-  const canContinue = Boolean(source.id && source.digest && source.version && source.generation);
-  const conclusionLabel = t("WorkspaceAgent conclusion");
+  const lastInstructionByTurn = new Map(instructions.map(receipt => [receipt.turn_id, receipt.id]));
+  const continueWithReply = continueFrom ? (reply: RecordValue) => continueFrom(goal, reply) : undefined;
   return <div className="hyper-activity-detail">
     <header className="hyper-activity-task-heading">
       <div className="hyper-activity-task-meta">
@@ -98,36 +126,34 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
     </header>
     {(records(execution.questions).length > 0 || records(execution.approvals).length > 0 ||
       execution.has_unknown_operations === true) && <WorkspaceExecution task={row} />}
-    <TaskDetailDisclosure label={t("Instruction history")}
-      count={instructions.length ? `${instructions.length}${receipts.hasOlder ? "+" : ""}` : undefined}>
-      {instructions.length > 0 ? <ol className="hyper-task-instructions">
-        {instructions.map(receipt => <li key={text(receipt.id)}>
-          <ActivityDate value={receipt.delivered_at} />
-          <WorkspaceInstruction value={text(receipt.text)} />
-        </li>)}
-      </ol> : receipts.loading ? <p role="status">{t("Loading…")}</p> : <>
-        <ActivityDate value={row.created_at} />
-        <WorkspaceInstruction value={text(row.outcome)} />
-        {!linked && <p>{t("Awaiting delivery to the workspace")}</p>}
-      </>}
-      {receipts.error && <p role="status">{receipts.error.message}</p>}
-      {receipts.hasOlder && <Button type="button" disabled={receipts.loadingOlder}
-        onClick={() => void receipts.loadOlder()}>{t("Load earlier instructions")}</Button>}
-      {receipts.olderError && <p role="alert">{receipts.olderError}</p>}
-    </TaskDetailDisclosure>
-    <section className="hyper-activity-conclusion" aria-label={conclusionLabel}>
-      <h4>{conclusionLabel}</h4>
-      {source.id || result ? <>
-        <WorkspaceReplyContent source={source} fallback={text(result?.summary)} />
-        {Boolean(result?.created_at || (continueFrom && canContinue)) && <footer>
-          {continueFrom && canContinue &&
-            <button className="text-button hyper-activity-link" type="button" onClick={() => continueFrom(goal, source)}>
-              <Glyph name="chat" size={14} /><span>{t("Continue from this result")}</span>
-            </button>}
-          <ActivityDate value={result?.created_at} />
-        </footer>}
-      </> : <p>{t(appearance.busy || !linked ? "Waiting for a workspace reply" : "No conclusion was published.")}</p>}
-    </section>
+    {receipts.hasOlder && <Button type="button" className="hyper-task-load-earlier" disabled={receipts.loadingOlder}
+      onClick={() => void receipts.loadOlder()}>{t("Load earlier instructions")}</Button>}
+    {receipts.olderError && <p className="hyper-activity-empty" role="alert">{receipts.olderError}</p>}
+    {instructions.length > 0 && <ol className="hyper-task-timeline" aria-label={t("Assignment timeline")}>
+      {instructions.map(receipt => {
+        const reply = record(receipt.reply);
+        return <Fragment key={text(receipt.id)}>
+          <li>
+            <header className="hyper-task-timeline-heading">
+              <strong>{t("HyperAgent instruction")}</strong>
+              <ActivityDate value={receipt.delivered_at} />
+            </header>
+            <WorkspaceInstruction value={text(receipt.text)} />
+          </li>
+          {lastInstructionByTurn.get(receipt.turn_id) === receipt.id && Boolean(reply.message_id) &&
+            <TaskReplyEntry reply={reply} current={source} continueFrom={continueWithReply} />}
+        </Fragment>;
+      })}
+    </ol>}
+    {receipts.loading && !instructions.length && <p className="hyper-activity-empty" role="status">{t("Loading…")}</p>}
+    {receipts.error && <div className="hyper-activity-error" role="alert">
+      <span>{receipts.error.message}</span><Button type="button" onClick={() => void receipts.reload()}>{t("Retry")}</Button>
+    </div>}
+    {!receipts.loading && !receipts.error && !instructions.length && <p className="hyper-activity-empty">{
+      t(linked ? "No received instructions are available." : "Awaiting delivery to the workspace")
+    }</p>}
+    {appearance.busy && instructions.length > 0 && !record(instructions.at(-1)?.reply).message_id &&
+      <p className="hyper-activity-empty" role="status">{t("Waiting for a workspace reply")}</p>}
     <div className="hyper-activity-secondary">
       {Boolean(row.management_state) && <TaskDetailDisclosure label={t("Execution settings and controls")}>
         <TaskControls task={row} />

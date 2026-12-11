@@ -779,8 +779,11 @@ async def task_instructions(
     objective_id: str | None = None,
     limit: PageSize = 50,
     cursor: Cursor = None,
+    include_replies: bool = False,
 ) -> HyperInstructionPage:
-    return await coordinator.tasks.instructions(task_id, objective_id, limit, cursor)
+    return await coordinator.tasks.instructions(
+        task_id, objective_id, limit, cursor, include_replies=include_replies
+    )
 
 
 @router.get(

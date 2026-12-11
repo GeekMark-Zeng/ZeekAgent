@@ -155,7 +155,13 @@ class WorkItemQueuePort(Protocol):
     ) -> HyperTaskPage: ...
     async def get(self, task_id: str, objective_id: str | None) -> HyperTaskDetail: ...
     async def instructions(
-        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+        self,
+        task_id: str,
+        objective_id: str | None,
+        limit: int,
+        cursor: str | None,
+        *,
+        include_replies: bool = False,
     ) -> HyperInstructionPage: ...
     async def instruction_source(
         self, session: str, message: str, version: int, digest: str

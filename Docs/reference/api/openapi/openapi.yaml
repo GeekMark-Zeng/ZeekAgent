@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.179
+  version: 1.0.0-rc.180
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -618,6 +618,7 @@ components:
     HyperTaskSettingsPatch: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskSettingsPatch'}
     HyperTaskSettingsReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskSettingsReceipt'}
     HyperInstructionReceipt: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionReceipt'}
+    HyperInstructionReply: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionReply'}
     HyperInstructionSource: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionSource'}
     HyperInstructionPage: {$ref: './schemas/hyper-tasks.yaml#/HyperInstructionPage'}
     HyperTaskDetail: {$ref: './schemas/hyper-tasks.yaml#/HyperTaskDetail'}

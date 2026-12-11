@@ -188,6 +188,22 @@ class HyperTaskPage(StrictModel):
     next_cursor: str | None = None
 
 
+INSTRUCTION_REPLY_LENGTH = 220
+
+
+class HyperInstructionReply(StrictModel):
+    run_id: str
+    generation: PositiveInt
+    message_id: str
+    message_version: PositiveInt
+    message_digest: str
+    replied_at: datetime
+    excerpt: str = Field(max_length=INSTRUCTION_REPLY_LENGTH)
+    summary: str | None = Field(
+        default=None, max_length=INSTRUCTION_REPLY_LENGTH, exclude_if=lambda value: value is None
+    )
+
+
 class HyperInstructionReceipt(StrictModel):
     id: str
     source_input_id: str
@@ -199,6 +215,9 @@ class HyperInstructionReceipt(StrictModel):
     text: str
     status: Literal["delivered"] = "delivered"
     delivered_at: datetime
+    reply: HyperInstructionReply | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperInstructionPage(StrictModel):

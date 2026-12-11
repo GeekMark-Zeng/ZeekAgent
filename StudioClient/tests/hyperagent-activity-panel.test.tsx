@@ -58,7 +58,7 @@ it("adds a published result live and displays its session-owned image", async ()
     expect.objectContaining({ path: { artifact_id: "private-chart" } }));
 });
 
-it("shows the work item's conclusion beside the chat and expands its original instructions on demand", async () => {
+it("pairs each dispatch with its own brief reply and links to that original answer", async () => {
   const timestamp = "2026-12-09T08:00:00Z";
   const task = {
     id: "task-inventory", objective_id: "goal", workspace_id: "ledger", workspace_name: "Ledger",
@@ -70,7 +70,15 @@ it("shows the work item's conclusion beside the chat and expands its original in
   };
   const conclusion = "The opening balance matches the audit log.";
   const instruction = "Compare the January opening balance with the latest audit log.";
+  const steer = "Include the branch totals in the same check.";
   const followUp = "Also record which version of the ledger was checked.";
+  const firstSummary = "The amount matched the audit log.";
+  const secondSummary = "Checked the ledger against its November snapshot.";
+  const firstReply = { run_id: "run-first", generation: 1, message_id: "first-result", message_version: 1,
+    message_digest: "sha256:first", replied_at: "2026-12-09T08:03:00Z", excerpt: firstSummary };
+  const secondReply = { run_id: task.run_id, generation: 1, ...task.execution.delivery,
+    replied_at: "2026-12-09T08:07:00Z", summary: secondSummary,
+    excerpt: "The complete second reply includes a private log excerpt." };
   const responses: Record<string, unknown> = {
     getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
     listHyperConversations: { items: [{ id: "chat", title: "Inventory", latest_objective_id: "goal" }] },
@@ -87,15 +95,19 @@ it("shows the work item's conclusion beside the chat and expands its original in
     listHyperTasks: { items: [task] },
     getHyperTask: task,
     listHyperTaskInstructions: { items: [
-      { id: "follow-up", text: followUp, delivered_at: "2026-12-09T08:05:00Z" },
-      { id: "instruction", text: instruction, delivered_at: timestamp },
+      { id: "follow-up", turn_id: "turn-follow-up", text: followUp,
+        delivered_at: "2026-12-09T08:05:00Z", reply: secondReply },
+      { id: "steer", turn_id: "turn-first", text: steer,
+        delivered_at: "2026-12-09T08:02:00Z", reply: firstReply },
+      { id: "instruction", turn_id: "turn-first", text: instruction, delivered_at: timestamp, reply: firstReply },
     ] },
     getMessage: { id: "result", status: "completed", role: "assistant", session_id: "session-ledger",
-      version: 2, content_digest: "sha256:conclusion", content_blocks: [{ type: "text", text: conclusion }] },
+      version: 2, content_digest: "sha256:conclusion", content_blocks: [{ type: "text", text: secondReply.excerpt }] },
   };
   bridge.request.mockImplementation(async op => ({ status: 200, headers: {}, data: responses[op] ?? { items: [] } }));
+  const client = clientContext();
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+  render(<PreferencesProvider><ClientTestContext value={client}>
     <HyperAgentPage />
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Inventory" }));
@@ -107,13 +119,23 @@ it("shows the work item's conclusion beside the chat and expands its original in
 
   const activity = within(screen.getByRole("complementary", { name: "Activity" }));
   fireEvent.click(await activity.findByRole("button", { name: /Check the opening balance/ }));
-  expect(await activity.findByText(conclusion)).toBeTruthy();
-  expect(activity.getByRole("button", { name: "Open workspace conversation" })).toBeTruthy();
-  expect(activity.queryByText(instruction)).toBeNull();
-  expect(activity.queryByText(followUp)).toBeNull();
-
-  fireEvent.click(activity.getByText("Instruction history"));
-  expect(await activity.findByText(instruction)).toBeTruthy();
-  expect(activity.getByText(followUp)).toBeTruthy();
+  expect(await activity.findByRole("button", { name: "Open workspace conversation" })).toBeTruthy();
+  const timeline = within(await activity.findByRole("list", { name: "Assignment timeline" }));
+  await timeline.findByText(secondSummary);
+  const entries = timeline.getAllByRole("listitem");
+  expect(entries).toHaveLength(5);
+  const [firstInstruction, steeringInstruction, firstAnswer, secondInstruction, secondAnswer] = entries;
+  expect(within(firstInstruction).getByText(instruction)).toBeTruthy();
+  expect(within(steeringInstruction).getByText(steer)).toBeTruthy();
+  expect(within(firstAnswer).getByText(firstSummary)).toBeTruthy();
+  expect(within(secondInstruction).getByText(followUp)).toBeTruthy();
+  expect(within(secondAnswer).getByText(secondSummary)).toBeTruthy();
+  expect(activity.queryByText(secondReply.excerpt)).toBeNull();
   expect(chat.queryByText(instruction)).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalledWith("getMessage", expect.anything());
+  fireEvent.click(within(firstAnswer).getByRole("button", { name: "Open original reply" }));
+  expect(client.selectSession).toHaveBeenCalledWith(task.session_id, {
+    kind: "message", id: firstReply.message_id, version: 1, digest: firstReply.message_digest,
+    runId: firstReply.run_id, generation: 1,
+  });
 });

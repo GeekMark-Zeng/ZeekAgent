@@ -936,6 +936,13 @@
           maxLength: 256
         - type: 'null'
         title: Cursor
+    - name: include_replies
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+        title: Include Replies
     responses:
       '200':
         description: Successful Response

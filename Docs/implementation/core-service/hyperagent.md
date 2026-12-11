@@ -76,7 +76,7 @@ reviewed: 2026-12-09
 | `GET /api/v1/hyperagent/tasks` | 按目标、工作区或有效状态分页查询工单。就绪时间属于该项工单，暂停、停止、恢复待核对和工作区不可用时显示相应状态。 |
 | `GET …/tasks/{id}`、`GET …/tasks/{id}/dependencies` | 查询工单的原输入、请求配置及实际执行引用，或分页列出上游成果、所需交付与等待原因。可传 `objective_id` 核对所属目标。 |
 | `PATCH …/tasks/{id}/priority` | 为等待中的工单设置 `normal` 或 `urgent`。请求携带父目标、数据库代次、工单 ETag 和幂等键。回执给出已保存的优先级及新版本。 |
-| `GET …/tasks/{id}/instructions` | 按接收时间从新到旧列出已投递的指令。每条回执绑定总体目标原输入、原生 Turn、消息版本与内容摘要。游标只适用于同一数据库和工单。 |
+| `GET …/tasks/{id}/instructions` | 按接收时间从新到旧列出已投递的指令。每条回执绑定总体目标原输入、原生 Turn、消息版本与内容摘要。传 `include_replies=true` 可同时获得该轮已确认的回复摘录、汇报摘要和原回复引用。游标只适用于同一数据库和工单。 |
 | `POST …/tasks/{id}/pause`、`resume`、`stop`、`detach` | 控制单个工单。请求携带当前数据库代次、工单 ETag 和幂等键。原会话入口还会核对会话与 Run。HTTP 202 表示服务已记录本次决定，当前活动和执行结果可从工单详情查看。 |
 | `PATCH …/tasks/{id}/execution-settings` | 修改一个工单的模型、推理强度或权限。使用配置修订的 `If-Match`、幂等键、数据库代次及父子控制代次。立即换模还需标识用户看到的 Run。回执分别说明模型和权限的生效时点。 |
 | `GET /api/v1/hyperagent/agents` | 属于上述工作区的有效会话，可以按工作区筛选。优先返回会话当前占用执行位的 Run；没有占位时，显示该会话最早排队的 Turn 所属 Run。 |
@@ -142,6 +142,8 @@ reviewed: 2026-12-09
 ## 协调通知与原记录
 
 Studio 的活动列表按 HyperAgent 会话读取所有关联目标下的工单。`listHyperTasks` 的 `conversation_id` 筛选在读事务中核对会话归属，按工单创建时间和 ID 倒序寻页。`listHyperNotifications` 可以用相同会话范围读取发布结果和待办。页面游标绑定查询范围，切到另一条会话后需要重新读取。原按目标读取的操作维持原有排序。[活动范围回归](../../../CoreService/tests/api/test_hyperagent_workspace_activity.py)
+
+工单详情读取派工记录时可以同时取得回复。服务在同一读事务内批量按原生 Turn 查找当前有效的 Run，校验工单、开发记录、运行授权、代次、已确认的回复版本和内容摘要。回复最多返回 220 字符的摘录及同一 Run 的已保存结果摘要，原文通过工作区会话查看。此查询直接复用本地记录，无需调用模型。[派工与回复配对回归](../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)
 
 会话消息合并普通回合、旧版独立用户指令和已发布结果。`listHyperConversationInputs` 返回尚未由聊天回合代表的原始用户指令，防止同一条指令显示两次。阶段和最终通知可附带最多三份原答复的摘要与版本引用。界面读到的图片必须来自关联工作区会话的就绪图像附件，答复 ID、版本和摘要匹配后才读取附件内容。阶段回复、普通委托汇总和最终回复直接使用现有结果所发布的数据。
 

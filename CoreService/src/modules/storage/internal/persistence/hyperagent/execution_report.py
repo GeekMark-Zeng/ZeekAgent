@@ -4,6 +4,7 @@ from typing import Any, cast
 
 from sqlalchemy import (
     JSON,
+    Select,
     and_,
     bindparam,
     case,
@@ -17,7 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import Subquery
+from sqlalchemy.sql import ColumnElement, FromClause, Subquery
 
 from zeekagent.domain.hyper_tasks import (
     HyperCheckSummary,
@@ -37,10 +38,25 @@ from zeekagent.modules.storage.internal.persistence.development_tables import (
     developments,
 )
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
+from zeekagent.modules.storage.internal.persistence.hyperagent.tables import assignments
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import run_questions, runs
 from zeekagent.modules.storage.internal.persistence.tables import events
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
+
+
+def matches_work_item_assignment(
+    work_item_id: ColumnElement[str], development_id: ColumnElement[str]
+) -> ColumnElement[bool]:
+    return func.json_extract(
+        runs.c.snapshot_json,
+        "$.development_id",
+        "$.config_digest",
+        "$.execution_limit.id",
+        "$.execution_limit.work_item_id",
+    ) == func.json_array(
+        development_id, assignments.c.config_digest, assignments.c.run_limit_ref, work_item_id
+    )
 
 
 def latest_phase(name: str) -> Subquery:
@@ -59,20 +75,24 @@ def latest_phase(name: str) -> Subquery:
     )
 
 
-_response = latest_phase("response")
-_phase = type_coerce(_response.c.phase, JSON)
-_delivery = _phase["details"]["delivery"]
-_receipt = select(
-    _delivery["final_message_id"].as_string().label("message"),
-    _delivery["final_message_version"].as_integer().label("version"),
-    _delivery["final_message_digest"].as_string().label("digest"),
-    _delivery["verification_status"].as_string().label("verification"),
-    _delivery["user_ended"].as_boolean().label("user_ended"),
-    func.json_array_length(_response.c.phase, "$.details.delivery.files").label("files"),
-).where(
-    _phase["status"].as_string() == "completed",
-    func.json_type(_response.c.phase, "$.details.delivery.files") == "array",
-)
+def response_receipts(response: Subquery, *keys: ColumnElement[Any]) -> Select[tuple[Any, ...]]:
+    phase = type_coerce(response.c.phase, JSON)
+    delivery = phase["details"]["delivery"]
+    return select(
+        *keys,
+        delivery["final_message_id"].as_string().label("message"),
+        delivery["final_message_version"].as_integer().label("version"),
+        delivery["final_message_digest"].as_string().label("digest"),
+        delivery["verification_status"].as_string().label("verification"),
+        delivery["user_ended"].as_boolean().label("user_ended"),
+        func.json_array_length(response.c.phase, "$.details.delivery.files").label("files"),
+    ).where(
+        phase["status"].as_string() == "completed",
+        func.json_type(response.c.phase, "$.details.delivery.files") == "array",
+    )
+
+
+_receipt = response_receipts(latest_phase("response"))
 
 _verification = latest_phase("verify")
 _checks = func.json_each(_verification.c.phase, "$.details.reports").table_valued(
@@ -92,27 +112,30 @@ _check_rows = (
 )
 
 
-async def confirmed_reply(
-    connection: AsyncConnection,
-    run: RowMapping,
-    receipt: RowMapping,
-) -> HyperDeliveryReference | None:
-    query = (
+def reply_messages(
+    run_id: str | ColumnElement[str],
+    session_id: str | ColumnElement[str],
+    turn_id: str | ColumnElement[str],
+    generation: int | ColumnElement[int],
+    *,
+    source: FromClause = messages,
+) -> Select[tuple[Any, ...]]:
+    return (
         select(messages.c.id, messages.c.version, messages.c.content_digest)
+        .select_from(source)
         .join(invocations, invocations.c.id == messages.c.invocation_id)
         .join(
             session_messages,
             and_(
                 session_messages.c.message_id == messages.c.id,
-                session_messages.c.session_id == run.session_id,
+                session_messages.c.session_id == session_id,
             ),
         )
         .where(
-            messages.c.id == receipt.message,
             messages.c.role == "assistant",
             messages.c.status == "completed",
-            messages.c.owner_session_id == run.session_id,
-            messages.c.turn_id == run.turn_id,
+            messages.c.owner_session_id == session_id,
+            messages.c.turn_id == turn_id,
             or_(
                 session_messages.c.frozen_version.is_(None),
                 session_messages.c.frozen_version == messages.c.version,
@@ -123,28 +146,42 @@ async def confirmed_reply(
                 message_versions.c.version == messages.c.version,
             )
             .exists(),
-            invocations.c.run_id == run.id,
-            invocations.c.generation == run.generation,
+            invocations.c.run_id == run_id,
+            invocations.c.generation == generation,
             invocations.c.parent_id.is_(None),
             invocations.c.snapshot_json["kind"].as_string() != "subagent",
         )
     )
-    if receipt.version is None and receipt.digest is None:
-        # Older native receipts reference the answer ID. Its durable completion event
-        # must independently confirm the digest before presenting the historical result.
-        observed = (
-            select(events.c.event_id)
-            .where(
-                events.c.run_id == run.id,
-                events.c.generation == run.generation,
-                events.c.type == "message.completed",
-                events.c.invocation_id == messages.c.invocation_id,
-                events.c.payload_json["message_id"].as_string() == messages.c.id,
-                events.c.payload_json["content_digest"].as_string() == messages.c.content_digest,
-            )
-            .exists()
+
+
+def observed_reply_digest(
+    run_id: str | ColumnElement[str], generation: int | ColumnElement[int]
+) -> ColumnElement[bool]:
+    # Older receipts only recorded the final message ID. The completion event pins its digest.
+    return (
+        select(events.c.event_id)
+        .where(
+            events.c.run_id == run_id,
+            events.c.generation == generation,
+            events.c.type == "message.completed",
+            events.c.invocation_id == messages.c.invocation_id,
+            events.c.payload_json["message_id"].as_string() == messages.c.id,
+            events.c.payload_json["content_digest"].as_string() == messages.c.content_digest,
         )
-        query = query.where(observed)
+        .exists()
+    )
+
+
+async def confirmed_reply(
+    connection: AsyncConnection,
+    run: RowMapping,
+    receipt: RowMapping,
+) -> HyperDeliveryReference | None:
+    query = reply_messages(run.id, run.session_id, run.turn_id, run.generation).where(
+        messages.c.id == receipt.message
+    )
+    if receipt.version is None and receipt.digest is None:
+        query = query.where(observed_reply_digest(run.id, run.generation))
     else:
         query = query.where(
             messages.c.version == receipt.version, messages.c.content_digest == receipt.digest

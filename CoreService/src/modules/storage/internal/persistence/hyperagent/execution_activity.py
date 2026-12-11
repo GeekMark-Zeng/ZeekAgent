@@ -7,6 +7,9 @@ from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.modules.storage.internal.persistence.continuation_tables import run_continuations
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
 from zeekagent.modules.storage.internal.persistence.hyperagent.copy_blockers import FAILED_COPY
+from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import (
+    matches_work_item_assignment,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_task_scope import (
     task_requires_review,
 )
@@ -92,19 +95,7 @@ def with_execution(source: FromClause) -> FromClause:
                 runs.c.id == assignments.c.run_id,
                 runs.c.generation == assignments.c.generation,
                 runs.c.session_id == sessions.c.id,
-                func.json_extract(
-                    runs.c.snapshot_json,
-                    "$.development_id",
-                    "$.config_digest",
-                    "$.execution_limit.id",
-                    "$.execution_limit.work_item_id",
-                )
-                == func.json_array(
-                    work_items.c.development_id,
-                    assignments.c.config_digest,
-                    assignments.c.run_limit_ref,
-                    work_items.c.id,
-                ),
+                matches_work_item_assignment(work_items.c.id, work_items.c.development_id),
             ),
         )
     )

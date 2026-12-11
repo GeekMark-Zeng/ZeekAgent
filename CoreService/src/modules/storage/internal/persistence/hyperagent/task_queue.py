@@ -496,11 +496,19 @@ class WorkItemQueue:
         )
 
     async def instructions(
-        self, task_id: str, objective_id: str | None, limit: int, cursor: str | None
+        self,
+        task_id: str,
+        objective_id: str | None,
+        limit: int,
+        cursor: str | None,
+        *,
+        include_replies: bool = False,
     ) -> HyperInstructionPage:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
-            return await instruction_page(connection, task_id, objective_id, limit, cursor)
+            return await instruction_page(
+                connection, task_id, objective_id, limit, cursor, include_replies=include_replies
+            )
 
     async def instruction_source(
         self, session: str, message: str, version: int, digest: str

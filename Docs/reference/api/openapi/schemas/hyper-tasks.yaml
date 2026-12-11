@@ -960,6 +960,24 @@ HyperInstructionSource:
     input_id: {type: string}
     input_revision: {type: integer, minimum: 1}
     database_epoch: {type: string}
+HyperInstructionReply:
+  type: object
+  additionalProperties: false
+  properties:
+    run_id: {type: string, title: Run Id}
+    generation: {type: integer, minimum: 1.0, title: Generation}
+    message_id: {type: string, title: Message Id}
+    message_version: {type: integer, minimum: 1.0, title: Message Version}
+    message_digest: {type: string, title: Message Digest}
+    replied_at: {type: string, format: date-time, title: Replied At}
+    excerpt: {type: string, maxLength: 220, title: Excerpt}
+    summary:
+      anyOf:
+      - {type: string, maxLength: 220}
+      - {type: 'null'}
+      title: Summary
+  required: [run_id, generation, message_id, message_version, message_digest, replied_at, excerpt]
+  title: HyperInstructionReply
 HyperInstructionReceipt:
   properties:
     id:
@@ -997,6 +1015,10 @@ HyperInstructionReceipt:
       type: string
       format: date-time
       title: Delivered At
+    reply:
+      anyOf:
+      - $ref: '../openapi.yaml#/components/schemas/HyperInstructionReply'
+      - type: 'null'
   additionalProperties: false
   type: object
   required:

@@ -462,6 +462,67 @@ async def test_restart_preserves_an_undelivered_input_and_its_idempotency_key(tm
             assert (await client.get(excerpt_url, params=stale)).status_code == 404
 
 
+async def test_instruction_history_pairs_each_dispatch_with_its_own_reply(tmp_path):
+    path = tmp_path / "billing"
+    outcome = "Inspect the billing total"
+    async with dispatch_service(
+        tmp_path, [{"outcome": outcome, "workspace_reference": str(path)}], hold_execution=True
+    ) as (app, client, release, _, calls):
+        await register(client, path)
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, f'For "{path}": inspect the billing total.', "start")
+        (task,) = await dispatched(client, goal, 1)
+        task_url = f"{ROOT}/tasks/{task['id']}"
+        instructions = task_url + "/instructions"
+        options = {"objective_id": goal, "limit": 1, "include_replies": True}
+        (pending,) = (await client.get(instructions, params=options)).json()["items"]
+        assert "reply" not in pending
+        release.set()
+        first = await wait_status(client, task["run_id"], "succeeded")
+        await send(client, goal, epoch, f'For "{path}": also check the invoice date.', "followup")
+        async with asyncio.timeout(10):
+            while True:
+                committed = app.state.connections.business.events_committed
+                current = (await client.get(task_url)).json()
+                if current["run_id"] != first["id"]:
+                    break
+                await committed.wait()
+        second = await wait_status(client, current["run_id"], "succeeded")
+        before = len(calls)
+        page = (await client.get(instructions, params=options)).json()
+        for run in (second, first):
+            (receipt,) = page["items"]
+            assert receipt["turn_id"] == run["turn_id"]
+            delivery = next(
+                phase["details"]["delivery"]
+                for phase in reversed(run["phases"])
+                if phase["phase"] == "response" and phase["status"] == "completed"
+            )
+            reply = receipt["reply"]
+            assert (
+                reply["run_id"],
+                reply["generation"],
+                reply["message_id"],
+                reply["excerpt"],
+            ) == (run["id"], run["generation"], delivery["final_message_id"], "Hello")
+            message = (await client.get(f"/api/v1/messages/{reply['message_id']}")).json()
+            assert (reply["message_version"], reply["message_digest"], message["turn_id"]) == (
+                message["version"],
+                message["content_digest"],
+                receipt["turn_id"],
+            )
+            if run == second:
+                assert page["next_cursor"]
+                page = (
+                    await client.get(
+                        instructions, params={**options, "cursor": page["next_cursor"]}
+                    )
+                ).json()
+        assert page["next_cursor"] is None
+        assert all("reply" not in row for row in (await client.get(instructions)).json()["items"])
+        assert len(calls) == before
+
+
 async def test_a_native_turn_winning_admission_receives_the_queued_followup_once(
     tmp_path, monkeypatch
 ):

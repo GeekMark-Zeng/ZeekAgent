@@ -5,6 +5,14 @@ reviewed: 2026-12-09
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-11 同一时间线上的派工与回复
+
+打开任务详情即可按轮查看 HyperAgent 指令与 Workspace Agent 回复摘要。同一原生回合的多条指令共用一条回复。摘要优先读取已保存的工单汇报，也可取已确认答复的简短摘录。「查看原回复」按会话、消息版本与内容摘要定位原答复。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展)
+
+服务端按页关联派工与答复，专项回归覆盖待回复、跨页配对、旧回执、摘要和授权溯源。客户端回归核对了两轮的排列、追加指令的合并及原答复跳转。[服务端配对回归](../../../../CoreService/tests/api/test_hyperagent_directed_inputs.py) · [工作区归属回归](../../../../CoreService/tests/api/test_hyperagent_execution_reports.py) · [客户端回归](../../../../StudioClient/tests/hyperagent-activity-panel.test.tsx)
+
+更新内置服务后，用生产构建打开 ZeekTest 的 LumenBoard 历史工单。在 328 和 513 像素宽的侧栏确认两次指令均紧跟各自的回复摘要，点击第一轮摘要的链接定位到该轮完整答复。
+
 ## 2026-12-11 派工记录时间线
 
 展开「派工记录」后，时间线按派发顺序串起每条指令，最新一条用蓝点标记。结论仍用独立卡片展示。在 ZeekTest 的 LumenBoard 历史工单上查看了单次派工，在 513 和 328 像素宽的侧栏核对了两次派工的连接线、文字换行和原派工详情入口。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展)

@@ -79,7 +79,7 @@ async def test_a_result_with_a_withdrawn_model_route_exposes_only_its_receipt(tm
         context, _ = await RunDeliveryContext(database, run).outcomes(
             check_name="acceptance", assigned=[AssignedOutcome("input", 0, len(original), original)]
         )
-        facts, _ = json.JSONDecoder().raw_decode(context[context.index("{"):])
+        facts, _ = json.JSONDecoder().raw_decode(context[context.index("{") :])
         assert facts["local_result_publication"] == receipt
         assert "candidate" not in facts["local_result_publication"]
 
@@ -251,6 +251,13 @@ async def test_only_the_owned_generation_and_published_content_can_supply_an_ans
             )
         detail = (await client.get(path)).json()
         execution = detail["execution"]
+        timeline = await client.get(path + "/instructions", params={"include_replies": True})
+        assert timeline.status_code == 200, timeline.text
+        (instruction,) = timeline.json()["items"]
+        if receipt_kind in {"legacy", "old_check"}:
+            assert instruction["reply"]["message_digest"] == original["message_digest"]
+        else:
+            assert "reply" not in instruction
         assert detail["closure"] == "open"
         if receipt_kind == "different_grant":
             assert (detail["activity"], detail["run_id"], execution) == (

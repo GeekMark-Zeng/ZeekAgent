@@ -14,6 +14,9 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     session_messages,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory import DirectoryCursor
+from zeekagent.modules.storage.internal.persistence.hyperagent.instruction_replies import (
+    instruction_replies,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, work_items
 from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
 from zeekagent.modules.storage.internal.persistence.transactions import database_epoch
@@ -36,7 +39,13 @@ delivered_instructions = session_messages.join(
 
 
 async def instruction_page(
-    conn: AsyncConnection, task: str, objective: str | None, limit: int, cursor: str | None
+    conn: AsyncConnection,
+    task: str,
+    objective: str | None,
+    limit: int,
+    cursor: str | None,
+    *,
+    include_replies: bool = False,
 ) -> HyperInstructionPage:
     query = select(work_items.c.objective_id, work_items.c.session_id).where(
         work_items.c.id == task
@@ -80,9 +89,18 @@ async def instruction_page(
         .mappings()
         .all()
     )
+    page = rows[:limit]
+    replies = {}
+    if include_replies and page:
+        replies = await instruction_replies(conn, task, {row.turn_id for row in page})
     results = [
-        HyperInstructionReceipt.model_validate({k: v for k, v in row.items() if k != "ordinal"})
-        for row in rows[:limit]
+        HyperInstructionReceipt.model_validate(
+            {
+                **{key: value for key, value in row.items() if key != "ordinal"},
+                "reply": replies.get(row.turn_id),
+            }
+        )
+        for row in page
     ]
     return HyperInstructionPage(
         items=results,

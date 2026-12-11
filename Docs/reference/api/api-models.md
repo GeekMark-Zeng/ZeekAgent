@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.179; 540 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.180; 541 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1865,6 +1865,22 @@ Additional properties: false. Conditional definitions: none.
 | text | yes | `string` |  |
 | status | no | `"delivered"` | default: "delivered" |
 | delivered_at | yes | `string` | format: "date-time" |
+| reply | no | `(Schemas["HyperInstructionReply"] \| null)` |  |
+
+## HyperInstructionReply
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` |  |
+| generation | yes | `number` | minimum: 1 |
+| message_id | yes | `string` |  |
+| message_version | yes | `number` | minimum: 1 |
+| message_digest | yes | `string` |  |
+| replied_at | yes | `string` | format: "date-time" |
+| excerpt | yes | `string` | maxLength: 220 |
+| summary | no | `(string \| null)` |  |
 
 ## HyperInstructionSource
 
