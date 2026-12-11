@@ -174,13 +174,40 @@
 .hyper-task-disclosure-body { display: grid; gap: 8px; padding: 5px 12px 12px; overflow-wrap: anywhere; }
 .hyper-task-disclosure-body > p { margin: 0; padding: 0; }
 .hyper-task-instructions {
+  --instruction-gap: 14px;
   display: grid;
-  gap: 12px;
+  gap: var(--instruction-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.hyper-task-instructions > li { display: grid; gap: 4px; }
+.hyper-task-instructions > li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 17px;
+}
+.hyper-task-instructions > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 6px;
+  inset-block-start: .5rem;
+  inline-size: 1px;
+  block-size: calc(100% + var(--instruction-gap));
+  background: var(--line);
+}
+.hyper-task-instructions > li::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 3px;
+  inset-block-start: calc(.5rem - 3.5px);
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.hyper-task-instructions > li:last-child::after { background: var(--blue); }
+.hyper-task-instructions > li > time { line-height: 1rem; font-variant-numeric: tabular-nums; }
 .hyper-task-disclosure-body .workspace-instruction .markdown-body p { padding: 0; color: inherit; }
 .hyper-task-instructions .markdown-body > :last-child { margin-block-end: 0; }
 .hyper-task-disclosure-body time, .hyper-activity-conclusion time {

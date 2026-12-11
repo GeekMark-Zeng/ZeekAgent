@@ -5,6 +5,10 @@ reviewed: 2026-12-09
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-11 派工记录时间线
+
+展开「派工记录」后，时间线按派发顺序串起每条指令，最新一条用蓝点标记。结论仍用独立卡片展示。在 ZeekTest 的 LumenBoard 历史工单上查看了单次派工，在 513 和 328 像素宽的侧栏核对了两次派工的连接线、文字换行和原派工详情入口。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展)
+
 ## 2026-12-11 简化 HyperAgent 任务详情
 
 任务详情将工作区和状态并排放在任务标题上方，工作区结论使用独立的阅读区域。移除指令和结论之间的时间线及次要分隔线。「派工记录」默认收起，可查看每次派发的原指令和时间。执行设置、证据及依赖按需展开，待处理的执行问题在详情上方显示。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展)
