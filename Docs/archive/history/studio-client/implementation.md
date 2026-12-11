@@ -5,6 +5,12 @@ reviewed: 2026-12-09
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-11 简化 HyperAgent 任务详情
+
+任务详情将工作区和状态并排放在任务标题上方，工作区结论使用独立的阅读区域。移除指令和结论之间的时间线及次要分隔线。「派工记录」默认收起，可查看每次派发的原指令和时间。执行设置、证据及依赖按需展开，待处理的执行问题在详情上方显示。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展)
+
+在 ZeekTest 的 LumenBoard 历史工单上检查了 1,442 和 731 像素宽的 Electron 窗口。默认可直接阅读完整结论，展开后能查看两次派工，窄窗可打开活动抽屉并通过「打开工作区会话」定位原答复。[客户端回归](../../../../StudioClient/tests/hyperagent-activity-panel.test.tsx)
+
 ## 2026-12-10 HyperAgent 对话与活动分栏
 
 主对话以文字和图片气泡连续呈现同一条会话的内容。右侧活动按日期列出派发与接续的工单。点开工单可以核对原指令、对应的 WorkspaceAgent 结论和原执行链接。工作区选择和执行操作移入活动，原有审批、隔离和恢复判断由服务核对。服务端新增会话范围的工单、通知和旧输入查询，避免切换目标时丢失会话历史。[客户端使用指南](../../../guides/studio-client.md#阅读协调进展) · [服务端实现](../../../implementation/core-service/hyperagent.md#协调通知与原记录)

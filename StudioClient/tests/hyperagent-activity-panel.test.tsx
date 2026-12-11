@@ -58,7 +58,7 @@ it("adds a published result live and displays its session-owned image", async ()
     expect.objectContaining({ path: { artifact_id: "private-chart" } }));
 });
 
-it("keeps task records beside the chat and opens the work item's actual instruction and conclusion", async () => {
+it("shows the work item's conclusion beside the chat and expands its original instructions on demand", async () => {
   const timestamp = "2026-12-09T08:00:00Z";
   const task = {
     id: "task-inventory", objective_id: "goal", workspace_id: "ledger", workspace_name: "Ledger",
@@ -70,6 +70,7 @@ it("keeps task records beside the chat and opens the work item's actual instruct
   };
   const conclusion = "The opening balance matches the audit log.";
   const instruction = "Compare the January opening balance with the latest audit log.";
+  const followUp = "Also record which version of the ledger was checked.";
   const responses: Record<string, unknown> = {
     getHyperAgent: { database_epoch: "activity-db", enabled: true, dispatch_enabled: true },
     listHyperConversations: { items: [{ id: "chat", title: "Inventory", latest_objective_id: "goal" }] },
@@ -85,7 +86,10 @@ it("keeps task records beside the chat and opens the work item's actual instruct
         label: conclusion, workspace_name: "Ledger", session_id: "session-ledger", workspace_id: "ledger" } }] },
     listHyperTasks: { items: [task] },
     getHyperTask: task,
-    listHyperTaskInstructions: { items: [{ id: "instruction", text: instruction, delivered_at: timestamp }] },
+    listHyperTaskInstructions: { items: [
+      { id: "follow-up", text: followUp, delivered_at: "2026-12-09T08:05:00Z" },
+      { id: "instruction", text: instruction, delivered_at: timestamp },
+    ] },
     getMessage: { id: "result", status: "completed", role: "assistant", session_id: "session-ledger",
       version: 2, content_digest: "sha256:conclusion", content_blocks: [{ type: "text", text: conclusion }] },
   };
@@ -103,8 +107,13 @@ it("keeps task records beside the chat and opens the work item's actual instruct
 
   const activity = within(screen.getByRole("complementary", { name: "Activity" }));
   fireEvent.click(await activity.findByRole("button", { name: /Check the opening balance/ }));
-  expect(await activity.findByText(instruction)).toBeTruthy();
   expect(await activity.findByText(conclusion)).toBeTruthy();
   expect(activity.getByRole("button", { name: "Open workspace conversation" })).toBeTruthy();
+  expect(activity.queryByText(instruction)).toBeNull();
+  expect(activity.queryByText(followUp)).toBeNull();
+
+  fireEvent.click(activity.getByText("Instruction history"));
+  expect(await activity.findByText(instruction)).toBeTruthy();
+  expect(activity.getByText(followUp)).toBeTruthy();
   expect(chat.queryByText(instruction)).toBeNull();
 });

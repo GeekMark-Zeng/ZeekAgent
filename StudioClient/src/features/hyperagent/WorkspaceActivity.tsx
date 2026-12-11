@@ -38,6 +38,17 @@ function ActivityDate({ value, day = false }: { value: unknown; day?: boolean })
   return <time dateTime={valueText} data-no-i18n>{label}</time>;
 }
 
+function TaskDetailDisclosure({ label, count, children }: { label: string; count?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <details className="hyper-task-disclosure" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>
+      <span>{label}</span>
+      {count && <small>{count}</small>}
+    </summary>
+    {open && <div className="hyper-task-disclosure-body">{children}</div>}
+  </details>;
+}
+
 function WorkActivityDetail({ selected, epoch, continueFrom }: {
   selected: ActivitySelection; epoch: string; continueFrom?: (goal: string, source: RecordValue) => void;
 }) {
@@ -61,72 +72,71 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
     report.session_id === row.session_id && report.run_id === row.run_id && report.generation === execution.generation);
   const activity = text(row.activity || row.state);
   const appearance = activityAppearance(activity);
-  const [technical, setTechnical] = useState(false);
-  const [extra, setExtra] = useState(false);
   if (task.error) return <div className="hyper-activity-error" role="alert">
     <span>{task.error.message}</span><Button onClick={() => void task.reload()}>{t("Retry")}</Button>
   </div>;
   if (!task.loaded || row.id !== id || row.objective_id !== goal) return <p role="status">{t("Loading…")}</p>;
   const instructions = [...receipts.rows].reverse();
-  return <>
+  const canContinue = Boolean(source.id && source.digest && source.version && source.generation);
+  const conclusionLabel = t("WorkspaceAgent conclusion");
+  return <div className="hyper-activity-detail">
     <header className="hyper-activity-task-heading">
-      <div className="hyper-activity-icon" data-tone={appearance.tone}><Glyph name={appearance.icon} size={19} /></div>
-      <div>
-        <h3 tabIndex={-1} data-no-i18n>{text(row.outcome) || selected.title}</h3>
-        <p><span data-no-i18n>{text(row.workspace_name)}</span>{" · "}
-          <span data-tone={appearance.tone}>{t(activityLabels[activity] || "Source unavailable")}</span></p>
-      </div>
-    </header>
-    {linked && <button type="button" className="text-button hyper-activity-session"
-      onClick={() => openNoticeWorkspace(client, source.id && source.digest ? source : { ...source, kind: "session" })}>
-      <Glyph name="chat" size={15} />{t("Open workspace conversation")}<Glyph name="right" size={13} />
-    </button>}
-    <ol className="hyper-activity-timeline">
-      <li>
-        <span className="hyper-activity-step-icon"><Glyph name="branch" size={14} /></span>
-        <section>
-          <h4>{t("HyperAgent instruction")}</h4>
-          {instructions.length > 0 ? instructions.map(receipt => <div className="hyper-activity-step-body" key={text(receipt.id)}>
-            <WorkspaceInstruction value={text(receipt.text)} />
-            <ActivityDate value={receipt.delivered_at} />
-          </div>) : <div className="hyper-activity-step-body">
-            <WorkspaceInstruction value={text(row.outcome)} />
-            {!linked && <span>{t("Awaiting delivery to the workspace")}</span>}
-            <ActivityDate value={row.created_at} />
-          </div>}
-          {receipts.error && <p role="status">{receipts.error.message}</p>}
-          {receipts.hasOlder && <Button type="button" disabled={receipts.loadingOlder}
-            onClick={() => void receipts.loadOlder()}>{t("Load earlier instructions")}</Button>}
-        </section>
-      </li>
-      <li>
-        <span className="hyper-activity-step-icon" data-tone={appearance.tone}>
-          <Glyph name={source.id || result ? "check" : appearance.icon} size={14} />
+      <div className="hyper-activity-task-meta">
+        {Boolean(row.workspace_name) && <span className="hyper-activity-workspace" data-no-i18n>
+          <Glyph name="folder" size={15} />{text(row.workspace_name)}
+        </span>}
+        <span className="hyper-activity-task-state" data-tone={appearance.tone}>
+          <Glyph name={appearance.icon} size={14} className={appearance.busy ? "hyper-spinning" : undefined} />
+          {t(activityLabels[activity] || "Source unavailable")}
         </span>
-        <section>
-          <h4>{t("WorkspaceAgent conclusion")}</h4>
-          {source.id || result ? <div className="hyper-activity-step-body">
-            <WorkspaceReplyContent source={source} fallback={text(result?.summary)} />
-            <ActivityDate value={result?.created_at} />
-            {continueFrom && Boolean(source.id && source.digest && source.version && source.generation) &&
-              <button className="text-button" type="button" onClick={() => continueFrom(goal, source)}>
-                <Glyph name="chat" size={13} />{t("Continue from this result")}
-              </button>}
-          </div> : <p>{t(appearance.busy || !linked ? "Waiting for a workspace reply" : "No conclusion was published.")}</p>}
-        </section>
-      </li>
-    </ol>
+      </div>
+      <h3 data-no-i18n>{text(row.outcome) || selected.title}</h3>
+      {linked && <button type="button" className="text-button hyper-activity-link"
+        onClick={() => openNoticeWorkspace(client, source.id && source.digest ? source : { ...source, kind: "session" })}>
+        <Glyph name="chat" size={15} /><span>{t("Open workspace conversation")}</span><Glyph name="right" size={13} />
+      </button>}
+    </header>
     {(records(execution.questions).length > 0 || records(execution.approvals).length > 0 ||
       execution.has_unknown_operations === true) && <WorkspaceExecution task={row} />}
-    {row.management_state && <details className="hyper-activity-tools" onToggle={event => setTechnical(event.currentTarget.open)}>
-      <summary>{t("Execution settings and controls")}</summary>
-      {technical && <TaskControls task={row} />}
-    </details>}
-    <details className="hyper-activity-tools" onToggle={event => setExtra(event.currentTarget.open)}>
-      <summary>{t("Evidence and dependencies")}</summary>
-      {extra && <TaskDetail row={row} goal={goal} focused />}
-    </details>
-  </>;
+    <TaskDetailDisclosure label={t("Instruction history")}
+      count={instructions.length ? `${instructions.length}${receipts.hasOlder ? "+" : ""}` : undefined}>
+      {instructions.length > 0 ? <ol className="hyper-task-instructions">
+        {instructions.map(receipt => <li key={text(receipt.id)}>
+          <ActivityDate value={receipt.delivered_at} />
+          <WorkspaceInstruction value={text(receipt.text)} />
+        </li>)}
+      </ol> : receipts.loading ? <p role="status">{t("Loading…")}</p> : <>
+        <ActivityDate value={row.created_at} />
+        <WorkspaceInstruction value={text(row.outcome)} />
+        {!linked && <p>{t("Awaiting delivery to the workspace")}</p>}
+      </>}
+      {receipts.error && <p role="status">{receipts.error.message}</p>}
+      {receipts.hasOlder && <Button type="button" disabled={receipts.loadingOlder}
+        onClick={() => void receipts.loadOlder()}>{t("Load earlier instructions")}</Button>}
+      {receipts.olderError && <p role="alert">{receipts.olderError}</p>}
+    </TaskDetailDisclosure>
+    <section className="hyper-activity-conclusion" aria-label={conclusionLabel}>
+      <h4>{conclusionLabel}</h4>
+      {source.id || result ? <>
+        <WorkspaceReplyContent source={source} fallback={text(result?.summary)} />
+        {Boolean(result?.created_at || (continueFrom && canContinue)) && <footer>
+          {continueFrom && canContinue &&
+            <button className="text-button hyper-activity-link" type="button" onClick={() => continueFrom(goal, source)}>
+              <Glyph name="chat" size={14} /><span>{t("Continue from this result")}</span>
+            </button>}
+          <ActivityDate value={result?.created_at} />
+        </footer>}
+      </> : <p>{t(appearance.busy || !linked ? "Waiting for a workspace reply" : "No conclusion was published.")}</p>}
+    </section>
+    <div className="hyper-activity-secondary">
+      {Boolean(row.management_state) && <TaskDetailDisclosure label={t("Execution settings and controls")}>
+        <TaskControls task={row} />
+      </TaskDetailDisclosure>}
+      <TaskDetailDisclosure label={t("Evidence and dependencies")}>
+        <TaskDetail row={row} goal={goal} focused />
+      </TaskDetailDisclosure>
+    </div>
+  </div>;
 }
 
 function TargetActivity({ selected, epoch, enabled, openTask }: {
