@@ -1,7 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BridgeEvent, ServiceEvent } from "../../src/bridge/protocol";
+import { maxStreamBatch, type StreamMessage } from "../shared/stream-packet";
 import { CoreClient } from "./http";
 import { errorDetail, failure, networkError } from "./errors";
+export type BatchSink = (events: readonly StreamMessage[]) => Promise<boolean>;
 export type EventSink = (event: BridgeEvent) => Promise<boolean>;
 export interface Subscription {
   subscription_id: string;
@@ -100,12 +102,57 @@ export class SseDecoder {
   }
 }
 
+function serviceMessage(frame: SseFrame, input: Subscription): StreamMessage | undefined {
+  let event: ServiceEvent;
+  try {
+    event = JSON.parse(frame.data);
+  } catch {
+    throw failure("invalid_sse", "Service event data was not JSON.");
+  }
+  if (!event || typeof event !== "object" || !frame.id) {
+    throw failure("invalid_sse", "A persistent service event is missing its cursor or data.");
+  }
+  if (input.exclude_deltas && event.type?.endsWith(".delta")) return;
+  return { type: "stream_event", subscription_id: input.subscription_id, cursor: frame.id, event };
+}
+
+// Only group complete frames already available in the same network read. A live
+// event never waits for a timer or another read. Large frames travel alone.
+function* deliveryGroups(frames: SseFrame[], input: Subscription, grouped: boolean) {
+  let pending: StreamMessage[] = [];
+  let last: SseFrame | undefined;
+  let bytes = 0;
+  for (const frame of frames) {
+    const size = grouped ? Buffer.byteLength(frame.data) + Buffer.byteLength(frame.id ?? "") : 0;
+    if (last && (!grouped || pending.length >= maxStreamBatch || bytes + size > 64 * 1024)) {
+      yield { events: pending, last };
+      pending = [];
+      bytes = 0;
+      last = undefined;
+    }
+    try {
+      const message = serviceMessage(frame, input);
+      if (message) pending.push(message);
+    } catch (error) {
+      // Give the consumer the valid prefix before reporting a malformed later frame.
+      if (last) yield { events: pending, last };
+      throw error;
+    }
+    last = frame;
+    bytes += size;
+  }
+  if (last) yield { events: pending, last };
+}
+
 export async function subscribe(
   client: CoreClient,
   input: Subscription,
   signal: AbortSignal,
   sink: EventSink,
+  batchSink?: BatchSink,
 ) {
+  const group = batchSink && input.exclude_deltas && !input.workspace_id && !input.run_id && !input.session_id
+    ? batchSink : undefined;
   let cursor = input.after;
   let delay = 500;
   const state = (name: string, error?: unknown) =>
@@ -148,31 +195,13 @@ export async function subscribe(
         const decoder = new SseDecoder();
         for await (const bytes of response) {
           signal.throwIfAborted();
-          for (const frame of decoder.push(bytes)) {
-            let event: ServiceEvent;
-            try {
-              event = JSON.parse(frame.data);
-            } catch {
-              throw failure("invalid_sse", "Service event data was not JSON.");
-            }
-            if (!event || typeof event !== "object" || !frame.id)
-              throw failure(
-                "invalid_sse",
-                "A persistent service event is missing its cursor or data.",
-              );
-            if (!(input.exclude_deltas && event.type?.endsWith(".delta"))) {
-              if (
-                !(await sink({
-                  type: "stream_event",
-                  subscription_id: input.subscription_id,
-                  cursor: frame.id,
-                  event,
-                }))
-              )
-                return;
-            }
-            cursor = frame.id;
-            delay = Math.max(250, Math.min(frame.retry ?? 500, 10000));
+          for (const { events, last } of deliveryGroups(decoder.push(bytes), input, !!group)) {
+            signal.throwIfAborted();
+            if (group && events.length > 1) {
+              if (!(await group(events))) return;
+            } else if (events.length && !(await sink(events[0]))) return;
+            cursor = last.id;
+            delay = Math.max(250, Math.min(last.retry ?? 500, 10000));
           }
         }
       } finally {

@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 全局事件按已收到的帧合并交付
+
+主进程全局订阅对已就绪的事件做有上限的合并。使用同一套签名游标、消费确认、超时和恢复规则，更新对页面仍逐条可见。运行与会话订阅保持原交付方式。桌面传输、事件、回调、并发和重连专项 57 项通过。
+
+使用同一服务代码、同一组 200 条本地测试审批和 102,400 条普通事件对比。到最后一条审批可点击时，测试窗口累计发送的消费确认从 103,710 次降至 9,087 次。普通负载 P95 为 234.27 / 230.95 ms，积压组为 385.62 / 391.58 ms。这次变更主要减少跨进程往返，不能单凭这两轮说明界面等待缩短。完整配置见[并发验收](../../../verification/concurrency.md)。
+
 ## 2026-12-12 统一 HyperAgent 的会话消息与阅读回执
 
 删除了未接入实际窗口的旧版消息列表，原先单测使用的历史、引用、恢复与工作区指令场景改为直接经过生产组件。合并后，未通过的交付结论、审批、问题、派工摘要、工作区选择、设置与目录回执都能回到原会话。进度只在对应目标运行时刷新，未授权的审批和恢复操作仍留给用户。工作区跟进默认先展示接收数，查看明细时才展开。编辑草稿时历史消息无需随每次击键重建。

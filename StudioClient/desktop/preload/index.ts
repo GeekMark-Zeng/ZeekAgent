@@ -9,6 +9,7 @@ import {
 } from "../shared/bridge";
 import type { BridgeEvent } from "../../src/bridge/protocol";
 import type { Delivery } from "../ipc/delivery";
+import { maxStreamBatch, type StreamPacket } from "../shared/stream-packet";
 import type { BrowserState } from "../browser/contract";
 import {
   isBrowserTabId,
@@ -87,21 +88,34 @@ ipcRenderer.on("studio:progress", (_event, value: Delivery) => {
 });
 ipcRenderer.on(
   "studio:stream",
-  (_event, value: { event: BridgeEvent; sequence: number; epoch: string }) => {
+  (_event, value: Delivery<StreamPacket>) => {
     const event = value.event;
     if (!("subscription_id" in event)) return;
     const listener = streams.get(event.subscription_id);
     if (!listener) return;
     try {
-      listener(event);
+      if (event.type === "stream_batch") {
+        if (!Array.isArray(event.events) || !event.events.length || event.events.length > maxStreamBatch ||
+          event.events.some(item => item.type !== "stream_event" || item.subscription_id !== event.subscription_id)) {
+          throw new Error("Invalid stream batch.");
+        }
+        for (const item of event.events) {
+          listener(item);
+          if (streams.get(event.subscription_id) !== listener) return;
+        }
+      } else {
+        listener(event);
+      }
       ipcRenderer.send("studio:ack", {
         id: event.subscription_id,
         sequence: value.sequence,
         epoch: value.epoch,
       });
     } catch {
-      streams.delete(event.subscription_id);
-      void ipcRenderer.invoke("studio:cancel", event.subscription_id);
+      if (streams.get(event.subscription_id) === listener) {
+        streams.delete(event.subscription_id);
+        void ipcRenderer.invoke("studio:cancel", event.subscription_id);
+      }
     }
   },
 );

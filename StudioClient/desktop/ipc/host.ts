@@ -20,6 +20,7 @@ import { CoreClient } from "../transport/http";
 import { requestLane } from "../transport/capacity";
 import { errorDetail, failure } from "../transport/errors";
 import type { Subscription } from "../transport/sse";
+import type { StreamPacket } from "../shared/stream-packet";
 import {
   createDirectTransport,
   type ServiceTransport,
@@ -460,7 +461,7 @@ export class DesktopHost {
     const registration = this.activity.begin(input.subscription_id, "stream");
     const epoch = this.documentEpoch;
     const signal = registration.controller.signal;
-    const delivery = new AcknowledgedDelivery(
+    const delivery = new AcknowledgedDelivery<StreamPacket>(
       (value) => this.window.studioContents.send("studio:stream", value),
       () => {
         if (!this.window.isDestroyed() && epoch === this.documentEpoch)
@@ -484,7 +485,7 @@ export class DesktopHost {
     this.acks.set(input.subscription_id, (ack, generation) =>
       delivery.acknowledge(ack, generation),
     );
-    const send = async (event: BridgeEvent) => {
+    const send = async (event: StreamPacket) => {
       if (
         signal.aborted ||
         epoch !== this.documentEpoch ||
@@ -494,7 +495,9 @@ export class DesktopHost {
       return await delivery.send(event, signal);
     };
     void client
-      .subscribe(input, signal, send)
+      .subscribe(input, signal, send, events => send({
+        type: "stream_batch", subscription_id: input.subscription_id, events,
+      }))
       .catch((error) =>
         this.log.record("stream_failed", { code: errorDetail(error).code }),
       )

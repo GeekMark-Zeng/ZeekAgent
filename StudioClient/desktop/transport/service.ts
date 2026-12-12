@@ -3,7 +3,7 @@ import type {
   ServiceResponse,
 } from "../../src/bridge/protocol";
 import { CoreClient } from "./http";
-import { subscribe, type EventSink, type Subscription } from "./sse";
+import { subscribe, type BatchSink, type EventSink, type Subscription } from "./sse";
 import { download, upload } from "./files";
 import { networkError } from "./errors";
 
@@ -18,6 +18,7 @@ export interface ServiceTransport {
     input: Subscription,
     signal: AbortSignal,
     sink: EventSink,
+    batchSink?: BatchSink,
   ): Promise<void>;
   upload(
     input: UploadInput,
@@ -37,7 +38,7 @@ export type TransportFactory = (controlClient: CoreClient) => ServiceTransport;
 export const createDirectTransport: TransportFactory = (client) => ({
   endpoint: client.endpoint,
   request: (input, signal) => client.request(input, signal),
-  subscribe: (input, signal, sink) => subscribe(client, input, signal, sink),
+  subscribe: (input, signal, sink, batchSink) => subscribe(client, input, signal, sink, batchSink),
   upload: (input, signal, sink) =>
     upload(client, input, signal, sink).catch((error) => {
       throw networkError(error, signal.aborted);

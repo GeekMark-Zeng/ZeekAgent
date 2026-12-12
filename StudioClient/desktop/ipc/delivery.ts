@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { BridgeEvent } from "../../src/bridge/protocol";
 
-export interface Delivery { event: BridgeEvent; sequence: number; epoch: string }
-export class AcknowledgedDelivery {
+export interface Delivery<T = BridgeEvent> { event: T; sequence: number; epoch: string }
+export class AcknowledgedDelivery<T = BridgeEvent> {
   readonly epoch = randomUUID();
   private sequence = 0;
   private pending?: { sequence: number; finish: (accepted: boolean) => void };
-  constructor(private emit: (value: Delivery) => void, private stalled: () => void, private timeout = 15000) {}
+  constructor(private emit: (value: Delivery<T>) => void, private stalled: () => void, private timeout = 15000) {}
   acknowledge(sequence: number, epoch: string) {
     if (this.pending?.sequence === sequence && epoch === this.epoch) this.pending.finish(true);
   }
-  async send(event: BridgeEvent, signal: AbortSignal) {
+  async send(event: T, signal: AbortSignal) {
     if (signal.aborted || this.pending) return false;
     return await new Promise<boolean>(resolve => {
       const sequence = ++this.sequence;

@@ -351,6 +351,97 @@ it("does not continue a stream when its consumer cannot acknowledge an event", a
   expect(calls).toBe(1);
 });
 
+it("acknowledges a replay in bounded groups without losing order or the last filtered cursor", async () => {
+  const reconnects: (string | undefined)[] = [];
+  const client = await server((req, res) => {
+    reconnects.push(req.headers["last-event-id"] as string | undefined);
+    if (reconnects.length > 1) {
+      json(res, { error: { code: "cursor_expired", message: "Expired", retryable: false } }, 410);
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    const frames = Array.from({ length: 35 }, (_, index) =>
+      `id: signed-${index}\ndata: {"type":"run.status","sequence":${index}}\n\n`);
+    frames.push('id: signed-tail\ndata: {"type":"message.delta"}\n\n');
+    res.end(frames.join(""));
+  });
+  const subscription_id = randomUUID();
+  const delivered: string[][] = [];
+  await client.subscribe({ subscription_id, exclude_deltas: true }, signal(), async event => {
+    if (event.type === "stream_event") delivered.push([event.cursor]);
+    return true;
+  }, async batch => {
+    expect(batch.every(event => event.subscription_id === subscription_id)).toBe(true);
+    delivered.push(batch.map(event => event.cursor));
+    return true;
+  });
+  expect(delivered.flat()).toEqual(Array.from({ length: 35 }, (_, index) => "signed-" + index));
+  expect(delivered.length).toBeLessThan(35);
+  expect(delivered.every(group => group.length <= 16)).toBe(true);
+  expect(reconnects).toEqual([undefined, "signed-tail"]);
+});
+
+it("does not read past an unacknowledged group or batch a large event with its neighbours", async () => {
+  let requests = 0;
+  const client = await server((_req, res) => {
+    requests++;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    const frame = (id: string, data = "") =>
+      `id: ${id}\ndata: {"type":"run.status","payload":{"note":"${data}"}}\n\n`;
+    res.end(frame("large", "x".repeat(65536)) +
+      Array.from({ length: 48 }, (_, index) => frame(String(index))).join(""));
+  });
+  const accepted: string[] = [];
+  const rejected: string[][] = [];
+  await client.subscribe({ subscription_id: randomUUID(), exclude_deltas: true }, signal(), async event => {
+    if (event.type === "stream_event") accepted.push(event.cursor);
+    return event.type !== "stream_state" || event.state !== "reconnecting";
+  }, async batch => {
+    rejected.push(batch.map(event => event.cursor));
+    return false;
+  });
+  expect(accepted[0]).toBe("large");
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]).toEqual(Array.from({ length: 16 }, (_, index) => String(accepted.length - 1 + index)));
+  expect(requests).toBe(1);
+});
+
+it("delivers the valid replay prefix before reporting a malformed later frame", async () => {
+  const client = await server((_req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end('id: a\ndata: {"type":"run.status"}\n\nid: b\ndata: {"type":"run.finished"}\n\n' +
+      'id: broken\ndata: {\n\nid: d\ndata: {"type":"run.status"}\n\n');
+  });
+  const seen: string[] = [];
+  await client.subscribe({ subscription_id: randomUUID(), exclude_deltas: true }, signal(), async event => {
+    if (event.type === "stream_event") seen.push(event.cursor);
+    if (event.type === "stream_state") seen.push(event.error?.code ?? event.state);
+    return true;
+  }, async batch => {
+    seen.push(...batch.map(event => event.cursor));
+    return true;
+  });
+  expect(seen).toEqual(["connected", "a", "b", "invalid_sse"]);
+});
+
+it("retains per-event backpressure on scoped run subscriptions even when the client supports batches", async () => {
+  const client = await server((_req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end('id: a\ndata: {"type":"run.status"}\n\nid: b\ndata: {"type":"run.finished"}\n\n');
+  });
+  const calls: string[] = [];
+  await client.subscribe({ subscription_id: randomUUID(), run_id: "review", exclude_deltas: true },
+    signal(), async event => {
+      if (event.type !== "stream_event") return true;
+      calls.push(event.cursor);
+      return false;
+    }, async () => {
+      calls.push("batch");
+      return false;
+    });
+  expect(calls).toEqual(["a"]);
+});
+
 async function directory() {
   const root = await mkdtemp(join(tmpdir(), "studio-transport-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
