@@ -9,7 +9,10 @@ from sqlalchemy import exists, func, select
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.runs import Run
 from zeekagent.domain.task_constraints import TaskConstraintState
-from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_tasks,
+    executing_run_id,
+)
 from zeekagent.modules.storage.internal.persistence.context_tables import contexts
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     sessions,
@@ -149,7 +152,7 @@ class RunDeliveryQueries:
                             == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
                         )
                         .where(
-                            agent_tasks.c.run_id == run.id,
+                            executing_run_id == run.id,
                             invocations.c.parent_id.in_(owners),
                             agent_tasks.c.snapshot_json["managed_by"].as_string() == "verification",
                             agent_tasks.c.snapshot_json["status"].as_string() == "succeeded",

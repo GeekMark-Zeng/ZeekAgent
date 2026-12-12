@@ -17,7 +17,10 @@ from zeekagent.domain.operations import (
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, utc_now
 from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
-from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_tasks,
+    executing_run_id,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
@@ -76,7 +79,7 @@ async def unowned_run_effect(connection: AsyncConnection, run_id: str) -> str | 
         select(task.id)
         .join(agent_task_leases, lease.task_id == task.id)
         .where(
-            task.run_id == run_id,
+            executing_run_id == run_id,
             task.snapshot_json["status"].as_string() == "running",
             invocation.is_not(None),
             invocation != "",

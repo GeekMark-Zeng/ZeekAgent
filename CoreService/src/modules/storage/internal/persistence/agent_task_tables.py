@@ -17,6 +17,10 @@ agent_tasks = Table(
     UniqueConstraint("development_id", "run_id", "logical_key"),
 )
 
+# The indexed run_id is the original admission key. A task resumed in a later run
+# keeps that idempotency key while its sealed snapshot follows the executing run.
+executing_run_id = agent_tasks.c.snapshot_json["run_id"].as_string()
+
 agent_task_events = Table(
     "zeek_agent_task_events",
     metadata,

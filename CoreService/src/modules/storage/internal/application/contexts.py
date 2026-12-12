@@ -13,7 +13,10 @@ from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.task_execution import TaskExecutionBinding
-from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_tasks,
+    executing_run_id,
+)
 from zeekagent.modules.storage.internal.persistence.context_revisions import next_context_revision
 from zeekagent.modules.storage.internal.persistence.context_tables import contexts
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
@@ -109,7 +112,7 @@ class ContextService:
                 task_value = await transaction.connection.scalar(
                     select(agent_tasks.c.snapshot_json).where(
                         agent_tasks.c.snapshot_json["invocation_id"].as_string() == invocation.id,
-                        agent_tasks.c.run_id == run.id,
+                        executing_run_id == run.id,
                     )
                 )
                 if task_value is not None and task_value.get("execution_binding") is not None:

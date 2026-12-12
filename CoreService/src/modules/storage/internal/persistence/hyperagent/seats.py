@@ -8,7 +8,10 @@ from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.hyper_objectives import HyperExecutionCapacity
 from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
-from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_tasks,
+    executing_run_id,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
     unmet_prerequisite,
@@ -33,9 +36,9 @@ from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 _unsettled_owners = union_all(
-    select(agent_tasks.c.run_id)
+    select(executing_run_id)
     .join(agent_task_leases, agent_task_leases.c.task_id == agent_tasks.c.id)
-    .where(agent_task_leases.c.owner.is_not(None), agent_tasks.c.run_id.is_not(None)),
+    .where(agent_task_leases.c.owner.is_not(None), executing_run_id.is_not(None)),
     select(operations.c.run_id).where(
         operations.c.run_id.is_not(None),
         operations.c.status.in_(("running", "unknown")),

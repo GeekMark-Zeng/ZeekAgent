@@ -2,14 +2,18 @@
 
 import json
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
 from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.modules.storage.api.replay_inputs import read_preview
-from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
+    agent_tasks,
+    executing_run_id,
+)
 from zeekagent.modules.storage.internal.persistence.conversation_tables import messages
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
@@ -45,7 +49,7 @@ async def observed_verification_files(
                     invocations.c.id == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
                 )
                 .where(
-                    agent_tasks.c.run_id == run_id,
+                    executing_run_id == run_id,
                     agent_tasks.c.snapshot_json["generation"].as_integer() == generation,
                     agent_tasks.c.snapshot_json["status"].as_string() == "accepted",
                     invocations.c.run_id == run_id,
@@ -112,7 +116,7 @@ async def replay_verification_targets(
     async with database.engine.connect() as connection:
         values = await connection.scalars(
             select(agent_tasks.c.snapshot_json).where(
-                agent_tasks.c.run_id == preview.source_run_id,
+                executing_run_id == preview.source_run_id,
                 agent_tasks.c.snapshot_json["generation"].as_integer()
                 <= preview.checkpoint_generation,
                 agent_tasks.c.snapshot_json["invocation_id"].as_string().in_(invocation_ids),
@@ -125,3 +129,30 @@ async def replay_verification_targets(
             for target in (AgentTask.model_validate(value).contract.read_paths or [])
         }
     return [selected[key] for key in sorted(selected)]
+
+
+async def completed_child_tasks(
+    connection: AsyncConnection, run_ids: set[str], development_id: str
+) -> list[AgentTask]:
+    """Match the executing run and generation, not the task's original admission key."""
+    values = await connection.scalars(
+        select(agent_tasks.c.snapshot_json)
+        .join(
+            invocations,
+            invocations.c.id == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
+        )
+        .where(
+            agent_tasks.c.development_id == development_id,
+            executing_run_id.in_(run_ids),
+            agent_tasks.c.snapshot_json["status"].as_string().in_(["accepted", "succeeded"]),
+            invocations.c.run_id == executing_run_id,
+            or_(
+                invocations.c.snapshot_json["task_id"].as_string().is_(None),
+                invocations.c.snapshot_json["task_id"].as_string() == agent_tasks.c.id,
+            ),
+            invocations.c.generation == agent_tasks.c.snapshot_json["generation"].as_integer(),
+            invocations.c.status == "succeeded",
+            invocations.c.snapshot_json["kind"].as_string().in_(["subagent", "command_check"]),
+        )
+    )
+    return [AgentTask.model_validate(value) for value in values]

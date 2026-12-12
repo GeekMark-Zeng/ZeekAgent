@@ -19,8 +19,7 @@ from zeekagent.modules.storage.api.agent_task_repository import AgentTaskReposit
 
 class ScopedTaskRepository(AgentTaskRepository):
     def __init__(self, source: AgentTaskRepository, parent_id: str) -> None:
-        super().__init__(source.database, source.development_id)
-        self.parent_id = parent_id
+        super().__init__(source.database, source.development_id, parent_id=parent_id)
 
     def includes(self, task: AgentTask) -> bool:
         return (task.execution_binding or {}).get("parent_invocation_id") == self.parent_id
@@ -32,27 +31,6 @@ class ScopedTaskRepository(AgentTaskRepository):
                 ErrorCode.PERMISSION_DENIED, "The task belongs to another Agent scope.", 403
             )
         return task
-
-    async def list(self) -> list[AgentTask]:
-        return [task for task in await super().list() if self.includes(task)]
-
-    async def events(
-        self,
-        after: int,
-        *,
-        actionable: bool = False,
-        limit: int = 256,
-        run_id: str | None = None,
-        generation: int | None = None,
-    ) -> dict[str, Any]:
-        page = await super().events(
-            after, actionable=actionable, limit=limit, run_id=run_id, generation=generation
-        )
-        identifiers = {task.id for task in await self.list()}
-        return {
-            **page,
-            "events": [item for item in page["events"] if item.get("task_id") in identifiers],
-        }
 
 
 class AgentTaskScope:

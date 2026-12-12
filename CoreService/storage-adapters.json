@@ -178,11 +178,6 @@
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.operation_tables:operations"
     ],
-    "modules/agent/internal/runtime/agent_task_scheduler.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
-      "zeekagent.modules.storage.api.run_tables:runs"
-    ],
     "modules/agent/internal/runtime/agent_task_tools.py": [
       "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:select",
@@ -411,7 +406,6 @@
     "modules/agent/internal/runtime/verification_evidence.py": [
       "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:select",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
       "zeekagent.modules.storage.api.execution_tables:invocations",
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.process_tables:processes",

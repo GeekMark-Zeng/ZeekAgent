@@ -40,3 +40,23 @@ async def test_node_status_page_cannot_reveal_siblings(repository):
     )
     page = await ScopedTaskRepository(repository, "node-one").status_page(include_completed=True)
     assert [task.id for task in page["tasks"]] == [first.id]
+
+
+async def test_node_event_limit_applies_after_scoping_and_does_not_advance_for_a_sibling(
+    repository,
+):
+    sibling = await assignment(repository, "sibling")
+    own = await assignment(repository, "own")
+    for task in (sibling, own):
+        await repository.change(
+            task.id,
+            task.revision,
+            execution_binding={"parent_invocation_id": task.logical_key},
+            status="succeeded",
+        )
+    visible = ScopedTaskRepository(repository, "own")
+    first = await visible.events(0, actionable=True, limit=1)
+    assert [event["task_id"] for event in first["events"]] == [own.id]
+    assert first["cursor"] == first["events"][0]["cursor"]
+    await repository.change(sibling.id, sibling.revision + 1, status="accepted")
+    assert await visible.events(first["cursor"]) == {"events": [], "cursor": first["cursor"]}

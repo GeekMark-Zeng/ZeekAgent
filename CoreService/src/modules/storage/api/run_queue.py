@@ -13,5 +13,8 @@ from zeekagent.modules.storage.internal.persistence.run_queue import (
     ClaimGate as ClaimGate,
 )
 from zeekagent.modules.storage.internal.persistence.run_queue import (
+    recovery_run_ids as recovery_run_ids,
+)
+from zeekagent.modules.storage.internal.persistence.run_queue import (
     unattended_runs as unattended_runs,
 )

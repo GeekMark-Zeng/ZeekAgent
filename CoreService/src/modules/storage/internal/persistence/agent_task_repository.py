@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -14,6 +15,7 @@ from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
     agent_task_events,
     agent_tasks,
+    executing_run_id,
 )
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
@@ -32,8 +34,23 @@ def matched_task(value: Any, contract: AgentTaskContract) -> AgentTask:
     return task
 
 
+async def task_route(database: Database, identifier: str) -> tuple[str, str] | None:
+    async with database.engine.connect() as connection:
+        row = (
+            await connection.execute(
+                select(executing_run_id, agent_tasks.c.development_id).where(
+                    agent_tasks.c.id == identifier
+                )
+            )
+        ).one_or_none()
+    return (row[0], row[1]) if row is not None else None
+
+
 class AgentTaskRepository:
-    def __init__(self, database: Database, development_id: str) -> None:
+    def __init__(
+        self, database: Database, development_id: str, *, parent_id: str | None = None
+    ) -> None:
+        self.parent_id = parent_id
         self.database, self.development_id = database, development_id
 
     async def find(
@@ -67,6 +84,15 @@ class AgentTaskRepository:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Agent task not found.", 404)
         return AgentTask.model_validate(value)
 
+    def _scope(self) -> list[ColumnElement[bool]]:
+        scope = [agent_tasks.c.development_id == self.development_id]
+        if self.parent_id is not None:
+            scope.append(
+                agent_tasks.c.snapshot_json["execution_binding"]["parent_invocation_id"].as_string()
+                == self.parent_id
+            )
+        return scope
+
     async def list(self) -> list[AgentTask]:
         created = (
             select(
@@ -81,7 +107,7 @@ class AgentTaskRepository:
             values = await connection.scalars(
                 select(agent_tasks.c.snapshot_json)
                 .outerjoin(created, agent_tasks.c.id == created.c.task_id)
-                .where(agent_tasks.c.development_id == self.development_id)
+                .where(*self._scope())
                 .order_by(created.c.creation_sequence, agent_tasks.c.id)
             )
             return [AgentTask.model_validate(value) for value in values]
@@ -97,13 +123,7 @@ class AgentTaskRepository:
             .group_by(agent_task_events.c.task_id)
             .subquery()
         )
-        scope = [agent_tasks.c.development_id == self.development_id]
-        parent_id = getattr(self, "parent_id", None)
-        if parent_id is not None:
-            scope.append(
-                agent_tasks.c.snapshot_json["execution_binding"]["parent_invocation_id"].as_string()
-                == parent_id
-            )
+        scope = self._scope()
         query = select(agent_tasks.c.snapshot_json, latest.c.cursor).join(
             latest, latest.c.task_id == agent_tasks.c.id
         )
@@ -358,47 +378,36 @@ class AgentTaskRepository:
         run_id: str | None = None,
         generation: int | None = None,
     ) -> dict[str, Any]:
+        e = agent_task_events.c
+        scope = [e.development_id == self.development_id, e.sequence > after]
+        if self.parent_id is not None:
+            scope.append(e.task_id.in_(select(agent_tasks.c.id).where(*self._scope())))
+        if run_id is not None:
+            scope.append(e.payload_json["run_id"].as_string() == run_id)
+        if generation is not None:
+            scope.append(e.payload_json["generation"].as_integer() == generation)
         async with self.database.engine.connect() as connection:
-            query = select(agent_task_events).where(
-                agent_task_events.c.development_id == self.development_id,
-                agent_task_events.c.sequence > after,
-            )
-            if run_id is not None:
-                query = query.where(
-                    agent_task_events.c.payload_json["run_id"].as_string() == run_id
-                )
-            if generation is not None:
-                query = query.where(
-                    agent_task_events.c.payload_json["generation"].as_integer() == generation
-                )
+            # Bound the read before checking for actionable rows. A later commit belongs to
+            # the next page even if there were no visible events on this one.
+            watermark = await connection.scalar(select(func.max(e.sequence)).where(*scope))
+            if watermark is None:
+                return {"cursor": after, "events": []}
+            scope.append(e.sequence <= watermark)
             if actionable:
-                query = query.where(
-                    agent_task_events.c.payload_json["status"]
+                scope.append(
+                    e.payload_json["status"]
                     .as_string()
                     .in_(["blocked", "succeeded", "failed", "cancelled", "unknown"])
                 )
             rows = (
-                (
-                    await connection.execute(
-                        query.order_by(agent_task_events.c.sequence).limit(limit)
-                    )
+                await connection.execute(
+                    select(e.payload_json, e.sequence)
+                    .where(*scope)
+                    .order_by(e.sequence)
+                    .limit(limit)
                 )
-                .mappings()
-                .all()
-            )
-            cursor = (
-                int(rows[-1]["sequence"])
-                if rows
-                else int(
-                    await connection.scalar(
-                        select(func.coalesce(func.max(agent_task_events.c.sequence), after)).where(
-                            agent_task_events.c.development_id == self.development_id
-                        )
-                    )
-                    or after
-                )
-            )
+            ).all()
         return {
-            "cursor": max(after, cursor),
-            "events": [{**row["payload_json"], "cursor": row["sequence"]} for row in rows],
+            "cursor": rows[-1].sequence if rows else watermark,
+            "events": [{**row.payload_json, "cursor": row.sequence} for row in rows],
         }

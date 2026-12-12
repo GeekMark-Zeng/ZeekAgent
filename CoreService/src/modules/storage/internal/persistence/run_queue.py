@@ -131,3 +131,9 @@ async def pending_run_queues(
     )
     queued, resume = (await connection.execute(query, {"excluded": excluded})).one()
     return queued, resume
+
+
+async def recovery_run_ids(connection: AsyncConnection) -> list[str]:
+    return list(
+        await connection.scalars(select(runs.c.id).where(runs.c.status == "recovery_required"))
+    )

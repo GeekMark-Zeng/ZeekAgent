@@ -31,7 +31,6 @@ from zeekagent.modules.agent.internal.runtime.verification_audits import (
 )
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
-from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.operation_tables import operations
@@ -39,6 +38,7 @@ from zeekagent.modules.storage.api.process_tables import processes
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.modules.storage.api.run_tables import config_snapshots, runs
 from zeekagent.modules.storage.api.transactions import Database
+from zeekagent.modules.storage.api.verification_inputs import completed_child_tasks
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 
@@ -48,23 +48,7 @@ async def accepted_child_invocations(
     """Read acceptance and invocation identity together before offering child evidence."""
     if not development_id:
         return {}
-    values = await connection.scalars(
-        select(agent_tasks.c.snapshot_json)
-        .join(
-            invocations,
-            invocations.c.id == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
-        )
-        .where(
-            agent_tasks.c.development_id == development_id,
-            agent_tasks.c.run_id.in_(run_ids),
-            agent_tasks.c.snapshot_json["status"].as_string().in_(["accepted", "succeeded"]),
-            invocations.c.run_id == agent_tasks.c.run_id,
-            invocations.c.generation == agent_tasks.c.snapshot_json["generation"].as_integer(),
-            invocations.c.status == "succeeded",
-            invocations.c.snapshot_json["kind"].as_string().in_(["subagent", "command_check"]),
-        )
-    )
-    tasks = [AgentTask.model_validate(value) for value in values]
+    tasks = await completed_child_tasks(connection, run_ids, development_id)
     return {
         task.invocation_id: task
         for task in tasks
@@ -585,7 +569,11 @@ async def validate_receipts(
                 break
     witnesses = await cli_witnesses(
         ReportReceiptQueries(database, run_id),
-        snapshot_store, command_entry, report, records, actions,
+        snapshot_store,
+        command_entry,
+        report,
+        records,
+        actions,
     )
     report = enforce_behavior_coverage(report, check, actions, cli_witnesses=witnesses)
     return report, [

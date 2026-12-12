@@ -1,6 +1,9 @@
 """Public read model for current owner observations and accepted delegated inputs."""
 
 from zeekagent.modules.storage.internal.persistence.verification_inputs import (
+    completed_child_tasks as completed_child_tasks,
+)
+from zeekagent.modules.storage.internal.persistence.verification_inputs import (
     observed_verification_files as observed_verification_files,
 )
 from zeekagent.modules.storage.internal.persistence.verification_inputs import (

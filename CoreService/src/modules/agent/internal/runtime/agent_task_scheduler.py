@@ -6,8 +6,6 @@ from contextvars import Context
 from typing import TYPE_CHECKING
 from weakref import WeakValueDictionary
 
-from sqlalchemy import select
-
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -19,8 +17,8 @@ from zeekagent.modules.agent.internal.application.async_run_waits import (
 )
 from zeekagent.modules.execution.api.failure_diagnostics import execution_failure_diagnostic
 from zeekagent.modules.storage.api.agent_task_leases import TaskLeaseStore
-from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
-from zeekagent.modules.storage.api.run_tables import runs as run_table
+from zeekagent.modules.storage.api.agent_task_repository import task_route
+from zeekagent.modules.storage.api.run_queue import recovery_run_ids
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
@@ -99,22 +97,22 @@ class AgentTaskScheduler:
             self.external_failures.setdefault(run_id, diagnostic)
             await self.notify(run_id)
 
+    async def _owner(self, task_id: str) -> "AgentTaskTools | None":
+        route = await task_route(self.driver.runs.database, task_id)
+        if route is None:
+            return None
+        run_id, development_id = route
+        entry = self.entries.get(run_id)
+        if entry is None or entry.repository.development_id != development_id:
+            return None
+        return entry
+
     async def notify_task(self, task_id: str) -> None:
-        async with self.driver.runs.database.engine.connect() as connection:
-            run_id = await connection.scalar(
-                select(agent_tasks.c.run_id).where(agent_tasks.c.id == task_id)
-            )
-        if run_id is not None:
-            await self.notify(run_id)
+        if entry := await self._owner(task_id):
+            await self.notify(entry.parent.run.id)
 
     async def cancel(self, task_id: str, revision: int) -> AgentTask:
-        for entry in self.entries.values():
-            try:
-                await entry.repository.get(task_id)
-            except ServiceError as error:
-                if error.code == ErrorCode.RESOURCE_NOT_FOUND:
-                    continue
-                raise
+        if entry := await self._owner(task_id):
             return await entry.coordinator.cancel(task_id, revision)
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
@@ -146,13 +144,7 @@ class AgentTaskScheduler:
         if saver is None:
             return
         async with self.driver.runs.database.engine.connect() as connection:
-            identifiers = list(
-                await connection.scalars(
-                    select(run_table.c.id).where(
-                        run_table.c.status == "recovery_required",
-                    )
-                )
-            )
+            identifiers = await recovery_run_ids(connection)
         for identifier in identifiers:
             await self.recover_run(identifier)
 
@@ -208,12 +200,16 @@ class AgentTaskScheduler:
     async def _control(self, run_id: str, entry: "AgentTaskTools") -> None:
         try:
             await self._tick_run(run_id, entry)
-        except ServiceError as error:
-            await self._failed_coordination(run_id, error)
         except Exception as error:
-            await self._failed_coordination(run_id, error)
+            if self.entries.get(run_id) is entry:
+                await self._failed_coordination(run_id, error)
         else:
-            self.coordination_failures.pop(run_id, None)
+            if self.entries.get(run_id) is entry:
+                self.coordination_failures.pop(run_id, None)
+        finally:
+            # A tick can consume the wake signal while this controller is still running.
+            if run_id in self.dirty:
+                self.wake.set()
 
     async def _failed_coordination(self, run_id: str, error: Exception) -> None:
         failures = self.coordination_failures.get(run_id, 0) + 1
