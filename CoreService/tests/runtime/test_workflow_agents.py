@@ -206,6 +206,18 @@ async def test_invalid_native_structured_output_is_a_known_workflow_node_failure
         )
 
 
+async def test_policy_snapshot_cannot_offer_a_tool_excluded_by_the_workflow_node(execution):
+    _, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])
+    assert "list_directory" in agent.definition.tools
+    frozen = runner.node_configuration(node, agent, config.model_binding, [])
+    policy = AgentPolicy(execution[0].database, execution[1].settings, frozen)
+    limit = await policy.current_limit()
+    assert limit.allowed_tools == ["read_file"]
+    with pytest.raises(ServiceError) as denied:
+        await policy.current_limit("list_directory")
+    assert denied.value.code == ErrorCode.PERMISSION_DENIED
+
+
 async def test_live_parent_revocation_blocks_workflow_node_tool_dispatch(execution):
     _, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])
     frozen = runner.node_configuration(node, agent, config.model_binding, [])

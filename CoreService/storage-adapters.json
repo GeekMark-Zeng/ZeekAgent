@@ -798,8 +798,6 @@
       "zeekagent.modules.storage.api.oauth_tables:oauth_credentials"
     ],
     "modules/execution/internal/runtime/agent_policy.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
     "modules/execution/internal/runtime/agent_task_lease_gate.py": [

@@ -69,6 +69,15 @@ async def assignment(execution, tmp_path):
     return runs, driver, child
 
 
+async def test_task_authority_cannot_be_applied_to_a_different_workspace(assignment):
+    runs, driver, child = assignment
+    assert child.workspace_id is not None
+    stale = child.model_copy(update={"workspace_id": "unrelated-workspace"})
+    with pytest.raises(ServiceError) as denied:
+        await AgentPolicy(runs.database, driver.settings, stale).current_limit("read_file")
+    assert denied.value.status_code == 403
+
+
 @pytest.mark.parametrize("defect", ["missing", "tampered", "ancestor", "epoch", "parent_disabled"])
 async def test_frozen_identity_and_live_source_reductions_are_enforced(assignment, defect):
     runs, driver, child = assignment
