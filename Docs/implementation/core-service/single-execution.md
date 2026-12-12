@@ -13,6 +13,10 @@ reviewed: 2026-11-07
 
 ## 主 Agent 与配置冻结
 
+每次发现 Agent 定义时先读取[来源层版本](../../../CoreService/src/modules/storage/internal/persistence/agent_sources.py)，再由工作线程读取 YAML 并计算变更。无变更时只读复查目录、待完成的来源写入和版本。有变更时在同一个写事务内复核这些条件，按版本发布定义、历史版本与事件。如果期间有别的写入提交，丢弃本次扫描并重新读取，连续三次冲突后返回可重试的 409。已删除定义也参与版本比较，避免过期扫描恢复已撤回的工具。[回归用例](../../../CoreService/tests/application/test_agent_catalog.py)覆盖扫描和撤权交错，以及独立写入未结束时的只读发现。
+
+在独立测试库中放入 40 个用户 Agent 和一个内置 Agent，预热后连续读取 15 次相同清单。调整前共执行 675 条 SELECT 并进入 15 次写事务，调整后执行 60 条 SELECT，无写事务。单次中位耗时由 103.48 ms 降至 87.13 ms。每次依然读取本地文件，生效权限不跨调用缓存。
+
 | 职责 | 源码入口 | 当前实现 |
 |---|---|---|
 | 内置主 Agent | `CoreService/src/builtin/agents.py` | `definitions()` 仅返回 `zeekagent`，保留协调、模块交付、验证、文件及工作流工具 |

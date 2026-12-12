@@ -720,11 +720,6 @@
     ],
     "modules/execution/internal/configuration/agent_catalog.py": [
       "sqlalchemy.engine:RowMapping",
-      "sqlalchemy.ext.asyncio:AsyncConnection",
-      "sqlalchemy:insert,select",
-      "zeekagent.modules.storage.api.configuration_tables:configuration_mutations",
-      "zeekagent.modules.storage.api.conversation_tables:workspaces",
-      "zeekagent.modules.storage.api.resource_tables:resource_catalog,resource_versions",
       "zeekagent.modules.storage.api.transactions:Database,Transaction"
     ],
     "modules/execution/internal/configuration/mcp_bindings.py": [

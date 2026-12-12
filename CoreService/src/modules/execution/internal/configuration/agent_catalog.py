@@ -2,13 +2,12 @@
 
 import asyncio
 import os
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
-from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.builtin.agents import (
     COORDINATION_TOOLS,
@@ -20,7 +19,6 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.agents import Agent, AgentDefinition
 from zeekagent.domain.configuration import ResourceSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.events import EventDraft
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest, sha256_hex, utc_now
 from zeekagent.modules.capabilities.files.api.atomic_file import bytes_digest, read_bytes
@@ -29,9 +27,9 @@ from zeekagent.modules.execution.internal.configuration.agent_definitions import
     parse_agent,
     resolve_definition,
 )
-from zeekagent.modules.storage.api.configuration_tables import configuration_mutations
-from zeekagent.modules.storage.api.conversation_tables import workspaces
-from zeekagent.modules.storage.api.resource_tables import resource_catalog, resource_versions
+from zeekagent.modules.storage.api.agent_authority import read_agent_authority
+from zeekagent.modules.storage.api.agent_sources import AgentLayer, AgentPublication, workspace_root
+from zeekagent.modules.storage.api.agent_sources import agent_row as agent_row
 from zeekagent.modules.storage.api.transactions import Database, Transaction
 
 REGISTERED_TOOLS = frozenset(
@@ -80,20 +78,6 @@ def resolve_reference(candidates: list[Agent], reference: str) -> Agent | None:
     return max(matches, key=lambda agent: SCOPE_ORDER[agent.source.scope]) if matches else None
 
 
-async def agent_row(connection: AsyncConnection, identifier: str) -> RowMapping | None:
-    return (
-        (
-            await connection.execute(
-                select(resource_catalog).where(
-                    resource_catalog.c.id == identifier, resource_catalog.c.kind == "agent"
-                )
-            )
-        )
-        .mappings()
-        .one_or_none()
-    )
-
-
 @dataclass
 class AgentSource:
     root: Path | None
@@ -105,15 +89,14 @@ class AgentSource:
     diagnostics: list[Diagnostic] = field(default_factory=list)
 
 
-async def publish_agent(
-    transaction: Transaction,
+def project_agent(
     source: AgentSource,
+    previous: RowMapping | None,
     *,
     enabled: bool | None = None,
     deleted: bool = False,
-) -> Agent:
+) -> AgentPublication | None:
     identifier = agent_id(source.definition.name, source.scope, source.workspace_id)
-    previous = await agent_row(transaction.connection, identifier)
     if enabled is None and previous is not None:
         enabled = previous["enabled_override"]
     diagnostics = list(source.diagnostics)
@@ -167,7 +150,7 @@ async def publish_agent(
         diagnostics=diagnostics,
     )
     body = resource.model_dump(mode="json")
-    if previous is not None:
+    if previous is not None and previous["deleted"] == deleted:
         old = previous["snapshot_json"]
         if (
             all(
@@ -175,51 +158,26 @@ async def publish_agent(
                 for key in body
                 if key not in {"version", "updated_at"}
             )
-            and previous["deleted"] == deleted
             and previous["enabled_override"] == enabled
         ):
-            return Agent.model_validate(old)
-    values = {
-        "kind": "agent",
-        "root": str(source.root) if source.root else None,
-        "relative_path": source.relative_path,
-        "workspace_id": source.workspace_id,
-        "source_scope": source.scope,
-        "source_key": source.definition.name,
-        "entry_json": source.definition.model_dump(mode="json", exclude_unset=True),
-        "source_digest": source.digest,
-        "enabled_override": enabled,
-        "deleted": deleted,
-        "snapshot_json": body,
-        "updated_at": now.isoformat(),
-    }
-    if previous is None:
-        await transaction.connection.execute(
-            insert(resource_catalog).values(
-                id=identifier, version=1, created_at=now.isoformat(), **values
-            )
-        )
-    else:
-        await transaction.update_versioned(
-            resource_catalog, identifier, previous["version"], values
-        )
-    await transaction.connection.execute(
-        insert(resource_versions).values(
-            resource_id=identifier, version=resource.version, snapshot_json=body
-        )
-    )
-    await transaction.append_event(
-        EventDraft(
-            type="configuration.changed",
-            payload={
-                "resource_kind": "agent",
-                "resource_id": identifier,
-                "version": resource.version,
-                "config_digest": source.digest,
-            },
-        )
-    )
-    return resource
+            return None
+    return AgentPublication(resource, source.root, source.relative_path, enabled, deleted)
+
+
+async def publish_agent(
+    transaction: Transaction,
+    source: AgentSource,
+    *,
+    enabled: bool | None = None,
+    deleted: bool = False,
+) -> Agent:
+    identifier = agent_id(source.definition.name, source.scope, source.workspace_id)
+    previous = await agent_row(transaction.connection, identifier)
+    change = project_agent(source, previous, enabled=enabled, deleted=deleted)
+    if change is None:
+        assert previous is not None
+        return Agent.model_validate(previous["snapshot_json"])
+    return await change.publish(transaction)
 
 
 def read_sources(
@@ -281,9 +239,9 @@ def read_sources(
                     details={"source_digest": bytes_digest(raw)},
                 )
             )
-    names = [source.definition.name for source in sources]
+    names = Counter(source.definition.name for source in sources)
     for source in sources:
-        if names.count(source.definition.name) > 1:
+        if names[source.definition.name] > 1:
             diagnostic = Diagnostic(
                 code="duplicate_agent_source",
                 severity="error",
@@ -295,6 +253,77 @@ def read_sources(
     return sources, diagnostics
 
 
+def scan_layer(layer: AgentLayer) -> tuple[list[AgentPublication], list[Diagnostic]]:
+    root, workspace_id, prior = layer.root, layer.workspace_id, layer.records
+    sources, diagnostics = read_sources(root, workspace_id)
+    scope: AgentScope = "workspace_zeek" if workspace_id else "user_zeek"
+    previous = [
+        row for row in prior.values() if not row["deleted"] and row["source_scope"] == scope
+    ]
+    known_paths = {
+        os.path.normcase(str(root / row["relative_path"]))
+        for row in previous
+        if row["relative_path"] is not None
+    }
+    for diagnostic in diagnostics:
+        if (
+            diagnostic.code == "invalid_agent_source"
+            and os.path.normcase(diagnostic.path or "") not in known_paths
+        ):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "A new invalid agent source prevents resolving this scope safely.",
+                422,
+                details={"path": diagnostic.path},
+            )
+    updates: list[AgentPublication] = []
+
+    def include(source: AgentSource, *, deleted: bool = False) -> None:
+        identifier = agent_id(source.definition.name, source.scope, source.workspace_id)
+        projection = project_agent(source, prior.get(identifier), deleted=deleted)
+        if projection is not None:
+            updates.append(projection)
+
+    if workspace_id is None:
+        for definition in definitions().values():
+            include(
+                AgentSource(
+                    None,
+                    None,
+                    "builtin",
+                    None,
+                    definition,
+                    content_digest(definition.model_dump(mode="json")),
+                )
+            )
+    seen: set[str] = set()
+    for source in sources:
+        if source.definition.name not in seen:
+            seen.add(source.definition.name)
+            include(source)
+    invalid = {os.path.normcase(item.path or ""): item for item in diagnostics}
+    for row in previous:
+        if row["source_key"] in seen:
+            continue
+        path = str(root / row["relative_path"])
+        failure = invalid.get(os.path.normcase(path))
+        include(
+            AgentSource(
+                root,
+                row["relative_path"],
+                scope,
+                workspace_id,
+                AgentDefinition.model_validate(row["entry_json"]),
+                str(failure.details.get("source_digest", row["source_digest"]))
+                if failure
+                else row["source_digest"],
+                [failure] if failure else [],
+            ),
+            deleted=failure is None,
+        )
+    return updates, diagnostics
+
+
 class AgentCatalog:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.database, self.settings = database, settings
@@ -303,116 +332,24 @@ class AgentCatalog:
     async def root(self, workspace_id: str | None) -> Path:
         if workspace_id is None:
             return self.settings.data_dir
-        async with self.database.engine.connect() as connection:
-            value = await connection.scalar(
-                select(workspaces.c.canonical_root).where(workspaces.c.id == workspace_id)
-            )
-        if value is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
-        return Path(value)
+        return await workspace_root(self.database, workspace_id)
 
     async def refresh(self, workspace_id: str | None) -> None:
-        root = await self.root(workspace_id)
-        sources, diagnostics = await asyncio.to_thread(read_sources, root, workspace_id)
-        self.diagnostics = diagnostics
-        scope: AgentScope = "workspace_zeek" if workspace_id else "user_zeek"
-        async with self.database.transaction() as transaction:
-            known_paths = {
-                os.path.normcase(str(root / relative))
-                for relative in await transaction.connection.scalars(
-                    select(resource_catalog.c.relative_path).where(
-                        resource_catalog.c.kind == "agent",
-                        resource_catalog.c.source_scope == scope,
-                        resource_catalog.c.deleted.is_(False),
-                        resource_catalog.c.workspace_id.is_(None)
-                        if workspace_id is None
-                        else resource_catalog.c.workspace_id == workspace_id,
-                    )
-                )
-                if relative is not None
-            }
-            for diagnostic in diagnostics:
-                if (
-                    diagnostic.code == "invalid_agent_source"
-                    and os.path.normcase(diagnostic.path or "") not in known_paths
-                ):
-                    raise ServiceError(
-                        ErrorCode.INVALID_REQUEST,
-                        "A new invalid agent source prevents resolving this scope safely.",
-                        422,
-                        details={"path": diagnostic.path},
-                    )
-            pending = (
-                await transaction.connection.scalars(
-                    select(configuration_mutations.c.pending_path).where(
-                        configuration_mutations.c.state == "prepared",
-                        configuration_mutations.c.root == str(root),
-                        configuration_mutations.c.relative_path.is_not(None),
-                    )
-                )
-            ).all()
-            if pending:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Complete the pending resource source write first.",
-                    409,
-                )
-            if workspace_id is None:
-                for definition in definitions().values():
-                    await publish_agent(
-                        transaction,
-                        AgentSource(
-                            None,
-                            None,
-                            "builtin",
-                            None,
-                            definition,
-                            content_digest(definition.model_dump(mode="json")),
-                        ),
-                    )
-            seen = set()
-            for source in sources:
-                if source.definition.name in seen:
-                    continue
-                seen.add(source.definition.name)
-                await publish_agent(transaction, source)
-            previous = (
-                (
-                    await transaction.connection.execute(
-                        select(resource_catalog).where(
-                            resource_catalog.c.kind == "agent",
-                            resource_catalog.c.source_scope == scope,
-                            resource_catalog.c.workspace_id.is_(None)
-                            if workspace_id is None
-                            else resource_catalog.c.workspace_id == workspace_id,
-                            resource_catalog.c.deleted.is_(False),
-                        )
-                    )
-                )
-                .mappings()
-                .all()
-            )
-            invalid = {os.path.normcase(item.path or ""): item for item in diagnostics}
-            for row in previous:
-                if row["source_key"] in seen:
-                    continue
-                path = str(root / row["relative_path"])
-                failure = invalid.get(os.path.normcase(path))
-                await publish_agent(
-                    transaction,
-                    AgentSource(
-                        root,
-                        row["relative_path"],
-                        scope,
-                        workspace_id,
-                        AgentDefinition.model_validate(row["entry_json"]),
-                        str(failure.details.get("source_digest", row["source_digest"]))
-                        if failure
-                        else row["source_digest"],
-                        [failure] if failure else [],
-                    ),
-                    deleted=failure is None,
-                )
+        # Read and project YAML off the event loop. Retry if another discovery or
+        # configuration mutation committed before publication.
+        for _ in range(3):
+            root = await self.root(workspace_id)
+            layer = await AgentLayer.read(self.database, root, workspace_id)
+            updates, diagnostics = await asyncio.to_thread(scan_layer, layer)
+            if await layer.apply(self.database, updates):
+                self.diagnostics = diagnostics
+                return
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "Agent sources changed during discovery.",
+            409,
+            retryable=True,
+        )
 
     async def row(self, identifier: str) -> RowMapping:
         async with self.database.engine.connect() as connection:
@@ -425,27 +362,11 @@ class AgentCatalog:
         await self.refresh(None)
         if workspace_id is not None:
             await self.refresh(workspace_id)
-        async with self.database.engine.connect() as connection:
-            rows = (
-                (
-                    await connection.execute(
-                        select(resource_catalog).where(
-                            resource_catalog.c.kind == "agent",
-                            resource_catalog.c.deleted.is_(False),
-                            resource_catalog.c.workspace_id.is_(None)
-                            | (resource_catalog.c.workspace_id == workspace_id),
-                        )
-                    )
-                )
-                .mappings()
-                .all()
-            )
-        return [
-            Agent.model_validate(row["snapshot_json"])
-            for row in sorted(
-                rows, key=lambda row: (SCOPE_ORDER[row["source_scope"]], row["source_key"])
-            )
-        ]
+        authority = await read_agent_authority(self.database, workspace_id, agent_ids=None)
+        return sorted(
+            authority.agents.values(),
+            key=lambda agent: (SCOPE_ORDER[agent.source.scope], agent.definition.name),
+        )
 
     async def effective(self, workspace_id: str | None) -> list[Agent]:
         result = {}
