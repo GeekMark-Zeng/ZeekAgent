@@ -1242,6 +1242,10 @@ class VerificationStage:
                 self.parent, state, snapshot, changed, (before, after)
             )
             evidence, reasons = decision.evidence, decision.reasons
+            if evidence is None and required_reasons:
+                # A mandatory review can hide the primary submission tool by design.
+                # Keep the actual routing conditions when no proposal was eligible.
+                reasons = list(dict.fromkeys([*required_reasons, *reasons]))
             self.verification_route = {
                 "executor": "independent" if evidence is None else "main",
                 "reasons": reasons or ["supported_bounded_change"],

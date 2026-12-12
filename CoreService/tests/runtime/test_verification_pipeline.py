@@ -135,11 +135,10 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     async def respond(payload):
         nonlocal calls
         if schema_name(payload) == "IntentDecision":
-            return (
-                json_stream(document_decision())
-                if native
-                else tool_stream([("IntentDecision", document_decision())])
-            )
+            if not native:
+                assert not payload.get("tools")
+                assert "IntentDecision" in str(payload["messages"])
+            return json_stream(document_decision())
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Updated guide."})])

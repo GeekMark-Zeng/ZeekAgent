@@ -5,7 +5,7 @@ import pytest
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_tools import messages, tool_stream
+from tests.runtime.test_file_tools import messages
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.modules.context.internal.runtime.context import ContextAssembler
@@ -53,11 +53,11 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
     }
 
     async def respond(payload):
-        return (
-            json_stream(value)
-            if native != "tool"
-            else tool_stream([("ConversationSummary", value)])
-        )
+        if native == "tool":
+            # A tool-capable model without native schemas receives a local JSON contract.
+            assert not payload.get("tools")
+            assert "ConversationSummary" in str(payload["messages"])
+        return json_stream(value)
 
     transport(execution, respond)
     accepted = await accept(runs, session)
@@ -125,18 +125,15 @@ async def test_summary_format_recovery_is_bounded_and_preserves_source_constrain
 
     async def respond(payload):
         if recovers and len(requests) == 2:
-            return tool_stream(
-                [
-                    (
-                        "ConversationSummary",
-                        {
-                            "narrative": "Retain Hello",
-                            "constraints": ["Keep the original request"],
-                            "facts": [],
-                            "open_tasks": [],
-                        },
-                    )
-                ]
+            assert not payload.get("tools")
+            assert "ConversationSummary" in str(payload["messages"])
+            return json_stream(
+                {
+                    "narrative": "Retain Hello",
+                    "constraints": ["Keep the original request"],
+                    "facts": [],
+                    "open_tasks": [],
+                }
             )
         return chat_stream().replace('"finish_reason": "stop"', '"finish_reason": "length"')
 
