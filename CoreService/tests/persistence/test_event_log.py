@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -245,3 +246,32 @@ async def test_follow_catches_a_commit_during_read_and_shares_no_cursor_with_a_p
         await asyncio.gather(pending, return_exceptions=True)
         await peer.aclose()
         await slow.aclose()
+
+
+async def test_caller_cancellation_does_not_hide_a_durable_event(database, monkeypatch):
+    log = EventLog(database)
+    scope = EventScope(run_id="run-1")
+    cursor = await log.start(scope, cursor=None, initial="tail")
+    changed = database.event_signals.next_commit(scope)
+    persisted, release = asyncio.Event(), asyncio.Event()
+    commit = AsyncConnection.commit
+
+    async def delay_acknowledgement(connection):
+        await commit(connection)
+        persisted.set()
+        await release.wait()
+
+    monkeypatch.setattr(AsyncConnection, "commit", delay_acknowledgement)
+    writer = asyncio.create_task(append(database))
+    try:
+        await asyncio.wait_for(persisted.wait(), 2)
+        writer.cancel()
+        await asyncio.sleep(0)
+    finally:
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await writer
+
+    batch = await log.read(scope, cursor)
+    assert [event.type for event in batch.events] == ["run.status"]
+    assert changed.is_set(), "The subscriber should not need to wait for its next heartbeat."

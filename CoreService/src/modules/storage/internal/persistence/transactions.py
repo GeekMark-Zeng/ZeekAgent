@@ -267,6 +267,13 @@ class Database:
             transaction = Transaction(connection)
             finishing = None
             committed = False
+
+            async def commit_and_notify() -> None:
+                nonlocal committed
+                await connection.commit()
+                committed = True
+                self._notify_committed(transaction)
+
             try:
                 await self._begin_write(connection)
                 yield transaction
@@ -276,11 +283,12 @@ class Database:
                     finishing = asyncio.Event()
                     self._finishing_commits.add(finishing)
                     release()
-                await connection.commit()
-                committed = True
-                self._notify_committed(transaction)
+                # Once SQLite starts committing, finish publication even when the
+                # requester disconnects. Cancellation in the body still rolls back.
+                await complete_cleanup(commit_and_notify())
             except OperationalError as exc:
-                await complete_cleanup(connection.rollback())
+                if not committed:
+                    await complete_cleanup(connection.rollback())
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "Storage could not complete the transaction.",
@@ -288,7 +296,8 @@ class Database:
                     retryable=True,
                 ) from exc
             except BaseException:
-                await complete_cleanup(connection.rollback())
+                if not committed:
+                    await complete_cleanup(connection.rollback())
                 raise
             finally:
                 try:

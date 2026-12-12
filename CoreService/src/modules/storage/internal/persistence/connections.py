@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 from contextlib import AsyncExitStack
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +13,10 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.store.sqlite import AsyncSqliteStore
 from sqlalchemy import URL, event, text
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.engine import AdaptedConnection
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
+from sqlalchemy.pool import AsyncAdaptedQueuePool, ConnectionPoolEntry, PoolProxiedConnection
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -37,10 +39,25 @@ from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
 class ServiceConnectionPool(AsyncAdaptedQueuePool):
+    """Own new drivers until SQLAlchemy finishes checkout, including initialization hooks."""
+
+    _opening: ContextVar[AdaptedConnection | None] = ContextVar("opening_sqlite", default=None)
+
+    @classmethod
+    def remember_driver(cls, connection: AdaptedConnection, record: ConnectionPoolEntry) -> None:
+        cls._opening.set(connection)
+
     def connect(self) -> PoolProxiedConnection:
+        token = self._opening.set(None)
         try:
             return super().connect()
-        except PoolTimeout as exc:
+        except BaseException as exc:
+            # A driver can exist before the pool has a record to return or discard.
+            # Never shield a borrower waiting on an exhausted pool.
+            if (driver := self._opening.get()) is not None:
+                driver.run_async(lambda raw: complete_cleanup(raw.close()))
+            if not isinstance(exc, PoolTimeout):
+                raise
             raise ServiceError(
                 ErrorCode.CAPACITY_EXCEEDED,
                 "Database connections are busy. Retry using the original request identity.",
@@ -48,6 +65,8 @@ class ServiceConnectionPool(AsyncAdaptedQueuePool):
                 retryable=True,
                 details={"resource": "database_connections"},
             ) from exc
+        finally:
+            self._opening.reset(token)
 
 
 class Connections:
@@ -78,6 +97,21 @@ class Connections:
                 )
             await self._open()
 
+    async def _new_driver(self) -> aiosqlite.Connection:
+        driver = aiosqlite.connect(
+            self.database,
+            factory=TransactionClosingConnection,
+            timeout=self.settings.sqlite_busy_timeout_ms / 1000,
+            check_same_thread=False,
+        )
+        # sqlite3.connect runs on the driver's thread. Let it return the handle
+        # before propagating cancellation, otherwise there is nothing to close.
+        try:
+            return await complete_cleanup(driver.__aenter__())
+        except BaseException:
+            await complete_cleanup(driver.close())
+            raise
+
     async def _open(self) -> None:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
         try:
@@ -93,10 +127,7 @@ class Connections:
             await asyncio.to_thread(require_current_database, self.database)
             self.engine = create_async_engine(
                 URL.create("sqlite+aiosqlite", database=str(self.database)),
-                connect_args={
-                    "timeout": self.settings.sqlite_busy_timeout_ms / 1000,
-                    "factory": TransactionClosingConnection,
-                },
+                async_creator=self._new_driver,
                 poolclass=ServiceConnectionPool,
                 pool_size=16,
                 max_overflow=0,
@@ -106,6 +137,13 @@ class Connections:
                 pool_reset_on_return="rollback",
             )
             self._stack.push_async_callback(self.engine.dispose)
+
+            event.listen(
+                self.engine.sync_engine,
+                "connect",
+                ServiceConnectionPool.remember_driver,
+                insert=True,
+            )
 
             @event.listens_for(self.engine.sync_engine, "connect")
             def configure_connection(connection: Any, record: Any) -> None:
@@ -118,12 +156,16 @@ class Connections:
                 await connection.execute(text("PRAGMA journal_mode=WAL"))
                 await connection.commit()
             await initialize_schema(self.engine)
-            saver_connection = await self._stack.enter_async_context(
-                aiosqlite.connect(self.database, factory=TransactionClosingConnection)
+            saver_connection = await complete_cleanup(
+                self._stack.enter_async_context(
+                    aiosqlite.connect(self.database, factory=TransactionClosingConnection)
+                )
             )
-            store_connection = await self._stack.enter_async_context(
-                aiosqlite.connect(
-                    self.database, isolation_level=None, factory=TransactionClosingConnection
+            store_connection = await complete_cleanup(
+                self._stack.enter_async_context(
+                    aiosqlite.connect(
+                        self.database, isolation_level=None, factory=TransactionClosingConnection
+                    )
                 )
             )
             self.saver = ManagedSqliteSaver(saver_connection)

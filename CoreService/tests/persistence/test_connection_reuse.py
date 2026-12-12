@@ -1,6 +1,9 @@
 """Reuse bounded database connections without carrying uncommitted state across borrowers."""
 
 import asyncio
+import sqlite3
+import threading
+from contextlib import closing
 
 import pytest
 from sqlalchemy import event, insert, select, text
@@ -122,4 +125,90 @@ async def test_exhausted_pool_reports_capacity_without_replaying_a_mutation(tmp_
     finally:
         for connection in held:
             await connection.close()
+        await connections.close()
+
+
+async def test_cancelled_driver_open_cannot_leave_an_unclaimed_sqlite_writer(tmp_path, monkeypatch):
+    connections = Connections(AppSettings(data_dir=tmp_path))
+    await connections.open()
+    loop = asyncio.get_running_loop()
+    entered = asyncio.Event()
+    release = threading.Event()
+    original = sqlite3.connect
+    pending = []
+
+    def pause_open(*args, **kwargs):
+        driver = original(*args, **kwargs)
+        driver.execute("BEGIN IMMEDIATE")
+        pending.append(driver)
+        loop.call_soon_threadsafe(entered.set)
+        if not release.wait(5):
+            driver.close()
+            raise TimeoutError("The driver open was not released.")
+        return driver
+
+    async def checkout():
+        async with connections.engine.connect():
+            pytest.fail("The cancelled connection was handed out.")
+
+    try:
+        async with connections.engine.connect():
+            with monkeypatch.context() as patch:
+                patch.setattr(sqlite3, "connect", pause_open)
+                task = asyncio.create_task(checkout())
+                try:
+                    await asyncio.wait_for(entered.wait(), 2)
+                    task.cancel()
+                    await asyncio.sleep(0)
+                finally:
+                    release.set()
+                    with pytest.raises(asyncio.CancelledError):
+                        await task
+            with closing(sqlite3.connect(connections.database, timeout=0)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                other.rollback()
+    finally:
+        for driver in pending:
+            driver.close()
+        await connections.close()
+
+
+async def test_cancelled_connection_setup_releases_the_writer_immediately(tmp_path):
+    connections = Connections(AppSettings(data_dir=tmp_path))
+    await connections.open()
+    entered, resume = asyncio.Event(), asyncio.Event()
+    handles = []
+
+    async def initialize(driver):
+        handles.append(driver)
+        await driver.execute("BEGIN IMMEDIATE")
+        entered.set()
+        await resume.wait()
+
+    @event.listens_for(connections.engine.sync_engine, "connect")
+    def configure(adapted, _record):
+        adapted.run_async(initialize)
+
+    async def checkout():
+        async with connections.engine.connect():
+            pytest.fail("A cancelled borrower acquired the connection.")
+
+    try:
+        async with connections.engine.connect():
+            task = asyncio.create_task(checkout())
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+                # Cancellation can leave driver references alive in the task traceback.
+                with closing(sqlite3.connect(connections.database, timeout=0)) as other:
+                    other.execute("BEGIN IMMEDIATE")
+                    other.rollback()
+            finally:
+                resume.set()
+                await asyncio.gather(task, return_exceptions=True)
+    finally:
+        for handle in handles:
+            await handle.close()
         await connections.close()
