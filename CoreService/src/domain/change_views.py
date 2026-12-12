@@ -24,6 +24,7 @@ LineCount = Annotated[int, Field(ge=0)]
 ChangeView = Literal["diff", "full", "before", "after"]
 RowKind = Literal["normal", "added", "removed", "context"]
 ChangeSpan = tuple[str, int, int, int, int]
+ReviewRange = Annotated[list[LineCount], Field(min_length=5, max_length=5)]
 
 
 class ChangeTextRow(StrictModel):
@@ -42,6 +43,15 @@ class ChangeTextPage(StrictModel):
     page_size: LineCount
     rows: list[ChangeTextRow]
     comparison_status: Literal["ready", "pending", "unavailable"]
+    change_spans: list[ReviewRange] | None = Field(
+        default=None,
+        max_length=4096,
+        exclude_if=lambda value: value is None,
+        description=(
+            "Optional first-page change index. Each entry contains the zero-based display "
+            "offset, removed rows, added rows, removed source lines and added source lines."
+        ),
+    )
 
 
 class GitChangedFile(StrictModel):

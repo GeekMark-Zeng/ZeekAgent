@@ -92,7 +92,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-12 | 744d5180e3bd |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-12-12 | ffba2e318071 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-12-12 | a88ff9a0cb77 |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | 30f8906bec74 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | 80eaab38de6d |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | 1ad46ba650b4 |
 
 ## overview
@@ -115,17 +115,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-12-12 | e061bf5a80db |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 7250126a2135 |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 3755db96cc9d |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 3068cb358e94 |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | d36c6b2c8c95 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-12 | 756caa681162 |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-12 | 1a18cb346904 |
 
 ## verification
 

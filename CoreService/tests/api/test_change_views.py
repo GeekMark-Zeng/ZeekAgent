@@ -54,6 +54,32 @@ async def test_scrolling_a_large_git_change_keeps_the_original_file_version(clie
     assert fresh.json()["page"]["rows"][0]["content"] == "live replacement"
 
 
+async def test_paged_review_indexes_replacements_across_page_boundaries(app, client, tmp_path):
+    _, session, run_id = await task(app, client, tmp_path)
+    common = b"unchanged\n" * 150
+    deleted = b"".join(f"old-{i}\n".encode() for i in range(80))
+    added = b"".join(f"new-{i}\n".encode() for i in range(70))
+    before = await saved_file(client, session, common + deleted + common, "before")
+    after = await saved_file(client, session, common + added + common, "after")
+    await record_effect(app, session, run_id, "operation_edit", before, after)
+    url = f"/api/v1/runs/{run_id}/change-diff"
+    query = {"path": "game.js", "view": "diff"}
+    first = await client.get(url, params=query)
+    assert first.status_code == 200, first.text
+    page = first.json()["page"]
+    assert page["change_spans"] == [[4, 80, 70, 80, 70]]
+    assert len(page["rows"]) < 80
+    assert_design_schema("FileChangePreview", first.json())
+    pinned = {**query, "document_id": page["document_id"]}
+    counterpart = await client.get(url, params={**pinned, "offset": 84})
+    assert counterpart.json()["page"]["rows"][0]["content"] == "new-0"
+    assert "change_spans" not in counterpart.json()["page"]
+    full = await client.get(url, params={**pinned, "view": "full"})
+    assert full.json()["page"]["change_spans"] == [[150, 80, 70, 80, 70]]
+    source = await client.get(url, params={**pinned, "view": "after"})
+    assert "change_spans" not in source.json()["page"]
+
+
 async def test_task_full_file_views_preserve_unchanged_lines_and_long_line_tail(
     app, client, tmp_path
 ):
@@ -74,6 +100,8 @@ async def test_task_full_file_views_preserve_unchanged_lines_and_long_line_tail(
     rows = right.json()["page"]["rows"]
     assert "".join(row["content"] for row in rows) == "z" * 9000 + "<tail>"
     assert all(row["number"] == 151 for row in rows)
+    overview = await client.get(url, params={**pinned, "view": "full"})
+    assert overview.json()["page"]["change_spans"] == [[150, 1, len(rows), 1, 1]]
     full = await client.get(url, params={**pinned, "view": "full", "offset": 149})
     assert [row["kind"] for row in full.json()["page"]["rows"][:3]] == [
         "normal",

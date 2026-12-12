@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 跨页差异的位置索引
+
+比较服务利用已有行索引返回变更区间，保留原文档句柄、工作区与任务权限检查。补充可选返回字段及 OpenAPI 1.0.0-rc.182，重新生成客户端契约和字段参考。
+
+测试先复现首页缺少跨页替换位置。后端变更预览和契约检查 30 项通过、1 项按环境跳过。其中无 Git 父目录用例原先处在仓库临时目录，拆分夹具目录后按原断言单独通过。核对了 80 行删除与 70 行新增的配对、长行分段、单侧原文和后续页。Ruff 与客户端契约校验均通过。
+
 ## 2026-12-12 会话逐条时间与复制操作
 
 把 HyperAgent 的复制按钮从用户气泡右上角移到气泡下方，保留鼠标悬停和键盘聚焦入口。会话使用已有记录的本地时分秒。消息时间、正文和引用保持分离，未改变交付快照和 Fork 顺序。

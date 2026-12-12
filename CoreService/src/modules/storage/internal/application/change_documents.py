@@ -175,6 +175,28 @@ class Projection:
         self.spans.append((None, "context", count))
         self.ends.append(self.ends[-1] + 1)
 
+    def change_index(self) -> list[list[int]] | None:
+        """Describe paired ranges without copying file contents or scanning unchanged rows."""
+        ranges: list[list[int]] = []
+        for index, (side, kind, start) in enumerate(self.spans):
+            if side is None or kind == "normal":
+                continue
+            offset = self.ends[index]
+            rows = self.ends[index + 1] - offset
+            lines = bisect_right(side.starts, start + rows) - bisect_right(side.starts, start)
+            if kind == "added" and index and self.spans[index - 1][1] == "removed":
+                ranges[-1][2] = rows
+                ranges[-1][4] = lines
+                continue
+            # A highly fragmented document still supports random access via the normal pages.
+            if len(ranges) >= 4096:
+                return None
+            if kind == "removed":
+                ranges.append([offset, rows, 0, lines, 0])
+            else:
+                ranges.append([offset, 0, rows, 0, lines])
+        return ranges
+
     def row(self, index: int) -> ChangeTextRow:
         span = bisect_right(self.ends, index) - 1
         side, kind, start = self.spans[span]
@@ -260,6 +282,11 @@ class Document:
             page_size=PAGE_SIZE,
             rows=rows,
             comparison_status=status,
+            change_spans=(
+                projection.change_index()
+                if offset == 0 and view in ("diff", "full") and projection and total > PAGE_SIZE
+                else None
+            ),
         )
         return self.meta.model_copy(update={"page": page})
 

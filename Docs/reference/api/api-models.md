@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.181; 542 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.182; 542 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -6918,6 +6918,7 @@ Additional properties: false. Conditional definitions: none.
 | page_size | yes | `number` | minimum: 0 |
 | rows | yes | `Array<Schemas["ChangeTextRow"]>` |  |
 | comparison_status | yes | `"ready" \| "pending" \| "unavailable"` |  |
+| change_spans | no | `(Array<Array<number>> \| null)` | Optional first-page change index. Each entry contains the zero-based display offset, removed rows, added rows, removed source lines and added source lines.; default: null |
 
 ## ChangeTextRow
 

@@ -312,6 +312,21 @@ ChangeTextPage:
       - pending
       - unavailable
       title: Comparison Status
+    change_spans:
+      anyOf:
+      - type: array
+        maxItems: 4096
+        items:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+      - type: 'null'
+      default: null
+      description: Optional first-page change index. Each entry contains the zero-based display offset, removed rows, added rows, removed source lines and added source lines.
+      title: Change Spans
   additionalProperties: false
   type: object
   required:
