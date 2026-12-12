@@ -22,6 +22,8 @@ import {
 } from "./resource-errors";
 
 export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id" | "invocation_id"> & {
+  job_id?: string;
+  copy_id?: string;
   operation_id?: string;
   objective_id?: string;
   task_id?: string;
@@ -125,7 +127,11 @@ export class CoreApi {
     const id = text(row.job_id);
     if (!id) return;
     const epoch = this.epoch;
-    // Status events have no job kind. Resolve it before exposing background work.
+    // Legacy events omit the job kind. Resolve it before exposing background work.
+    if (text(row.kind) && Number.isSafeInteger(row.attempts) && Number.isSafeInteger(row.version)) {
+      this.jobs.observe(row);
+      return;
+    }
     if (!this.jobs.knowsKind(id)) {
       let job: unknown;
       try {
@@ -437,7 +443,10 @@ export class CoreApi {
           records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&
         (!scope?.task_id || showsReportFrom(query.operation, this.cache.get(key), scope.task_id)) &&
         (!scope ||
-          (["run_id", "session_id", "objective_id", "task_id", "workspace_id", "operation_id", "conversation_id"] as const).every((key) => {
+          ([
+            "run_id", "session_id", "objective_id", "task_id", "workspace_id",
+            "operation_id", "conversation_id", "job_id", "copy_id",
+          ] as const).every((key) => {
             const queried =
               query.options.path?.[key] || query.options.query?.[key];
             return !queried || !scope[key] || queried === scope[key];

@@ -1,5 +1,6 @@
 """Keep copy status consistent with its job transaction."""
 
+from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.domain.jobs import ForkJobResult, Job, WorkingCopyJobResult
@@ -14,14 +15,25 @@ from zeekagent.modules.storage.internal.persistence.transactions import Transact
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import working_copies
 
 
-async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
+async def sync_copy_job(
+    transaction: Transaction, job: Job, admission: dict[str, JsonValue] | None
+) -> tuple[str | None, str | None]:
     if job.kind not in {"working_copy", "fork"}:
-        return None
+        return None, None
+    if admission is not None:
+        # The copy binding is inserted later in this same admission transaction.
+        # Subsequent status events must use the persisted binding instead.
+        session_id = admission.get("session_id")
+        copy_id = admission.get("working_copy_id")
+        return (
+            session_id if isinstance(session_id, str) else None,
+            copy_id if isinstance(copy_id, str) else None,
+        )
     value = await transaction.connection.scalar(
         select(working_copies.c.snapshot_json).where(working_copies.c.job_id == job.id)
     )
     if value is None:
-        return None
+        return None, None
     copy = WorkingCopy.model_validate(value)
     previous_status = copy.status
     copy.version += 1
@@ -54,4 +66,4 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
     ):
         await sync_copy_blocker(transaction, copy.session_id)
 
-    return copy.session_id
+    return copy.session_id, copy.id

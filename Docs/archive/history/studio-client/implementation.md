@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 按作业和工作副本刷新状态
+
+工作副本入队时，原会话订阅只能读到后续的运行与终态。现从初次分配开始绑定会话和副本。桌面按作业类型与版本更新活动列表，保留对旧事件的查询与内部清理隐藏。打开的副本按编号刷新，准备其他副本时不再重读当前会话目录。
+
+六进程分组回归 126 项、客户端回归 68 项通过。随后六个进程各自执行就绪唤醒、领取后取消、停止协调和操作核对后重启四个场景，24 项全部通过。独立双窗口复测 20 张工单，作业详情查询从两个窗口合计 39 次降至 0，历史窗口的会话目录查询从 75 次降至 59 次。结算耗时 65.25 秒。全流程仍执行 81 次离线模型请求，单次输出配置均为 128,000 Token。
+
 ## 2026-12-12 在通知回放期间保留对话焦点并及时显示新审批
 
 恢复一个已知目标时，详情返回前后使用相同的草稿和对话区标识。实测中原界面已经显示两条审批，键盘焦点与观测器却都脱离原对话区。焦点回归用例先复现焦点落回页面，修复后继续停在消息历史。桌面观测器现在也会在对话区被替换时明确报错。

@@ -120,7 +120,6 @@ const operations: Record<string, readonly OperationId[]> = {
   "artifact.created": ["listRunArtifacts"],
   "process.status": ["listRunProcesses", "listRunUnknownOperations"],
   "process.output": [],
-  "job.status": ["getJob", "listSessions", "getSession"],
 };
 
 export class EventRefresh {
@@ -142,6 +141,11 @@ export class EventRefresh {
     const resolution = event.type === "run.recovery.changed";
     if (resolution && (!event.run_id || typeof event.payload.operation_id !== "string")) return;
     if (event.type.endsWith(".delta")) return;
+    if (event.type === "job.status") {
+      this.queueJob(event);
+      this.schedule();
+      return;
+    }
     if (event.type === "hyper.conversation.changed") {
       this.queueConversation(event.payload);
       this.schedule();
@@ -284,18 +288,31 @@ export class EventRefresh {
           } else this.pending.set(key, { operation, scope: event });
         }
       }
-      if (
-        event.type === "job.status" &&
-        event.session_id &&
-        event.payload.status === "succeeded"
-      )
-        this.pending.set("listHyperAgents", { operation: "listHyperAgents" });
     } else this.pending.set("all", {});
     if (this.pending.size) this.schedule();
   }
   private schedule() {
     // A fixed window cannot be postponed indefinitely by a burst of events.
     if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
+  }
+  private queueJob({ payload, session_id }: ServiceEvent) {
+    const job_id = typeof payload.job_id === "string" ? payload.job_id : undefined;
+    this.pending.set(JSON.stringify(["getJob", job_id]), { operation: "getJob", scope: { job_id } });
+    const copy_id = typeof payload.working_copy_id === "string" ? payload.working_copy_id : undefined;
+    if (copy_id) {
+      this.pending.set(JSON.stringify(["getWorkingCopy", copy_id]), {
+        operation: "getWorkingCopy", scope: { copy_id },
+      });
+    }
+    // A copy is bound when the session is created. Preparing its baseline changes
+    // only the copy. Forks and legacy jobs can still change the session inventory.
+    if (payload.kind !== "working_copy" || !copy_id) {
+      this.pending.set("listSessions", { operation: "listSessions" });
+      this.pending.set(JSON.stringify(["getSession", session_id]), { operation: "getSession", scope: { session_id } });
+    }
+    if (session_id && payload.status === "succeeded") {
+      this.pending.set("listHyperAgents", { operation: "listHyperAgents" });
+    }
   }
   private queueConversation(payload: ServiceEvent["payload"]) {
     const { conversation_id } = payload;

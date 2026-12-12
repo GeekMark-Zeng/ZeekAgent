@@ -15,6 +15,8 @@ reviewed: 2026-12-12
 
 `hyper.notification.published` 表示协调通知已发布或出现新的业务修订，`hyper.notification.changed` 表示阅读回执或原待办状态发生变化。两种事件携带 `objective_id`、`notification_id` 和 `semantic_revision`，新增事件还带有 `database_epoch`。原生审批和回答仍在所属会话处理。
 
+`job.status` 新事件提供 `kind`、`attempts` 和 `updated_at`，属于工作副本的事件还给出 `working_copy_id`。工作副本首次排队时从同一事务的分配信息取得会话和副本标识，之后使用持久化的绑定。客户端只据此更新作业状态和相关副本，详细结果仍从 `getJob` 读取。缺少类型的旧事件仍需先查询作业种类，避免在活动列表显示会话删除等内部作业。
+
 [通知查询](operations.md#listhypernotifications)可以带 `include_event_position=true`。响应中的 `event_position` 与通知列表来自同一个只读快照。只有数据库代次相同且响应的 `sequence` 大于或等于事件序号，客户端才可以省略这次重复读取。旧事件或旧服务没有代次和位置时仍刷新资源。位置只用于判断读取结果是否覆盖事件，不能作为重连游标、审批凭证或已读回执。
 
 ## 子任务事件的三个分支

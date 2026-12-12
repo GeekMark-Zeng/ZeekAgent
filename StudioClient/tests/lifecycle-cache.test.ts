@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { request } from "../src/bridge/channel-client";
 import { ServiceError } from "../src/bridge/protocol";
 import { CoreApi } from "../src/state/api";
+import { EventRefresh } from "../src/state/event-refresh";
 import { DraftSessionCreation } from "../src/features/conversation/draft-session";
 import { loadRunSnapshot } from "../src/state/run-snapshot";
 vi.mock("../src/bridge/channel-client", () => ({ request: vi.fn() }));
@@ -110,6 +111,44 @@ it("resolves an untyped cleanup event once without exposing it after reconnectin
   expect(request).toHaveBeenCalledExactlyOnceWith("getJob", {
     path: { job_id: "cleanup" },
   });
+});
+
+it("tracks identified job events without reading full records or exposing internal cleanup", async () => {
+  const api = new CoreApi();
+  vi.mocked(request).mockResolvedValue(ok({}));
+  await api.observeJobEvent({ job_id: "copy", kind: "working_copy", attempts: 1, version: 3, status: "succeeded" });
+  await api.observeJobEvent({ job_id: "copy", kind: "working_copy", attempts: 0, version: 1, status: "queued" });
+  await api.observeJobEvent({ job_id: "cleanup", kind: "session_delete", attempts: 1, version: 2, status: "running" });
+  expect(api.jobs.snapshot()).toEqual([
+    expect.objectContaining({ id: "copy", kind: "working_copy", status: "succeeded", version: 3 }),
+  ]);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("refreshes the prepared working copy and its job without rereading other sessions or jobs", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const queue = new EventRefresh(api);
+  try {
+    api.watch("listSessions");
+    api.watch("getSession", { path: { session_id: "archive" } });
+    for (const id of ["ready", "other"]) {
+      api.watch("getWorkingCopy", { path: { copy_id: id } });
+      api.watch("getJob", { path: { job_id: "job-" + id } });
+    }
+    const read = vi.spyOn(api, "read").mockResolvedValue({});
+    queue.accept({
+      event_id: "done", type: "job.status", sequence: 42, session_id: "current", timestamp: "",
+      payload: { kind: "working_copy", job_id: "job-ready", working_copy_id: "ready", status: "succeeded" },
+    });
+    vi.advanceTimersByTime(250);
+    expect(read.mock.calls.map(([op, opts]) => [op, opts?.path]).sort()).toEqual([
+      ["getJob", { job_id: "job-ready" }], ["getWorkingCopy", { copy_id: "ready" }],
+    ]);
+  } finally {
+    queue.dispose();
+    vi.useRealTimers();
+  }
 });
 
 it("preserves ordinary job status updates after resolving their kind", async () => {

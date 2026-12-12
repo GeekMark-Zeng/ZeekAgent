@@ -80,7 +80,7 @@ class WorkspaceFileService(WorkingCopyService):
         accepted = await self.jobs.enqueue_in_transaction(
             transaction,
             job_kind,
-            {**(job_payload or {}), "working_copy_id": identifier},
+            {**(job_payload or {}), "session_id": session.id, "working_copy_id": identifier},
             recovery_policy="restart",
         )
         now = utc_now()

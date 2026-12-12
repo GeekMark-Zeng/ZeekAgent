@@ -5741,6 +5741,10 @@ Additional properties: true. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | job_id | yes | `Schemas["Id"]` |  |
+| kind | no | `string` | Job kind at the recorded version. Older events may omit this field.; minLength: 1 |
+| attempts | no | `number` | minimum: 0 |
+| updated_at | no | `string` | format: "date-time" |
+| working_copy_id | no | `Schemas["Id"]` |  |
 | version | yes | `number` | minimum: 1 |
 | status | yes | `Schemas["JobStatus"]` |  |
 | result_url | no | `(string \| null)` |  |

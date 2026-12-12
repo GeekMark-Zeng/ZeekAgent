@@ -90,7 +90,12 @@ async def _job_head(transaction: Transaction, identifier: str) -> RowMapping:
     return row
 
 
-async def job_event(transaction: Transaction, job: Job) -> None:
+async def job_event(
+    transaction: Transaction,
+    job: Job,
+    *,
+    admission: dict[str, JsonValue] | None = None,
+) -> None:
     from zeekagent.modules.storage.internal.persistence.installation_jobs import (
         sync_installation_job,
     )
@@ -143,7 +148,7 @@ async def job_event(transaction: Transaction, job: Job) -> None:
     from zeekagent.modules.storage.internal.persistence.git_jobs import sync_git_job
 
     git_session_id = await sync_git_job(transaction, job)
-    session_id = await sync_copy_job(transaction, job)
+    session_id, copy_id = await sync_copy_job(transaction, job, admission)
     session_id = await sync_change_job(transaction, job) or session_id or git_session_id
     if session_id is None and job.run_id is not None:
         session_id = await transaction.connection.scalar(
@@ -188,6 +193,10 @@ async def job_event(transaction: Transaction, job: Job) -> None:
             generation=boundary.generation if boundary else None,
             payload={
                 "job_id": job.id,
+                "kind": job.kind,
+                "attempts": job.attempts,
+                "updated_at": job.updated_at.isoformat(),
+                **({"working_copy_id": copy_id} if copy_id else {}),
                 "version": job.version,
                 "status": job.status,
                 "result_url": f"/api/v1/jobs/{job.id}" if job.result is not None else None,
@@ -451,7 +460,7 @@ class JobService:
                 snapshot_json=job.model_dump(mode="json"),
             )
         )
-        await job_event(transaction, job)
+        await job_event(transaction, job, admission=payload)
         location = "/api/v1/jobs/" + job.id
         return MutationResult(
             status_code=202,

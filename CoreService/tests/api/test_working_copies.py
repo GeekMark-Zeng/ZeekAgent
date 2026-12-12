@@ -17,6 +17,7 @@ from zeekagent.modules.capabilities.files.internal.persistence.workspace_git imp
 from zeekagent.modules.execution.internal.application.working_copies import owned_thread
 from zeekagent.modules.service.bootstrap import create_app
 from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.modules.storage.api.event_log import EventScope
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 from zeekagent.modules.storage.internal.persistence.working_copy_tables import file_snapshots
 
@@ -42,6 +43,27 @@ async def finish_copy(app):
     assert lease is not None
     result = await app.state.working_copies.execute(lease)
     return await app.state.jobs.finish(lease, "succeeded", result=result)
+
+
+async def test_copy_status_is_session_scoped_from_initial_admission_to_snapshot(
+    app, client, tmp_path
+):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    response, _ = await create_session(client, root)
+    session = response.json()
+    job = await finish_copy(app)
+    scope = EventScope(session_id=session["id"])
+    cursor = await app.state.events.start(scope, cursor=None, initial="replay")
+    history = await app.state.events.read(scope, cursor)
+    events = [row for row in history.events if row.type == "job.status" and row.job_id == job.id]
+    assert [row.payload["status"] for row in events] == ["queued", "running", "succeeded"]
+    assert [row.payload["attempts"] for row in events] == [0, 1, 1]
+    for row in events:
+        assert row.payload["kind"] == "working_copy"
+        assert row.payload["working_copy_id"] == session["working_copy_id"]
+        assert "root_path" not in row.payload
+        assert_design_schema("JobEvent", row.model_dump(mode="json"))
 
 
 async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_capture(
