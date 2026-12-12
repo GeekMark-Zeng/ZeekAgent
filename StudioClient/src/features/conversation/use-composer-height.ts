@@ -16,13 +16,20 @@ export function useComposerHeight(value: string, mounted = true) {
       ),
     );
     const scrollTop = input.scrollTop;
-    // Reset before measuring so shorter drafts shrink as well as grow.
-    // The composer textarea has no border; scrollHeight includes its padding.
-    input.style.height = "0px";
-    input.style.overflowY = "hidden";
-    const contentHeight = Math.max(minimum, input.scrollHeight);
-    input.style.height = `${Math.min(contentHeight, maximum)}px`;
-    input.style.overflowY = contentHeight > maximum ? "auto" : "hidden";
+    // Measuring a shorter draft must not temporarily expand the transcript. Chromium
+    // clamps its scrollTop during that layout, then reports it as a reader scroll.
+    const frame = input.clientHeight > minimum ? input.closest<HTMLElement>(".composer") : null;
+    const previousMinimum = frame?.style.minHeight ?? "";
+    if (frame) frame.style.minHeight = `${frame.getBoundingClientRect().height}px`;
+    try {
+      input.style.height = "0px";
+      input.style.overflowY = "hidden";
+      const contentHeight = Math.max(minimum, input.scrollHeight);
+      input.style.height = `${Math.min(contentHeight, maximum)}px`;
+      input.style.overflowY = contentHeight > maximum ? "auto" : "hidden";
+    } finally {
+      if (frame) frame.style.minHeight = previousMinimum;
+    }
     const caretAtEnd =
       document.activeElement === input &&
       input.selectionStart === input.value.length &&

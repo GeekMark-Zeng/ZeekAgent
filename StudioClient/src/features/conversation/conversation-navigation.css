@@ -11,10 +11,12 @@
   scroll-behavior: auto;
 }
 .message-viewport.has-message-navigation .message-scroll {
-  padding-left: 34px;
+  padding-left: max(34px, var(--chat-inset));
 }
 .message-scroll-content {
   min-width: 0;
+  max-width: var(--reading-width);
+  margin-inline: auto;
   display: flow-root;
 }
 .message-viewport .jump-latest {
@@ -32,10 +34,10 @@
   min-height: 32px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--raised);
+  border-radius: var(--radius-round);
+  background: var(--floating);
   color: var(--text);
-  box-shadow: 0 4px 16px #0003;
+  box-shadow: var(--lift-shadow);
   z-index: 5;
 }
 .message-viewport .jump-latest:hover {

@@ -59,19 +59,21 @@ it("formats message time and its full date using the selected interface language
   expect(time.getAttribute("data-tooltip")).toBe(date.toLocaleString(language));
 });
 
-it("places only time and copy below the user bubble without pin queries", async () => {
+it("keeps the sender, time and copy together below user messages without pin queries", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { writeText },
   });
   const { container, read } = mount();
-  expect(screen.queryByText("You")).toBeNull();
+  const sender = screen.getByText("You");
+  expect(sender.closest("button, a")).toBeNull();
   expect(screen.queryByLabelText("Pin message")).toBeNull();
   expect(screen.queryByLabelText("Fork from message")).toBeNull();
   const footer =
     container.querySelector(".message-content")?.nextElementSibling;
   expect(footer?.tagName).toBe("FOOTER");
+  expect(footer?.contains(sender)).toBe(true);
   expect(footer?.querySelector("time")?.dateTime).toBe("2026-10-13T01:23:00Z");
   expect(footer?.querySelectorAll("button")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Copy message" }));

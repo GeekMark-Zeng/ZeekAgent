@@ -5,13 +5,13 @@
   min-height: 0;
 }
 .session-toolbar {
-  height: 44px;
-  min-height: 44px;
+  position: relative;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  padding: 0 16px 0 22px;
+  padding: 6px var(--space-4) 6px var(--space-6);
+  gap: var(--space-2);
 }
 .conversation-body {
   flex: 1;
@@ -23,38 +23,41 @@
   grid-template-columns: 1fr;
 }
 .chat-pane {
+  --chat-inset: clamp(14px, 2vw, 28px);
+  --reading-width: 900px;
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  border-right: 1px solid var(--line);
+  background: var(--base);
 }
 .message-scroll {
   overflow: auto;
   flex: 1;
-  padding: 20px 18px 12px;
+  padding: var(--space-5) var(--chat-inset) var(--space-2);
+  outline-offset: -2px;
 }
 .message {
   display: flex;
   flex-direction: column;
   position: relative;
-  gap: 6px;
-  margin-bottom: 25px;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
   content-visibility: auto;
   contain-intrinsic-block-size: auto 160px;
 }
 .message:is(.user, .dispatch-bubble) {
   flex-direction: column;
   width: fit-content;
-  max-width: min(85%, 820px);
+  max-width: min(86%, 760px);
   margin-left: auto;
 }
 .message:is(.user, .dispatch-bubble) .message-content {
   flex: 0 1 auto;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   background: var(--blue-soft);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  border-radius: var(--shell-radius);
+  border-end-end-radius: var(--radius-small);
 }
 .message.user .markdown-body > :last-child {
   margin-bottom: 0;
@@ -182,8 +185,9 @@ button.message-sender:is(:hover, :focus-visible) {
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: calc(10rem / 14);
+  font-size: var(--caption-size);
   min-height: 24px;
+  font-variant-numeric: tabular-nums;
 }
 .message:is(.user, .dispatch-bubble) .message-footer {
   justify-content: flex-end;
@@ -191,14 +195,22 @@ button.message-sender:is(:hover, :focus-visible) {
   padding-right: 2px;
 }
 .message-footer .icon-button {
-  width: 24px;
-  height: 24px;
-  color: var(--muted);
+  width: 26px;
+  height: 26px;
+  color: var(--faint);
+}
+@media (hover: hover) {
+  .message:not(:hover, :focus-within) .message-footer .icon-button {
+    opacity: 0;
+  }
+}
+.message.user {
+  margin-block: var(--space-5);
 }
 .prose {
-  font-size: calc(13rem / 14);
+  font-size: var(--body-size);
   color: var(--text);
-  line-height: 1.7;
+  line-height: 1.65;
 }
 .prose p {
   margin-bottom: 5px;
@@ -255,11 +267,11 @@ dd {
 }
 
 .approval {
-  border: 1px solid var(--amber);
-  border-radius: var(--ui-radius);
-  padding: 15px;
-  margin-top: 22px;
-  background: color-mix(in srgb, var(--amber-bg) 17%, var(--base));
+  border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+  border-radius: var(--panel-radius);
+  padding: var(--space-4);
+  margin-top: var(--space-5);
+  background: color-mix(in srgb, var(--amber-bg) 52%, var(--base));
 }
 .approval-heading {
   display: flex;
@@ -297,8 +309,11 @@ dd {
 .composer-wrap {
   position: relative;
   flex-shrink: 0;
-  padding: 11px 12px 6px;
-  margin-top: auto;
+  width: 100%;
+  max-width: calc(var(--reading-width) + 2 * var(--chat-inset));
+  padding: var(--space-2) var(--chat-inset) var(--space-3);
+  margin-inline: auto;
+  min-width: 0;
 }
 .composer-send-error {
   margin-bottom: 8px;
@@ -314,35 +329,45 @@ dd {
   overflow-wrap: anywhere;
 }
 .composer {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: var(--ui-radius);
+  container-type: inline-size;
+  border: 1px solid var(--field-border);
+  background: var(--panel);
+  border-radius: var(--shell-radius);
+  box-shadow: var(--panel-shadow);
+  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
   overflow: hidden;
 }
 .composer:focus-within {
-  border-color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 65%, var(--field-border));
+  box-shadow: var(--focus-ring), var(--lift-shadow);
 }
 .composer textarea {
   display: block;
   border: 0;
+  border-radius: 0;
   background: none;
   resize: none;
   width: 100%;
   height: auto;
-  min-height: 42px;
+  min-height: calc(3.2em + 24px);
   max-height: 280px;
   overflow-y: hidden;
   overscroll-behavior: contain;
-  padding: 12px;
-  font-size: calc(12rem / 14);
+  padding: 14px var(--space-4) 10px;
+  font-size: var(--body-size);
   line-height: 1.6;
   outline: 0;
+  box-shadow: none;
+}
+.composer textarea::placeholder {
+  color: var(--faint);
 }
 .composer-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px 7px;
+  gap: var(--space-2);
+  padding: 0 10px 10px;
 }
 .workspace-chip {
   display: inline-flex;
@@ -365,30 +390,39 @@ dd {
   min-height: 28px;
   padding: 2px 6px;
 }
-.send-button {
-  border: 0;
-  border-radius: var(--ui-radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--blue);
-  color: var(--blue-ink);
-  width: 31px;
-  height: 29px;
-  margin-left: 4px;
+.composer .send-button {
+  width: 34px;
+  height: 34px;
+  margin-inline-start: 2px;
+  border-radius: var(--panel-radius);
+  color: var(--accent-text);
+  background: var(--accent-fill);
+}
+.composer .send-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-fill) 88%, var(--text));
+  color: var(--accent-text);
+  box-shadow: var(--tab-shadow);
+}
+.composer .send-button:disabled {
+  color: var(--muted);
+  background: var(--hover);
+  opacity: 0.75;
 }
 .composer-help {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: calc(9rem / 14);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--caption-size);
+  line-height: 1.5;
   color: var(--faint);
-  padding: 6px 1px 0;
 }
 .composer-help kbd {
-  font-size: calc(9rem / 14);
+  font-size: var(--caption-size);
   padding: 0 3px;
-  margin-right: 3px;
+  margin-inline-end: 2px;
+  background: var(--surface);
+  border: 0;
 }
 .attachment-list {
   display: flex;
@@ -725,14 +759,28 @@ details p {
   font-size: calc(10rem / 14);
   padding: 3px 5px;
 }
+/* Keep the same scroll area, focus and draft when the first message arrives. */
+.chat-pane:has(.welcome) {
+  justify-content: safe center;
+  background:
+    radial-gradient(ellipse 65% 54% at 50% 39%, color-mix(in srgb, var(--blue) 5%, transparent), transparent),
+    var(--base);
+}
+.chat-pane:has(.welcome) > .message-viewport {
+  flex: 0 1 auto;
+}
+.chat-pane:has(.welcome) .composer-wrap {
+  max-width: 760px;
+  padding-bottom: clamp(16px, 7vh, 72px);
+}
 .welcome {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   width: 100%;
-  padding: 50px 22px;
-  max-width: 560px;
+  padding: 0 var(--space-3) var(--space-2);
+  max-width: 580px;
   margin: auto;
 }
 .welcome > svg {
@@ -744,12 +792,14 @@ details p {
   transform-origin: center;
 }
 .welcome h1 {
-  font-size: calc(25rem / 14);
+  font-size: min(calc(26rem / 14), 5.25vh);
+  font-weight: 620;
+  line-height: 1.35;
   text-wrap: balance;
 }
 .welcome p {
-  margin: 17px 0 0;
-  font-size: calc(13rem / 14);
+  margin: var(--space-3) 0 0;
+  font-size: min(var(--body-size), 3.4vh);
   line-height: 1.7;
   text-wrap: balance;
   color: var(--muted);
@@ -775,50 +825,25 @@ details p {
     filter: drop-shadow(0 0 10px rgb(0 186 209 / 0.18));
   }
 }
-.starter-prompts {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.starter-prompts button {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  padding: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: calc(12rem / 14);
-  text-align: left;
-}
-
-.message-scroll {
-  padding: 18px;
-}
-.message {
-  margin-bottom: 12px;
-}
-.message.user {
-  margin-top: 20px;
-  margin-bottom: 20px;
-}
-.prose {
-  font-size: calc(14rem / 14);
-  line-height: 1.6;
-}
-.prose p {
-  line-height: 1.6;
-}
-
-.approval {
-  margin-top: 18px;
-  padding: 13px;
-}
-.approval-heading {
-  margin-bottom: 10px;
-}
-.approval p {
-  margin: 7px 0 10px;
+@media (max-height: 730px) {
+  .chat-pane:has(.welcome) .composer-wrap {
+    padding-bottom: var(--space-4);
+  }
+  .chat-pane:has(.welcome) .message-scroll {
+    padding-block: var(--space-1);
+  }
+  .welcome {
+    padding-block: 0;
+  }
+  .welcome p {
+    margin-top: var(--space-2);
+    line-height: 1.5;
+  }
+  .welcome > svg {
+    width: 8vh;
+    height: 8vh;
+    margin-bottom: var(--space-1);
+  }
 }
 .output-drawer {
   height: 150px;
@@ -826,20 +851,6 @@ details p {
 }
 .output-content {
   height: 108px;
-}
-.composer textarea {
-  min-height: 36px;
-  padding: 8px 12px;
-}
-.composer-wrap {
-  padding-top: 8px;
-}
-.session-toolbar {
-  position: relative;
-}
-.session-toolbar > .actions {
-  position: absolute;
-  left: calc(50% - 140px);
 }
 .inspector > .tabs {
   margin-top: -44px;

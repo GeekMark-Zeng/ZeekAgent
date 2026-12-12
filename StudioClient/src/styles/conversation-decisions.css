@@ -39,10 +39,10 @@
   height: 100%;
 }
 .question-card {
-  margin: 16px 0;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+  border-radius: var(--panel-radius);
   background: var(--surface);
   display: flex;
   flex-direction: column;

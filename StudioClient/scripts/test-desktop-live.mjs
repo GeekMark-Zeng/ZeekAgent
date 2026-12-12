@@ -14,6 +14,7 @@ const child = spawn(
       ? files
       : [
           "tests/desktop-development-live.test.ts",
+          "tests/desktop-draft-reading-live.test.ts",
           "tests/desktop-service-live.test.ts",
           "tests/desktop-monitor.test.ts",
           "tests/desktop-workflows-live.test.ts",

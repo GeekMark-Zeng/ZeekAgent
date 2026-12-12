@@ -37,10 +37,10 @@
   font-size: calc(12rem / 14);
   line-height: 1.5;
   color: var(--text);
-  background: var(--raised);
-  border: 1px solid var(--line);
+  background: var(--floating);
+  border: 1px solid var(--line-soft);
   border-radius: var(--ui-radius);
-  box-shadow: 0 4px 18px #0003;
+  box-shadow: var(--lift-shadow);
   pointer-events: none;
   animation: tooltip-in 0.12s ease;
 }
@@ -109,20 +109,20 @@
 .markdown-body {
   font-family: var(--ui-font);
   color: var(--text);
-  font-size: calc(14rem / 14);
+  font-size: var(--body-size);
   line-height: 1.75;
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .markdown-body p {
-  margin: 0 0 13px;
+  margin: 0 0 var(--space-3);
   line-height: 1.75;
 }
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4 {
-  margin: 19px 0 11px;
+  margin: var(--space-5) 0 var(--space-3);
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0;
@@ -162,18 +162,18 @@
 }
 .markdown-body :not(pre) > code {
   color: var(--blue);
-  border: 1px solid var(--line-soft);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
   padding: 1px 5px;
-  border-radius: var(--ui-radius);
+  border-radius: var(--radius-small);
   font-family: var(--code-font);
   font-size: 0.9em;
 }
 .markdown-body blockquote {
-  margin: 16px 0;
-  padding: 8px 15px;
-  border-left: 3px solid var(--blue);
-  background: var(--blue-soft);
+  margin: var(--space-4) 0;
+  padding: var(--space-2) var(--space-4);
+  border-inline-start: 3px solid var(--blue);
+  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+  background: color-mix(in srgb, var(--blue) 7%, transparent);
   color: var(--muted);
 }
 .markdown-body blockquote p:last-child {
@@ -189,60 +189,67 @@
 }
 .markdown-table-scroll {
   overflow: auto;
-  margin: 17px 0;
+  margin: var(--space-4) 0;
+  border-radius: var(--panel-radius);
+  background: color-mix(in srgb, var(--surface) 46%, var(--base));
 }
 .markdown-body table {
   width: 100%;
   border-collapse: collapse;
-  font-size: calc(12rem / 14);
+  font-size: var(--label-size);
+  font-variant-numeric: tabular-nums;
 }
 .markdown-body th,
 .markdown-body td {
-  padding: 9px 12px;
-  border: 1px solid var(--line);
+  padding: 10px var(--space-4);
   text-align: left;
 }
+.markdown-body tbody tr + tr {
+  border-block-start: 1px solid var(--line-soft);
+}
 .markdown-body th {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+  font-size: var(--detail-size);
   font-weight: 600;
 }
+.markdown-body tbody tr:hover {
+  background: color-mix(in srgb, var(--blue) 5%, transparent);
+}
 .code-block {
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  border-radius: var(--panel-radius);
   overflow: hidden;
-  margin: 15px 0;
-  background: var(--surface);
+  margin: var(--space-4) 0;
+  background: var(--inset);
 }
 .code-block-toolbar {
-  height: 35px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 9px 0 13px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3);
+  padding: var(--space-1) 10px 0 var(--space-4);
 }
 .code-block-toolbar > span {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: calc(10rem / 14);
+  gap: var(--space-2);
+  font-size: var(--caption-size);
   color: var(--muted);
   font-family: var(--ui-font);
 }
 .code-block pre {
-  border: 0;
   margin: 0;
-  padding: 14px;
+  padding: var(--space-2) var(--space-4) var(--space-4);
   border-radius: 0;
   overflow: auto;
   white-space: pre;
   overflow-wrap: normal;
-  line-height: 1.75;
+  line-height: 1.7;
 }
 .code-block code {
   font-family: var(--code-font);
-  font-size: calc(12rem / 14);
+  font-size: var(--label-size);
   background: none;
   padding: 0;
   color: var(--text);

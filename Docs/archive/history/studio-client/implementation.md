@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 调整对话阅读区，修复长草稿导致的位置跳动
+
+普通会话和 HyperAgent 统一欢迎页与输入区，整理了标签、代码块、表格、消息动作和审批样式。在 560 × 600 的实际视口使用英文 24 px 字号时，原先欢迎标志的顶部被裁切，调整后欢迎区和发送入口均可见。
+
+实窗中输入多行草稿后，最新回复离底部多出 115 px。新增的原生回归在继续编辑时也复现了 141 px 的偏移。测量时预留输入区原高度后，实窗末端偏移为零，主动上翻到 116 px 后编辑与清空草稿仍停在 116 px。原生回归使用独立目录和离屏 Chromium。会话、输入、导航和停靠等 127 项测试通过，原有署名断言按已生效的“你”与可跳转的 HyperAgent 规则校正，仍检查时间、复制内容和无额外读取。
+
 ## 2026-12-12 统一外框、侧栏与基础控件
 
 统一深浅色、间距、控件圆角与面板层次。保留品牌原图、主题切换、窗口拖动、侧栏尺寸及工作区搜索。工作区名称在操作按钮隐藏时拥有整行宽度。独立 Electron 测试窗口中，原来 LumenBoard 只有 70 px 可用，完整文字需要 75 px。修正后四个短名称均能完整显示，悬停后操作按钮与名称分开，展开和收起保持正常。
