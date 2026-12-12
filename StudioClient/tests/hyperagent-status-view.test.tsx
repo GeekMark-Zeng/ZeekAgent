@@ -13,7 +13,7 @@ import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { DeliveryChecklist } from "../src/features/hyperagent/DeliveryChecklist";
 import { SynthesisCard } from "../src/features/hyperagent/DeliveryCards";
 import { DeliveryReceipt } from "../src/features/hyperagent/DeliveryReceipt";
-import { InputHistory } from "../src/features/hyperagent/ObjectiveConversation";
+import { ConversationMessages } from "../src/features/hyperagent/ConversationMessages";
 import { WorkspaceActivity } from "../src/features/hyperagent/WorkspaceActivity";
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
@@ -222,8 +222,8 @@ it("hydrates the current summary only from the matching receipt and opens the wo
     return { status: 200, headers: {}, data };
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext({ selectWorkspace, selectSession })}>
-    <InputHistory id="goal" epoch="epoch" onLatest={0} currentCompletion="current"
-      settledObjective={{ id: "goal", completion }} />
+    <ConversationMessages objective="goal" epoch="epoch" sent={0}
+      detail={{ id: "goal", completion }} />
   </ClientTestContext></PreferencesProvider>);
   expect(await screen.findByText("Release checked on Windows only.")).toBeTruthy();
   expect(screen.getByText("Delivery instructions saved")).toBeTruthy();
@@ -256,7 +256,7 @@ it("shows when a targeted settings decision takes effect under its original mess
     return reply({ items: [] });
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <InputHistory id={goal} epoch="local" onLatest={0} />
+    <ConversationMessages objective={goal} epoch="local" sent={0} />
   </ClientTestContext></PreferencesProvider>);
   const article = (await screen.findByText("Change the ledger model.")).closest("article")!;
   expect(within(article).getByText("Next Run model")).toBeTruthy();
@@ -293,7 +293,7 @@ it("shows continuing and newly included recipients on the message that addressed
     return { status: 200, headers: {}, data };
   });
   render(<PreferencesProvider><ClientTestContext value={clientContext()}>
-    <InputHistory id="goal" epoch="epoch" onLatest={0} revision={1} canSelectOriginal />
+    <ConversationMessages objective="goal" epoch="epoch" sent={0} revision={1} canSelectOriginal />
   </ClientTestContext></PreferencesProvider>);
   const turn = (await screen.findByText(mixed)).closest("article")!;
   expect(within(turn).getByText("Existing recipient")).toBeTruthy();
@@ -652,7 +652,9 @@ it("updates an open work item when an unrelated ordinary run takes the last slot
   const capacity = within(screen.getByRole("region", { name: "Shared execution slots" }));
   expect(capacity.getByText("0 of 1 occupied")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Review the ledger.*Ready for dispatch/ }));
-  await screen.findByRole("heading", { name: "WorkspaceAgent conclusion" });
+  await screen.findByRole("heading", { name: "Task details" });
+  expect(await screen.findByRole("heading", { name: "Review the ledger" })).toBeTruthy();
+  expect(screen.getByText("Ready for dispatch")).toBeTruthy();
   bridge.request.mockClear();
   occupied = true;
   const updates = new EventRefresh(context.api);

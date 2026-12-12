@@ -96,7 +96,7 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         </PreferencesProvider>,
       );
       await screen.findByText(/Counted 42 inbound pallets/);
-      for (const name of ["Objective history", "Dispatch settings", "Open objective status",
+      for (const name of ["Objective history", "Dispatch settings", "Open activity",
         "Task settings", "Send message"]) {
         screen.getByRole("button", { name }).dataset.measure = name;
       }
@@ -110,7 +110,8 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       measured.mockRestore();
     }
     const styles = ["src/styles.css", "src/features/hyperagent/directory.css",
-      "src/features/hyperagent/objectives.css", "src/features/hyperagent/coordination-console.css"];
+      "src/features/hyperagent/objectives.css", "src/features/hyperagent/coordination-console.css",
+      "src/features/hyperagent/conversations.css", "src/features/hyperagent/workspace-activity.css"];
     const links = styles.map(path => `<link rel="stylesheet" href="${pathToFileURL(resolve(path)).href}">`);
     const owner = resolve("../.dev/studio-client/tmp/coordination-layout");
     await mkdir(owner, { recursive: true });

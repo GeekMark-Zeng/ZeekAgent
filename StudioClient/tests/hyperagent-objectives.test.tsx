@@ -526,6 +526,12 @@ it("shows the real recipient and delivery state of a follow-up and opens its wor
   const { context } = setup();
   fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
   fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+  const log = within(await screen.findByRole("log"));
+  const summary = await log.findByRole("button", { name: /Workspace received.*1.*4/ });
+  expect(log.queryByText("Audit")).toBeNull();
+  fireEvent.click(summary);
+  expect(log.getByText("Audit").closest("li")?.textContent).toContain("On hold");
+  fireEvent.click(summary);
   await openDecisions();
   const billing = await activity().findByRole("button", { name: /Billing.*Review accounts/ });
   expect(billing.closest("li")?.textContent).toContain("Workspace received");

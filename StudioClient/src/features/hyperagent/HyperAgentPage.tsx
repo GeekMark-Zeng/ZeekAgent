@@ -23,7 +23,8 @@ import { RestoreReview } from "./RestoreReview";
 import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { SynthesisCard } from "./DeliveryCards";
-import { ObjectiveConversation, QueryError } from "./ObjectiveConversation";
+import { ObjectiveConversation } from "./ObjectiveConversation";
+import { QueryError } from "./QueryError";
 import {
   ObjectiveStatusDrawer,
   useObjectiveLayout,
@@ -547,14 +548,13 @@ function Coordination({
               epoch={epoch}
               detail={detail.row}
               coordinationEnabled={enabled}
-              activityVisible={compact === false || drawer}
               canSend={
                 !id ||
                 (detail.loaded &&
                   !detail.error &&
                   detail.row.intent !== "stopped")
               }
-              select={value => select(value, undefined, "", activeChat)}
+              select={(value, destination) => select(value, destination, "", activeChat)}
               resumeChat={draftSession || activeChat ? () => select("", undefined, "", activeChat) : undefined}
               watchTurn={watchTurn}
               acceptTurn={(chatId, turn) => {

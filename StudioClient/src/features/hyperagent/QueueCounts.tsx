@@ -5,7 +5,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { IconButton } from "../../ui";
-import { QueryError } from "./ObjectiveConversation";
+import { QueryError } from "./QueryError";
 import { activityAppearance, activityLabels } from "./work-item-activity";
 
 type Filter = (activity: string) => void;

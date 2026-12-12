@@ -281,6 +281,16 @@
   border-top: 1px solid var(--line-soft);
 }
 .hyper-activity-tools > summary { cursor: pointer; font-size: .87rem; color: var(--muted); }
+.hyper-activity-tools > summary small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px 16px;
+  color: var(--amber);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.hyper-activity-tools > summary small svg { flex: none; }
 .hyper-activity-tools[open] > summary { margin-bottom: 10px; color: var(--text); }
 .hyper-activity-decisions > article + article { margin-block-start: 16px; }
 .hyper-activity-decisions > article > p { margin: 6px 0; overflow-wrap: anywhere; }

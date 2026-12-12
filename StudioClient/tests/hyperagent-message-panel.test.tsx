@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
-import { InputHistory, ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
+import { ObjectiveConversation } from "../src/features/hyperagent/ObjectiveConversation";
+import { ConversationMessages } from "../src/features/hyperagent/ConversationMessages";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -16,7 +17,7 @@ it("keeps a settled negative decision in its own conversation without an accepta
   bridge.request.mockResolvedValue(ok({ items: [] }));
   const objective = { id: "release", synthesis: { status: "blocked", reason: "workspace_acceptance_incomplete",
     assessment_digest: "sha256:current" } };
-  const history = (id: string) => <InputHistory id={id} epoch="db" onLatest={0} settledObjective={objective} />;
+  const history = (id: string) => <ConversationMessages objective={id} epoch="db" sent={0} detail={objective} />;
   const view = mount(history("release"));
   const log = within(screen.getByRole("log"));
   expect(await log.findByText("Delivery did not pass acceptance")).toBeTruthy();
@@ -50,7 +51,7 @@ it("shows time above the first bubble and after gaps, without per-message signat
     { id: "first", status: "reply", text: "First question", reply: "First answer",
       created_at: "2026-12-05T01:00:00Z", responded_at: "2026-12-05T01:00:30Z" },
   ] : [] }));
-  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  mount(<ConversationMessages objective="" conversation="chat" epoch="db" sent={0} />);
   const log = screen.getByRole("log");
   await within(log).findByText("Second answer");
   const timeLabels = [...log.querySelectorAll("time")];
@@ -67,7 +68,7 @@ it("shows a new time above the next day's first bubble even after a short pause"
     { id: "turn", status: "reply", text: "Late question", reply: "Early answer",
       created_at: before, responded_at: after },
   ] : [] }));
-  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  mount(<ConversationMessages objective="" conversation="chat" epoch="db" sent={0} />);
   const answer = await screen.findByText("Early answer");
   expect(answer.closest(".message")?.previousElementSibling?.getAttribute("datetime")).toBe(after);
   expect(screen.getByRole("log").querySelector("time")?.dateTime).toBe(before);
@@ -105,7 +106,7 @@ it("loads older history and focuses the quoted original without replacing the re
         reply_to: { message_id: "reply-original", excerpt: "Original answer" } },
     ], next_cursor: "older" });
   });
-  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  mount(<ConversationMessages objective="" conversation="chat" epoch="db" sent={0} />);
   const log = within(screen.getByRole("log"));
   fireEvent.click(await log.findByRole("button", { name: "Jump to quoted message" }));
   const earlier = await log.findByText("Original answer", { selector: ".markdown-body p" });
@@ -146,8 +147,8 @@ it("opens an earlier workspace progress reply from its original report after the
     return ok({ items: [] });
   });
   const context = clientContext();
-  mount(<InputHistory id="goal" conversation="chat" epoch="db" onLatest={0}
-    settledObjective={{ id: "goal", closure: "completed" }} />, context);
+  mount(<ConversationMessages objective="goal" conversation="chat" epoch="db" sent={0}
+    detail={{ id: "goal", closure: "completed" }} />, context);
   const log = within(screen.getByRole("log"));
   fireEvent.click(await log.findByRole("button", { name: "Jump to quoted message" }));
   const original = await log.findByText("Opening balance checked.", { selector: ".markdown-body p" });
@@ -197,7 +198,7 @@ it("inserts older conversation turns above the current messages", async () => {
       ...(older ? {} : { next_cursor: "older-turn", snapshot_cursor: "history" }),
     });
   });
-  mount(<InputHistory id="" conversation="chat" epoch="db" onLatest={0} />);
+  mount(<ConversationMessages objective="" conversation="chat" epoch="db" sent={0} />);
   const log = within(screen.getByRole("log"));
   const recent = await log.findByText("Recent answer");
   fireEvent.click(log.getByRole("button", { name: "Load older messages" }));
@@ -217,7 +218,7 @@ it("shows a concise workspace update and opens its original conversation", async
       label: "The release is ready. " + "Technical details. ".repeat(30) },
   };
   bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
-  mount(<InputHistory id="release" epoch="db" onLatest={0} settledObjective={{ id: "release" }} />, context);
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} detail={{ id: "release" }} />, context);
   const log = within(screen.getByRole("log"));
   const excerpt = await log.findByText(/^The release is ready\./);
   expect(excerpt.textContent!.length).toBeLessThan(250);
@@ -249,8 +250,8 @@ it("shows live execution results independently of the acceptance status", async 
       return ok({ items: [summary] });
     return ok({ items: [] });
   });
-  mount(<InputHistory id="release" epoch="db" onLatest={0}
-    settledObjective={{ id: "release", closure: "open" }} />, context);
+  mount(<ConversationMessages objective="release" epoch="db" sent={0}
+    detail={{ id: "release", closure: "open" }} />, context);
   const log = within(screen.getByRole("log"));
   await log.findByText("Inspect the release.");
   finished = true;
@@ -313,7 +314,7 @@ it("shows planning activity only for the current live instruction and stops it w
   }));
   bridge.request.mockResolvedValue(ok({ items: rows }));
   const history = (active: boolean) => (
-    <InputHistory id="release" epoch="db" onLatest={0} revision={2} liveUpdates={active} />
+    <ConversationMessages objective="release" epoch="db" sent={0} revision={2} live={active} />
   );
   const update = mount(history(true));
   const log = within(screen.getByRole("log"));

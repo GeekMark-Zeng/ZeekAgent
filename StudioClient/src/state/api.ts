@@ -419,6 +419,10 @@ export class CoreApi {
           (!query.options.query?.decision_id || scope.contextDecisions.has(text(query.options.query.decision_id))))) &&
         (query.operation !== "getHyperWorkspaceProfile" || !scope?.objective_id || !!scope.workspace_id ||
           profileCitesObjective(this.cache.get(key), scope.objective_id)) &&
+        (query.operation !== "listHyperConversationTurns" || !scope?.objective_id ||
+          (query.options.query?.include_receipts === true &&
+            (this.cache.get(key)?.loading || records(record(this.cache.get(key)?.data).items)
+              .some(turn => turn.objective_id === scope.objective_id && !!turn.input_id)))) &&
         (query.operation !== "listHyperWorkspaceActivity" ||
           !scope?.objective_id || !!scope.workspace_id || this.cache.get(key)?.loading ||
           records(record(this.cache.get(key)?.data).items).some(result => result.objective_id === scope.objective_id)) &&

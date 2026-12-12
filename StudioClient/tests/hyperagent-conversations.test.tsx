@@ -117,6 +117,96 @@ it("opens the unread objective from its chat row and acknowledges only the displ
   focus.mockRestore();
 });
 
+it("acknowledges only the rendered approval revision in a chat with several objectives", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  const expose = new Map<Element, () => void>();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private notify: (rows: Partial<IntersectionObserverEntry>[]) => void) {}
+    observe(target: Element) {
+      this.notify([{ target, isIntersecting: false, intersectionRatio: 0 }]);
+      expose.set(target, () => this.notify([{ target, isIntersecting: true, intersectionRatio: 1 }]));
+    }
+    disconnect() { expose.clear(); }
+  });
+  try {
+    const client = clientContext();
+    const { chats } = setup(client);
+    const original = bridge.request.getMockImplementation()!;
+    const marker = { objective_id: "api", message_id: "notice-review", token: "api-approval", revision: 2 };
+    const source = { kind: "approval", label: "Review local export", id: "approval", version: 5,
+      session_id: "api-session", workspace_id: "api-workspace", run_id: "api-run", generation: 3 };
+    let revision = 1;
+    bridge.request.mockImplementation(async (op, options) => {
+      if (op === "getHyperConversation") return ok({ ...chats[0], unread: [marker] });
+      if (op === "listHyperNotifications" && options.query.conversation_id === "harbor")
+        return ok({ items: [{ id: "review", objective_id: "api", purpose: "approval",
+          semantic_revision: revision, state: "pending", published_at: "2026-12-10T10:00:00Z",
+          source: { ...source, label: revision === 1 ? source.label : "Check the updated export" } }] });
+      if (op === "markHyperConversationRead") return { status: 204, headers: {}, data: null };
+      return original(op, options);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+    const log = within(await screen.findByRole("log"));
+    await log.findByText("Review local export");
+    expect(bridge.request.mock.calls.some(([op]) => op === "markHyperConversationRead")).toBe(false);
+    revision = 2;
+    act(() => client.api.refresh("listHyperNotifications", { conversation_id: "harbor" }));
+    const updated = await log.findByText("Check the updated export");
+    expect(bridge.request.mock.calls.some(([op]) => op === "markHyperConversationRead")).toBe(false);
+    const bubble = updated.closest(".message")!;
+    await waitFor(() => expect(expose.has(bubble)).toBe(true));
+    act(() => expose.get(bubble)!());
+    await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("markHyperConversationRead",
+      expect.objectContaining({ path: { conversation_id: "harbor" },
+        body: { database_epoch: "epoch", objective_id: "api", token: "api-approval" } })));
+    fireEvent.click(log.getByRole("button", { name: "Review approval" }));
+    expect(client.selectSession).toHaveBeenCalledWith("api-session", {
+      kind: "approval", id: "approval", version: 5, runId: "api-run", generation: 3,
+    });
+    expect(bridge.request.mock.calls.some(([op]) => /approve|resolveApproval/i.test(op))).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    focus.mockRestore();
+  }
+});
+
+it("keeps delegated replies with their own input when the current objective changes", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  try {
+    const { chats } = setup();
+    const original = bridge.request.getMockImplementation()!;
+    const marker = { objective_id: "api", message_id: "reply-service-input", token: "service-plan", revision: 1 };
+    bridge.request.mockImplementation(async (op, options) => {
+      if (op === "getHyperConversation") return ok({ ...chats[0], unread: [marker] });
+      if (op === "listHyperConversationTurns") return ok({ items: [
+        { id: "hturn_service", status: "delegated", input_id: "service-input", objective_id: "api",
+          text: "Inspect the service", created_at: "2026-12-11T10:00:00Z",
+          planning: options.query.include_receipts && { status: "proposed", summary: "I assigned the ledger check." } },
+      ] });
+      if (op === "listHyperConversationInputs") return ok({ items: [
+        { id: "dir", objective_id: "page", text: "Register the docs", created_at: "2026-12-11T10:02:00Z",
+          workspace_registrations: options.query.include_receipts && [{
+            root_path: "/projects/docs", status: "succeeded", outcome: "registered", workspace_id: "docs",
+          }] },
+      ] });
+      if (op === "markHyperConversationRead") return { status: 204, headers: {}, data: null };
+      return original(op, options);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+    const log = within(await screen.findByRole("log"));
+    const plan = await log.findByText("I assigned the ledger check.");
+    expect(plan.closest("[data-message-id]")?.getAttribute("data-message-id")).toBe("reply-service-input");
+    expect(log.getAllByText("Inspect the service")).toHaveLength(1);
+    expect(await log.findByText("Workspace registered")).toBeTruthy();
+    expect(log.getByText("/projects/docs")).toBeTruthy();
+    await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("markHyperConversationRead",
+      expect.objectContaining({ body: { database_epoch: "epoch", objective_id: "api", token: "service-plan" } })));
+    expect(bridge.request.mock.calls.some(([op]) => op === "listHyperObjectiveInputs")).toBe(false);
+  } finally {
+    focus.mockRestore();
+  }
+});
+
 it("confirms a selected conversation and retains it when work blocks deletion", async () => {
   const { chats } = setup();
   const existing = bridge.request.getMockImplementation()!;

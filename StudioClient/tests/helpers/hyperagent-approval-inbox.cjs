@@ -1,5 +1,5 @@
 // Observe a production Studio window without changing its preload or its event subscription.
-const { app, BaseWindow } = require("electron");
+const { app, BaseWindow, ipcMain } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
@@ -27,18 +27,34 @@ async function observeInbox() {
     throw Error("Timed out waiting for " + label);
   };
   (await wait(() => document.querySelector('.rail-link[aria-label="HyperAgent"]'), "HyperAgent navigation")).click();
-  (await wait(() => document.querySelector(".hyper-notice-trigger button"), "notification bell")).click();
-  const filters = ".hyper-notice-inbox .hyper-notice-filters button";
-  (await wait(() => Array.from(document.querySelectorAll(filters)).at(2), "pending filter")).click();
-  await wait(() => document.querySelectorAll(filters)[2]?.getAttribute("aria-pressed") === "true", "active filter");
+  (await wait(() => document.querySelector(".hyper-objective-title"), "objective picker")).click();
+  (await wait(() => document.querySelector(".hyper-history-row"), "registered objective")).click();
+  const log = await wait(() => {
+    const panel = document.querySelector('.hyper-dialogue [role="log"]');
+    return panel?.querySelector(".message.user")?.textContent.includes("Inspect") && panel;
+  }, "ledger conversation");
   const seen = new Set();
   const observations = [];
   globalThis.takeNoticePaints = () => observations.splice(0);
+  globalThis.stalledNoticeDetails = () => ({
+    connected: log.isConnected,
+    focused: document.hasFocus(),
+    top: log.scrollTop,
+    height: log.clientHeight,
+    extent: log.scrollHeight,
+    actions: Array.from(log.querySelectorAll("button.hyper-reply-link")).map(button => {
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      const label = button.closest(".message")?.querySelector(".hyper-reply-excerpt p[data-no-i18n]")?.textContent;
+      return { label, seen: seen.has(label), disabled: button.disabled,
+        bounds: rect.toJSON(), hit: hit?.className, clickable: button.contains(hit) };
+    }),
+  });
   function scan() {
-    for (const item of document.querySelectorAll(".hyper-notice-list li")) {
-      const label = item.querySelector(".hyper-notice-subject")?.textContent.trim();
+    for (const item of log.querySelectorAll('.message.assistant[data-message-id^="notice-"]')) {
+      const label = item.querySelector(".hyper-reply-excerpt p[data-no-i18n]")?.textContent.trim();
       if (!label?.startsWith("ledger_check_") || seen.has(label)) continue;
-      const button = item.querySelector(".hyper-notice-actions button");
+      const button = item.querySelector("button.hyper-reply-link");
       if (!button) continue;
       const rect = button.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
@@ -47,7 +63,7 @@ async function observeInbox() {
       observations.push({
         label,
         painted: performance.timeOrigin + performance.now(),
-        published: item.querySelector("time").dateTime,
+        published: item.closest(".hyper-chat-entry").dataset.instant,
       });
     }
   }
@@ -60,7 +76,12 @@ async function observeInbox() {
       scan();
     }));
   };
-  new MutationObserver(schedule).observe(document.querySelector(".hyper-notice-inbox"), {
+  // A card can become clickable on the final scroll or resize after the DOM has settled.
+  log.addEventListener("scroll", schedule, { passive: true });
+  const resize = new ResizeObserver(schedule);
+  resize.observe(log);
+  resize.observe(log.querySelector(".message-scroll-content"));
+  new MutationObserver(schedule).observe(log, {
     childList: true, subtree: true, characterData: true, attributes: true,
   });
   schedule();
@@ -73,6 +94,10 @@ app.on("web-contents-created", (_event, contents) => {
     (async () => {
       const window = BaseWindow.getAllWindows().find((value) => value.studioContents === contents);
       if (!window) throw Error("Expected a Studio-owned window");
+      let acknowledgements = 0;
+      const observeAck = event => { if (event.sender === contents) acknowledgements++; };
+      ipcMain.on("studio:ack", observeAck);
+      contents.once("destroyed", () => ipcMain.removeListener("studio:ack", observeAck));
       window.setSize(1080, 760);
       window.show();
       window.focus();
@@ -81,11 +106,19 @@ app.on("web-contents-created", (_event, contents) => {
       const bundleFiles = await checkPackagedStudio(studio, bundle);
       await mark("inbox-ready", { ...facts, sandbox, bundleFiles });
       let observed = 0;
+      let lastProgress = Date.now();
+      let captured = false;
       while (!contents.isDestroyed()) {
         const painted = await contents.executeJavaScript("globalThis.takeNoticePaints()");
-        for (const row of painted) await mark(row.label, row);
+        for (const row of painted) await mark(row.label, { ...row, acknowledgements });
         const before = observed;
         observed += painted.length;
+        if (observed > before) lastProgress = Date.now();
+        if (!captured && Date.now() - lastProgress > 3000) {
+          captured = true;
+          await mark("stalled-inbox", await contents.executeJavaScript("globalThis.stalledNoticeDetails()"));
+          await fs.writeFile(path.join(root, "stalled-inbox.jpg"), (await contents.capturePage()).toJPEG(90));
+        }
         if (before < 2 && observed >= 2) {
           await fs.writeFile(path.join(root, "pending-approvals.jpg"), (await contents.capturePage()).toJPEG(88));
         }

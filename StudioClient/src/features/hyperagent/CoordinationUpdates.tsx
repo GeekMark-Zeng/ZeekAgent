@@ -7,6 +7,7 @@ import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";
 import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
+import { WorkspaceReplyContent, workspaceReplyProse } from "./WorkspaceReplyContent";
 import { openNoticeWorkspace } from "./workspace-navigation";
 
 export function hasCoordinationUpdate(row: RecordValue, goal: string) {
@@ -17,7 +18,7 @@ export function hasCoordinationUpdate(row: RecordValue, goal: string) {
     case "stage":
       return row.state === "recorded" && records(row.stage_previews).some(source => source.kind === "message");
     case "workspace_report":
-      return row.state === "recorded" && !!record(row.source).label;
+      return row.state === "recorded" && !!workspaceReplyProse(record(row.source).label);
     case "approval":
     case "question":
     case "workspace_choice":
@@ -68,8 +69,8 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
     : previews;
   return <>
     <strong>{t("Workspace results")}</strong>
-    {number(row.source_count) === 1 && !!previews[0]?.label &&
-      <p className="hyper-reply-excerpt" data-no-i18n>{briefWorkspaceSummary(previews[0].label)}</p>}
+    {previews.length === 1 && <WorkspaceReplyContent source={previews[0]} brief
+      fallback={text(previews[0].label)} />}
     <WorkspaceSessionLinks sources={links} />
     {expanded && sources.hasOlder && <button type="button" className="text-button hyper-reply-link"
       disabled={sources.loadingOlder} onClick={() => void sources.loadOlder()}>
@@ -108,22 +109,30 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
   const resolved = row.state === "resolved";
   const report = kind === "workspace_report";
   const result = report && source.report_kind === "result";
-  const title = kind === "target" && source.workspace_id ? "Choose the original task"
-    : result ? "Workspace results" : noticeTitles[text(row.purpose)];
+  const title = kind === "target" && source.workspace_id
+    ? "Choose the original task" : noticeTitles[text(row.purpose)];
   const action = kind === "target" ? title : noticeActions[kind] || "Open session";
-  const canOpen = !resolved && (kind === "target" ? !!openObjective : !!source.session_id);
+  const canOpen = !resolved && (kind === "target" ? !!openObjective : !!source.workspace_id && !!source.session_id);
+  const label = report ? workspaceReplyProse(source.label) : text(source.label);
   function openSource() {
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
+  if (result) return <CoordinatorReply id={`notice-${text(row.id)}`}>
+    <WorkspaceReplyContent source={source} fallback={label} brief />
+    {!!source.id && <>
+      <span className="hyper-muted">{t("Awaiting acceptance")}</span>
+      <WorkspaceSessionLinks sources={[source]} />
+    </>}
+  </CoordinatorReply>;
   return <CoordinatorReply id={`notice-${text(row.id)}`}>
     {row.purpose === "stage" ? <StageUpdate row={row} epoch={epoch} /> : <>
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t(title)}</strong>{!!source.workspace_name && <>
           {" · "}<span data-no-i18n>{text(source.workspace_name)}</span>
-        </>}{result && <> · <span>{t("Awaiting acceptance")}</span></>}
+        </>}
         {resolved && <> · {t("Resolved")}</>}</p>
-        {!!source.label && <p data-no-i18n>{briefWorkspaceSummary(source.label)}</p>}
+        {!!label && <p data-no-i18n>{briefWorkspaceSummary(label)}</p>}
       </div>
       {report ? <WorkspaceSessionLinks sources={[source]} /> : canOpen &&
         <button type="button" className="text-button hyper-reply-link" onClick={openSource}>

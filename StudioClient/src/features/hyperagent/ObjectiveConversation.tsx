@@ -1,44 +1,25 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { MarkdownMessage } from "../../MarkdownMessage";
-import type { NoticeFocus, OpenNoticeObjective } from "./coordination-notices";
-import { LatestWorkspaceProgress, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
+import type { NoticeFocus } from "./coordination-notices";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
-import { ActivityStatus } from "../conversation/ActivityStatus";
 import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../conversation/goal-command";
 import { isInputMethodKey } from "../shared/input-method";
 import { CopyTextButton } from "../shared/CopyTextButton";
-import { Pager, useCursorPage } from "../shared/CursorPage";
 import { CoordinatorModel } from "./CoordinatorModel";
-import { CoordinationViewport, HyperMessage, UserInstruction } from "./CoordinationTranscript";
 import { QuotePreview, readMessageQuote, type MessageQuote } from "./ConversationQuotes";
-import { ConversationTurn } from "./ConversationTurn";
 import { ConversationMessages } from "./ConversationMessages";
-import { CoordinationBasis } from "./CoordinationContext";
-import { AddressedDeliveries, InquiryResponse } from "./WorkspaceReports";
-import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
-import { assessmentDigest } from "./settled-workspace-report";
-import { CoordinationUpdate } from "./CoordinationUpdates";
-import { coordinationTimeline, transcriptDividers } from "./coordination-timeline";
-import { useTranscriptHistory } from "./use-transcript-history";
-import { useReadConversation } from "./use-read-conversation";
-import { WorkspaceRegistrationReceipt } from "./WorkspaceRegistrationReceipt";
-import { WorkItemSettingsReceipt } from "./WorkItemSettingsReceipt";
 import {
   completeFiles,
   FileHandoffEditor,
   fileDrafts,
-  RecordedFiles,
   type FileDraft,
 } from "./FileHandoffs";
-import { PlanReceipt, planStatus } from "./PlanReceipt";
 import { TaskSettings, taskPermission, type TaskPermission } from "./TaskSettings";
 import {
-  WorkspaceTargets,
   isOfferedAnswer,
   resolveWorkspaceChoice,
   workspaceReply,
@@ -196,419 +177,6 @@ function StoppedObjective({ slot, draft, error, resumeChat }: {
   );
 }
 
-function AdditionalRecipients({ id, epoch, source, enabled, expanded }: {
-  id: string; epoch: string; source: number; enabled: boolean; expanded: boolean;
-}) {
-  const t = useTranslation();
-  const [open, setOpen] = useState(expanded);
-  const page = useCursorPage("listHyperTargetResolutions", { input_revision: source }, { objective_id: id }, open);
-  return (
-    <details className="hyper-additional-recipients" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>{t("Additional recipients")}</summary>
-      {open && (page.error ? <QueryError message={page.error.message} retry={page.reload} />
-        : page.loaded ? <>
-          <WorkspaceTargets rows={page.rows} enabled={enabled} adoptionScope={{ objective: id, epoch }} />
-          <Pager page={page} />
-        </> : <p role="status">{t("Loading…")}</p>)}
-    </details>
-  );
-}
-
-export function InputHistory({
-  id,
-  conversation = "",
-  unread,
-  unreadJump,
-  watchTurn,
-  openGoal,
-  onNewObjective,
-  openNoticeObjective,
-  epoch,
-  onLatest,
-  children,
-  revision,
-  onCurrentPage,
-  currentCompletion,
-  focus,
-  onContinue,
-  leading,
-  pending,
-  pendingQuote,
-  onQuote,
-  routeQuote,
-  quoteJump,
-  canSelectOriginal = false,
-  focusedTargetRevision,
-  targets,
-  partialTargets,
-  liveUpdates = false,
-  reviewRequired = false,
-  workingWorkspaces,
-  settledObjective,
-  objectiveLoading = false,
-}: {
-  id: string;
-  conversation?: string;
-  unread?: RecordValue;
-  unreadJump?: { message_id: string };
-  watchTurn?: string;
-  openGoal?: (goal: string) => void;
-  onNewObjective?: (goal: string, turn: string) => void;
-  openNoticeObjective?: OpenNoticeObjective;
-  epoch: string;
-  onLatest: number;
-  children?: ReactNode;
-  revision?: number;
-  onCurrentPage?: (visible: boolean) => void;
-  currentCompletion?: string;
-  focus?: NoticeFocus;
-  onContinue?: (source: RecordValue) => void;
-  leading?: ReactNode;
-  pending?: string;
-  pendingQuote?: MessageQuote;
-  onQuote?: (quote: MessageQuote) => void;
-  routeQuote?: (quote: MessageQuote) => boolean;
-  quoteJump?: MessageQuote;
-  canSelectOriginal?: boolean;
-  focusedTargetRevision?: number | null;
-  targets?: RecordValue[];
-  partialTargets?: boolean;
-  liveUpdates?: boolean;
-  reviewRequired?: boolean;
-  workingWorkspaces?: string[];
-  settledObjective?: RecordValue;
-  objectiveLoading?: boolean;
-}) {
-  const t = useTranslation();
-  const { connected, notice } = useClient();
-  const options = {
-    path: { objective_id: id },
-    query: { limit: 30, plan_view: "summary",
-      ...((focus?.kind === "delivery" || focus?.kind === "input") && { input_revision: focus.revision }),
-      ...(focus?.kind === "target" && revision && { input_revision: focusedTargetRevision || revision }) },
-  };
-  const hasSource = !!id && focusedTargetRevision !== null;
-  const page = useTranscriptHistory("listHyperObjectiveInputs", options, hasSource, epoch);
-  const showTurns = !!conversation && !focus;
-  const turns = useTranscriptHistory("listHyperConversationTurns", {
-    path: { conversation_id: conversation }, query: { limit: 50, ...(id && { objective_id: id }) },
-  }, showTurns, epoch);
-  const showReports = !!id && settledObjective?.id === id && !focus && !reviewRequired;
-  const reports = useTranscriptHistory("listHyperNotifications", {
-    query: { limit: 50, objective_id: id, include_stage_previews: true, include_execution_summaries: true },
-  }, showReports, epoch);
-  const { source: progress, settled: progressSettled } = useLatestWorkspaceProgress(id, epoch,
-    showReports && settledObjective.intent !== "stopped" &&
-    settledObjective.closure !== "completed" && number(settledObjective.work_item_count) > 0);
-  const [localJump, setLocalJump] = useState<MessageQuote>();
-  useEffect(() => { setLocalJump(undefined); }, [quoteJump, unreadJump]);
-  const requestedQuote = localJump ?? quoteJump;
-  const progressId = requestedQuote?.message_id.startsWith("progress-")
-    ? requestedQuote.message_id.slice("progress-".length) : "";
-  const needsProgress = !!id && !focus && !!progressId && progressId !== progress?.id && !!requestedQuote?.source_task_id;
-  const sourceProgress = useQuery("listHyperTaskReports", {
-    path: { task_id: requestedQuote?.source_task_id ?? "" }, query: { objective_id: id, report_id: progressId, limit: 1 },
-  }, needsProgress);
-  const originalProgress = needsProgress && !sourceProgress.error
-    ? sourceProgress.rows.find(row => row.id === progressId && row.kind === "progress") : undefined;
-  const watching = showTurns && watchTurn ? turns.rows.find(row => row.id === watchTurn) : undefined;
-  useEffect(() => {
-    if (watching?.status !== "delegated" || !watching.objective_id || watching.objective_id === id) return;
-    const goal = text(watching.objective_id);
-    if (onNewObjective) onNewObjective(goal, text(watching.id));
-    else openGoal?.(goal);
-  }, [watching, openGoal, onNewObjective, id]);
-  const containsCurrent =
-    hasSource && page.loaded &&
-    !page.error &&
-    page.rows.some((row) => row.input_revision === revision);
-  useEffect(() => {
-    onCurrentPage?.(containsCurrent);
-  }, [containsCurrent, onCurrentPage]);
-  const visible = focus?.kind === "input"
-    ? page.rows.filter(row => row.id === focus.id && row.input_revision === focus.revision && row.issuer_kind !== "coordinator")
-    : page.rows;
-  const rows = [...visible].reverse();
-  const inputIds = new Set(rows.map(row => row.id));
-  const mergedTurns = new Map<string, string>();
-  const chatRows = showTurns ? [...turns.rows].reverse().filter(turn => {
-    if (!id || turn.status !== "delegated" || turn.objective_id !== id || !inputIds.has(turn.input_id)) return true;
-    mergedTurns.set(text(turn.id), text(turn.input_id));
-    return false;
-  }) : [];
-  const timeline = coordinationTimeline({ goal: id, inputs: rows, turns: chatRows, focus,
-    progress: [progress, originalProgress].filter(row => row !== undefined),
-    notices: reports.rows });
-  const transcript = timeline.filter(entry => entry.kind === "input" || entry.kind === "turn").map(entry => entry.row);
-  const content = useMemo(() => [page.rows, turns.rows, reports.rows, progress, originalProgress],
-    [page.rows, turns.rows, reports.rows, progress, originalProgress]);
-  const currentPage = !focus;
-  const live = connected && currentPage && liveUpdates && !reviewRequired;
-  const history = [page, turns, reports].filter(source => source.hasOlder);
-  const loadingOlder = history.some(source => source.loadingOlder);
-  const completion = record(settledObjective?.completion);
-  const anchor = text(unread?.message_id);
-  const replyId = anchor.startsWith("reply-") ? anchor.slice(6) : "";
-  const seenTurn = replyId && turns.rows.find(row => row.id === replyId && row.status !== "pending");
-  const seenInput = replyId && rows.find(row => row.id === replyId && (
-    ["proposed", "blocked"].includes(text(record(row.planning).status)) ||
-    (row.inquiry && !["queued", "running"].includes(text(record(row.inquiry).status))) ||
-    row.profile_edit || row.reporting || records(row.setting_changes).length ||
-    records(row.workspace_registrations).length
-  ));
-  const noticeId = anchor.slice(anchor.indexOf("-") + 1);
-  const seenNotice = anchor.startsWith("notice-") && reports.rows.some(row =>
-    row.id === noticeId && row.semantic_revision === unread?.revision);
-  const seenDelivery = anchor.startsWith("delivery-") && rows.some(row =>
-    records(row.completions).some(receipt => receipt.id === noticeId));
-  const seenProgress = anchor.startsWith("progress-") && settledObjective?.id === id && progressSettled &&
-    (!progress || progress.id === anchor.slice(9));
-  useReadConversation(conversation, id, epoch, text(unread?.token), !focus && !!unread && (
-    !!seenInput || (!!seenTurn && (!unread.changed_at ||
-      Date.parse(text(seenTurn.responded_at)) === Date.parse(text(unread.changed_at)))) ||
-    seenNotice || seenDelivery || seenProgress
-  ));
-  function findOlderQuote(messageId: string) {
-    const anchor = messageId.replace(/^reply-/, "");
-    if (!connected) return false;
-    if (anchor.startsWith("progress-")) return needsProgress && !sourceProgress.loaded && !sourceProgress.error;
-    if (anchor.startsWith("unaccepted-") || anchor.startsWith("notice-") && !showReports) return objectiveLoading;
-    const source = anchor.startsWith("hturn_") || !id ? (showTurns ? turns : undefined)
-      : anchor.startsWith("notice-") ? (showReports ? reports : undefined) : (hasSource ? page : undefined);
-    if (!source || source.error || source.olderError) return false;
-    if (source.loadingOlder || !source.loaded) return true;
-    if (source.hasOlder) {
-      void source.loadOlder();
-      return true;
-    }
-    return false;
-  }
-  return (
-    <CoordinationViewport rows={transcript} data={content} sent={onLatest} pending={!!pending}
-      sourceId={focus?.kind === "input" ? focus.id : undefined} dividers={transcriptDividers(timeline)}
-      onQuote={onQuote} quoteJump={requestedQuote} unreadJump={unreadJump} findOlderQuote={findOlderQuote}
-      onUnavailableQuote={() => notice(t("Quoted message is unavailable in this conversation."))}
-      resolveQuoteAnchor={messageId => {
-        const prefix = messageId.startsWith("reply-") ? "reply-" : "";
-        const input = mergedTurns.get(messageId.slice(prefix.length));
-        return input ? prefix + input : messageId;
-      }}
-      onJumpQuote={quote => {
-        if (routeQuote?.(quote)) setLocalJump(undefined);
-        else setLocalJump({ ...quote });
-      }}>
-      <Localized>
-        {leading}
-        {showTurns && turns.error && <QueryError message={turns.error.message} retry={turns.reload} />}
-        {focus?.kind === "input" && page.loaded && !page.error && !rows.length &&
-          <p role="status">Original coordination request unavailable.</p>}
-        {hasSource && page.error && <QueryError message={page.error.message} retry={page.reload} />}
-        {showReports && reports.error && <QueryError message={reports.error.message} retry={reports.reload} />}
-        {history.length > 0 && (
-          <div className="hyper-history-loader">
-            <button type="button" className="text-button" disabled={!connected || loadingOlder}
-              onClick={() => history.forEach(source => void source.loadOlder())}>
-              <Glyph name="history" size={14} /> {t(loadingOlder ? "Loading…" : "Load older messages")}
-            </button>
-            {history.some(source => source.olderError) && <small role="status">
-              {t("Could not load older messages. Try again.")}
-            </small>}
-          </div>
-        )}
-        {id && !page.loaded && !page.error && (
-          <p className="hyper-muted" role="status">
-            Loading…
-          </p>
-        )}
-        {timeline.map(entry => {
-          const { row, kind } = entry;
-          const key = `${kind}-${text(row.id)}`;
-          if (kind === "turn")
-            return <ConversationTurn key={key} row={row} epoch={epoch} openGoal={openGoal} current={currentPage} />;
-          if (kind === "delivery")
-            return <DeliveryReceipt key={key} receipt={row} current={row.id === currentCompletion}
-              completion={completion} />;
-          if (kind === "notice")
-            return <CoordinationUpdate key={key} row={row} openObjective={openNoticeObjective} epoch={epoch} />;
-          if (kind === "progress")
-            return <LatestWorkspaceProgress key={key} source={row} />;
-          if (entry.kind !== "input") return null;
-          return <ObjectiveTurn key={key} row={row} id={id} epoch={epoch}
-            targets={(focusedTargetRevision || revision) === row.input_revision ? targets : undefined}
-            partialTargets={partialTargets} live={live} currentPlan={revision === row.input_revision}
-            currentCompletion={currentCompletion} completion={completion} completions={entry.embeddedReceipts}
-            onContinue={onContinue}>
-            {(focusedTargetRevision || revision) === row.input_revision ? children
-              : row.additional_targets_plan_revision ? (
-                <AdditionalRecipients id={id} epoch={epoch} source={number(row.input_revision)}
-                  enabled={canSelectOriginal && row.additional_targets_plan_revision === revision}
-                  expanded={row === rows.at(-1) || focus?.kind === "input"} />
-              ) : undefined}
-          </ObjectiveTurn>;
-        })}
-        {currentPage && settledObjective?.id === id && !!assessmentDigest(settledObjective) &&
-          <UnacceptedDelivery objective={settledObjective} />}
-        {live && !!workingWorkspaces?.length && <ActivityStatus running icon="activity"
-          label={t("Running...")} detail={workingWorkspaces.join(" · ")} />}
-        {pending && <UserInstruction row={{ text: pending, reply_to: pendingQuote }}
-          status="Submitting…" pending source />}
-      </Localized>
-    </CoordinationViewport>
-  );
-}
-
-function ObjectiveTurn({
-  row,
-  id,
-  epoch,
-  currentCompletion,
-  completion,
-  completions,
-  onContinue,
-  targets,
-  partialTargets,
-  live,
-  currentPlan,
-  children,
-}: {
-  row: RecordValue;
-  id: string;
-  epoch: string;
-  currentCompletion?: string;
-  completion: RecordValue;
-  completions: RecordValue[];
-  onContinue?: (source: RecordValue) => void;
-  targets?: RecordValue[];
-  partialTargets?: boolean;
-  live: boolean;
-  currentPlan: boolean;
-  children?: ReactNode;
-}) {
-  const t = useTranslation();
-  const plan = record(row.planning);
-  const inquiry = record(row.inquiry);
-  const hasPlan = !!text(plan.summary) || !!text(record(plan.plan).summary);
-  const deliveries = records(row.deliveries);
-  const settingsChanges = records(row.setting_changes);
-  const directories = records(row.workspace_registrations);
-  const issuedByAgent = row.issuer_kind === "coordinator";
-  const pendingPlan = plan.status === "queued" || plan.status === "planning";
-  const planning = live && currentPlan && pendingPlan;
-  const reviewing = live && inquiry.kind === "review" && ["queued", "running"].includes(text(inquiry.status));
-  const hasResponse =
-    issuedByAgent ||
-    hasPlan ||
-    plan.status === "blocked" ||
-    !!row.profile_edit ||
-    !!row.reporting ||
-    !!directories.length ||
-    !!row.inquiry ||
-    !!deliveries.length ||
-    !!settingsChanges.length ||
-    !!records(row.file_handoffs).length ||
-    !!children;
-  const modelRef = text(hasPlan ? plan.model_ref : inquiry.model_ref);
-  const model = modelRef.slice(modelRef.indexOf("/") + 1);
-  const provider = text(plan.provider_name || record(inquiry.fallback).provider_name);
-  const basis = plan.job_id ? <CoordinationBasis goal={id} decision={text(row.id)} fallback={plan.fallback} /> : null;
-  return (
-    <article>
-      {!issuedByAgent && <UserInstruction row={row} source status={
-        pendingPlan || (row.delivery_state === "proposed" && targets?.some(item => item.instruction_received))
-          ? "" : deliveryLabel(text(row.delivery_state))
-      } />}
-      {(hasResponse || planning) && (
-        <HyperMessage as="div" author="assistant" role="group" aria-label="HyperAgent" className="hyper-message"
-          messageId={`reply-${text(row.id)}`} quotable={hasResponse && !planning && !reviewing}
-          aria-busy={planning || reviewing} title={model ? [model, provider].filter(Boolean).join(" · ") : undefined}>
-          {planning && <ActivityStatus running icon={plan.status === "planning" ? "sparkle" : "clock"}
-            label={t(plan.status === "planning" ? "Thinking..." : "Awaiting coordination")}
-            detail={plan.status === "planning" ? t("Preparing a proposal") : undefined} />}
-          {issuedByAgent && <MarkdownMessage text={text(row.text)} />}
-          {!!row.profile_edit && <ProfileReceipt edit={record(row.profile_edit)} />}
-          {!!row.reporting && <p>{t("Delivery instructions saved")}</p>}
-          {settingsChanges.map(change => (
-            <WorkItemSettingsReceipt key={text(change.task_id)} goal={id} change={change} />
-          ))}
-          {directories.map(directory => <WorkspaceRegistrationReceipt
-            key={text(directory.job_id) || text(directory.root_path)} item={directory}
-          />)}
-          {!!row.inquiry && (
-            <InquiryResponse goal={id} inquiry={inquiry} onContinue={onContinue} conversation live={reviewing} />
-          )}
-          {deliveries.length > 0 && <AddressedDeliveries goal={id} rows={deliveries} />}
-          <PlanReceipt receipt={plan} goal={id} input={text(row.id)} revision={number(row.input_revision)}
-            targets={targets} partial={partialTargets} handoffs={row.file_handoffs}>
-            {children}
-          </PlanReceipt>
-          <RecordedFiles value={row.file_handoffs} goal={id} epoch={epoch} />
-          {basis}
-        </HyperMessage>
-      )}
-      {!hasResponse && !planning && basis}
-      {completions.map((receipt) => (
-        <DeliveryReceipt
-          key={text(receipt.id)}
-          receipt={receipt}
-          current={receipt.id === currentCompletion}
-          completion={completion}
-        />
-      ))}
-    </article>
-  );
-}
-
-function ProfileReceipt({ edit }: { edit: RecordValue }) {
-  const t = useTranslation();
-  const label = edit.action === "add" ? "Alias recorded"
-    : edit.action === "remove" ? "Alias removed" : "Alias renamed";
-  return (
-    <section className="hyper-plan">
-      <header>
-        <Glyph name="folder" size={15} />
-        <strong>{t(label)}</strong>
-        <span data-no-i18n>{text(edit.workspace_name)}</span>
-      </header>
-      <p data-no-i18n>{[text(edit.previous_alias), text(edit.alias)].filter(Boolean).join(" → ")}</p>
-    </section>
-  );
-}
-
-function deliveryLabel(state: string) {
-  if (state === "delivery_reporting") return "Final report";
-  if (state === "coordination_preference") return "Coordination preference recorded";
-  if (state === "workspace_profile") return "Workspace profile";
-  if (state === "work_item_settings") return "Work-item settings";
-  if (state === "workspace_registration") return "Workspace directory";
-  if (state === "status_report") return "Progress inquiry";
-  if (state === "report_review") return "Report inquiry";
-  if (state === "addressed") return "Addressed request";
-  if (state === "pending") return "Awaiting coordination";
-  if (state === "held") return "On hold";
-  if (state === "cancelled") return "Cancelled";
-  return planStatus(state) || state;
-}
-
-export function QueryError({
-  message,
-  retry,
-  busy = false,
-}: {
-  message: string;
-  retry: () => Promise<unknown>;
-  busy?: boolean;
-}) {
-  const t = useTranslation();
-  return (
-    <div className="hyper-read-error" role="alert">
-      <span>{t(message)}</span>
-      <Button icon="refresh" disabled={busy} onClick={() => void retry().catch(() => {})}>
-        {t("Retry")}
-      </Button>
-    </div>
-  );
-}
-
 export function ObjectiveConversation({
   id,
   conversation = "",
@@ -627,7 +195,6 @@ export function ObjectiveConversation({
   focus,
   clearFocus,
   quoteJump,
-  activityVisible = false,
   continueSource,
   clearContinueSource,
 }: {
@@ -644,11 +211,10 @@ export function ObjectiveConversation({
   detail: RecordValue;
   canSend: boolean;
   coordinationEnabled?: boolean;
-  select: (id: string) => void;
+  select: (id: string, focus?: NoticeFocus) => void;
   focus?: NoticeFocus;
   clearFocus: () => void;
   quoteJump?: MessageQuote;
-  activityVisible?: boolean;
   continueSource?: RecordValue;
   clearContinueSource?: () => void;
 }) {
@@ -720,10 +286,10 @@ export function ObjectiveConversation({
       alive.current = false;
     };
   }, [slot]);
-  function update(value: Draft) {
+  const update = useCallback((value: Draft) => {
     setDraft(value);
     saveDraft(slot, value);
-  }
+  }, [slot]);
   function continueResult(source: RecordValue) {
     if (busy.current || draft.files?.length) return;
     setError("");
@@ -735,12 +301,26 @@ export function ObjectiveConversation({
     continueResult(continueSource);
     clearContinueSource?.();
   }, [continueSource, canSend, sending]);
-  function takeQuote(quote: MessageQuote) {
+  // Keep typing local to the composer. A quote must still merge with the latest committed draft.
+  const currentDraft = useRef(draft);
+  useLayoutEffect(() => { currentDraft.current = draft; }, [draft]);
+  const takeQuote = useCallback((quote: MessageQuote) => {
     if (busy.current) return;
     setError("");
-    update({ ...draft, quote, recipient: undefined, question: undefined, key: "" });
+    update({ ...currentDraft.current, quote, recipient: undefined, question: undefined, key: "" });
     textarea.current?.focus();
-  }
+  }, [update, textarea]);
+  const showConversation = useCallback(() => {
+    clearFocus();
+    textarea.current?.focus({ preventScroll: true });
+  }, [clearFocus, textarea]);
+  const followDelegation = useCallback((goal: string, turn: string) => {
+    const saved = readDraft(slot);
+    if (saved.settingsTurn === turn) saveDraft(slot, {
+      ...saved, goal: undefined, permission: undefined, settingsTurn: undefined,
+    });
+    select(goal);
+  }, [select, slot]);
   function chooseGoal(enabled: boolean, text = draft.text) {
     update({ ...draft, text, key: "", goal: enabled || undefined, settingsTurn: undefined });
     setError("");
@@ -892,24 +472,22 @@ export function ObjectiveConversation({
           conversation={conversation}
           objective={id}
           epoch={epoch}
-          unread={unread ?? []}
+          unread={unread}
           unreadJump={unreadJump}
           watchTurn={watchTurn}
-          onDelegated={(goal, turn) => {
-            const saved = readDraft(slot);
-            if (saved.settingsTurn === turn) saveDraft(slot, {
-              ...saved, goal: undefined, permission: undefined, settingsTurn: undefined,
-            });
-            select(goal);
-          }}
+          onDelegated={followDelegation}
           sent={latest}
           pending={sending ? draft.text : undefined}
           pendingQuote={sending ? draft.quote : undefined}
           onQuote={canSend && !sending && !stopped ? takeQuote : undefined}
           sourceInput={focus?.kind === "input" ? focus : undefined}
-          onFullConversation={() => { clearFocus(); textarea.current?.focus({ preventScroll: true }); }}
+          onFullConversation={showConversation}
           quoteJump={quoteJump}
-          actionsVisible={activityVisible}
+          detail={detail}
+          openObjective={select}
+          workspaceChoice={single}
+          revision={revision}
+          canSelectOriginal={acceptChoices && canSend && !sending}
           live={!!id && detail.id === id && detail.intent === "active" && detail.closure !== "completed" &&
             !detail.review_required}
         />

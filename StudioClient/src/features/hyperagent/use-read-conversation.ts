@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useClient } from "../../state/client-context";
 import { ServiceError } from "../../bridge/protocol";
+import { TranscriptArea } from "./CoordinationTranscript";
 
 function watchForeground(change: () => void) {
   window.addEventListener("focus", change);
@@ -14,11 +15,29 @@ function watchForeground(change: () => void) {
 }
 const foreground = () => document.visibilityState === "visible" && document.hasFocus();
 
-export function useReadConversation(chat: string, goal: string, epoch: string, token: string, displayed: boolean) {
+export function useReadConversation(chat: string, goal: string, epoch: string, token: string, anchor: string) {
   const { api, connected } = useClient();
   const active = useSyncExternalStore(watchForeground, foreground);
+  const area = useContext(TranscriptArea);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (!active || !connected || !chat || !token || !displayed) return;
+    if (!area) return;
+    const message = Array.from(area.querySelectorAll<HTMLElement>(".message[data-message-id]"))
+      .find(node => node.dataset.messageId === anchor);
+    if (!message) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      const last = entries.at(-1);
+      setVisible(!!last?.isIntersecting && last.intersectionRatio > 0);
+    }, { root: area, threshold: [0, 0.001] });
+    observer.observe(message);
+    return () => observer.disconnect();
+  }, [area, anchor]);
+  useEffect(() => {
+    if (!active || !connected || !chat || !token || !visible) return;
     let disposed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let backoff = 2000;
@@ -39,5 +58,5 @@ export function useReadConversation(chat: string, goal: string, epoch: string, t
     }
     void acknowledge();
     return () => { disposed = true; clearTimeout(retry); };
-  }, [api, active, connected, chat, goal, epoch, token, displayed]);
+  }, [api, active, connected, chat, goal, epoch, token, visible]);
 }

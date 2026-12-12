@@ -9,6 +9,7 @@ import { Button, Glyph, IconButton } from "../../ui";
 import { AssignmentDetails, instructionHeading, WorkspaceInstruction } from "../shared/WorkspaceInstruction";
 import { resolveWorkspaceChoice, WorkspaceTargets, type WorkspaceReply } from "./WorkspaceTargets";
 import { WorkspaceExecution } from "./WorkspaceExecution";
+import { objectiveStatus } from "./objective-status";
 import { workspaceReplyProse } from "./WorkspaceReplyContent";
 import { briefWorkspaceSummary } from "./WorkspaceSummary";
 import { TaskControls } from "./TaskControls";
@@ -281,7 +282,11 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
   const detailTitle = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const listPosition = useRef<{ top: number; id: string } | undefined>(undefined);
-  const [management, setManagement] = useState(false);
+  const [disclosure, setDisclosure] = useState<{ scope: string; open: boolean }>();
+  const controlScope = JSON.stringify([objective, detail.row.restore_id]);
+  const management = disclosure?.scope === controlScope ? disclosure.open :
+    !!detail.row.directory_status || !!detail.row.review_required;
+  const status = objectiveStatus(detail.row, "detail");
   function open(value: ActivitySelection) {
     if (scroll.current) listPosition.current = { top: scroll.current.scrollTop, id: value.id };
     select(value);
@@ -352,9 +357,16 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
           {t(tasks.loadingOlder ? "Loading…" : "Load more activity")}
         </Button>}
         {tasks.olderError && <p role="alert">{tasks.olderError}</p>}
-        {controls && <details className="hyper-activity-tools" open={management}
-          onToggle={event => setManagement(event.currentTarget.open)}>
-          <summary>{t("Manage objective")}</summary>{management && controls}
+        {controls && <details key={controlScope} className="hyper-activity-tools" open={management}
+          onToggle={event => setDisclosure({ scope: controlScope, open: event.currentTarget.open })}>
+          <summary>
+            {t("Manage objective")}
+            {!management && status.tone === "attention" && <small>
+              <Glyph name={status.icon} size={13} />
+              {t(status.label).replace("{count}", String(number(detail.row.unassigned_required)))}
+            </small>}
+          </summary>
+          {management && controls}
         </details>}
       </>}
     </div>

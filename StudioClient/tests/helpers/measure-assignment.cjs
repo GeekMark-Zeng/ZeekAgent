@@ -24,15 +24,15 @@ app.whenReady().then(async () => {
       const select = selector => document.querySelector(selector);
       const widthOf = element => element.getBoundingClientRect().width;
       const plan = select(".hyper-plan-panel");
-      const reply = plan.closest(".message");
-      const content = plan.closest(".message-content");
+      const reply = plan.closest(".hyper-activity-decisions > article");
+      const content = reply;
       const style = getComputedStyle(content);
       const title = plan.querySelector(".hyper-plan-heading").getBoundingClientRect();
       const action = plan.querySelector(".hyper-original-toggle").getBoundingClientRect();
       const elements = [select('[role=log]'), plan, select(".hyper-assignment-link"), select(".hyper-plan-header")];
       return {
         pane: innerWidth,
-        available: widthOf(select(".message-scroll-content")),
+        available: widthOf(select(".hyper-activity-decisions")),
         bubble: widthOf(reply),
         panel: widthOf(plan),
         innerWidth: content.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd),

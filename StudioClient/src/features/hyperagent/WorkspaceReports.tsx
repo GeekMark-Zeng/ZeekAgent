@@ -37,23 +37,34 @@ const deliveryStates: Record<string, string> = {
   pending: "Awaiting workspace delivery", cancelled: "Cancelled",
 };
 
-export function AddressedDeliveries({ goal, rows }: { goal: string; rows: RecordValue[] }) {
+export function AddressedDeliveries({ goal, rows, compact = false }: {
+  goal: string; rows: RecordValue[]; compact?: boolean;
+}) {
   const t = useTranslation();
   const { selectWorkspace, selectSession } = useClient();
-  return <ul className="hyper-input-deliveries">
-    {rows.map(row => <li key={text(row.work_item_id)}>
-      <button type="button" className="text-button" disabled={!row.session_id} onClick={() => {
-        selectWorkspace(text(row.workspace_id));
-        selectSession(text(row.session_id));
-      }}>
-        <Glyph name="chat" size={13} />
-        <span data-no-i18n>{text(row.workspace_name)}</span>
-        <span data-no-i18n>{briefWorkspaceSummary(row.outcome)}</span>
-      </button>
-      <small>{t(deliveryReasons[text(row.reason)] || deliveryStates[text(row.state)] || text(row.state))}</small>
-      {!!row.continue_from && <ResultSourceLink goal={goal} source={record(row.continue_from)} />}
-    </li>)}
-  </ul>;
+  const [open, setOpen] = useState(false);
+  const received = rows.filter(row => row.state === "delivered").length;
+  return <>
+    {compact && <button type="button" className="text-button hyper-reply-link" aria-expanded={open}
+      onClick={() => setOpen(!open)}>
+      <Glyph name={open ? "caret" : "chevron"} size={13} />
+      {t("Workspace received")} · {received} / {rows.length}
+    </button>}
+    {(!compact || open) && <ul className="hyper-input-deliveries">
+      {rows.map(row => <li key={text(row.work_item_id)}>
+        <button type="button" className="text-button" disabled={!row.session_id} onClick={() => {
+          selectWorkspace(text(row.workspace_id));
+          selectSession(text(row.session_id));
+        }}>
+          <Glyph name="chat" size={13} />
+          <span data-no-i18n>{text(row.workspace_name)}</span>
+          <span data-no-i18n>{briefWorkspaceSummary(row.outcome)}</span>
+        </button>
+        <small>{t(deliveryReasons[text(row.reason)] || deliveryStates[text(row.state)] || text(row.state))}</small>
+        {!!row.continue_from && <ResultSourceLink goal={goal} source={record(row.continue_from)} />}
+      </li>)}
+    </ul>}
+  </>;
 }
 
 const reasons: Record<string, string> = {

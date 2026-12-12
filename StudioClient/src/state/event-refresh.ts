@@ -33,7 +33,7 @@ const operations: Record<string, readonly OperationId[]> = {
     "listHyperTaskDependencies",
     "listHyperJointAttempts",
     "listHyperTaskInstructions",
-    "listHyperTaskReports", "getHyperReportReview", "listHyperConversationInputs",
+    "listHyperTaskReports", "getHyperReportReview", "listHyperConversationInputs", "listHyperConversationTurns",
     "listHyperNotifications",
     "listHyperNotificationSources",
     "listHyperWorkspaceActivity",
@@ -41,7 +41,7 @@ const operations: Record<string, readonly OperationId[]> = {
   ],
   "hyper.input.changed": ["getHyperObjectiveContext", "listHyperContextSources", "getHyperObjective",
     "listHyperObjectives", "listHyperConversations", "getHyperConversation",
-    "listHyperObjectiveInputs", "listHyperConversationInputs", "getHyperReportReview"],
+    "listHyperObjectiveInputs", "listHyperConversationInputs", "listHyperConversationTurns", "getHyperReportReview"],
   "hyper.task.changed": [
     "getHyperLatestProgressReport", "getHyperObjective",
     "listHyperMemories", "getHyperMemory",
@@ -130,6 +130,8 @@ export class EventRefresh {
     string,
     { operation?: OperationId; scope?: RefreshScope }
   >();
+  private publications = new Set<string>();
+  private publicationTimer: ReturnType<typeof setTimeout> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly api: CoreApi) {}
   accept(event: ServiceEvent) {
@@ -264,6 +266,10 @@ export class EventRefresh {
               ? event.payload.task_id
               : undefined;
           const key = JSON.stringify([operation, objective_id, task_id]);
+          if (event.type === "hyper.notification.published" && operation === "listHyperNotifications") {
+            this.publications.add(key);
+            if (!this.publicationTimer) this.publicationTimer = setTimeout(() => this.flushPublications(), 32);
+          }
           if (event.type === "hyper.context.recorded" && typeof event.payload.decision_id === "string") {
             const pending = this.pending.get(key);
             if (pending) pending.scope?.contextDecisions?.add(event.payload.decision_id);
@@ -294,8 +300,27 @@ export class EventRefresh {
     if (this.pending.size && !this.timer)
       this.timer = setTimeout(() => this.flush(), 250);
   }
+  // Only a newly published message may bring its own read forward. Replaying ordinary
+  // changes must not speed up every other query or restart either refresh window.
+  private flushPublications() {
+    this.publicationTimer = undefined;
+    const refreshed = new Set<string>();
+    for (const key of this.publications) {
+      const query = this.pending.get(key);
+      if (!query) continue;
+      this.pending.delete(key);
+      this.api.refresh(query.operation, query.scope, refreshed);
+    }
+    this.publications.clear();
+  }
+  private cancelPublications() {
+    clearTimeout(this.publicationTimer);
+    this.publicationTimer = undefined;
+    this.publications.clear();
+  }
   private flush() {
     this.timer = undefined;
+    this.cancelPublications();
     for (const sessionId of this.changedSessions)
       this.api.invalidate("getSessionFileChanges", {
         path: { session_id: sessionId },
@@ -319,6 +344,8 @@ export class EventRefresh {
   }
   dispose() {
     clearTimeout(this.timer);
+    this.timer = undefined;
+    this.cancelPublications();
     this.pending.clear();
     this.changedSessions.clear();
     this.changedRuns.clear();

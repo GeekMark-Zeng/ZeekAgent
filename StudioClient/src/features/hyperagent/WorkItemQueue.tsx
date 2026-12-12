@@ -6,7 +6,7 @@ import { number, record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
-import { QueryError } from "./ObjectiveConversation";
+import { QueryError } from "./QueryError";
 import { WorkspaceExecution } from "./WorkspaceExecution";
 import { JointHistory } from "./JointHistory";
 import { TaskControls } from "./TaskControls";

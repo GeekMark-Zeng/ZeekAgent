@@ -6,7 +6,7 @@ import { useQuery } from "../../state/queries";
 import { text } from "../../state/records";
 import { Glyph, IconButton } from "../../ui";
 import { Pager } from "./CoordinationPage";
-import { QueryError } from "./ObjectiveConversation";
+import { QueryError } from "./QueryError";
 import { objectiveStatus } from "./objective-status";
 
 export function ObjectiveHistory({ panelId, selected, select, close, conversation }: {

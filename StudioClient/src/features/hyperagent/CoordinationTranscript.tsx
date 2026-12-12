@@ -11,6 +11,7 @@ import { CopyTextButton } from "../shared/CopyTextButton";
 import { QuoteActionsContext, QuotePreview, readMessageQuote, useQuoteMenu, type MessageQuote } from "./ConversationQuotes";
 
 const TimeDividers = createContext<ReadonlyMap<string, string>>(new Map());
+export const TranscriptArea = createContext<HTMLDivElement | null>(null);
 
 function asUserMessage(row: RecordValue): RecordValue {
   return {
@@ -193,7 +194,9 @@ export function CoordinationViewport({
   return (
     <QuoteActionsContext.Provider value={{ offer, jump: quote => onJumpQuote?.(quote) }}>
       <TranscriptViewport scroll={scroll} messages={navigateMessages ? rows.map(asUserMessage) : []} role="log">
-        {dividers ? <TimeDividers.Provider value={dividers}>{children}</TimeDividers.Provider> : children}
+        <TranscriptArea.Provider value={scroll.area}>
+          {dividers ? <TimeDividers.Provider value={dividers}>{children}</TimeDividers.Provider> : children}
+        </TranscriptArea.Provider>
       </TranscriptViewport>
       {popup}
     </QuoteActionsContext.Provider>

@@ -45,11 +45,12 @@ class StudioReads:
     async def __call__(self, scope, receive, send):
         path = scope.get("path")
         feed = path == "/api/v1/events" and b"exclude_deltas=true" in scope["query_string"]
-        pending_page = (
+        conversation_page = (
             path == "/api/v1/hyperagent/notifications"
-            and b"pending_only=true" in scope["query_string"]
+            and b"include_stage_previews=true" in scope["query_string"]
+            and b"include_execution_summaries=true" in scope["query_string"]
         )
-        if not feed and not pending_page:
+        if not feed and not conversation_page:
             return await self.app(scope, receive, send)
         body = bytearray()
 

@@ -89,16 +89,20 @@ function installMixedViews() {
     const drawer = document.querySelector(
       '.hyper-toolbar button[aria-haspopup="dialog"][aria-expanded="false"]',
     );
-    if (drawer && !document.querySelector(".hyper-task-row")) drawer.click();
+    if (drawer && !document.querySelector(".hyper-activity-panel")) drawer.click();
     return wait(() => {
-      const rows = all(".hyper-task-row");
+      const rows = all(".hyper-activity-item button.hyper-activity-row");
       return rows.length === 20 && rows.map((row) => row.querySelector("strong").textContent);
     }, "twenty work items");
   }
   let measurement;
   async function prepareClick(outcome) {
-    const row = await wait(() => named(".hyper-task-name strong", outcome)?.closest("button"), outcome);
-    if (row.getAttribute("aria-expanded") !== "false") throw Error("Expected a closed work item: " + outcome);
+    const back = document.querySelector(".hyper-activity-header > button:not(.hyper-activity-filter)");
+    if (back) back.click();
+    const row = await wait(() => named(".hyper-activity-description strong", outcome)?.closest("button"), outcome);
+    if (!row.dataset.activityId || document.querySelector(".hyper-activity-detail")) {
+      throw Error("Expected the work item list before opening " + outcome);
+    }
     row.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     await frames();
     const rect = row.getBoundingClientRect();
@@ -118,15 +122,17 @@ function installMixedViews() {
           let feedback;
           let feedbackQueued = false;
           const observe = () => {
-            const panel = document.getElementById(row.getAttribute("aria-controls"));
-            const expanded = row.getAttribute("aria-expanded") === "true" && visible(panel);
+            const panel = document.querySelector(".hyper-activity-panel");
+            const expanded = !row.isConnected &&
+              visible(panel?.querySelector(".hyper-activity-header > button:not(.hyper-activity-filter)"));
             if (expanded && !feedbackQueued) {
               feedbackQueued = true;
               requestAnimationFrame(() => {
                 feedback = performance.now() - event.timeStamp;
               });
             }
-            if (expanded && visible(panel.querySelector(".hyper-task-detail"))) {
+            const detail = panel?.querySelector(".hyper-activity-detail");
+            if (expanded && visible(detail) && detail.textContent.includes(outcome)) {
               // The second frame follows a render opportunity for the verified content.
               requestAnimationFrame(() => {
                 clearTimeout(deadline);
@@ -159,7 +165,7 @@ function installMixedViews() {
       text: document.body.innerText.slice(-1800),
       tabs: all("[data-dock-tab]").map((tab) => tab.dataset.dockTab),
       messages: document.querySelectorAll(".message").length,
-      tasks: document.querySelectorAll(".hyper-task-row").length,
+      tasks: document.querySelectorAll(".hyper-activity-item .hyper-activity-row").length,
     }),
   };
 }

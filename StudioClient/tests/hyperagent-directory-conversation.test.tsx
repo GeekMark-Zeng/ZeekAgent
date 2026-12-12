@@ -248,15 +248,17 @@ it("gives the transcript the full width of a 650-pixel coordination panel and ke
       await screen.findByText("Workspace registration queued"),
     ).toBeTruthy();
     const toggle = screen.getByRole("button", {
-      name: "Open objective status",
+      name: "Open activity",
     });
     expect(
-      screen.queryByRole("separator", { name: "Resize objective status" }),
+      screen.queryByRole("separator", { name: "Resize activity" }),
     ).toBeNull();
     screen.getByRole("textbox", { name: "Message HyperAgent" }).focus();
     fireEvent.click(toggle);
-    const dialog = screen.getByRole("dialog", { name: "Objective status" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close objective status" }));
+    const dialog = screen.getByRole("dialog", { name: "Activity" });
+    fireEvent.click(within(dialog).getByText("Manage objective"));
+    expect(await within(dialog).findByRole("heading", { name: "Objective status" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close activity" }));
     expect(document.activeElement).toBe(toggle);
   } finally {
     measure.mockRestore();

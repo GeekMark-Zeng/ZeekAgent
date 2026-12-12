@@ -187,6 +187,14 @@
   text-align: start;
 }
 .hyper-reply-link svg { flex: none; }
+.hyper-pending-choice { max-width: 100%; align-self: flex-start; }
+.hyper-pending-choice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
 .hyper-message .hyper-reply-status { gap: 6px; }
 .hyper-reply-status[data-tone="success"] svg { color: var(--green); }
 .hyper-reply-status[data-tone="attention"] svg { color: var(--amber); }

@@ -306,6 +306,31 @@ it("coalesces objective changes without reading other objectives or project sess
   queue.dispose();
 });
 
+it("delivers new notices ahead of the ordinary refresh batch and reads each visible scope once", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const objective_id of ["release", "unrelated"]) {
+    api.watch("listHyperNotifications", { query: { objective_id } });
+  }
+  api.watch("getHyperAgent");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("run.status", { status: "running" }));
+  for (const notification_id of ["first", "second", "second"]) {
+    queue.accept(event("hyper.notification.published", { objective_id: "release", notification_id }));
+    vi.advanceTimersByTime(10);
+  }
+  vi.advanceTimersByTime(10);
+  expect(read.mock.calls.map(([op, options]) => [op, options?.query]))
+    .toEqual([["listHyperNotifications", { objective_id: "release" }]]);
+  vi.advanceTimersByTime(210);
+  expect(read.mock.calls.map(([op]) => op)).toEqual(["listHyperNotifications", "getHyperAgent"]);
+  queue.accept(event("hyper.notification.published", { objective_id: "release", notification_id: "third" }));
+  queue.dispose();
+  vi.advanceTimersByTime(250);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 it("reloads visible conversation titles when the first plan arrives", () => {
   vi.useFakeTimers();
   const api = new CoreApi();
@@ -316,6 +341,28 @@ it("reloads visible conversation titles when the first plan arrives", () => {
   queue.accept(event("hyper.objective.changed", { objective_id: "release", version: 2, plan_available: true }));
   vi.advanceTimersByTime(250);
   expect(read.mock.calls.map(([op]) => op).sort()).toEqual(["getHyperConversation", "listHyperConversations"]);
+  queue.dispose();
+});
+
+it("refreshes the affected chat's delegated replies once when a plan and its receipt arrive together", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const conversation_id of ["harbor", "other"]) {
+    const path = { conversation_id };
+    const full = { path, query: { include_receipts: true } };
+    api.watch("listHyperConversationTurns", full);
+    api.watch("listHyperConversationTurns", { path });
+    api.set("listHyperConversationTurns", full, { items: [{
+      id: "turn", input_id: "input", objective_id: conversation_id === "harbor" ? "engine" : "billing",
+    }] });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.input.changed", { objective_id: "engine", input_id: "input" }));
+  queue.accept(event("hyper.objective.changed", { objective_id: "engine", plan_available: true }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, options]) => [op, options?.path, options?.query]))
+    .toEqual([["listHyperConversationTurns", { conversation_id: "harbor" }, { include_receipts: true }]]);
   queue.dispose();
 });
 
