@@ -239,3 +239,24 @@ async def test_inherited_workflow_model_keeps_parent_fallbacks(execution):
     assert inherited.fallback_bindings == [fallback]
     explicit = runner.node_configuration(node, agent, config.model_binding, [], [])
     assert explicit.fallback_bindings == []
+
+
+async def test_workflow_review_exception_keeps_delegation_hidden_and_checks_ancestors(execution):
+    _, config, agent, node, runner, _ = await prepare(
+        execution, tools=["read_file"], agent_name="zeekagent"
+    )
+    frozen = runner.node_configuration(node, agent, config.model_binding, [])
+    policy = AgentPolicy(execution[0].database, execution[1].settings, frozen)
+    assert (await policy.parent_for_task(service_verification=True)).allowed_tools == ["read_file"]
+    with pytest.raises(ServiceError) as hidden:
+        await policy.parent_for_task(service_verification=False)
+    assert hidden.value.code == ErrorCode.PERMISSION_DENIED
+
+    restricted = frozen.model_copy(deep=True)
+    restricted.tool_permissions["ancestors"] = [
+        {"permission": "workspace_readonly", "allowed_tools": ["read_file"]}
+    ]
+    inherited = AgentPolicy(execution[0].database, execution[1].settings, restricted)
+    with pytest.raises(ServiceError) as denied:
+        await inherited.parent_for_task(service_verification=True)
+    assert denied.value.code == ErrorCode.PERMISSION_DENIED

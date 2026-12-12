@@ -80,6 +80,11 @@ async def test_workflow_write_is_verified_before_structured_delivery_and_replay(
         name = schema_name(payload)
         if name == "IntentDecision":
             return json_stream(decision())
+        visible = {tool["function"]["name"] for tool in payload.get("tools", [])}
+        if not delegation_visible:
+            assert "start_agent_task" not in visible
+        if name == "VerificationReport":
+            assert not visible.intersection({"start_agent_task", "write_file", "edit_file"})
         calls.append(name)
         if len(calls) == 1:
             return tool_stream(

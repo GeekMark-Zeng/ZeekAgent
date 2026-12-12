@@ -98,5 +98,12 @@ class ToolPermissionSnapshot(StrictModel):
             *(item.limit(prefix + " ancestor") for item in self.ancestors),
         )
 
+    def permits_task_start(self, *, service_verification: bool) -> bool:
+        """Check frozen roles without conflating a workflow's own review with a model tool."""
+        roles = [self.parent, *self.ancestors]
+        if not service_verification:
+            roles.append(self.agent)
+        return all(role is None or "start_agent_task" in role.allowed_tools for role in roles)
+
     def automatic_settings(self, *, frozen: bool = False) -> tuple[ToolPermissionSettings, ...]:
         return () if frozen else (self.session,)

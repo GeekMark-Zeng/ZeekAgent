@@ -69,9 +69,8 @@ class AgentPolicy:
         self.workspace_id = configuration.workspace_id
         self.mcp_tools = {binding.tool.id: binding.tool for binding in configuration.mcp_tools}
 
-        self.ceilings = ToolPermissionSnapshot.model_validate(
-            configuration.tool_permissions
-        ).limits("frozen")
+        self.frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
+        self.ceilings = self.frozen.limits("frozen")
 
     async def current_limit(self, tool: str | None = None) -> AgentToolLimit | None:
         if tool is not None:
@@ -87,7 +86,28 @@ class AgentPolicy:
         else:
             return None
 
-        # Planning, model admission and dispatch must see the same frozen ceiling.
+        result = self._apply_ceilings(result)
+        if tool is not None and tool not in result.allowed_tools:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The selected agent does not allow this tool.", 403
+            )
+        return result
+
+    async def parent_for_task(self, *, service_verification: bool) -> AgentToolLimit:
+        """Separate admission of a required workflow check from model-visible delegation."""
+        if self.binding is None or self.configuration.task_binding is not None:
+            raise ServiceError(ErrorCode.PERMISSION_DENIED, "The parent cannot start tasks.", 403)
+        authority = await self._agent_limit(self.binding, delegating=True)
+        # The service may schedule the workflow's own read-only review without offering
+        # start_agent_task to the node. Never grant that tool or skip an ancestor ceiling.
+        required_check = service_verification and self.workflow_parent
+        if "start_agent_task" not in authority.allowed_tools or not self.frozen.permits_task_start(
+            service_verification=required_check
+        ):
+            raise ServiceError(ErrorCode.PERMISSION_DENIED, "The parent cannot start tasks.", 403)
+        return self._apply_ceilings(authority)
+
+    def _apply_ceilings(self, result: AgentToolLimit) -> AgentToolLimit:
         for ceiling in self.ceilings:
             result.permission = narrower_permission(result.permission, ceiling.permission)
             if ceiling.allowed_tools is not None:
@@ -96,10 +116,6 @@ class AgentPolicy:
                     for name in result.allowed_tools
                     if self._permitted(ceiling.allowed_tools, name)
                 ]
-        if tool is not None and tool not in result.allowed_tools:
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "The selected agent does not allow this tool.", 403
-            )
         return result
 
     async def _authority(
@@ -147,7 +163,9 @@ class AgentPolicy:
             tools.difference_update(self.mcp_tools)
         return tools
 
-    async def _agent_limit(self, selected: AgentBinding) -> AgentToolLimit:
+    async def _agent_limit(
+        self, selected: AgentBinding, *, delegating: bool = False
+    ) -> AgentToolLimit:
         chain = [selected, *([self.parent] if self.parent else []), *self.ancestors]
         try:
             authority = await self._authority(
@@ -158,6 +176,10 @@ class AgentPolicy:
                 ErrorCode.PERMISSION_DENIED, "The selected agent source is unavailable.", 403
             ) from None
         current = active_definition(authority, selected)
+        if delegating and not (
+            selected.definition.delegation.enabled and current.delegation.enabled
+        ):
+            raise ServiceError(ErrorCode.PERMISSION_DENIED, "Task delegation is not enabled.", 403)
         allowed = self._agent_tools(selected.definition) & self._agent_tools(current)
         permission = narrower_permission(selected.definition.permission, current.permission)
         if self.parent is not None:

@@ -108,9 +108,7 @@ async def prepare_binding(
         )
     current = await AgentPolicy(
         parent.journal.database, parent.settings, configuration
-    ).current_limit()
-    if current is None or "start_agent_task" not in (current.allowed_tools or []):
-        raise ServiceError(ErrorCode.PERMISSION_DENIED, "The parent cannot start tasks.", 403)
+    ).parent_for_task(service_verification=verification_admission)
     await admit_artifact_inputs(parent, contract.input_artifact_ids)
     template = None
     model = configuration.model_binding

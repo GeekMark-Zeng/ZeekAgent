@@ -291,22 +291,22 @@ class TaskDelegation(TaskExecutor):
         live = await current_permissions(
             self.parent.resolver, self.parent.run.session_id, self.parent.run.id
         )
-        for limit in (*binding.parent_permissions.limits("frozen parent"), *live.limits("live")):
-            if (
-                binding.service_verification
-                and self.task_record.managed_by == "verification"
-                and self.task_record.contract.purpose == "verification"
-                and limit.source == "frozen parent agent"
-            ):
-                # Formal read-only checks are service work, not a grant of the model's
-                # delegation tool. All live, session and ancestor ceilings still apply.
-                continue
-            if limit.allowed_tools is not None and "start_agent_task" not in limit.allowed_tools:
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "Current parent permissions exclude delegation.",
-                    403,
-                )
+        service_check = (
+            binding.service_verification
+            and self.task_record.managed_by == "verification"
+            and self.task_record.contract.purpose == "verification"
+        )
+        if not binding.parent_permissions.permits_task_start(
+            service_verification=service_check
+        ) or any(
+            limit.allowed_tools is not None and "start_agent_task" not in limit.allowed_tools
+            for limit in live.limits("live")
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Current parent permissions exclude delegation.",
+                403,
+            )
         if not self.owner.coordinator.can_dispatch(self.task_record):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
