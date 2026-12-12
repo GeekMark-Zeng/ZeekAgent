@@ -7,30 +7,31 @@
   min-height: 0;
 }
 .change-source-tabs {
+  container: change-sources / inline-size;
   display: flex;
-  gap: 4px;
-  padding: 0 var(--space-3);
-  box-shadow: inset 0 -1px var(--line-soft);
+  padding-block: 3px;
+  box-shadow: inset 0 1px var(--line-soft);
 }
-.change-source-tabs button {
+.change-source-tabs > button {
   display: flex;
+  flex: 0 1 max(var(--studio-tab-width), 8.75em);
   align-items: center;
-  justify-content: center;
-  flex: 1;
-  gap: 7px;
-  padding: 10px 8px;
+  min-height: 32px;
+  padding: 0 8px 0 10px;
+  gap: 6px;
   background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
   color: var(--muted);
-  font-size: var(--detail-size);
+  text-align: start;
 }
-.change-source-tabs button:hover {
-  color: var(--text);
-}
-.change-source-tabs button[aria-selected="true"] {
-  border-bottom-color: var(--blue);
-  color: var(--blue);
+@container change-sources (max-width: 15rem) {
+  .change-source-tabs > button {
+    justify-content: center;
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .change-source-tabs > button > svg {
+    display: none;
+  }
 }
 .change-source-panel {
   container: change-panel / inline-size;
@@ -41,7 +42,10 @@
 }
 .task-change-header .change-range-select {
   display: none;
-  flex: none;
+  min-width: 60px;
+}
+.task-change-header .change-header-actions {
+  flex-shrink: 0;
 }
 .change-checkpoint-picker,
 .change-header-actions {
@@ -367,6 +371,7 @@
   display: flex;
   flex-direction: column;
   overflow: auto;
+  border-start-start-radius: var(--panel-radius);
 }
 .change-details .diff-header {
   border: 0;

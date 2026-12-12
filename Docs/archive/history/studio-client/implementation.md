@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 统一工具页签与变更来源，简化输入框聚焦
+
+工具标签和「Git 工作区」「最近任务」共用短竖线、32 px 常规高度、选中样式和键盘焦点。来源标签在窄面板中优先保留文字，变更范围菜单可收窄以留出刷新位置。Diff 文件预览左上角使用 12 px 圆角。工作区会话和 HyperAgent 输入框聚焦时只改变原有边框的颜色，移除叠加光圈。详见[面板与会话](../../../implementation/studio-client/panels-and-trace.md)和[变更面板](../../../implementation/studio-client/workspace-changes.md)。
+
+离屏 Electron 用客户端实际组件和本地样例复现原界面，再对照 7 组中英文、深浅主题与 14 至 24 px 字号组合，面板宽度从 288 至 1080 px。来源标签栏和最近任务操作栏均无横向溢出，悬停前后标签宽度一致，方向键切换后焦点可见。标签溢出菜单、Diff 对照滚动与多行草稿共 4 项原生回归通过。生产构建通过，单独打包的 Windows 客户端使用空白配置启动，窗口和内置服务就绪，退出码为 0。
+
 ## 2026-12-12 文件差异工具栏、左右对照与定位
 
 变更面板将合并显示和左右对照放在文件名旁，复用图标、提示和菜单。支持差异前后跳转、查看两个原始版本、展开上下文、区分大小写查找、跳行、行内高亮、换行、行号、显示及忽略空白、同步滚动、复制路径和最大化。布局偏好保存在本地，忽略空白不带到下一文件。按原工作区修订、任务交付或检查点的文档标识取页，拒绝混入其他快照。详见[工作区与任务变更](../../../implementation/studio-client/workspace-changes.md)。

@@ -352,12 +352,16 @@ dd {
   background: var(--panel);
   border-radius: var(--shell-radius);
   box-shadow: var(--panel-shadow);
-  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  transition: border-color 140ms var(--ease-out);
   overflow: hidden;
 }
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--blue) 65%, var(--field-border));
-  box-shadow: var(--focus-ring), var(--lift-shadow);
+  border-color: var(--blue);
+}
+@media (forced-colors: active) {
+  .composer:focus-within {
+    border-color: Highlight;
+  }
 }
 .composer textarea {
   display: block;

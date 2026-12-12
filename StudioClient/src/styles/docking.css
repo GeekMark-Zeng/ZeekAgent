@@ -23,7 +23,7 @@
   --dv-separator-border: var(--line-soft);
   --dv-active-sash-color: var(--blue);
   --dv-tabs-and-actions-container-height: 42px;
-  --dv-tabs-and-actions-container-font-size: calc(12rem / 14);
+  --dv-tabs-and-actions-container-font-size: var(--detail-size);
   --dv-drag-over-background-color: color-mix(
     in srgb,
     var(--blue) 18%,
@@ -55,15 +55,32 @@
   display: flex;
   align-items: center;
 }
-.dockview-theme-studio .dv-tabs-container .dv-tab {
+.dockview-theme-studio .dv-tabs-container .dv-tab,
+.change-source-tabs > button {
+  --studio-tab-width: 162px;
   position: relative;
-  padding: 0;
   margin: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  font-size: var(--detail-size);
+}
+.dockview-theme-studio .dv-tabs-container .dv-tab {
+  padding: 0;
   container: studio-tab / inline-size;
   height: calc(100% - 10px);
   align-self: center;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius);
+}
+/* Center the rule in the shared margin without changing tab or drag geometry. */
+.dockview-theme-studio .dv-tabs-container[aria-orientation="horizontal"] > .dv-tab + .dv-tab::before,
+.change-source-tabs > button + button::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: -3px;
+  top: calc(50% - 7px);
+  width: 1px;
+  height: 14px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
 }
 .dockview-theme-studio .dv-tabs-container {
   scrollbar-width: none;
@@ -77,15 +94,17 @@
   cursor: default;
 }
 .dockview-theme-studio .dv-tabs-container .dv-tab:hover {
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--tab-background);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--tab-background);
-  --dv-activegroup-hiddenpanel-tab-color: var(--blue);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--blue);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--hover);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--hover);
+  --dv-activegroup-hiddenpanel-tab-color: var(--text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--text);
+}
+.change-source-tabs > button:hover {
   background: var(--hover);
   color: var(--text);
 }
-.dockview-theme-studio .dv-tabs-container .dv-active-tab {
-  border-color: transparent;
+.dockview-theme-studio .dv-tabs-container .dv-active-tab,
+.change-source-tabs > button[aria-selected="true"] {
   color: var(--blue);
   background: var(--tab-background);
   box-shadow: var(--tab-shadow);
@@ -93,12 +112,11 @@
 .dockview-theme-studio
   .dv-tabs-container[aria-orientation="horizontal"]
   > .dv-tab {
-  /* Size the strip from the original 160px tab body and its two border pixels. */
   flex: var(--studio-tab-flex, 0 1 auto);
   scroll-snap-align: start;
-  width: 162px;
+  width: var(--studio-tab-width);
   min-width: 80px;
-  max-width: 162px;
+  max-width: var(--studio-tab-width);
 }
 .dockview-theme-studio .dv-tabs-container .studio-dock-tab {
   width: 100%;
@@ -180,7 +198,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 8px 0 10px;
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   white-space: nowrap;
   cursor: default;
 }
@@ -197,7 +215,7 @@
   flex-shrink: 0;
   color: var(--muted);
 }
-.dv-active-tab .studio-dock-tab-icon {
+.dv-tab:is(.dv-active-tab, :hover) .studio-dock-tab-icon {
   color: inherit;
 }
 .studio-dock-tab .icon-button {
@@ -250,7 +268,8 @@
   width: 12px;
   height: 12px;
 }
-.dockview-theme-studio .dv-tab:focus-visible {
+.dockview-theme-studio .dv-tab:focus-visible,
+.change-source-tabs > button:focus-visible {
   outline: 1px solid var(--blue);
   outline-offset: -2px;
 }
