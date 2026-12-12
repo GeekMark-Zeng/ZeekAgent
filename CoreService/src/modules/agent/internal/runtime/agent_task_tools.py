@@ -354,6 +354,11 @@ class AgentTaskTools:
         from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
 
         self.module_pipeline = ModulePipeline(self)
+        from zeekagent.modules.agent.internal.runtime.agent_task_recovery import reconcile_task
+
+        async def recover(task: AgentTask) -> AgentTask:
+            return await reconcile_task(self, task)
+
         self.coordinator = AgentTaskCoordinator(
             self.repository,
             self.execute,
@@ -362,11 +367,12 @@ class AgentTaskTools:
             capacity=Limits.model_validate(configuration.limits).subagents_per_run,
             admit=self.admit,
             accept_main=self.accept_main,
-            on_changed=(self.changed),
+            recover=recover,
+            on_changed=self.changed,
             on_external_failure=lambda diagnostic: (
                 delegation.driver.task_scheduler.external_failure(self.parent.run.id, diagnostic)
             ),
-            settle_result=(self.settle_result),
+            settle_result=self.settle_result,
             ready=self.module_ready,
         )
         self.coordinator.capacity = delegation.capacity
@@ -374,12 +380,6 @@ class AgentTaskTools:
         self.delegation_enabled = enabled = definition is not None and definition.delegation.enabled
         self.coordinator.scheduling_enabled = enabled and configuration.task_scope_required
         self.coordinator.allow_verification = enabled and not configuration.task_scope_required
-        from zeekagent.modules.agent.internal.runtime.agent_task_recovery import reconcile_task
-
-        async def recover(task: AgentTask) -> AgentTask:
-            return await reconcile_task(self, task)
-
-        self.coordinator.recover = recover
         delegation.driver.task_scheduler.attach(self)
 
     async def changed(self, identifier: str) -> None:

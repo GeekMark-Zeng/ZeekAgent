@@ -9,3 +9,4 @@ from zeekagent.modules.storage.internal.persistence.agent_task_repository import
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import (
     task_route as task_route,
 )
+from zeekagent.modules.storage.internal.persistence.task_schedule import TaskHeader as TaskHeader

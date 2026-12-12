@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from contextvars import Context
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, Literal
 
@@ -20,6 +21,21 @@ from zeekagent.modules.storage.api.agent_task_repository import AgentTaskReposit
 
 TaskExecution = Callable[[AgentTask], Awaitable[dict[str, Any]]]
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class TaskDispatch:
+    """Resources and callbacks authorized for one parent execution boundary."""
+
+    generation: int
+    execute: TaskExecution
+    admit: TaskMutation | None
+    accept_main: TaskMutation | None
+    recover: Callable[[AgentTask], Awaitable[AgentTask]] | None
+    on_changed: Callable[[str], Awaitable[None]] | None
+    on_external_failure: Callable[[Diagnostic], Awaitable[None]] | None
+    settle_result: TaskMutation | None
+    ready: Callable[[AgentTask], Awaitable[bool]] | None
 
 
 class AgentTaskCoordinator:
@@ -40,15 +56,18 @@ class AgentTaskCoordinator:
         settle_result: TaskMutation | None = None,
         ready: Callable[[AgentTask], Awaitable[bool]] | None = None,
     ) -> None:
-        self.repository, self.execute = repository, execute
-        self.run_id, self.generation = run_id, generation
-        self.admit = admit
-        self.accept_main = accept_main
-        self.leases, self.recover = leases, recover
-        self.on_changed = on_changed
-        self.on_external_failure = on_external_failure
-        self.settle_result = settle_result
-        self.ready = ready
+        self.repository, self.run_id, self.leases = repository, run_id, leases
+        self.dispatch = TaskDispatch(
+            generation=generation,
+            execute=execute,
+            admit=admit,
+            accept_main=accept_main,
+            recover=recover,
+            on_changed=on_changed,
+            on_external_failure=on_external_failure,
+            settle_result=settle_result,
+            ready=ready,
+        )
         self.held_leases: dict[str, TaskLease] = {}
         self.capacity = asyncio.Semaphore(capacity)
         self.ready_order = ReadyTaskOrder()
@@ -61,6 +80,26 @@ class AgentTaskCoordinator:
         self.closed = False
         self.scheduling_enabled = True
         self.allow_verification = False
+
+    def rebind(self, current: "AgentTaskCoordinator") -> None:
+        """Change future dispatch without replacing live workers, shared capacity or leases."""
+        if (
+            self.closed
+            or current.run_id != self.run_id
+            or current.repository.database is not self.repository.database
+            or current.repository.development_id != self.repository.development_id
+            or current.repository.parent_id != self.repository.parent_id
+            or current.dispatch.generation < self.dispatch.generation
+        ):
+            raise ServiceError(
+                ErrorCode.RUN_GENERATION_CONFLICT,
+                "The coordinator belongs to a different execution boundary.",
+                409,
+                details={"recovery_required": True},
+            )
+        self.dispatch = current.dispatch
+        self.scheduling_enabled = current.scheduling_enabled
+        self.allow_verification = current.allow_verification
 
     def can_dispatch(self, task: AgentTask) -> bool:
         return not self.closed and (
@@ -84,8 +123,8 @@ class AgentTaskCoordinator:
                 logical_key,
                 contract,
                 self.run_id,
-                self.generation,
-                admit=self.admit,
+                self.dispatch.generation,
+                admit=self.dispatch.admit,
                 baseline_snapshot_id=baseline_snapshot_id,
                 managed_by=managed_by,
                 execution_binding=execution_binding,
@@ -100,20 +139,32 @@ class AgentTaskCoordinator:
             return
         if retry_leases:
             self.lease_waiting.clear()
-        tasks = await self.repository.list()
-        accepted = {task.id for task in tasks if task.status == "accepted"}
+        if self.capacity.locked():
+            return
+        plan = await self.repository.schedule()
+        accepted = {item.id for item in plan if item.status == "accepted"}
+        queued = [
+            item.id
+            for item in plan
+            if item.status == "queued"
+            and item.id not in self.lease_waiting
+            and (item.id not in self.workers or self.workers[item.id].done())
+            and set(item.dependencies) <= accepted
+        ]
+        if not queued:
+            return
         ready = [
             task
-            for task in tasks
+            for task in await self.repository.selected(queued)
             if task.status == "queued"
             and self.can_dispatch(task)
-            and task.id not in self.lease_waiting
-            and (task.id not in self.workers or self.workers[task.id].done())
-            and set(task.contract.depends_on) <= accepted
-            and (self.ready is None or await self.ready(task))
+            and (self.dispatch.ready is None or await self.dispatch.ready(task))
         ]
+        if not ready:
+            return
+        priorities = self.ready_order.priorities(plan) if len(ready) > 1 else {}
         while ready and not self.capacity.locked():
-            task = self.ready_order.rank(tasks, ready)[0]
+            task = ready[0] if len(ready) == 1 else self.ready_order.next_ready(priorities, ready)
             capacity = self.capacity
             # No await can intervene between the availability check and immediate acquisition.
             # Synchronous specialists and durable children still share this one semaphore.
@@ -155,22 +206,32 @@ class AgentTaskCoordinator:
         else:
             await self._run_owned(identifier)
 
+    @staticmethod
+    def _owns_result(task: AgentTask, admitted: AgentTask | None) -> bool:
+        if admitted is None:
+            return task.status in {"queued", "cancelling"}
+        return task.status in {"running", "cancelling"} and (
+            task.run_id,
+            task.generation,
+            task.execution_epoch,
+        ) == (admitted.run_id, admitted.generation, admitted.execution_epoch)
+
     async def _run_owned(self, identifier: str) -> None:
-        task: AgentTask | None = None
+        dispatch = self.dispatch
+        admitted: AgentTask | None = None
         heartbeat: asyncio.Task[None] | None = None
         lease: TaskLease | None = None
         changed = True
         try:
             async with self.lock:
                 task = await self.repository.get(identifier)
-                if task.status != "queued" or not self.can_dispatch(task):
+                if (
+                    task.status != "queued"
+                    or not self.can_dispatch(task)
+                    or self.dispatch is not dispatch
+                ):
                     return
-                accepted = {
-                    value.id for value in await self.repository.list() if value.status == "accepted"
-                }
-                if not set(task.contract.depends_on) <= accepted:
-                    return
-                if self.ready is not None and not await self.ready(task):
+                if dispatch.ready is not None and not await dispatch.ready(task):
                     return
                 if self.leases is not None:
                     lease = await self.leases.acquire(
@@ -184,18 +245,18 @@ class AgentTaskCoordinator:
                         changed = False
                         return
                     self.held_leases[identifier] = lease
-                task = await self.repository.change(
-                    identifier,
-                    task.revision,
-                    status="running",
-                    execution_epoch=task.execution_epoch + 1,
-                    run_id=self.run_id,
-                    generation=self.generation,
-                    mutation=self.settle_result if lease is not None else None,
+                admitted = await self.repository.begin_execution(
+                    task,
+                    self.run_id,
+                    dispatch.generation,
+                    dispatch.settle_result if lease is not None else None,
+                    permitted=lambda: self.dispatch is dispatch and self.can_dispatch(task),
                 )
+                if admitted is None:
+                    return
             if lease is not None:
                 heartbeat = asyncio.create_task(self._heartbeat(lease, asyncio.current_task()))
-            result = await self.execute(task)
+            result = await dispatch.execute(admitted)
             if (
                 lease is not None
                 and self.leases is not None
@@ -215,6 +276,8 @@ class AgentTaskCoordinator:
                 )
             )
             task = await self.repository.get(identifier)
+            if not self._owns_result(task, admitted):
+                return
             if task.status == "cancelling" and outcome != "unknown":
                 outcome = "cancelled"
             await self.repository.change(
@@ -222,7 +285,7 @@ class AgentTaskCoordinator:
                 task.revision,
                 status=outcome,
                 result=result,
-                mutation=self.settle_result,
+                mutation=dispatch.settle_result,
             )
             failure = result.get("error")
             if outcome == "failed" and isinstance(failure, dict):
@@ -230,8 +293,8 @@ class AgentTaskCoordinator:
                 if diagnostic.details.get("external_request_exhausted") is True:
                     self.scheduling_enabled = False
                     self.allow_verification = False
-                    if self.on_external_failure is not None:
-                        await self.on_external_failure(diagnostic)
+                    if dispatch.on_external_failure is not None:
+                        await dispatch.on_external_failure(diagnostic)
         except asyncio.CancelledError:
             if (
                 lease is not None
@@ -240,12 +303,12 @@ class AgentTaskCoordinator:
             ):
                 raise
             task = await self.repository.get(identifier)
-            if task.status not in {"unknown", "cancelled"}:
+            if self._owns_result(task, admitted):
                 await self.repository.change(
                     identifier,
                     task.revision,
                     status="cancelled",
-                    mutation=self.settle_result if lease is not None else None,
+                    mutation=dispatch.settle_result if lease is not None else None,
                 )
             raise
         except Exception as error:
@@ -260,6 +323,8 @@ class AgentTaskCoordinator:
             ):
                 return
             task = await self.repository.get(identifier)
+            if not self._owns_result(task, admitted):
+                return
             diagnostic = execution_failure_diagnostic(error)
             if isinstance(error, ServiceError) and error.details.get("external_request_exhausted"):
                 self.scheduling_enabled = False
@@ -299,14 +364,14 @@ class AgentTaskCoordinator:
                     "summary": diagnostic.message[:2000],
                     "error": diagnostic.model_dump(mode="json"),
                 },
-                mutation=self.settle_result if lease is not None else None,
+                mutation=dispatch.settle_result if lease is not None else None,
             )
             if (
                 isinstance(error, ServiceError)
                 and error.details.get("external_request_exhausted")
-                and self.on_external_failure is not None
+                and dispatch.on_external_failure is not None
             ):
-                await self.on_external_failure(diagnostic)
+                await dispatch.on_external_failure(diagnostic)
         finally:
             publish = changed
             if heartbeat is not None:
@@ -321,8 +386,8 @@ class AgentTaskCoordinator:
 
     async def signal(self, identifier: str) -> None:
         self.changed.set()
-        if self.on_changed is not None:
-            await self.on_changed(identifier)
+        if self.dispatch.on_changed is not None:
+            await self.dispatch.on_changed(identifier)
 
     async def _heartbeat(self, lease: TaskLease, worker: asyncio.Task[Any] | None) -> None:
         assert self.leases is not None
@@ -340,14 +405,14 @@ class AgentTaskCoordinator:
     async def restore(self) -> None:
         """Never turn an interrupted process into an implicit second writer."""
         async with self.lock:
-            for task in await self.repository.list():
+            for task in await self.repository.list(statuses=("running", "cancelling", "blocked")):
                 if (
                     task.status in {"running", "cancelling"}
                     or task.status == "blocked"
                     and (task.result.get("service_shutdown") or task.result.get("parent_waiting"))
                 ) and task.id not in self.workers:
-                    if self.recover is not None:
-                        await self.recover(task)
+                    if self.dispatch.recover is not None:
+                        await self.dispatch.recover(task)
                         continue
                     await self.repository.change(
                         task.id,
@@ -410,7 +475,11 @@ class AgentTaskCoordinator:
                     "Main has permanently taken over this task's files.",
                     403,
                 )
-            if main_acceptance and task.contract.writable_paths and self.accept_main is None:
+            if (
+                main_acceptance
+                and task.contract.writable_paths
+                and self.dispatch.accept_main is None
+            ):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "Main-owned file acceptance requires a version-pinning callback.",
@@ -449,7 +518,7 @@ class AgentTaskCoordinator:
                     ),
                 }
             )
-            tasks = await self.repository.list()
+            tasks = await self.repository.schedule()
             if action == "accept" and not set(task.contract.depends_on) <= {
                 value.id for value in tasks if value.status == "accepted"
             }:
@@ -458,15 +527,19 @@ class AgentTaskCoordinator:
                     "Accept this task's required inputs before its output.",
                     409,
                 )
-            dependents = {identifier}
-            while True:
-                expanded = dependents | {
-                    other.id for other in tasks if set(other.contract.depends_on) & dependents
-                }
-                if expanded == dependents:
-                    break
-                dependents = expanded
-            dependents.discard(identifier)
+            dependents = set()
+            if action == "resume" or main_acceptance:
+                children: dict[str, set[str]] = {}
+                for node in tasks:
+                    for upstream in node.dependencies:
+                        children.setdefault(upstream, set()).add(node.id)
+                pending = [identifier]
+                while pending:
+                    upstream = pending.pop()
+                    for child in children.get(upstream, ()):
+                        if child != identifier and child not in dependents:
+                            dependents.add(child)
+                            pending.append(child)
             if (action == "resume" or main_acceptance) and any(
                 other.id in dependents and other.status in {"running", "cancelling"}
                 for other in tasks
@@ -480,10 +553,10 @@ class AgentTaskCoordinator:
             async def invalidate(connection: AsyncConnection, task: AgentTask) -> None:
                 if mutation is not None:
                     await mutation(connection, task)
-                if writable_paths and self.admit is not None:
-                    await self.admit(connection, task)
-                if main_acceptance and self.accept_main is not None:
-                    await self.accept_main(connection, task)
+                if writable_paths and self.dispatch.admit is not None:
+                    await self.dispatch.admit(connection, task)
+                if main_acceptance and self.dispatch.accept_main is not None:
+                    await self.dispatch.accept_main(connection, task)
                 if action == "resume" or main_acceptance:
                     await self.repository.invalidate_dependencies(
                         connection, sorted(dependents), identifier
@@ -588,7 +661,7 @@ class AgentTaskCoordinator:
         if workers:
             await asyncio.gather(*workers, return_exceptions=True)
         if cancelled:
-            for task in await self.repository.list():
+            for task in await self.repository.list(statuses=("queued",)):
                 if task.status == "queued":
                     await self.repository.change(task.id, task.revision, status="cancelled")
                     await self.signal(task.id)

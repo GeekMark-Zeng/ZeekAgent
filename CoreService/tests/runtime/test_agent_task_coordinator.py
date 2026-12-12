@@ -421,6 +421,150 @@ async def test_ready_queue_reserves_only_available_shared_capacity(repository):
         await coordinator.close(cancelled=True)
 
 
+async def test_rebinding_preserves_live_worker_settlement_and_routes_future_work(repository):
+    started, release = asyncio.Event(), asyncio.Event()
+    settlements = []
+
+    async def execute(task):
+        started.set()
+        await release.wait()
+        return {"status": "succeeded"}
+
+    async def settle_first(connection, task):
+        settlements.append(("first", task.id))
+
+    async def settle_second(connection, task):
+        settlements.append(("second", task.id))
+
+    first = AgentTaskCoordinator(
+        repository, execute, run_id="root", generation=1, settle_result=settle_first
+    )
+    worker = AsyncMock(return_value={"status": "succeeded"})
+    second = AgentTaskCoordinator(
+        repository, worker, run_id="root", generation=2, settle_result=settle_second
+    )
+    try:
+        earlier = await first.start("first", contract("earlier"))
+        await asyncio.wait_for(started.wait(), 2)
+        first.rebind(second)
+        release.set()
+        await first.workers[earlier.id]
+        newer = await first.start("second", contract("newer"))
+        await first.workers[newer.id]
+        assert settlements == [("first", earlier.id), ("second", newer.id)]
+        worker.assert_awaited_once()
+        assert (await repository.get(newer.id)).generation == 2
+    finally:
+        release.set()
+        await first.close()
+
+
+@pytest.mark.parametrize("run_id,generation", [("another", 2), ("root", 1)])
+def test_rebinding_never_transfers_control_to_another_run_or_prior_generation(
+    repository, run_id, generation
+):
+    current = AgentTaskCoordinator(repository, AsyncMock(), run_id="root", generation=2)
+    other = AgentTaskCoordinator(repository, AsyncMock(), run_id=run_id, generation=generation)
+    with pytest.raises(ServiceError) as conflict:
+        current.rebind(other)
+    assert conflict.value.code == ErrorCode.RUN_GENERATION_CONFLICT
+
+
+async def test_worker_rechecks_dependencies_when_the_execution_lease_is_acquired(repository):
+    prerequisite = await repository.create("input", contract("input"), "run-1", 1)
+    prerequisite = await repository.change(
+        prerequisite.id, prerequisite.revision, status="accepted"
+    )
+    current = prerequisite
+
+    async def acquire(identifier, *, reconciled):
+        nonlocal current
+        if current == prerequisite:
+            current = await repository.change(current.id, current.revision, status="blocked")
+        return SimpleNamespace(token=current.revision)
+
+    execute = AsyncMock(return_value={"status": "succeeded"})
+    leases = SimpleNamespace(
+        acquire=acquire, seconds=30, valid=AsyncMock(return_value=True), release=AsyncMock()
+    )
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=1, leases=leases
+    )
+    try:
+        task = await coordinator.start(
+            "consumer", contract("consumer").model_copy(update={"depends_on": [current.id]})
+        )
+        await coordinator.workers[task.id]
+        assert (await repository.get(task.id)).status == "queued"
+        execute.assert_not_called()
+        leases.release.assert_awaited_once()
+        await repository.change(current.id, current.revision, status="accepted")
+        await coordinator.restore()
+        await coordinator.workers[task.id]
+        assert (await repository.get(task.id)).status == "succeeded"
+        execute.assert_awaited_once()
+    finally:
+        await coordinator.close()
+
+
+@pytest.mark.parametrize("change", ["revised", "disabled"])
+async def test_obsolete_admission_cannot_execute_or_fail_the_new_queue_entry(repository, change):
+    held = False
+
+    async def acquire(identifier, *, reconciled):
+        nonlocal held
+        if held:
+            return None
+        held = True
+        if change == "revised":
+            queued = await repository.get(identifier)
+            await repository.change(identifier, queued.revision, message="Use the revised scope.")
+        else:
+            coordinator.scheduling_enabled = False
+        return SimpleNamespace(token=1)
+
+    execute = AsyncMock(return_value={"status": "succeeded"})
+    leases = SimpleNamespace(
+        acquire=acquire, seconds=30, valid=AsyncMock(return_value=True), release=AsyncMock()
+    )
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=1, leases=leases
+    )
+    try:
+        task = await coordinator.start("work", contract("work"))
+        await coordinator.workers[task.id]
+        pending = await repository.get(task.id)
+        assert pending.status == "queued"
+        assert pending.execution_epoch == 0
+        if change == "revised":
+            assert pending.message == "Use the revised scope."
+        execute.assert_not_called()
+        leases.release.assert_awaited_once()
+    finally:
+        await coordinator.close()
+
+
+@pytest.mark.parametrize("result", ["return", "raise"])
+async def test_late_worker_result_never_overwrites_unknown_effects(repository, result):
+    async def execute(task):
+        await repository.change(
+            task.id, task.revision, status="unknown", result={"operation_id": "unsettled"}
+        )
+        if result == "raise":
+            raise RuntimeError("worker cleanup failed")
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    try:
+        task = await coordinator.start("operation", contract("operation"))
+        await coordinator.workers[task.id]
+        current = await repository.get(task.id)
+        assert current.status == "unknown"
+        assert current.result["operation_id"] == "unsettled"
+    finally:
+        await coordinator.close()
+
+
 async def test_ready_queue_prioritizes_dependency_chain_then_fills_released_slot(repository):
     entered = asyncio.Queue()
     release = asyncio.Event()

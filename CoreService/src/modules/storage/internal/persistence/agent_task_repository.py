@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from itertools import batched
 from typing import Any, Literal
 
 from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
-from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
+from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract, TaskStatus
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
@@ -17,6 +18,7 @@ from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
     agent_tasks,
     executing_run_id,
 )
+from zeekagent.modules.storage.internal.persistence.task_schedule import TaskHeader, TaskSchedule
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 TaskMutation = Callable[[AsyncConnection, AgentTask], Awaitable[None]]
@@ -46,11 +48,16 @@ async def task_route(database: Database, identifier: str) -> tuple[str, str] | N
     return (row[0], row[1]) if row is not None else None
 
 
+class DispatchDeferred(Exception):
+    """The queue plan or dispatch permission changed before the worker could start."""
+
+
 class AgentTaskRepository:
     def __init__(
         self, database: Database, development_id: str, *, parent_id: str | None = None
     ) -> None:
         self.parent_id = parent_id
+        self._schedule = TaskSchedule()
         self.database, self.development_id = database, development_id
 
     async def find(
@@ -93,7 +100,31 @@ class AgentTaskRepository:
             )
         return scope
 
-    async def list(self) -> list[AgentTask]:
+    async def schedule(self) -> tuple[TaskHeader, ...]:
+        async with self.database.engine.connect() as connection:
+            return await self._schedule.read(connection, self.development_id, self._scope())
+
+    async def selected(self, identifiers: Sequence[str]) -> list[AgentTask]:
+        if not identifiers:
+            return []
+        tasks = {}
+        async with self.database.engine.connect() as connection:
+            for batch in batched(identifiers, 512):
+                rows = await connection.scalars(
+                    select(agent_tasks.c.snapshot_json).where(
+                        *self._scope(), agent_tasks.c.id.in_(batch)
+                    )
+                )
+                for value in rows:
+                    task = AgentTask.model_validate(value)
+                    tasks[task.id] = task
+        return [tasks[identifier] for identifier in identifiers if identifier in tasks]
+
+    async def list(self, *, statuses: tuple[TaskStatus, ...] | None = None) -> list[AgentTask]:
+        if statuses is not None:
+            plan = await self.schedule()
+            selected = await self.selected([task.id for task in plan if task.status in statuses])
+            return [task for task in selected if task.status in statuses]
         created = (
             select(
                 agent_task_events.c.task_id,
@@ -242,6 +273,55 @@ class AgentTaskRepository:
             )
             await self._event(connection, task)
             return task
+
+    async def begin_execution(
+        self,
+        task: AgentTask,
+        run_id: str,
+        generation: int,
+        mutation: TaskMutation | None,
+        *,
+        permitted: Callable[[], bool],
+    ) -> AgentTask | None:
+        """Recheck prerequisites after acquiring a lease and before changing the task epoch."""
+
+        async def admit(connection: AsyncConnection, candidate: AgentTask) -> None:
+            dependencies = set(candidate.contract.depends_on)
+            if dependencies:
+                accepted = await connection.scalars(
+                    select(agent_tasks.c.id).where(
+                        *self._scope(),
+                        agent_tasks.c.id.in_(dependencies),
+                        agent_tasks.c.snapshot_json["status"].as_string() == "accepted",
+                    )
+                )
+                if dependencies != set(accepted):
+                    raise DispatchDeferred
+            if mutation is not None:
+                await mutation(connection, candidate)
+            if not permitted():
+                raise DispatchDeferred
+
+        if task.status != "queued" or not permitted():
+            return None
+        try:
+            return await self.change(
+                task.id,
+                task.revision,
+                status="running",
+                execution_epoch=task.execution_epoch + 1,
+                run_id=run_id,
+                generation=generation,
+                mutation=admit,
+            )
+        except DispatchDeferred:
+            return None
+        except ServiceError as error:
+            if error.code == ErrorCode.VERSION_CONFLICT:
+                current = await self.get(task.id)
+                if current.revision != task.revision:
+                    return None
+            raise
 
     async def change(
         self,

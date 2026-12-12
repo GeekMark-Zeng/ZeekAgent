@@ -186,7 +186,7 @@ async def resume_scope_tasks(tools: "AgentTaskTools") -> None:
     scope = await current_scope(tools.parent)
     if scope is None or scope.pending:
         return
-    for task in await tools.repository.list():
+    for task in await tools.repository.list(statuses=("blocked",)):
         if stale_assignment(scope, task):
             continue
         # A later run's pipeline owns fresh checks and retained-evidence selection.

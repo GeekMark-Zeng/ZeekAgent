@@ -50,20 +50,8 @@ class AgentTaskScheduler:
     def attach(self, tools: "AgentTaskTools") -> None:
         existing = self.entries.get(tools.parent.run.id)
         if existing is not None:
-            current = tools.coordinator
+            existing.coordinator.rebind(tools.coordinator)
             tools.coordinator = existing.coordinator
-            # Keep live workers and leases, but bind future dispatch to this execution boundary.
-            tools.coordinator.generation = tools.parent.run.generation
-            tools.coordinator.execute = current.execute
-            tools.coordinator.admit = current.admit
-            tools.coordinator.accept_main = current.accept_main
-            tools.coordinator.recover = current.recover
-            tools.coordinator.on_changed = current.on_changed
-            tools.coordinator.on_external_failure = current.on_external_failure
-            tools.coordinator.settle_result = current.settle_result
-            tools.coordinator.ready = current.ready
-            tools.coordinator.scheduling_enabled = current.scheduling_enabled
-            tools.coordinator.allow_verification = current.allow_verification
             tools.child_scope = existing.child_scope
             tools.parent.file_lock = existing.parent.file_lock
             tools.delegation.capacity = existing.delegation.capacity
@@ -277,7 +265,7 @@ class AgentTaskScheduler:
 
         if self.driver.connections.saver is not None:
             await confirm_pending_messages(entry.repository, self.driver.connections.saver)
-        for task in await entry.repository.list():
+        for task in await entry.repository.list(statuses=("cancelling",)):
             if task.status == "cancelling":
                 await entry.coordinator.cancel(task.id, task.revision)
         from zeekagent.modules.agent.internal.runtime.task_scope_guard import resume_scope_tasks
@@ -378,14 +366,11 @@ class AgentTaskScheduler:
             scope.pending
             or scope.restrictions
             or any(
-                task.result.get("constraint_suspended") for task in await entry.repository.list()
+                task.result.get("constraint_suspended")
+                for task in await entry.repository.list(statuses=("blocked",))
             )
         )
-        active = [
-            task.id
-            for task in await entry.repository.list()
-            if task.status in {"queued", "running"}
-        ]
+        active = [task.id for task in await entry.repository.list(statuses=("queued", "running"))]
         await self.release(run_id, cancelled=True)
         for identifier in active:
             task = await entry.repository.get(identifier)
