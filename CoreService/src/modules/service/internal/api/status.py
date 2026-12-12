@@ -9,6 +9,19 @@ from zeekagent.domain.models import Capabilities, Diagnostic, Health
 
 async def health(request: Request) -> Health:
     state = request.app.state
+    if not state.accepting_requests:
+        return Health(
+            status="unavailable",
+            service_version=__version__,
+            storage="ready" if await state.connections.ready() else "unavailable",
+            diagnostics=[
+                Diagnostic(
+                    code="service_unavailable",
+                    message="The service is starting or stopping.",
+                    severity="warning",
+                )
+            ],
+        )
     ready = await state.connections.ready()
     configuration_diagnostics = getattr(getattr(state, "providers", None), "diagnostics", [])
     configuration_diagnostics = [

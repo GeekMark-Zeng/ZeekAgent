@@ -81,6 +81,12 @@ class LifecycleGateMiddleware:
 
 
 async def visible_resources(request: Request) -> None:
+    if request.url.path == "/api/v1/health":
+        return
+    if not request.app.state.accepting_requests:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The service is not ready.", 503, retryable=True
+        )
     if request.url.path == "/api/v1/events":
         # The SSE route validates mutually exclusive/repeated scope parameters first.
         return

@@ -201,7 +201,7 @@ Provider 作用域迁移通过 `execution/api/provider_scope_migration.py` 接�
 
 ### 服务入口与装配
 
-**位置。** `CoreService/src/modules/service/`；[bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py) 是装配根，路由在 `internal/api/`，会话创建、标题、导入导出、生命周期及维护业务在 `internal/application/`，运行和 Job 派发在 `internal/runtime/`。
+**位置。** [bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py) 负责 HTTP 应用、路由、中间件和异常映射。[CoreRuntime](../../../CoreService/src/modules/service/internal/runtime/core_runtime.py) 管理进程内服务的生命周期。[RuntimeAssembly](../../../CoreService/src/modules/service/internal/runtime/assembly.py) 负责配置、协调、工作区、工作流、会话、受控操作及执行器的装配。[作业注册表](../../../CoreService/src/modules/service/internal/runtime/job_bindings.py) 集中定义 23 种后台作业的处理器、结果发布、超时与重试规则。
 
 **作用。** 接收外部请求，创建模块资源并管理整个服务的生命周期。
 
@@ -209,11 +209,15 @@ Provider 作用域迁移通过 `execution/api/provider_scope_migration.py` 接�
 
 **输入与输出。** 输入是客户端请求、配置与生命周期信号；输出是既有 API 响应、事件投影和受管理模块实例。
 
-**公开接口。** [create_app](../../../CoreService/src/modules/service/api/app.py)；依赖创建集中在 [bootstrap](../../../CoreService/src/modules/service/bootstrap.py)。CLI、包入口和桌面内置服务使用新入口，前端 HTTP/SSE 契约不变。
+**公开接口。** 桌面和服务进程继续使用 [create_app](../../../CoreService/src/modules/service/api/app.py)。进程内工具可通过 [CoreRuntime](../../../CoreService/src/modules/service/api/runtime.py) 的 `async with runtime.serve() as services` 启动相同的恢复、调度和清理逻辑，无需导入 FastAPI。两种入口共享配置和服务实现，每次进入都会创建新一代服务对象。它们只在服务内部使用，客户端仍经过 HTTP 鉴权和资源归属检查。
+
+**就绪与退出。** 数据库所有权、持久化恢复、审批路由和已启用的工作线程全部就绪后才开放业务请求。`/api/v1/health` 分别报告存储和整体可用性。启动、关闭或启动失败期间，`/readyz` 和业务接口返回可重试的 503。同一进程内禁止重复启动同一实例，也禁止用同一组连接重复打开数据库。退出时先停止接收请求，然后关闭维护任务、运行和进程、后台作业、授权与 MCP 连接，最后等待适配器加载结束并释放数据库。启动中途失败和连续取消都执行已经登记的清理动作。
+
+**共享范围。** 一次启动共享模型容量、解析器、工作区资源服务和嵌入工厂。主会话与直接运行共用带 Agent 绑定的配置解析器，手动压缩和工作流草拟共用独立的解析器。每次模型调用仍使用当前授权回调和工作区范围，凭据、工具许可与实际会话不会因复用工厂而跨任务传递。作业审批和运行审批在原事务中路由，装配代码不接收事务对象。
 
 **边界。** 服务入口不重新实现 Agent、记忆、权限或验收规则。其他模块不能反向导入服务装配；会话和 Workflow 不分别维护执行引擎。
 
-**独立验证。** 检查 HTTP 契约、本地访问限制、幂等请求、启动/释放生命周期、SSE 重连及错误映射。
+**独立验证。** [进程内生命周期](../../../CoreService/tests/runtime/test_core_runtime.py)覆盖作业种类、禁用执行器、部分启动失败及重复取消。[HTTP 就绪测试](../../../CoreService/tests/api/test_runtime_lifecycle.py)在恢复过程中检查就绪状态，并验证重复启动不会破坏原服务。另需检查 HTTP 契约、本地访问限制、幂等请求、SSE 重连及错误映射。
 
 ### 公共契约
 

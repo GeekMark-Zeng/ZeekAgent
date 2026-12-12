@@ -118,6 +118,21 @@ class ApprovalService:
         self.paginator = Paginator(database)
         self.on_resolution: Callable[[Transaction, Approval], Awaitable[bool | str]] | None = None
 
+    def route_decisions(
+        self,
+        *,
+        runs: Callable[[Transaction, Approval], Awaitable[bool | str]],
+        jobs: Callable[[Transaction, Approval], Awaitable[bool]],
+    ) -> None:
+        """Keep the continuation in the same transaction as the approved decision."""
+
+        async def route(transaction: Transaction, approval: Approval) -> bool | str:
+            if approval.job_id is not None:
+                return await jobs(transaction, approval)
+            return await runs(transaction, approval)
+
+        self.on_resolution = route
+
     async def request(
         self,
         operation_id: str,

@@ -1,9 +1,6 @@
 {
   "reason": "Existing transaction adapters retained without splitting their atomic operations. New consumers must use typed repository operations.",
   "imports": {
-    "modules/service/bootstrap.py": [
-      "zeekagent.modules.storage.api.transactions:Transaction"
-    ],
     "modules/agent/internal/application/agents.py": [
       "sqlalchemy:insert",
       "zeekagent.modules.storage.api.tables:idempotency",
