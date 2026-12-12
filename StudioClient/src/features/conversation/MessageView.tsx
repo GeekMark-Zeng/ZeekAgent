@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { ToolCallCard } from "./ToolCallCard";
 import { Badge } from "../../ui";
@@ -22,6 +22,8 @@ export const MessageView = memo(function MessageView({
   toolDetails = false,
   visibleBlocks,
   instruction,
+  delivery,
+  hideFooter = false,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
@@ -29,6 +31,8 @@ export const MessageView = memo(function MessageView({
   toolDetails?: boolean;
   visibleBlocks?: RecordValue[];
   instruction?: RecordValue;
+  delivery?: ReactNode;
+  hideFooter?: boolean;
 }) {
   const t = useTranslation();
   const blocks = (visibleBlocks || conversationBlocks(message)).filter(
@@ -93,7 +97,12 @@ export const MessageView = memo(function MessageView({
       data-message-id={text(message.id)}
       data-message-version={typeof message.version === "number" ? message.version : undefined}
       data-message-digest={text(message.content_digest)}
-      footer={<MessageFooter message={message} instruction={instruction} />}
+      footer={!hideFooter && (
+        <>
+          {delivery}
+          <MessageFooter message={message} instruction={instruction} />
+        </>
+      )}
     >
       {!toolDetails && message.role !== "user" && ["failed", "superseded"].includes(text(message.status)) && (
         <header><Badge>{text(message.status)}</Badge></header>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ServiceEvent } from "../../bridge/protocol";
 import type { RecordValue } from "../../state/records";
 import { CompactActivityGroup } from "./CompactActivityGroup";
@@ -15,6 +16,7 @@ export function CompactConversationMessages({
   invocations = {},
   streamState,
   liveActivity,
+  delivery,
 }: {
   messages: RecordValue[];
   activeTools: ServiceEvent[];
@@ -22,8 +24,12 @@ export function CompactConversationMessages({
   invocations?: Record<string, RecordValue>;
   streamState?: string;
   liveActivity?: LiveActivity;
+  delivery?: ReactNode;
 }) {
-  return conversationEntries(messages, undefined, liveActivity).map((entry) =>
+  const entries = conversationEntries(messages, undefined, liveActivity);
+  // An activity can split a delivered answer. Its files and actions belong to the last part.
+  const finalPart = delivery ? entries.filter((entry) => entry.kind === "message").at(-1) : undefined;
+  return entries.map((entry) =>
     entry.kind === "activity" ? (
       <CompactActivityGroup
         key={entry.key}
@@ -47,6 +53,8 @@ export function CompactConversationMessages({
         visibleBlocks={entry.blocks}
         hideTools
         activeTools={activeTools}
+        delivery={delivery}
+        hideFooter={!!finalPart && entry !== finalPart}
       />
     ) : null,
   );

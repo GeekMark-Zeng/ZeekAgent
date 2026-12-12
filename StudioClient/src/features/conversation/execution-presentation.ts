@@ -69,11 +69,13 @@ export function deliveredOutcome(run: RecordValue, messages: RecordValue[]) {
 }
 
 export type TimelineSection =
+  | { kind: "messages"; key: string; messages: RecordValue[] }
   | {
-      kind: "messages";
+      kind: "delivery";
       key: string;
-      messages: RecordValue[];
-      verificationIncomplete?: boolean;
+      messages: [RecordValue];
+      run: RecordValue;
+      receipt: RecordValue;
     }
   | {
       kind: "process";
@@ -83,7 +85,7 @@ export type TimelineSection =
       last: boolean;
       verificationIncomplete?: boolean;
     }
-  | { kind: "outcome"; key: string; run: RecordValue; delivery?: RecordValue };
+  | { kind: "outcome"; key: string; run: RecordValue };
 
 /** Preserve task boundaries and use invocation ownership before any turn fallback. */
 export function executionSections(
@@ -210,27 +212,26 @@ export function executionSections(
         : message;
       process = undefined;
       const previous = sections.at(-1);
-      const verificationIncomplete =
-        answer?.verification_status === "incomplete";
-      if (previous?.kind === "messages" && !verificationIncomplete)
+      // Keep each confirmed answer and its snapshot together, even across resumed generations.
+      if (answer && run) {
+        sections.push({
+          kind: "delivery",
+          key: text(message.id),
+          messages: [display],
+          run,
+          receipt: answer,
+        });
+      } else if (previous?.kind === "messages") {
         previous.messages.push(display);
-      else
+      } else {
         sections.push({
           kind: "messages",
           key: text(message.id),
           messages: [display],
-          ...(verificationIncomplete && { verificationIncomplete }),
         });
+      }
     }
-    if (answer && run) {
-      sections.push({
-        kind: "outcome",
-        key: `outcome:${id}:${message.id}`,
-        run,
-        delivery: answer,
-      });
-      process = undefined;
-    } else if (
+    if (
       !delivery &&
       run &&
       message.id === last.get(id) &&
@@ -242,7 +243,7 @@ export function executionSections(
         "recovery_required",
       ].includes(text(run.status))
     ) {
-      sections.push({ kind: "outcome", key: `outcome:${id}`, run, delivery });
+      sections.push({ kind: "outcome", key: `outcome:${id}`, run });
       process = undefined;
     }
   }

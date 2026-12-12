@@ -223,7 +223,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-12 | 57f83ba9fa8f |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-12 | 9628b14fde9e |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service

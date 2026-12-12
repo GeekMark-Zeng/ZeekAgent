@@ -119,6 +119,7 @@ function setup(
   return {
     ...mounted,
     onOpenChange,
+    openAction: context.openAction,
     update: (next: RecordValue, rows?: RecordValue[]) =>
       mounted.rerender(view(next, rows)),
   };
@@ -206,10 +207,13 @@ it("keeps incomplete verification in the final answer without a separate banner 
     progress,
     {
       ...final,
+      session_id: "session",
       content_blocks: [{ type: "text", text: answer }],
     },
   ]);
   expect(screen.getByText(answer).closest("article")).not.toBeNull();
+  expect(screen.queryByRole("region", { name: "Changed artifacts" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Fork from message" })).toBeTruthy();
   expect(screen.queryByText("Verification incomplete")).toBeNull();
   expect(screen.queryByRole("note")).toBeNull();
   expect(
@@ -549,6 +553,29 @@ it("does not use a prior generation's delivery receipt to fold a resumed task", 
   ).toBeTruthy();
 });
 
+it("keeps just one fork after the delivered files when a resumed turn splits the prior reply", () => {
+  setup({ ...run, status: "running", generation: 2 }, [
+    user,
+    {
+      ...final,
+      session_id: "session",
+      content_blocks: [
+        { type: "text", text: "The save succeeded." },
+        { type: "reasoning", text: "Check verification." },
+        ...final.content_blocks,
+      ],
+    },
+    { ...user, id: "follow-up", content_blocks: [{ type: "text", text: "Continue the task." }] },
+  ]);
+  expect(screen.getByText("The save succeeded.")).toBeTruthy();
+  expect(screen.getByText("The verified board is ready.")).toBeTruthy();
+  const files = screen.getByRole("region", { name: "Changed artifacts" });
+  const fork = screen.getByRole("button", { name: "Fork from message" });
+  expect(files.compareDocumentPosition(fork) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const followUp = screen.getByText("Continue the task.");
+  expect(fork.compareDocumentPosition(followUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("opens a readable child result from the agent list while the completed process stays folded", () => {
   setup(
     run,
@@ -707,7 +734,7 @@ it("keeps each confirmed delivery visible when a later generation finishes", () 
   ).toBeNull();
 });
 
-it("shows both task finals and file lists after loading a previous run", async () => {
+it("groups each task's files below its final answer and before its own fork action", async () => {
   const next = {
     ...run,
     id: "run-2",
@@ -734,16 +761,18 @@ it("shows both task finals and file lists after loading a previous run", async (
       },
     ],
   };
-  setup(
+  const { onOpenChange, openAction } = setup(
     next,
     [
       user,
       progress,
-      final,
+      { ...final, session_id: "session", version: 3 },
       { ...user, id: "second-user", turn_id: "turn-2" },
       {
         ...final,
         id: "second-final",
+        session_id: "session",
+        version: 7,
         turn_id: "turn-2",
         invocation_id: "main-2",
         content_blocks: [{ type: "text", text: "Second task delivered." }],
@@ -756,6 +785,29 @@ it("shows both task finals and file lists after loading a previous run", async (
   expect(screen.getByText("second.js")).toBeTruthy();
   expect(screen.getByText("The verified board is ready.")).toBeTruthy();
   expect(screen.getByText("Second task delivered.")).toBeTruthy();
+  expect(screen.getAllByRole("region", { name: "Changed artifacts" })).toHaveLength(2);
+  for (const [messageId, version, runId, answer, path] of [
+    ["final", 3, "run", "The verified board is ready.", "board/index.html"],
+    ["second-final", 7, "run-2", "Second task delivered.", "second.js"],
+  ] as const) {
+    const text = screen.getByText(answer);
+    const message = within(text.closest("article")!);
+    const files = message.getByRole("region", { name: "Changed artifacts" });
+    const fork = message.getByRole("button", { name: "Fork from message" });
+    expect(text.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(files.compareDocumentPosition(fork) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(files).getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(within(files).getByText(path));
+    expect(onOpenChange).toHaveBeenLastCalledWith({
+      runId, messageId, path, files: [expect.objectContaining({ path })],
+    });
+    fireEvent.click(fork);
+    expect(openAction).toHaveBeenLastCalledWith({
+      operation: "previewFork",
+      options: { path: { session_id: "session" } },
+      initial: { message_id: messageId, expected_message_version: version },
+    });
+  }
 });
 
 it("shows three file deltas initially and expands and collapses the complete file list", () => {

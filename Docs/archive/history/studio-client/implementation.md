@@ -5,6 +5,14 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 按最终消息展示修改产物与 Fork 操作
+
+原布局把修改产物放在消息外，隐藏的 Fork 工具栏仍占用正文与清单之间的空间。现在按交付回执将运行、最终消息与文件快照归为一组，先展示正文，再展示本轮文件，最后放置 Fork。没有文件时省略清单。旧答复在续跑期间被活动分段时，只在末段放置清单与操作。点击文件和 Fork 各自沿用对应消息的快照与版本。详见[交付展示](../../../implementation/studio-client/execution-delivery.md)。
+
+双任务回归先复现清单不属于对应消息，续跑回归另复现同一答复显示两个 Fork。修复后，9 个相关文件的 105 项测试通过。隔离 Electron 渲染两轮样例，768 px 深色、710 px 浅色和 390 px 深色大字号下，正文至清单间距分别从 46、51、65 px 变为 8 px。展开第二轮清单后第一轮仍只有一个文件。悬停文件行、按 Tab 进入 Fork、打开两轮历史文件与分支预览的参数均通过核对。
+
+生产构建与 Windows 免安装包检查通过。独立空白配置下，界面稳定后退出的服务日志无异常。额外的快速关闭对照中，改动前后的客户端均在请求停止服务后取消五个请求，服务日志均出现 h11 连接关闭错误与 asyncio 断言，退出码均为 0。本轮未改动应用退出流程。
+
 ## 2026-12-12 桌面界面改版与免安装包验证
 
 本轮统一了六个主页面及共享控件的布局与交互，修正窄窗裁切、草稿滚动、抽屉关闭、活动计数及标签菜单释放。详见[桌面界面实测记录](../../verification/studio-client/studio-visual-refresh-2026-12-12.md)。客户端全量离线测试只运行一次，唯一失败项在允许创建目录联接后单独通过，后续修改通过专项复查。

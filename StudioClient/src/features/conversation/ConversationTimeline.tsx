@@ -52,16 +52,25 @@ export function ConversationTimeline({
   return (
     <>
       {sections.map((entry, index) =>
-        entry.kind === "messages" ? (
+        entry.kind === "messages" || entry.kind === "delivery" ? (
           <CompactConversationMessages
             key={entry.key}
             messages={entry.messages}
             activeTools={activeTools}
-            run={run}
+            run={entry.kind === "delivery" ? entry.run : run}
             invocations={invocations}
             streamState={streamState}
             liveActivity={
               index === sections.length - 1 ? liveActivity : undefined
+            }
+            delivery={
+              entry.kind === "delivery" && (
+                <DeliveredFiles
+                  runId={text(entry.run.id)}
+                  delivery={entry.receipt}
+                  onOpenChange={onOpenChange}
+                />
+              )
             }
           />
         ) : entry.kind === "process" ? (
@@ -76,14 +85,7 @@ export function ConversationTimeline({
           />
         ) : (
           <Fragment key={entry.key}>
-            {entry.delivery && (
-              <DeliveredFiles
-                runId={text(entry.run.id)}
-                delivery={entry.delivery}
-                onOpenChange={onOpenChange}
-              />
-            )}
-            {!entry.delivery && <RunCompletion run={entry.run} />}
+            <RunCompletion run={entry.run} />
             {entry.run.id !== run.id && <RunFailureNotice run={entry.run} />}
           </Fragment>
         ),
