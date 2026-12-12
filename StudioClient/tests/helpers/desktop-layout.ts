@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 
 export async function measureDesktopLayout(
-  name: "draft-reading" | "workflow-viewport" | "resource-drawer" | "dock-menu",
+  name: "draft-reading" | "workflow-viewport" | "resource-drawer" | "dock-menu" | "diff-review",
 ) {
   const temporary = resolve("../.dev/studio-client/tmp", name);
   await mkdir(temporary, { recursive: true });

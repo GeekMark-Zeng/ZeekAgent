@@ -80,7 +80,7 @@ it("shows source file line numbers from unified diff hunks", async () => {
           .getByLabelText(t("File diff"))
           .querySelectorAll(".code-line:not(.context) .line-number"),
       ].map((node) => node.textContent),
-    ).toEqual(["50", "50", "51"]),
+    ).toEqual(["50", "", "", "50", "51", "51"]),
   );
   expect(bridge.request).toHaveBeenCalledWith("getRunChangeDiff", {
     path: { run_id: "recorded" },

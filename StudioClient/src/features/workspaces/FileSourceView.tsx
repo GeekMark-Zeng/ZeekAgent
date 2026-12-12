@@ -24,11 +24,9 @@ export function FileSourceView({
   return (
     <TextWindow
       first={first}
-      view="after"
       operation="getWorkspacePreview"
       options={options}
       onRefresh={onRefresh}
-      source
     />
   );
 }

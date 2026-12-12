@@ -2,6 +2,7 @@ export interface DiffLine {
   content: string;
   kind: "context" | "normal" | "added" | "removed";
   number: number | null;
+  oldNumber?: number;
 }
 export function unifiedDiffLines(source: string): DiffLine[] {
   let oldLine = 0,
@@ -27,8 +28,7 @@ export function unifiedDiffLines(source: string): DiffLine[] {
       if (content.startsWith(" ")) {
         oldRemaining--;
         newRemaining--;
-        oldLine++;
-        return { content, kind: "normal", number: newLine++ };
+        return { content, kind: "normal", number: newLine++, oldNumber: oldLine++ };
       }
     }
     return { content, kind: "context", number: null };

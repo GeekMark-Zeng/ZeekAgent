@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
 import type { Schemas } from "../../contracts/models";
-import { highlightCode, languageForPath } from "../../code-format";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
@@ -9,8 +8,9 @@ import { text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { DeliveredFilePreview } from "../conversation/DeliveredFilePreview";
 import { usePanelVisible } from "../docking/panel-visibility";
-import { unifiedDiffLines } from "./unified-diff";
-import { ChangeTextViewer } from "./ChangeTextViewer";
+import { patchPage } from "./review-document";
+import { DiffReview } from "./DiffReview";
+import { TextWindow } from "./ChangeTextViewer";
 import type { ChangeSource } from "./use-change-overview";
 import "../conversation/execution-delivery.css";
 
@@ -143,7 +143,8 @@ export function FileChangeDetails({
       : undefined;
   const error = current && (query.error?.message || current.error);
   const diff = text(data?.diff);
-  const lines = unifiedDiffLines(diff);
+  const patch = useMemo(() => !data?.page && diff ? patchPage(diff) : undefined, [data?.page, diff]);
+  const page = (data?.page as Schemas["ChangeTextPage"] | undefined) ?? patch;
   const reason = text(data?.omitted_reason) || (data?.binary ? "binary" : "");
   const snapshotFile =
     (checkpointId || deliveryMessageId) && data
@@ -155,11 +156,11 @@ export function FileChangeDetails({
       : file;
   return (
     <section className="change-details" aria-label={t("File diff")}>
-      <header className="diff-header">
+      {(!page || revalidated) && <header className="diff-header">
         <Glyph name="file" size={15} />
         <span data-no-i18n>{path}</span>
         {revalidated && <small>{t("Reverified without changes")}</small>}
-      </header>
+      </header>}
       {error ? (
         <div className="change-preview-notice" role="alert">
           <p>{t(error)}</p>
@@ -192,34 +193,12 @@ export function FileChangeDetails({
                 {t("Inspect recorded files")}
               </Button>
             )}
-          {data.page ? (
-            <ChangeTextViewer
-              key={(data.page as Schemas["ChangeTextPage"]).document_id}
-              first={data.page as Schemas["ChangeTextPage"]}
-              contentOnly={revalidated}
-              operation={operation}
-              options={options}
-              onRefresh={onRefresh}
-            />
-          ) : diff ? (
-            <div className="diff-code" data-no-i18n>
-              {lines.map(({ content, kind, number }, index) => (
-                <div className={`code-line ${kind}`} key={index}>
-                  <span className="line-number">{number ?? ""}</span>
-                  <code
-                    className="hljs"
-                    dangerouslySetInnerHTML={{
-                      __html: highlightCode(
-                        content,
-                        kind === "context"
-                          ? "plaintext"
-                          : languageForPath(path),
-                      ),
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
+          {page && revalidated ? (
+            <TextWindow key={page.document_id} first={page} operation={operation} options={options}
+              onRefresh={onRefresh} />
+          ) : page ? (
+            <DiffReview key={page.document_id || key} first={page} operation={operation} options={options}
+              onRefresh={onRefresh} />
           ) : (
             !reason && (
               <p className="change-preview-notice">

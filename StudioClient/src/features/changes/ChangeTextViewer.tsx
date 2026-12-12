@@ -8,153 +8,67 @@ import {
 } from "react";
 import { request, type RequestOptions } from "../../bridge/channel-client";
 import type { Schemas } from "../../contracts/models";
-import {
-  highlightCode,
-  highlightFileLines,
-  languageForPath,
-} from "../../code-format";
+import { highlightFileLines } from "../../code-format";
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import "./changes-panel.css";
 
 type Page = Schemas["ChangeTextPage"];
-type View = Page["view"];
 type Row = Schemas["ChangeTextRow"];
 type Operation =
   "getWorkspaceGitDiff" | "getRunChangeDiff" | "getWorkspacePreview";
-const views: Record<View, string> = {
-  diff: "Differences",
-  full: "All lines",
-  before: "Before change",
-  after: "After change",
-};
-
-export function ChangeTextViewer({
-  first,
-  operation,
-  options,
-  onRefresh,
-  contentOnly = false,
-}: {
-  first: Page;
-  operation: Operation;
-  options: RequestOptions;
-  onRefresh: () => void;
-  contentOnly?: boolean;
-}) {
-  const t = useTranslation();
-  const [view, setView] = useState<View>(first.view);
-  return (
-    <>
-      {!contentOnly && <div
-        className="change-view-options"
-        role="group"
-        aria-label={t("File view")}
-      >
-        {(Object.keys(views) as View[]).map((key) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={view === key}
-            onClick={() => setView(key)}
-          >
-            {t(views[key])}
-          </button>
-        ))}
-      </div>}
-      <TextWindow
-        key={view}
-        source={contentOnly}
-        {...{ first, view, operation, options, onRefresh }}
-      />
-    </>
-  );
-}
-
+// Source-only previews have no review controls or change markers.
 const TextRow = memo(function TextRow({
   row,
-  path,
   height,
-  source = false,
   html,
 }: {
   row?: Row;
-  path: string;
   height: number;
-  source?: boolean;
   html?: string;
 }) {
-  const marker = row?.continuation
-    ? ""
-    : row?.kind === "added"
-      ? "+"
-      : row?.kind === "removed"
-        ? "-"
-        : "";
-  const plain = source
-    ? html === undefined
-    : !row ||
-      row.continuation ||
-      row.content.length > 500 ||
-      row.kind === "context";
   return (
     <div
       className={`code-line ${row?.kind ?? "placeholder"}`}
       style={{ height, lineHeight: height + "px" }}
     >
-      <span className="line-number" aria-hidden={source || undefined}>
+      <span className="line-number" aria-hidden="true">
         {row?.continuation ? "↳" : row?.number}
       </span>
-      {!source && (
-        <span className="line-symbol" aria-hidden="true">
-          {marker}
-        </span>
-      )}
-      {plain ? (
+      {html === undefined ? (
         <code>{row?.content}</code>
       ) : (
         <code
           className="hljs"
-          dangerouslySetInnerHTML={{
-            __html: source
-              ? html!
-              : highlightCode(row!.content, languageForPath(path)),
-          }}
+          dangerouslySetInnerHTML={{ __html: html }}
         />
       )}
-      {!source && row?.no_newline && <span className="change-eof">∎</span>}
     </div>
   );
 });
 
 export function TextWindow({
   first,
-  view,
   operation,
   options,
   onRefresh,
-  source = false,
 }: {
   first: Page;
-  view: View;
   operation: Operation;
   options: RequestOptions;
   onRefresh: () => void;
-  source?: boolean;
 }) {
   const t = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
-  const seed = first.view === view ? first : undefined;
-  const pages = useRef(new Map<number, Page>(seed ? [[0, seed]] : []));
-  const [meta, setMeta] = useState(seed);
+  const view = first.view;
+  const pages = useRef(new Map<number, Page>([[0, first]]));
   const [revision, redraw] = useState(0);
   const [highlights, setHighlights] = useState(new Map<number, string>());
   const [error, setError] = useState("");
-  const [poll, setPoll] = useState(0);
   const [top, setTop] = useState(0);
   const [size, setSize] = useState({ height: 400, row: 21 });
   const visible = Math.ceil(size.height / size.row);
-  const total = meta?.total_rows ?? 0;
+  const total = first.total_rows;
   const height = Math.min(4_000_000, total * size.row);
   const maxTop = Math.max(0, height - size.height);
   const position = Math.min(top, maxTop);
@@ -167,9 +81,6 @@ export function TextWindow({
   const pageSize = first.page_size;
   const firstOffset = Math.floor(start / pageSize) * pageSize;
   const lastOffset = Math.floor(Math.max(start, end - 1) / pageSize) * pageSize;
-  const pending =
-    meta?.comparison_status === "pending" &&
-    (view === "diff" || view === "full");
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -187,11 +98,6 @@ export function TextWindow({
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!pending || error) return;
-    const timer = setTimeout(() => setPoll((n) => n + 1), 500);
-    return () => clearTimeout(timer);
-  }, [pending, poll, error]);
-  useEffect(() => {
     const controller = new AbortController();
     const cache = pages.current;
     const low = Math.max(0, firstOffset - pageSize);
@@ -199,7 +105,7 @@ export function TextWindow({
     for (const key of cache.keys())
       if (key < low || key > high) cache.delete(key);
     const load = async (offset: number) => {
-      if (cache.has(offset) && !(pending && poll && offset === 0)) return;
+      if (cache.has(offset)) return;
       try {
         const result = await request(operation, {
           ...options,
@@ -207,7 +113,6 @@ export function TextWindow({
           query: {
             ...options.query,
             document_id: first.document_id,
-            ...(source ? {} : { view }),
             offset,
           },
         });
@@ -220,7 +125,6 @@ export function TextWindow({
         )
           throw new Error("The saved comparison expired. Reopen the file.");
         cache.set(offset, page);
-        setMeta(page);
         redraw((n) => n + 1);
       } catch (failure) {
         if (!controller.signal.aborted)
@@ -241,13 +145,9 @@ export function TextWindow({
     pageSize,
     firstOffset,
     lastOffset,
-    poll,
-    pending,
-    source,
   ]);
   const path = String(options.query?.path ?? "");
   useEffect(() => {
-    if (!source) return;
     let active = true;
     const cache = pages.current;
     const first = cache.has(firstOffset - pageSize)
@@ -277,10 +177,7 @@ export function TextWindow({
     return () => {
       active = false;
     };
-  }, [source, revision, firstOffset, lastOffset, pageSize, path]);
-  const problem =
-    meta?.comparison_status === "unavailable" &&
-    (view === "diff" || view === "full");
+  }, [revision, firstOffset, lastOffset, pageSize, path]);
   return (
     <>
       {error && (
@@ -288,28 +185,10 @@ export function TextWindow({
           {t(error)} <Button onClick={onRefresh}>{t("Reload file")}</Button>
         </div>
       )}
-      {(!meta || pending || problem || (!total && !error)) && (
-        <p className="change-preview-notice" role="status">
-          {t(
-            !meta
-              ? "Loading diff…"
-              : pending
-                ? "Comparing files. Both versions are available."
-                : problem
-                  ? "This comparison is too complex. Both versions are available."
-                  : "No lines in this view.",
-          )}
-        </p>
-      )}
+      {!total && !error && <p className="change-preview-notice" role="status">{t("No lines in this view.")}</p>}
       <div
-        className={`diff-code change-text-window${source ? " workspace-source-view" : ""}`}
-        style={
-          source
-            ? ({
-                "--source-line-digits": Math.max(3, String(total).length),
-              } as CSSProperties)
-            : undefined
-        }
+        className="diff-code change-text-window workspace-source-view"
+        style={{ "--source-line-digits": Math.max(3, String(total).length) } as CSSProperties}
         ref={viewport}
         role="region"
         aria-label={t("File contents")}
@@ -336,9 +215,7 @@ export function TextWindow({
                 <TextRow
                   key={index}
                   row={pages.current.get(offset)?.rows[index - offset]}
-                  path={path}
                   height={size.row}
-                  source={source}
                   html={highlights.get(index)}
                 />
               );

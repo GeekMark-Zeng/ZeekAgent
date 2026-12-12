@@ -15,6 +15,7 @@ const child = spawn(
       : [
           "tests/desktop-development-live.test.ts",
           "tests/desktop-dock-menu-live.test.ts",
+          "tests/desktop-diff-review-live.test.ts",
           "tests/desktop-draft-reading-live.test.ts",
           "tests/desktop-resource-drawer-live.test.ts",
           "tests/desktop-service-live.test.ts",

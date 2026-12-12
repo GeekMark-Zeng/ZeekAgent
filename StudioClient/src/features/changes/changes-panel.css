@@ -400,32 +400,6 @@
 .change-details > .button {
   margin: 12px 16px;
 }
-.change-view-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  background: var(--surface);
-}
-.change-view-options button {
-  background: transparent;
-  border: 0;
-  padding: 6px var(--space-2);
-  border-radius: var(--radius-small);
-  font: inherit;
-  font-size: var(--caption-size);
-  color: var(--muted);
-}
-.change-view-options button:hover,
-.change-view-options button[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--hover);
-}
-.change-view-options button[aria-pressed="true"] {
-  color: var(--blue);
-  background: var(--tab-background);
-  box-shadow: var(--tab-shadow);
-}
 .change-details .change-text-window {
   padding: 0;
   overflow-anchor: none;

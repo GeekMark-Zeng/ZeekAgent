@@ -137,6 +137,6 @@ export function TooltipLayer({
     };
   }, [preferences.language, ownerDocument]);
   return tooltip
-    ? createPortal(<AnchoredTooltip {...tooltip} />, ownerDocument.body)
+    ? createPortal(<AnchoredTooltip {...tooltip} />, tooltip.anchor.closest("[popover]") ?? ownerDocument.body)
     : null;
 }
