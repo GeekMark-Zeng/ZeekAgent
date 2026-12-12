@@ -1,6 +1,6 @@
 .hyper-directory {
   display: grid;
-  grid-template-columns: minmax(230px, 0.85fr) minmax(270px, 1.4fr);
+  grid-template-columns: minmax(220px, .85fr) minmax(260px, 1.4fr);
   height: 100%;
   min-height: 0;
   color: var(--text);
@@ -27,16 +27,15 @@
   display: inline;
 }
 .hyper-directory > section + section {
-  border-inline-start: 1px solid var(--line);
+  background: var(--inspector);
 }
 .hyper-section-heading {
-  min-height: 38px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-5);
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface);
-  border-block-end: 1px solid var(--line);
+  color: var(--text);
 }
 .hyper-section-heading h2 {
   margin: 0;
@@ -51,12 +50,12 @@
 .hyper-directory-list {
   overflow: auto;
   min-height: 0;
-  padding: 4px 0;
+  padding: var(--space-1) var(--space-3);
 }
 .hyper-search {
   display: flex;
-  gap: 6px;
-  padding: 12px 14px 8px;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
 }
 .hyper-search input {
   flex: 1;
@@ -69,16 +68,16 @@
   text-align: start;
   align-items: center;
   gap: 10px;
-  padding: 9px 16px;
+  padding: 10px var(--space-3);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: inherit;
 }
 .hyper-directory-row:hover {
   background: var(--hover);
 }
-.hyper-directory-agent { display: flex; min-width: 0; align-items: center; padding-inline-end: 8px; }
+.hyper-directory-agent { border-radius: var(--ui-radius); display: flex; min-width: 0; align-items: center; padding-inline-end: 8px; }
 .hyper-directory-agent .hyper-agent-row { min-width: 0; flex: 1; padding-inline-end: 8px; }
 .hyper-directory-agent:is(:hover, :focus-within) { background: var(--hover); }
 .hyper-directory-agent .hyper-agent-row:hover { background: transparent; }
@@ -88,7 +87,7 @@
 }
 .hyper-directory-row[aria-pressed="true"] {
   background: var(--blue-soft);
-  box-shadow: inset 2px 0 var(--blue);
+  color: var(--blue);
 }
 .hyper-directory-row:focus-visible {
   outline: 2px solid var(--blue);
@@ -131,14 +130,29 @@
   color: var(--blue);
   animation: session-running-spin 850ms linear infinite;
 }
-@media (max-width: 650px) {
+@container (max-width: 620px) {
   .hyper-directory {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(130px, 40%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 47%) minmax(0, 1fr);
+  }
+  .hyper-section-heading {
+    padding: 6px var(--space-4);
+    min-height: 38px;
+    font-size: var(--label-size);
+  }
+  .hyper-directory-row {
+    min-height: 38px;
+    padding-block: var(--space-2);
+  }
+  .hyper-search input {
+    min-width: 0;
+  }
+  .hyper-agent-status {
+    max-inline-size: 36%;
+    overflow-wrap: anywhere;
   }
   .hyper-directory > section + section {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--line);
+    border-block-start: 1px solid var(--line-soft);
   }
 }
 .hyper-recent { margin-block: 8px; }

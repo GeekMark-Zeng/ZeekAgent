@@ -14,27 +14,35 @@
 .hyper-session-shell[data-narrow="true"] { grid-template-columns: minmax(0, 1fr); }
 .hyper-session-nav {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  background: var(--surface); border-inline-end: 1px solid var(--line);
+  background: var(--sidebar);
 }
 .hyper-session-nav > header {
-  min-height: 44px; display: flex; align-items: center; justify-content: space-between;
-  padding-inline: 15px 8px; border-block-end: 1px solid var(--line);
+  min-height: 60px; display: flex; align-items: center; justify-content: space-between;
+  padding-inline: var(--space-5) var(--space-3);
 }
-.hyper-session-nav h2 { margin: 0; font-size: 1em; font-weight: 600; }
-.hyper-session-scroll { min-height: 0; overflow: auto; padding: 8px 7px; }
+.hyper-session-nav h2 { margin: 0; font-size: calc(15rem / 14); font-weight: 600; }
+.hyper-session-scroll { min-height: 0; overflow: auto; padding: 0 var(--space-3) var(--space-3); }
 .hyper-session-main {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center; padding-inline-end: 3px; border-radius: 4px;
+  align-items: center;
+  margin-block-end: var(--space-1);
+  padding-inline-end: var(--space-1);
+  border-radius: var(--ui-radius);
 }
 .hyper-session-row, .hyper-session-goals > button {
   width: 100%; display: flex; align-items: center; text-align: start; font: inherit;
-  min-width: 0; gap: 9px; border: 0; border-radius: 4px; background: transparent; color: var(--muted);
+  min-width: 0; gap: 9px; border: 0; border-radius: var(--ui-radius); background: transparent; color: var(--muted);
   cursor: pointer;
 }
-.hyper-session-row { min-height: 44px; padding: 7px 9px; }
+.hyper-session-row {
+  min-height: 52px;
+  padding: var(--space-2) 10px;
+  font-size: var(--label-size);
+  line-height: 1.5;
+}
 .hyper-session-row > svg, .hyper-session-goals > button > svg { flex-shrink: 0; }
 .hyper-session-row > span { min-width: 0; display: grid; gap: 2px; }
-.hyper-session-icon { position: relative; flex: none; }
+.hyper-session-icon { position: relative; flex: none; overflow: visible; }
 .hyper-session-unread {
   position: absolute;
   inset-block-start: -2px;
@@ -42,15 +50,16 @@
   width: 7px; height: 7px;
   border-radius: 50%;
   background: var(--blue);
-  box-shadow: 0 0 0 2px var(--surface);
+  box-shadow: 0 0 0 2px var(--sidebar);
 }
 .hyper-session-row strong, .hyper-session-goals > button span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.hyper-session-row strong { color: var(--text); font-weight: 540; }
-.hyper-session-row small { color: var(--muted); font-size: .82em; }
+.hyper-session-row strong { color: var(--text); font-weight: 500; }
+.hyper-session-row[aria-current] strong { color: var(--blue); font-weight: 600; }
+.hyper-session-row small { color: var(--muted); font-size: var(--caption-size); }
 .hyper-session-main:hover, .hyper-session-goals > button:hover, .hyper-show-sessions:hover { background: var(--hover); }
-.hyper-session-main[data-active="true"] { background: color-mix(in srgb, var(--blue) 13%, transparent); }
+.hyper-session-main[data-active="true"] { background: var(--blue-soft); }
 .hyper-session-row[aria-current] { color: var(--blue); }
 .hyper-session-main > .hyper-session-delete { display: none; }
 .hyper-session-main:is(:hover, :has(:focus-visible)) > .hyper-session-delete { display: inline-flex; }
@@ -69,13 +78,20 @@
 }
 .hyper-show-sessions {
   display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0;
-  border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer;
+  border: 0; border-radius: var(--ui-radius); color: var(--muted); background: transparent; cursor: pointer;
 }
 .modal-backdrop.hyper-sessions-backdrop {
   inset-block-start: var(--frame-size, 0px);
   display: flex; justify-content: flex-start; align-items: stretch; padding: 0;
 }
-.hyper-sessions-drawer { position: relative; width: min(290px, 86vw); height: 100%; }
+.hyper-sessions-drawer {
+  position: relative;
+  width: min(290px, 86vw);
+  height: 100%;
+  border-radius: 0 var(--shell-radius) var(--shell-radius) 0;
+  overflow: clip;
+  box-shadow: var(--shadow);
+}
 .hyper-sessions-drawer .hyper-session-nav { height: 100%; }
 .hyper-sessions-drawer .hyper-session-nav header { padding-inline-end: 43px; }
-.hyper-sessions-close { position: absolute; inset: 5px 5px auto auto; z-index: 1; }
+.hyper-sessions-close { position: absolute; inset: 15px 8px auto auto; z-index: 1; }

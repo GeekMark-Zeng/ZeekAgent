@@ -1,10 +1,10 @@
 .hyper-card {
-  --card-inset: 15px;
+  --card-inset: var(--space-4);
   min-width: 0;
   border: 1px solid var(--line-soft);
-  border-radius: calc(var(--ui-radius) + 3px);
-  background: var(--raised);
-  box-shadow: var(--tab-shadow), 0 5px 14px #10192312;
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
 }
 
 .hyper-delivery-list {
@@ -74,7 +74,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 3px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-small);
   background: color-mix(in srgb, currentColor 10%, transparent);
   color: var(--muted);
   font-size: .84em;

@@ -40,7 +40,7 @@
 .hyper-technical-body > .hyper-basis > button {
   min-height: 34px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: var(--technical-inset);
 }
 .hyper-technical-body > .hyper-basis > button > svg { flex: none; order: 1; margin-inline-start: auto; }
@@ -48,7 +48,7 @@
 .hyper-technical-body .hyper-basis-decision:is(:hover, :focus-visible) { background: var(--hover); }
 .hyper-technical-body .hyper-basis-content { padding: 8px 0 0; }
 .hyper-technical-body .hyper-basis-decisions { display: grid; gap: 5px; }
-.hyper-technical-body .hyper-basis-decision { padding: 7px 9px; border: 0; border-radius: 6px; }
+.hyper-technical-body .hyper-basis-decision { padding: 7px 9px; border: 0; border-radius: var(--ui-radius); }
 .hyper-technical-body .hyper-basis-decision[aria-expanded="true"] { background: var(--technical-inset); }
 
 @container objective-technical (max-width: 34rem) {

@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 收紧 HyperAgent 回复和活动面板的层次
+
+四个工作区的阶段摘要保留消息身份、引用、验收状态和工作区链接。实窗单行汇报从 110 px 降到 83 px。待选择工作区的气泡原先同时显示相同的标题和按钮，新增断言先检出两次，修正后保留一个操作。移除过期的路径详情样式后，最小视口的目录行从 98 px 降到 54 px，第一项工作区完整可见。活动以卡片和指令、回复交替的时间线展示。
+
+HyperAgent 相关测试共 175 项通过，其中三项单独启用 Electron 测量。另在独立客户端完成右键引用、移除引用、任务选择、工作区过滤、窄屏抽屉、原会话及派工消息双向跳转。没有替用户确认工作区或提交新任务。
+
 ## 2026-12-12 调整对话阅读区，修复长草稿导致的位置跳动
 
 普通会话和 HyperAgent 统一欢迎页与输入区，整理了标签、代码块、表格、消息动作和审批样式。在 560 × 600 的实际视口使用英文 24 px 字号时，原先欢迎标志的顶部被裁切，调整后欢迎区和发送入口均可见。

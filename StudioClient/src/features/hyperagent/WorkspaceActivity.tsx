@@ -350,9 +350,10 @@ export function WorkspaceActivity({ conversation, objective, epoch, enabled, sel
           </div>;
         })}
         {!tasks.loading && !tasks.error && !tasks.hasOlder && !rows.length && !choices.size &&
-          <p className="hyper-activity-empty">
-          {t(needsInput ? "Nothing needs your input." : "No workspace activity yet.")}
-        </p>}
+          <p className="hyper-activity-placeholder">
+            <Glyph name={needsInput ? "check" : "checklist"} size={28} aria-hidden="true" />
+            {t(needsInput ? "Nothing needs your input." : "No workspace activity yet.")}
+          </p>}
         {tasks.hasOlder && <Button type="button" disabled={tasks.loadingOlder} onClick={() => void tasks.loadOlder()}>
           {t(tasks.loadingOlder ? "Loading…" : "Load more activity")}
         </Button>}

@@ -15,9 +15,6 @@
   margin-inline-start: auto;
   flex-shrink: 0;
 }
-.hyper-toolbar {
-  background: var(--surface);
-}
 .hyper-toolbar-actions {
   gap: 4px;
 }
@@ -48,10 +45,8 @@
   padding: 0 clamp(14px, 1.4vw, 22px) 20px;
 }
 .hyper-inspector .hyper-inspector-heading {
-  height: 38px;
-  box-sizing: border-box;
-  margin: 0 0 18px;
-  border-bottom: 1px solid var(--line);
+  min-height: 38px;
+  margin: 0 0 var(--space-3);
   gap: 8px;
 }
 .hyper-inspector .hyper-inspector-heading svg {
@@ -82,9 +77,7 @@
   margin: 8px 0 12px;
   font-size: .92em;
 }
-.hyper-controls {
-  gap: 6px;
-}
+.hyper-controls { gap: var(--space-2); flex-wrap: wrap; }
 .hyper-capacity {
   container-type: inline-size;
   margin-block: 14px;
@@ -256,9 +249,7 @@
   padding: 0 var(--hyper-plan-inset, 1rem) 12px calc(var(--hyper-plan-inset, 1rem) + 25px);
 }
 .hyper-assignment-detail code { color: var(--muted); overflow-wrap: anywhere; }
-.hyper-status-drawer { width: min(388px, calc(100% - 20px)); }
 .hyper-status-drawer .hyper-inspector-heading { height: 42px; padding-block: 0; }
-.hyper-status-drawer .hyper-drawer-close { top: 4px; }
 .hyper-startup {
   display: flex;
   align-items: center;

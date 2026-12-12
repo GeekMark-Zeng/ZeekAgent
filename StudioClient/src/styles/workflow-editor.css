@@ -98,10 +98,11 @@
   content: "";
   position: absolute;
   left: 2px;
-  top: 0;
-  bottom: 0;
+  top: var(--space-3);
+  bottom: var(--space-3);
   width: 2px;
-  background: var(--line);
+  border-radius: var(--radius-round);
+  background: transparent;
   transition: background 120ms;
 }
 .inspector-resizer:hover::after,

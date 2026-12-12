@@ -31,4 +31,5 @@ it("identifies missing owners and the pending workspace choice when other work h
   const log = within(screen.getByRole("log"));
   expect(await log.findByText("Make the release recommendation")).toBeTruthy();
   expect(log.getByRole("button", { name: "Choose a workspace" })).toBeTruthy();
+  expect(log.getAllByText("Choose a workspace")).toHaveLength(1);
 });

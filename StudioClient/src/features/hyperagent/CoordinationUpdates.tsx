@@ -118,12 +118,30 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
+  if (kind === "target" && canOpen) {
+    const workspace = text(source.workspace_name);
+    const request = briefWorkspaceSummary(label);
+    return <CoordinatorReply id={`notice-${text(row.id)}`}>
+      <div className="hyper-target-request">
+        {(request || workspace) && <span data-no-i18n>
+          {workspace && <strong>{workspace}</strong>}
+          {workspace && request && " · "}
+          {request}
+        </span>}
+        <button type="button" className="text-button hyper-reply-link" onClick={openSource}
+          aria-description={request || workspace || undefined}>
+          <Glyph name="folder" size={15} />
+          {t(action)} <Glyph name="right" size={13} />
+        </button>
+      </div>
+    </CoordinatorReply>;
+  }
   if (result) return <CoordinatorReply id={`notice-${text(row.id)}`}>
     <WorkspaceReplyContent source={source} fallback={label} brief />
-    {!!source.id && <>
-      <span className="hyper-muted">{t("Awaiting acceptance")}</span>
+    {!!source.id && <div className="hyper-update-meta">
       <WorkspaceSessionLinks sources={[source]} />
-    </>}
+      <span className="hyper-muted">{t("Awaiting acceptance")}</span>
+    </div>}
   </CoordinatorReply>;
   return <CoordinatorReply id={`notice-${text(row.id)}`}>
     {row.purpose === "stage" ? <StageUpdate row={row} epoch={epoch} /> : <>

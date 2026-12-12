@@ -4,6 +4,9 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr);
   container-type: inline-size;
+  border-radius: var(--shell-radius);
+  background: var(--base);
+  overflow: clip;
   height: 100%;
   min-height: 0;
   color: var(--text);
@@ -23,12 +26,13 @@
 .hyper-toolbar {
   justify-content: space-between;
   gap: 4px;
-  padding-inline: 12px;
-  border-bottom: 1px solid var(--line);
+  padding-inline: var(--space-6) var(--space-4);
+  box-shadow: inset 0 -1px var(--line-soft);
+  font-size: var(--label-size);
 }
 .hyper-views {
   min-inline-size: 0;
-  gap: 14px;
+  gap: var(--space-5);
 }
 .hyper-toolbar-actions { flex: none; }
 .hyper-views button {
@@ -67,9 +71,26 @@
   flex: 1;
   border: 0;
 }
-.hyper-dialogue .message { margin-block-end: 9px; }
+.hyper-dialogue .message { margin-block-end: var(--space-3); }
+.hyper-dialogue .message.user { margin-block-start: var(--space-4); }
+.hyper-dialogue .message.user:first-child { margin-block-start: 0; }
+.hyper-chat-welcome > svg {
+  width: min(68px, 9vh);
+  height: min(68px, 9vh);
+  padding: var(--space-3);
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-radius: var(--shell-radius);
+  margin-bottom: var(--space-4);
+}
 .hyper-dialogue .message.user:not([aria-busy="true"]) > .message-content { padding-inline-end: 36px; }
-.hyper-dialogue .message[data-message-id]:focus > .message-content { outline: 1px solid var(--blue); outline-offset: -1px; }
+.hyper-dialogue .message[data-message-id]:focus:not(:focus-visible) > .message-content {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+.hyper-dialogue .message[data-message-id]:focus-visible > .message-content {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 .hyper-chat-time {
   display: block;
   margin-block: 17px 12px;
@@ -97,8 +118,8 @@
   margin-block-end: 6px;
   padding: 6px 9px;
   border: 0;
-  border-inline-start: 2px solid var(--line);
-  border-radius: 4px;
+  border-inline-start: 2px solid var(--faint);
+  border-radius: var(--ui-radius);
   color: var(--muted);
   background: var(--hover);
   text-align: start;
@@ -115,16 +136,20 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.hyper-composer > .hyper-quote-preview { margin: 0; }
+.hyper-composer > .hyper-quote-preview {
+  margin: var(--space-2) var(--space-2) 0;
+  inline-size: calc(100% - 2 * var(--space-2));
+  background: color-mix(in srgb, var(--muted) 12%, var(--panel));
+}
 .hyper-quote-menu {
   position: fixed;
   z-index: 100;
   inline-size: 160px;
   padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  box-shadow: 0 7px 22px rgb(0 0 0 / 25%);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
+  background: var(--floating);
+  box-shadow: var(--shadow);
 }
 .hyper-quote-menu button {
   display: flex;
@@ -133,7 +158,7 @@
   inline-size: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--text);
   text-align: start;
@@ -141,7 +166,7 @@
 .hyper-quote-menu button:is(:hover, :focus-visible) { background: var(--hover); }
 .hyper-dialogue .message.assistant {
   inline-size: fit-content;
-  max-inline-size: min(100%, 48rem);
+  max-inline-size: min(91%, 48rem);
   min-inline-size: 0;
 }
 /* The assignment list uses inline-size containment, so it cannot size the bubble around it. */
@@ -151,9 +176,9 @@
 }
 .hyper-dialogue .message.assistant > .message-content {
   min-inline-size: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px 12px 12px 4px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--shell-radius);
+  border-end-start-radius: var(--radius-small);
   background: var(--surface);
   overflow-wrap: anywhere;
 }
@@ -195,7 +220,12 @@
   white-space: nowrap;
   color: var(--muted);
 }
-.hyper-message .hyper-reply-status { gap: 6px; }
+.hyper-message .hyper-reply-status {
+  gap: var(--space-2);
+  font-size: var(--label-size);
+  margin: 0;
+}
+.hyper-workspace-links button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hyper-reply-status[data-tone="success"] svg { color: var(--green); }
 .hyper-reply-status[data-tone="attention"] svg { color: var(--amber); }
 .hyper-workspace-links {
@@ -206,11 +236,38 @@
   padding: 0;
   list-style: none;
 }
-.hyper-workspace-links li { min-inline-size: 0; }
-.hyper-workspace-links button {
-  min-block-size: 28px;
-  min-inline-size: 0;
+.hyper-workspace-links li { min-inline-size: 0; max-inline-size: 100%; }
+.hyper-update-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+.hyper-update-meta .hyper-muted { font-size: var(--detail-size); }
+.hyper-target-request {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  line-height: 1.55;
+}
+.hyper-target-request .hyper-reply-link {
   color: var(--blue);
+  padding-inline: 0;
+  font-size: var(--detail-size);
+  min-height: 26px;
+}
+.hyper-target-request .hyper-reply-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hyper-update-meta .hyper-workspace-links { min-width: 0; }
+.hyper-workspace-links button {
+  min-block-size: 26px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 2px 0;
+  color: var(--blue);
+  font-size: var(--detail-size);
+  overflow-wrap: anywhere;
 }
 .hyper-execution-result {
   display: flex;
@@ -388,9 +445,9 @@
 }
 .hyper-plan-panel {
   overflow: clip;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--surface) 60%, var(--base));
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
+  background: var(--panel);
 }
 .hyper-plan-warning {
   padding: 6px var(--hyper-plan-inset);
@@ -405,8 +462,7 @@
 .hyper-plan-panel > .hyper-plan-header {
   padding: 6px var(--hyper-plan-inset);
   min-block-size: 42px;
-  background: color-mix(in srgb, var(--blue) 5%, var(--surface));
-  border-block-end: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
 }
 .hyper-plan-heading {
   display: inline-flex;
@@ -511,9 +567,16 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.hyper-target ol {
-  margin: 2px 0;
-  padding-inline-start: 1.5rem;
+.hyper-target > ol {
+  margin: var(--space-1) 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) calc(1.5rem + var(--space-3));
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
+}
+.hyper-target > ol:has(> li:only-child) {
+  list-style: none;
+  padding-inline-start: var(--space-3);
 }
 .hyper-target li {
   padding: 7px 0 7px 3px;
@@ -528,7 +591,9 @@
 }
 .hyper-target-path {
   font-family: var(--code-font, monospace);
-  font-size: 0.9em;
+  font-size: var(--detail-size);
+  line-height: 1.55;
+  margin-block-start: var(--space-1);
 }
 .hyper-target-actions {
   flex-wrap: wrap;
@@ -543,7 +608,12 @@
   overflow-wrap: anywhere;
 }
 .hyper-target-actions > button svg { flex: none; }
+@container hyper-targets (max-width: 26rem) {
+  .hyper-target-actions > button { flex: 1 1 7rem; }
+  .hyper-target-actions > .primary { flex-basis: 100%; }
+}
 .button.hyper-adoption-action {
+  box-shadow: none;
   border-color: transparent;
   background: transparent;
   color: var(--muted);
@@ -830,22 +900,29 @@
   width: min(382px, calc(100cqw - 145px));
   max-height: min(484px, 65dvh);
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px #0003, 0 2px 6px #0002;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
+  background: var(--floating);
+  box-shadow: var(--shadow);
   color: var(--text);
   font-size: 1rem;
   line-height: 1.4;
   white-space: normal;
 }
-.hyper-objective-heading { position: relative; z-index: 3; }
+.hyper-objective-heading {
+  position: relative;
+  z-index: 3;
+  padding-inline: var(--space-6);
+}
+@container (max-width: 620px) {
+  .hyper-objective-heading { padding-inline: var(--space-3); }
+}
 .hyper-objective-heading .breadcrumb { min-width: 0; overflow: visible; }
 .hyper-heading-slash { color: var(--faint); }
 .hyper-objective-picker { position: relative; min-width: 0; max-inline-size: min(48ch, 100%); }
 @container (max-width: 510px) {
-  .hyper-toolbar { padding-inline: 4px; }
-  .hyper-views, .hyper-toolbar-actions { gap: 2px; }
+  .hyper-toolbar { padding-inline: var(--space-3); }
+  .hyper-views, .hyper-toolbar-actions { gap: var(--space-2); }
   .hyper-views button { gap: 3px; }
 }
 .hyper-objective-title {
@@ -970,10 +1047,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  width: min(360px, calc(100% - 32px));
-  background: var(--surface);
-  border-inline-start: 1px solid var(--line);
-  box-shadow: -6px 0 24px #0003;
+  width: min(388px, calc(100% - 20px));
+  background: var(--inspector);
+  border-radius: var(--shell-radius) 0 0 var(--shell-radius);
+  box-shadow: var(--shadow);
 }
 .hyper-status-drawer .hyper-inspector {
   min-height: 0;
@@ -992,8 +1069,8 @@
 .hyper-drawer-close {
   position: absolute;
   z-index: 2;
-  top: 11px;
-  inset-inline-end: 10px;
+  top: 12px;
+  inset-inline-end: var(--space-3);
 }
 .modal.hyper-dispatch-settings {
   width: min(440px, calc(100vw - 32px));
