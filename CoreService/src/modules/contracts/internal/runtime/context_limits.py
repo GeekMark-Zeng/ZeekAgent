@@ -18,6 +18,8 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 
+_JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
+
 
 class ContextInputLimit(ServiceError):
     def __init__(self, model_ref: str, estimated: int, limit: int) -> None:
@@ -151,12 +153,12 @@ def estimate_input(
     schema = parameters.get("response_format")
     if isinstance(schema, type):
         schema = TypeAdapter(schema).json_schema()
-    schema_value: JsonValue = TypeAdapter(JsonValue).validate_python(schema)
-    format_tokens = (
-        count_tokens_approximately([SystemMessage(content=canonical_json(schema_value))])
-        if schema is not None
-        else 0
-    )
+    format_tokens = 0
+    if schema is not None:
+        schema_value = _JSON_VALUE.validate_python(schema)
+        format_tokens = count_tokens_approximately(
+            [SystemMessage(content=canonical_json(schema_value))]
+        )
     message_tokens = 0
     system_tokens = 0
     tool_tokens = 0
@@ -201,10 +203,13 @@ def estimate_input(
                     message = message.model_copy(update={"content": [*message.content, *extra]})
             counted.append(message)
         plain = count_tokens_approximately(counted)
-        complete = count_tokens_approximately(counted, tools=tools)
+        complete = count_tokens_approximately(counted, tools=tools) if tools else plain
         message_tokens += plain
         system = [message for message in counted if isinstance(message, SystemMessage)]
-        system_tokens += min(plain, count_tokens_approximately(system)) if system else 0
+        if len(system) == len(counted):
+            system_tokens += plain
+        elif system:
+            system_tokens += min(plain, count_tokens_approximately(system))
         tool_tokens += complete - plain
         totals.append(complete + format_tokens)
     names = []

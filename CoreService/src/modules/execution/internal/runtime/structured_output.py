@@ -15,6 +15,7 @@ from zeekagent.domain.agent_reports import AgentReport, require_completion_answe
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.capabilities.models.api.sdk_error_details import safe_error_details
 from zeekagent.modules.contracts.api.threads import joined_thread
+from zeekagent.modules.execution.internal.runtime.input_schemas import model_schema
 from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics import (
     observe_output_contract,
 )
@@ -24,7 +25,7 @@ from zeekagent.modules.execution.internal.runtime.validated_json import validate
 class StructuredResultSchema:
     def __init__(self, schema: type[BaseModel] | dict[str, Any]) -> None:
         self.model = None if isinstance(schema, dict) else schema
-        self.schema = deepcopy(schema) if isinstance(schema, dict) else schema.model_json_schema()
+        self.schema = deepcopy(schema) if isinstance(schema, dict) else model_schema(schema)
         if self.model is not None and issubclass(self.model, AgentReport):
             require_completion_answer(self.schema)
         self.name = str(self.schema.get("title", "response_format"))

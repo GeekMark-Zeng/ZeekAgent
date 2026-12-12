@@ -15,6 +15,7 @@ from zeekagent.modules.execution.internal.application.approval_editing import (
     editable_review,
     saved_edit,
 )
+from zeekagent.modules.execution.internal.runtime.input_schemas import model_schema
 from zeekagent.modules.storage.api.transactions import Database
 
 
@@ -30,13 +31,13 @@ async def prepare_reviewed_call(
 ) -> tuple[ToolCallRequest, str, EditableToolReview]:
     schema = tool.args_schema
     if isinstance(schema, type) and issubclass(schema, BaseModel):
-        argument_schema = schema.model_json_schema()
+        argument_schema = model_schema(schema)
     elif isinstance(schema, dict):
         argument_schema = schema
     else:
         fallback = tool.get_input_schema()
         argument_schema = (
-            fallback.model_json_schema() if issubclass(fallback, BaseModel) else fallback.schema()
+            model_schema(fallback) if issubclass(fallback, BaseModel) else fallback.schema()
         )
     version = 1
     predecessor = None

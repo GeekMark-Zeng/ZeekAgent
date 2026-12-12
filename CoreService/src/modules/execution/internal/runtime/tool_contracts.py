@@ -13,6 +13,7 @@ from referencing import Registry
 
 from zeekagent.builtin.tool_examples import builtin_examples
 from zeekagent.domain.schema_validation import schema_validation_message
+from zeekagent.modules.execution.internal.runtime.input_schemas import RuntimeTool
 from zeekagent.modules.execution.internal.runtime.tool_validation import tool_validation_message
 
 EXAMPLE_PREAMBLE = (
@@ -156,7 +157,7 @@ def create_runtime_tool(
                     )
         for example in selected:
             args_schema.model_validate(example)
-    return StructuredTool.from_function(
+    return RuntimeTool.from_function(
         coroutine=coroutine,
         name=name,
         args_schema=args_schema,

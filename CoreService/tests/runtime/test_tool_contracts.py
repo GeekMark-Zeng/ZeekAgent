@@ -6,6 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 from unittest.mock import AsyncMock
 
 import pytest
+from langchain_core.tools import StructuredTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from zeekagent.builtin.tool_examples import BUILTIN_TOOL_EXAMPLES
@@ -131,6 +132,8 @@ async def test_native_examples_survive_binding_and_invalid_inputs_never_execute(
     tool = create_runtime_tool(
         name=name, description="Tool contract under test.", args_schema=model, coroutine=executor
     )
+    reference = StructuredTool(name=name, description=tool.description, args_schema=model)
+    assert convert_to_openai_tool(tool) == convert_to_openai_tool(reference)
     advertised = examples(tool)
     assert advertised
     for sample in advertised:
@@ -209,6 +212,26 @@ async def test_valid_arguments_reach_the_original_executor_once():
     )
     assert response.status == "success" and response.content == "observed"
     executor.assert_awaited_once_with(artifact_id="actual-artifact", offset=7, max_chars=None)
+
+
+async def test_shared_input_type_keeps_each_workspaces_examples_and_executor_private():
+    def reader(path):
+        return create_runtime_tool(
+            name="read_file",
+            args_schema=EncodedReadFileInput,
+            description="Read a permitted file.",
+            examples=[{"path": path}],
+            coroutine=AsyncMock(return_value=path),
+        )
+
+    first, second = reader("alpha.txt"), reader("beta.txt")
+    advertised = convert_to_openai_tool(first)["function"]
+    advertised["parameters"]["properties"]["path"]["description"] = "First workspace only"
+    assert examples(second) == [{"path": "beta.txt"}]
+    assert "First workspace only" not in json.dumps(convert_to_openai_tool(second))
+    assert examples(first) == [{"path": "alpha.txt"}]
+    assert await first.ainvoke({"path": "alpha.txt"}) == "alpha.txt"
+    assert await second.ainvoke({"path": "beta.txt"}) == "beta.txt"
 
 
 def dynamic_schema():
