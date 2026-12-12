@@ -27,6 +27,61 @@ it("propagates reminder settings across clients without reloading read history o
   queue.dispose();
 });
 
+it.each([
+  ["read receipt", { messages_read: true }, ["listHyperNotifications"]],
+  ["new turn", {}, ["listHyperConversationTurns", "listHyperConversationInputs"]],
+] as const)("refreshes only the affected conversation and its indexes for a %s", (_, payload, expected) => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const conversation_id = "shipment";
+  const badge = { query: { limit: 0, include_reminder_count: true } };
+  api.watch("listHyperConversations");
+  api.watch("listHyperNotifications", badge);
+  api.watch("listHyperNotifications", { query: { objective_id: "other", pending_only: true } });
+  api.watch("listProviders");
+  api.watch("listWorkspaces");
+  api.watch("getSessionContextWindow", { path: { session_id: "archive" } });
+  api.watch("getMessage", { path: { message_id: "pinned" } });
+  for (const id of [conversation_id, "other"]) {
+    const path = { conversation_id: id };
+    api.watch("getHyperConversation", { path });
+    api.watch("listHyperConversationTurns", { path });
+    api.watch("listHyperConversationInputs", { path });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  for (let index = 0; index < 5; index++) {
+    queue.accept(event("hyper.conversation.changed", { conversation_id, ...payload }));
+  }
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([operation]) => operation).sort()).toEqual(
+    ["listHyperConversations", "getHyperConversation", ...expected].sort(),
+  );
+  for (const [operation, options] of read.mock.calls) {
+    if (operation === "listHyperNotifications") expect(options).toEqual(badge);
+    else if (operation !== "listHyperConversations") expect(options?.path).toEqual({ conversation_id });
+  }
+  queue.dispose();
+});
+
+it("rechecks cross-conversation visibility when a deletion follows a scoped receipt", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const path = { objective_id: "old-goal" };
+  api.watch("getHyperObjective", { path });
+  api.watch("listHyperTasks", { query: { workspace_id: "east" } });
+  api.watch("listHyperConversations");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept(event("hyper.conversation.changed", { conversation_id: "active", messages_read: true }));
+  queue.accept(event("hyper.conversation.changed", { conversation_id: "retired", deleted: true }));
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([operation]) => operation).sort()).toEqual([
+    "getHyperObjective", "listHyperConversations", "listHyperTasks",
+  ]);
+  queue.dispose();
+});
+
 it("refreshes shared slots once for a burst and updates the preparing workspace queue", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

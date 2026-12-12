@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 限定对话和已读回执引发的刷新
+
+原先处理完 `hyper.conversation.changed` 的定向查询后，事件还会进入未知类型的全局刷新。测试同时订阅两个会话、提醒、服务商、其他历史和固定消息，复现两种事件各触发 13 次查询。修复后，已读回执触发 3 次查询，普通轮次触发 4 次。增加删除与回执同批到达的测试，确认仍会核对跨会话的可见性。事件刷新和对话测试 40 项通过，桌面与页面类型检查通过。
+
+双窗口测试保留 481 条消息、8 万行 Diff、5 个并发运行名额和 90 秒结算时限。两次完成的样本间，主窗口与历史窗口合计请求从 1,773 降至 1,316，历史窗口的服务商查询从 22 降至 5。其间还合并了 IPC 和 HTTP 事件帧。合并后有一次结算超时，修复刷新范围后用时 78.22 秒。这里的请求总数含启动和交互，不能将时间差全部归因于回执。
+
 ## 2026-12-12 全局事件按已收到的帧合并交付
 
 主进程全局订阅对已就绪的事件做有上限的合并。使用同一套签名游标、消费确认、超时和恢复规则，更新对页面仍逐条可见。运行与会话订阅保持原交付方式。桌面传输、事件、回调、并发和重连专项 57 项通过。

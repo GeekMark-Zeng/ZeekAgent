@@ -139,10 +139,15 @@ export class EventRefresh {
     const resolution = event.type === "run.recovery.changed";
     if (resolution && (!event.run_id || typeof event.payload.operation_id !== "string")) return;
     if (event.type.endsWith(".delta")) return;
+    if (event.type === "hyper.conversation.changed") {
+      this.queueConversation(event.payload);
+      this.schedule();
+      return;
+    }
     if (event.type === "files.changed") {
       if (event.session_id) this.changedSessions.add(event.session_id);
       if (event.run_id) this.changedRuns.add(event.run_id);
-      if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
+      this.schedule();
       return;
     }
     if (event.type === "run.status" && event.run_id) {
@@ -204,23 +209,6 @@ export class EventRefresh {
       this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
     }
     const attemptUpdates = event.payload.kind === "model" ? modelAttempts[event.type] : undefined;
-    if (event.type === "hyper.conversation.changed" && typeof event.payload.conversation_id === "string") {
-      const conversation_id = event.payload.conversation_id;
-      this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
-      const readReceipt = event.payload.messages_read === true;
-      if (readReceipt)
-        this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
-      const changed = readReceipt ? ["getHyperConversation"] as const :
-        ["getHyperConversation", "listHyperConversationTurns", "listHyperConversationInputs"] as const;
-      for (const operation of changed)
-        this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
-      if (event.payload.deleted === true) {
-        this.pending.set("listHyperObjectives", { operation: "listHyperObjectives" });
-        this.pending.set("listHyperNotifications", { operation: "listHyperNotifications" });
-        this.pending.set("listHyperTasks", { operation: "listHyperTasks" });
-        this.pending.set("getHyperTask", { operation: "getHyperTask" });
-      }
-    }
     if ((event.type === "hyper.objective.changed" && typeof event.payload.plan_available === "boolean") ||
       (event.type === "hyper.task.changed" && event.payload.conversation_message === true)) {
       this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
@@ -296,9 +284,29 @@ export class EventRefresh {
       )
         this.pending.set("listHyperAgents", { operation: "listHyperAgents" });
     } else this.pending.set("all", {});
-    // Use a fixed window, not a trailing debounce that can starve under tool bursts.
-    if (this.pending.size && !this.timer)
-      this.timer = setTimeout(() => this.flush(), 250);
+    if (this.pending.size) this.schedule();
+  }
+  private schedule() {
+    // A fixed window cannot be postponed indefinitely by a burst of events.
+    if (!this.timer) this.timer = setTimeout(() => this.flush(), 250);
+  }
+  private queueConversation(payload: ServiceEvent["payload"]) {
+    const { conversation_id } = payload;
+    // Retirement also changes task ownership and visibility outside the conversation.
+    if (typeof conversation_id !== "string" || !conversation_id || payload.deleted === true) {
+      this.pending.set("all", {});
+      return;
+    }
+    this.pending.set("listHyperConversations", { operation: "listHyperConversations" });
+    const read = payload.messages_read === true;
+    if (read) {
+      this.pending.set("reminder-count", { operation: "listHyperNotifications", scope: { reminderCounts: true } });
+    }
+    const changed = read ? ["getHyperConversation"] as const :
+      ["getHyperConversation", "listHyperConversationTurns", "listHyperConversationInputs"] as const;
+    for (const operation of changed) {
+      this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
+    }
   }
   // Only a newly published message may bring its own read forward. Replaying ordinary
   // changes must not speed up every other query or restart either refresh window.
