@@ -4,10 +4,9 @@ from typing import Any, Literal
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Interrupt
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef
 from zeekagent.modules.agent.api.application_agent_task_recovery import reconcile_interrupted_tasks
 from zeekagent.modules.agent.api.runs import RunService
@@ -20,11 +19,7 @@ from zeekagent.modules.storage.api import execution_tables as execution_tables
 from zeekagent.modules.storage.api import run_tables as run_tables
 from zeekagent.modules.storage.api.agent_task_recovery import AgentTaskRecoveryRepository
 from zeekagent.modules.storage.api.approval_tables import approvals
-from zeekagent.modules.storage.api.continuation_tables import run_continuations
-from zeekagent.modules.storage.api.execution import ExecutionJournal
-from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
-from zeekagent.modules.storage.api.history import HistoryService
-from zeekagent.modules.storage.api.history_queries import latest_message
+from zeekagent.modules.storage.api.interrupted_executions import InterruptedExecutions
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs
 from zeekagent.modules.storage.api.run_repository import (
@@ -39,82 +34,9 @@ from zeekagent.modules.storage.api.run_repository import (
 class ExecutionRecovery:
     def __init__(self, runs: RunService, saver: BaseCheckpointSaver[Any] | None) -> None:
         self.runs, self.saver, self.database = runs, saver, runs.database
-        self.journal = ExecutionJournal(self.database)
 
     async def seal_interrupted(self) -> None:
-        # Finish the previous service's orphaned writers before allowing any new workers.
-        async with self.database.engine.connect() as connection:
-            attempts = list(
-                (
-                    await connection.scalars(
-                        select(execution_tables.attempts.c.id).where(
-                            execution_tables.attempts.c.status == "running"
-                        )
-                    )
-                ).all()
-            )
-        diagnostic = Diagnostic(
-            code="worker_interrupted",
-            severity="error",
-            message="The previous worker exited without a confirmed attempt result.",
-        )
-        for identifier in attempts:
-            await self.journal.finish_attempt(identifier, "failed", error=diagnostic)
-        async with self.database.transaction() as transaction:
-            identifiers = list(
-                (
-                    await transaction.connection.scalars(
-                        select(conversation_tables.messages.c.id).where(
-                            conversation_tables.messages.c.status == "streaming"
-                        )
-                    )
-                ).all()
-            )
-            for identifier in identifiers:
-                message = await latest_message(transaction.connection, identifier)
-                if message.invocation_id is None:
-                    continue
-                invocation = await get_invocation(transaction.connection, message.invocation_id)
-                run = run_record(await run_row(transaction.connection, invocation.run_id))
-                await HistoryService(self.database).update_message(
-                    transaction,
-                    identifier,
-                    message.content_blocks,
-                    "superseded" if invocation.generation != run.generation else "failed",
-                )
-                await execution_event(
-                    transaction,
-                    run,
-                    invocation,
-                    "message.failed",
-                    {
-                        "message_id": identifier,
-                        "error": diagnostic.model_dump(mode="json"),
-                        "effective_attempt_id": None,
-                    },
-                    message.attempt_id,
-                )
-            await transaction.connection.execute(
-                update(run_continuations)
-                .where(
-                    run_continuations.c.status == "claimed",
-                )
-                .values(status="consumed")
-            )
-        async with self.database.engine.connect() as connection:
-            invocation_ids = list(
-                (
-                    await connection.scalars(
-                        select(execution_tables.invocations.c.id).where(
-                            execution_tables.invocations.c.status == "running"
-                        )
-                    )
-                ).all()
-            )
-        for identifier in invocation_ids:
-            await self.journal.finish_invocation(
-                identifier, "failed", "The worker was interrupted."
-            )
+        await InterruptedExecutions(self.database).seal_on_startup()
         await reconcile_interrupted_tasks(AgentTaskRecoveryRepository(self.database))
 
     async def reconcile(self) -> None:

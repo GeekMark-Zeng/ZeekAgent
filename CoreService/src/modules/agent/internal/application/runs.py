@@ -835,24 +835,43 @@ class RunService:
                 if row["status"] == "cancelling" and row["slot_session_id"] is None:
                     recovered.append(await self._transition(transaction, row, "cancelled"))
                 else:
-                    run = await self._transition(
-                        transaction,
-                        row,
-                        "recovery_required",
-                        "The previous worker stopped before reconciliation.",
-                    )
-                    await run_event(
-                        transaction,
-                        run,
-                        "recovery.required",
-                        {
-                            "operation_ids": [],
-                            "reason": "Worker ownership was interrupted.",
-                            "available_actions": ["reconcile", "abort"],
-                        },
-                    )
-                    recovered.append(run)
+                    recovered.append(await self._interrupt(transaction, row))
         return recovered
+
+    async def recover_worker(self, run_id: str, generation: int, owner: str) -> None:
+        """Quarantine a departed worker only while its exact claim is still current."""
+        from zeekagent.modules.storage.api.interrupted_executions import InterruptedExecutions
+
+        async with self.database.transaction() as tx:
+            row = await run_row(tx.connection, run_id)
+            if (
+                row["generation"] != generation
+                or row["worker_owner"] != owner
+                or row["status"] not in {"running", "cancelling"}
+            ):
+                return
+            await InterruptedExecutions(self.database).seal(tx, run_id)
+            # Finishing a model attempt can update usage and the version of this same run.
+            await self._interrupt(tx, await run_row(tx.connection, run_id))
+
+    async def _interrupt(self, transaction: Transaction, row: RowMapping) -> Run:
+        run = await self._transition(
+            transaction,
+            row,
+            "recovery_required",
+            "The previous worker stopped before reconciliation.",
+        )
+        await run_event(
+            transaction,
+            run,
+            "recovery.required",
+            {
+                "operation_ids": [],
+                "reason": "Worker ownership was interrupted.",
+                "available_actions": ["reconcile", "abort"],
+            },
+        )
+        return run
 
     async def list_session_runs(
         self,

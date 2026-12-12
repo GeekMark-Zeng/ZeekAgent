@@ -3,8 +3,7 @@
 import asyncio
 import logging
 from contextlib import AsyncExitStack
-
-from sqlalchemy import select
+from typing import Literal
 
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id
@@ -12,7 +11,7 @@ from zeekagent.modules.agent.api.driver import RunDriver
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.service.internal.application.hyper_dispatch import WorkspaceDispatch
 from zeekagent.modules.service.internal.runtime.startup_reconciliation import StartupReconciliation
-from zeekagent.modules.storage.api import run_tables as run_tables
+from zeekagent.modules.storage.api.run_queue import unattended_runs
 
 logger = logging.getLogger(__name__)
 
@@ -52,41 +51,58 @@ class RunDispatcher:
     def notify(self) -> None:
         self.wake.set()
 
-    async def _cancel_without_worker(self) -> None:
-        async with self.runs.database.engine.connect() as connection:
-            values = (
-                (
-                    await connection.execute(
-                        select(run_tables.runs.c.snapshot_json).where(
-                            run_tables.runs.c.status == "cancelling",
-                            run_tables.runs.c.id.not_in(list(self.workers)),
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-        for value in values:
-            run = Run.model_validate(value)
-            if self.driver.task_scheduler.has_workers(run.id):
-                await self.driver.task_scheduler.notify(run.id)
+    def _retire(self) -> None:
+        for run_id, worker in list(self.workers.items()):
+            if not worker.done():
                 continue
-            await self.runs.finish(run.id, run.generation, "cancelled")
+            self.workers.pop(run_id)
+            if worker.cancelled() or worker.exception() is not None:
+                logger.error("Run worker requires reconciliation.", extra={"run_id": run_id})
+
+    async def _settle_unattended(self) -> None:
+        async with self.runs.database.engine.connect() as connection:
+            pending = await unattended_runs(connection, self.owner, tuple(self.workers))
+        for run in pending:
+            try:
+                if run.interrupted:
+                    self.driver.processes.request_stop_run(run.id)
+                    await self.driver.task_scheduler.suspend(run.id, reason="worker_interrupted")
+                    await self.driver.processes.stop_run(run.id)
+                    await self.runs.recover_worker(run.id, run.generation, self.owner)
+                elif self.driver.task_scheduler.has_workers(run.id):
+                    await self.driver.task_scheduler.notify(run.id)
+                else:
+                    await self.runs.finish(run.id, run.generation, "cancelled")
+            except Exception:
+                # The same durable row is reconsidered next tick. Never block a different run.
+                logger.error("Run reconciliation deferred.", extra={"run_id": run.id})
+
+    async def _dispatch_mode(self) -> Literal["any", "foreground", "balanced"] | None:
+        if self.managed is None:
+            return "any"
+        try:
+            await self.managed.process_controls()
+            return "balanced" if await self.managed.journal.scheduling_enabled() else "any"
+        except Exception:
+            logger.error("Managed dispatch controls temporarily unavailable.")
+            # Only a live admission gate can distinguish ordinary runs from managed runs.
+            return "foreground" if self.runs.claim_gate is not None else None
 
     async def _execute(self, run: Run, admission: AsyncExitStack) -> None:
         async with admission:
             await self.driver.execute(run)
 
-    async def _launch_next(self) -> bool:
+    async def _launch_next(self, mode: Literal["any", "foreground", "balanced"]) -> bool:
         async with AsyncExitStack() as admission:
             if not await admission.enter_async_context(
                 self.runs.database.maintenance.try_use(self.wake)
             ):
                 return False
             excluded = tuple(self.workers)
-            if self.managed is None or not await self.managed.journal.scheduling_enabled():
-                run = await self.runs.claim(self.owner, excluded)
+            if mode != "balanced":
+                run = await self.runs.claim(self.owner, excluded, kind=mode)
             else:
+                assert self.managed is not None
                 run = None
                 for managed_turn in (self.prefer_managed, not self.prefer_managed):
                     run = await self.runs.claim(
@@ -95,9 +111,16 @@ class RunDispatcher:
                     if run is not None:
                         self.prefer_managed = not managed_turn
                         break
-                    if managed_turn and await self.managed.try_prepare(admission):
-                        self.prefer_managed = False
-                        return True
+                    if managed_turn:
+                        try:
+                            if await self.managed.try_prepare(admission):
+                                self.prefer_managed = False
+                                return True
+                        except Exception:
+                            logger.error("Managed preparation deferred.")
+                            self.prefer_managed = False
+                            # Do not reuse an admission stack that preparation may have consumed.
+                            return False
             if run is None:
                 return False
             worker = asyncio.create_task(self._execute(run, admission.pop_all()))
@@ -108,19 +131,17 @@ class RunDispatcher:
     async def _loop(self) -> None:
         while not self.stopping:
             self.wake.clear()
+            self._retire()
+            mode = await self._dispatch_mode()
             try:
-                for run_id, worker in list(self.workers.items()):
-                    if worker.done():
-                        self.workers.pop(run_id)
-                        if not worker.cancelled() and worker.exception() is not None:
-                            logger.error(
-                                "Run worker requires reconciliation.", extra={"run_id": run_id}
-                            )
-                if self.managed is not None:
-                    await self.managed.process_controls()
-                await self._cancel_without_worker()
-                while not self.stopping and len(self.workers) < self.max_workers:
-                    if not await self._launch_next():
+                await self._settle_unattended()
+            except Exception:
+                logger.error("Worker reconciliation temporarily unavailable.")
+            try:
+                while (
+                    mode is not None and not self.stopping and len(self.workers) < self.max_workers
+                ):
+                    if not await self._launch_next(mode):
                         break
             except Exception:
                 logger.error("Run scheduling temporarily failed.")
@@ -147,4 +168,5 @@ class RunDispatcher:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         await self.driver.task_scheduler.close()
-        self.workers.clear()
+        self._retire()
+        await self._settle_unattended()

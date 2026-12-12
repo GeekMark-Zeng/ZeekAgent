@@ -12,3 +12,6 @@ from zeekagent.modules.storage.internal.persistence.run_queue import (
 from zeekagent.modules.storage.internal.persistence.run_queue import (
     ClaimGate as ClaimGate,
 )
+from zeekagent.modules.storage.internal.persistence.run_queue import (
+    unattended_runs as unattended_runs,
+)

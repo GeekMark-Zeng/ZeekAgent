@@ -953,9 +953,8 @@
       "sqlalchemy:text"
     ],
     "modules/service/internal/application/execution_recovery.py": [
-      "sqlalchemy:select,update",
+      "sqlalchemy:select",
       "zeekagent.modules.storage.api.approval_tables:approvals",
-      "zeekagent.modules.storage.api.continuation_tables:run_continuations",
       "zeekagent.modules.storage.api.operation_tables:operations"
     ],
     "modules/service/internal/application/exports.py": [
@@ -1123,9 +1122,6 @@
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.transactions:MutationResult,Transaction",
       "zeekagent.modules.storage.api.working_copy_tables:working_copies"
-    ],
-    "modules/service/internal/runtime/dispatcher.py": [
-      "sqlalchemy:select"
     ]
   }
 }

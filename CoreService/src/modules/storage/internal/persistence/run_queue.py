@@ -1,7 +1,7 @@
 """Use the same eligibility predicates for a read probe and the atomic worker claim."""
 
 from collections.abc import Awaitable, Callable
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from sqlalchemy import and_, bindparam, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -15,6 +15,30 @@ from zeekagent.modules.storage.internal.persistence.workspace_access import work
 
 ClaimClass = Literal["any", "foreground", "managed"]
 ClaimGate = Callable[[AsyncConnection, ClaimClass], Awaitable[ColumnElement[bool] | None]]
+
+
+class UnattendedRun(NamedTuple):
+    id: str
+    generation: int
+    interrupted: bool
+
+
+async def unattended_runs(
+    connection: AsyncConnection, owner: str, active: tuple[str, ...]
+) -> list[UnattendedRun]:
+    """Exclude live workers, other dispatchers and legitimate parent waits."""
+    c = runs.c
+    rows = await connection.execute(
+        select(c.id, c.generation, c.worker_owner).where(
+            c.id.not_in(active),
+            or_(
+                and_(c.status == "cancelling", c.worker_owner.is_(None)),
+                and_(c.status.in_(("running", "cancelling")), c.worker_owner == owner),
+            ),
+        )
+    )
+    return [UnattendedRun(row.id, row.generation, row.worker_owner == owner) for row in rows]
+
 
 _binding = working_copies.alias("session_copy")
 _older_run, _older_turn = runs.alias("older_run"), turns.alias("older_turn")

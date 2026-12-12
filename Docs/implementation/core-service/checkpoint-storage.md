@@ -13,6 +13,10 @@ reviewed: 2026-12-12
 
 ## 继续执行时的读取和归属
 
+[运行调度器](../../../CoreService/src/modules/service/internal/runtime/dispatcher.py) 区分排队取消、父任务等待子任务、执行协程异常退出。最后一种情况会复查执行所有者与代次，停止相应的进程和子任务，在同一事务内将该运行未结案的尝试、半截回复和主调用标为中断，并发出恢复事件。此时用户能看到部分输出和待核对状态，系统不会重复调用模型、虚构用量或认定未知操作已经完成。服务重启时复用同一套[中断处理](../../../CoreService/src/modules/storage/internal/application/interrupted_executions.py)，只有独占启动阶段可以全库查找中断记录。[调度故障回归](../../../CoreService/tests/runtime/test_dispatcher_recovery.py)
+
+HyperAgent 控制扫描失败时仍处理普通取消。有独立准入检查时，只领取通过检查的普通任务，保留工作区独占、共享执行名额和启动恢复限制。准入检查不可用时暂停本轮派发，下一次唤醒再试。
+
 普通恢复、工作流单步、审批后继续和子任务唤醒共用[恢复队列](../../../CoreService/src/modules/storage/api/continuation_queue.py)。业务层先核对确认过的检查点、审批、原任务约束和未结算效果。存储层在同一事务内保存继续执行的请求和独立派发标识，提交后叫醒调度器。重复提交同一幂等请求不会再次入队。首次执行查不到已领取的恢复请求时只读，不排队争用业务写锁。
 
 每次完成只消费当前运行、代次、调用和派发标识相符的记录。即使用户再次从同一检查点发起恢复，先前执行的迟到收尾也不能消费后来的请求。没有派发标识的旧记录继续按原检查点定位。内部协调等待期间只允许确属同一运行和代次、调用标识明确且租约有效的子任务持有正在执行的效果。未知效果仍须先核对。[继续执行回归](../../../CoreService/tests/runtime/test_run_continuation.py) · [效果归属回归](../../../CoreService/tests/api/test_operations.py)
