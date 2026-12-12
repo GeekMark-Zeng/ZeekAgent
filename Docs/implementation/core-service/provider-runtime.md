@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-22
+reviewed: 2026-12-12
 ---
 
 # Provider、模型与 SDK：当前实现
@@ -61,6 +61,12 @@ MCP 在首次使用时加载。容器授权范围和单轮审批钩子只依赖�
 HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器，也不加载尚未使用的 Tavily 搜索 SDK。模型、嵌入和 Tavily 搜索在实际调用时通过已有 joined-thread 机制加载和构造；错误分类仅检查已经加载的原生异常类型。`web_search.py` 保留选择与 Brave 路径，Tavily 适配位于 `web_tavily.py`。数据库格式、启动恢复、资源归属与服务健康就绪检查仍在连接成功之前执行，不提前伪报已连接。
 
 首次调用仍承担对应 SDK 的冷加载成本，但不阻塞服务事件循环。启动分段日志区分 `sdk_rebase`、`imports` 与 `storage_and_recovery`；不要把空库、文件系统缓存已热的测试结果等同于用户首次启动。空库复现入口是 `StudioClient/tests/helpers/profile-service-startup.ts`，实际默认数据目录仍需单独测量。
+
+## 工具清单与输入预算
+
+没有项目工作副本且没有既有模块计划时，服务不向模型注册配置、读取、发布、接收和修复项目模块的五个工具。新计划必须绑定项目文件快照，外部文件读写授权不能替代快照。普通问答仍可在授权范围内使用提问、附件、技能和纯文本委派。已有计划的后续处理仍走原权限检查。实际发送的工具、系统消息和响应格式都计入输入预算，输出预留不变。
+
+使用随包 DeepSeek、Google、Groq 和 Ollama SDK，隔离环境以本地模拟 HTTP 响应处理无工作区会话的 `Hello`。每项均沿用 16,384 Token 可用输入上限。修复前估算 17,652 Token，调用前即暂停。修复后估算 13,728 Token，其中消息 7,850、工具 5,878，四项均能完成。这里使用本地估算值，不能代替实际服务商账单。[工具可用性回归](../../../CoreService/tests/runtime/test_context_window.py) · [SDK 会话](../../../CoreService/tests/api/test_sdk_provider.py) · [原生协议和发现](../../../CoreService/tests/api/test_common_sdk_providers.py)
 
 ## 来源、冻结与激活
 

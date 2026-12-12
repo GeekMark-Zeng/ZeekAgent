@@ -96,6 +96,10 @@ def register_module_tools(
     *,
     child: bool = False,
 ) -> None:
+    # A new plan always needs a fixed project snapshot. Absolute file grants and
+    # text-only delegation do not provide one. Preserve controls for an existing plan.
+    if tools.files is None and not tools.has_module_pipeline:
+        return
     specifications: dict[str, tuple[type[BaseModel], str]] = {
         "configure_module_pipeline": (
             ConfigureModulePipeline,

@@ -93,6 +93,30 @@ def window(profile, total, output):
     profile.update(context_window_tokens=total, max_output_tokens=output)
 
 
+async def test_session_without_workspace_keeps_text_tasks_but_omits_file_pipeline(execution):
+    runs, driver, session, requests, path, document = execution
+    profile = document["providers"]["test"]["definition"]["model_profiles"][0]
+    window(profile, 16384 + 2048, 2048)
+    path.write_text(json.dumps(document))
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("text-only"))
+    final = await runs.get(run.id)
+    assert final.status == "succeeded", final.reason
+    (request,) = requests
+    assert request.get("max_completion_tokens", request.get("max_tokens")) == 2048
+    tools = {t["function"]["name"] for t in request["tools"]}
+    assert {"ask_user", "read_artifact", "start_agent_task"} <= tools
+    assert tools.isdisjoint(
+        {
+            "configure_module_pipeline",
+            "get_module_pipeline",
+            "publish_module_delivery",
+            "accept_module_delivery",
+            "repair_module_deliveries",
+        }
+    )
+
+
 async def test_frozen_window_does_not_adopt_larger_capacity_after_turn_admission(execution):
     runs, driver, session, requests, path, document = execution
     profile = document["providers"]["test"]["definition"]["model_profiles"][0]
