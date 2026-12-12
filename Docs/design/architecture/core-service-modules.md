@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-11-23
+reviewed: 2026-12-12
 ---
 
 # CoreService 模块职责与通信标准
 
-CoreService 在一个 Python 包、一个服务和现有构建体系内，按七个功能模块和一层公共契约组织。模块通过显式的公开接口协作，内部实现归所属模块维护。会话与 Workflow 仍共用 `create_zeek_agent`，没有增加模型阶段、网络通信层或独立发版机制。
+CoreService 在一个 Python 包、一个服务和现有构建体系内，按八个功能模块和一层公共契约组织。模块通过显式的公开接口协作，内部实现归所属模块维护。会话与 Workflow 仍共用 `create_zeek_agent`，没有增加模型阶段、网络通信层或独立发版机制。
 
 模块定义和允许依赖由 [module-boundaries.toml](../../../CoreService/module-boundaries.toml) 维护。代码位于 `CoreService/src/modules/`，已有持久化领域类型继续放在 `src/domain/`。原方案保留在[历史设计](../../archive/design/architecture/core-service-modules-plan-2026-10-29.md)。
 
@@ -20,6 +20,7 @@ CoreService/
 ├── src/
 │   ├── modules/
 │   │   ├── service/             HTTP/SSE、服务装配、后台运行和维护
+│   │   ├── hyperagent/         跨工作区意图、分派计划与验收归属
 │   │   ├── agent/               主任务、Workflow、动态子任务与质量门禁
 │   │   ├── context/             模型输入、历史投影、压缩与窗口查询
 │   │   ├── memory/              长期事实、检索、提取与语义索引业务
@@ -51,26 +52,35 @@ CoreService/
     └── test_module.py          模块基线测试选择
 ```
 
-每个业务模块内部按需要包含 `api/`、`internal/application/`、`internal/runtime/`、`internal/configuration/`、`internal/integrations/` 和 `internal/persistence/`，不是要求每个模块都创建相同目录。`capabilities` 的公开入口在六个子模块各自的 `api/`，不存在统一的 `capabilities/api/`。当前调用方端口文件是 `context/ports.py` 和 `execution/ports.py`；共享协议位于 `contracts/api/`，记忆只读协议位于 `memory/api/read.py`。
+每个业务模块内部按需要包含 `api/`、`internal/application/`、`internal/runtime/`、`internal/configuration/`、`internal/integrations/` 和 `internal/persistence/`，不是要求每个模块都创建相同目录。`capabilities` 的公开入口在六个子模块各自的 `api/`，不存在统一的 `capabilities/api/`。当前调用方端口文件为 `hyperagent/ports.py`、`context/ports.py` 和 `execution/ports.py`。共享协议位于 `contracts/api/`，记忆只读协议位于 `memory/api/read.py`。
 
 ## 总体结构
 
 | 模块 | 作用 | 公开边界 | 主要内部实现 |
 | --- | --- | --- | --- |
+| `hyperagent` | 组织跨工作区委托 | 工作区选择、分派计划、指令与验收归属 | 约束计划、关联原始要求、投影已确认的分工 |
 | `agent` | 推进任务、自主决策、动态协作和最终交付 | 完整 Agent 图、运行与任务控制 | 图节点、调度、任务工具装配、验证与交付 |
 | `context` | 组装当前模型所需的信息 | 上下文组装、窗口说明、摘要与历史投影 | 输入选择、压缩、来源追踪、只读记忆注入 |
 | `memory` | 管理跨会话长期事实 | 检索、显式修改、自动提取和索引业务 | 作用域、事实替代、去重、来源与失效规则 |
 | `execution` | 核对调用权限并控制执行效果 | 权限策略、审批、操作、进程和调用观测 | 冻结配置、实时授权、资源归属、取消与恢复控制 |
 | `capabilities` | 适配具体工具、供应商和操作系统 | 模型、浏览器、MCP、网页、文件及进程接口 | SDK 适配、受限文件访问、原生与容器后端 |
 | `storage` | 保存和读取持久事实 | 仓储、事务、事件、检查点、快照与产物接口 | 数据表、数据库连接、写入日志和引用保留 |
-| `service` | 接入外部请求并装配服务 | HTTP/SSE 与 `create_app` | 路由、生命周期、管理入口、后台任务托管 |
+| `service` | 接入外部请求并装配服务 | HTTP/SSE、`create_app` 与进程内运行时 | 路由、生命周期、管理入口、后台任务托管 |
 | `contracts` | 提供模块共同使用的值和端口 | 严格类型、受限访问协议和共享观测值 | 无业务服务实例、无数据库或外部连接 |
 
-各模块使用 `api/` 声明可被其他模块导入的接口，`internal/` 保存实现。`ports.py` 描述调用方所需的窄接口；服务装配集中在 [service/bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py)。部分模块内部仍按 `runtime`、`application`、`configuration` 等职责分组，这些名称不再是顶层跨模块入口。
+各模块使用 `api/` 声明可被其他模块导入的接口，`internal/` 保存实现。`ports.py` 描述调用方所需的窄接口。服务由 [RuntimeAssembly](../../../CoreService/src/modules/service/internal/runtime/assembly.py) 装配，[bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py) 仅适配 HTTP 服务所需的生命周期和路由。部分模块内部仍按 `runtime`、`application`、`configuration` 等职责分组，这些名称不再是顶层跨模块入口。
 
 公开接口使用显式导入和导出，保持已有对象、函数和框架类型的身份；没有通配符服务容器、动态代理导入或第二套业务实现。模型输入、图节点名称、检查点坐标、操作逻辑键、数据库格式和 HTTP/SSE 契约沿用原规则。
 
 ## 各模块的作用、职责和边界
+
+### HyperAgent 跨工作区协调
+
+**职责。** [工作区目录](../../../CoreService/src/modules/hyperagent/api/directory.py)与[候选选择](../../../CoreService/src/modules/hyperagent/api/targets.py)解析派工对象。[计划](../../../CoreService/src/modules/hyperagent/api/plans.py)和[本地验收归属](../../../CoreService/src/modules/hyperagent/api/local_acceptance.py)将原始要求关联到实际工单，保留需要跨工作区共同判断的条件。用户对话、目标、工单和具体一次运行分别持有自己的身份。
+
+**边界。** [协调端口](../../../CoreService/src/modules/hyperagent/ports.py)描述目录、设置、队列、通知和目标日志所需的操作。[WorkspaceDispatch](../../../CoreService/src/modules/service/internal/application/hyper_dispatch.py)把协调请求交给工作区侧的执行路径。工作区执行与普通会话共用运行容量和权限检查。分派计划不能代替工作区授权，也不能将某一轮的执行结果当作另一轮的证据。
+
+**交付。** 阶段成果、阻塞和结束汇报取自当前工单的执行记录。普通委托在工单结束后汇总结果。用户要求验证、Goal 独立复核、交接和恢复核对仍执行各自的判定规则。最终通知的去重、工单归属和浏览器清理可通过[双目标满载回放](../../../CoreService/tests/runtime/test_hyperagent_saturation.py)核对。
 
 ### Agent 编排
 
@@ -85,6 +95,8 @@ CoreService/
 **公开接口。** [create_zeek_agent](../../../CoreService/src/modules/agent/api/zeek_agent.py)、[运行驱动](../../../CoreService/src/modules/agent/api/driver.py)、[运行管理](../../../CoreService/src/modules/agent/api/runs.py)。子任务调度由模块内部的 [AgentTaskScheduler](../../../CoreService/src/modules/agent/internal/runtime/agent_task_scheduler.py) 管理。包根的 `zeekagent.create_zeek_agent` 保持可用。
 
 **边界。** 编排决定目标和策略；可信准入、实时授权与效果结算由执行和存储接口承担。编排中的工具适配代码负责连接任务上下文与执行器，不能因模型的角色说明、成功文字或重试请求直接扩大权限。具体 SDK 和操作系统实现由能力模块维护。
+
+[GraphIteration](../../../CoreService/src/modules/agent/internal/runtime/graph_iteration.py)为普通任务与 Workflow 提供同一套启动、事件消费、等待、取消与结算流程。两种入口各自核对身份和版本，再由同一执行周期读取检查点并记录推进结果。继续执行时，[待继续队列](../../../CoreService/src/modules/storage/internal/persistence/continuation_queue.py)保留原运行、代次和派发身份，旧执行器不能消费新轮次的继续请求。
 
 首轮启动的内部协作位于 `agent/internal/runtime/intent_preparation.py` 与 `startup_timings.py`。前者通过存储公开的 `RunContextQueries.initial_inputs()` 取得类型化 `InitialRunInputs`：首轮可信输入、约束状态与消息版本；不导入 SQL 或存储表，也不扩展旧事务适配白名单。它只预备可信用户分析，将带输入摘要的候选结果交回 `IntentStage`，由原图节点接纳约束；后者只测量本次执行周期。受控执行的 `open_run_models()` 按需获取后备模型，`ModelObserver` 通过显式一次性诊断回调记录首个执行输入的准备耗时，不反向依赖编排策略。并行、失效与恢复条件见[启动等待](../../implementation/core-service/agent-efficiency.md#启动等待与安全并行准备)，没有新增跨模块业务总线或数据库表。
 
@@ -128,7 +140,7 @@ CoreService/
 
 权威事实的目录、待结算日志、Store 身份与删除抑制读取由 [MemoryFactRepository](../../../CoreService/src/modules/storage/api/memory_facts.py) 封装；`memory` 保留事实修改、替代和检索策略。语义索引通过 [SemanticIndexBackend](../../../CoreService/src/modules/storage/api/semantic_index.py) 使用范围化会话，具体 `AsyncSqliteStore` 连接、初始化和发布日志仅在存储实现内出现。Embedding 选择、授权、查询向量复用、命名空间和重建期间的配置复核保留原位置；可重建索引不能变成事实权威。
 
-语义索引后端和模型配置读取回调由 `service/bootstrap.py` 显式提供，索引策略不再从 Provider 服务取 `.database`。读取回调每次重新加载当前配置，保留原错误和重建期间的实时复核，不缓存成过期授权。历史记录的公开值入口仅导出 `ContextRecord`，接收原始连接的读取和 hydration 原语留在存储内部。
+语义索引后端和模型配置读取回调由 `RuntimeAssembly` 显式提供，索引策略不再从 Provider 服务取 `.database`。读取回调每次重新加载当前配置，保留原错误和重建期间的实时复核，不缓存成过期授权。历史记录的公开值入口仅导出 `ContextRecord`，接收原始连接的读取和 hydration 原语留在存储内部。
 
 **独立验证。** 检查作用域隔离、替代与版本冲突、删除后不复活、提取来源、检索开关，以及跨 Store 中断后继续结算原变更。
 
@@ -165,7 +177,7 @@ CoreService/
 
 **输入与输出。** 输入是能力专用请求、授权回调和受限访问器；输出是实际结果、类型化事件、内容引用与后端诊断。
 
-浏览器的公开执行端口为 `capabilities/browser/api/desktop_host.py` 和 `desktop_executor.py`。`service/bootstrap.py` 创建配对代理并注入 `ProcessService`，私有 HTTP／SSE 路由在 `service/internal/api/browser_hosts.py`；该跨进程边界不进入普通操作目录，也不是业务模块间的新 RPC 标准。代理只持有短期租约、固定资源和待确认报告，持久进度继续通过既有 Process 输出事务保存，不另建数据库。具体实现见[浏览器宿主](../../implementation/core-service/browser-sdk.md)。
+浏览器的公开执行端口为 `capabilities/browser/api/desktop_host.py` 和 `desktop_executor.py`。`CoreRuntime` 创建 `DesktopBrowserHost` 配对代理，`RuntimeAssembly` 将它注入 `ProcessService`。私有 HTTP／SSE 路由在 `service/internal/api/browser_hosts.py`；该跨进程边界不进入普通操作目录，也不是业务模块间的新 RPC 标准。代理只持有短期租约、固定资源和待确认报告，持久进度继续通过既有 Process 输出事务保存，不另建数据库。具体实现见[浏览器宿主](../../implementation/core-service/browser-sdk.md)。
 
 **公开接口。** 各子模块的 `api/`。模型与 MCP HTTP 传输使用[CredentialReadView](../../../CoreService/src/modules/contracts/api/credentials.py)；文件捕获通过[SnapshotWriter / BlobReader](../../../CoreService/src/modules/contracts/api/snapshots.py)使用由调用方提供的内容存储；OAuth 使用[OAuthSession](../../../CoreService/src/modules/contracts/api/oauth.py)。
 
@@ -175,7 +187,7 @@ CoreService/
 
 ### 状态与存储
 
-**位置。** `CoreService/src/modules/storage/`；记录和一致性读取业务位于 `internal/application/`，表、仓储、事务、数据库连接、Saver 和事件日志位于 `internal/persistence/`。内容寻址字节与快照内容也在此目录的 `blobs.py` 和 `file_snapshots.py`，本模块没有 `internal/integrations/`。正式数据库表没有分散到八个独立数据库中。
+**位置。** `CoreService/src/modules/storage/`；记录和一致性读取业务位于 `internal/application/`，表、仓储、事务、数据库连接、Saver 和事件日志位于 `internal/persistence/`。内容寻址字节与快照内容也在此目录的 `blobs.py` 和 `file_snapshots.py`，本模块没有 `internal/integrations/`。各业务模块共享同一套事务与恢复机制。
 
 **作用。** 一致地保存和提供持久事实及恢复依据。
 
@@ -252,7 +264,7 @@ Provider 作用域迁移通过 `execution/api/provider_scope_migration.py` 接�
 | --- | --- | --- |
 | 模块请求结果 | 同进程显式 Python 函数／对象方法；I/O 使用 `await` | `*/api/*.py` 暴露入口；不经过 HTTP、消息队列或 JSON 编解码来调用另一个业务模块 |
 | 消费方只需要少量能力 | `Protocol`、只读视图或明确的回调参数注入 | `RunReader`、`RunContextReader`、`MemoryReadView`、`CredentialReadView`、`SnapshotWriter`；接口形状收窄不代替运行时授权 |
-| 装配层连接双向行为 | 显式赋值受约束回调 | `service/bootstrap.py` 连接审批继续、运行成功后的记忆提取、MCP 配置变化等；不要求被调用模块反向导入服务层 |
+| 装配层连接双向行为 | 显式赋值受约束回调 | `RuntimeAssembly` 连接审批继续、运行成功后的记忆提取、MCP 配置变化等；不要求被调用模块反向导入服务层 |
 | 后台推进任务 | 持久化状态／租约加 `asyncio.Event` 唤醒 | `RunDispatcher`、`JobDispatcher`、`AgentTaskScheduler`；唤醒只是调度提示，待办身份和状态仍从存储读取 |
 | 父子 Agent 交流 | 持久化任务合同、任务事件和邮箱消息 | `AgentTaskRepository`、`AgentTaskMailbox`、`task_mailbox.py`；在模型安全边界按游标投递，不共享一个可随意修改的聊天列表 |
 | 用户端观察执行 | 已提交事件经 EventLog 投影为 HTTP SSE | `service/internal/api/events.py`、`event_stream.py` 与 `storage/api/event_log.py`；游标关联订阅范围，重连不重新执行工具 |
@@ -302,11 +314,15 @@ sequenceDiagram
     Service-->>Client: SSE or snapshot response
 ```
 
-会话首条消息由 `service/internal/application/session_starts.py` 原子接收 Session、首个 Run 和标题 Job；后续轮次经过 `service/internal/api/runs.py` 调用 `agent` 的运行服务。`RunDispatcher` 在同一服务进程内使用异步 worker；`notify()` 与持久化待办分开，重启先对账原运行、任务租约及检查点。它不是每个模块各自运行一个网络服务。
+会话首条消息由 `service/internal/application/session_starts.py` 原子接收 Session、首个 Run 和标题 Job；后续轮次经过 `service/internal/api/runs.py` 调用 `agent` 的运行服务。`RunDispatcher` 在同一服务进程内使用异步 worker；`notify()` 与持久化待办分开，重启先对账原运行、任务租约及检查点。[InterruptedExecutions](../../../CoreService/src/modules/storage/internal/application/interrupted_executions.py)统一处理启动恢复和执行器意外退出。只有持有原身份的执行才能结算。效果未知或存在待审批事项时，系统保留核对要求。
+
+[EventScope 与 CommitSignals](../../../CoreService/src/modules/storage/internal/persistence/event_signals.py)让订阅者只在相关事件提交后重新查询日志。工作流订阅先按归属过滤，再分页。通知用于唤醒，持久日志与游标负责重放，权限检查仍在读取路径执行。
 
 ### 一次模型／工具调用
 
 `agent/internal/runtime/agent_execution.py` 和 `agent_invocation.py` 装配本次图与中间件，`context` 通过公开接口组装历史、记忆视图、工具及容量信息。`execution` 的门控在实际调用前核对运行、模型、权限和取消状态，`capabilities.models` 再调用相应供应商适配。模型提出工具后，`agent` 的任务上下文适配器把类型化参数交给 `execution` 的操作／文件／进程服务；能力模块处理具体文件、进程或协议，结果经执行观测与 `storage` 保存后回到模型。
+
+[InvocationTools](../../../CoreService/src/modules/agent/internal/runtime/invocation_tools.py)按本次调用允许的工具生成模型可见清单，并绑定执行处理器、锁和复核规则。内置参数结构可复用，各调用独立生成交给模型的描述。执行前 [AgentPolicy](../../../CoreService/src/modules/execution/internal/runtime/agent_policy.py)在一致视图中读取当前角色和任务归属，逐层核对运行限制与现行授权。工具模板不保存用户授权、工作目录或其他会话的运行对象。
 
 ```mermaid
 flowchart LR
@@ -326,7 +342,7 @@ flowchart LR
 
 主 Agent 的任务工具调用协调器完成合同准入，通过 `storage` 的任务仓储保存依赖、精确读写范围、归属和版本。`AgentTaskScheduler` 取得租约、调度已满足依赖的任务，`task_mailbox.py` 在模型边界按游标读取补充信息和任务事件。子任务结果按 `DeliveryReport`／`VerificationReport` 等严格协议返回，用户回答另存；父级接收或质量门禁核验后才改变正式交付状态。消息和任务 ID 不能扩大合同权限。
 
-上下文读取长期事实时只调用 `memory/api/read.py` 的检索视图；用户显式修改记忆与后台自动提取经过记忆业务服务。`service/bootstrap.py` 将运行成功回调连接到 `MemoryExtractionService.accept_finished`，是否真正提取仍取决于冻结设置和来源条件，不能把回调连接写成“每轮都生成记忆”。提取使用原 Job 路径，持久事实和索引由 `storage` 及其原生 Store 保存。
+上下文读取长期事实时只调用 `memory/api/read.py` 的检索视图；用户显式修改记忆与后台自动提取经过记忆业务服务。`RuntimeAssembly` 将运行成功回调连接到 `MemoryExtractionService.accept_finished`，是否真正提取仍取决于冻结设置和来源条件，不能把回调连接写成“每轮都生成记忆”。提取使用原 Job 路径，持久事实和索引由 `storage` 及其原生 Store 保存。
 
 恢复继续使用同一 Run／Invocation、任务合同、操作逻辑键和 LangGraph 检查点。缓存目录可以由持久字节重建，已完成的写入、命令和发布依原回执继续；未知结果先核对。服务层负责启动时对账和唤醒，不能通过调用一个模块的“重试”接口自动重做整条链路。
 
@@ -336,11 +352,12 @@ flowchart LR
 
 ## 依赖与存量事务适配
 
-下表列出八个顶层模块的**完整运行时导入方向**。截至本次核对，AST 观察到的顶层依赖与 TOML 白名单一致；`domain`、内置资源、第三方包和仅用于 `TYPE_CHECKING` 的类型引用不画作业务运行时边。
+下表列出九个顶层模块在 `module-boundaries.toml` 中允许的依赖方向。允许的边不代表每条都已使用。当前 `hyperagent` 在这些跨模块接口中只导入 `contracts`。`domain`、内置资源、第三方包和仅用于 `TYPE_CHECKING` 的类型引用不画作业务运行时边。
 
-| 调用／导入方 | 可以依赖且当前实际使用的顶层模块 |
+| 调用／导入方 | 允许依赖的顶层模块 |
 | --- | --- |
-| `service` | `agent`、`context`、`memory`、`execution`、`capabilities`、`storage`、`contracts` |
+| `service` | `hyperagent`、`agent`、`context`、`memory`、`execution`、`capabilities`、`storage`、`contracts` |
+| `hyperagent` | `context`、`memory`、`storage`、`contracts` |
 | `agent` | `context`、`memory`、`execution`、`capabilities`、`storage`、`contracts` |
 | `context` | `memory`、`execution`、`capabilities`、`storage`、`contracts` |
 | `memory` | `execution`、`capabilities`、`storage`、`contracts` |
@@ -352,6 +369,8 @@ flowchart LR
 ```mermaid
 flowchart TD
     S[service 装配] --> A[agent 编排]
+    S --> H[hyperagent 跨工作区协调]
+    H --> K[contracts 公共契约]
     A --> C[context 上下文]
     C --> M[memory 长期记忆]
     A --> E[execution 受控执行]
@@ -363,16 +382,16 @@ flowchart TD
     M --> D
     E --> P[capabilities 适配器]
     D --> P
-    P --> K[contracts 公共契约]
+    P --> K
 ```
 
 图展示主链，完整关系以上表和 TOML 为准。静态依赖方向不等于方法调用的全部方向：注入的端口和回调可以返回信息，而无需反向导入实现。存储可以使用文件捕获等底层能力；能力只能通过契约取得由宿主提供的受限内容访问器，不能反向依赖存储服务。类型检查阶段的接口引用不作为运行时调用环，但跨模块私有导入仍被拒绝。
 
 能力子模块使用明确的单向公开接口依赖：`models → files / processes`，`browser → files / processes`，`mcp → processes / web`，`files → processes`，`processes → web`，`web` 不依赖其他能力。命令输出捕获和包准备位于 `files`；协议无关的 stdio 位于 `processes/api/native_stdio.py`，浏览器和 MCP 分别使用。`module-boundaries.toml` 的 `capabilities` 表单独声明这些依赖；边界检查同时核对顶层和能力子模块的运行时环。调用方仍使用公开接口，不能把模块边界当作运行时授权。
 
-当前仍登记 201 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
+当前仍登记 198 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
 
-当前清单按模块分别为 `agent` 88、`execution` 66、`service` 34、`context` 10、`memory` 3 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。部分文件仅保留构造阶段的 `Database` 类型；实际导入 SQLAlchemy 的业务文件为 177 个、直接表引用为 164 个，业务模块不再导入具体 `AsyncSqliteStore`。后续仍按完整业务链缩减，不以批量改名或隐藏 SQL 代替解耦。
+当前清单按模块分别为 `agent` 83、`execution` 66、`service` 36、`context` 10、`memory` 3 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。部分文件仅保留构造阶段的 `Database` 类型；实际导入 SQLAlchemy 的业务文件为 172 个、直接表引用为 159 个，业务模块不再导入具体 `AsyncSqliteStore`。后续仍按完整业务链缩减，不以批量改名或隐藏 SQL 代替解耦。
 
 保留这些访问是为了不把既有原子操作、锁顺序、Store 对账或回执前提拆散。后续修改这些适配时按完整业务操作提取仓储接口，并同步缩减清单；新增模块或新增直接存储导入会被边界检查拒绝。新增业务间通信仍使用窄类型接口，不能把清单当成任意传递数据库或扩大权限的依据。这是原方案“全部通过窄仓储访问”目标仍需逐链路完成的部分。
 

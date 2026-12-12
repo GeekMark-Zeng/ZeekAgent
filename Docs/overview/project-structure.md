@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-12-12
 ---
 
 # 项目结构与模块职责
@@ -40,6 +40,7 @@ ZeekAgent/
 CoreService/
 ├── src/
 │   ├── modules/                 按功能模块划分的公开接口与内部实现
+│   │   ├── hyperagent/         跨工作区选择、分派计划与验收归属
 │   │   ├── agent/              完整 Agent、任务协作、验证和交付
 │   │   ├── context/            上下文、压缩、窗口和来源
 │   │   ├── memory/             长期事实、检索、提取和生命周期
@@ -69,9 +70,9 @@ CoreService/
 
 `src/` 直接包含模块，`pyproject.toml` 把它映射为逻辑包 `zeekagent`。导入、CLI和安装包仍使用该命名空间，不存在旧 `src/zeekagent/` 转发目录。通过包安装进入开发环境，避免用 `PYTHONPATH=src` 代替安装。内置Skill、SDK锁、原生工具与Python包一起分发。
 
-各模块使用 `api/` 暴露接口，`internal/` 保存自身实现；服务依赖在 `modules/service/bootstrap.py` 装配。跨模块私有导入、运行时循环及新增未登记的直接存储访问由静态检查拒绝。存量事务适配清单及完整职责见[模块说明](../design/architecture/core-service-modules.md)。服务不依赖 React 或 Electron 宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
+各模块使用 `api/` 暴露接口，`internal/` 保存自身实现。`modules/service/bootstrap.py` 负责 HTTP 适配。`modules/service/internal/runtime/core_runtime.py` 管理一次服务的启动和清理，`assembly.py` 负责装配服务依赖，`job_bindings.py` 注册后台处理器。跨模块私有导入、运行时循环及新增未登记的直接存储访问由静态检查拒绝。存量事务适配清单及完整职责见[模块说明](../design/architecture/core-service-modules.md)。服务不依赖 React 或 Electron 宿主内部代码。[独立服务手册](../guides/core-service.md)说明安装与验证；[总体架构](../design/architecture/system.md)说明请求和进程关系。
 
-无循环约束同时覆盖八个顶层模块和六个能力子模块，允许依赖分别由 `module-boundaries.toml` 的 `modules` 和 `capabilities` 表声明。模块不是独立发布单元，部分业务文件仍通过已登记的存量适配直接访问存储，不能据目录结构推断所有耦合已经消除。各模块的完整位置、允许依赖、实际通信、端口注入和剩余边界见[服务端源码地图](../design/architecture/core-service-modules.md#源码地图)。
+无循环约束同时覆盖九个顶层模块和六个能力子模块，允许依赖分别由 `module-boundaries.toml` 的 `modules` 和 `capabilities` 表声明。模块不是独立发布单元，部分业务文件仍通过已登记的存量适配直接访问存储，不能据目录结构推断所有耦合已经消除。各模块的完整位置、允许依赖、实际通信、端口注入和剩余边界见[服务端源码地图](../design/architecture/core-service-modules.md#源码地图)。
 
 ## StudioClient
 

@@ -917,7 +917,7 @@ HyperAgent 分派或纳入管理的任务，由 HyperAgent 模块统一组织用
 | 受管执行窗口 `max_active_work_items` | 用户级默认 **5**，有效上限为该值和全服务主 Run 上限中的较小值；多个目标合用，不是每个目标各有 5 个 | 单独限制后台派工，不提高服务容量。调低后若已满或超额，暂不补位，已有工作安全收敛；调大也不能突破全服务上限 |
 | 模型、子任务与工具 | 当前全服务默认 **10** 个在途模型请求，每 Run 默认 **5** 个子任务槽。协调、工作区主／子 Agent 的模型调用共享模型池；浏览器、进程、文件归属和服务商额度分别受限 | 5 个工单不代表可以并发 25 个模型请求或开启 25 个浏览器。资源忙时在相应边界限流，不绕过权限、隔离或验收 |
 
-[容量定义](../../../CoreService/src/domain/models.py)、[服务装配](../../../CoreService/src/modules/service/bootstrap.py)和[现有并发验收](../../verification/concurrency.md)是推荐 5 作为起点的依据。主 Run 和模型并发设置在服务启动时装配。受管窗口可在运行时调整，各目标竞争同一个窗口。十个独立工作区共享五个名额的实测见第 16.8 节。5 不是所有机器的性能极限。提高窗口前，须按第 16.8 节同时观察工具负载、服务商限流和 UI／控制延迟，不能凭任务数量推定吞吐。
+[容量定义](../../../CoreService/src/domain/models.py)、[服务装配](../../../CoreService/src/modules/service/internal/runtime/assembly.py)和[现有并发验收](../../verification/concurrency.md)是推荐 5 作为起点的依据。主 Run 和模型并发设置在服务启动时装配。受管窗口可在运行时调整，各目标竞争同一个窗口。十个独立工作区共享五个名额的实测见第 16.8 节。5 不是所有机器的性能极限。提高窗口前，须按第 16.8 节同时观察工具负载、服务商限流和 UI／控制延迟，不能凭任务数量推定吞吐。
 
 ### 11.2 有空位就补位，依赖和控制先于调度
 
@@ -1099,7 +1099,7 @@ HyperAgent 的暂停／停止／继续在意图持久接受后返回 202 和关�
 | `modules/service/internal/runtime/hyperagent_events.py` 及持久事件查询 | 接收前按源类型过滤、优先／普通订阅分别回放，排除自身通知 | 进度积压时原审批按自身游标被发现；崩溃后两路都不漏有效事实 |
 | `modules/service/internal/runtime/hyperagent_notifications.py` | 根据持久截止时间唤醒本地通知处理，重启补办到期批次 | 不占 worker 睡眠，最大等待时间不因新消息不断重置 |
 | `modules/service/internal/api/hyperagent.py` | 全局目标、工作区 Agent 总览与受控命令 | 全局可见性和具体执行授权分别校验 |
-| `modules/service/bootstrap.py` 与原运行调度器启动流程 | 装配唯一协调器；在安全控制可用后分批恢复执行，暴露两个阶段及积压数量 | 慢检查点不阻止查看／停止；未经核对的执行以及未激活的旧备份均不放行 |
+| `modules/service/internal/runtime/assembly.py` 与运行调度器启动流程 | 装配唯一协调器，在安全控制可用后分批恢复执行，暴露两个阶段及积压数量 | 慢检查点不阻止查看／停止；未经核对的执行以及未激活的旧备份均不放行 |
 | `domain/jobs.py`、JobService、JobDispatcher | 协调、派工、输入、核对和 `hyper_notify` 处理；为短事务处理保留有界容量 | 长模型 Job 不能占满基础通知通道；原租约、提取与恢复有效 |
 | 原工作区运行状态与报告发布入口 | 确定状态与事件同事务提交，保留正式验收核对 | 模型异常或未汇报时仍有真实终态事件，不相信自报完成 |
 | `module-boundaries.toml` 与模块边界检查 | 登记 hyperagent、直接依赖白名单及禁止反向依赖规则 | agent／context／memory／storage 不导入 hyperagent 内部，无循环依赖 |
@@ -1111,7 +1111,7 @@ HyperAgent 的暂停／停止／继续在意图持久接受后返回 202 和关�
 | 离线数据库还原及启动补偿 | 在激活前隔离旧代次的协调租约、指令及交接权，生成待核对清单 | 激活不解封旧派工，不把历史指令变成新的执行 |
 | 生命周期、保留与删除清单 | 在 Run、子任务及在途效果结算前保留执行权限记录；保留未结算的审批意图和版本传播位置 | 解绑、删除或维护不能提早回收仍在执行中依赖的记录，不扫描会话全文 |
 
-关键现有入口是 [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py)、[jobs.py](../../../CoreService/src/modules/storage/internal/application/jobs.py)、[job_dispatcher.py](../../../CoreService/src/modules/service/internal/runtime/job_dispatcher.py) 和 [bootstrap.py](../../../CoreService/src/modules/service/bootstrap.py)。
+关键现有入口是 [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py)、[jobs.py](../../../CoreService/src/modules/storage/internal/application/jobs.py)、[job_dispatcher.py](../../../CoreService/src/modules/service/internal/runtime/job_dispatcher.py) 和 [assembly.py](../../../CoreService/src/modules/service/internal/runtime/assembly.py)。
 
 复用当前 Job 的领取与恢复能力，新增通知批次的持久到期记录和非阻塞唤醒；不能假定当前 JobService 已有延迟队列。首次实现采用窄范围通知调度，不增加通用规则引擎、独立消息中间件或外部平台 SDK。
 
