@@ -26,10 +26,17 @@ class CoreRuntime:
         self.settings = settings
         self.baseline = settings.model_copy(deep=True)
         self.executor_enabled = start_executor
+        self._browser_host_secret = browser_host_secret
         self.browser_host = DesktopBrowserHost(browser_host_secret)
         self.transports = transports or RuntimeTransports()
         self.connections = Connections(settings)
         self._active = False
+
+    def _retire_browser(self) -> None:
+        # The HTTP host may inspect the initial pairing port before startup.
+        # No subsequent lifetime can renew its epoch or claim its executions.
+        self.browser_host.shutdown()
+        self.browser_host = DesktopBrowserHost(self._browser_host_secret)
 
     @asynccontextmanager
     async def serve(self) -> AsyncIterator[RuntimeServices]:
@@ -46,6 +53,7 @@ class CoreRuntime:
             await apply_startup_limits(self.settings)
             await self.connections.open()
             cleanup.push_async_callback(self.connections.close)
+            cleanup.callback(self._retire_browser)
             imports = NativeAdapterImports()
             cleanup.push_async_callback(imports.close)
             assembly = RuntimeAssembly(state, self.baseline, self.transports, imports, cleanup)

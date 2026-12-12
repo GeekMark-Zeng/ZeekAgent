@@ -270,6 +270,13 @@ class DesktopBrowserHost:
             # Losing a close notification must revoke the entire connection, not leave a live page.
             self.disconnected(job.epoch)
 
+    def shutdown(self) -> None:
+        """End this service lifetime. An ordinary transport loss can still reconnect."""
+        self.disconnected(self.epoch)
+        self._last_issued = ""
+        self.secret = None
+        self.capability.clear()
+
     def disconnected(self, epoch: str) -> None:
         if epoch and epoch == self.epoch:
             self.epoch = ""

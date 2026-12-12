@@ -8,6 +8,10 @@ import pytest
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind
+from zeekagent.modules.capabilities.browser.api.browser_sdk_runtime import (
+    SDK_VERSION,
+    shared_assets_digest,
+)
 from zeekagent.modules.execution.api.authorizations import AuthorizationService
 from zeekagent.modules.service.api.runtime import CoreRuntime
 from zeekagent.modules.service.internal.runtime.job_dispatcher import JobDispatcher
@@ -94,3 +98,34 @@ async def test_repeated_cancellation_joins_cleanup_before_releasing_ownership(
         assert await replacement.ready()
     finally:
         await replacement.close()
+
+
+async def test_browser_pairing_cannot_resume_across_runtime_generations(tmp_path):
+    runtime = CoreRuntime(
+        AppSettings(data_dir=tmp_path), start_executor=False, browser_host_secret="private"
+    )
+    capability = {
+        "protocol": 1,
+        "sdk": SDK_VERSION,
+        "electron": "45",
+        "chromium": "156",
+        "assets": shared_assets_digest(),
+        "host": "a" * 64,
+    }
+    async with runtime.serve() as first:
+        epoch = first.browser_host.register(capability)
+        first.browser_host.open_events(epoch)
+        job = first.browser_host.submit(tmp_path, {}, {"run_id": "original"})
+
+    async with runtime.serve() as second:
+        with pytest.raises(PermissionError):
+            second.browser_host.reconnect(epoch)
+        assert job.closed
+        with pytest.raises(PermissionError):
+            first.browser_host.reconnect(epoch)
+        second.browser_host.authenticate("private")
+        current = second.browser_host.register(capability)
+        second.browser_host.open_events(current)
+        assert current != epoch
+        with pytest.raises(PermissionError):
+            second.browser_host.claim(job.id, current)

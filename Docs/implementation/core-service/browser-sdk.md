@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-24
+reviewed: 2026-12-12
 ---
 
 # 固定快照浏览器验证：Electron Chromium 与 Playwright SDK
@@ -118,7 +118,9 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
 
 三工作区验收遇到待核对工单时，会读取该工单的原生执行状态。若服务已经确认有结果未知的操作，验收立即报出具体工单和原因。用原失败库的副本回放，从开始查询到报出页面工单耗时 0.323 秒，早先会等待 90 秒。成功库副本在 0.560 秒内读回了三份真实执行回执。
 
-`service/bootstrap.py` 将 `DesktopBrowserHost` 注入 `ProcessService`；能力模块没有导入桌面实现或依赖 UI 组件。桌面主进程通过内建服务的私有 stdin 传递随机配对密钥，服务启动参数、日志、模型及 renderer 均不携带该密钥。专用路由位于 `service/internal/api/browser_hosts.py`，不进入 OpenAPI／普通操作目录；网页 Origin、错误密钥、旧 epoch、重复领取或冲突报告均拒绝。
+每次进入 `CoreRuntime.serve()` 都创建独立的 `DesktopBrowserHost`，由 `RuntimeAssembly` 注入 `ProcessService`。能力模块不依赖桌面 UI。桌面主进程通过内建服务的私有 stdin 传递随机配对密钥，服务启动参数、日志、模型及 renderer 均不携带该密钥。专用路由位于 `service/internal/api/browser_hosts.py`，不进入 OpenAPI／普通操作目录；网页 Origin、错误密钥、旧 epoch、重复领取或冲突报告均拒绝。
+
+同一次运行中，桌面宿主可以按原协议断线续接。服务退出后关闭未取走的浏览器工作并撤销旧注册，再次启动必须重新配对。即使宿主在同一进程中复用了运行时对象，上一轮的 epoch 也不能续接或领取新工作。[运行时复用回归](../../../CoreService/tests/runtime/test_core_runtime.py)
 
 控制通道传输获准的整场景、资源请求和有序结果，不提供通用 CDP／Node 执行入口。CDP 只存在于 Electron 内部，并绑定所属 WebContents；拒绝应用级 Browser 控制、其他 target 和伪造 child session。共享 runner 使用公开 SDK，根会话封套适配不伪造页面内容、点击或断言。
 
