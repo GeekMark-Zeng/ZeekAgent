@@ -383,3 +383,46 @@ async def test_cost_aggregation_requires_a_known_currency(app, execution, curren
         usage=Usage(total_tokens=5, cost_amount=0.5, currency=currency, source="provider"),
     )
     assert (await app.state.runs.get(run.id)).usage.cost_amount == expected
+
+
+async def test_usage_survives_interleaved_invocations_unknown_usage_and_reopen(app, execution):
+    run, journal, first, _ = execution
+    second = await journal.begin_invocation(run.id, run.generation, "second")
+    missing = await journal.begin_attempt(first.id, "missing", kind="model")
+    await journal.finish_attempt(missing.id, "failed")
+    known = Usage(
+        input_tokens=4, total_tokens=7, cost_amount=0.5, currency="USD", source="provider"
+    )
+    measured = await journal.begin_attempt(second.id, "measured", kind="model")
+    await journal.finish_attempt(measured.id, "succeeded", usage=known)
+    await journal.finish_invocation(first.id, "waiting_input")
+    await journal.reopen_invocation(first.id, run.id, run.generation)
+    retry = await journal.begin_attempt(first.id, "retry", kind="model")
+    await journal.finish_attempt(retry.id, "succeeded", usage=known)
+
+    reads = ExecutionReads(journal.database)
+    assert (await reads.invocation(first.id)).usage == Usage()
+    assert (await reads.invocation(second.id)).usage == known
+    assert (await app.state.runs.get(run.id)).usage == Usage()
+
+
+async def test_usage_merges_tokens_independently_of_currency_and_estimation(app, execution):
+    run, journal, invocation, _ = execution
+    for n, (source, currency) in enumerate((("provider", "USD"), ("local_estimate", "EUR"))):
+        attempt = await journal.begin_attempt(invocation.id, f"attempt:{n}", kind="model")
+        await journal.finish_attempt(
+            attempt.id,
+            "succeeded",
+            usage=Usage(
+                input_tokens=5,
+                output_tokens=None if n else 2,
+                total_tokens=7,
+                cost_amount=0.25,
+                currency=currency,
+                estimated=n == 1,
+                source=source,
+            ),
+        )
+    expected = Usage(input_tokens=10, total_tokens=14, source="local_estimate", estimated=True)
+    assert (await app.state.runs.get(run.id)).usage == expected
+    assert (await ExecutionReads(journal.database).invocation(invocation.id)).usage == expected

@@ -1,6 +1,11 @@
 """Aggregate deduplicated usage without representing missing data as zero."""
 
-from zeekagent.domain.runs import Usage
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.execution import Invocation
+from zeekagent.domain.runs import Run, Usage
+from zeekagent.modules.storage.internal.persistence.execution_tables import attempts, usage_records
 
 
 def aggregate_usage(items: list[Usage]) -> Usage:
@@ -31,4 +36,32 @@ def aggregate_usage(items: list[Usage]) -> Usage:
             if any(item.source == "local_estimate" for item in items)
             else "provider"
         ),
+    )
+
+
+async def append_usage(
+    connection: AsyncConnection, run: Run, invocation: Invocation, actual: Usage
+) -> tuple[Usage, Usage]:
+    """Fold one newly sealed attempt into both snapshots before inserting its usage fact."""
+    # An empty journal and a provider returning no usage share the same public representation.
+    # Only in that case do we need an indexed existence check. Never interpret missing as zero.
+    empty = Usage()
+    prior_run = prior_invocation = True
+    if actual != empty and (run.usage == empty or invocation.usage == empty):
+        previous = (
+            select(attempts.c.id)
+            .join(usage_records, usage_records.c.attempt_id == attempts.c.id)
+            .where(attempts.c.run_id == run.id, attempts.c.kind == "model")
+        )
+        prior_run, prior_invocation = (
+            await connection.execute(
+                select(
+                    previous.exists(),
+                    previous.where(attempts.c.invocation_id == invocation.id).exists(),
+                )
+            )
+        ).one()
+    return (
+        aggregate_usage([run.usage, actual] if prior_run else [actual]),
+        aggregate_usage([invocation.usage, actual] if prior_invocation else [actual]),
     )

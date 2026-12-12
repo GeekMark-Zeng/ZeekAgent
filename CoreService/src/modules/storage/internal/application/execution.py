@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import insert, select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Attempt, Invocation
@@ -15,7 +15,7 @@ from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.application.task_answers import record_task_answer
-from zeekagent.modules.storage.internal.application.usage import aggregate_usage
+from zeekagent.modules.storage.internal.application.usage import append_usage
 from zeekagent.modules.storage.internal.persistence import execution_tables as tables
 from zeekagent.modules.storage.internal.persistence.agent_task_leases import (
     TaskLease,
@@ -270,10 +270,14 @@ class ExecutionJournal:
                     )
             number = 1 + int(
                 await transaction.connection.scalar(
-                    select(func.coalesce(func.max(tables.attempts.c.attempt_number), 0)).where(
+                    select(tables.attempts.c.attempt_number)
+                    .where(
+                        tables.attempts.c.run_id == run.id,
                         tables.attempts.c.invocation_id == invocation_id,
                         tables.attempts.c.kind == kind,
                     )
+                    .order_by(tables.attempts.c.ordinal.desc())
+                    .limit(1)
                 )
                 or 0
             )
@@ -384,6 +388,9 @@ class ExecutionJournal:
             if attempt.kind == "model":
                 usage_id = new_id("usage")
                 actual = usage or Usage()
+                cumulative, own = await append_usage(
+                    transaction.connection, run, invocation, actual
+                )
                 await transaction.connection.execute(
                     insert(tables.usage_records).values(
                         id=usage_id,
@@ -393,21 +400,6 @@ class ExecutionJournal:
                         model_ref=attempt.model_ref,
                         usage_json=actual.model_dump(mode="json"),
                     )
-                )
-                rows = (
-                    await transaction.connection.execute(
-                        select(
-                            tables.usage_records.c.invocation_id, tables.usage_records.c.usage_json
-                        ).where(tables.usage_records.c.run_id == run.id)
-                    )
-                ).all()
-                cumulative = aggregate_usage([Usage.model_validate(row.usage_json) for row in rows])
-                own = aggregate_usage(
-                    [
-                        Usage.model_validate(row.usage_json)
-                        for row in rows
-                        if row.invocation_id == invocation.id
-                    ]
                 )
                 invocation = await self._save_invocation(
                     transaction, invocation.model_copy(update={"usage": own})
@@ -477,6 +469,7 @@ class ExecutionJournal:
             if await transaction.connection.scalar(
                 select(tables.attempts.c.id)
                 .where(
+                    tables.attempts.c.run_id == invocation.run_id,
                     tables.attempts.c.invocation_id == invocation_id,
                     tables.attempts.c.status == "running",
                 )
@@ -527,6 +520,7 @@ class ExecutionJournal:
                 await transaction.connection.scalar(
                     select(tables.attempts.c.id)
                     .where(
+                        tables.attempts.c.run_id == invocation.run_id,
                         tables.attempts.c.invocation_id == invocation_id,
                         tables.attempts.c.status == "running",
                     )
