@@ -1,19 +1,16 @@
 """Own explicit native OAuth transactions independently of HTTP callback lifetimes."""
 
+from __future__ import annotations
+
 import asyncio
 import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 import httpx2
-from mcp.shared.auth import (
-    AuthorizationCodeResult,
-    OAuthClientInformationFull,
-    OAuthClientMetadata,
-)
 from pydantic import AnyHttpUrl
 from sqlalchemy import func, insert, or_, select
 
@@ -23,17 +20,30 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.mcp import McpServer, http_endpoint
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
-from zeekagent.modules.capabilities.mcp.api.mcp_session import McpSession
-from zeekagent.modules.capabilities.mcp.api.mcp_transports import native_client
-from zeekagent.modules.capabilities.mcp.api.oauth_http import GuardedOAuth, require_secure_endpoint
-from zeekagent.modules.capabilities.mcp.api.oauth_provider import native_oauth_provider
 from zeekagent.modules.capabilities.mcp.api.oauth_runtime import RefreshingOAuth
+from zeekagent.modules.capabilities.mcp.api.session_factory import prepare_session
 from zeekagent.modules.execution.internal.application.credentials import CredentialService
 from zeekagent.modules.execution.internal.application.mcp_servers import McpServerService
-from zeekagent.modules.execution.internal.integrations.oauth_storage import NativeOAuthStorage
 from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.oauth_tables import authorizations
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
+
+if TYPE_CHECKING:
+    from mcp.shared.auth import AuthorizationCodeResult
+
+    from zeekagent.modules.execution.internal.integrations.oauth_storage import NativeOAuthStorage
+
+
+def _storage_type() -> type[NativeOAuthStorage]:
+    try:
+        from zeekagent.modules.execution.internal.integrations.oauth_storage import (
+            NativeOAuthStorage,
+        )
+    except ImportError as exc:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The MCP OAuth adapter is unavailable.", 503
+        ) from exc
+    return NativeOAuthStorage
 
 
 class AuthorizationDenied(Exception):
@@ -113,10 +123,19 @@ class AuthorizationService:
         self.ttl_seconds = ttl_seconds or self.settings.oauth.authorization_ttl_seconds
         self.pending: dict[str, PendingAuthorization] = {}
         self.storage_locks: dict[str, asyncio.Lock] = {}
+        self._oauth_type: type[NativeOAuthStorage] | None = None
         self.flow_locks: dict[str, asyncio.Lock] = {}
 
+    async def _storage(
+        self, server: McpServer, *, fresh_key: str | None = None
+    ) -> NativeOAuthStorage:
+        if self._oauth_type is None:
+            self._oauth_type = await asyncio.to_thread(_storage_type)
+        return self.storage(server, fresh_key=fresh_key)
+
     def storage(self, server: McpServer, *, fresh_key: str | None = None) -> NativeOAuthStorage:
-        return NativeOAuthStorage(
+        storage_type = self._oauth_type or _storage_type()
+        return storage_type(
             self.credentials,
             server,
             self.storage_locks.setdefault(server.id, asyncio.Lock()),
@@ -161,7 +180,10 @@ class AuthorizationService:
                             authorizations.c.status == "pending",
                         )
                     )
-                token = None if pending else await self.storage(server).get_tokens()
+                token = None
+                if not pending:
+                    storage = await self._storage(server)
+                    token = await storage.get_tokens()
                 usable = token is not None and (
                     token.expires_in is None
                     or token.expires_in > 0
@@ -184,7 +206,12 @@ class AuthorizationService:
             raise ServiceError(
                 ErrorCode.CREDENTIAL_UNAVAILABLE, "This server does not use HTTP OAuth.", 503
             )
-        storage = self.storage(server)
+        storage = await self._storage(server)
+        from mcp.shared.auth import OAuthClientMetadata
+
+        from zeekagent.modules.capabilities.mcp.api.oauth_http import GuardedOAuth
+        from zeekagent.modules.capabilities.mcp.api.oauth_provider import native_oauth_provider
+
         _, callback_url = self.callback_url(server.id)
         configured_token_url = definition.auth.token_url
 
@@ -430,7 +457,15 @@ class AuthorizationService:
             server = McpServer.model_validate(payload["server"])
             definition = server.connection
             assert definition.transport != "stdio" and definition.auth.type == "oauth2"
-            storage = self.storage(server, fresh_key=identifier)
+            storage = await self._storage(server, fresh_key=identifier)
+            from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata
+
+            from zeekagent.modules.capabilities.mcp.api.oauth_http import (
+                GuardedOAuth,
+                require_secure_endpoint,
+            )
+            from zeekagent.modules.capabilities.mcp.api.oauth_provider import native_oauth_provider
+
             scopes = list(dict.fromkeys([*definition.auth.scopes, *payload["scopes"]]))
             expected_authorization_url = definition.auth.authorization_url
             metadata = OAuthClientMetadata(
@@ -524,7 +559,7 @@ class AuthorizationService:
                 provider, definition, storage, lambda: self.authorize_source(server)
             )
             async with self.flow_locks.setdefault(server.id, asyncio.Lock()):
-                client = await native_client(
+                actor = await prepare_session(
                     definition,
                     self.credentials,
                     server.source.scope_id,
@@ -534,7 +569,6 @@ class AuthorizationService:
                     oauth=guarded,
                     max_response_bytes=self.settings.max_request_bytes,
                 )
-                actor = McpSession(client)
                 try:
                     await actor.start()
                 finally:
@@ -633,6 +667,8 @@ class AuthorizationService:
         if error:
             entry.callback.set_exception(AuthorizationDenied("Authorization was denied."))
         else:
+            from mcp.shared.auth import AuthorizationCodeResult
+
             entry.callback.set_result(
                 AuthorizationCodeResult(code=code or "", state=state, iss=issuer)
             )

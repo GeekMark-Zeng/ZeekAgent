@@ -1,13 +1,20 @@
 """Decode committed or user-reconciled MCP results with the same native type contracts."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from langchain_core.messages import ToolMessage
-from mcp.types import CallToolResult, ElicitRequest, InputRequiredResult
 from pydantic import JsonValue
 
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.modules.capabilities.web.api.web_content import response_object
 
-McpReceipt = ToolMessage | CallToolResult | InputRequiredResult
+if TYPE_CHECKING:
+    from mcp.types import CallToolResult, InputRequiredResult
+
+    McpReceipt = ToolMessage | CallToolResult | InputRequiredResult
 
 
 def receipt_artifact_id(operation: Operation, result: JsonValue) -> str:
@@ -31,6 +38,13 @@ def decode_receipt(operation: Operation, result: JsonValue, data: bytes) -> McpR
         if message.name != operation.normalized_action.get("tool_id"):
             raise ValueError("The tool receipt names a different tool.")
         return message
+    try:
+        from mcp.types import CallToolResult, ElicitRequest, InputRequiredResult
+    except ImportError as exc:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The MCP receipt decoder is unavailable.", 503
+        ) from exc
+
     # Stored SDK dumps use field names; protocol JSON uses aliases. Accept both.
     marker = value.get("resultType", value.get("result_type"))
     if "resultType" in value and "result_type" in value and value["result_type"] != marker:

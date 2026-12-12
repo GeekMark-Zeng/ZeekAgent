@@ -5,8 +5,6 @@ import json
 import socket
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import anyio
@@ -18,6 +16,9 @@ from mcp.shared.message import SessionMessage
 from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
+from zeekagent.modules.capabilities.mcp.api.container_mcp import (
+    ContainerMcpSpec as ContainerMcpSpec,
+)
 from zeekagent.modules.capabilities.processes.api.container_egress import EgressBridge, ProxyChannel
 from zeekagent.modules.capabilities.processes.api.container_engine import (
     connect_engine,
@@ -27,18 +28,6 @@ from zeekagent.modules.capabilities.processes.api.container_engine import (
 )
 from zeekagent.modules.capabilities.processes.api.container_stream import ContainerStream
 from zeekagent.modules.contracts.api.threads import joined_thread
-
-
-@dataclass(frozen=True)
-class ContainerMcpSpec:
-    settings: SandboxSettings
-    root: Path
-    cwd: Path
-    data_dir: Path
-    operation_id: str
-    environment_id: str
-    read_only: bool = True
-    network_targets: tuple[NetworkTarget, ...] = ()
 
 
 def mcp_options(

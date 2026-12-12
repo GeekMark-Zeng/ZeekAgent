@@ -25,7 +25,8 @@ async def test_native_catalog_change_requires_new_digest_approval(connections_ap
         return ManagedMcpClient(server)
 
     monkeypatch.setattr(
-        "zeekagent.modules.execution.internal.application.mcp_connections.native_client", native
+        "zeekagent.modules.capabilities.mcp.internal.integrations.mcp_transports.native_client",
+        native,
     )
     await connect(connections_api)
     await decide(client, await wait_review(connections_api))

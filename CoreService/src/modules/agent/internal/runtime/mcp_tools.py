@@ -1,8 +1,10 @@
 """Run-owned MCP dispatch with frozen schemas, current gates, and durable receipts."""
 
+from __future__ import annotations
+
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
@@ -18,7 +20,6 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.modules.capabilities.mcp.api.mcp_receipts import decode_receipt
 from zeekagent.modules.capabilities.mcp.api.mcp_rounds import round_hook
-from zeekagent.modules.capabilities.mcp.api.mcp_session import McpSession
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.approvals import ApprovalService
@@ -32,6 +33,9 @@ from zeekagent.modules.execution.api.review_dispatch import reviewed_result
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.execution.api.tool_artifacts import publish_tool_artifact
 from zeekagent.modules.storage.api.mcp_tables import mcp_connections, mcp_tools
+
+if TYPE_CHECKING:
+    from zeekagent.modules.capabilities.mcp.api.mcp_session import McpSession
 
 
 def writable_container(binding: McpToolBinding) -> bool:
@@ -225,7 +229,7 @@ class McpTools:
             artifact_id = operation.result.get("artifact_id")
             if isinstance(artifact_id, str):
                 _, data = await self.artifacts.content(artifact_id)
-                result = decode_receipt(operation, operation.result, data)
+                result = await asyncio.to_thread(decode_receipt, operation, operation.result, data)
                 assert isinstance(result, ToolMessage)
                 return result.model_copy(update={"tool_call_id": call.tool_call_id})
         if operation.status != "not_started":

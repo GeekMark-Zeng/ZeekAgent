@@ -1,5 +1,6 @@
 """Reject unusable successful reconciliation before consuming an unknown operation."""
 
+import asyncio
 from dataclasses import dataclass, field
 
 from pydantic import JsonValue
@@ -113,7 +114,7 @@ async def prepare_resolution_artifacts(
                 and artifact.origin.get("operation_id") != operation.id
             ) or artifact.origin.get("run_id", operation.run_id) != operation.run_id:
                 raise ValueError("The saved artifact belongs to another operation.")
-            decode_receipt(operation, request.result, data)
+            await asyncio.to_thread(decode_receipt, operation, request.result, data)
             prepared.artifacts[identifier] = artifact
             return prepared
         async with service.database.engine.connect() as connection:

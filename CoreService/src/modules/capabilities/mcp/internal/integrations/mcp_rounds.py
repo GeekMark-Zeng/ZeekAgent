@@ -1,16 +1,11 @@
 """Expose a round hook through the native client's public session interface."""
 
-from collections.abc import Awaitable, Callable
-from contextvars import ContextVar
 from typing import Any, cast
 
 from fastmcp.client import Client
 from mcp import ClientSession
 
-RoundHook = Callable[
-    [Callable[..., Awaitable[Any]], tuple[Any, ...], dict[str, Any]], Awaitable[Any]
-]
-round_hook: ContextVar[RoundHook | None] = ContextVar("mcp_round_hook", default=None)
+from zeekagent.modules.capabilities.mcp.api.mcp_rounds import round_hook
 
 
 class SessionProxy:

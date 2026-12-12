@@ -1,8 +1,10 @@
 """Admit session-scoped MCP connections and publish only explicitly approved tool catalogs."""
 
+from __future__ import annotations
+
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
 from sqlalchemy import insert, select
@@ -21,8 +23,7 @@ from zeekagent.domain.mcp import (
 )
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
-from zeekagent.modules.capabilities.mcp.api.mcp_session import McpSession
-from zeekagent.modules.capabilities.mcp.api.mcp_transports import native_client
+from zeekagent.modules.capabilities.mcp.api.session_factory import prepare_session
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.internal.application.credentials import CredentialService
 from zeekagent.modules.execution.internal.application.job_approvals import JobApprovalService
@@ -43,6 +44,9 @@ from zeekagent.modules.storage.api.pagination import Paginator
 from zeekagent.modules.storage.api.resource_records import session_record
 from zeekagent.modules.storage.api.resource_tables import resource_catalog
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
+
+if TYPE_CHECKING:
+    from zeekagent.modules.capabilities.mcp.api.mcp_session import McpSession
 
 
 class McpConnectionService:
@@ -443,7 +447,7 @@ class McpConnectionService:
                             ),
                         )
 
-            client = await native_client(
+            actor = await prepare_session(
                 server.connection,
                 self.credentials,
                 str(lease.payload["workspace_id"])
@@ -453,7 +457,8 @@ class McpConnectionService:
                 transport=self.transport,
                 timeout_seconds=self.settings.limits.tool_timeout_seconds,
                 max_response_bytes=self.settings.max_request_bytes,
-                on_tools_changed=lambda: actor.notify_catalog_changed() if actor else None,
+                catalog_changed=catalog_changed,
+                disconnected=disconnected,
                 container_spec=container_binding.spec(self.settings.data_dir, operation.id)
                 if container_binding is not None
                 else None,
@@ -464,7 +469,6 @@ class McpConnectionService:
                 else None,
             )
             effect = await self.operations.record_start(operation.id, operation.version)
-            actor = McpSession(client, catalog_changed=catalog_changed, disconnected=disconnected)
             self.live[identifier] = actor
             await actor.start()
             await authorize()

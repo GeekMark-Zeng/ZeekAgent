@@ -1,5 +1,10 @@
-"""Public exports for integrations.mcp_rounds."""
+"""The per-call authorization hook is independent of the native transport."""
 
-from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_rounds import (
-    round_hook as round_hook,
-)
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
+from typing import Any
+
+RoundHook = Callable[
+    [Callable[..., Awaitable[Any]], tuple[Any, ...], dict[str, Any]], Awaitable[Any]
+]
+round_hook: ContextVar[RoundHook | None] = ContextVar("mcp_round_hook", default=None)

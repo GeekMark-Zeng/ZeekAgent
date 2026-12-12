@@ -4,7 +4,6 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from mcp.types import CallToolResult, InputRequiredResult
 from pydantic import TypeAdapter
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -34,6 +33,8 @@ class McpRounds:
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
     ) -> Any:
+        from mcp.types import CallToolResult, InputRequiredResult
+
         encoded = TypeAdapter(dict[str, Any]).dump_python(
             {"args": list(args), "kwargs": kwargs}, mode="json"
         )
@@ -61,7 +62,7 @@ class McpRounds:
             artifact_id = operation.result.get("artifact_id")
             if isinstance(artifact_id, str):
                 _, data = await self.operations.artifacts.content(artifact_id)
-                return decode_receipt(operation, operation.result, data)
+                return await asyncio.to_thread(decode_receipt, operation, operation.result, data)
         if operation.status != "not_started":
             raise ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,
