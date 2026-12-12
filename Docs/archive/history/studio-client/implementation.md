@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 仅悬停展示逐条消息时间
+
+普通会话与 HyperAgent 均在鼠标移入消息时显示本条时间，移出后收起。保留跨日和长间隔的分组时间。普通会话署名保持靠右，隐藏的时间和复制图标不挤占短消息气泡。
+
+在 820、680 和 390 px 宽的 Electron 测试窗中，修改前五条消息始终显示时间。修改后依次检查静止、悬停用户消息、悬停 Agent 回复和移出，分别显示零、一、一、零个逐条时间，所有气泡的位置和宽度保持不变。
+
 ## 2026-12-12 跨页差异的位置索引
 
 比较服务利用已有行索引返回变更区间，保留原文档句柄、工作区与任务权限检查。补充可选返回字段及 OpenAPI 1.0.0-rc.182，重新生成客户端契约和字段参考。

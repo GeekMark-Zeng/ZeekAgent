@@ -72,6 +72,10 @@
   border: 0;
 }
 .hyper-dialogue .message { margin-block-end: var(--space-3); }
+.hyper-dialogue .message:has(> .message-footer time) {
+  gap: 2px;
+  margin-block-end: var(--space-1);
+}
 .hyper-dialogue .message.user { margin-block-start: var(--space-4); }
 .hyper-dialogue .message.user:first-child { margin-block-start: 0; }
 .hyper-chat-welcome > svg {
@@ -83,16 +87,12 @@
   border-radius: var(--shell-radius);
   margin-bottom: var(--space-4);
 }
-.hyper-dialogue .message.user > .message-content {
-  align-self: flex-end;
-  max-inline-size: 100%;
-}
 .hyper-dialogue .message > .message-footer {
   min-height: 0;
   min-width: 0;
   gap: 5px;
   padding-inline: 4px;
-  line-height: 18px;
+  line-height: max(18px, 1.35em);
 }
 .hyper-dialogue .message > .message-footer:empty { display: none; }
 .hyper-dialogue .message-footer .icon-button {

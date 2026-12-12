@@ -54,6 +54,8 @@
 }
 .message:is(.user, .dispatch-bubble) .message-content {
   flex: 0 1 auto;
+  align-self: flex-end;
+  max-inline-size: 100%;
   padding: var(--space-3) var(--space-4);
   background: var(--blue-soft);
   border-radius: var(--shell-radius);
@@ -193,12 +195,23 @@ button.message-sender:is(:hover, :focus-visible) {
   color: var(--faint);
   white-space: nowrap;
   user-select: none;
+  opacity: 0;
+}
+.message:hover > .message-footer time {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .message-footer time {
+    transition: opacity 110ms var(--ease-out);
+  }
 }
 .message:is(.user, .dispatch-bubble) .message-footer {
   justify-content: flex-end;
   flex-wrap: wrap;
   padding-right: 2px;
 }
+.message:is(.user, .dispatch-bubble) > .message-footer time { order: 1; }
+.message-footer > :is(.message-sender, .dispatch-message-meta) { order: 2; }
 .message-footer .icon-button {
   width: 26px;
   height: 26px;
