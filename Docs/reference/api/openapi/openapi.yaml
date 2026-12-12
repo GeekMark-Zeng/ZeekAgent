@@ -1415,6 +1415,8 @@ components:
     HyperContextPassage: {$ref: './schemas/hyper-context.yaml#/HyperContextPassage'}
     HyperContextInputPassages: {$ref: './schemas/hyper-context.yaml#/HyperContextInputPassages'}
     HyperWorkspaceEvidence: {$ref: './schemas/hyper-deliveries.yaml#/HyperWorkspaceEvidence'}
+    EventPosition:
+      $ref: ./schemas/hyper-notifications.yaml#/EventPosition
   parameters:
     IfMatch:
       $ref: ./parameters/request.yaml#/IfMatch

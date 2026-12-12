@@ -1,5 +1,6 @@
 import type { OperationId } from "../contracts/operation-types";
 import type { ServiceEvent } from "../bridge/protocol";
+import { mergePositions, noticePosition } from "./event-position";
 import { runOperationQueries, workspaceIntakeQueries, type CoreApi, type RefreshScope } from "./api";
 
 const modelAttempts: Partial<Record<string, readonly OperationId[]>> = {
@@ -132,6 +133,8 @@ export class EventRefresh {
   >();
   private publications = new Set<string>();
   private publicationTimer: ReturnType<typeof setTimeout> | undefined;
+  private replayNotices = new Set<string>();
+  private replayTimer: ReturnType<typeof setTimeout> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly api: CoreApi) {}
   accept(event: ServiceEvent) {
@@ -254,9 +257,13 @@ export class EventRefresh {
               ? event.payload.task_id
               : undefined;
           const key = JSON.stringify([operation, objective_id, task_id]);
-          if (event.type === "hyper.notification.published" && operation === "listHyperNotifications") {
-            this.publications.add(key);
-            if (!this.publicationTimer) this.publicationTimer = setTimeout(() => this.flushPublications(), 32);
+          if (operation === "listHyperNotifications") {
+            this.scheduleNotices(event.type, key);
+            const pending = this.pending.get(key);
+            const position = noticePosition(event);
+            const eventPosition = pending ? mergePositions(pending.scope?.eventPosition, position) : position;
+            this.pending.set(key, { operation, scope: { objective_id, eventPosition } });
+            continue;
           }
           if (event.type === "hyper.context.recorded" && typeof event.payload.decision_id === "string") {
             const pending = this.pending.get(key);
@@ -308,23 +315,41 @@ export class EventRefresh {
       this.pending.set(JSON.stringify([operation, conversation_id]), { operation, scope: { conversation_id } });
     }
   }
-  // Only a newly published message may bring its own read forward. Replaying ordinary
-  // changes must not speed up every other query or restart either refresh window.
-  private flushPublications() {
-    this.publicationTimer = undefined;
+  private scheduleNotices(type: string, key: string) {
+    if (type === "hyper.notification.published") {
+      this.publications.add(key);
+      this.publicationTimer ??= setTimeout(() => {
+        this.publicationTimer = undefined;
+        this.flushNotices(this.publications);
+      }, 32);
+    } else if (type === "hyper.notification.changed" && this.pending.has(key)) {
+      // The current list can already contain a new approval whose publication is
+      // behind older events. Keep one early read per ordinary window, even after
+      // it fires. Later changes still get the normal reconciliation at 250 ms.
+      this.replayNotices.add(key);
+      this.replayTimer ??= setTimeout(() => this.flushNotices(this.replayNotices, true), 100);
+    }
+  }
+  private flushNotices(keys: Set<string>, lookAhead = false) {
     const refreshed = new Set<string>();
-    for (const key of this.publications) {
+    for (const key of keys) {
       const query = this.pending.get(key);
       if (!query) continue;
       this.pending.delete(key);
-      this.api.refresh(query.operation, query.scope, refreshed);
+      // An old snapshot can cover every event seen so far and still miss a new
+      // approval at the tail. Only the bounded look-ahead bypasses that boundary.
+      const scope = lookAhead ? { objective_id: query.scope?.objective_id } : query.scope;
+      this.api.refresh(query.operation, scope, refreshed);
     }
-    this.publications.clear();
+    keys.clear();
   }
   private cancelPublications() {
     clearTimeout(this.publicationTimer);
     this.publicationTimer = undefined;
     this.publications.clear();
+    clearTimeout(this.replayTimer);
+    this.replayTimer = undefined;
+    this.replayNotices.clear();
   }
   private flush() {
     this.timer = undefined;

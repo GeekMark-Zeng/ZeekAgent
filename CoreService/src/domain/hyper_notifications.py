@@ -6,6 +6,7 @@ from typing import Literal, Self
 from pydantic import ConfigDict, Field, StrictBool, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from zeekagent.domain.events import EventPosition
 from zeekagent.domain.hyper_objectives import HyperEpochRequest
 from zeekagent.domain.models import PositiveInt, StrictModel
 
@@ -72,6 +73,9 @@ class HyperNotification(StrictModel):
 class HyperNotificationPage(StrictModel):
     items: list[HyperNotification]
     unread_count: int = Field(ge=0)
+    event_position: EventPosition | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     reminder_count: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     next_cursor: str | None = None
 

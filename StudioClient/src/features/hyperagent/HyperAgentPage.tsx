@@ -23,7 +23,7 @@ import { RestoreReview } from "./RestoreReview";
 import { StartupRecoveryNotice } from "./StartupRecoveryNotice";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { SynthesisCard } from "./DeliveryCards";
-import { ObjectiveConversation } from "./ObjectiveConversation";
+import { ObjectiveConversation, objectiveDraftSlot } from "./ObjectiveConversation";
 import { QueryError } from "./QueryError";
 import {
   ObjectiveStatusDrawer,
@@ -538,7 +538,7 @@ function Coordination({
             delivery: (receipt, revision) => select(id, { kind: "delivery", id: receipt, revision }) }}>
           <div className="hyper-conversation-grid">
             <ObjectiveConversation
-              key={JSON.stringify([id, draftSession, activeChat])}
+              key={objectiveDraftSlot(scope, epoch, id, activeChat, draftSession)}
               id={id}
               conversation={activeChat}
               unread={unread}

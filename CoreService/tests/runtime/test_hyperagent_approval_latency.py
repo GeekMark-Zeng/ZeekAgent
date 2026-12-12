@@ -23,6 +23,9 @@ from tests.runtime.hyperagent_browser_resources import BrowserReplayGroup
 from tests.runtime.hyperagent_packaged_inventory import close_packaged_studio
 from tests.runtime.test_hyperagent_studio_workload import HELPERS, STUDIO, milestone
 from zeekagent.domain.events import EventDraft
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events import (
+    notification_event,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inbox, notifications
 from zeekagent.modules.storage.internal.persistence.tables import events
 from zeekagent.modules.storage.internal.persistence.transactions import Transaction
@@ -39,6 +42,7 @@ class StudioReads:
         self.app = app
         self.cursors = []
         self.served = {}
+        self.conversation_reads = 0
         self.wait_sequence = 0
         self.caught_up = asyncio.Event()
 
@@ -52,6 +56,8 @@ class StudioReads:
         )
         if not feed and not conversation_page:
             return await self.app(scope, receive, send)
+        if conversation_page:
+            self.conversation_reads += 1
         requested = milliseconds()
         body = bytearray()
 
@@ -153,16 +159,11 @@ async def ordinary_burst(database, goal, item, anchor, count):
             "source_version": 1,
         },
     )
-    reminder = EventDraft(
-        type="hyper.notification.changed",
-        payload={
-            "objective_id": goal,
-            "notification_id": anchor,
-            "semantic_revision": 1,
-        },
-    )
     # Replay native progress and a previously settled notice. Neither changes its source state.
     async with database.transaction() as tx:
+        reminder = notification_event(
+            "hyper.notification.changed", goal, anchor, 1, epoch=await tx.event_epoch()
+        )
         await tx.append_events([progress, reminder] * (count // 2))
         last = await tx.connection.scalar(select(func.max(events.c.sequence)))
     return last, milliseconds()
@@ -361,7 +362,14 @@ async def test_two_approvals_reach_the_pending_inbox_during_ordinary_event_repla
             ),
         }
     (tmp_path / "approval-latency.json").write_text(
-        json.dumps({"burst": burst, "statistics": results, "samples": rows})
+        json.dumps(
+            {
+                "burst": burst,
+                "conversation_reads": traffic.conversation_reads,
+                "statistics": results,
+                "samples": rows,
+            }
+        )
     )
     print(json.dumps(results), flush=True)
     assert results["backlog"]["pairs_before_replay_drained"] > 0, (

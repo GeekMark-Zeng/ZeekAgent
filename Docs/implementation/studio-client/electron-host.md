@@ -76,6 +76,8 @@ Toast 使用[右上角三条队列](notifications-and-feedback.md)，保留独�
 
 HyperAgent 的已读回执在 250 ms 的固定窗口内合并，只刷新会话列表、对应会话和提醒计数。新对话轮次更新会话列表、对应会话及其轮次和输入。会话删除会改变其他界面能看到的工单和目标，此时仍完整核对可见资源。缺少归属的事件仍走保守刷新路径。[事件刷新回归](../../../StudioClient/tests/agent-event-refresh.test.ts)
 
+已发布的通知单独合并 32 ms。连续回放同一目标的通知变动时，每个普通刷新窗口最多在 100 ms 处先读取一次受影响的通知，避免新审批等待所有旧事件。已返回和正在进行的查询都按[通知读取位置](../../reference/api/api-events.md)核对是否仍需刷新。手动重读、读取失败、跨代次或缺少元数据时继续查询。焦点和草稿按同一归属保留，目标详情迟到不会替换用户正在阅读的对话区。
+
 每个订阅同时只有一个待确认包。preload 在分发第一条消息之前核对整组的订阅标识和类型，严格按原顺序调用页面的单条事件回调。处理过程中取消或替换订阅会停止分发。只有全部成功才发送一次带代次和序号的确认，主进程随后更新重连游标。后续帧损坏时先交付可解码的有效前缀，再通知错误。读取器不返回原始连接，渲染器也没有新增批量 IPC 方法。参见[传输测试](../../../StudioClient/tests/desktop-transport.test.ts)与[预加载回调测试](../../../StudioClient/tests/desktop-stream-bridge.test.ts)。
 
 应用固定使用 `studio://app/`，资源解析校验实际路径，拒绝穿越与越界链接。开启 `sandbox`、`contextIsolation` 和 `webSecurity`，关闭 Node integration、webview、任意导航及任意弹窗；生产构建关闭 DevTools。开发模式仅允许固定 Vite 来源。

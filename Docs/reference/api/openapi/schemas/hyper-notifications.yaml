@@ -119,6 +119,22 @@ HyperNotificationMember:
   - id
   - state
   title: HyperNotificationMember
+EventPosition:
+  type: object
+  description: Last event visible to this read. It cannot authorize an action or resume a stream.
+  properties:
+    database_epoch:
+      type: string
+      minLength: 1
+      maxLength: 256
+    sequence:
+      type: integer
+      minimum: 0
+  required:
+  - database_epoch
+  - sequence
+  additionalProperties: false
+  title: EventPosition
 HyperNotificationPage:
   properties:
     items:
@@ -130,6 +146,11 @@ HyperNotificationPage:
       type: integer
       minimum: 0.0
       title: Unread Count
+    event_position:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/EventPosition
+      - type: 'null'
+      description: Returned only when include_event_position is true.
     reminder_count:
       anyOf:
       - type: integer
@@ -279,6 +300,11 @@ HyperNotificationSources:
 HyperNotificationEventPayload:
   type: object
   properties:
+    database_epoch:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Database generation of the notification change. Older events may omit it.
     objective_id:
       type: string
       minLength: 1

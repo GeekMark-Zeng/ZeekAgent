@@ -110,6 +110,7 @@ class NotificationPort(Protocol):
         include_stage_previews: bool = False,
         include_execution_summaries: bool = False,
         conversation_id: str | None = None,
+        include_event_position: bool = False,
     ) -> HyperNotificationPage: ...
     async def sources(
         self, identity: str, limit: int, cursor: str | None

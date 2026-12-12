@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-21
+reviewed: 2026-12-12
 ---
 
 # CoreService SSE 事件参考
@@ -13,7 +13,9 @@ reviewed: 2026-11-21
 
 人工处理原生运行的未知操作，或执行器在恢复期间写入后续结果时，服务在同一事务发布 `run.recovery.changed`。载荷包含操作编号、版本、原执行代次、当前状态，以及结果来自用户还是执行器。信封归属当前 Run。已托管的工作区另有指向所属工单的 `hyper.task.changed`。客户端可按编号重读这项操作和本运行的列表。重复提交同一决定返回原回执，同时只产生一份变化通知。恢复原检查点需要独立的用户决定。
 
-`hyper.notification.published` 表示协调通知已发布或出现新的业务修订，`hyper.notification.changed` 表示阅读回执或原待办状态发生变化。两种事件都只携带 `objective_id`、`notification_id` 和 `semantic_revision`。客户端刷新对应的通知查询，原生审批和回答在所属会话处理。[通知查询](operations.md#listhypernotifications)
+`hyper.notification.published` 表示协调通知已发布或出现新的业务修订，`hyper.notification.changed` 表示阅读回执或原待办状态发生变化。两种事件携带 `objective_id`、`notification_id` 和 `semantic_revision`，新增事件还带有 `database_epoch`。原生审批和回答仍在所属会话处理。
+
+[通知查询](operations.md#listhypernotifications)可以带 `include_event_position=true`。响应中的 `event_position` 与通知列表来自同一个只读快照。只有数据库代次相同且响应的 `sequence` 大于或等于事件序号，客户端才可以省略这次重复读取。旧事件或旧服务没有代次和位置时仍刷新资源。位置只用于判断读取结果是否覆盖事件，不能作为重连游标、审批凭证或已读回执。
 
 ## 子任务事件的三个分支
 

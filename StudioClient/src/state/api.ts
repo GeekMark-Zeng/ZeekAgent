@@ -1,6 +1,8 @@
 import { request, type RequestOptions } from "../bridge/channel-client";
 import { ServiceError, type ServiceResponse, type ServiceEvent } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
+import type { EventPosition } from "../contracts/models/EventPosition";
+import { coversPosition, mergePositions } from "./event-position";
 import operations from "../contracts/operations.json";
 import {
   record,
@@ -30,6 +32,7 @@ export type RefreshScope = Pick<ServiceEvent, "run_id" | "session_id" | "invocat
   contextDecisions?: Set<string>;
   memory_id?: string;
   createdSessions?: Set<string>;
+  eventPosition?: EventPosition;
 };
 
 export const runOperationQueries = [
@@ -141,7 +144,7 @@ export class CoreApi {
   private queryListeners = new Map<string, Set<() => void>>();
   private pending = new Map<string, Promise<unknown>>();
   private revisions = new Map<string, number>();
-  private dirty = new Set<string>();
+  private dirty = new Map<string, EventPosition | undefined>();
   private epoch = 0;
   get connectionGeneration() {
     return this.epoch;
@@ -242,7 +245,7 @@ export class CoreApi {
       if (query) this.invalidate(operation, query.options);
       else {
         this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
-        if (this.pending.has(key)) this.dirty.add(key);
+        if (this.pending.has(key)) this.dirty.set(key, undefined);
         this.publish(key, { ...state, loaded: false, error: undefined });
       }
     }
@@ -300,7 +303,7 @@ export class CoreApi {
     const existing = this.cache.get(key);
     if (!force && existing?.loaded && !existing.error) return existing.data;
     if (this.pending.has(key)) {
-      if (force) this.dirty.add(key);
+      if (force) this.dirty.set(key, undefined);
       return this.pending.get(key)!;
     }
     const epoch = this.epoch;
@@ -361,7 +364,8 @@ export class CoreApi {
           this.pending.delete(key);
           if (!this.cache.has(key) && !this.queries.has(key))
             this.revisions.delete(key);
-          if (this.dirty.delete(key))
+          const target = this.dirty.get(key);
+          if (this.dirty.delete(key) && !this.coversEvent(key, target))
             void this.read(operation, options, true).catch(() => {});
         }
       });
@@ -383,6 +387,11 @@ export class CoreApi {
       loaded: true,
       loading: false,
     });
+  }
+  private coversEvent(key: string, target?: EventPosition) {
+    if (!target) return false;
+    const snapshot = this.cache.get(key);
+    return snapshot?.loaded && !snapshot.error && coversPosition(snapshot.data, target);
   }
   refresh(operation?: OperationId, scope?: RefreshScope, refreshed?: Set<string>) {
     for (const [key, query] of this.queries)
@@ -434,6 +443,17 @@ export class CoreApi {
             return !queried || !scope[key] || queried === scope[key];
           }))
       ) {
+        const position = scope?.eventPosition;
+        if (position) {
+          // A response may already cover later parts of a durable replay. Check
+          // every affected objective before deciding whether this key needs a read.
+          if (this.coversEvent(key, position)) continue;
+          if (this.pending.has(key)) {
+            const required = this.dirty.has(key) ? mergePositions(this.dirty.get(key), position) : position;
+            this.dirty.set(key, required);
+            continue;
+          }
+        }
         refreshed?.add(key);
         void this.read(query.operation, query.options, true).catch(() => {});
       }

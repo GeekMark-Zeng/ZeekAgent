@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.181; 541 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.181; 542 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1665,6 +1665,7 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | items | yes | `Array<Schemas["HyperNotification"]>` |  |
 | unread_count | yes | `number` | minimum: 0 |
+| event_position | no | `(Schemas["EventPosition"] \| null)` | Returned only when include_event_position is true. |
 | reminder_count | no | `(number \| null)` | Returned when the client requests the preference-filtered reminder count. |
 | next_cursor | no | `(string \| null)` |  |
 
@@ -1721,6 +1722,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| database_epoch | no | `string` | Database generation of the notification change. Older events may omit it.; minLength: 1; maxLength: 256 |
 | objective_id | yes | `string` | minLength: 1 |
 | notification_id | yes | `string` | minLength: 1 |
 | semantic_revision | yes | `number` | minimum: 1 |
@@ -7182,3 +7184,14 @@ Additional properties: false. Conditional definitions: none.
 | process_ids | yes | `Array<string>` |  |
 | workspace_id | yes | `string` |  |
 | workspace_name | yes | `string` |  |
+
+## EventPosition
+
+Last event visible to this read. It cannot authorize an action or resume a stream.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| database_epoch | yes | `string` | minLength: 1; maxLength: 256 |
+| sequence | yes | `number` | minimum: 0 |

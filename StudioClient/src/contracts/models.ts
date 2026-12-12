@@ -541,4 +541,5 @@ export interface Schemas {
   HyperContextPassage: import("./models/HyperContextPassage").HyperContextPassage;
   HyperContextInputPassages: import("./models/HyperContextInputPassages").HyperContextInputPassages;
   HyperWorkspaceEvidence: import("./models/HyperWorkspaceEvidence").HyperWorkspaceEvidence;
+  EventPosition: import("./models/EventPosition").EventPosition;
 }

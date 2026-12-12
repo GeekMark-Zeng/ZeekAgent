@@ -29,6 +29,7 @@ from tests.runtime.test_snapshot_continuation import answer
 from zeekagent.config import AppSettings
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.service.internal.application.database_maintenance import DatabaseMaintenance
+from zeekagent.modules.storage.api.event_log import EventScope
 from zeekagent.modules.storage.internal.persistence.hyperagent import notice_batches
 
 
@@ -109,13 +110,27 @@ async def test_reading_one_of_two_native_approvals_never_resolves_or_reads_its_p
         (work,) = await dispatched(client, goal, 1)
         await asyncio.wait_for(invoked.wait(), 8)
         native = await app.state.runs.get(work["run_id"])
+        scope = EventScope(exclude_deltas=True)
+        after = await app.state.events.start(scope, cursor=None, initial="tail")
         b = await request_approval(app, native, "entry-b")
+        snapshot = await page(client, objective_id=goal, include_event_position=True)
         a = await request_approval(app, native, "entry-a")
         assert (await request_approval(app, native, "entry-a")).id == a.id
         before = len(model_calls)
         result = await page(client, objective_id=goal)
         by_subject = {row["subject_id"]: row for row in result["items"]}
         assert set(by_subject) == {a.id, b.id} and result["unread_count"] == 2
+        assert "event_position" not in result
+        assert [item["subject_id"] for item in snapshot["items"]] == [b.id]
+        published = {
+            event.payload["notification_id"]: event
+            for event in (await app.state.events.read(scope, after)).events
+            if event.type == "hyper.notification.published"
+        }
+        earlier, later = (published[by_subject[item.id]["id"]] for item in (b, a))
+        position = snapshot["event_position"]
+        assert earlier.sequence <= position["sequence"] < later.sequence
+        assert position["database_epoch"] == earlier.payload["database_epoch"] == epoch
         assert await page(client, limit=0) == {"items": [], "unread_count": 2, "next_cursor": None}
         one = await page(client, objective_id=goal, limit=1)
         next_page = await page(client, objective_id=goal, limit=1, cursor=one["next_cursor"])

@@ -54,6 +54,13 @@
       schema:
         type: boolean
         default: false
+    - name: include_event_position
+      in: query
+      required: false
+      description: Include the committed event position covered by this notification page.
+      schema:
+        type: boolean
+        default: false
     - name: limit
       in: query
       required: false

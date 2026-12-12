@@ -35,7 +35,10 @@ async function observeInbox() {
   }, "ledger conversation");
   const seen = new Set();
   const observations = [];
-  globalThis.takeNoticePaints = () => observations.splice(0);
+  globalThis.takeNoticePaints = () => {
+    if (!log.isConnected) throw Error("The active transcript was detached while observing approval buttons");
+    return observations.splice(0);
+  };
   globalThis.stalledNoticeDetails = () => ({
     connected: log.isConnected,
     focused: document.hasFocus(),

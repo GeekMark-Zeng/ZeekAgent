@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => transport);
 import { CoreApi } from "../src/state/api";
+import { EventRefresh } from "../src/state/event-refresh";
 import { ServiceError } from "../src/bridge/protocol";
 import {
   validateBody,
@@ -19,6 +20,46 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it.each([
+    ["covered", "first", 42, 1],
+    ["ahead", "first", 43, 2],
+    ["restored", "other", 1, 2],
+    ["legacy", undefined, 10, 2],
+  ] as const)("reconciles a %s notice arriving during the foreground read", async (_, epoch, sequence, reads) => {
+    vi.useFakeTimers();
+    const api = new CoreApi();
+    const refresh = new EventRefresh(api);
+    try {
+      const options = { query: { conversation_id: "chat", include_event_position: true } };
+      api.watch("listHyperNotifications", options);
+      let respond!: (value: unknown) => void;
+      const current = { items: [{ id: "new" }], event_position: { database_epoch: "first", sequence: 42 } };
+      transport.request.mockResolvedValue(response(current)).mockImplementationOnce(() =>
+        new Promise(resolve => { respond = resolve; }));
+      const pending = api.read("listHyperNotifications", options);
+      const event = {
+        type: "hyper.notification.published", sequence, timestamp: "", event_id: "notice",
+        payload: { objective_id: "order", notification_id: "new", database_epoch: epoch },
+      };
+      refresh.accept(event);
+      vi.advanceTimersByTime(40);
+      respond(response(current));
+      await pending;
+      expect(transport.request).toHaveBeenCalledTimes(reads);
+      if (reads === 1) {
+        refresh.accept({ ...event, sequence: 41, event_id: "older" });
+        vi.advanceTimersByTime(40);
+        expect(transport.request).toHaveBeenCalledTimes(1);
+        refresh.accept({ ...event, sequence: 44, event_id: "newer" });
+        vi.advanceTimersByTime(40);
+        expect(transport.request).toHaveBeenCalledTimes(2);
+      }
+    } finally {
+      refresh.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it("notifies only observers of the changed query while retaining connection reset notifications", () => {
     const api = new CoreApi();
     const first = { path: { session_id: "billing" } };

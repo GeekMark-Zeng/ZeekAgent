@@ -293,6 +293,25 @@ it("submits a greeting as conversation and shows the answer without selecting an
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperTargetResolutions")).toBe(false);
 });
 
+it("keeps keyboard focus on the transcript while a restored objective resolves its conversation", async () => {
+  const scope = "http://127.0.0.1:8765";
+  localStorage.setItem(JSON.stringify(["zeek-hyper-selection", scope, "epoch"]), "api");
+  setup();
+  const original = bridge.request.getMockImplementation()!;
+  let release!: () => void;
+  const detail = new Promise<void>(resolve => { release = resolve; });
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation === "getHyperObjective") await detail;
+    return original(operation, options);
+  });
+  await screen.findByText("Original: Publish the service");
+  screen.getByRole("log").focus();
+  expect(document.activeElement).toBe(screen.getByRole("log"));
+  await act(async () => { release(); });
+  await screen.findByText("Original: Verify the page");
+  expect(document.activeElement).toBe(screen.getByRole("log"));
+});
+
 it("keeps new goals, follow-ups and independent chats on their intended destinations", async () => {
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));

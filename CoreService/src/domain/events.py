@@ -72,6 +72,13 @@ class StoredEvent(EventDraft):
     timestamp: datetime
 
 
+class EventPosition(StrictModel):
+    """A read boundary for invalidation only, never a signed replay cursor."""
+
+    database_epoch: str = Field(min_length=1, max_length=256)
+    sequence: int = Field(ge=0)
+
+
 class SnapshotPage(StrictModel):
     items: list[dict[str, JsonValue]] = Field(default_factory=list)
     next_cursor: str | None = None

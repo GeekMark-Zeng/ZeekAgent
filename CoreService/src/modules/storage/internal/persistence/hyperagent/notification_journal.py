@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventPosition
 from zeekagent.domain.hyper_notifications import (
     HyperExecutionResult,
     HyperNotification,
@@ -50,7 +51,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
 )
 from zeekagent.modules.storage.internal.persistence.restore_guard import GUARD_KEY
-from zeekagent.modules.storage.internal.persistence.tables import service_meta
+from zeekagent.modules.storage.internal.persistence.tables import events, service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import (
     Database,
     MutationResult,
@@ -129,6 +130,7 @@ class NotificationJournal:
         include_stage_previews: bool = False,
         include_execution_summaries: bool = False,
         conversation_id: str | None = None,
+        include_event_position: bool = False,
     ) -> HyperNotificationPage:
         n, g = notifications.c, objectives.c
         filters: list[ColumnElement[bool]] = [~retired_objective(n.objective_id)]
@@ -176,7 +178,24 @@ class NotificationJournal:
                 counts = counts.add_columns(
                     func.count().filter(n.purpose != "stage").label("reminders")
                 )
+            if include_event_position:
+                # Capture both components in the same read snapshot as the page,
+                # including when the visible result set is empty.
+                counts = counts.add_columns(
+                    select(service_meta.c.value_json)
+                    .where(service_meta.c.key == "event_epoch")
+                    .scalar_subquery()
+                    .label("database_epoch"),
+                    select(func.max(events.c.sequence)).scalar_subquery().label("event_head"),
+                )
             totals = (await conn.execute(counts)).mappings().one()
+            position = (
+                EventPosition(
+                    database_epoch=totals["database_epoch"], sequence=totals["event_head"] or 0
+                )
+                if include_event_position
+                else None
+            )
             unread_count = int(totals["unread"])
             reminder_count = (
                 int(totals.get("reminders", unread_count)) if include_reminder_count else None
@@ -187,7 +206,10 @@ class NotificationJournal:
                         ErrorCode.INVALID_REQUEST, "A count-only request does not take a cursor."
                     )
                 return HyperNotificationPage(
-                    items=[], unread_count=unread_count, reminder_count=reminder_count
+                    items=[],
+                    unread_count=unread_count,
+                    reminder_count=reminder_count,
+                    event_position=position,
                 )
             cursor_scope: list[JsonValue] = [objective, unread]
             if pending_only:
@@ -318,6 +340,7 @@ class NotificationJournal:
             )
         return HyperNotificationPage(
             items=items,
+            event_position=position,
             unread_count=unread_count,
             reminder_count=reminder_count,
             next_cursor=scope.encode(rows[limit - 1].created_at + "|" + rows[limit - 1].id)

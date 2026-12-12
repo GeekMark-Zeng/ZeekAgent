@@ -46,9 +46,13 @@ const changedQuestion =
   "The workspace choices changed while you were typing. Choose a current question or send a new instruction.";
 const unclearReceiverSettings = "Choose one explicit setting for the addressed work item.";
 
-function objectiveDraftSlot(scope: string, epoch: string, id: string, conversation: string, session = "") {
-  return JSON.stringify(["zeek-hyper-draft", scope, epoch, id, ...(!id && conversation ? ["conversation", conversation] : []),
-    ...(session ? [session] : [])]);
+// A known objective owns the same draft and viewport before and after its chat ID resolves.
+export function objectiveDraftSlot(scope: string, epoch: string, id: string, conversation: string, session = "") {
+  return JSON.stringify([
+    "zeek-hyper-draft", scope, epoch, id,
+    ...(!id && conversation ? ["conversation", conversation] : []),
+    ...(session ? [session] : []),
+  ]);
 }
 
 function resultReference(source: RecordValue): RecordValue {

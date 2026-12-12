@@ -376,6 +376,7 @@ async def list_notifications(
     pending_only: bool = False,
     include_stage_previews: bool = False,
     include_execution_summaries: bool = False,
+    include_event_position: bool = False,
     limit: Annotated[int, Query(ge=0, le=200)] = 50,
     cursor: Cursor = None,
 ) -> HyperNotificationPage:
@@ -389,6 +390,7 @@ async def list_notifications(
         include_stage_previews,
         include_execution_summaries,
         conversation_id,
+        include_event_position=include_event_position,
     )
 
 

@@ -386,6 +386,65 @@ it("delivers new notices ahead of the ordinary refresh batch and reads each visi
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it("checks a notice backlog once ahead of the normal refresh without reloading other panels", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const watched = { query: { objective_id: "release" } };
+  api.watch("listHyperNotifications", watched);
+  api.watch("listHyperNotifications", { query: { objective_id: "unrelated" } });
+  api.watch("listHyperConversations");
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  const replay = () => {
+    for (let index = 0; index < 100; index++) {
+      queue.accept(event("hyper.notification.changed", {
+        objective_id: "release", notification_id: "older", semantic_revision: 1,
+      }));
+    }
+  };
+  replay();
+  vi.advanceTimersByTime(125);
+  expect(read.mock.calls).toEqual([["listHyperNotifications", watched, true]]);
+  replay();
+  vi.advanceTimersByTime(124);
+  expect(read).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(1);
+  expect(read.mock.calls.slice(1).map(([operation]) => operation).sort())
+    .toEqual(["listHyperConversations", "listHyperNotifications"]);
+  replay();
+  queue.dispose();
+  vi.advanceTimersByTime(250);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+it("looks ahead during replay even when the cached page covers the old events", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  const view = { query: { conversation_id: "harbor", include_event_position: true } };
+  api.watch("listHyperNotifications", view);
+  api.set("listHyperNotifications", view, { items: [], event_position: { database_epoch: "db", sequence: 99 } });
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  const publish = (sequence: number) => queue.accept({
+    ...event("hyper.notification.changed", { objective_id: "release", database_epoch: "db" }),
+    sequence,
+  });
+  for (let sequence = 1; sequence <= 20; sequence++) publish(sequence);
+  vi.advanceTimersByTime(125);
+  expect(read.mock.calls).toEqual([["listHyperNotifications", view, true]]);
+  api.set("listHyperNotifications", view, {
+    items: [{ id: "new" }], event_position: { database_epoch: "db", sequence: 105 },
+  });
+  for (let sequence = 21; sequence <= 99; sequence++) publish(sequence);
+  queue.accept({
+    ...event("hyper.notification.published", { objective_id: "release", database_epoch: "db" }),
+    sequence: 105,
+  });
+  vi.advanceTimersByTime(250);
+  expect(read).toHaveBeenCalledTimes(1);
+  queue.dispose();
+});
+
 it("reloads visible conversation titles when the first plan arrives", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

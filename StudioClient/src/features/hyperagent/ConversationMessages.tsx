@@ -66,7 +66,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   }, !!objective && !!sourceInput);
   const updates = useTranscriptHistory("listHyperNotifications", {
     query: { ...(conversation ? { conversation_id: conversation } : { objective_id: objective }),
-      include_stage_previews: true, include_execution_summaries: true, limit: 48 },
+      include_stage_previews: true, include_execution_summaries: true, include_event_position: true, limit: 48 },
   }, !!objective || !!conversation, epoch);
   const watching = watchTurn && turns.rows.find(row => row.id === watchTurn);
   const delegated = watching && watching.status === "delegated" ? text(watching.objective_id) : "";

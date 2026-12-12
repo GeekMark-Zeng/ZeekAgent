@@ -32,10 +32,13 @@ def notification_event(
     goal: str,
     notice: str,
     revision: int,
+    *,
+    epoch: str,
 ) -> EventDraft:
     return EventDraft(
         type=event,
         payload={
+            "database_epoch": epoch,
             "objective_id": goal,
             "notification_id": notice,
             "semantic_revision": revision,
@@ -50,7 +53,9 @@ async def signal(
     notice: str,
     revision: int,
 ) -> None:
-    await tx.append_event(notification_event(event, goal, notice, revision))
+    await tx.append_event(
+        notification_event(event, goal, notice, revision, epoch=await tx.event_epoch())
+    )
 
 
 def subject_values(
@@ -85,10 +90,15 @@ async def publish_new_choices(tx: Transaction, choices: list[HyperTargetResoluti
         for row in choices
     ]
     await tx.connection.execute(insert(notifications), notices)
+    epoch = await tx.event_epoch()
     await tx.append_events(
         [
             notification_event(
-                "hyper.notification.published", n["objective_id"], n["id"], n["semantic_revision"]
+                "hyper.notification.published",
+                n["objective_id"],
+                n["id"],
+                n["semantic_revision"],
+                epoch=epoch,
             )
             for n in notices
         ]
