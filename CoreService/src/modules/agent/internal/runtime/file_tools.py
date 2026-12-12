@@ -37,6 +37,9 @@ from zeekagent.modules.agent.internal.runtime.invocation_tools import Invocation
 from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
+from zeekagent.modules.agent.internal.runtime.session_capability import (
+    permitted_after_session_change,
+)
 from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
 from zeekagent.modules.agent.internal.runtime.skill_context import (
     SkillContext,
@@ -670,7 +673,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        return await recover_tool_arguments(await prepare_tool_request(self, request), handler)
+        prepared, deferred = await prepare_tool_request(self, request)
+        token = self.observer.session_writes.set(deferred)
+        try:
+            return await recover_tool_arguments(prepared, handler)
+        finally:
+            self.observer.session_writes.reset(token)
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
         if self.skill_context is None:
@@ -737,7 +745,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if (
                 source.tool_names or source.tools_parameter_present
             ) and name not in source.tool_names:
-                entry = None
+                if not (
+                    source.tool_names
+                    and name in source.deferred_session_writes
+                    and await permitted_after_session_change(self, request.tool_call["args"])
+                ):
+                    entry = None
             if entry is not None and entry.review:
                 request, call.logical_key, review = await prepare_reviewed_call(
                     self.journal.database,

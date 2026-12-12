@@ -11,6 +11,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from zeekagent.domain.browser_tools import ALLOWED_TOOLS
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_tools import WRITE_TOOLS as FILE_WRITES
 from zeekagent.domain.mcp import McpServer
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_discovery import SearchToolsInput
@@ -170,12 +171,30 @@ class ToolFeedback:
                 permitted.add(name)
         return [tool for tool in candidates if tool.name not in mcp_names or tool.name in permitted]
 
+    async def _unavailable_reason(self, name: str) -> str:
+        # Explain the actual constraint without resolving paths or requesting an approval.
+        if name in FILE_WRITES:
+            source = self.source
+            live = await current_permissions(source.resolver, source.run.session_id, source.run.id)
+            if source.files is None and live.session.automatic_level != "full":
+                return "Task-scoped writes require a registered workspace."
+            try:
+                live.agent = await source.agent_policy.current_limit(name)
+            except ServiceError as error:
+                if error.code != ErrorCode.PERMISSION_DENIED:
+                    raise
+                return "The selected agent does not allow this tool."
+            for limit in (*source.frozen.limits("frozen"), *live.limits("live")):
+                if limit.permission == "workspace_readonly":
+                    return f"Writing is prohibited by {limit.source}."
+        return "This tool is not available in the current execution."
+
     async def reject(self, name: str, call_id: str | None) -> None:
         await self.source.check_generation()
         tools = await self.available(call_id, lookup_hint=True)
         names = sorted(tool.name for tool in tools if tool.name != "search_tools")
         candidates = get_close_matches(name[:160], names, n=3, cutoff=0.78)
-        message = "This tool is not available in the current execution. No operation was executed. "
+        message = await self._unavailable_reason(name) + " No operation was executed. "
         message += "Choose an advertised tool and submit a new explicit call."
         if any(tool.name == "search_tools" for tool in tools):
             message += " If unclear, use search_tools with a relevant keyword."

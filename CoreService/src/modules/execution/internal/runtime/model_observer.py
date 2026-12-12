@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -145,6 +146,7 @@ class ObservedModelCall:
     execution_tools_seen: bool = False
     tool_names: tuple[str, ...] = ()
     tools_parameter_present: bool = False
+    deferred_session_writes: frozenset[str] = frozenset()
     invalid_feedback_recorded: bool = False
 
     @property
@@ -194,6 +196,9 @@ class ModelObserver(AsyncCallbackHandler):
         self.checkpoint_message_ids: set[str] = set()
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
+        self.session_writes: ContextVar[frozenset[str]] = ContextVar(
+            "deferred_session_writes", default=frozenset()
+        )
         self.input_estimation_errors: dict[str, float] = {}
         self.input_estimation_revisions: dict[str, str] = {}
         self.image_calibrations: dict[str, ImageCalibration] = {}
@@ -387,6 +392,7 @@ class ModelObserver(AsyncCallbackHandler):
                     message_id=receipt.message_id,
                     tool_names=estimate.tool_names,
                     tools_parameter_present=estimate.tools_parameter_present,
+                    deferred_session_writes=self.session_writes.get(),
                     sealed=not self.stream_outputs,
                     measurement=measurements.start(receipt.attempt_id, self.invocation_id, started),
                     workflow_stage=current_model_stage.get() if self.stream_outputs else None,

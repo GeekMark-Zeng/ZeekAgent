@@ -21,10 +21,10 @@ if TYPE_CHECKING:
 
 async def prepare_tool_request(
     source: "FileToolMiddleware", request: ModelRequest[Any]
-) -> ModelRequest[Any]:
+) -> tuple[ModelRequest[Any], frozenset[str]]:
     await source.projection.settle_completed()
     if request.state.get("zeek_finish_input_id"):
-        return request.override(tools=[])
+        return request.override(tools=[]), frozenset()
     if source.instructions is not None:
         request = request.override(
             system_message=await source.instructions.system(
@@ -48,7 +48,6 @@ async def prepare_tool_request(
                 if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
             ]
         )
-    request = await apply_session_capability(source, request)
     request = await apply_scope_capability(source, request)
     request = await apply_shell_capability(source, request, limit)
     if source.configuration.task_scope_required:
@@ -60,6 +59,7 @@ async def prepare_tool_request(
                 and advertised_task_tool(source.configuration, tool.name)
             ]
         )
+    request, deferred = await apply_session_capability(source, request)
     request = await source.execution_preflight.apply(source, request)
     request = await advertise_verification_tools(request, source)
     if not needs_tool_lookup(list(request.messages)):
@@ -67,13 +67,13 @@ async def prepare_tool_request(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]
         )
     if source.read_view is None:
-        return await append_project_context(source, request)
+        return await append_project_context(source, request), deferred
     blocks = (
         [dict(block) for block in request.system_message.content_blocks]
         if request.system_message
         else []
     )
-    return request.override(
+    updated = request.override(
         system_message=SystemMessage(
             content=[*blocks, {"type": "text", "text": PRIVATE_INPUT_GUIDANCE}],
             additional_kwargs=dict(request.system_message.additional_kwargs)
@@ -81,3 +81,4 @@ async def prepare_tool_request(
             else {},
         )
     )
+    return updated, deferred

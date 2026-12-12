@@ -119,3 +119,36 @@ async def test_model_receives_session_choice_and_matching_workspace_write_tools(
     assert f"Current session permissions: {level}." in json.dumps(system["content"])
     names = {tool["function"]["name"] for tool in requests[0]["tools"]}
     assert ("write_file" in names) is can_write
+
+
+async def test_late_workspace_permission_cannot_activate_an_unadvertised_external_write(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    resources = ResourceService(runs.database)
+    await set_permission(resources, session, "workspace_readonly")
+    run = await accept(runs, session)
+    outside = tmp_path / "other.txt"
+    requests = []
+
+    async def respond(request):
+        parameters = json.loads(request.content)
+        requests.append(parameters)
+        if len(requests) == 1:
+            assert "write_file" not in {tool["function"]["name"] for tool in parameters["tools"]}
+            await set_permission(resources, session, "full")
+            content = tool_stream([("write_file", {"path": str(outside), "content": "unexpected"})])
+        else:
+            content = chat_stream()
+        return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, text=content)
+
+    credentials = driver.factory_builder(driver.policy.authorize).credentials
+    driver.factory_builder = lambda authorize: ModelFactory(
+        credentials, authorize, transport=httpx2.MockTransport(respond)
+    )
+    await driver.execute(await runs.claim("external-change"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    assert not outside.exists()
+    feedback = next(item for item in requests[1]["messages"] if item["role"] == "tool")
+    assert json.loads(feedback["content"])["executed"] is False
