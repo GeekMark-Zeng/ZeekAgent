@@ -1,10 +1,10 @@
 """Transactional run projections and lifecycle invariants."""
 
 from collections.abc import Sequence
-from typing import Any, NamedTuple, Never
+from typing import Any, Literal, NamedTuple, Never
 
 from pydantic import JsonValue
-from sqlalchemy import bindparam, or_, select, update
+from sqlalchemy import bindparam, func, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -63,6 +63,53 @@ class RunControlState(NamedTuple):
     status: RunStatus
     generation: int
     has_pending_input: bool
+
+
+class RunInputBoundary(NamedTuple):
+    version: int
+    status: RunStatus
+    generation: int
+    pending: Literal["native", "addressed", "adoption"] | None
+
+
+_input_boundary = _visible_run.with_only_columns(
+    tables.runs.c.version,
+    tables.runs.c.status,
+    tables.runs.c.generation,
+    func.json_array_length(tables.runs.c.snapshot_json, "$.pending_input_ids"),
+    func.json_type(tables.runs.c.snapshot_json, "$.execution_limit") == "object",
+    tables.runs.c.snapshot_json["pending_hyper_adoption"].as_string(),
+)
+
+
+async def read_input_boundary(
+    connection: AsyncConnection, run_id: str, *, include_adoption: bool = True
+) -> RunInputBoundary:
+    """Read the visible owner and actionable guidance without decoding phase or usage history."""
+    row = (await connection.execute(_input_boundary, {"run_id": run_id})).one_or_none()
+    if row is None:
+        await _missing_run(connection, run_id)
+    version, status, generation, native, managed, adoption = row
+    if native:
+        return RunInputBoundary(version, status, generation, "native")
+    if managed and status == "running":
+        from zeekagent.modules.storage.internal.persistence.hyperagent.input_delivery import (
+            pending_input_scope,
+        )
+
+        # An addressed message becomes a native input only at the next owner boundary.
+        # The same eligibility predicate drives both this check and actual consumption.
+        if await pending_input_scope(connection, run_id):
+            return RunInputBoundary(version, status, generation, "addressed")
+    if include_adoption and adoption:
+        from zeekagent.modules.storage.internal.persistence.hyperagent.dispatch import (
+            DispatchJournal,
+        )
+
+        current = run_record(await run_row(connection, run_id))
+        if await DispatchJournal.live_ready(connection, current):
+            return RunInputBoundary(version, status, generation, "adoption")
+    return RunInputBoundary(version, status, generation, None)
 
 
 _control_states = _visible_runs.with_only_columns(
@@ -147,7 +194,9 @@ async def read_run(connection: AsyncConnection, run_id: str) -> Run:
     return run
 
 
-def check_identity(run: Run, *, version: int | None = None, generation: int | None = None) -> None:
+def check_identity(
+    run: Run | RunInputBoundary, *, version: int | None = None, generation: int | None = None
+) -> None:
     if version is not None and run.version != version:
         raise ServiceError(
             ErrorCode.VERSION_CONFLICT,

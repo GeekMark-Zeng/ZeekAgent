@@ -7,6 +7,9 @@ from zeekagent.modules.storage.internal.persistence.run_repository import (
     RunControlState as RunControlState,
 )
 from zeekagent.modules.storage.internal.persistence.run_repository import (
+    RunInputBoundary as RunInputBoundary,
+)
+from zeekagent.modules.storage.internal.persistence.run_repository import (
     accepted as accepted,
 )
 from zeekagent.modules.storage.internal.persistence.run_repository import (
@@ -17,6 +20,9 @@ from zeekagent.modules.storage.internal.persistence.run_repository import (
 )
 from zeekagent.modules.storage.internal.persistence.run_repository import (
     read_control_states as read_control_states,
+)
+from zeekagent.modules.storage.internal.persistence.run_repository import (
+    read_input_boundary as read_input_boundary,
 )
 from zeekagent.modules.storage.internal.persistence.run_repository import (
     read_run as read_run,

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-12-12
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -77,6 +77,16 @@ DeepSeek 的原生适配将系统文本块完整合并为该接口要求的字�
 服务验收汇总保留原正文、状态和引用，作为最终模型的证据并在轨迹中可查，不作为额外用户回答。自然进度沿用用户语言，不通过关键词替换制造阶段状态；任务结束后的客户端折叠见[交付展示](../studio-client/execution-delivery.md)。
 
 ## 阶段状态与交付门禁
+
+### 先接收跟进，再申请复核
+
+一次工作区跟进有两个持久化时刻。HyperAgent 先把指令排给原工单，运行到安全边界时才会把这条指令写成工作区输入。过去主图只看第二种记录。两者之间如果模型恰好交回结果，应用就会为旧要求创建复核任务。子任务读到已排队的指令后中止，普通模式的两个独立复核名额已经用掉一个。
+
+现在主图、工具和已保存答复的发布都使用 [read_input_boundary](../../../CoreService/src/modules/storage/internal/persistence/run_repository.py)。它按会话和工作区可见性检查运行版本、代次和状态，并区分原生输入、可送达的工单指令及主任务可接受的接管。已暂停、授权过期和其他收件人的指令继续由原有投递规则处理。子任务不能接管主运行。真正消费输入时仍要在原工作区范围锁下核对授权、接收模型和输入格式。
+
+在准备验收材料期间仍可能收到跟进。服务在申请复核的写事务内再次读取输入状态，在分配名额前让主运行先处理新指令。已启动的复核继续计数，普通模式上限仍为两次。复核者没有读到所需资料时，验收保持受阻。可复查[工单跟进与计数](../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)、[原生输入与代次](../../../CoreService/tests/persistence/test_runs.py)和[接管归属](../../../CoreService/tests/api/test_hyperagent_live_adoptions.py)。
+
+### 交付阶段与授权
 
 [agent/runtime/delivery_stage.py](../../../CoreService/src/modules/agent/internal/runtime/delivery_stage.py) 定义工作阶段和交付授权。共享完整图的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
 

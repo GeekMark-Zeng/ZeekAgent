@@ -27,7 +27,9 @@ from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
+from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.file_ownership import (
     accept_main_files,
     activate_files,
@@ -37,6 +39,7 @@ from zeekagent.modules.storage.api.file_ownership import (
 )
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_records import require_idle_processes
+from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 
 class TaskListInput(StrictModel):
@@ -524,6 +527,18 @@ class AgentTaskTools:
         from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
         from zeekagent.modules.storage.api.task_scope_admission import check_file
 
+        if task.managed_by == "verification":
+            # Input may arrive while building the review contract. Check again in the
+            # transaction that reserves the review, before charging a stale assignment.
+            boundary = await read_input_boundary(
+                connection,
+                self.parent.run.id,
+                include_adoption=self.parent.configuration.execution_scope_id
+                in (None, self.parent.run.id),
+            )
+            require_running(boundary, self.parent.run.generation)
+            if boundary.pending:
+                raise SteeringBoundary()
         await admit_module_owner(connection, task)
 
         if task.execution_binding is None:

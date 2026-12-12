@@ -33,6 +33,7 @@ from zeekagent.modules.storage.internal.persistence.execution_repository import 
     next_ordinal,
 )
 from zeekagent.modules.storage.internal.persistence.run_repository import (
+    RunInputBoundary,
     check_identity,
     run_event,
     run_record,
@@ -42,7 +43,7 @@ from zeekagent.modules.storage.internal.persistence.run_repository import (
 from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
 
 
-def require_running(run: Run, generation: int) -> None:
+def require_running(run: Run | RunInputBoundary, generation: int) -> None:
     check_identity(run, generation=generation)
     if run.status != "running":
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The run is not dispatching work.", 409)

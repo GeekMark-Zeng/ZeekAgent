@@ -40,7 +40,7 @@ from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContex
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.storage.api.execution import ExecutionJournal
-from zeekagent.modules.storage.api.run_repository import run_record, run_row
+from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
@@ -152,12 +152,7 @@ def prepare_agent_execution(
         from zeekagent.modules.execution.api.policy import SteeringBoundary
 
         async with journal.database.engine.connect() as connection:
-            current = run_record(await run_row(connection, run.id))
-            if current.pending_hyper_adoption and not nested:
-                from zeekagent.modules.storage.api.hyperagent import DispatchJournal
-
-                if await DispatchJournal.live_ready(connection, current):
-                    raise SteeringBoundary()
+            current = await read_input_boundary(connection, run.id, include_adoption=not nested)
         if current.generation != run.generation or current.status not in {
             "running",
             "waiting_input",
@@ -168,7 +163,7 @@ def prepare_agent_execution(
                 "The Agent execution no longer owns this run generation.",
                 409,
             )
-        if current.pending_input_ids:
+        if current.pending:
             # Inputs can arrive during the last model call, with no subsequent tool
             # or model dispatch to trip the usual guard. Let the owner apply them
             # through its existing generation/checkpoint boundary before verification.

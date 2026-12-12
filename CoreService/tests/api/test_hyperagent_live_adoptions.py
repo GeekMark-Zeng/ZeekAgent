@@ -23,6 +23,7 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_native_approvals import decide
 from tests.runtime.test_snapshot_continuation import answer
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 
 async def start_private(client, workspace, text):
@@ -135,7 +136,7 @@ async def test_a_running_task_receives_the_mandate_on_the_same_run_at_full_capac
             await release.wait()
         return chat_stream()
 
-    async with dispatch_service(tmp_path, plan, capacity=1, main_reply=reply) as (_, client, *_):
+    async with dispatch_service(tmp_path, plan, capacity=1, main_reply=reply) as (app, client, *_):
         workspace = await register(client, tmp_path / "ledger")
         epoch = await allow_dispatch(client, window=1)
         goal = await accepted(client, epoch, instruction, "goal")
@@ -145,6 +146,10 @@ async def test_a_running_task_receives_the_mandate_on_the_same_run_at_full_capac
             await asyncio.wait_for(entered.wait(), 8)
             original = await wait_status(client, run_id, "running")
             item_id = await choose_live(client, goal, epoch, workspace["id"], run_id, "running")
+            async with app.state.connections.business.engine.connect() as connection:
+                owner = await read_input_boundary(connection, run_id)
+                nested = await read_input_boundary(connection, run_id, include_adoption=False)
+            assert owner.pending == "adoption" and nested.pending is None
         finally:
             release.set()
         final = await wait_status(client, run_id, "succeeded")

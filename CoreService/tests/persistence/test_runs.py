@@ -17,6 +17,7 @@ from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.agent.internal.application.runs import RunService
 from zeekagent.modules.execution.internal.application.resources import ResourceService
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.api.run_repository import RunInputBoundary, read_input_boundary
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence import run_tables as tables
 from zeekagent.modules.storage.internal.persistence.connections import Connections
@@ -191,12 +192,21 @@ async def test_steering_is_pending_until_boundary_and_is_applied_once(database, 
     )
     result = await inputs.submit(active.id, request, active.version, "steer")
     assert result.body["status"] == "pending"
-    assert (await runs.get(active.id)).generation == 1
+    current = await runs.get(active.id)
+    assert current.generation == 1
+    async with database.engine.connect() as connection:
+        assert await read_input_boundary(connection, active.id) == RunInputBoundary(
+            current.version, "running", 1, "native"
+        )
     with pytest.raises(ServiceError, match="Pending input"):
         await runs.finish(active.id, 1, "succeeded")
     boundary = await inputs.boundary(active.id, 1)
     assert boundary.run.generation == 2
     assert not boundary.run.pending_input_ids
+    async with database.engine.connect() as connection:
+        assert await read_input_boundary(connection, active.id) == RunInputBoundary(
+            boundary.run.version, "running", 2, None
+        )
     assert [item.id for item in boundary.applied_inputs] == [result.body["id"]]
     assert boundary.applied_inputs[0].applied_generation == 2
     assert not (await inputs.boundary(active.id, 2)).applied_inputs

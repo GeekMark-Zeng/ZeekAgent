@@ -110,7 +110,7 @@ from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.execution_workspace import execution_copy, has_current_snapshot
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
-from zeekagent.modules.storage.api.run_repository import run_record, run_row
+from zeekagent.modules.storage.api.run_repository import read_input_boundary
 from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
 
 
@@ -617,14 +617,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     async def check_generation(self) -> None:
         async with self.journal.database.engine.connect() as connection:
-            current = run_record(await run_row(connection, self.run.id))
-            addressed = False
-            if current.execution_limit is not None and not current.pending_input_ids:
-                from zeekagent.modules.storage.api.hyperagent_inputs import pending_input_scope
-
-                addressed = bool(await pending_input_scope(connection, current.id))
+            current = await read_input_boundary(connection, self.run.id, include_adoption=False)
         require_running(current, self.run.generation)
-        if current.pending_input_ids or addressed:
+        if current.pending:
             if self.configuration.delegation_task_id is not None:
                 from zeekagent.modules.agent.internal.runtime.task_scope_guard import (
                     current_scope,
@@ -637,7 +632,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     suspend_child(
                         TaskScopeDenied("The parent is resolving new user scope.", constraint)
                     )
-            if addressed:
+            if current.pending == "addressed":
                 raise SteeringBoundary()
             active = self.active_call.get()
             workflow_active = self.configuration.tracks_workflow_guidance and (

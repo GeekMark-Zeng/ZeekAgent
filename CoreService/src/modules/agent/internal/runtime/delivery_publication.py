@@ -15,7 +15,7 @@ from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.history_queries import latest_message, message_view
-from zeekagent.modules.storage.api.run_repository import run_record, run_row
+from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 
 def reply_payload(blocks: Sequence[ContentBlock]) -> list[dict[str, Any]]:
@@ -61,9 +61,11 @@ async def publish_saved_reply(
     payload = reply_payload(blocks)
     history = HistoryService(observer.journal.database)
     async with observer.journal.database.transaction() as transaction:
-        current = run_record(await run_row(transaction.connection, run.id))
+        current = await read_input_boundary(
+            transaction.connection, run.id, include_adoption=scope_id in (None, run.id)
+        )
         require_running(current, run.generation)
-        if current.pending_input_ids:
+        if current.pending:
             raise SteeringBoundary()
         # The source attempt is stable across a crash between publication and checkpointing.
         # Query and insert share the database's serialized write transaction.
@@ -129,7 +131,7 @@ async def publish_saved_reply(
             )
         await execution_event(
             transaction,
-            current,
+            run,
             invocation,
             "message.completed",
             {

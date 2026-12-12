@@ -21,6 +21,9 @@ from tests.api.test_hyperagent_receiver_instructions import dispatched, records_
 from tests.api.test_hyperagent_task_controls import change
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import schema_name
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.storage.api.run_access import read_run_model_routes
 from zeekagent.modules.storage.api.task_scope_admission import TaskScopeDenied, file_admission
@@ -47,6 +50,46 @@ async def source_record(client, objective, receipt):
     response = await client.get(f"{ROOT}/objectives/{objective}/inputs")
     assert response.status_code == 200, response.text
     return next(row for row in response.json()["items"] if row["id"] == receipt["input_id"])
+
+
+async def test_pending_work_item_input_precedes_independent_review_admission(tmp_path):
+    path = tmp_path / "ledger"
+    original = f'For "{path}": inspect the ledger report.'
+    proposal = {"outcome": "Inspect ledger", "workspace_reference": str(path)}
+    claim = {"input_revision": 1, "quote": original, "owner_index": 0, "participant_indices": [0]}
+    reviews = []
+
+    async def respond(body):
+        if schema_name(body) == "VerificationReport":
+            reviews.append(str(body["messages"]))
+            blocked = report("blocked")
+            blocked.update(summary="The ledger report is missing.", dependency_paths=[])
+            return json_stream(blocked)
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path, [proposal], source_assignments=[claim], hold_execution=True, main_reply=respond
+    ) as (app, client, release, invoked, _):
+        await register(client, path)
+        epoch = await allow_dispatch(client)
+        goal = await accepted(client, epoch, original, "start")
+        (task,) = await dispatched(client, goal, 1)
+        await asyncio.wait_for(invoked.wait(), 10)
+        note = f'For "{path}": also check the ledger total LEDGER_483.'
+        receipt = await send(client, goal, epoch, note, "follow")
+        (queued,) = (await source_record(client, goal, receipt))["deliveries"]
+        assert queued["state"] == "pending" and queued["work_item_id"] == task["id"]
+        release.set()
+        result = await wait_status(
+            client, task["run_id"], "succeeded", database=app.state.connections.business
+        )
+        (applied,) = await native_inputs(client, task["run_id"])
+        assert applied["status"] == "applied"
+        last = next(p for p in reversed(result["phases"]) if p["phase"] == "verify")
+        assert last["details"]["verification_policy"]["admissions_used"] == 1
+        assert len(reviews) == 1 and "LEDGER_483" in reviews[0]
+        assert last["details"]["reports"]["acceptance"]["report"]["status"] == "blocked"
+        assert (await client.get(f"{ROOT}/objectives/{goal}")).json()["closure"] == "open"
 
 
 async def test_addressed_followup_reaches_only_its_running_work_item_once(tmp_path):
