@@ -29,9 +29,13 @@ def main() -> None:
     parser.add_argument("--allowed-origin", action="append", help="Exact local browser origin.")
     arguments = parser.parse_args()
 
+    import uvicorn
     from pydantic import ValidationError
 
     from zeekagent.config import AppSettings
+    from zeekagent.modules.service.api.app import create_app, prepare_service_process
+
+    prepare_service_process()
 
     try:
         values = AppSettings.from_environment().model_dump()
@@ -46,10 +50,6 @@ def main() -> None:
             "Invalid startup configuration. Check the bind address, port, and local origins."
         )
         return
-    import uvicorn
-
-    from zeekagent.modules.service.api.app import create_app
-
     try:
         uvicorn.run(
             create_app(settings),

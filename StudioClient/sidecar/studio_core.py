@@ -27,8 +27,7 @@ def parent_control_pipe() -> BinaryIO:
     return control
 
 
-async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
-    started_at = time.perf_counter()
+async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO, started_at: float) -> None:
     import uvicorn
     from zeekagent.modules.service.api.app import create_app
     from zeekagent.config import AppSettings
@@ -126,7 +125,11 @@ def main() -> None:
     # Windows is blocked in ReadFile can deadlock a failed startup; process exit
     # releases it without waiting for another parent command.
     control_pipe = parent_control_pipe()
-    asyncio.run(serve(args.data_dir.resolve(), args.nonce, control_pipe))
+    started_at = time.perf_counter()
+    from zeekagent.modules.service.api.app import prepare_service_process
+
+    prepare_service_process()
+    asyncio.run(serve(args.data_dir.resolve(), args.nonce, control_pipe, started_at))
 
 
 if __name__ == "__main__":
