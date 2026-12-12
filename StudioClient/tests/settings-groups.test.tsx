@@ -273,6 +273,8 @@ it("shows session permission guidance without obsolete global defaults", () => {
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Automatic level" })).toBeNull();
   expect(screen.queryByText("Legacy permission defaults")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(screen.queryByText("Service defaults. Save changes to apply these settings.")).toBeNull();
 });
 
 it("keeps execution settings without removed token quota controls", () => {

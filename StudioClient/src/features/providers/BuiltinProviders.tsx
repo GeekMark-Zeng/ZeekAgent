@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
-import { Badge, Button, Field, Glyph, IconButton, Tabs } from "../../ui";
+import { Badge, Button, Field, IconButton, Tabs } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
+import { ProviderMark } from "./ProviderMark";
 import { builtinPresets } from "./builtin-presets";
 import {
   canInstallSdk,
@@ -134,9 +135,7 @@ export function BuiltinProviders({
             return (
               <article className="builtin-provider-card" key={id}>
                 <div className="builtin-provider-card-heading">
-                  <span className="builtin-provider-logo">
-                    <Glyph name="plug" size={21} />
-                  </span>
+                  <ProviderMark name={preset?.label || text(integration.name)} />
                   <div>
                     <h4 data-no-i18n>
                       {preset?.label || text(integration.name)}

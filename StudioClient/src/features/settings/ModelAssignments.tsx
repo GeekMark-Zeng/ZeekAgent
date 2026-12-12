@@ -54,7 +54,6 @@ export function ModelAssignments({
     <Localized>
       <section className="settings-content-stack">
         <div>
-          <h3>Model assignments</h3>
           <p className="settings-section-description">
             Choose a model for each role. Add or edit available models in
             Providers & models.

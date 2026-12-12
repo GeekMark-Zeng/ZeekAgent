@@ -8,7 +8,7 @@
 .model-discovery-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
   min-height: 180px;
 }
 .model-discovery-body > p {
@@ -18,13 +18,14 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-inline: 12px;
-  border: 1px solid var(--line);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--field-border);
   border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .model-discovery-search:focus-within {
   border-color: var(--blue);
+  box-shadow: var(--focus-ring);
 }
 .model-discovery-search > svg {
   flex: none;
@@ -43,6 +44,7 @@
 }
 .model-discovery-list-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -50,7 +52,7 @@
 .model-discovery-list-heading > span,
 .model-discovery-date {
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
 }
 .model-discovery-list {
   max-height: min(42vh, 400px);
@@ -69,11 +71,11 @@
   cursor: pointer;
 }
 .model-discovery-row:hover {
-  background: var(--surface);
+  background: var(--hover);
 }
 .model-discovery-row.selected {
   background: var(--blue-soft);
-  border-color: var(--line);
+  color: var(--blue);
 }
 .model-discovery-name {
   display: flex;
@@ -90,6 +92,9 @@
   color: var(--muted);
 }
 .model-discovery-date {
+  max-width: 36%;
+  overflow-wrap: anywhere;
+  text-align: end;
   flex-shrink: 0;
 }
 .model-discovery-row input {
@@ -108,6 +113,7 @@
   gap: 20px;
 }
 .model-discovery-editor nav {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -122,7 +128,7 @@
 }
 .model-discovery-editor nav button.selected {
   background: var(--blue-soft);
-  border-color: var(--line);
+  color: var(--blue);
 }
 .model-discovery-editor fieldset {
   min-width: 0;
@@ -150,14 +156,16 @@
   }
 }
 .model-metadata-reference {
-  padding: 12px;
+  overflow-wrap: anywhere;
+  padding: var(--space-4);
   margin-bottom: 18px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: var(--ui-radius);
   background: var(--surface);
 }
 .model-metadata-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -174,6 +182,6 @@
 }
 .model-metadata-reference p {
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   margin: 10px 0 0;
 }

@@ -55,9 +55,6 @@
   .topbar-actions select {
     max-width: 110px;
   }
-  .settings-body {
-    padding: 25px 20px;
-  }
 }
 @media (max-width: 760px) {
   .explorer {

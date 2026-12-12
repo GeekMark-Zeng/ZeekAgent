@@ -543,7 +543,6 @@
   "Work is complete in {count} workspaces.": "\u5df2\u5b8c\u6210 {count} \u4e2a\u5de5\u4f5c\u533a\u7684\u4efb\u52a1\u3002",
   "Workspace execution finished": "\u5de5\u4f5c\u533a\u4efb\u52a1\u5df2\u7ed3\u675f",
   "{count} completed": "{count} \u9879\u6267\u884c\u5b8c\u6210",
-  "{count} failed": "{count} \u9879\u5931\u8d25",
   "{count} unfinished": "{count} \u9879\u672a\u5b8c\u6210",
   "You": "\u4f60",
   "On hold": "\u5df2\u6682\u5b58",

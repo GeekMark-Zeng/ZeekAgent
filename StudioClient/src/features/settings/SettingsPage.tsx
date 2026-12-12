@@ -79,6 +79,9 @@ function SettingsContents({
   currentConnection.current = client;
   const [edit, setEdit] = useState<{ base: RecordValue; draft: RecordValue }>();
   const dirty = !!edit;
+  const editableCategory = ![
+    "General", "Providers & models", "Workspace", "Archived sessions", "Permissions",
+  ].includes(tab);
   const base = edit?.base ?? settings.row;
   const draft = useMemo(
     () => edit?.draft ?? editableValues(getOperation("patchServiceSettings").body, base),
@@ -145,8 +148,7 @@ function SettingsContents({
         aria-label={tab}
       >
         <SectionTitle
-          title="Settings"
-          description="Control your workspace, models, and execution boundaries."
+          title={tab}
           actions={
             <>
               {!workspaceScope && (
@@ -165,23 +167,16 @@ function SettingsContents({
                   Discard changes
                 </Button>
               )}
-              {!workspaceScope &&
-                (dirty ||
-                  ![
-                    "Providers & models",
-                    "Workspace",
-                    "Archived sessions",
-                  ].includes(tab)) &&
-                (tab !== "General" || dirty) && (
-                  <Button
-                    primary
-                    icon="check"
-                    disabled={!dirty || busy || !settings.loaded}
-                    onClick={() => void save()}
-                  >
-                    Save changes
-                  </Button>
-                )}
+              {!workspaceScope && (dirty || editableCategory) && (
+                <Button
+                  primary
+                  icon="check"
+                  disabled={!dirty || busy || !settings.loaded}
+                  onClick={() => void save()}
+                >
+                  Save changes
+                </Button>
+              )}
             </>
           }
         />
@@ -201,29 +196,31 @@ function SettingsContents({
           !["Providers & models", "Archived sessions"].includes(
             tab,
           )) ? null : tab === "General" ? (
-          <div className="settings-body">
+          <div className="settings-body general-settings">
             {settings.error && (
               <p className="error-panel">{settings.error.message}</p>
             )}
-            <CoordinationAvailability />
             <ThemeSettings value={theme} onChange={setTheme} />
+            <CoordinationAvailability />
             <AppearanceSettings />
-            <h3>Local service</h3>
-            <div className="setting-row">
-              <div>
-                <strong>CoreService connection</strong>
-                <p>
-                  Use bundled CoreService or connect to an external service.
-                </p>
+            <section className="settings-local-service">
+              <h3>Local service</h3>
+              <div className="setting-row">
+                <div>
+                  <strong>CoreService connection</strong>
+                  <p>
+                    Use bundled CoreService or connect to an external service.
+                  </p>
+                </div>
+                <Button
+                  icon="plug"
+                  iconOnly={false}
+                  onClick={() => setShowConnection(true)}
+                >
+                  Manage connection
+                </Button>
               </div>
-              <Button
-                icon="plug"
-                iconOnly={false}
-                onClick={() => setShowConnection(true)}
-              >
-                Manage connection
-              </Button>
-            </div>
+            </section>
           </div>
         ) : tab === "Providers & models" ? (
           <div className="settings-body provider-settings-body">
@@ -250,9 +247,11 @@ function SettingsContents({
           </div>
         ) : (
           <div className="settings-body">
-            <p className="settings-scope-note">
-              Service defaults. Save changes to apply these settings.
-            </p>
+            {tab !== "Permissions" && (
+              <p className="settings-scope-note">
+                Service defaults. Save changes to apply these settings.
+              </p>
+            )}
             {!settings.loaded && !settings.error && (
               <p role="status" className="settings-empty-state">
                 Loading settings...

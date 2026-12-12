@@ -6,25 +6,21 @@ import "./theme-settings.css";
 const options: {
   value: ThemePreference;
   label: string;
-  description: string;
   icon: IconName;
 }[] = [
   {
     value: "system",
     label: "Follow system",
-    description: "Match your device appearance.",
     icon: "layout",
   },
   {
     value: "dark",
     label: "Dark",
-    description: "Graphite surfaces, cool blue accents",
     icon: "moon",
   },
   {
     value: "light",
     label: "Light",
-    description: "Clear surfaces, balanced contrast",
     icon: "sun",
   },
 ];
@@ -40,9 +36,6 @@ export function ThemeSettings({
     <Localized>
       <section className="theme-settings">
         <h3>Appearance</h3>
-        <p className="settings-section-description">
-          Choose an appearance, or follow your system.
-        </p>
         <div
           className="theme-picker"
           role="radiogroup"
@@ -74,11 +67,16 @@ export function ThemeSettings({
                 )?.focus();
               }}
             >
-              <Glyph name={option.icon} size={24} />
-              <span>
-                <strong>{option.label}</strong>
-                <small>{option.description}</small>
+              <span className="theme-preview" aria-hidden="true">
+                {(option.value === "system" ? ["dark", "light"] : [option.value]).map(palette => (
+                  <span className="theme-sample" key={palette} data-studio-palette={palette}>
+                    <span>Aa</span>
+                    <i />
+                  </span>
+                ))}
               </span>
+              <Glyph name={option.icon} size={17} />
+              <strong>{option.label}</strong>
               {value === option.value && <Glyph name="check" size={16} />}
             </button>
           ))}

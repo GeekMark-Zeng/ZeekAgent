@@ -8,6 +8,7 @@ import {
   type ProviderAuthDraft,
 } from "../src/features/providers/ProviderAuthentication";
 import { ProviderTargetFields } from "../src/features/providers/ProviderTargetFields";
+import { ProviderSettings } from "../src/features/providers/ProviderSettings";
 import { ProviderSelect } from "../src/features/providers/ProviderSelect";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { JobMonitor } from "../src/features/shared/JobMonitor";
@@ -21,6 +22,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+});
+
+it("keeps the provider list and selected model count in agreement", () => {
+  const context = clientContext({ connected: false });
+  const one = {
+    id: "provider-1",
+    definition: { name: "Atlas", model_profiles: [{ name: "local" }] },
+  };
+  const many = {
+    id: "provider-2",
+    definition: { name: "Atlas Lab", model_profiles: [{ name: "a" }, { name: "b" }] },
+  };
+  context.api.set("listProviders", {}, { items: [one, many] });
+  for (const provider of [one, many]) {
+    context.api.set("getProvider", { path: { provider_id: provider.id } }, provider);
+  }
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}><ProviderSettings /></ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByRole("button", { name: /^Atlas 1 model /, current: true })).toBeTruthy();
+  expect(screen.getByText("1 configured model")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^Atlas Lab 2 models / }));
+  expect(screen.getByRole("button", { name: /^Atlas Lab 2 models /, current: true })).toBeTruthy();
+  expect(screen.getByText("2 configured models")).toBeTruthy();
 });
 
 it.each([true, false])(

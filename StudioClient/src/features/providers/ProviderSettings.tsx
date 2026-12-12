@@ -10,7 +10,8 @@ import {
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
-import { Button, Badge, Glyph, IconButton, Tabs, Toggle } from "../../ui";
+import { Button, Badge, IconButton, Tabs, Toggle } from "../../ui";
+import { ProviderMark } from "./ProviderMark";
 import { Localized } from "../../i18n";
 import { request } from "../../bridge/channel-client";
 import { ModelEditor } from "./ModelEditor";
@@ -44,6 +45,7 @@ export function ProviderSettings({
   const query = useQuery("getProvider", { path: { provider_id: id } }, !!id);
   const provider = query.row;
   const definition = record(provider.definition);
+  const models = records(definition.model_profiles);
   const inherited =
     !!workspaceId && text(record(provider.source).scope).startsWith("user");
   const [tab, setTab] = useState("Models");
@@ -134,13 +136,11 @@ export function ProviderSettings({
     <Localized>
       <section className="provider-settings">
         <div className="provider-intro">
-          <div>
-            <h3>Providers & models</h3>
-            <p>
-              Configure a connection once. Give each model its own limits and
-              capabilities.
-            </p>
-          </div>
+          <Tabs
+            items={["Built-in providers", "Configured providers"]}
+            value={section}
+            onChange={setSection}
+          />
           <Button
             icon="plus"
             iconOnly={false}
@@ -170,11 +170,6 @@ export function ProviderSettings({
             New provider
           </Button>
         </div>
-        <Tabs
-          items={["Built-in providers", "Configured providers"]}
-          value={section}
-          onChange={setSection}
-        />
         {providers.error ? (
           <div className="error-panel provider-catalog-error" role="alert">
             <span>{providers.error.message}</span>
@@ -192,22 +187,27 @@ export function ProviderSettings({
         ) : (
           <div className="provider-layout">
             <nav className="provider-list" aria-label="Providers">
-              {providers.rows.map((row) => (
-                <button
-                  key={text(row.id)}
-                  className={id === row.id ? "selected" : ""}
-                  onClick={() => select(text(row.id))}
-                >
-                  <Glyph name="plug" />
-                  <span>
-                    <strong>{text(record(row.definition).name)}</strong>
-                    <small>
-                      {records(record(row.definition).model_profiles).length}{" "}
-                      models · {sourceLabel(row.source)}
-                    </small>
-                  </span>
-                </button>
-              ))}
+              {providers.rows.map((row) => {
+                const profile = record(row.definition);
+                const name = text(profile.name);
+                const count = records(profile.model_profiles).length;
+                return (
+                  <button
+                    key={text(row.id)}
+                    className={id === row.id ? "selected" : ""}
+                    aria-current={id === row.id ? "true" : undefined}
+                    onClick={() => select(text(row.id))}
+                  >
+                    <ProviderMark name={name} />
+                    <span>
+                      <strong data-no-i18n>{name}</strong>{" "}
+                      <small>
+                        {count} {count === 1 ? "model" : "models"} · {sourceLabel(row.source)}
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
               <p>
                 Protocols, endpoints, and credentials belong to providers. Token
                 limits and capabilities belong to individual models.
@@ -236,7 +236,7 @@ export function ProviderSettings({
                 <>
                   <div className="provider-heading">
                     <div className="provider-heading-summary">
-                      <h2>{text(definition.name)}</h2>
+                      <h2 data-no-i18n>{text(definition.name)}</h2>
                       <p>
                         {text(definition.protocol)} ·{" "}
                         {text(definition.base_url)}
@@ -352,8 +352,7 @@ export function ProviderSettings({
                         <>
                           <div className="provider-model-toolbar">
                             <span>
-                              {records(definition.model_profiles).length}{" "}
-                              configured models
+                              {models.length} {models.length === 1 ? "configured model" : "configured models"}
                             </span>
                             <div className="actions">
                               <ModelDiscovery
@@ -390,14 +389,14 @@ export function ProviderSettings({
                               deployment IDs. Model discovery is not supported.
                             </p>
                           )}
-                          {records(definition.model_profiles).map((model) => (
+                          {models.map((model) => (
                             <article
                               className="configured-model"
                               key={text(model.name)}
                             >
                               <div className="configured-model-main">
                                 <div>
-                                  <strong>{text(model.name)}</strong>
+                                  <strong data-no-i18n>{text(model.name)}</strong>
                                   <details className="model-reference-details">
                                     <summary>Model reference</summary>
                                     <code data-no-i18n>

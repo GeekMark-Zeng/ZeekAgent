@@ -67,45 +67,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.appearance-settings {
-  margin: 34px 0;
-  padding: 25px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.appearance-settings > p {
-  font-size: calc(12rem / 14);
-  margin-top: 9px;
-}
-.font-preview {
-  padding: 21px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface);
-  margin-bottom: 22px;
-}
-.font-preview h2 {
-  font-size: calc(20rem / 14);
-  margin: 7px 0;
-}
-.font-preview p {
-  font-size: calc(13rem / 14);
-  color: var(--muted);
-}
-.code-preview-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-}
-.code-preview-heading .field {
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.code-preview-heading select {
-  width: 145px;
-}
 .markdown-body {
   font-family: var(--ui-font);
   color: var(--text);
@@ -347,17 +308,10 @@
   color: var(--text);
 }
 @media (max-width: 760px) {
-  .code-preview-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .code-block code {
     font-size: calc(11rem / 14);
   }
   .markdown-body {
     font-size: calc(13rem / 14);
-  }
-  .appearance-settings .form-grid > div:empty {
-    display: none;
   }
 }

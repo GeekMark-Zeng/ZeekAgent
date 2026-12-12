@@ -8,7 +8,6 @@ export function ArchivedSessions() {
   const workspaces = useQuery("listWorkspaces");
   return (
     <section className="settings-section-card archived-sessions">
-      <h3>Archived sessions</h3>
       <p className="settings-section-description">
         Open archived sessions, restore them to the sidebar, or delete them.
       </p>

@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 按当前分类整理设置与服务商页面
+
+设置页显示当前分类，身份范围仍在目录上方。外观选项共用产品明暗主题的真实配色，提醒、语言、字体和用户偏好按面板宽度分组。权限说明页不再提示保存不存在的全局权限，有跨分类草稿时仍可保存。服务商列表采用首字标记，名称原文与模型计数同步显示，模型参数、能力、测试和回执归入同一卡片。
+
+隔离 Electron 检查用户和工作区各十个分类。在 560 × 600、英文 24 px 下，原服务商页的 279 px 容器会溢出到 441 px，工作区的继承提示也会越界。复核修复后的异常分类以及模型编辑、内置服务商列表，未再测到这些溢出。设置与字体 62 项、服务商和模型 88 项通过。
+
 ## 2026-12-12 活动筛选、状态校正与资源库
 
 活动概览可定位待审批、活动中与待恢复的任务，任务 ID 输入框和跟踪按钮一起排版。按 ID 查询失败时保留输入，不创建排队占位。工作副本等资源上的关联 `job_id` 不再生成后台任务，断线或重开时仅在活动页按需核对未结状态。资源库使用自适应卡片与头部搜索，名称不随语言翻译。通用水平页签支持左右方向键、Home 和 End。

@@ -21,7 +21,10 @@
   --detail-size: calc(12rem / 14);
   --caption-size: calc(11rem / 14);
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
 
+:root,
+[data-studio-palette="dark"] {
   color-scheme: dark;
   --frame-background: #101318;
   --sidebar: #15191f;
@@ -62,7 +65,8 @@
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--blue) 16%, transparent);
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-studio-palette="light"] {
   color-scheme: light;
   --frame-background: #e9edf4;
   --sidebar: #f2f5fa;

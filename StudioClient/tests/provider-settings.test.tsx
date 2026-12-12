@@ -368,3 +368,13 @@ it("submits only changed settings groups without losing unrelated memory setting
     settingsChanges(base, { ...base, default_model_ref: "p1/second" }),
   ).toEqual({ default_model_ref: "p1/second" });
 });
+
+it("preserves provider and model names that happen to match an interface label", () => {
+  showConfiguredProvider({
+    name: "Settings",
+    model_profiles: [{ ...definition.model_profiles[0], name: "Workflows" }],
+  });
+  expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Settings/ })).toBeTruthy();
+  expect(within(screen.getByRole("article")).getByText("Workflows")).toBeTruthy();
+});

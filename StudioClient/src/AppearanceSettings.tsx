@@ -45,7 +45,6 @@ export function AppearanceSettings() {
               ]}
             />
           </Field>
-          <div />
           <Field label="UI font">
             <FontPicker
               label="UI font"
