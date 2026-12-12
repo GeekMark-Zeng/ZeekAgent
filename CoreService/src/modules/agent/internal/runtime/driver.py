@@ -26,11 +26,7 @@ from zeekagent.modules.agent.internal.application.run_continuations import RunCo
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
 from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
 from zeekagent.modules.agent.internal.runtime.agent_runtime import AdmittedAgentRun, ZeekRuntime
-from zeekagent.modules.agent.internal.runtime.continuation import (
-    consume_continuation,
-    read_continuation,
-    restore_observer,
-)
+from zeekagent.modules.agent.internal.runtime.continuation import restore_observer
 from zeekagent.modules.agent.internal.runtime.development_baseline import prepare_main_baseline
 from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
@@ -96,6 +92,7 @@ from zeekagent.modules.memory.api.memories import MemoryService
 from zeekagent.modules.memory.api.read import MemoryReadView
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.connections import Connections
+from zeekagent.modules.storage.api.continuation_queue import consume_continuation, read_continuation
 from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.api.run_context import RunContextQueries
 
@@ -791,7 +788,7 @@ class RunDriver:
                 except ServiceError as exc:
                     error = finalization_failure(error, exc)
             if resume is not None:
-                await consume_continuation(self.runs.database, run.id)
+                await consume_continuation(self.runs.database, run, resume)
             self.controls.pop(run.id, None)
         if error is not None and not cancelled:
             raise error

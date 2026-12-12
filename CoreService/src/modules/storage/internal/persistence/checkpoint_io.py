@@ -5,7 +5,7 @@ ManagedSqliteSaver owns the writer lock, fencing and cancellation settlement.
 """
 
 import json
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from typing import Any, cast
@@ -136,6 +136,19 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             query += " LIMIT ?"
             params = (*params, limit)
         async with self._snapshot(), self.conn.execute(query, params) as cursor:
+            async for row in cursor:
+                yield await self._load_tuple(row)
+
+    async def namespace_heads(self, thread_id: str) -> AsyncGenerator[CheckpointTuple, None]:
+        """Select the latest IDs through the native key before reading any payloads."""
+        query = (
+            "WITH heads AS (SELECT thread_id, checkpoint_ns, MAX(checkpoint_id) AS checkpoint_id "
+            "FROM checkpoints WHERE thread_id = ? GROUP BY thread_id, checkpoint_ns) "
+            "SELECT c.thread_id, c.checkpoint_ns, c.checkpoint_id, c.parent_checkpoint_id, "
+            "c.type, c.checkpoint, c.metadata FROM heads JOIN checkpoints AS c "
+            "USING (thread_id, checkpoint_ns, checkpoint_id) ORDER BY c.checkpoint_id DESC"
+        )
+        async with self._snapshot(), self.conn.execute(query, (thread_id,)) as cursor:
             async for row in cursor:
                 yield await self._load_tuple(row)
 

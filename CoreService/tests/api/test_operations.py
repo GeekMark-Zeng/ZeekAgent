@@ -9,8 +9,13 @@ from sqlalchemy import select
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_events import seed_run
+from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import ExecutionContext
+from zeekagent.modules.agent.internal.application.async_run_waits import require_known_effects
+from zeekagent.modules.storage.api.agent_task_leases import TaskLeaseStore
+from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
+from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
 
@@ -89,6 +94,59 @@ async def test_effect_attempt_identity_cannot_overwrite_another_attempt(app, run
         )
     assert stale.value.code == ErrorCode.DEPENDENCY_CONFLICT
     assert (await app.state.operations.get(operation.id)).status == "running"
+
+
+@pytest.mark.parametrize("assigned", [False, True], ids=["unassigned", "lease-released"])
+async def test_only_an_invocation_with_an_active_child_lease_can_keep_a_running_effect(
+    app, running, assigned
+):
+    database = app.state.connections.business
+    repository = AgentTaskRepository(database, running.development_id)
+    task = await repository.create(
+        "inspect",
+        AgentTaskContract(
+            title="Inspect",
+            task="Read the ledger",
+            purpose="analysis",
+            acceptance_criteria=["Total"],
+        ),
+        running.id,
+        running.generation,
+    )
+    leases = TaskLeaseStore(database, "worker")
+    lease = await leases.acquire(task.id)
+    assert lease is not None
+    invocation_id = None
+    if assigned:
+        journal = ExecutionJournal(database)
+        parent = await journal.begin_invocation(running.id, running.generation, "parent")
+        child = await journal.begin_invocation(
+            running.id, running.generation, "child", parent_id=parent.id, kind="subagent"
+        )
+        invocation_id = child.id
+    task = await repository.change(
+        task.id, task.revision, status="running", invocation_id=invocation_id
+    )
+    operation = await app.state.operations.register(
+        "owned-write",
+        {"tool": "write_file"},
+        {"path": "ledger.txt"},
+        ExecutionContext(mode="trusted_local"),
+        run_id=running.id,
+        generation=running.generation,
+        invocation_id=invocation_id,
+    )
+    assert operation.invocation_id == task.invocation_id == invocation_id
+    await app.state.operations.record_start(operation.id, operation.version)
+    if assigned:
+        async with database.transaction() as transaction:
+            await require_known_effects(transaction, running.id)
+        await leases.release(task.id, lease.token)
+    async with database.transaction() as transaction:
+        with pytest.raises(ServiceError) as unknown:
+            await require_known_effects(transaction, running.id)
+    assert unknown.value.code == ErrorCode.OPERATION_RESULT_UNKNOWN
+    assert unknown.value.details["operation_id"] == operation.id
 
 
 async def test_unknown_effect_cannot_be_dispatched_without_reconciliation(app, running):

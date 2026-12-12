@@ -189,6 +189,9 @@ async def run_event(
     *,
     activity_subject: str | None = None,
 ) -> None:
+    if event_type == "run.created" or (event_type == "run.status" and run.status == "cancelling"):
+        # Native callers and HTTP callers share one post-commit signal.
+        transaction.may_unblock_runs = True
     event = await transaction.append_event(
         EventDraft(
             type=event_type,
@@ -321,6 +324,8 @@ async def transition(
     if run.status == "queued":
         # A title job waiting for its main run's first claim may now be eligible.
         transaction.may_unblock_jobs = True
+    if terminal and owns_slot:
+        transaction.may_unblock_runs = True
     return updated
 
 

@@ -1,12 +1,13 @@
 """Restore native graph execution and reconstruct observer ownership from persisted facts."""
 
+from collections import defaultdict, deque
+from contextlib import aclosing
 from typing import Any
 
 from langchain_core.messages import AIMessage, InvalidToolCall, ToolCall
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot
 from pydantic import JsonValue
-from sqlalchemy import select, update
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -14,43 +15,8 @@ from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
 from zeekagent.modules.context.api.context import ContextAssembler
 from zeekagent.modules.execution.api.model_observer import ModelObserver, ObservedModelCall
-from zeekagent.modules.storage.api.continuation_tables import run_continuations
-from zeekagent.modules.storage.api.conversation_tables import messages
-from zeekagent.modules.storage.api.history_queries import message_view
-from zeekagent.modules.storage.api.transactions import Database
-
-
-async def read_continuation(database: Database, run: Run) -> dict[str, Any] | None:
-    async with database.transaction() as transaction:
-        row = (
-            (
-                await transaction.connection.execute(
-                    select(run_continuations).where(run_continuations.c.run_id == run.id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if row is None:
-            return None
-        payload = row["payload"] if row["status"] == "claimed" else None
-        if payload is not None and payload["generation"] != run.generation:
-            await transaction.connection.execute(
-                update(run_continuations)
-                .where(run_continuations.c.run_id == run.id)
-                .values(status="consumed")
-            )
-            payload = None
-        return payload
-
-
-async def consume_continuation(database: Database, run_id: str) -> None:
-    async with database.transaction() as transaction:
-        await transaction.connection.execute(
-            update(run_continuations)
-            .where(run_continuations.c.run_id == run_id, run_continuations.c.status == "claimed")
-            .values(status="consumed")
-        )
+from zeekagent.modules.storage.api.checkpoint_heads import namespace_heads
+from zeekagent.modules.storage.api.continuation_queue import invocation_history
 
 
 async def restore_observer(
@@ -144,43 +110,43 @@ async def invocation_messages(
     if saver is None:
         return {}
     messages: dict[str, AIMessage] = {}
-    seen: set[str] = set()
-    async for checkpoint in saver.alist({"configurable": {"thread_id": thread_id}}):
-        namespace = checkpoint.config.get("configurable", {}).get("checkpoint_ns", "")
-        if namespace in seen:
-            continue
-        seen.add(namespace)
-        values = checkpoint.checkpoint["channel_values"]
-        if values.get("zeek_invocation_id") == invocation_id:
-            messages.update(
-                {
-                    value.id: value
-                    for value in values.get("messages", [])
-                    if isinstance(value, AIMessage) and value.id is not None
-                }
-            )
+    async with aclosing(namespace_heads(saver, thread_id)) as heads:
+        async for checkpoint in heads:
+            values = checkpoint.checkpoint["channel_values"]
+            if values.get("zeek_invocation_id") == invocation_id:
+                messages.update(
+                    {
+                        value.id: value
+                        for value in values.get("messages", [])
+                        if isinstance(value, AIMessage) and value.id is not None
+                    }
+                )
     return messages
+
+
+type CallIds = tuple[tuple[str | None, ...], tuple[str | None, ...]]
+
+
+def _call_ids(message: AIMessage) -> CallIds:
+    return (
+        tuple(call["id"] for call in message.tool_calls),
+        tuple(call["id"] for call in message.invalid_tool_calls),
+    )
 
 
 async def restore_tool_owners(
     observer: ModelObserver, session_id: str, native_messages: dict[str, AIMessage]
 ) -> None:
-    async with observer.journal.database.engine.connect() as connection:
-        records = list(
-            (
-                await connection.execute(
-                    message_view(session_id).where(
-                        messages.c.invocation_id == observer.invocation_id,
-                        messages.c.role == "assistant",
-                        messages.c.status == "completed",
-                    )
-                )
-            ).scalars()
-        )
+    records = await invocation_history(
+        observer.journal.database, session_id, observer.invocation_id
+    )
+    # Preserve first-match ordering when a provider reuses a call ID on different turns.
+    matching: dict[CallIds, deque[str]] = defaultdict(deque)
+    for native_id, native in native_messages.items():
+        matching[_call_ids(native)].append(native_id)
     invalid_count = 0
     invalid_sources: list[JsonValue] = []
-    for record in records:
-        message = Message.model_validate(record)
+    for message in records:
         if message.attempt_id is None:
             continue
         restored = restore_tool_message(message)
@@ -189,15 +155,10 @@ async def restore_tool_owners(
                 invalid_count += len(restored.invalid_tool_calls)
                 if len(invalid_sources) < 10:
                     invalid_sources.append(message.id)
-            for native_id, native in list(native_messages.items()):
-                if [call["id"] for call in native.tool_calls] == [
-                    call["id"] for call in restored.tool_calls
-                ] and [call["id"] for call in native.invalid_tool_calls] == [
-                    call["id"] for call in restored.invalid_tool_calls
-                ]:
-                    observer.source_aliases[native_id] = message.id
-                    native_messages.pop(native_id)
-                    break
+            if candidates := matching.get(_call_ids(restored)):
+                native_id = candidates.popleft()
+                observer.source_aliases[native_id] = message.id
+                native_messages.pop(native_id)
             call = ObservedModelCall(
                 message.attempt_id,
                 message_id=message.id,

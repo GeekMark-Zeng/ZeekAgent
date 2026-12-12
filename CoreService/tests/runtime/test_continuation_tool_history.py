@@ -3,6 +3,8 @@
 import json
 
 import pytest
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.base import empty_checkpoint
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
@@ -15,10 +17,43 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
+from zeekagent.modules.agent.internal.runtime.continuation import invocation_messages
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 from zeekagent.modules.storage.internal.application.contexts import ContextService
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 from zeekagent.modules.storage.internal.application.history import HistoryService
+
+
+async def test_restore_loads_only_the_current_head_of_each_authorized_namespace(
+    execution, monkeypatch
+):
+    _, driver, *_ = execution
+    saver = driver.connections.saver
+    for namespace in ("", "nested", "moved"):
+        config = {"configurable": {"thread_id": "history", "checkpoint_ns": namespace}}
+        for step in range(8):
+            checkpoint = empty_checkpoint()
+            owner = "other" if namespace == "moved" and step == 7 else "ours"
+            checkpoint["channel_values"] = {
+                "zeek_invocation_id": owner,
+                "messages": [AIMessage(content="reply", id=f"{namespace}:{step}")],
+            }
+            config = await saver.aput(
+                config, checkpoint, {"source": "loop", "step": step, "parents": {}}, {}
+            )
+    loaded = []
+    decode = saver.serde.loads_typed
+
+    def counting_decode(payload):
+        value = decode(payload)
+        if isinstance(value, dict) and "channel_values" in value:
+            loaded.append(value["id"])
+        return value
+
+    monkeypatch.setattr(saver.serde, "loads_typed", counting_decode)
+    result = await invocation_messages(saver, "history", "ours")
+    assert set(result) == {":7", "nested:7"}
+    assert len(loaded) == 3
 
 
 @pytest.mark.parametrize("malformed", ['{"path":"file.txt","text":"invalid\nstring"}', "not-json"])

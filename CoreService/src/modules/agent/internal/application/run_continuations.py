@@ -4,26 +4,30 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from sqlalchemy import select, update
-from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.run_resume import RunResume
-from zeekagent.domain.runs import Run, RunInput
+from zeekagent.domain.runs import Run
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.resume_signals import resolved_signals
-from zeekagent.modules.storage.api import execution_tables as execution_tables
 from zeekagent.modules.storage.api.approval_continuations import (
     register_review,
     require_review_owner,
 )
-from zeekagent.modules.storage.api.continuation_tables import run_continuations
+from zeekagent.modules.storage.api.continuation_queue import (
+    continuation_inputs,
+    continuation_status,
+    decide_continuation,
+    latest_invocation_id,
+    next_continuation,
+    queue_continuation,
+)
 from zeekagent.modules.storage.api.execution_repository import get_invocation
 from zeekagent.modules.storage.api.operation_recovery import unsettled_run_operation
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs, release_restored_run
 from zeekagent.modules.storage.api.run_access import read_run_access
-from zeekagent.modules.storage.api.run_queue import NEXT_CONTINUATIONS, ClaimClass
+from zeekagent.modules.storage.api.run_queue import ClaimClass
 from zeekagent.modules.storage.api.run_repository import (
     accepted,
     check_identity,
@@ -32,7 +36,6 @@ from zeekagent.modules.storage.api.run_repository import (
     run_row,
     save_run,
 )
-from zeekagent.modules.storage.api.run_tables import run_inputs
 from zeekagent.modules.storage.api.startup_recovery import startup_claim_permission
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
 
@@ -131,6 +134,7 @@ class RunContinuationService:
         terminal_boundary: dict[str, Any] | None = None,
         *,
         approval_job_id: str | None = None,
+        workflow_step: bool = False,
     ) -> MutationResult:
         reference = request.checkpoint_ref
         from zeekagent.modules.agent.internal.application.workflow_state_edits import (
@@ -189,16 +193,7 @@ class RunContinuationService:
                 403,
             )
         if run.pending_input_ids and not signals:
-            inputs = [
-                RunInput.model_validate(value)
-                for value in (
-                    await transaction.connection.scalars(
-                        select(run_inputs.c.snapshot_json).where(
-                            run_inputs.c.id.in_(run.pending_input_ids)
-                        )
-                    )
-                ).all()
-            ]
+            inputs = await continuation_inputs(transaction, run)
             if {item.id for item in inputs} != set(run.pending_input_ids) or any(
                 item.kind != "steer"
                 or item.run_id != run.id
@@ -232,17 +227,7 @@ class RunContinuationService:
 
             await require_checkpoint(transaction.connection, reference)
             run = await reopen_terminal_run(self.runs, transaction, run, terminal_boundary)
-        existing_row = (
-            (
-                await transaction.connection.execute(
-                    select(run_continuations).where(run_continuations.c.run_id == run.id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        existing = existing_row["status"] if existing_row is not None else None
-        owner = existing_row["payload"].get("approval_job_id") if existing_row else None
+        existing, owner = await continuation_status(transaction.connection, run.id)
         await require_review_owner(transaction, existing, owner, approval_job_id, explicit)
         if existing in {"queued", "claimed"} and run.status != "recovery_required":
             raise ServiceError(
@@ -250,15 +235,7 @@ class RunContinuationService:
             )
         invocation_id = values.get("invocation_id")
         if not isinstance(invocation_id, str):
-            invocation_id = await transaction.connection.scalar(
-                select(execution_tables.invocations.c.id)
-                .where(
-                    execution_tables.invocations.c.run_id == run.id,
-                    execution_tables.invocations.c.generation == run.generation,
-                )
-                .order_by(execution_tables.invocations.c.ordinal.desc())
-                .limit(1)
-            )
+            invocation_id = await latest_invocation_id(transaction, run)
         if invocation_id is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The checkpoint has no invocation owner.", 409
@@ -274,24 +251,14 @@ class RunContinuationService:
                 "The invocation is incompatible with this checkpoint.",
                 409,
             )
-        payload = {
-            "checkpoint_ref": reference.model_dump(mode="json"),
-            "invocation_id": invocation_id,
-            "generation": run.generation,
-            "resume_values": signals,
-            **({"terminal_recovery_boundary": terminal_boundary} if terminal_boundary else {}),
-            **({"internal_task_wakeup": True} if run.awaiting_children else {}),
-        }
-        await transaction.connection.execute(
-            insert(run_continuations)
-            .values(run_id=run.id, status="queued", payload=payload)
-            .on_conflict_do_update(
-                index_elements=[run_continuations.c.run_id],
-                set_={
-                    "status": "queued",
-                    "payload": payload,
-                },
-            )
+        await queue_continuation(
+            transaction,
+            run,
+            invocation_id,
+            signals,
+            terminal_boundary=terminal_boundary,
+            internal=run.awaiting_children,
+            workflow_step=workflow_step,
         )
         await release_restored_run(transaction.connection, identifier)
         updated = await save_run(transaction, run)
@@ -324,11 +291,7 @@ class RunContinuationService:
             return False
         if run.status == "waiting_approval":
             async with self.database.engine.connect() as connection:
-                marker = await connection.scalar(
-                    select(run_continuations.c.status).where(
-                        run_continuations.c.run_id == identifier,
-                    )
-                )
+                marker, _ = await continuation_status(connection, identifier)
             if marker == "approval_pending":
                 return False
         try:
@@ -362,11 +325,10 @@ async def claim_continuation(
         allowed = await startup_claim_permission(
             service.database, service.claim_gate, transaction.connection, kind
         )
-        query = NEXT_CONTINUATIONS if allowed is None else NEXT_CONTINUATIONS.where(allowed)
-        rows = (
-            (await transaction.connection.execute(query, {"excluded": excluded})).mappings().all()
-        )
-        for row in rows:
+        for _ in range(100):
+            row = await next_continuation(transaction, excluded, allowed)
+            if row is None:
+                return None
             run = run_record(row)
             internal = bool(row["internal_wakeup"])
             try:
@@ -381,13 +343,7 @@ async def claim_continuation(
             except ServiceError as error:
                 if error.code != ErrorCode.OPERATION_RESULT_UNKNOWN:
                     raise
-                await transaction.connection.execute(
-                    update(run_continuations)
-                    .where(
-                        run_continuations.c.run_id == run.id,
-                    )
-                    .values(status="blocked")
-                )
+                await decide_continuation(transaction, run.id, "blocked")
                 if run.status != "recovery_required":
                     run = await service._transition(
                         transaction, row, "recovery_required", error.message
@@ -403,11 +359,7 @@ async def claim_continuation(
                     },
                 )
                 continue
-            await transaction.connection.execute(
-                update(run_continuations)
-                .where(run_continuations.c.run_id == run.id)
-                .values(status="claimed")
-            )
+            await decide_continuation(transaction, run.id, "claimed")
             await service.activate_development(transaction, row)
             if internal and run.status == "running":
                 updated = await save_run(

@@ -4,18 +4,16 @@ from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Interrupt
-from sqlalchemy import select
-from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
-from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.agent.api.runs import RunService
-from zeekagent.modules.storage.api.agent_task_lease_tables import agent_task_leases
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
-from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
-from zeekagent.modules.storage.api.continuation_tables import run_continuations
-from zeekagent.modules.storage.api.operation_tables import operations
+from zeekagent.modules.storage.api.continuation_queue import (
+    continuation_status,
+    queue_continuation,
+)
+from zeekagent.modules.storage.api.operation_recovery import unowned_run_effect
 from zeekagent.modules.storage.api.restore_guard import pending_restored_runs
 from zeekagent.modules.storage.api.run_repository import run_event, run_record, run_row, save_run
 from zeekagent.modules.storage.api.transactions import Transaction
@@ -78,35 +76,14 @@ async def restore_internal_wait(
 
 async def require_known_effects(transaction: Transaction, run_id: str) -> None:
     """Only live child workers may retain running effects while main wakes independently."""
-    connection = transaction.connection
-    values = (
-        await connection.execute(
-            select(operations.c.id, operations.c.status, operations.c.snapshot_json).where(
-                operations.c.run_id == run_id,
-                operations.c.status.in_(["running", "unknown"]),
-            )
+    identifier = await unowned_run_effect(transaction.connection, run_id)
+    if identifier is not None:
+        raise ServiceError(
+            ErrorCode.OPERATION_RESULT_UNKNOWN,
+            "Reconcile uncertain effects before waking the coordinator.",
+            409,
+            details={"operation_id": identifier},
         )
-    ).all()
-    for identifier, status, value in values:
-        live = status == "running" and await connection.scalar(
-            select(agent_tasks.c.id)
-            .join(agent_task_leases, agent_task_leases.c.task_id == agent_tasks.c.id)
-            .where(
-                agent_tasks.c.run_id == run_id,
-                agent_tasks.c.snapshot_json["status"].as_string() == "running",
-                agent_tasks.c.snapshot_json["invocation_id"].as_string()
-                == value.get("invocation_id"),
-                agent_task_leases.c.owner.is_not(None),
-                agent_task_leases.c.expires_at > utc_now().isoformat(),
-            )
-        )
-        if not live:
-            raise ServiceError(
-                ErrorCode.OPERATION_RESULT_UNKNOWN,
-                "Reconcile uncertain effects before waking the coordinator.",
-                409,
-                details={"operation_id": identifier},
-            )
 
 
 async def mark_waiting(runs: RunService, run: Run) -> None:
@@ -189,37 +166,17 @@ async def queue_task_wakeup(
             await reject_unknown_effects(transaction, run.id)
         else:
             await require_known_effects(transaction, run.id)
-        previous = (
-            (
-                await transaction.connection.execute(
-                    select(run_continuations).where(run_continuations.c.run_id == run.id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if previous is not None and previous["status"] in {"queued", "claimed"}:
+        previous, _ = await continuation_status(transaction.connection, run.id)
+        if previous in {"queued", "claimed"}:
             return False
         invocation_id = values.get("invocation_id")
         if not isinstance(invocation_id, str):
             return False
-        payload = {
-            "checkpoint_ref": reference.model_dump(mode="json"),
-            "invocation_id": invocation_id,
-            "generation": run.generation,
-            "resume_values": {item.id: {"task_events_available": True} for item in waits},
-            "internal_task_wakeup": True,
-        }
-        await transaction.connection.execute(
-            insert(run_continuations)
-            .values(
-                run_id=run.id,
-                status="queued",
-                payload=payload,
-            )
-            .on_conflict_do_update(
-                index_elements=[run_continuations.c.run_id],
-                set_={"status": "queued", "payload": payload},
-            )
+        await queue_continuation(
+            transaction,
+            run,
+            invocation_id,
+            {item.id: {"task_events_available": True} for item in waits},
+            internal=True,
         )
         return True

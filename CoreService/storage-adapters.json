@@ -23,12 +23,6 @@
       "zeekagent.modules.storage.api.transactions:Database,MutationResult,Transaction"
     ],
     "modules/agent/internal/application/async_run_waits.py": [
-      "sqlalchemy.dialects.sqlite:insert",
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.agent_task_lease_tables:agent_task_leases",
-      "zeekagent.modules.storage.api.agent_task_tables:agent_tasks",
-      "zeekagent.modules.storage.api.continuation_tables:run_continuations",
-      "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.transactions:Transaction"
     ],
     "modules/agent/internal/application/checkpoints.py": [
@@ -117,14 +111,7 @@
       "zeekagent.modules.storage.api.transactions:Database,Transaction"
     ],
     "modules/agent/internal/application/run_continuations.py": [
-      "sqlalchemy.dialects.sqlite:insert",
-      "sqlalchemy:select,update",
-      "zeekagent.modules.storage.api.continuation_tables:run_continuations",
-      "zeekagent.modules.storage.api.operation_tables:operations",
-      "zeekagent.modules.storage.api.run_tables:run_inputs",
-      "zeekagent.modules.storage.api.run_tables:runs",
-      "zeekagent.modules.storage.api.transactions:MutationResult,Transaction",
-      "zeekagent.modules.storage.api.working_copy_tables:working_copies"
+      "zeekagent.modules.storage.api.transactions:MutationResult,Transaction"
     ],
     "modules/agent/internal/application/run_retries.py": [
       "zeekagent.modules.storage.api.transactions:MutationResult,Transaction"
@@ -155,7 +142,6 @@
     "modules/agent/internal/application/workflow_debug.py": [
       "sqlalchemy.dialects.sqlite:insert",
       "sqlalchemy:select,update",
-      "zeekagent.modules.storage.api.continuation_tables:run_continuations",
       "zeekagent.modules.storage.api.debug_tables:workflow_debug",
       "zeekagent.modules.storage.api.transactions:MutationResult,Transaction"
     ],
@@ -229,12 +215,6 @@
       "zeekagent.modules.storage.api.development_tables:development_file_reservations,developments",
       "zeekagent.modules.storage.api.file_ownership_tables:development_baselines",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
-    ],
-    "modules/agent/internal/runtime/continuation.py": [
-      "sqlalchemy:select,update",
-      "zeekagent.modules.storage.api.continuation_tables:run_continuations",
-      "zeekagent.modules.storage.api.conversation_tables:messages",
-      "zeekagent.modules.storage.api.transactions:Database"
     ],
     "modules/agent/internal/runtime/delivery_receipts.py": [
       "sqlalchemy:select",

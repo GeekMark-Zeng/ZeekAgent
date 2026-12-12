@@ -20,7 +20,6 @@ from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
 from zeekagent.modules.agent.internal.runtime.workflow_kernel import CompiledWorkflow
-from zeekagent.modules.storage.api.continuation_tables import run_continuations
 from zeekagent.modules.storage.api.debug_tables import workflow_debug
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction
@@ -258,24 +257,15 @@ class WorkflowDebugService:
                     "Single-step execution requires a paused workflow.",
                     409,
                 )
-            result = await RunContinuationService(self.runs, self.saver).admit(
+            return await RunContinuationService(self.runs, self.saver).admit(
                 transaction,
                 run_id,
                 RunResume(**request.model_dump(), action="continue"),
                 version,
                 saved,
                 False,
+                workflow_step=True,
             )
-            payload = await transaction.connection.scalar(
-                select(run_continuations.c.payload).where(run_continuations.c.run_id == run_id)
-            )
-            assert isinstance(payload, dict)
-            await transaction.connection.execute(
-                update(run_continuations)
-                .where(run_continuations.c.run_id == run_id)
-                .values(payload={**payload, "workflow_step": True})
-            )
-            return result
 
         return await self.database.mutate(
             "POST",

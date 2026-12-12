@@ -15,7 +15,9 @@ from zeekagent.domain.operations import (
     UnknownOperationReference,
 )
 from zeekagent.domain.runs import Run
-from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.serialization import canonical_json, utc_now
+from zeekagent.modules.storage.internal.persistence.agent_task_lease_tables import agent_task_leases
+from zeekagent.modules.storage.internal.persistence.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
     DirectoryCursor,
 )
@@ -60,6 +62,34 @@ async def unsettled_run_operation(connection: AsyncConnection, run_id: str) -> s
         _effects(run_id, "unknown")
         .union_all(_effects(run_id, "running"), _live_processes(run_id))
         .limit(1)
+    )
+    identifier: str | None = await connection.scalar(first)
+    return identifier
+
+
+async def unowned_run_effect(connection: AsyncConnection, run_id: str) -> str | None:
+    """Only a leased child of this run may still be working across a coordinator wakeup."""
+    task, lease = agent_tasks.c, agent_task_leases.c
+    effect = operations.c.snapshot_json
+    invocation = effect["invocation_id"].as_string()
+    owner = (
+        select(task.id)
+        .join(agent_task_leases, lease.task_id == task.id)
+        .where(
+            task.run_id == run_id,
+            task.snapshot_json["status"].as_string() == "running",
+            invocation.is_not(None),
+            invocation != "",
+            task.snapshot_json["invocation_id"].as_string() == invocation,
+            task.snapshot_json["generation"].as_integer() == effect["generation"].as_integer(),
+            lease.owner.is_not(None),
+            lease.expires_at > utc_now().isoformat(),
+        )
+        .correlate(operations)
+        .exists()
+    )
+    first = (
+        _effects(run_id, "unknown").union_all(_effects(run_id, "running").where(~owner)).limit(1)
     )
     identifier: str | None = await connection.scalar(first)
     return identifier

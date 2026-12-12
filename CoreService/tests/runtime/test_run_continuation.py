@@ -1,6 +1,8 @@
 """Native checkpoint continuation preserves prior effects and durable execution identity."""
 
+import asyncio
 import json
+from contextvars import Context
 from pathlib import Path
 
 import httpx2
@@ -20,6 +22,7 @@ from zeekagent.modules.capabilities.models.internal.integrations.models import (
     model_retry_middleware,
 )
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
+from zeekagent.modules.storage.api.continuation_queue import consume_continuation, read_continuation
 from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
@@ -75,6 +78,68 @@ def continuation(run):
     )
 
 
+async def test_first_iteration_can_read_its_empty_continuation_during_a_business_write(execution):
+    runs, _, session, *_ = execution
+    await accept(runs, session)
+    run = await runs.claim("first")
+    async with runs.database.transaction():
+        lookup = asyncio.create_task(read_continuation(runs.database, run), context=Context())
+        assert await asyncio.wait_for(lookup, 2) is None
+
+
+async def test_queue_wakeup_follows_commit_for_native_work_without_an_http_caller(execution):
+    runs, _, session, *_ = execution
+    wake = runs.database.run_queue_changed
+    wake.clear()
+    accepted = await accept(runs, session)
+    assert wake.is_set()
+    wake.clear()
+    assert (await runs.claim("original")).id == accepted.id
+    assert not wake.is_set()
+
+
+async def test_reading_a_foreign_generation_never_consumes_the_admitted_continuation(
+    execution, monkeypatch
+):
+    runs, driver, session, *_ = execution
+    fail_then_resume(execution, monkeypatch)
+    initial = await accept(runs, session)
+    await driver.execute(await runs.claim("first"))
+    paused = await runs.get(initial.id)
+    service = RunContinuationService(runs, driver.connections.saver)
+    await service.resume(paused.id, continuation(paused), paused.version, "queue")
+    live = await runs.claim("resumed")
+    previous = await read_continuation(runs.database, live)
+    assert previous["checkpoint_ref"]["checkpoint_id"] == paused.checkpoint_ref.checkpoint_id
+    foreign = live.model_copy(update={"generation": live.generation + 1})
+    assert await read_continuation(runs.database, foreign) is None
+    assert await read_continuation(runs.database, live) == previous
+
+
+async def test_late_settlement_cannot_consume_a_new_claim_of_the_same_checkpoint(
+    execution, monkeypatch
+):
+    runs, driver, session, *_ = execution
+    fail_then_resume(execution, monkeypatch)
+    initial = await accept(runs, session)
+    await driver.execute(await runs.claim("first"))
+    paused = await runs.get(initial.id)
+    service = RunContinuationService(runs, driver.connections.saver)
+    await service.resume(paused.id, continuation(paused), paused.version, "old")
+    first = await runs.claim("interrupted")
+    old = await read_continuation(runs.database, first)
+    interrupted = await runs.finish(first.id, first.generation, "recovery_required")
+    await service.resume(first.id, continuation(interrupted), interrupted.version, "new")
+    second = await runs.claim("replacement")
+    new = await read_continuation(runs.database, second)
+    assert first.generation == second.generation
+    assert old["checkpoint_ref"] == new["checkpoint_ref"]
+    await consume_continuation(runs.database, first, old)
+    assert await read_continuation(runs.database, second) == new
+    await consume_continuation(runs.database, second, new)
+    assert await read_continuation(runs.database, second) is None
+
+
 async def test_resumed_failure_retains_latest_reason_in_run_and_snapshot(execution, monkeypatch):
     from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
 
@@ -119,9 +184,13 @@ async def test_resume_continues_same_run_and_does_not_repeat_successful_write(
         target.write_text("user edit after effect")
     service = RunContinuationService(runs, driver.connections.saver)
     body = continuation(paused)
+    runs.database.run_queue_changed.clear()
     result = await service.resume(paused.id, body, paused.version, "resume")
+    assert runs.database.run_queue_changed.is_set()
+    runs.database.run_queue_changed.clear()
     assert result.body["run_id"] == initial.id
     assert await service.resume(paused.id, body, paused.version, "resume") == result
+    assert not runs.database.run_queue_changed.is_set()
     assert await runs.claim("excluded", (paused.id,)) is None
     state["fail"] = False
     await driver.execute(await runs.claim("resumed"))

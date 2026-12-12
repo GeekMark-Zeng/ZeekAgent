@@ -15,10 +15,6 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.modules.agent.internal.application.workflow_debug import WorkflowDebugService
-from zeekagent.modules.agent.internal.runtime.continuation import (
-    consume_continuation,
-    read_continuation,
-)
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
 from zeekagent.modules.agent.internal.runtime.workflow_events import WorkflowEvents
@@ -31,6 +27,7 @@ from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
 from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.execution.api.workflow_questions import publish_questions
+from zeekagent.modules.storage.api.continuation_queue import consume_continuation, read_continuation
 from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.execution_repository import execution_event
 
@@ -306,7 +303,7 @@ class WorkflowIteration:
                     invocation.id, "waiting_input" if paused else waiting or status
                 )
             if resume is not None:
-                await consume_continuation(driver.runs.database, run.id)
+                await consume_continuation(driver.runs.database, run, resume)
             if paused:
                 await driver.runs.set_waiting(
                     run.id, run.generation, "paused", "The workflow reached a debug boundary."
