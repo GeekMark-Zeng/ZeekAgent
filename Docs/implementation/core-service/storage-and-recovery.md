@@ -95,7 +95,9 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 服务启动时按 `database_backups` 轮换备份，默认保留最近 5 份。本机候选副本超过保留数时，后台才会读取数据库并核对清单中的 SHA-256；服务可同时接受请求。缺文件、摘要不符、来自其他数据目录或带有用户附加文件的副本会留在原处。轮换按清单时间保留足额的已核对副本，再清理更早的应用备份。生成新备份时，如果时钟读数与已有清单相同，就按微秒顺延以记录先后。旧备份恰好在保留分界线上时间相同时，暂时全部保留；积累足够多且时间更晚的有效备份后才删除。停服时中止正在进行的摘要读取，等文件操作结束后再释放数据目录锁。离线恢复另行执行 SQLite 完整性与检查点内容校验。
 
-先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`compact`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式、SQLite 完整性及检查点共享块摘要，通过恢复日志管理替换中断。`compact` 保持业务状态不变，不触发恢复后的任务重新执行或外部效果回滚；成功后原库仍在 `rescue_<id>` 中保留，活动数据库变小不等于这份回退文件自动消失。
+离线命令、SDK 管理和版本查询均可独立运行，无需导入 HTTP 服务和执行器。`zeekagent database upgrade --help` 从兼容性清单读取来源与目标版本。当前可将 `current-11` 至 `current-24` 的库离线升级到 `current-25`。
+
+先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`upgrade`、`compact`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式、SQLite 完整性及检查点共享块摘要，通过恢复日志管理替换中断。`compact` 保持业务状态不变，不触发恢复后的任务重新执行或外部效果回滚；成功后原库仍在 `rescue_<id>` 中保留，活动数据库变小不等于这份回退文件自动消失。
 
 恢复后先审核报告，再用明确的 restore ID 和 review digest 启用。待处理任务仍需显式恢复；数据库替换不自动重跑任务，也不替代文件、凭据、配置和外部效果对账。中断替换通过 `recover finish|rollback` 处理，不能手工拼接 WAL 或把未知状态当成空库重建。
 

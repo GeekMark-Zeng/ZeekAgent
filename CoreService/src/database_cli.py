@@ -12,6 +12,8 @@ from zeekagent.modules.service.api.database_maintenance import (
     DatabaseMaintenance,
     DatabaseSourceChanged,
 )
+from zeekagent.modules.storage.api.database_schema import UPGRADE_SOURCES
+from zeekagent.modules.storage.api.database_upgrade import SCHEMA_REVISION
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -23,10 +25,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--data-dir", type=Path, help="Original service data directory.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("backup", help="Create a consistent SQLite backup with a manifest.")
-    commands.add_parser(
-        "upgrade",
-        help="Upgrade a stopped database from current-11 through current-15.",
+    sources = sorted(UPGRADE_SOURCES, key=lambda value: int(value.removeprefix("current-")))
+    upgrade = (
+        f"Upgrade a stopped database from {sources[0]} through {sources[-1]} to {SCHEMA_REVISION}."
     )
+    commands.add_parser("upgrade", help=upgrade, description=upgrade)
     commands.add_parser(
         "compact",
         help="Losslessly deduplicate checkpoints, preserve the original, and reclaim space.",

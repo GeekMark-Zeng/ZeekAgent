@@ -4,12 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-import uvicorn
-from pydantic import ValidationError
-
 from zeekagent import __version__
-from zeekagent.config import AppSettings
-from zeekagent.modules.service.api.app import create_app
 
 
 def main() -> None:
@@ -33,6 +28,11 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, help="User data directory (default: ~/.zeek).")
     parser.add_argument("--allowed-origin", action="append", help="Exact local browser origin.")
     arguments = parser.parse_args()
+
+    from pydantic import ValidationError
+
+    from zeekagent.config import AppSettings
+
     try:
         values = AppSettings.from_environment().model_dump()
         for field in ("host", "port", "data_dir"):
@@ -46,6 +46,10 @@ def main() -> None:
             "Invalid startup configuration. Check the bind address, port, and local origins."
         )
         return
+    import uvicorn
+
+    from zeekagent.modules.service.api.app import create_app
+
     try:
         uvicorn.run(
             create_app(settings),
