@@ -18,6 +18,7 @@ const child = spawn(
           "tests/desktop-service-live.test.ts",
           "tests/desktop-monitor.test.ts",
           "tests/desktop-workflows-live.test.ts",
+          "tests/desktop-workflow-viewport-live.test.ts",
           "tests/desktop-resources-live.test.ts",
         ]),
   ],

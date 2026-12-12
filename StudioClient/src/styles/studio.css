@@ -141,20 +141,10 @@
 }
 .resource-page,
 .activity-page,
-.workflow-page,
 .settings-page {
   overflow: auto;
   height: 100%;
   padding: 0;
-}
-.workflow-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding-bottom: 16px;
-}
-.workflow-page > * {
-  flex-shrink: 0;
 }
 .modal.large {
   width: 850px;
@@ -184,39 +174,6 @@
 .resource-page > .resource-toolbar {
   padding: 4px 32px 24px;
   margin: 0;
-}
-.workflow-picker {
-  display: flex;
-  gap: 12px;
-  margin: 0 32px 18px;
-  align-items: center;
-}
-.workflow-picker select {
-  min-width: 220px;
-}
-.workflow-document {
-  overflow: auto;
-  height: 100%;
-  padding: 20px;
-}
-.workflow-document .form-grid {
-  grid-template-columns: 1fr;
-}
-.node-inspector .form-grid {
-  grid-template-columns: 1fr;
-}
-.node-inspector .field-hint {
-  max-height: 85px;
-  overflow: auto;
-}
-.node-inspector .schema-array-item {
-  min-width: 0;
-}
-.workflow-diagnostics {
-  margin: 16px 32px;
-}
-.node-inspector textarea {
-  max-width: 100%;
 }
 .result-next-actions {
   margin-bottom: 16px;

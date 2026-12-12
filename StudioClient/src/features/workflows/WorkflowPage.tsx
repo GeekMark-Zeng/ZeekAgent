@@ -16,7 +16,7 @@ import {
   defaultValue,
   resolveSchema,
 } from "../../contracts/schema-values";
-import { Badge, Button, Glyph, SectionTitle, Tabs } from "../../ui";
+import { Badge, Button, Glyph, Tabs } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { SchemaFields } from "../shared/SchemaFields";
 import { SchemaSelect } from "../shared/SchemaSelect";
@@ -54,76 +54,75 @@ function WorkspaceWorkflows({ scope }: { scope: string }) {
   return (
     <Localized>
       <section className="workflow-page">
-        <SectionTitle
-          eyebrow="AUTOMATE WITH INTENT"
-          title="Workflows"
-          description="Compose a repeatable process. Inspect every step."
-          actions={
-            <>
-              <OperationMenu
-                groups={["Workflows", "Debug"]}
-                scope={{ workflow_id: selected, session_id: selectedSessionId }}
-              />
+        <header className="workflow-heading">
+          <h1>Workflows</h1>
+          <div className="workflow-picker">
+            <SchemaSelect
+              label="Workflow"
+              value={selected}
+              onChange={setSelected}
+              options={[
+                { value: "", label: "Choose workflow" },
+                ...(selected.startsWith("new:")
+                  ? [{ value: selected, label: "New workflow" }]
+                  : []),
+                ...rows.map((row) => ({
+                  value: text(row.id),
+                  label: nameOf(row),
+                })),
+              ]}
+            />
+            {!!list.row.next_cursor && (
               <Button
-                icon="plus"
-                onClick={() => setSelected(`new:${crypto.randomUUID()}`)}
-              >
-                New workflow
-              </Button>
-              <Button
-                icon="copy"
+                icon="down"
                 onClick={() =>
-                  openAction({
-                    operation: "convertWorkflow",
-                    initial: {
-                      source: "conversation",
-                      target: "graph",
-                      session_id: selectedSessionId,
-                    },
-                  })
+                  void api
+                    .list("listWorkflows", {
+                      query: workspaceId ? { workspace_id: workspaceId } : {},
+                    })
+                    .then(setAll)
+                    .catch((error) => notice(error.message))
                 }
               >
-                From session
+                Load all workflows
               </Button>
-            </>
-          }
-        />
-        <div className="workflow-picker">
-          <SchemaSelect
-            label="Workflow"
-            value={selected}
-            onChange={setSelected}
-            options={[
-              { value: "", label: "Choose workflow" },
-              ...(selected.startsWith("new:")
-                ? [{ value: selected, label: "New workflow" }]
-                : []),
-              ...rows.map((row) => ({
-                value: text(row.id),
-                label: nameOf(row),
-              })),
-            ]}
-          />
-          {!!list.row.next_cursor && (
+            )}
+            {list.error && (
+              <span className="error-text">{list.error.message}</span>
+            )}
+            <WorkflowDraftRecovery scope={scope} workspace={workspaceId} open={setSelected} />
+          </div>
+          <div className="actions">
+            <OperationMenu
+              groups={["Workflows", "Debug"]}
+              scope={{ workflow_id: selected, session_id: selectedSessionId }}
+            />
             <Button
-              icon="down"
+              icon="plus"
+              className="workflow-create"
+              aria-label="New workflow"
+              title="New workflow"
+              onClick={() => setSelected(`new:${crypto.randomUUID()}`)}
+            >
+              <span>New workflow</span>
+            </Button>
+            <Button
+              icon="copy"
               onClick={() =>
-                void api
-                  .list("listWorkflows", {
-                    query: workspaceId ? { workspace_id: workspaceId } : {},
-                  })
-                  .then(setAll)
-                  .catch((error) => notice(error.message))
+                openAction({
+                  operation: "convertWorkflow",
+                  initial: {
+                    source: "conversation",
+                    target: "graph",
+                    session_id: selectedSessionId,
+                  },
+                })
               }
             >
-              Load all workflows
+              From session
             </Button>
-          )}
-          {list.error && (
-            <span className="error-text">{list.error.message}</span>
-          )}
-          <WorkflowDraftRecovery scope={scope} workspace={workspaceId} open={setSelected} />
-        </div>
+          </div>
+        </header>
         <WorkflowEditor
           key={selected}
           id={selected}
@@ -367,7 +366,7 @@ function WorkflowEditor({
             })
           }
         />
-        <Badge>Draft</Badge>
+        {versionId && <Badge>Draft</Badge>}
         <SchemaSelect
           label="Workflow version"
           value={versionId}
@@ -392,44 +391,45 @@ function WorkflowEditor({
             })),
           ]}
         />
-        <div className="spacer" />
-        <Button
-          icon="success"
-          disabled={busy || !document}
-          onClick={() => void validate()}
-        >
-          Validate
-        </Button>
-        <Button
-          icon="save"
-          disabled={
-            busy ||
-            !document ||
-            (saved && record(workflow.row.source).writable === false)
-          }
-          onClick={save}
-        >
-          Save version
-        </Button>
-        <Button
-          icon="play"
-          disabled={
-            !saved || !workflow.row.current_version_id || !workflow.row.enabled
-          }
-          onClick={() => run(false)}
-        >
-          Run workflow
-        </Button>
-        <Button
-          primary
-          icon="bug"
-          disabled={
-            !saved || !workflow.row.current_version_id || !workflow.row.enabled
-          }
-          onClick={() => run(true)}
-        >
-          Debug run
-        </Button>
+        <div className="actions">
+          <Button
+            icon="success"
+            disabled={busy || !document}
+            onClick={() => void validate()}
+          >
+            Validate
+          </Button>
+          <Button
+            icon="save"
+            disabled={
+              busy ||
+              !document ||
+              (saved && record(workflow.row.source).writable === false)
+            }
+            onClick={save}
+          >
+            Save version
+          </Button>
+          <Button
+            icon="play"
+            disabled={
+              !saved || !workflow.row.current_version_id || !workflow.row.enabled
+            }
+            onClick={() => run(false)}
+          >
+            Run workflow
+          </Button>
+          <Button
+            primary
+            icon="bug"
+            disabled={
+              !saved || !workflow.row.current_version_id || !workflow.row.enabled
+            }
+            onClick={() => run(true)}
+          >
+            Debug run
+          </Button>
+        </div>
       </div>
       <div className="workflow-tabs">
         <Tabs
@@ -440,40 +440,42 @@ function WorkflowEditor({
             setTab(value);
           }}
         />
-        <Localized>
-          <span className="muted small">
-            Drag nodes · Connect handles · Select a line to delete it
-          </span>
-        </Localized>
+        {document && tab === "Canvas" && (
+          <div className="node-palette">
+            <Glyph name="plus" size={15} />
+            {Object.entries(nodeKinds).map(([key, kind]) => (
+              <button
+                key={key}
+                aria-label={kind.label}
+                data-tooltip={kind.label}
+                disabled={!available.includes(key)}
+                onClick={() => {
+                  const nodeId = `${key}_${crypto.randomUUID().slice(0, 8)}`;
+                  update({
+                    ...document,
+                    nodes: {
+                      ...current,
+                      [nodeId]: newNode(key as NodeKind),
+                    },
+                  });
+                  setSelected(nodeId);
+                }}
+              >
+                <Glyph name={kind.icon} size={15} />
+                <span>{kind.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="workflow-layout">
         <div className="workflow-canvas">
           {document &&
             (tab === "Canvas" ? (
               <>
-                <div className="node-palette">
-                  {Object.entries(nodeKinds).map(([key, kind]) => (
-                    <button
-                      key={key}
-                      disabled={!available.includes(key)}
-                      onClick={() => {
-                        const nodeId = `${key}_${crypto.randomUUID().slice(0, 8)}`;
-                        update({
-                          ...document,
-                          nodes: {
-                            ...current,
-                            [nodeId]: newNode(key as NodeKind),
-                          },
-                        });
-                        setSelected(nodeId);
-                      }}
-                    >
-                      <Glyph name={kind.icon} size={15} />
-                      {kind.label}
-                      <Glyph name="plus" size={12} />
-                    </button>
-                  ))}
-                </div>
+                <span className="workflow-gesture-hint">
+                  Drag nodes · Connect handles · Select a line to delete it
+                </span>
                 <WorkflowCanvas
                   document={document}
                   onChange={update}

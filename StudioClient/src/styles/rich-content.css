@@ -343,18 +343,6 @@
   background: none;
   font-family: var(--code-font);
 }
-.flow-controls {
-  display: flex;
-  flex-direction: column;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  overflow: hidden;
-}
-.flow-controls .icon-button {
-  border-radius: var(--ui-radius);
-  border-bottom: 1px solid var(--line-soft);
-}
 .code-line.added code {
   color: var(--text);
 }

@@ -54,21 +54,6 @@
     padding: 18px;
     flex-wrap: wrap;
   }
-  .node-inspector {
-    width: 220px;
-  }
-  .workflow-top > input {
-    width: 170px;
-  }
-  .workflow-top {
-    gap: 7px;
-  }
-  .workflow-debug > div {
-    gap: 7px;
-  }
-  .workflow-debug .small {
-    display: none;
-  }
   .activity-overview {
     gap: 16px;
     padding: 20px 15px;
@@ -99,15 +84,6 @@
   }
   .topbar-actions select {
     max-width: 110px;
-  }
-  .node-inspector {
-    width: 210px;
-  }
-  .workflow-top {
-    flex-wrap: wrap;
-  }
-  .workflow-tabs > .small {
-    display: none;
   }
   .system-page > .tabs {
     margin: 0 20px;
@@ -208,25 +184,6 @@
   }
   .resource-card {
     min-height: 180px;
-  }
-  .node-inspector {
-    display: none;
-  }
-  .workflow-layout {
-    margin: 0 15px;
-  }
-  .workflow-top,
-  .workflow-tabs,
-  .workflow-debug {
-    margin: 0 15px;
-  }
-  .workflow-debug {
-    flex-wrap: wrap;
-  }
-  .state-inspector {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 20px 15px;
   }
   .form-grid {
     grid-template-columns: 1fr;

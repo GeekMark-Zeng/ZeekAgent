@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 工作流编辑空间和视图跟随
+
+合并工作流编辑器的分散样式，流程选择与新建放在标题行，工具区移出图层。窗口由 1440 × 920 缩至 560 × 600 时，旧布局的结束节点会留在视野之外。新布局在桌面尺寸下将画布高度从 441 px 提高到 620 px。小窗中文 14 px 和英文 24 px 下，两个起始节点均完整可见，缩放按钮没有遮挡节点。
+
+离屏 Electron 先复现 390 px 容器里两个节点均不完整，再检查自动适配、手动缩放保留和恢复适配。与多行草稿共用隔离窗口，两个原生场景和另 15 项工作流测试通过。未保存、执行或调试真实工作流。
+
 ## 2026-12-12 变更、文件预览与执行详情自适应
 
 右侧工具区按可用宽度切换文件树和正文的排布，保留宽屏树宽调整及差异行号。检查点用时间线和展开底色表示层次，轨迹的上下文用量按容器分栏。窄标签悬停时沿用图标位置显示关闭按钮。

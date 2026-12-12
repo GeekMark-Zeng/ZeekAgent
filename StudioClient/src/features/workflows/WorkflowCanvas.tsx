@@ -1,9 +1,10 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   applyNodeChanges,
   Background,
   Panel,
   useReactFlow,
+  useStore,
   Handle,
   Position,
   ReactFlow,
@@ -26,11 +27,13 @@ import {
 
 function TaskNode({ data, selected }: NodeProps<CanvasNode>) {
   const kind = nodeKinds[data.kind as NodeKind];
+  const classes = ["workflow-node"];
+  if (selected) classes.push("selected");
+  if (data.status === "started") classes.push("running");
+  if (data.status === "completed") classes.push("finished");
   return (
     <Localized>
-      <div
-        className={`workflow-node ${selected ? "selected" : ""} ${data.status === "started" ? "running" : ""} ${data.status === "completed" ? "finished" : ""}`}
-      >
+      <div data-kind={data.kind} className={classes.join(" ")}>
         <Handle type="target" position={Position.Left} />
         <div className="workflow-node-kind">
           <Glyph name={kind?.icon || "check"} size={16} />
@@ -49,6 +52,7 @@ function TaskNode({ data, selected }: NodeProps<CanvasNode>) {
     </Localized>
   );
 }
+const fitOptions = { padding: 0.17 };
 const nodeTypes = { task: TaskNode };
 const emptyStatuses: Record<string, string> = {};
 const emptyBreakpoints: RecordValue[] = [];
@@ -67,6 +71,7 @@ export function WorkflowCanvas({
   statuses?: Record<string, string>;
   breakpoints?: RecordValue[];
 }) {
+  const autoFit = useRef(true);
   const sourceNodes = useMemo(() => graphNodes(document), [document]);
   const [nodes, setNodes] = useState(sourceNodes);
   const [edgeSelection, setEdgeSelection] = useState<Record<string, string>>(
@@ -217,16 +222,22 @@ export function WorkflowCanvas({
         }}
         deleteKeyCode={["Backspace", "Delete"]}
         fitView
-        fitViewOptions={{ padding: 0.17 }}
+        fitViewOptions={fitOptions}
+        onMoveStart={(event) => {
+          if (event) autoFit.current = false;
+        }}
+        onNodeDragStart={() => {
+          autoFit.current = false;
+        }}
         minZoom={0.2}
         maxZoom={1.4}
         defaultEdgeOptions={{ type: "smoothstep", interactionWidth: 24 }}
         aria-label="Workflow canvas"
       >
         <Background gap={22} size={1} />
-        <FlowControls />
+        <FlowControls autoFit={autoFit} />
         {!!selectedEdges.length && (
-          <Panel position="bottom-center">
+          <Panel position="top-center">
             <Localized>
               <div className="flow-edge-actions">
                 <Glyph name="graph" size={16} />
@@ -264,21 +275,43 @@ export function WorkflowCanvas({
     </ReactFlowProvider>
   );
 }
-function FlowControls() {
+function FlowControls({ autoFit }: { autoFit: RefObject<boolean> }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
+  const previousSize = useRef({ width, height });
+
+  // React Flow fits the initial graph. Follow subsequent pane resizes only
+  // while the reader has left the viewport in automatic mode.
+  useEffect(() => {
+    const previous = previousSize.current;
+    previousSize.current = { width, height };
+    if (!autoFit.current || !width || !height || !previous.width || !previous.height) return;
+    if (previous.width !== width || previous.height !== height) void fitView(fitOptions);
+  }, [autoFit, fitView, height, width]);
+
+  function zoom(direction: "in" | "out") {
+    autoFit.current = false;
+    if (direction === "in") void zoomIn();
+    else void zoomOut();
+  }
+
   return (
     <Panel position="bottom-left">
       <div className="flow-controls">
-        <IconButton icon="plus" label="Zoom In" onClick={() => void zoomIn()} />
+        <IconButton icon="plus" label="Zoom In" onClick={() => zoom("in")} />
         <IconButton
           icon="minus"
           label="Zoom Out"
-          onClick={() => void zoomOut()}
+          onClick={() => zoom("out")}
         />
         <IconButton
           icon="fit"
           label="Fit View"
-          onClick={() => void fitView({ padding: 0.17 })}
+          onClick={() => {
+            autoFit.current = true;
+            void fitView(fitOptions);
+          }}
         />
       </div>
     </Panel>
