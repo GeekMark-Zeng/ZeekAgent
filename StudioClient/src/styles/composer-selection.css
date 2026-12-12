@@ -275,9 +275,9 @@
   gap: 8px;
   margin: 0 var(--menu-content-inset) 8px;
   padding: 0 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: var(--ui-radius);
-  background: var(--raised);
+  background: var(--field);
   color: var(--muted);
   flex-shrink: 0;
 }
@@ -319,7 +319,7 @@
   white-space: nowrap;
 }
 .menu-select-options > div:has(> .menu-select-group):not(:first-child) {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-soft);
   margin-top: 5px;
   padding-top: 3px;
 }

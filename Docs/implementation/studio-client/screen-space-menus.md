@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-30
+reviewed: 2026-12-12
 ---
 
 # 菜单定位与桌面弹出层
@@ -33,7 +33,7 @@ reviewed: 2026-10-30
 
 普通菜单、工作区操作、模型／权限／字体选择器、活动与工作流表单、Schema 枚举及标签溢出列表共用该机制。移除旧 `align`、原生 select 分支和 `menuSelects` 开关；原模型 datalist 改为共用菜单，仍允许自由输入模型引用。
 
-固定操作的图标由资源和动作共同决定。HyperAgent 的会话列表使用列表标识，查看一次会话的对话轮次使用内容标识。[操作图标回归](../../../StudioClient/tests/menu-icons.test.tsx)
+固定操作的图标由资源和动作共同决定。HyperAgent 的会话列表使用列表标识，对话轮次使用历史图标，用户输入使用输入框图标。[操作图标回归](../../../StudioClient/tests/menu-icons.test.tsx)
 
 React 菜单内容和业务回调继续由原主树拥有；不序列化成第二套业务动作，不重建服务连接。优先复制已加载的可信 CSSOM 规则，并同步主题、语言、字号和字体，避免重新读取已被构建替换的旧 CSS。含 import、相对资源 URL 或不可读规则的样式保留原绝对 stylesheet URL，不改变资源解析语义；等待样式支持取消与有界超时。Dockview 移动原菜单节点，原点击／关闭逻辑保持拥有关系。
 

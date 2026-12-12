@@ -210,3 +210,41 @@ it("keeps a skill's own name in the catalog and detail even if it matches a tran
   const detail = screen.getByRole("dialog", { name: "Workflows" });
   expect(within(detail).getByRole("heading", { name: "Workflows" })).toBeTruthy();
 });
+
+it("opens the agent's full prompt and raw configuration only from their respective disclosures", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext({ connected: false });
+  const agent = {
+    id: "agent-1",
+    definition: {
+      name: "Release helper",
+      description: "Check the build.",
+      type: "main",
+      permission: "workspace_readonly",
+      system_prompt: "Read the **release notes** before reviewing.",
+    },
+  };
+  context.api.set("listAgents", { query: {} }, { items: [agent] });
+  context.api.set("getAgent", { path: { agent_id: agent.id } }, agent);
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ResourceLibrary kind="agents" />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Release helper/ }));
+  const drawer = screen.getByRole("dialog", { name: "Release helper" });
+  expect(within(drawer).getByText("Check the build.")).toBeTruthy();
+  expect(drawer.textContent).not.toContain("release notes");
+  expect(drawer.textContent).not.toContain("system_prompt");
+  expect(within(drawer).getByText("Workspace read-only")).toBeTruthy();
+  const prompt = within(drawer).getByText("System prompt");
+  fireEvent.click(prompt);
+  expect(await within(drawer).findByText("release notes")).toBeTruthy();
+  expect(drawer.textContent).not.toContain("system_prompt");
+  fireEvent.click(prompt);
+  await waitFor(() => expect(drawer.textContent).not.toContain("release notes"));
+  fireEvent.click(within(drawer).getByText("Resource details"));
+  await waitFor(() => expect(drawer.textContent).toContain("system_prompt"));
+});

@@ -184,6 +184,8 @@ export const resourceGlyphs = {
 } as const;
 
 export const actionGlyphs = {
+  history: ClockCounterClockwise,
+  input: Textbox,
   prioritize: FlagPennant,
   count: ChartBar,
   read: Eye,

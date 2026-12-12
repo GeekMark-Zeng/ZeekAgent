@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { text, record, type RecordValue } from "../../state/records";
 import { useClient } from "../../state/client-context";
 import { Badge, Button, Tabs } from "../../ui";
@@ -6,6 +6,22 @@ import { MarkdownMessage } from "../../MarkdownMessage";
 import { DataView } from "./DataView";
 import { McpDetails } from "./McpDetails";
 import { Localized } from "../../i18n";
+import { permissionLabels } from "./permission-options";
+
+const agentTypes = new Map([["main", "Main agent"], ["sub", "Subagent"]]);
+
+function ResourceSection({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Localized>
+      <details className="resource-section" onToggle={event => setExpanded(event.currentTarget.open)}>
+        <summary>{title}</summary>
+        {expanded && <div className="resource-section-content">{children}</div>}
+      </details>
+    </Localized>
+  );
+}
+
 export function CatalogDetails({
   kind,
   row,
@@ -17,6 +33,8 @@ export function CatalogDetails({
   const [tab, setTab] = useState("Overview");
   if (kind === "mcp") return <McpDetails server={row} />;
   const definition = record(row.definition);
+  const permission = text(definition.permission);
+  const agentType = text(definition.type);
   return (
     <Localized>
       <Tabs
@@ -38,28 +56,37 @@ export function CatalogDetails({
         <>
           {kind === "agents" && (
             <>
-              <div className="schema-heading">
-                <Badge>{text(definition.type)}</Badge>
-                <Badge>{text(definition.permission, "Inherited")}</Badge>
+              <div className="agent-summary">
+                <Badge tone="blue">{agentTypes.get(agentType) || agentType}</Badge>
+                <span>
+                  Permission ceiling
+                  <strong>{permissionLabels[permission] || permission || "Inherited"}</strong>
+                </span>
               </div>
               <p data-no-i18n>{text(definition.description)}</p>
-              <MarkdownMessage text={text(definition.system_prompt)} />
-              <h4>Effective tools</h4>
-              <DataView value={row.effective_tools} />
-              <h4>Skills and task delegation</h4>
-              <DataView
-                value={{
-                  skills: definition.skills,
-                  delegation: definition.delegation,
-                  model_ref: definition.model_ref,
-                }}
-              />
+              {!!definition.system_prompt && (
+                <ResourceSection title="System prompt">
+                  <MarkdownMessage text={text(definition.system_prompt)} />
+                </ResourceSection>
+              )}
+              <ResourceSection title="Effective tools">
+                <DataView value={row.effective_tools} />
+              </ResourceSection>
+              <ResourceSection title="Skills and task delegation">
+                <DataView
+                  value={{
+                    skills: definition.skills,
+                    delegation: definition.delegation,
+                    model_ref: definition.model_ref,
+                  }}
+                />
+              </ResourceSection>
             </>
           )}
           {kind === "skills" && (
             <>
               <div className="schema-heading">
-                <h3>{text(definition.name)}</h3>
+                <p data-no-i18n>{text(definition.description)}</p>
                 <Button
                   icon="check"
                   onClick={() =>
@@ -72,8 +99,9 @@ export function CatalogDetails({
                   Validate
                 </Button>
               </div>
-              <p data-no-i18n>{text(definition.description)}</p>
-              <MarkdownMessage text={text(definition.body)} />
+              <ResourceSection title="Instructions">
+                <MarkdownMessage text={text(definition.body)} />
+              </ResourceSection>
               {record(row.source).writable === false && (
                 <p className="inline-notice">
                   This skill definition is read-only. You can change its enabled
@@ -84,16 +112,18 @@ export function CatalogDetails({
                 Skill content is loaded when used. Disabling a skill affects new
                 runs; existing runs keep their frozen skill set.
               </p>
-              <DataView
-                value={{
-                  when_to_use: definition.when_to_use,
-                  allowed_tools: definition.allowed_tools,
-                  license: definition.license,
-                  compatibility: definition.compatibility,
-                  metadata: definition.metadata,
-                  resource_paths: row.resource_paths,
-                }}
-              />
+              <ResourceSection title="Metadata">
+                <DataView
+                  value={{
+                    when_to_use: definition.when_to_use,
+                    allowed_tools: definition.allowed_tools,
+                    license: definition.license,
+                    compatibility: definition.compatibility,
+                    metadata: definition.metadata,
+                    resource_paths: row.resource_paths,
+                  }}
+                />
+              </ResourceSection>
             </>
           )}
           {kind === "plugins" && (
@@ -116,21 +146,22 @@ export function CatalogDetails({
                 )}
               </div>
               <MarkdownMessage text={text(row.content)} />
-              <DataView
-                value={{
-                  status: row.status,
-                  confidence: row.confidence,
-                  source_ids: row.source_ids,
-                  supersedes: row.supersedes,
-                  source_digest: row.source_digest,
-                }}
-              />
+              <ResourceSection title="Metadata">
+                <DataView
+                  value={{
+                    status: row.status,
+                    confidence: row.confidence,
+                    source_ids: row.source_ids,
+                    supersedes: row.supersedes,
+                    source_digest: row.source_digest,
+                  }}
+                />
+              </ResourceSection>
             </>
           )}
-          <details>
-            <summary>Resource details</summary>
+          <ResourceSection title="Resource details">
             <DataView value={row} />
-          </details>
+          </ResourceSection>
         </>
       )}
     </Localized>

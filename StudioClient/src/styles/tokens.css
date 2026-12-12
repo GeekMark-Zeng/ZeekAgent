@@ -27,6 +27,7 @@
 [data-studio-palette="dark"] {
   color-scheme: dark;
   --frame-background: #101318;
+  --scrim: #05091199;
   --sidebar: #15191f;
   --base: #191d24;
   --surface: #20252d;
@@ -69,6 +70,7 @@
 [data-studio-palette="light"] {
   color-scheme: light;
   --frame-background: #e9edf4;
+  --scrim: #14253f54;
   --sidebar: #f2f5fa;
   --base: #fdfdff;
   --surface: #f3f5f9;

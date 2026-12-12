@@ -108,15 +108,6 @@
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .modal-backdrop {
-    padding: 12px;
-  }
-  .modal > header {
-    padding: 18px;
-  }
-  .modal-content {
-    padding: 18px;
-  }
   .tour-grid {
     grid-template-columns: 1fr;
   }

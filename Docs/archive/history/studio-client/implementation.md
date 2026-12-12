@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 抽屉关闭命中、资源概览和弹窗
+
+资源抽屉避开窗口控制区。标题、滚动正文和底部操作分区，弹窗在小窗和大字号下保留退出与确认入口。智能体与技能概览按需装载长文本和配置。HyperAgent 的对话轮次和用户输入使用独立的操作图标。
+
+原生窗口回归先复现点击抽屉关闭触发应用退出请求，再验证关闭只收起抽屉并将键盘焦点还给原卡片。隔离应用在 1440 × 944 下，内置智能体概览由 8,745 px 收至一屏 758 px，展开后可查完整提示词与原始配置，长行换行后原始区内容宽度为 444 px。弹窗、资源、菜单等 78 项回归中，图标重复一项修复后单独复查通过。类型与翻译检查通过。
+
 ## 2026-12-12 按当前分类整理设置与服务商页面
 
 设置页显示当前分类，身份范围仍在目录上方。外观选项共用产品明暗主题的真实配色，提醒、语言、字体和用户偏好按面板宽度分组。权限说明页不再提示保存不存在的全局权限，有跨分类草稿时仍可保存。服务商列表采用首字标记，名称原文与模型计数同步显示，模型参数、能力、测试和回执归入同一卡片。

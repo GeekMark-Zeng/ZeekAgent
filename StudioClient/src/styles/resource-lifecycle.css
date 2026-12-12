@@ -3,9 +3,9 @@
 }
 .lifecycle-target {
   padding: 16px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
   margin-bottom: 18px;
 }
 .lifecycle-target strong,
@@ -27,9 +27,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  padding: var(--space-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
   margin: 10px 0;
 }
 .lifecycle-row > span:first-child {

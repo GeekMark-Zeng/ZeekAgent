@@ -59,7 +59,7 @@ export function ConnectionDialog() {
       <div className="modal-backdrop">
         <section
           ref={panel}
-          className="modal"
+          className="modal service-connection"
           role="dialog"
           aria-modal="true"
           aria-label="Service connection"

@@ -87,21 +87,6 @@
   height: 100%;
   padding: 0;
 }
-.modal.large {
-  width: 850px;
-}
-.modal > header p {
-  font-size: calc(12rem / 14);
-  color: var(--muted);
-  margin-top: 8px;
-  max-height: 90px;
-  overflow: auto;
-}
-.modal-body {
-  padding: 24px;
-  overflow: auto;
-  min-height: 0;
-}
 .maintenance-command {
   display: block;
   white-space: pre-wrap;
@@ -126,14 +111,6 @@
   border-radius: var(--ui-radius);
   padding: 15px;
   margin: 12px 0;
-}
-.resource-detail-body .tabs {
-  margin-bottom: 20px;
-  overflow: auto;
-  flex-shrink: 0;
-}
-.resource-detail-body > .markdown {
-  margin-top: 20px;
 }
 .mcp-connection .schema-heading {
   overflow-wrap: anywhere;
