@@ -226,18 +226,22 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
     selected = binding("openai_chat")
     selected.profile.structured_output = native
     completion = {**report(), "user_answer": "The assigned check passed."}
+
+    def respond(request):
+        parameters = json.loads(request.content)
+        assert not parameters.get("tools")
+        mode = parameters.get("response_format", {}).get("type")
+        if native:
+            assert mode == "json_schema"
+        else:
+            assert mode in (None, "json_object")
+            assert "VerificationReport" in parameters["messages"][-1]["content"]
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, text=json_stream(completion)
+        )
+
     factory = ModelFactory(
-        app.state.credentials,
-        authorize,
-        transport=httpx2.MockTransport(
-            lambda request: httpx2.Response(
-                200,
-                headers={"Content-Type": "text/event-stream"},
-                text=json_stream(completion)
-                if native
-                else tool_stream([("VerificationReport", completion)]),
-            )
-        ),
+        app.state.credentials, authorize, transport=httpx2.MockTransport(respond)
     )
     async with factory.open(selected, callbacks=[observer]) as model:
         result = await create_agent(
@@ -260,6 +264,7 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
         contract = next(
             item.details for item in outer.diagnostics if item.code == "model_output_contract"
         )
+        assert contract["tools_count"] == 0
         assert contract["strategy"] == "local"
         assert contract["schema_validation"] == "local"
         assert contract["schema_name"] == "VerificationReport"

@@ -108,7 +108,8 @@ async def test_real_tool_calls_are_returned_once_without_format_retries():
     assert len(calls) == 1
 
 
-async def test_a_stage_without_execution_tools_rejects_an_unsolicited_tool_call():
+@pytest.mark.parametrize("name,args", [("write_file", {}), ("Answer", {"value": 7})])
+async def test_a_stage_without_execution_tools_rejects_an_unsolicited_tool_call(name, args):
     from zeekagent.domain.errors import ServiceError
 
     calls = []
@@ -119,7 +120,7 @@ async def test_a_stage_without_execution_tools_rejects_an_unsolicited_tool_call(
             result=[
                 AIMessage(
                     content="",
-                    tool_calls=[{"name": "write_file", "args": {}, "id": "unexpected"}],
+                    tool_calls=[{"name": name, "args": args, "id": "unexpected"}],
                 )
             ]
         )
