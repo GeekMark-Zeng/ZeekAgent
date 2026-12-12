@@ -38,6 +38,11 @@
         - type: string
         - type: 'null'
         title: Objective Id
+    - name: include_receipts
+      in: query
+      required: false
+      description: Include the linked user input's planning summary and directory receipts for this page.
+      schema: {type: boolean, default: false}
     responses:
       '200':
         description: Successful Response
@@ -163,6 +168,11 @@
     - name: cursor
       in: query
       schema: {type: string, minLength: 1, maxLength: 256}
+    - name: include_receipts
+      in: query
+      required: false
+      description: Include the original input's planning summary and directory receipts for this page.
+      schema: {type: boolean, default: false}
     responses:
       '200':
         description: Newest standalone instructions first. Inputs already represented by conversation turns are omitted.

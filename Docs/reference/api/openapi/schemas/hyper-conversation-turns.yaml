@@ -36,6 +36,15 @@ HyperConversationReceipt:
   title: HyperConversationReceipt
 HyperConversationTurn:
   properties:
+    planning: &input_planning
+      description: Summary only, when requested, available and visible in the original objective.
+      anyOf:
+      - {$ref: '../openapi.yaml#/components/schemas/HyperPlanningReceipt'}
+      - {type: 'null'}
+    workspace_registrations: &input_registrations
+      description: Directory operations from this user input, in creation order.
+      type: array
+      items: {$ref: '../openapi.yaml#/components/schemas/HyperWorkspaceRegistrationState'}
     reply_to:
       anyOf:
       - $ref: '../openapi.yaml#/components/schemas/HyperMessageQuote'
@@ -132,6 +141,8 @@ HyperConversationInput:
   additionalProperties: false
   required: [id, objective_id, text, created_at]
   properties:
+    planning: *input_planning
+    workspace_registrations: *input_registrations
     id: {type: string, minLength: 1}
     objective_id: {type: string, minLength: 1}
     text: {type: string}

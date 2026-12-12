@@ -37,6 +37,9 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_acti
     promote_chat_replies,
     received_reply,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_receipts import (
+    conversation_receipts,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
     goals_in_chat,
     require_visible_chat,
@@ -471,7 +474,13 @@ class ConversationTurnJournal:
         )
 
     async def page(
-        self, chat: str, goal: str | None, limit: int, cursor: str | None
+        self,
+        chat: str,
+        goal: str | None,
+        limit: int,
+        cursor: str | None,
+        *,
+        include_receipts: bool = False,
     ) -> HyperConversationTurnPage:
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
@@ -510,6 +519,17 @@ class ConversationTurnJournal:
                 .mappings()
                 .all()
             )
+            receipts = await conversation_receipts(
+                conn,
+                chat,
+                {
+                    row.input_id: row.objective_id
+                    for row in rows[:limit]
+                    if row.status == "delegated" and row.input_id and row.objective_id
+                }
+                if include_receipts
+                else {},
+            )
         items = []
         for row in rows[:limit]:
             status, reason = row.status, row.reason
@@ -531,6 +551,7 @@ class ConversationTurnJournal:
                 HyperConversationTurn.model_validate(
                     {
                         **row,
+                        **receipts.get(row.input_id, {}),
                         "status": status,
                         "reason": reason,
                         "activity": row.job_status if status == "pending" else None,
@@ -546,7 +567,7 @@ class ConversationTurnJournal:
         )
 
     async def inputs_page(
-        self, chat: str, limit: int, cursor: str | None
+        self, chat: str, limit: int, cursor: str | None, *, include_receipts: bool = False
     ) -> HyperConversationInputPage:
         """Read standalone user instructions that are not already represented by a chat turn."""
         source = inputs.c
@@ -579,6 +600,11 @@ class ConversationTurnJournal:
             replies: dict[str, HyperInquiryReceipt] = {}
             for objective, identities in requested.items():
                 replies.update(await inquiry_receipts(conn, objective, identities))
+            receipts = await conversation_receipts(
+                conn,
+                chat,
+                {row.id: row.objective_id for row in result[:limit]} if include_receipts else {},
+            )
         return HyperConversationInputPage(
             items=[
                 HyperConversationInput(
@@ -587,6 +613,7 @@ class ConversationTurnJournal:
                     text=row.text,
                     created_at=row.created_at,
                     inquiry=replies.get(row.id),
+                    **receipts.get(row.id, {}),
                 )
                 for row in result[:limit]
             ],

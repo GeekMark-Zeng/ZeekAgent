@@ -9,13 +9,14 @@ from pydantic import Field
 
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
 from zeekagent.domain.hyper_message_quote import HyperMessageQuote
-from zeekagent.domain.hyper_planning import HyperPlanningOutput
+from zeekagent.domain.hyper_planning import HyperPlanningOutput, HyperPlanningReceipt
 from zeekagent.domain.hyper_source_text import (
     mask_quoted_examples,
     prose_sentences,
     requests_independent_task,
     unquoted_ranges,
 )
+from zeekagent.domain.hyper_workspace_registration import HyperWorkspaceRegistrationState
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.resources import NonemptyString
 
@@ -228,7 +229,18 @@ class HyperConversationReceipt(StrictModel):
     turn_id: NonemptyString
 
 
-class HyperConversationTurn(StrictModel):
+class _InputReceipts(StrictModel):
+    """Opt-in projections attached to the user input, never to an unrelated later goal."""
+
+    planning: HyperPlanningReceipt | None = Field(
+        default=None, exclude_if=lambda item: item is None
+    )
+    workspace_registrations: list[HyperWorkspaceRegistrationState] = Field(
+        default_factory=list, exclude_if=lambda items: not items
+    )
+
+
+class HyperConversationTurn(_InputReceipts):
     id: NonemptyString
     conversation_id: NonemptyString
     text: str
@@ -249,7 +261,7 @@ class HyperConversationTurnPage(StrictModel):
     next_cursor: str | None = Field(default=None)
 
 
-class HyperConversationInput(StrictModel):
+class HyperConversationInput(_InputReceipts):
     id: NonemptyString
     objective_id: NonemptyString
     text: str

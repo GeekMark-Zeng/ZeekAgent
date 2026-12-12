@@ -642,6 +642,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` | Summary only, when requested, available and visible in the original objective. |
+| workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` | Directory operations from this user input, in creation order. |
 | reply_to | no | `(Schemas["HyperMessageQuote"] \| null)` |  |
 | id | yes | `string` | minLength: 1 |
 | conversation_id | yes | `string` | minLength: 1 |
@@ -682,6 +684,8 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| planning | no | `(Schemas["HyperPlanningReceipt"] \| null)` | Summary only, when requested, available and visible in the original objective. |
+| workspace_registrations | no | `Array<Schemas["HyperWorkspaceRegistrationState"]>` | Directory operations from this user input, in creation order. |
 | id | yes | `string` | minLength: 1 |
 | objective_id | yes | `string` | minLength: 1 |
 | text | yes | `string` |  |

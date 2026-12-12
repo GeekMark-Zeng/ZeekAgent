@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import Select
 
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.planning import input_decision
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning_reads import input_decision
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources import (
     registered_location,
 )

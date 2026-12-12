@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 跨目标回执接口与桌面服务入口
+
+桌面独立服务沿用与命令行一致的运行时装配和启动边界。只在独立服务进程冻结启动时已加载的稳定对象，嵌入式调用和测试宿主保留自身的垃圾回收策略。隔离包通过 6 项运行时核验，包含源文件身份、启动和父进程退出后的清理。测试未替换正在使用的开发环境。
+
+同步生成了两项会话读取操作的可选 `include_receipts` 参数及对应的返回模型。服务端专项覆盖派工摘要、历史目录回执、跨会话游标隔离和原文引用，客户端 8 项契约测试全部通过。省略参数的旧请求继续使用原响应。
+
 ## 2026-12-12 启动加载、长会话与多工单协作
 
 生产构建改为按需加载 HyperAgent、设置、操作对话框及工作流资源。请求校验保持在受信任的桌面主机中，编辑表单继续使用预编译校验器。按同一构建命令输出的入口脚本和 `modulepreload` 统计，入口 JavaScript 从 28 个文件共 4,345,393 字节降至 5 个文件共 2,615,668 字节。这里比较未压缩的构建文件大小，未计入按需加载的页面、样式和字体，也没有用该比例推算启动时间。

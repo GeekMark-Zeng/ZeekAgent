@@ -226,6 +226,18 @@ async def test_chats_keep_independent_goals_and_followups_after_restart(tmp_path
         assert set(goals) == {one, two, three}
         assert {g["conversation_id"] for g in goals.values()} == {chat}
         assert (goals[one]["intent"], goals[two]["intent"]) == ("stopped", "active")
+        history_path = f"{ROOT}/conversations/{chat}/inputs"
+        history_first = (
+            await http.get(history_path, params={"include_receipts": True, "limit": 2})
+        ).json()
+        more = {"include_receipts": True, "cursor": history_first["next_cursor"]}
+        history_last = (await http.get(history_path, params=more)).json()
+        assert len(history_first["items"]) == len(history_last["items"]) == 2
+        assert {
+            item["objective_id"] for item in history_first["items"] + history_last["items"]
+        } == set(goals)
+        foreign = await http.get(f"{ROOT}/conversations/{other_chat}/inputs", params=more)
+        assert foreign.status_code == 400
         assert (
             await http.get(
                 path, params={"conversation_id": other_chat, "cursor": page["next_cursor"]}

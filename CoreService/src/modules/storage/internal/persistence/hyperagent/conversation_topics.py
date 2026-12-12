@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from sqlalchemy import JSON, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from zeekagent.modules.storage.internal.persistence.hyperagent.planning import input_decision
+from zeekagent.modules.storage.internal.persistence.hyperagent.planning_reads import input_decision
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     conversation_turns,
     conversations,

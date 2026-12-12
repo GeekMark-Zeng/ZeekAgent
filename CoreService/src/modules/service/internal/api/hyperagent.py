@@ -187,8 +187,11 @@ async def list_chat_turns(
     limit: PageSize = 50,
     cursor: Cursor = None,
     objective_id: str | None = None,
+    include_receipts: bool = False,
 ) -> HyperConversationTurnPage:
-    return await chat.page(conversation_id, objective_id, limit, cursor)
+    return await chat.page(
+        conversation_id, objective_id, limit, cursor, include_receipts=include_receipts
+    )
 
 
 @router.get(
@@ -197,9 +200,13 @@ async def list_chat_turns(
     summary="Read standalone user instructions from all objectives in one conversation",
 )
 async def list_chat_inputs(
-    conversation_id: str, chat: ChatTurns, limit: PageSize = 50, cursor: Cursor = None
+    conversation_id: str,
+    chat: ChatTurns,
+    limit: PageSize = 50,
+    cursor: Cursor = None,
+    include_receipts: bool = False,
 ) -> HyperConversationInputPage:
-    return await chat.inputs_page(conversation_id, limit, cursor)
+    return await chat.inputs_page(conversation_id, limit, cursor, include_receipts=include_receipts)
 
 
 @router.post(

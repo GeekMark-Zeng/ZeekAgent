@@ -389,6 +389,17 @@ async def test_discussion_becomes_one_goal_only_after_an_explicit_instruction(tm
         goal = assigned["objective_id"]
         before = await wait_plan(http, goal, "proposed")
         assert before["planning"]["plan"]["proposals"][0]["outcome"] == "Option two exports JSON"
+        assert "planning" not in assigned
+        transcript = await http.get(
+            f"{ROOT}/conversations/{chat}/turns", params={"include_receipts": True}
+        )
+        assert transcript.status_code == 200, transcript.text
+        rows = transcript.json()["items"]
+        assert [row["id"] for row in rows if "planning" in row] == [assigned["id"]]
+        receipt = rows[0]["planning"]
+        assert receipt["summary"] == before["planning"]["plan"]["summary"]
+        assert receipt.get("plan") is None
+        assert receipt["input_revision"] == before["input_revision"]
         assert "Option two exports JSON" in json.dumps(prompts[3])
         assert (await http.get(f"{ROOT}/conversations/{chat}")).json()["objective_count"] == 1
         question = await send(http, epoch, "Why this format?", "why", goal=goal)

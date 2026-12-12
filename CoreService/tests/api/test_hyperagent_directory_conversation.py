@@ -94,6 +94,22 @@ async def test_directory_command_commits_its_job_with_the_message_and_reopens_wi
         )
         assert (await http.get(route)).json().get("directory_status") is None
         assert await directory_message(http, receipt) == done
+        chat = (await http.get(route)).json()["conversation_id"]
+        transcript = f"{ROOT}/conversations/{chat}/inputs"
+        original = (await http.get(transcript)).json()["items"]
+        assert all("workspace_registrations" not in row for row in original)
+        response = await http.get(transcript, params={"include_receipts": True})
+        assert response.status_code == 200, response.text
+        rows = response.json()["items"]
+        assert [row["id"] for row in rows] == [row["id"] for row in original]
+        assert {
+            row["id"]: row["workspace_registrations"]
+            for row in rows
+            if "workspace_registrations" in row
+        } == {
+            receipt["input_id"]: [done],
+            again["input_id"]: [reused],
+        }
 
 
 async def test_unavailable_directory_preserves_the_original_message_and_existing_plan_revision(

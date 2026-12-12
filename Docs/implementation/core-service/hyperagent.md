@@ -141,6 +141,10 @@ reviewed: 2026-12-12
 
 ## 协调通知与原记录
 
+`listHyperConversationTurns` 和 `listHyperConversationInputs` 支持按需传入 `include_receipts=true`。派工回合用 `input_id` 锚定回复，独立指令用自己的 `id`。服务在当前页的读事务中批量取方案摘要和目录回执，只处理这一页所属会话内的用户输入。它会再次核对目标归属，并跳过需要恢复复核的目标。历史页不会拿最新目标的方案去填旧消息。调用方省略参数时保留原响应。
+
+这两类回执每页最多增加两次批量查询，与当前页涉及的目标数无关。方案读取与目标详情、单目标历史共用状态判定，只取摘要，完整提案仍需按原目标与输入修订读取。目录回执保留每次创建、登记或复用的独立结果。跨会话使用游标仍会被拒绝。参见[方案回合](../../../CoreService/tests/api/test_hyperagent_conversation_turns.py)、[目录操作](../../../CoreService/tests/api/test_hyperagent_directory_conversation.py)和[会话隔离](../../../CoreService/tests/api/test_hyperagent_conversations.py)。
+
 `listHyperTasks?needs_input=true` 在分页前筛选等待答复、等待审批、派工受阻、恢复待复核、工作区不可用、会话不可用和执行失败的工单。筛选游标与普通列表相互隔离。关闭筛选保持原查询行为。[跨页回归](../../../CoreService/tests/api/test_hyperagent_queue_scale.py)
 
 请求指令历史并带上 `include_replies=true` 时，通用跟进指令可附带 `source_excerpt`。服务只取同一目标、同一接收会话和同一回合中实际转交给该工单的首个有效片段，核对原输入、版本、字符位置与内容，最多返回 220 字符。过长的工作区地址会让位给具体请求。不能确认原文归属时保留原指令。原回复链接仍按消息、版本、摘要、运行和代次定位。[分收件人回归](../../../CoreService/tests/api/test_hyperagent_directed_inputs.py)

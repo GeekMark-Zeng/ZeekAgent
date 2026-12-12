@@ -1,6 +1,6 @@
 """Project host directory receipts into their original coordination messages."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -97,7 +97,13 @@ async def registration_progress(tx: Transaction, job_id: str) -> None:
 async def registration_history(
     connection: AsyncConnection, objective: str, source_ids: Sequence[str]
 ) -> dict[str, list[HyperWorkspaceRegistrationState]]:
-    if not source_ids:
+    return await registrations_by_input(connection, dict.fromkeys(source_ids, objective))
+
+
+async def registrations_by_input(
+    connection: AsyncConnection, owners: Mapping[str, str]
+) -> dict[str, list[HyperWorkspaceRegistrationState]]:
+    if not owners:
         return {}
     t, j = transitions.c, jobs.c
     result = j.snapshot_json["result"]
@@ -122,14 +128,14 @@ async def registration_history(
         )
         .select_from(transitions.outerjoin(jobs, j.id == t.job_id))
         .where(
-            t.cause_ref.in_(source_ids),
+            t.cause_ref.in_(tuple(owners)),
             t.action.in_(("ensure_workspace", "decline_workspace")),
         )
         .order_by(t.created_at, t.id)
     )
     values: dict[str, list[HyperWorkspaceRegistrationState]] = {}
     for row in rows:
-        if row.objective_id != objective:
+        if row.objective_id != owners[row.cause_ref]:
             continue
         if row.action == "decline_workspace":
             receipt = HyperWorkspaceRegistrationState.model_validate(
