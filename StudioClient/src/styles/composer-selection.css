@@ -99,7 +99,7 @@
   background: var(--hover);
 }
 .model-picker {
-  max-width: 190px;
+  max-width: max(190px, 8rem + 50px);
   flex: 0 1 auto;
 }
 .model-settings-footer {
@@ -214,9 +214,6 @@
   gap: 4px;
   flex-shrink: 0;
 }
-.execution-picker {
-  max-width: 155px;
-}
 .execution-picker:disabled {
   opacity: 0.8;
   pointer-events: none;
@@ -236,7 +233,7 @@
   }
 }
 .running-action-picker {
-  max-width: 95px;
+  max-width: calc(4rem + 50px);
   flex: 0 1 auto;
 }
 .menu-select-popover {
@@ -453,9 +450,6 @@
   flex-shrink: 0;
 }
 @media (max-width: 900px) {
-  .model-picker {
-    max-width: 170px;
-  }
   .agent-picker {
     max-width: 110px;
   }

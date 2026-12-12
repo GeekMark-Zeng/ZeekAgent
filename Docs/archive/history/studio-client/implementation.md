@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 窄窗会话标题、消息定位与工作区提示
+
+紧凑顶栏以工作区名和会话名分行排版，避免执行环境、会话标题和模型名同时被省略。消息定位使用圆点和蓝色当前位置标记。修正文件树改到预览上方后仍提示从左侧选文件的中文文案。
+
+在 560 × 600 英文 24 px 下，草稿的两项标题、执行环境和默认模型由截断变为完整显示。中文 24 px 下智能体列表由可用 95 px 增至所需的 103 px，悬停可读完整会话名。实窗点击首条用户消息再按 End，从第一条定位回第二条。应用框架、消息、工作区状态共 75 项，3 项旧测试仍模拟分组自行查询目录，改由导航统一获取状态并传给分组，保留原有断言并验证能打开历史会话，单独复查这 3 项通过。
+
 ## 2026-12-12 抽屉关闭命中、资源概览和弹窗
 
 资源抽屉避开窗口控制区。标题、滚动正文和底部操作分区，弹窗在小窗和大字号下保留退出与确认入口。智能体与技能概览按需装载长文本和配置。HyperAgent 的对话轮次和用户输入使用独立的操作图标。

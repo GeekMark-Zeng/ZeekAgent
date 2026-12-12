@@ -71,29 +71,29 @@
   align-items: center;
   justify-content: center;
   width: 24px;
-  height: 14px;
-  min-height: 14px;
+  height: 18px;
+  min-height: 18px;
   padding: 0;
   border: 0;
   border-radius: var(--ui-radius);
   background: transparent;
 }
 .message-navigation button > span {
-  width: 7px;
-  height: 2px;
-  border-radius: var(--ui-radius);
-  background: var(--faint);
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--faint) 72%, transparent);
   transition:
-    width 120ms ease,
+    height 120ms var(--ease-out),
     background-color 120ms ease;
 }
 .message-navigation button:hover > span,
 .message-navigation button:focus-visible > span {
-  width: 13px;
+  height: 9px;
   background: var(--text);
 }
 .message-navigation button[aria-current="location"] > span {
-  width: 16px;
+  height: 12px;
   background: var(--blue);
 }
 .message-navigation-preview {
@@ -102,11 +102,11 @@
   width: min(320px, calc(100vw - 24px));
   padding: 12px 14px;
   overflow: hidden;
-  background: var(--raised);
+  background: var(--floating);
   color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  box-shadow: 0 8px 24px #0004;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
   pointer-events: none;
 }
 .message-navigation-preview strong {

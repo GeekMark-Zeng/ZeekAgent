@@ -8,12 +8,14 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import App from "../src/App";
+import { TooltipLayer, TOOLTIP_DELAY_MS } from "../src/TooltipLayer";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 vi.mock("../src/features/conversation/ConversationPage", () => ({
-  ConversationPage: () => <div>Session</div>,
+  ConversationPage: ({ heading }: { heading: ReactNode }) => <>{heading}<div>Session</div></>,
 }));
 
 beforeEach(() => {
@@ -26,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -36,6 +39,7 @@ function show(
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <App />
+        <TooltipLayer />
       </ClientTestContext>
     </PreferencesProvider>
   );
@@ -107,6 +111,19 @@ it("keeps the bottom frame free of service status controls", () => {
 it("does not offer the session tree in workspace navigation", () => {
   show();
   expect(screen.queryByRole("button", { name: "Session tree" })).toBeNull();
+});
+
+it("shows the full session title on hover with the workspace explorer collapsed", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("innerWidth", 560);
+  const context = clientContext({ connected: false, selectedSessionId: "session" });
+  const title = "Review the offline recovery run and reconcile the last snapshot";
+  context.api.set("getSession", { path: { session_id: "session" } }, { id: "session", title });
+  show(context);
+  const heading = within(screen.getByRole("main")).getByText(title);
+  fireEvent.pointerOver(heading);
+  act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS));
+  expect(screen.getByRole("tooltip").textContent).toBe(title);
 });
 
 it("labels the sidebar workspace list as workspaces", () => {

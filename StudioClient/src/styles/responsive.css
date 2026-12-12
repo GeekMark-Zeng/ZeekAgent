@@ -70,11 +70,7 @@
     padding: 3px 5px;
   }
   .session-toolbar {
-    padding: 0 10px;
-  }
-  .session-toolbar > .actions > .icon-button:first-child,
-  .session-toolbar > .actions > .icon-button:last-child {
-    display: none;
+    padding: var(--space-1) 10px;
   }
   .delegation-row > span:nth-of-type(2) {
     display: none;
@@ -139,10 +135,5 @@
     z-index: 9;
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
-  }
-}
-@media (max-width: 760px) {
-  .session-toolbar > .actions > .icon-button:last-child {
-    display: inline-flex;
   }
 }

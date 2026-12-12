@@ -915,7 +915,7 @@
   "Showing the beginning of this large file.": "\u6587\u4ef6\u8f83\u5927\uff0c\u5f53\u524d\u9884\u89c8\u663e\u793a\u5f00\u5934\u90e8\u5206\u3002",
   "Select a workspace to preview its files.": "\u9009\u62e9\u5de5\u4f5c\u533a\u540e\u5373\u53ef\u9884\u89c8\u6587\u4ef6\u3002",
   "Workspace files": "\u5de5\u4f5c\u533a\u6587\u4ef6",
-  "Select a file to preview its contents.": "\u4ece\u5de6\u4fa7\u9009\u62e9\u6587\u4ef6\u4ee5\u67e5\u770b\u5185\u5bb9\u3002",
+  "Select a file to preview its contents.": "\u9009\u62e9\u6587\u4ef6\u9884\u89c8\u5185\u5bb9\u3002",
   "Browse files within the current workspace": "\u6d4f\u89c8\u5f53\u524d\u5de5\u4f5c\u533a\u6587\u4ef6",
   "Workspace Preview": "\u5de5\u4f5c\u533a\u6587\u4ef6\u9884\u89c8",
   "Workspace Preview Entry": "\u5de5\u4f5c\u533a\u6587\u4ef6\u9879",

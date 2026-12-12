@@ -19,7 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function show(status: string, workspaceId = "w1", archived = false) {
+async function show(status: "missing" | "available", workspaceId = "w1", archived = false) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -41,6 +41,7 @@ async function show(status: string, workspaceId = "w1", archived = false) {
         <ClientTestContext value={context}>
           <WorkspaceSessionGroup
             workspaceId={workspaceId}
+            status={workspaceId ? status : undefined}
             workspace={{
               id: workspaceId,
               name: "Project",
@@ -57,7 +58,7 @@ async function show(status: string, workspaceId = "w1", archived = false) {
   return context;
 }
 
-it.each(["available", "missing"])(
+it.each(["available", "missing"] as const)(
   "offers direct editing of a %s directory without changing the conversation",
   async (status) => {
     const context = await show(status);

@@ -77,7 +77,13 @@
 .hyper-directory-row:hover {
   background: var(--hover);
 }
-.hyper-directory-agent { border-radius: var(--ui-radius); display: flex; min-width: 0; align-items: center; padding-inline-end: 8px; }
+.hyper-directory-agent {
+  border-radius: var(--ui-radius);
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding-inline-end: var(--space-2);
+}
 .hyper-directory-agent .hyper-agent-row { min-width: 0; flex: 1; padding-inline-end: 8px; }
 .hyper-directory-agent:is(:hover, :focus-within) { background: var(--hover); }
 .hyper-directory-agent .hyper-agent-row:hover { background: transparent; }

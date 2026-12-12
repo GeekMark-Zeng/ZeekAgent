@@ -7,7 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { WorkspaceSessionGroup } from "../src/features/conversation/WorkspaceSessionGroup";
+import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
 import { PreferencesProvider } from "../src/preferences";
 import { TooltipLayer, TOOLTIP_DELAY_MS } from "../src/TooltipLayer";
 import { ClientTestContext, clientContext } from "./client-test-context";
@@ -77,21 +77,21 @@ it.each([
       JSON.stringify({ language: "en" }),
     );
     const context = clientContext();
-    vi.spyOn(context.api, "read").mockResolvedValue({ status: "missing" });
+    const project = { id: "w1", name: workspaceName, root_path: "C:/Projects/Moved" };
+    const sessions = { items: [{ id: "history", title: "Open history", workspace_id: project.id }] };
+    context.api.set("listSessions", { query: {} }, sessions);
+    context.api.set("getWorkspace", { path: { workspace_id: project.id } }, project);
+    vi.spyOn(context.api, "read").mockResolvedValue(sessions);
+    vi.spyOn(context.api, "readFresh").mockImplementation(async (operation, options) =>
+      operation === "getWorkspaceAvailability" && options?.path?.workspace_id === project.id
+        ? { status: "missing" }
+        : {},
+    );
     await act(async () => {
       render(
         <PreferencesProvider>
           <ClientTestContext value={context}>
-            <WorkspaceSessionGroup
-              workspaceId="w1"
-              workspace={{
-                id: "w1",
-                name: workspaceName,
-                root_path: "C:/Projects/Moved",
-              }}
-            >
-              <button>Open history</button>
-            </WorkspaceSessionGroup>
+            <SessionNavigation workspaces={[project]} />
             <TooltipLayer />
           </ClientTestContext>
         </PreferencesProvider>,
@@ -113,6 +113,9 @@ it.each([
     expect(warning.closest("[title]")).toBeNull();
     fireEvent.pointerOut(warning);
     expect(screen.queryByRole("tooltip")).toBeNull();
-    expect(screen.getByRole("button", { name: "Open history" })).toBeTruthy();
+    const history = screen.getByRole("button", { name: "Open history" });
+    expect(history).toBeTruthy();
+    fireEvent.click(history);
+    expect(context.selectSession).toHaveBeenCalledExactlyOnceWith("history");
   },
 );

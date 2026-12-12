@@ -130,6 +130,7 @@ export default function App() {
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
   }, [workspaceId, page]);
+  const sessionTitle = page === "sessions" && selectedSessionId ? nameOf(session.row) : "";
   const heading = (
     <div className="breadcrumb">
       <CurrentWorkspace workspaces={workspaces.rows} />
@@ -137,11 +138,12 @@ export default function App() {
         /
       </span>
       <strong
-        data-no-i18n={page === "sessions" && !!selectedSessionId}
+        data-no-i18n={!!sessionTitle}
+        data-tooltip={sessionTitle || undefined}
         data-header-content
       >
         {page === "sessions"
-          ? nameOf(session.row) || "New session"
+          ? sessionTitle || "New session"
           : page === "settings"
             ? "Settings"
             : resourceNav.find(([key]) => key === page)?.[2] ||
