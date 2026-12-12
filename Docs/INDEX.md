@@ -89,10 +89,10 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-12 | be62d08b9269 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-12 | 930c122824ee |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-03 | 7e854fc27a7f |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-12 | e3d5172bf2fa |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-10-30 | 8e600be3f5d4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-11-12 | 36d7d01b2117 |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-11-20 | 9f0582580582 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | 30f8906bec74 |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | 1ad46ba650b4 |
 
 ## overview

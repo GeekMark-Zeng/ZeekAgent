@@ -1,5 +1,5 @@
 .checkpoint-panel {
-  --checkpoint-inset: clamp(12px, 1.8cqi, 18px);
+  --checkpoint-inset: clamp(12px, 2.5cqi, 20px);
   --checkpoint-text-inset: calc(var(--checkpoint-inset) + 21px);
   --checkpoint-node-center: calc(10px + 0.75rem);
   width: 100%;
@@ -9,18 +9,16 @@
   overflow: auto;
   overscroll-behavior: contain;
   container-type: inline-size;
-  background: var(--base);
+  background: var(--inspector);
 }
 .checkpoint-catalog {
-  padding-block-end: 16px;
+  padding: var(--space-1) var(--space-2) var(--space-4);
 }
 .checkpoint-heading {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 13px var(--checkpoint-inset);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  padding: var(--space-3) var(--checkpoint-inset);
 }
 .checkpoint-heading > svg {
   flex: none;
@@ -36,27 +34,29 @@
 .checkpoint-heading > span {
   margin-inline-start: auto;
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 .checkpoint-task + .checkpoint-task {
-  border-block-start: 1px solid var(--line);
+  margin-block-start: var(--space-6);
 }
 .checkpoint-task > header {
-  padding: 14px var(--checkpoint-inset);
-  border-bottom: 1px solid var(--line-soft);
+  padding: var(--space-3) var(--checkpoint-inset);
+  margin-bottom: var(--space-2);
+  background: var(--inspector);
+  border-radius: var(--panel-radius);
 }
 .checkpoint-task-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
 }
 .checkpoint-task h3 {
   margin: 5px 0 0;
-  font-size: calc(13rem / 14);
+  font-size: var(--label-size);
   font-weight: 500;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -70,6 +70,7 @@
 }
 .checkpoint-entry {
   position: relative;
+  border-radius: var(--ui-radius);
 }
 .checkpoint-entry::before {
   content: "";
@@ -86,21 +87,12 @@
 .checkpoint-entry:last-child::before {
   inset-block-end: calc(100% - var(--checkpoint-node-center));
 }
-.checkpoint-entry + .checkpoint-entry::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: var(--checkpoint-text-inset) 0;
-  height: 1px;
-  background: var(--line-soft);
-  pointer-events: none;
-}
 .checkpoint-entry[data-expanded="false"]:hover {
   background: var(--hover);
 }
 .checkpoint-entry[data-expanded="true"] {
-  background: color-mix(in srgb, var(--blue) 4%, var(--surface));
-  box-shadow: inset 2px 0 var(--blue);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
 }
 .checkpoint-summary {
   position: relative;
@@ -152,14 +144,13 @@
 .checkpoint-meta {
   margin-block-start: 3px;
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .checkpoint-meta time + span {
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--line);
+  color: var(--faint);
 }
 .checkpoint-meta:empty {
   display: none;
@@ -185,7 +176,7 @@
   padding-block: 2px 12px;
   padding-inline: var(--checkpoint-text-inset) var(--checkpoint-inset);
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   line-height: 1.55;
 }
 .checkpoint-facts {
@@ -221,7 +212,7 @@
   border: 0;
   border-block-end: 1px solid transparent;
   background: transparent;
-  font-size: calc(13rem / 14);
+  font-size: var(--label-size);
   font-variant-numeric: tabular-nums;
   font-weight: 550;
 }
@@ -311,7 +302,7 @@
 .checkpoint-details code {
   min-width: 0;
   font-family: var(--code-font, monospace);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
   overflow-wrap: anywhere;
   color: var(--text);
 }
@@ -324,10 +315,11 @@
 }
 .checkpoint-facts:not(:empty) + .checkpoint-entry-actions {
   margin-block-start: 12px;
-  padding-block-start: 8px;
-  border-block-start: 1px solid var(--line-soft);
+  padding-block-start: var(--space-1);
 }
 .checkpoint-identifiers {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0;
   border: 0;
@@ -364,16 +356,17 @@
   border: 0;
   background: transparent;
   color: var(--blue);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
 }
 .checkpoint-preview-link {
   min-height: 30px;
-  padding-inline: 10px;
-  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line-soft));
+  padding-inline: var(--space-3);
+  background: var(--blue-soft);
   border-radius: var(--ui-radius);
 }
 .checkpoint-preview-link:hover:not(:disabled) {
-  background: var(--blue-soft);
+  background: var(--hover);
+  color: var(--text);
 }
 .checkpoint-more:hover,
 .checkpoint-feedback button:hover {
@@ -406,7 +399,7 @@
 .checkpoint-feedback {
   margin: 16px var(--checkpoint-inset);
   color: var(--muted);
-  font-size: calc(12rem / 14);
+  font-size: var(--detail-size);
 }
 
 @container (min-width: 38rem) {
@@ -433,7 +426,7 @@
   }
   .checkpoint-facts > div + div {
     padding-inline-start: 20px;
-    border-inline-start: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line-soft);
   }
   .checkpoint-facts:has(.checkpoint-verdict[aria-expanded="true"]) {
     display: grid;

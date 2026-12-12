@@ -43,7 +43,6 @@
 }
 .dockview-theme-studio .dv-tabs-and-actions-container {
   border: 0;
-  padding-inline: var(--space-1);
 }
 .dockview-theme-studio .dv-groupview:not(.dv-locked-groupview) {
   --dv-group-view-background-color: var(--inspector);
@@ -60,6 +59,7 @@
   position: relative;
   padding: 0;
   margin: 2px;
+  container: studio-tab / inline-size;
   height: calc(100% - 10px);
   align-self: center;
   border: 1px solid transparent;
@@ -141,11 +141,12 @@
   gap: 12px;
   width: 100%;
   text-align: start;
-  padding: 14px;
-  margin-block: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface);
+  padding: var(--space-4);
+  margin-block: var(--space-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--panel-radius);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
   color: var(--text);
 }
 .tab-chooser button:hover {
@@ -157,6 +158,8 @@
 }
 .tab-chooser button span {
   display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
   gap: 4px;
 }
@@ -172,8 +175,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 8px 0 13px;
+  gap: 6px;
+  padding: 0 8px 0 10px;
   font-size: calc(12rem / 14);
   white-space: nowrap;
   cursor: default;
@@ -221,6 +224,24 @@
     #000 calc(100% - 29px),
     transparent calc(100% - 22px)
   );
+}
+/* Reuse the icon slot on tight tabs so the title never shifts under the pointer. */
+@container studio-tab (max-width: 108px) {
+  .studio-dock-tab .icon-button {
+    inset-inline: 6px auto;
+  }
+  .dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
+    .studio-dock-tab:has(.icon-button)
+    .studio-dock-tab-icon {
+    visibility: hidden;
+  }
+  .dv-tabs-container
+    .dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
+    .studio-dock-tab:has(.icon-button)
+    > span {
+    mask-image: none;
+    text-overflow: ellipsis;
+  }
 }
 .studio-dock-tab .icon-button svg {
   width: 12px;

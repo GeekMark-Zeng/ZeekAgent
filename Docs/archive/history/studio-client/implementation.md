@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 变更、文件预览与执行详情自适应
+
+右侧工具区按可用宽度切换文件树和正文的排布，保留宽屏树宽调整及差异行号。检查点用时间线和展开底色表示层次，轨迹的上下文用量按容器分栏。窄标签悬停时沿用图标位置显示关闭按钮。
+
+隔离 Electron 中从修改产物打开 `tracking.md`，面板宽度 418 px 时，四个短文件名从三个截断改善为全部完整，差异可用宽度从 284 px 增至 418 px。拖至 613 px 后恢复左右排列。80、139、162 px 标签在悬停前后均未改变宽度。校验了隐藏标签菜单、文件预览、检查点技术详情和执行轨迹，相关 9 个测试文件共 79 项通过。
+
 ## 2026-12-12 收紧 HyperAgent 回复和活动面板的层次
 
 四个工作区的阶段摘要保留消息身份、引用、验收状态和工作区链接。实窗单行汇报从 110 px 降到 83 px。待选择工作区的气泡原先同时显示相同的标题和按钮，新增断言先检出两次，修正后保留一个操作。移除过期的路径详情样式后，最小视口的目录行从 98 px 降到 54 px，第一项工作区完整可见。活动以卡片和指令、回复交替的时间线展示。

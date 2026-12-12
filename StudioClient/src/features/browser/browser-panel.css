@@ -130,9 +130,9 @@
 .browser-navigation {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 7px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--inspector);
   flex-shrink: 0;
 }
 .browser-navigation .icon-button {
@@ -146,18 +146,20 @@
   gap: 7px;
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--base);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--field-border);
+  border-radius: var(--shell-radius);
+  background: var(--field);
   color: var(--muted);
 }
 .browser-address:focus-within {
   border-color: var(--blue);
+  box-shadow: var(--focus-ring);
 }
 .browser-address input {
   flex: 1;
+  font-size: var(--label-size);
   min-width: 0;
   padding: 0;
   border: 0;

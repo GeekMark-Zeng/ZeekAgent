@@ -779,8 +779,21 @@
 .hyper-setting-editor .menu-select { max-width: 100%; }
 .hyper-setting-now, .hyper-setting-actions { display: flex; align-items: center; gap: 6px; }
 .hyper-setting-editor [role="alert"] { color: var(--red); }
-.workspace-coordination { flex: none; padding: 4px 14px; border-bottom: 1px solid var(--line); }
-.workspace-coordination summary { color: var(--muted); cursor: pointer; width: fit-content; }
+.workspace-coordination {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  color: var(--text);
+  background: var(--surface);
+  font-size: var(--label-size);
+  overflow-wrap: anywhere;
+}
+.workspace-coordination summary {
+  color: var(--muted);
+  cursor: pointer;
+  width: fit-content;
+  flex-wrap: wrap;
+}
 .workspace-coordination summary > span { color: var(--text); margin-inline-end: 10px; }
 .workspace-coordination-status small { color: var(--muted); margin-inline-start: 10px; }
 .workspace-coordination[open] .hyper-task-controls { margin: 4px 0 2px 13px; }
