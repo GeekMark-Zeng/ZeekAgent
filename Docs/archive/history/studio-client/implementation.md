@@ -5,6 +5,14 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 会话输入框悬浮与消息衔接
+
+工作区会话和 HyperAgent 共用磨砂输入框。消息滚动表面向下延伸 72 px，同时增加等量末尾留白。输入框由上至下保留 76% 至 92% 的底色，背景模糊限制在输入框内。左侧导航预览以可见消息区为边界。欢迎页、只读子会话、输入框上方有提示以及系统减少透明度或强制颜色时保留原布局。详见[会话内容和消息操作](../../../implementation/studio-client/panels-and-trace.md)。
+
+先用离屏 Electron 复现滚动内容在编辑区前 8 px 截止。补上悬浮布局后，原预览位置会盖住输入框 56 px，改用可见区定位后回归通过。37 项会话、导航和输入测试及 3 项原生窗口测试通过。9 组本地样例覆盖深浅主题、窄栏、可访问性和无编辑区状态。在可编辑的样例中，滚动时消息进入输入框后方 64 px，回到底部后末条消息与输入框相距约 28 至 32 px，多行编辑未移动历史阅读位置。生产构建和独立 Windows 包启动、退出检查通过。
+
+临时离屏脚本在模拟点击后立即调用 Electron 的 `webContents.insertText`，新旧样式下均观察到渲染进程异常退出。等待编辑器获得焦点后两版各连续完成 5 次输入。正式客户端没有调用该注入方法，验收使用隔离配置和本地样例。
+
 ## 2026-12-12 统一工具页签与变更来源，简化输入框聚焦
 
 工具标签和「Git 工作区」「最近任务」共用短竖线、32 px 常规高度、选中样式和键盘焦点。来源标签在窄面板中优先保留文字，变更范围菜单可收窄以留出刷新位置。Diff 文件预览左上角使用 12 px 圆角。工作区会话和 HyperAgent 输入框聚焦时只改变原有边框的颜色，移除叠加光圈。详见[面板与会话](../../../implementation/studio-client/panels-and-trace.md)和[变更面板](../../../implementation/studio-client/workspace-changes.md)。

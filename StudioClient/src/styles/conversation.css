@@ -358,6 +358,43 @@ dd {
 .composer:focus-within {
   border-color: var(--blue);
 }
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  /* Only float the editor when it directly follows the transcript. Notices keep their own space. */
+  .chat-pane:not(:has(.welcome)):has(
+    > .composer-wrap > .composer:first-child,
+    > :not([hidden]) > .composer-wrap > :is(.composer, .autocomplete-accessible):first-child
+  ) {
+    --composer-overlap: 72px;
+
+    /* Extend only the scroller, keeping the navigation rail and jump button above the editor. */
+    & > .message-viewport > .message-scroll {
+      margin-block-end: calc(-1 * var(--composer-overlap));
+      padding-block-end: calc(var(--composer-overlap) + var(--space-2));
+      scroll-padding-block-end: calc(var(--composer-overlap) + var(--space-3));
+      isolation: isolate;
+    }
+    & > .message-viewport::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset-inline: 0 var(--scrollbar-width);
+      top: calc(100% - 40px);
+      height: calc(var(--composer-overlap) + 40px);
+      background: linear-gradient(transparent, color-mix(in srgb, var(--base) 26%, transparent) 48%, var(--base));
+    }
+    & > .message-viewport > .jump-latest {
+      bottom: var(--space-1);
+    }
+    & .composer {
+      background: linear-gradient(
+        color-mix(in srgb, var(--panel) 76%, transparent),
+        color-mix(in srgb, var(--panel) 92%, transparent) 75%
+      );
+      backdrop-filter: blur(10px) saturate(165%);
+      box-shadow: 0 -6px 24px #05091112, var(--lift-shadow);
+    }
+  }
+}
 @media (forced-colors: active) {
   .composer:focus-within {
     border-color: Highlight;

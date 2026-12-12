@@ -64,6 +64,8 @@ export function TranscriptViewport({ scroll, messages, role = "region", onShowLa
     return scroll.userIds.map((id) => byId.get(id))
       .filter((message): message is RecordValue => !!message);
   }, [messages, scroll.userIds]);
+  // The scroll surface extends under the composer. Anchor previews to the visible area.
+  const viewport = scroll.area?.parentElement;
   return (
     <div
       className={`message-viewport ${users.length ? "has-message-navigation" : ""}`}
@@ -80,12 +82,12 @@ export function TranscriptViewport({ scroll, messages, role = "region", onShowLa
           {children}
         </div>
       </div>
-      {users.length > 0 && scroll.area && (
+      {users.length > 0 && viewport && (
         <MessageNavigation
           messages={users}
           activeId={scroll.activeId}
           onJump={scroll.jumpToMessage}
-          viewport={scroll.area}
+          viewport={viewport}
         />
       )}
       {(scroll.away || onShowLatest) && (
