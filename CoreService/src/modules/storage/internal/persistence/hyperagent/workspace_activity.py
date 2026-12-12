@@ -11,7 +11,7 @@ from zeekagent.domain.hyperagent import HyperWorkspaceActivity, HyperWorkspaceAc
 from zeekagent.domain.serialization import canonical_json, utc_now
 from zeekagent.domain.workspace_profile import RECENT_WORK_PERIOD
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import stage_sources

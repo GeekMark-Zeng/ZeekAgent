@@ -16,10 +16,10 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     turns,
     workspaces,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent import purpose_review
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor as DirectoryCursor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import purpose_review
 from zeekagent.modules.storage.internal.persistence.hyperagent.profile_maintenance import (
     check_on_lookup,
 )

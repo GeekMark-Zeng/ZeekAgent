@@ -9,7 +9,6 @@ from zeekagent.domain.runs import Run
 from zeekagent.modules.storage.internal.persistence.conversation_tables import messages, turns
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view
 from zeekagent.modules.storage.internal.persistence.pagination import Paginator
-from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
 
@@ -55,14 +54,11 @@ class RunHistoryQueries:
             ).scalars()
             return [Run.model_validate(value).model_dump(mode="json") for value in values]
 
-        async with self._database.transaction() as transaction:
-            # Check visibility even when serving an existing snapshot, in the same transaction.
-            await require_session(transaction.connection, session_id)
-            return await Paginator(self._database).page_in_transaction(
-                transaction,
-                {"resource": "session_runs", "session_id": session_id},
-                reader,
-                limit=limit,
-                cursor=cursor,
-                snapshot_cursor=snapshot_cursor,
-            )
+        return await Paginator(self._database).page(
+            {"resource": "session_runs", "session_id": session_id},
+            reader,
+            visible_session=session_id,
+            limit=limit,
+            cursor=cursor,
+            snapshot_cursor=snapshot_cursor,
+        )

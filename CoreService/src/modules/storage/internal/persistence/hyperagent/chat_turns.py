@@ -32,6 +32,9 @@ from zeekagent.modules.contracts.api.coordinator_models import (
     ModelLookup,
 )
 from zeekagent.modules.storage.internal.application.jobs import JobLease, JobLeaseLost, JobService
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
+    DirectoryCursor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.chat_quotes import scoped_quote
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
     promote_chat_replies,
@@ -43,9 +46,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_rece
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
     goals_in_chat,
     require_visible_chat,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
-    DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.inquiries import inquiry_receipts
 from zeekagent.modules.storage.internal.persistence.hyperagent.planning import frozen_model

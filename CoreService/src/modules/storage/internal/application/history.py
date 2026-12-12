@@ -423,7 +423,6 @@ class HistoryService:
         latest_only: bool = False,
     ) -> SnapshotPage:
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
-            await self._require_session(transaction, session_id)
             query = select(tables.turns).where(tables.turns.c.session_id == session_id)
             ordinal = tables.turns.c.ordinal
             if latest_only:
@@ -444,13 +443,11 @@ class HistoryService:
         return await self.paginator.page(
             filters,
             reader,
+            visible_session=session_id,
             limit=limit,
             cursor=cursor,
             snapshot_cursor=snapshot_cursor,
         )
-
-    async def _require_session(self, transaction: Transaction, session_id: str) -> None:
-        await require_session(transaction.connection, session_id)
 
     async def list_messages(
         self,

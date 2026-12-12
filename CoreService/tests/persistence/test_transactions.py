@@ -388,6 +388,55 @@ async def test_snapshot_pages_survive_changes_to_the_source_collection(database:
     assert second.next_cursor is None
 
 
+async def test_existing_inventory_pages_do_not_queue_behind_an_unrelated_write(database: Database):
+    await seed_items(database)
+    paginator = Paginator(database)
+    query = {"collection": "items"}
+    first = await paginator.page(query, read_items, limit=1)
+    ready = asyncio.Event()
+
+    async def read_snapshot():
+        await ready.wait()
+        page = await paginator.page(query, read_items, snapshot_cursor=first.snapshot_cursor)
+        assert page.items == first.items
+        for index in (2, 3):
+            assert page.next_cursor
+            page = await paginator.page(
+                query, read_items, cursor=page.next_cursor, snapshot_cursor=first.snapshot_cursor
+            )
+            assert page.items == [{"id": f"item_{index}", "value": index}]
+        assert page.next_cursor is None
+
+    reader = asyncio.create_task(read_snapshot())
+    async with database.transaction() as tx:
+        await tx.connection.execute(
+            delete(tables.service_meta).where(tables.service_meta.c.key == "item_2")
+        )
+        ready.set()
+        await asyncio.wait_for(reader, 2)
+
+
+async def test_legacy_page_token_can_continue_across_the_signed_cursor_boundary(database: Database):
+    await seed_items(database)
+    paginator = Paginator(database)
+    query = {"collection": "items"}
+    first = await paginator.page(query, read_items, limit=1)
+    async with database.transaction() as tx:
+        await tx.connection.execute(
+            insert(tables.page_cursors).values(
+                token="page_legacy", snapshot_id=first.snapshot_cursor, offset=1
+            )
+        )
+    second = await paginator.page(query, read_items, cursor="page_legacy")
+    assert second.items == [{"id": "item_2", "value": 2}]
+    assert second.next_cursor
+    with pytest.raises(ServiceError) as invalid:
+        await paginator.page(query, read_items, cursor=second.next_cursor + "bad")
+    assert invalid.value.code == ErrorCode.SNAPSHOT_EXPIRED
+    last = await paginator.page(query, read_items, cursor=second.next_cursor)
+    assert last.items == [{"id": "item_3", "value": 3}] and last.next_cursor is None
+
+
 async def test_snapshot_cursors_cannot_be_reused_with_different_filters(database: Database):
     await seed_items(database)
     paginator = Paginator(database)

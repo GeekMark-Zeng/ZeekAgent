@@ -20,6 +20,9 @@ from zeekagent.modules.contracts.api.coordination import CoordinationRoute
 from zeekagent.modules.contracts.api.coordinator_models import FrozenModelRoute
 from zeekagent.modules.storage.internal.application.jobs import JobLease
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
+    DirectoryCursor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages import (
     context_unavailable as unavailable,
 )
@@ -29,9 +32,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.context_passages 
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import (
     context_decisions,
     context_sources,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
-    DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_rules import files_current
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_tables import file_rules

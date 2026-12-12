@@ -11,7 +11,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.modules.storage.internal.persistence import tables as tables
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.message_pages import MessageSnapshot
@@ -19,6 +19,11 @@ from zeekagent.modules.storage.internal.persistence.resource_scope import requir
 from zeekagent.modules.storage.internal.persistence.transactions import Database, Transaction
 
 SnapshotReader = Callable[[Transaction], Awaitable[list[dict[str, JsonValue]]]]
+
+
+def cursor_namespace(query: dict[str, JsonValue]) -> str:
+    # Full-payload and version-pinned message snapshots share a cursor format.
+    return "message_history" if query.get("resource") == "messages" else "inventory"
 
 
 def check_limit(limit: int) -> None:
@@ -47,26 +52,22 @@ class Paginator:
         limit: int = 50,
         cursor: str | None = None,
         snapshot_cursor: str | None = None,
+        visible_session: str | None = None,
     ) -> SnapshotPage:
-        if isinstance(reader, MessageSnapshot) and (
-            cursor is not None or snapshot_cursor is not None
-        ):
+        if cursor is not None or snapshot_cursor is not None:
             check_limit(limit)
             async with self.database.engine.connect() as connection:
+                # Visibility, ownership, expiry and the frozen rows share one read view.
                 await connection.exec_driver_sql("BEGIN")
-                await require_session(connection, reader.session_id)
-                return await self._read_page(
-                    connection, sha256_hex(query), reader, cursor, snapshot_cursor
-                )
+                if isinstance(reader, MessageSnapshot):
+                    await require_session(connection, reader.session_id)
+                elif visible_session is not None:
+                    await require_session(connection, visible_session)
+                return await self._read_page(connection, query, reader, cursor, snapshot_cursor)
         async with self.database.transaction() as transaction:
-            return await self.page_in_transaction(
-                transaction,
-                query,
-                reader,
-                limit=limit,
-                cursor=cursor,
-                snapshot_cursor=snapshot_cursor,
-            )
+            if visible_session is not None:
+                await require_session(transaction.connection, visible_session)
+            return await self.page_in_transaction(transaction, query, reader, limit=limit)
 
     async def page_in_transaction(
         self,
@@ -79,10 +80,11 @@ class Paginator:
         snapshot_cursor: str | None = None,
     ) -> SnapshotPage:
         check_limit(limit)
-        digest = sha256_hex(query)
         connection = transaction.connection
         if isinstance(reader, MessageSnapshot):
             await require_session(connection, reader.session_id)
+        if cursor is not None or snapshot_cursor is not None:
+            return await self._read_page(connection, query, reader, cursor, snapshot_cursor)
         expired = select(tables.list_snapshots.c.id).where(
             tables.list_snapshots.c.expires_at <= self.clock().isoformat()
         )
@@ -98,59 +100,56 @@ class Paginator:
             await connection.execute(
                 delete(tables.list_snapshots).where(tables.list_snapshots.c.id.in_(expired))
             )
-        snapshot_id = snapshot_cursor
-        if cursor is None and snapshot_id is None:
-            snapshot_id = new_id("list")
-            await connection.execute(
-                insert(tables.list_snapshots).values(
-                    id=snapshot_id,
-                    query_digest=digest,
-                    page_size=limit,
-                    expires_at=(
-                        self.clock() + timedelta(seconds=self.lifetime_seconds)
-                    ).isoformat(),
-                )
+        snapshot_id = new_id("list")
+        expires_at = self.clock() + timedelta(seconds=self.lifetime_seconds)
+        await connection.execute(
+            insert(tables.list_snapshots).values(
+                id=snapshot_id,
+                query_digest=sha256_hex(query),
+                page_size=limit,
+                expires_at=expires_at.isoformat(),
             )
-            if isinstance(reader, MessageSnapshot):
-                await reader.capture(connection, snapshot_id)
-            else:
-                items = await reader(transaction)
-                from zeekagent.modules.storage.internal.persistence.resource_visibility import (
-                    filter_items,
-                )
+        )
+        if isinstance(reader, MessageSnapshot):
+            await reader.capture(connection, snapshot_id)
+            return await self._read_page(connection, query, reader, None, snapshot_id)
 
-                items = await filter_items(
-                    connection,
-                    items,
-                    deleted=query.get("deleted") is True,
-                    resource=query.get("resource"),
-                )
-                if items:
-                    await connection.execute(
-                        insert(tables.list_snapshot_items),
-                        [
-                            {"snapshot_id": snapshot_id, "ordinal": index, "payload_json": item}
-                            for index, item in enumerate(items)
-                        ],
-                    )
-        return await self._read_page(connection, digest, reader, cursor, snapshot_id)
+        from zeekagent.modules.storage.internal.persistence.resource_visibility import filter_items
+
+        items = await filter_items(
+            connection,
+            await reader(transaction),
+            deleted=query.get("deleted") is True,
+            resource=query.get("resource"),
+        )
+        if items:
+            await connection.execute(
+                insert(tables.list_snapshot_items),
+                [
+                    {"snapshot_id": snapshot_id, "ordinal": index, "payload_json": item}
+                    for index, item in enumerate(items)
+                ],
+            )
+        if expires_at <= self.clock():
+            raise ServiceError(ErrorCode.SNAPSHOT_EXPIRED, "The list snapshot expired.", 410)
+        # These are the exact authorized rows just persisted. Avoid a second SQL
+        # read and JSON decode of the first page while holding the writer.
+        return await self._result(connection, items, snapshot_id, 0, limit, cursor_namespace(query))
 
     async def _read_page(
         self,
         connection: AsyncConnection,
-        digest: str,
+        query: dict[str, JsonValue],
         reader: SnapshotReader | MessageSnapshot,
         cursor: str | None,
         snapshot_id: str | None,
     ) -> SnapshotPage:
         offset = 0
+        namespace = cursor_namespace(query)
         positions = None
-        if isinstance(reader, MessageSnapshot):
-            # Bind the position to the immutable snapshot and current database epoch. No
-            # additional writes are needed when scrolling or replaying a continuation.
-            positions = await DirectoryCursor.for_query(connection, "message_history", None)
         if cursor is not None:
-            if positions and cursor.startswith("list_"):
+            if cursor.startswith("list_"):
+                positions = await DirectoryCursor.for_query(connection, namespace, None)
                 try:
                     identity, start = positions.after(cursor).rsplit(":", 1)
                     offset = int(start)
@@ -190,7 +189,7 @@ class Paginator:
             or datetime.fromisoformat(snapshot["expires_at"]) <= self.clock()
         ):
             raise ServiceError(ErrorCode.SNAPSHOT_EXPIRED, "The list snapshot expired.", 410)
-        if snapshot["query_digest"] != digest:
+        if snapshot["query_digest"] != sha256_hex(query):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "List filters cannot change within a snapshot."
             )
@@ -209,19 +208,26 @@ class Paginator:
                     .limit(page_size + 1)
                 )
             )
+        return await self._result(
+            connection, rows, snapshot_id, offset, page_size, namespace, positions
+        )
+
+    @staticmethod
+    async def _result(
+        connection: AsyncConnection,
+        rows: list[dict[str, JsonValue]],
+        snapshot_id: str,
+        offset: int,
+        page_size: int,
+        namespace: str,
+        positions: DirectoryCursor | None = None,
+    ) -> SnapshotPage:
         next_cursor = None
         if len(rows) > page_size:
-            if positions:
-                next_cursor = positions.encode(f"{snapshot_id}:{offset + page_size}")
-            else:
-                next_cursor = new_id("page")
-                await connection.execute(
-                    insert(tables.page_cursors).values(
-                        token=next_cursor, snapshot_id=snapshot_id, offset=offset + page_size
-                    )
-                )
+            positions = positions or await DirectoryCursor.for_query(connection, namespace, None)
+            next_cursor = positions.encode(f"{snapshot_id}:{offset + page_size}")
         return SnapshotPage(
-            items=list(rows[:page_size]),
+            items=rows[:page_size],
             next_cursor=next_cursor,
             snapshot_cursor=snapshot_id,
         )

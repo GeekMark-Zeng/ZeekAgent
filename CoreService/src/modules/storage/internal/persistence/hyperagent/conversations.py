@@ -14,6 +14,9 @@ from zeekagent.domain.hyper_objectives import (
     HyperObjectiveSummary,
 )
 from zeekagent.domain.serialization import new_id
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
+    DirectoryCursor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.completion import current_completion
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_activity import (
     unread_messages,
@@ -26,9 +29,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visi
     require_visible_objective,
     retired_chat,
     retired_objective,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
-    DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.objective_details import (
     OBJECTIVE_FIELDS,

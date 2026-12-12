@@ -14,7 +14,7 @@ from zeekagent.domain.hyper_restore import (
     HyperRestoreTaskReview,
 )
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.restore_comparison import (

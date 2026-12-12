@@ -28,7 +28,7 @@ from zeekagent.modules.contracts.api.coordinator_models import (
 from zeekagent.modules.storage.internal.application.jobs import JobLease
 from zeekagent.modules.storage.internal.application.memory_facts import MemoryFactRepository
 from zeekagent.modules.storage.internal.application.memory_journal import MemoryJournal, fingerprint
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.experience_sources import (

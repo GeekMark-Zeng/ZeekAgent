@@ -6,6 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_context import HyperContextInputPassages, HyperContextPassage
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
+    DirectoryCursor,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import (
     context_decisions,
     context_sources,
@@ -13,9 +16,6 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables im
 from zeekagent.modules.storage.internal.persistence.hyperagent.delivery_reporting import (
     reporting_records,
     work_from_record,
-)
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
-    DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import inputs, transitions
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs

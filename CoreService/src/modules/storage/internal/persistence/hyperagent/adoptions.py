@@ -26,10 +26,10 @@ from zeekagent.modules.storage.internal.persistence.development_tables import (
     development_executions,
     developments,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent import native_bindings
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     objectives,
     run_grants,

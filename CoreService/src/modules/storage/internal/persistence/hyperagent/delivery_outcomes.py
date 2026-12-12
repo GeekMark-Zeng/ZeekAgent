@@ -8,7 +8,7 @@ from zeekagent.domain.hyper_inquiries import HyperReportReference
 from zeekagent.domain.hyper_joint import HyperSourceVersion
 from zeekagent.domain.hyper_objectives import HyperDeliveryOutcome, HyperDeliveryOutcomePage
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.report_evidence import (

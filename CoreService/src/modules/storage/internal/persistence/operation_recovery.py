@@ -21,7 +21,7 @@ from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
     agent_tasks,
     executing_run_id,
 )
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations

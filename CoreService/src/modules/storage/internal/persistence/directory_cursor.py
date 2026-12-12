@@ -1,4 +1,4 @@
-"""Authenticate directory seek positions for the current query and database generation."""
+"""Authenticate seek positions for a single resource, query and database generation."""
 
 import base64
 import hmac
@@ -36,6 +36,7 @@ class DirectoryCursor:
         epoch, key = metadata.get("event_epoch"), metadata.get("event_signing_key")
         if not isinstance(key, str) or not isinstance(epoch, str):
             raise RuntimeError("The directory cursor scope is unavailable.")
+        # Keep the original domain string so already issued cursors remain valid.
         return cls(
             key.encode("utf-8"),
             canonical_json(["hyper-directory/1", epoch, resource, query]),

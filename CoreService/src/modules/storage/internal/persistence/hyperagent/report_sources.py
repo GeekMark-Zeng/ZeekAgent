@@ -17,7 +17,7 @@ from zeekagent.domain.hyper_inquiries import (
 )
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions, workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (

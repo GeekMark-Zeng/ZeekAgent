@@ -23,7 +23,7 @@ from zeekagent.domain.serialization import canonical_json, content_digest, sha25
 from zeekagent.domain.workspace_profile import RECENT_WORK_PERIOD
 from zeekagent.modules.storage.api.workspace_profiles import edit_workspace
 from zeekagent.modules.storage.internal.persistence.conversation_tables import workspaces
-from zeekagent.modules.storage.internal.persistence.hyperagent.directory_cursor import (
+from zeekagent.modules.storage.internal.persistence.directory_cursor import (
     DirectoryCursor,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.purpose_tables import (
