@@ -34,6 +34,10 @@ from zeekagent.modules.storage.internal.persistence.restore_guard import require
 from zeekagent.modules.storage.internal.persistence.sqlite_connection import (
     TransactionClosingConnection,
 )
+from zeekagent.modules.storage.internal.persistence.sqlite_execution import (
+    BusinessDriver,
+    install_buffering,
+)
 from zeekagent.modules.storage.internal.persistence.tables import service_meta
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
@@ -98,12 +102,7 @@ class Connections:
             await self._open()
 
     async def _new_driver(self) -> aiosqlite.Connection:
-        driver = aiosqlite.connect(
-            self.database,
-            factory=TransactionClosingConnection,
-            timeout=self.settings.sqlite_busy_timeout_ms / 1000,
-            check_same_thread=False,
-        )
+        driver = BusinessDriver(self.database, timeout=self.settings.sqlite_busy_timeout_ms / 1000)
         # sqlite3.connect runs on the driver's thread. Let it return the handle
         # before propagating cancellation, otherwise there is nothing to close.
         try:
@@ -137,6 +136,7 @@ class Connections:
                 pool_reset_on_return="rollback",
             )
             self._stack.push_async_callback(self.engine.dispose)
+            install_buffering(self.engine.sync_engine)
 
             event.listen(
                 self.engine.sync_engine,

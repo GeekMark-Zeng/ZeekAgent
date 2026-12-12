@@ -5,6 +5,14 @@ reviewed: 2026-12-12
 
 # 当前存储、缓存与恢复边界
 
+## 业务连接与执行许可
+
+SQLAlchemy 连接池使用 [BusinessDriver](../../../CoreService/src/modules/storage/internal/persistence/sqlite_execution.py)。仅对于明确要求缓冲的普通语句，数据库线程在一次调度中执行 SQL、收集结果并关闭游标。查询结果保留原有列信息、行数和事务语义。流式查询继续按需读取，原生检查点、Store、裸连接调用和无法识别的游标走原有路径。提交与回滚仍通过原连接执行，没有跨请求合并事务。
+
+任务工具用同一次查询核对开发任务的当前归属、运行编号、执行代次和状态。读取文件时不申请写入名额。写文件、执行命令和调用外部工具等需要保留路径的操作仍在写事务里复查许可和文件归属。子任务还必须满足独立的调用、任务范围和代次约束。
+
+取消已经进入提交阶段的请求时，服务会等待持久化结束。提交失败要完成回滚，向上继续传递原始取消，并把同期的清理异常保留在异常链中。没有发生取消时仍正常报告提交失败。见[结果和流式读取](../../../CoreService/tests/persistence/test_sqlite_execution.py)、[回滚与重试](../../../CoreService/tests/persistence/test_transactions.py)和[重复取消](../../../CoreService/tests/runtime/test_cleanup.py)。
+
 ## 会话历史与列表快照
 
 会话和运行目录按批核对资源可见性，包括没有工作区的会话和已删除的父资源。使用 `listTurns?latest_only=true` 可直接定位会话最后一轮。完整历史与最后一轮的游标不能混用。
