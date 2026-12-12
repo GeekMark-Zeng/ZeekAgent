@@ -10,7 +10,30 @@ from tests.api.test_hyperagent_execution_settings import models, open_task
 from tests.api.test_hyperagent_objectives import ROOT, key
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_snapshot_continuation import answer
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import schema_name
+from tests.runtime.test_workflow_delivery import workflow_view
+
+
+def answer_empty_workspace(body, stages):
+    """Account for every call after assignment, including a real structured refusal."""
+    if schema_name(body) == "VerificationReport":
+        stages.append(("verification", body["model"]))
+        blocked = report("blocked")
+        blocked.update(summary="No local receipt is available to inspect.", dependency_paths=[])
+        return json_stream(blocked)
+    stage = workflow_view(body)
+    if stage["stage"] == "implementation":
+        return None
+    stages.append((stage["stage"], body["model"]))
+    if stage["stage"] == "delivery":
+        assert stage["verification_status"] == "incomplete"
+    return chat_stream()
+
+
+EMPTY_REVIEW = [("verification", "alternate"), ("repair", "alternate"), ("delivery", "alternate")]
 
 
 async def test_one_message_changes_two_existing_recipients_and_only_delivers_actual_work(tmp_path):
@@ -194,8 +217,11 @@ async def test_settings_message_changes_the_next_model_and_current_permission_wi
 async def test_model_instruction_with_work_continues_the_same_development_once(tmp_path):
     project = tmp_path / "ledger"
     calls = []
+    stages = []
 
     async def reply(body):
+        if response := answer_empty_workspace(body, stages):
+            return response
         calls.append(body)
         return chat_stream()
 
@@ -222,6 +248,7 @@ async def test_model_instruction_with_work_continues_the_same_development_once(t
             first["development_id"],
         )
         assert [call["model"] for call in calls] == ["test-model", "alternate"]
+        assert stages == EMPTY_REVIEW
         assert calls[-1]["reasoning_effort"] == "high" and "RECEIPT_610" in str(
             calls[-1]["messages"]
         )
@@ -403,8 +430,11 @@ async def test_explicit_immediate_switch_settles_the_old_run_and_replaces_it_onc
     project = tmp_path / "ledger"
     started, release = asyncio.Event(), asyncio.Event()
     calls = []
+    stages = []
 
     async def reply(body):
+        if response := answer_empty_workspace(body, stages):
+            return response
         calls.append(body)
         if len(calls) == 1:
             started.set()
@@ -458,6 +488,7 @@ async def test_explicit_immediate_switch_settles_the_old_run_and_replaces_it_onc
             item["development_id"],
         )
         assert [c["model"] for c in calls] == ["test-model", "alternate"]
+        assert stages == (EMPTY_REVIEW if more_work else [])
         if transient:
             assert failures == ["first/alternate"]
             assert current.get("model_change_status") not in {"pending", "held"}

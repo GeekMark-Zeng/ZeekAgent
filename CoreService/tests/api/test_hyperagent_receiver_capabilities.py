@@ -20,6 +20,9 @@ from tests.api.test_hyperagent_objectives import key
 from tests.api.test_hyperagent_planning import document, wait_plan
 from tests.api.test_hyperagent_receiver_instructions import dispatched
 from tests.integrations.test_models import chat_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import schema_name
 
 
 async def settled_placement(app, client, goal, workspace, outcome=None):
@@ -240,7 +243,17 @@ async def test_continuing_an_image_task_checks_the_selected_model_before_reusing
         dict(profiles[0], name="jpeg-only", vision=True, image_media_types=["image/jpeg"])
     )
     plans = [{"outcome": "Review the original photo again", "workspace_reference": None}]
-    async with dispatch_service(tmp_path, plans, config=config) as (app, client, _, _, calls):
+
+    async def reply_for_empty_project(body):
+        if schema_name(body) == "VerificationReport":
+            blocked = report("blocked")
+            blocked.update(summary="No local file supports this review.", dependency_paths=[])
+            return json_stream(blocked)
+        return chat_stream()
+
+    async with dispatch_service(
+        tmp_path, plans, config=config, main_reply=reply_for_empty_project
+    ) as (app, client, _, _, calls):
         workspace = await register(client, tmp_path / "photos")
         photo = await upload(client)
         assert photo.status_code == 201, photo.text
@@ -287,6 +300,17 @@ async def test_continuing_an_image_task_checks_the_selected_model_before_reusing
         await wait_status(client, fixed["run_id"], "succeeded")
         assert fixed["id"] == task["id"] and fixed["development_id"] == prior["development_id"]
         if model == "no-images":
+            # A successful run can still have a paused development with missing evidence.
+            # End it explicitly before targeting the same session for unrelated work.
+            developments = f"/api/v1/sessions/{prior['session_id']}/developments"
+            (pending,) = (await client.get(developments)).json()["items"]
+            assert pending["id"] == prior["development_id"] and pending["status"] == "paused"
+            settled = await client.post(
+                f"/api/v1/developments/{pending['id']}/abandon",
+                headers={**key("settle-photo"), "If-Match": f'"{pending["revision"]}"'},
+                json={},
+            )
+            assert settled.status_code == 200 and settled.json()["status"] == "cancelled"
             plans[:] = [{"outcome": "Inspect TIDE_TABLE_62", "workspace_reference": None}]
             offset = len(calls)
             command = f"Start a new task in session {prior['session_id']}: inspect TIDE_TABLE_62."
