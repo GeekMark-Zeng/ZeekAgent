@@ -31,11 +31,12 @@ DATA_REQUIREMENTS = (
     ),
     CoverageRequirement(
         id="relationship_integrity",
-        requirement="Related records preserve identity, multiplicity and totals. Exercise "
-        "repeated, "
-        "shared or dangling references inside parent records, not only duplicate top-level IDs. "
-        "Rejected representations must preserve state; accepted representations must support the "
-        "next dependent action. If there are no related records, cite inspected source proving it.",
+        requirement="Related records preserve identity, multiplicity and totals. For collections, "
+        "exercise repeated, shared or dangling references in parent records. For scalar links, "
+        "exercise distinct records sharing a target and verify references and totals after reload "
+        "when persistent. Duplicate entity IDs alone are insufficient. Rejection preserves state; "
+        "acceptance must support the next dependent action. If there are no related records, "
+        "cite inspected source proving it.",
         inspection_allowed=True,
     ),
     CoverageRequirement(
@@ -189,8 +190,15 @@ def _assertion_error(
         return None
     if browser_required:
         return "Core or command tests cannot replace this required real-page transition."
-    if ref.browser_step is not None or not ref.test_path or not is_test_source(ref.test_path):
+    if ref.browser_step is not None or not ref.test_path:
         return "Reference an executed named test in this command's current input snapshot."
+    if not is_test_source(ref.test_path):
+        return (
+            f"{ref.test_path[:200]!r} is not a test source. Standalone benchmarks and inline "
+            "probes need an executed named test (e.g. test_*.py or *.test.js) asserting the "
+            "result. Reuse a matching receipt or, if authorized, add and run only the missing "
+            "test. Cite its path and name in that command's snapshot."
+        )
     paths = action.get("closed_input_paths")
     if ref.test_path not in item.dependency_paths or paths is None or ref.test_path not in paths:
         return "The cited test is outside this item's dependencies or the command's input snapshot."

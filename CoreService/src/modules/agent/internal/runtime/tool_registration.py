@@ -107,13 +107,20 @@ async def register_capabilities(host: "FileToolMiddleware") -> None:
             assert host.skill_context is not None
             return await host.skill_context.load(arguments["name"])
 
+        skills = host.configuration.skills
+        names = [
+            definition.get("name") if isinstance(definition, dict) else None
+            for definition in (skill.get("definition") for skill in skills)
+        ]
+        first = names[0]
+        example = first if isinstance(first, str) and names.count(first) == 1 else skills[0]["id"]
         host.catalog.register(
             handler=load_skill,
             name="use_skill",
             description="Load an available skill's complete instructions and resource "
             "paths. This does not grant tool permissions.",
             args_schema=UseSkillInput,
-            examples=[{"name": str(host.configuration.skills[0]["id"])}],
+            examples=[{"name": str(example)}],
         )
     for name, description, web_schema in (
         (

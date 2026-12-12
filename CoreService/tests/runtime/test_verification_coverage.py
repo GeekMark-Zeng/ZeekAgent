@@ -454,7 +454,12 @@ def test_existing_page_keeps_ui_coverage_when_only_its_data_code_changes():
 
 
 @pytest.mark.parametrize(
-    "test_path,expected", [("tests/core.test.js", "passed"), ("tests/foreign.test.js", "blocked")]
+    "test_path,expected",
+    [
+        ("tests/core.test.js", "passed"),
+        ("tests/foreign.test.js", "blocked"),
+        ("bench_sundial.py", "blocked"),
+    ],
 )
 def test_command_assertion_must_belong_to_the_recorded_snapshot(test_path, expected):
     check = contract(rendered=False)
@@ -472,9 +477,15 @@ def test_command_assertion_must_belong_to_the_recorded_snapshot(test_path, expec
             "test_name": "preserves numeric types",
         }
     ]
-    actions["command"] = {"closed_input_paths": ["core.js", "tests/core.test.js"]}
+    actions["command"] = {
+        "closed_input_paths": ["core.js", "tests/core.test.js", "bench_sundial.py"]
+    }
     checked = enforce_behavior_coverage(VerificationReport.model_validate(value), check, actions)
     assert checked.status == expected
+    if test_path == "bench_sundial.py":
+        error = checked.acceptance_items[0].evidence
+        assert "bench_sundial.py" in error and "test_*.py" in error
+        assert "tests/core.test.js" not in error
 
 
 def test_scenario_report_and_frozen_check_match_the_published_contract():

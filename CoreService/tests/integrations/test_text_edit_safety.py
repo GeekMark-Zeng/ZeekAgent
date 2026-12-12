@@ -128,6 +128,25 @@ def test_missing_later_match_explains_in_memory_edit_order_and_retains_original(
     assert (writes.files.root / "file.txt").read_bytes() == b"one one"
 
 
+def test_mismatched_indentation_reports_exact_line_without_rewriting_or_exposing_source(writes):
+    path = writes.files.root / "file.txt"
+    original = b"hide\n    a\n  b\n"
+    path.write_bytes(original)
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            {
+                **arguments(edits=[{"old_text": "  a\nb\n", "new_text": "changed"}]),
+                "expected_digest": content_digest(original),
+            },
+            CaptureControl(10),
+        )
+    assert failure.value.code == ErrorCode.MERGE_CONFLICT
+    assert "line 2" in failure.value.message and "4 spaces" in failure.value.message
+    assert "hide" not in failure.value.message
+    assert path.read_bytes() == original
+
+
 def test_intermediate_edit_is_checked_against_utf8_byte_limit(writes):
     with pytest.raises(ServiceError) as failure:
         writes.prepare(

@@ -21,6 +21,26 @@ def _match_positions(content: str, needle: str) -> str:
     return ", ".join(positions)
 
 
+def _indentation_hint(content: str, old_text: str) -> str:
+    first_line = old_text.partition("\n")[0].removesuffix("\r")
+    body = first_line.lstrip(" \t")
+    if not body:
+        return ""
+    position = content.find(body)
+    if position < 0 or content.find(body, position + 1) >= 0:
+        return ""
+    start = content.rfind("\n", 0, position) + 1
+    prefix = content[start:position]
+    end = position + len(body)
+    if prefix.strip(" \t") or prefix + body == first_line:
+        return ""
+    if end < len(content) and not content.startswith(("\n", "\r\n"), end):
+        return ""
+    line = content.count("\n", 0, start) + 1
+    indent = f"{len(prefix)} spaces" if "\t" not in prefix else repr(prefix[:64])
+    return f"The first line's text occurs at line {line} with indentation {indent}. "
+
+
 def apply_text_edits(
     content: str,
     arguments: dict[str, Any],
@@ -44,6 +64,7 @@ def apply_text_edits(
                 )
             else:
                 hint = "Check exact whitespace and the text produced by earlier edits in memory. "
+                hint += _indentation_hint(content, edit.old_text)
             if index > 1 and count:
                 hint += "Positions refer to the text after earlier edits in memory. "
             raise ServiceError(

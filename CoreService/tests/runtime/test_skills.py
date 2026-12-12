@@ -38,6 +38,20 @@ def system_text(request):
     return json.dumps([message for message in request["messages"] if message["role"] == "system"])
 
 
+async def test_mistyped_resource_id_offers_short_name_without_activating_skill(execution):
+    runs, driver, session, *_ = execution
+    _, skill = await create_skill(driver, "check-release")
+    bad_id = skill["id"][:-1] + ("0" if skill["id"][-1] != "0" else "1")
+    requests = install_transport(execution, [("use_skill", {"name": bad_id})])
+    await accept(runs, session)
+    await driver.execute(await runs.claim("worker"))
+    results = [m for m in await messages(runs, session) if m["role"] == "tool"]
+    error = results[0]["content_blocks"][0]
+    assert error["data"]["status"] == "error"
+    assert "check-release" in error["text"]
+    assert "amber invariant" not in system_text(requests[-1])
+
+
 @pytest.mark.parametrize("tool_name", ["use_skill", "read_file"])
 async def test_skill_body_loads_only_after_explicit_tool_and_survives_the_next_run(
     execution, tool_name

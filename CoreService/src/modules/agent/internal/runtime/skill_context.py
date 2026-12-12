@@ -53,9 +53,16 @@ def matches(skill: Skill, references: list[str]) -> bool:
 def choose(skills: list[Skill], reference: str) -> Skill:
     selected = [skill for skill in skills if matches(skill, [reference])]
     if len(selected) != 1:
+        hint = "Use an unambiguous available skill name, qualified name, or resource ID."
+        if not selected and reference.startswith("skill_") and len(reference) >= 14:
+            candidates = [skill for skill in skills if skill.id.startswith(reference[:14])]
+            if len(candidates) == 1:
+                name = candidates[0].definition.name
+                if sum(matches(skill, [name]) for skill in skills) == 1:
+                    hint += f" Available name with that ID prefix: {name!r}."
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT if selected else ErrorCode.RESOURCE_NOT_FOUND,
-            "Use an unambiguous available skill name, qualified name, or resource ID.",
+            hint,
             409 if selected else 404,
         )
     return selected[0]
