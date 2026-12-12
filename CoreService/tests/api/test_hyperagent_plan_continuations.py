@@ -23,6 +23,8 @@ from tests.api.test_hyperagent_workspace_policy import change, policy_url
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_pipeline import schema_name
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.storage.api.run_access import read_run_model_routes
 from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
@@ -299,6 +301,7 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
     finalizing, deciding, finish, publish = (asyncio.Event() for _ in range(4))
     plan_count = 0
     native_calls = Counter()
+    review_calls = Counter()
     first_boot = True
     settle = workspace_delivery.settle_resumed_delivery
 
@@ -322,17 +325,27 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
         )
 
     async def reply(body):
-        context = json.dumps(body["messages"])
+        context = json.dumps(body["messages"], ensure_ascii=False)
+        if schema_name(body) == "VerificationReport":
+            (index,) = [i for i, path in enumerate(paths) if path.parent.name in context]
+            review_calls[index] += 1
+            if review_calls[index] == 1:
+                return tool_stream([("read_file", {"path": "release.txt"})])
+            (observed,) = [m["content"] for m in body["messages"] if m["role"] == "tool"]
+            assert paths[index].parent.name in observed
+            proof = submission(paths=["release.txt"])["report"]
+            proof["acceptance_items"][0].update(
+                requirement=(original, addition)[index],
+                evidence_kind="inspection",
+                evidence=f"release.txt:1 identifies {paths[index].parent.name}.",
+            )
+            return json_stream(proof)
         index = 0 if "North release" in context else 1
         native_calls[index] += 1
         if native_calls[index] == 1:
             return tool_stream([("read_file", {"path": "release.txt"})])
         if native_calls[index] == 2:
-            proof = submission(paths=["release.txt"])
-            proof["report"]["acceptance_items"][0].update(
-                requirement=(original, addition)[index], evidence_kind="inspection"
-            )
-            return tool_stream([("submit_verification", proof)])
+            return chat_stream()
         if index == 0:
             finalizing.set()
             await finish.wait()
@@ -430,3 +443,4 @@ async def test_a_run_finishing_during_replanning_keeps_its_original_proof_across
                 await changed.wait()
         assert detail["completion"]["outcome_count"] == 2
         assert native_calls == {0: 3, 1: 3} and plan_count == 2
+        assert review_calls == {0: 2, 1: 2}
