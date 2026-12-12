@@ -24,6 +24,11 @@ from zeekagent.domain.mutations import MutationResult as MutationResult
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.event_signals import (
+    ALL_EVENTS,
+    CommitSignals,
+    EventChanges,
+)
 from zeekagent.modules.storage.internal.persistence.maintenance_gate import MaintenanceGate
 from zeekagent.modules.storage.internal.persistence.sqlite_bulk_write import BulkWriteSettings
 
@@ -49,7 +54,7 @@ def event_values(draft: EventDraft, epoch: str, timestamp: datetime) -> dict[str
 class Transaction:
     def __init__(self, connection: AsyncConnection) -> None:
         self.connection = connection
-        self.has_events = False
+        self.event_changes = EventChanges()
         self.may_unblock_runs = False
         self.may_enable_managed_work = False
         self.may_unblock_jobs = False
@@ -100,7 +105,7 @@ class Transaction:
         result = await self.connection.execute(
             insert(tables.events).values(**values).returning(tables.events.c.sequence)
         )
-        self.has_events = True
+        self.event_changes.record(draft)
         return StoredEvent(
             **draft.model_dump(),
             sequence=int(result.scalar_one()),
@@ -115,7 +120,8 @@ class Transaction:
             await self.connection.execute(
                 insert(tables.events), [event_values(draft, epoch, timestamp) for draft in drafts]
             )
-            self.has_events = True
+            for draft in drafts:
+                self.event_changes.record(draft)
 
     async def _current_event_epoch(self) -> str:
         # Restore rotates the epoch on a separate database before replacing the active store.
@@ -192,7 +198,7 @@ class Database:
         self.engine = engine
         self.maintenance = MaintenanceGate()
         self.changed = asyncio.Event()
-        self.events_committed = asyncio.Event()
+        self.event_signals = CommitSignals()
         self.run_queue_changed = asyncio.Event()
         self.job_queue_changed = asyncio.Event()
         self.notification_queue_changed = asyncio.Event()
@@ -203,6 +209,10 @@ class Database:
         self._finishing_commits: set[asyncio.Event] = set()
         self.may_have_managed_work = True
         self.startup_recovery: StartupRecoveryProgress | None = None
+
+    @property
+    def events_committed(self) -> asyncio.Event:
+        return self.event_signals.next_commit(ALL_EVENTS)
 
     @asynccontextmanager
     async def _write_turn(self) -> AsyncIterator[Callable[[], None]]:
@@ -303,11 +313,9 @@ class Database:
             self.notification_queue_changed.set()
         if transaction.profile_schedule_changed:
             self.profile_queue_changed.set()
-        if transaction.has_events:
+        if transaction.event_changes.scopes:
             self.changed.set()
-            notification = self.events_committed
-            self.events_committed = asyncio.Event()
-            notification.set()
+            self.event_signals.publish(transaction.event_changes)
 
     @staticmethod
     async def _begin_write(connection: AsyncConnection) -> None:

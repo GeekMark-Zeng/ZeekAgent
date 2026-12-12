@@ -1,5 +1,7 @@
 """Event replay remains ordered, bounded, and recoverable across reconnects."""
 
+import asyncio
+from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -151,3 +153,95 @@ async def test_idle_follow_emits_a_comment_marker_without_consuming_sequence(dat
         assert not (await log.read(EventScope(), event_cursor)).events
     finally:
         await stream.aclose()
+
+
+async def test_follow_only_rereads_scopes_touched_by_committed_events(database):
+    """An unrelated token must not send every open session back to SQLite."""
+    run = EventScope(run_id="first")
+    session = EventScope(session_id="shared")
+    other_run = EventScope(run_id="second")
+    filtered = EventScope(exclude_deltas=True)
+    other_session = EventScope(session_id="elsewhere")
+    scopes = [run, session, other_run, filtered, other_session]
+    initial = {scope: asyncio.Event() for scope in scopes}
+    reads: Counter[EventScope] = Counter()
+
+    class MeasuredLog(EventLog):
+        async def read(self, scope, cursor):
+            reads[scope] += 1
+            result = await super().read(scope, cursor)
+            initial[scope].set()
+            return result
+
+    log = MeasuredLog(database)
+    streams = {
+        scope: log.follow(scope, await log.start(scope, cursor=None, initial="tail"))
+        for scope in scopes
+    }
+    active = {scope: asyncio.create_task(anext(stream)) for scope, stream in streams.items()}
+    try:
+        async with asyncio.timeout(5):
+            await asyncio.gather(*(ready.wait() for ready in initial.values()))
+            async with database.transaction() as tx:
+                event = await tx.append_event(
+                    EventDraft(
+                        type="message.delta", run_id="first", session_id="shared", payload={}
+                    )
+                )
+            assert (await active[run])[0] == event
+            assert (await active[session])[0] == event
+            assert reads == Counter(
+                {run: 2, session: 2, other_run: 1, filtered: 1, other_session: 1}
+            )
+            async with database.transaction() as tx:
+                await tx.append_events(
+                    [
+                        EventDraft(type="reasoning.delta", run_id="first", payload={}),
+                        EventDraft(
+                            type="run.finished", session_id="elsewhere", run_id="second", payload={}
+                        ),
+                    ]
+                )
+            received = [await active[scope] for scope in (other_run, other_session, filtered)]
+            assert all(
+                item[0].type == "run.finished" and item[0].run_id == "second" for item in received
+            )
+    finally:
+        for waiter in active.values():
+            waiter.cancel()
+        await asyncio.gather(*active.values(), return_exceptions=True)
+        for stream in streams.values():
+            await stream.aclose()
+
+
+async def test_follow_catches_a_commit_during_read_and_shares_no_cursor_with_a_peer(database):
+    scope = EventScope(session_id="session-1", exclude_deltas=True)
+    reading, release = asyncio.Event(), asyncio.Event()
+
+    class DelayedLog(EventLog):
+        async def read(self, scope, cursor):
+            result = await super().read(scope, cursor)
+            reading.set()
+            await release.wait()
+            return result
+
+    cursor = await EventLog(database).start(scope, cursor=None, initial="tail")
+    slow = DelayedLog(database).follow(scope, cursor)
+    peer = EventLog(database).follow(scope, cursor)
+    pending = asyncio.create_task(anext(slow))
+    try:
+        async with asyncio.timeout(5):
+            await reading.wait()
+            first = await append(database)
+            assert (await anext(peer))[0] == first
+            await peer.aclose()
+            second = await append(database)
+            release.set()
+            assert (await pending)[0] == first
+            assert (await anext(slow))[0] == second
+    finally:
+        release.set()
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
+        await peer.aclose()
+        await slow.aclose()

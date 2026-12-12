@@ -11,7 +11,6 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
-from urllib.parse import quote
 
 from anyio import CancelScope
 from sqlalchemy import delete, func, select, text
@@ -20,36 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import StoredEvent
-from zeekagent.domain.serialization import canonical_json, sha256_hex
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence import tables as tables
+from zeekagent.modules.storage.internal.persistence.event_signals import EventScope as EventScope
 from zeekagent.modules.storage.internal.persistence.transactions import Database
-
-
-@dataclass(frozen=True)
-class EventScope:
-    session_id: str | None = None
-    run_id: str | None = None
-    exclude_deltas: bool = False
-
-    def __post_init__(self) -> None:
-        if self.session_id is not None and self.run_id is not None:
-            raise ServiceError(ErrorCode.INVALID_REQUEST, "Use either session_id or run_id.")
-        if self.session_id == "" or self.run_id == "":
-            raise ServiceError(ErrorCode.INVALID_REQUEST, "An event scope cannot be empty.")
-
-    @property
-    def digest(self) -> str:
-        value = {"session_id": self.session_id, "run_id": self.run_id}
-        # Existing complete-stream cursors keep their original signed scope.
-        return sha256_hex({**value, **({"exclude_deltas": True} if self.exclude_deltas else {})})
-
-    @property
-    def snapshot_url(self) -> str:
-        if self.run_id is not None:
-            return f"/api/v1/runs/{quote(self.run_id, safe='')}/snapshot"
-        if self.session_id is not None:
-            return f"/api/v1/sessions/{quote(self.session_id, safe='')}"
-        return "/api/v1/sessions"
 
 
 def _encode(value: bytes) -> str:
@@ -234,7 +207,8 @@ class EventLog:
         if heartbeat_seconds <= 0:
             raise ValueError("The heartbeat interval must be positive.")
         while True:
-            notification = self.database.events_committed
+            # Subscribe before the bounded snapshot so a commit during this read cannot be lost.
+            notification = self.database.event_signals.next_commit(scope)
             batch = await self.read(scope, cursor)
             for event in batch.events:
                 yield event, batch.window.cursor(scope, event.sequence)
