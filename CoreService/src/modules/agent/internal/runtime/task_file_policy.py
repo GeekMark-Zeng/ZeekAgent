@@ -511,11 +511,11 @@ async def authorize_task_tool(
         and ScopedShellInput.model_validate(arguments).write_paths is not None
     )
     replay = await completed_shell_call(tools, arguments) if name == "run_shell" else False
+    opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
+        tools, "mcp_bindings", {}
+    )
     if not configuration.task_scope_required and configuration.task_binding is None:
         files = getattr(tools, "files", None)
-        opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
-            tools, "mcp_bindings", {}
-        )
         if files is not None and (name in WRITE_TOOLS or opaque) and not replay:
             path = arguments.get("path", ".")
             if name in WRITE_TOOLS and (not isinstance(path, str) or Path(path).is_absolute()):
@@ -639,6 +639,10 @@ async def authorize_task_tool(
         if name in WRITE_TOOLS and child:
             raise ServiceError(ErrorCode.PERMISSION_DENIED, "A task file lease is required.", 403)
         return
+    # The live permit above covers non-mutating checks. Only file reservations
+    # need writer order and a second permit check inside the same transaction.
+    if name not in WRITE_TOOLS and (child or replay or not opaque):
+        return
     async with tools.journal.database.transaction() as transaction:
         connection = transaction.connection
         if execution_epoch is not None:
@@ -696,10 +700,9 @@ async def authorize_task_tool(
                     if configuration.workflow_parent
                     else None,
                 )
-        elif scoped_command and not child:
-            # Completed commands only replay receipts here. Pending publication checks
-            # every exact claim again under its own lock before applying any files.
-            for path in [] if replay else arguments["write_paths"]:
+        elif scoped_command:
+            # Publication checks every exact claim again before applying any files.
+            for path in arguments["write_paths"]:
                 await require_write(
                     connection,
                     development_id,
@@ -709,14 +712,7 @@ async def authorize_task_tool(
                     invocation_id=tools.observer.invocation_id,
                     epoch=None,
                 )
-        elif (
-            not child
-            and not replay
-            and (
-                (name in {"run_shell", "git_commit", "git_push", "git_pull"})
-                or name in tools.mcp_bindings
-            )
-        ):
+        else:
             if await has_active_files(connection, development_id, tools.files.root):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,

@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from sqlalchemy import case, delete, insert, or_, select, update
+from sqlalchemy import and_, case, delete, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask, needs_task_acceptance
@@ -239,16 +239,27 @@ async def admit_development(
 async def require_execution(
     connection: AsyncConnection, development_id: str, run_id: str, execution_epoch: int
 ) -> None:
-    current = await get_development(connection, development_id)
-    entry = await connection.scalar(
-        select(development_executions.c.run_id).where(
-            development_executions.c.development_id == development_id,
-            development_executions.c.run_id == run_id,
-            development_executions.c.epoch == execution_epoch,
-            development_executions.c.status == "active",
+    # Read both sides of the permit at the same SQLite snapshot, including outside
+    # a write transaction. A missing owner is distinct from a revoked execution.
+    owner, execution = developments.c, development_executions.c
+    query = (
+        select(owner.snapshot_json, execution.run_id)
+        .outerjoin(
+            development_executions,
+            and_(
+                execution.development_id == owner.id,
+                execution.run_id == run_id,
+                execution.epoch == execution_epoch,
+                execution.status == "active",
+            ),
         )
+        .where(owner.id == development_id)
     )
-    if entry is None or current.active_run_id != run_id or current.status != "active":
+    row = (await connection.execute(query)).one_or_none()
+    if row is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Development task not found.", 404)
+    current = Development.model_validate(row.snapshot_json)
+    if row.run_id is None or current.active_run_id != run_id or current.status != "active":
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED,
             "This development execution permit has been revoked or has not started.",

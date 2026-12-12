@@ -1,5 +1,6 @@
 """Mode policies and dependency snapshots cannot bypass durable file isolation."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -102,6 +103,50 @@ async def seed_policy_development(database, identifier):
                 snapshot_json=value.model_dump(mode="json"),
             )
         )
+
+
+async def test_task_read_checks_live_permit_without_waiting_for_an_unrelated_writer(
+    database, tmp_path
+):
+    from tests.api.test_copy_dispatch import occupied_writer
+    from zeekagent.modules.storage.internal.persistence.development_repository import (
+        activate_development_execution,
+        admit_development,
+        finish_development,
+    )
+
+    created = await ResourceService(database).create_session(
+        SessionCreate(workspace_id=None, execution_mode="trusted_local"),
+        "permit-for-reading",
+    )
+    async with database.transaction() as tx:
+        grant = await admit_development(
+            tx.connection,
+            session_id=created.body["id"],
+            run_id="test-run",
+            text="Read the project note",
+        )
+        await activate_development_execution(
+            tx.connection, grant.development_id, "test-run", grant.execution_epoch
+        )
+    tools = policy_tools(
+        database,
+        configuration=SimpleNamespace(
+            task_scope_required=True,
+            development_id=grant.development_id,
+            development_epoch=grant.execution_epoch,
+        ),
+        files=ReadOnlyFiles(tmp_path),
+    )
+    request = {"path": "note.txt"}
+    app = SimpleNamespace(state=SimpleNamespace(connections=SimpleNamespace(business=database)))
+    async with occupied_writer(app), asyncio.timeout(1):
+        await authorize_task_tool(tools, "read_file", request)
+    async with database.transaction() as tx:
+        await finish_development(tx.connection, grant.development_id, "test-run", succeeded=True)
+    with pytest.raises(ServiceError, match="revoked") as denied:
+        await authorize_task_tool(tools, "read_file", request)
+    assert denied.value.status_code == 403
 
 
 @pytest.mark.parametrize("active", [False, True])
