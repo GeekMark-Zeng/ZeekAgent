@@ -5,6 +5,10 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 桌面界面改版与免安装包验证
+
+本轮统一了六个主页面及共享控件的布局与交互，修正窄窗裁切、草稿滚动、抽屉关闭、活动计数及标签菜单释放。详见[桌面界面实测记录](../../verification/studio-client/studio-visual-refresh-2026-12-12.md)。客户端全量离线测试只运行一次，唯一失败项在允许创建目录联接后单独通过，后续修改通过专项复查。
+
 ## 2026-12-12 区分 HyperAgent 清单与决策记录
 
 客户端离线测试日志的 21 个场景共出现 40 次重复 React 标识警告。交付清单和决策记录在同一层重复使用目标 ID。改为由目标状态组件统一处理目标切换，恢复操作保留独立的恢复 ID。
