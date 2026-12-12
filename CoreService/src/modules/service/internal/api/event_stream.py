@@ -1,33 +1,60 @@
 """SSE wire encoding and bounded network sends using FastAPI's native encoder."""
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable, Iterator
 from contextlib import aclosing
 
 from fastapi.sse import EventSourceResponse, format_sse_event
 from starlette.types import Message, Receive, Scope, Send
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import StoredEvent
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.api.event_log import EventLog, EventScope
+
+_MAX_FRAMES = 16
+_MAX_SEND_BYTES = 64 * 1024
+
+
+def _wire_chunks(batch: Iterable[tuple[StoredEvent, str]], combine: bool) -> Iterator[bytes]:
+    frames: list[bytes] = []
+    size = 0
+    for event, cursor in batch:
+        frame = format_sse_event(
+            data_str=canonical_json(event.model_dump(mode="json")),
+            event=event.type,
+            id=cursor,
+        )
+        if not combine:
+            yield frame
+            continue
+        if frames and size + len(frame) > _MAX_SEND_BYTES:
+            yield b"".join(frames)
+            frames.clear()
+            size = 0
+        frames.append(frame)
+        size += len(frame)
+        if len(frames) == _MAX_FRAMES or size >= _MAX_SEND_BYTES:
+            yield b"".join(frames)
+            frames.clear()
+            size = 0
+    if frames:
+        yield b"".join(frames)
 
 
 async def event_bytes(
     log: EventLog, scope: EventScope, cursor: str, *, heartbeat_seconds: float
 ) -> AsyncGenerator[bytes, None]:
-    stream = log.follow(scope, cursor, heartbeat_seconds=heartbeat_seconds)
+    combine = scope.exclude_deltas and scope.run_id is None and scope.session_id is None
+    stream = log.follow_batches(scope, cursor, heartbeat_seconds=heartbeat_seconds)
     try:
         async with aclosing(stream):
-            async for item in stream:
-                if item is None:
+            async for batch in stream:
+                if batch is None:
                     yield format_sse_event(comment="keep-alive")
                 else:
-                    event, event_cursor = item
-                    yield format_sse_event(
-                        data_str=canonical_json(event.model_dump(mode="json")),
-                        event=event.type,
-                        id=event_cursor,
-                    )
+                    for chunk in _wire_chunks(batch, combine):
+                        yield chunk
     except ServiceError as exc:
         if exc.code != ErrorCode.EVENT_CURSOR_EXPIRED:
             raise

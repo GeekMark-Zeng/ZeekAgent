@@ -6,8 +6,8 @@ import binascii
 import hashlib
 import hmac
 import json
-from collections.abc import AsyncGenerator, AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -23,6 +23,16 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence import tables as tables
 from zeekagent.modules.storage.internal.persistence.event_signals import EventScope as EventScope
 from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+_EVENT_FIELDS = (
+    *(
+        column
+        for column in tables.events.c
+        if column.name not in {"epoch", "payload_json", "committed_at"}
+    ),
+    tables.events.c.payload_json.label("payload"),
+    tables.events.c.committed_at.label("timestamp"),
+)
 
 
 def _encode(value: bytes) -> str:
@@ -126,6 +136,10 @@ class EventBatch:
     cursor: str
     window: EventWindow
 
+    def frames(self, scope: EventScope) -> Iterator[tuple[StoredEvent, str]]:
+        for event in self.events:
+            yield event, self.window.cursor(scope, event.sequence)
+
 
 class EventLog:
     def __init__(self, database: Database, *, batch_size: int = 128) -> None:
@@ -159,7 +173,7 @@ class EventLog:
             position = window.position(scope, cursor)
             from zeekagent.modules.storage.internal.persistence.conversation_tables import sessions
 
-            query = select(tables.events).where(
+            query = select(*_EVENT_FIELDS).where(
                 tables.events.c.sequence > position,
                 (tables.events.c.type == "configuration.changed")
                 | ~select(sessions.c.id)
@@ -183,20 +197,7 @@ class EventLog:
                 .mappings()
                 .all()
             )
-            events = tuple(
-                StoredEvent.model_validate(
-                    {
-                        **{
-                            key: value
-                            for key, value in row.items()
-                            if key not in {"epoch", "payload_json", "committed_at"}
-                        },
-                        "payload": row["payload_json"],
-                        "timestamp": row["committed_at"],
-                    }
-                )
-                for row in rows
-            )
+            events = tuple(StoredEvent.model_validate(row) for row in rows)
             # Advancing the internal scan past unrelated rows does not invent an event frame.
             next_position = events[-1].sequence if len(events) == self.batch_size else window.head
             return EventBatch(events, window.cursor(scope, next_position), window)
@@ -204,14 +205,28 @@ class EventLog:
     async def follow(
         self, scope: EventScope, cursor: str, *, heartbeat_seconds: float = 15
     ) -> AsyncGenerator[tuple[StoredEvent, str] | None, None]:
+        async with aclosing(
+            self.follow_batches(scope, cursor, heartbeat_seconds=heartbeat_seconds)
+        ) as batches:
+            async for batch in batches:
+                if batch is None:
+                    yield None
+                else:
+                    for item in batch:
+                        yield item
+
+    async def follow_batches(
+        self, scope: EventScope, cursor: str, *, heartbeat_seconds: float = 15
+    ) -> AsyncGenerator[Iterator[tuple[StoredEvent, str]] | None, None]:
+        """Yield a ready snapshot or a heartbeat. Network writes never own a database connection."""
         if heartbeat_seconds <= 0:
             raise ValueError("The heartbeat interval must be positive.")
         while True:
             # Subscribe before the bounded snapshot so a commit during this read cannot be lost.
             notification = self.database.event_signals.next_commit(scope)
             batch = await self.read(scope, cursor)
-            for event in batch.events:
-                yield event, batch.window.cursor(scope, event.sequence)
+            if batch.events:
+                yield batch.frames(scope)
             cursor = batch.cursor
             if len(batch.events) == self.batch_size:
                 continue

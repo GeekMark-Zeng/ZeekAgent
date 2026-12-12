@@ -52,6 +52,7 @@ class StudioReads:
         )
         if not feed and not conversation_page:
             return await self.app(scope, receive, send)
+        requested = milliseconds()
         body = bytearray()
 
         async def observe(message):
@@ -70,7 +71,9 @@ class StudioReads:
                     at = milliseconds()
                     for row in json.loads(body).get("items", []):
                         if row["purpose"] == "approval" and row["state"] == "pending":
-                            self.served.setdefault(row["subject_id"], (at, row["published_at"]))
+                            self.served.setdefault(
+                                row["subject_id"], (requested, at, row["published_at"])
+                            )
 
         return await self.app(scope, receive, observe)
 
@@ -276,7 +279,7 @@ async def test_two_approvals_reach_the_pending_inbox_during_ordinary_event_repla
                         for label, (approval, times), paint in zip(
                             labels, pair, paints, strict=True
                         ):
-                            served, published = traffic.served[approval.id]
+                            requested, served, published = traffic.served[approval.id]
                             assert paint["label"] == label and paint["published"] == published
                             at = times["committed"]
                             painted = paint["painted"]
@@ -299,9 +302,13 @@ async def test_two_approvals_reach_the_pending_inbox_during_ordinary_event_repla
                                     - times["approval.request"],
                                     "notice_to_commit_ms": at
                                     - times["hyper.notification.published"],
+                                    # A request already in flight can also see a new commit.
+                                    "read_after_commit_ms": max(0, requested - at),
+                                    "read_duration_ms": served - requested,
                                     "commit_to_list_ms": served - at,
                                     "list_to_paint_ms": painted - served,
                                     "commit_to_paint_ms": painted - at,
+                                    "ipc_acknowledgements": paint["acknowledgements"],
                                     "backlog_at_commit": waiting,
                                     "oldest_backlog_ms": at - started if waiting else 0,
                                     "backlog_at_paint": min(
