@@ -15,6 +15,7 @@ const shipped = path.join(process.env.STUDIO_LOAD_RESOURCES, "app.asar");
 if (!["board", "history"].includes(role) || !path.isAbsolute(root)) throw Error("Missing load-test profile");
 const file = (name) => path.join(root, name + ".json");
 const requestTotals = {};
+const messageReads = new Map();
 const httpRequest = http.request;
 http.request = function (...args) {
   const request = httpRequest.apply(this, args);
@@ -28,6 +29,12 @@ http.request = function (...args) {
       ++total.count;
       total.ms += elapsed;
       total.maxMs = Math.max(total.maxMs, elapsed);
+      if (route === "/api/v1/messages/:id") {
+        const reads = (messageReads.get(args[0].pathname) ?? 0) + 1;
+        messageReads.set(args[0].pathname, reads);
+        total.distinctMessages = messageReads.size;
+        total.maxReadsPerMessage = Math.max(total.maxReadsPerMessage ?? 0, reads);
+      }
     }),
   );
   return request;

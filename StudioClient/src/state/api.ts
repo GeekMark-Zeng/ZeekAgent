@@ -54,6 +54,7 @@ const empty: QueryState = { loading: false, loaded: false };
 const unchangedBySessionCreation = new Set<OperationId>([
   "listProviders", "listWorkspaces", "getWorkspaceAvailability", "getHyperNotificationPreferences",
 ]);
+const sessionOwnedRecords = new Set<OperationId>(["getRun", "getMessage", "getWorkingCopy"]);
 
 function affectedBySessionCreation(
   operation: OperationId, options: RequestOptions, state: QueryState | undefined, sessions: Set<string>,
@@ -62,7 +63,7 @@ function affectedBySessionCreation(
   if (operation === "getSessionTree") return true;
   if (unchangedBySessionCreation.has(operation)) return false;
   const owner = text(options.path?.session_id || options.query?.session_id ||
-    (operation === "getRun" ? record(state?.data).session_id : undefined));
+    (sessionOwnedRecords.has(operation) ? record(state?.data).session_id : undefined));
   return !owner || sessions.has(owner);
 }
 
@@ -195,8 +196,10 @@ export class CoreApi {
     this.queryListeners.set(key, listeners);
     return () => {
       listeners.delete(listener);
-      if (!listeners.size && this.queryListeners.get(key) === listeners)
+      if (!listeners.size && this.queryListeners.get(key) === listeners) {
         this.queryListeners.delete(key);
+        if (key.startsWith("getMessage:")) this.evictKey(key);
+      }
     };
   }
   // The bridge sends omitted parameter maps as empty objects.
@@ -221,7 +224,7 @@ export class CoreApi {
         if (operation === "getHyperNotificationPreferences" || operation === "getHyperLatestProgressReport" ||
           operation === "listHyperTaskReports" || operation === "getHyperReportReview" ||
           operation === "listHyperContextSources" || operation === "listHyperContextInputPassages" ||
-          operation === "getHyperMemory" ||
+          operation === "getHyperMemory" || operation === "getMessage" ||
           (operation === "listHyperObjectiveInputs" && options.query?.input_revision !== undefined)) {
           this.evict(operation, options);
         }
@@ -257,8 +260,13 @@ export class CoreApi {
     }
   }
   evict(operation: OperationId, options: RequestOptions = {}) {
-    const key = this.key(operation, options);
+    this.evictKey(this.key(operation, options));
+  }
+  private evictKey(key: string) {
     if (this.queries.has(key)) return;
+    // Expanded reasoning can subscribe to a message without continuously watching it.
+    // Release the body and detach pending responses only after both consumers leave.
+    if (key.startsWith("getMessage:") && this.queryListeners.has(key)) return;
     const changed = this.cache.delete(key);
     this.dirty.delete(key);
     this.pending.delete(key);

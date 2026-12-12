@@ -115,6 +115,31 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
   };
 }
 
+it("checks the owner of pinned replies and working copies before refreshing for a new session", () => {
+  vi.useFakeTimers();
+  const api = new CoreApi();
+  for (const session_id of ["opening", "archive"]) {
+    const message = { path: { message_id: "reply-" + session_id } };
+    const copy = { path: { copy_id: "baseline-" + session_id } };
+    api.watch("getMessage", message);
+    api.watch("getWorkingCopy", copy);
+    api.set("getMessage", message, { session_id, id: message.path.message_id, status: "completed" });
+    api.set("getWorkingCopy", copy, { session_id, id: copy.path.copy_id, status: "ready" });
+  }
+  const read = vi.spyOn(api, "read").mockResolvedValue({});
+  const queue = new EventRefresh(api);
+  queue.accept({
+    ...event("configuration.changed", { resource_kind: "session", resource_id: "opening", version: 1 }),
+    session_id: "opening", run_id: undefined,
+  });
+  vi.advanceTimersByTime(250);
+  expect(read.mock.calls.map(([op, opts]) => [op, opts?.path]).sort()).toEqual([
+    ["getMessage", { message_id: "reply-opening" }],
+    ["getWorkingCopy", { copy_id: "baseline-opening" }],
+  ]);
+  queue.dispose();
+});
+
 it("refreshes new sessions and fork trees without reloading unrelated history or provider catalogs", () => {
   vi.useFakeTimers();
   const api = new CoreApi();

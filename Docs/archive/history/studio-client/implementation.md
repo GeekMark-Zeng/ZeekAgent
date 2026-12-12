@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 限定原文读取和缓存的生命周期
+
+创建新会话时，客户端从已返回的消息和工作副本取得归属，只重读对应的已打开资源。没有归属信息时仍核对当前值。最后一个查询和观察者都离开后，释放完整消息正文，迟到的网络响应也不能重新填回缓存。展开中的推理摘要可以继续阅读。
+
+客户端针对消息引用、历史、缓存和工作副本的 147 项测试通过。双窗口负载中，新建会话曾触发其他会话反复读取原文。增加按资源统计后，最后一轮的 10 条单独预览各读取一次，20 张工单全部结算，历史窗口的工作副本详情从上轮 23 次降到 4 次。不同轮次合并汇报的条数并不完全相同。
+
 ## 2026-12-12 按作业和工作副本刷新状态
 
 工作副本入队时，原会话订阅只能读到后续的运行与终态。现从初次分配开始绑定会话和副本。桌面按作业类型与版本更新活动列表，保留对旧事件的查询与内部清理隐藏。打开的副本按编号刷新，准备其他副本时不再重读当前会话目录。

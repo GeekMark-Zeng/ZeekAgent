@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ConversationSource } from "../../state/client-context";
-import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { useTranslation } from "../../i18n";
 import { MessageView } from "./MessageView";
@@ -18,10 +17,8 @@ function focusSource(node: HTMLElement) {
 
 function ArchivedReply({ source }: { source: MessageSource }) {
   const t = useTranslation();
-  const { api } = useClient();
   const options = { path: { message_id: source.id } };
   const reply = useQuery("getMessage", options);
-  useEffect(() => () => api.evict("getMessage", options), [api, source.id]);
   const panel = useRef<HTMLDivElement>(null);
   const current = reply.row;
   const matches =

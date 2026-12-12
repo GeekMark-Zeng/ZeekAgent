@@ -60,6 +60,27 @@ describe("CoreService resource cache", () => {
     }
   });
 
+  it.each(["watch", "listener"])("releases the last message body when the %s leaves first", async (first) => {
+    const api = new CoreApi();
+    const options = { path: { message_id: "pinned" } };
+    const key = api.key("getMessage", options);
+    const unwatch = api.watch("getMessage", options);
+    const release = api.subscribeQuery(key, vi.fn());
+    const message = { id: "pinned", session_id: "first", content_blocks: [{ type: "text", text: "Original" }] };
+    api.set("getMessage", options, message);
+    const [early, last] = first === "watch" ? [unwatch, release] : [release, unwatch];
+    early();
+    expect(api.snapshot(key).data).toEqual(message);
+    let finish!: (value: unknown) => void;
+    transport.request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const late = api.read("getMessage", options, true);
+    last();
+    expect(api.snapshot(key).data).toBeUndefined();
+    finish(response(message));
+    await late;
+    expect(api.snapshot(key).data).toBeUndefined();
+  });
+
   it("notifies only observers of the changed query while retaining connection reset notifications", () => {
     const api = new CoreApi();
     const first = { path: { session_id: "billing" } };
