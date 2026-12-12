@@ -20,16 +20,18 @@ PAGE = """<!doctype html><html lang="en"><title>Release check</title>
 
 
 class ReleaseReplay:
-    def __init__(self, root):
-        self.paths = [root / f"Board-{i:02d}" / "project" for i in range(10)]
+    def __init__(self, root, *, count=10, label=None):
+        prefix = label or "Board"
+        release = f"{label} release" if label else "release"
+        self.paths = [root / f"{prefix}-{i:02d}" / "project" for i in range(count)]
         self.plans = [
-            {"outcome": f"Inspect release batch {i:02d}", "workspace_reference": str(path)}
+            {"outcome": f"Inspect {release} batch {i:02d}", "workspace_reference": str(path)}
             for i, path in enumerate(self.paths)
         ]
         self.quotes = [
-            f'Check the release page in "{path}".'
+            f'Check the {release} page in "{path}".'
             if i == 0
-            else f'Inspect the release note in "{path}".'
+            else f'Inspect the {release} note in "{path}".'
             for i, path in enumerate(self.paths)
         ]
         self.owners = [
