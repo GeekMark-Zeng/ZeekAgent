@@ -48,6 +48,9 @@ class HyperExecutionResult(StrictModel):
     workspace_name: str
     session_id: str | None
     status: Literal["completed", "failed", "incomplete"]
+    verification_status: Literal["completed", "incomplete", "not_applicable"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class HyperNotification(StrictModel):

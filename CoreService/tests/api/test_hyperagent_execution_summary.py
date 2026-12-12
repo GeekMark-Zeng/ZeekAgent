@@ -78,6 +78,7 @@ async def test_normal_execution_summary_is_available_before_formal_acceptance(tm
             "workspace_name": "journal",
             "session_id": item["session_id"],
             "status": "completed",
+            "verification_status": "incomplete",
         }
         assert (await page(client, **filters))["items"] == received
         ordinary = (await page(client, objective_id=goal))["items"]
@@ -96,6 +97,7 @@ async def test_normal_execution_summary_is_available_before_formal_acceptance(tm
         ]
         assert historic["id"] == notice["id"]
         assert historic["execution_summary"][0]["session_id"] is None
+        assert historic["execution_summary"][0]["verification_status"] == "incomplete"
 
 
 async def test_execution_summary_distinguishes_failure_and_stopping_before_dispatch(tmp_path):

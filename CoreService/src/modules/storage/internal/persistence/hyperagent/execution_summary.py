@@ -164,6 +164,7 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
     results = []
     for row in rows:
         status: Literal["completed", "failed", "incomplete"] = "incomplete"
+        verification = None
         if row.intent != "stopped" and row.management_state == "managed":
             if row.status == "failed":
                 status = "failed"
@@ -171,6 +172,7 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
                 reply, _ = await reply_receipt(conn, row)
                 if reply is not None and not reply.user_ended:
                     status = "completed"
+                    verification = reply.verification_status
         results.append(
             HyperExecutionResult(
                 task_id=row.task_id,
@@ -178,6 +180,7 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
                 workspace_name=row.workspace_name,
                 session_id=row.linked_session,
                 status=status,
+                verification_status=verification,
             ).model_dump(mode="json")
         )
 

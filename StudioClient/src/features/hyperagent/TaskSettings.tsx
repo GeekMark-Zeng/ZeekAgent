@@ -3,6 +3,7 @@ import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../shared/permission-options";
 
 export type TaskPermission = "workspace_readonly" | "workspace_full" | "full";
+export const defaultTaskPermission: TaskPermission = "workspace_full";
 
 export function taskPermission(value: unknown): TaskPermission | undefined {
   return value === "workspace_readonly" || value === "workspace_full" || value === "full" ? value : undefined;
@@ -16,19 +17,20 @@ export function TaskSettings({ permission, goal, disabled, onPermission, onGoal 
   onGoal(value: boolean): void;
 }) {
   const t = useTranslation();
+  const configured = permission !== defaultTaskPermission || goal;
   return <MenuSelect
     label="Task settings"
     triggerLabel={goal ? "Task settings · Goal" : "Task settings"}
     icon="shield"
-    className={`permission-picker hyper-task-settings${permission || goal ? " is-configured" : ""}`}
+    className={`permission-picker hyper-task-settings${configured ? " is-configured" : ""}`}
     value={permission ?? ""}
     disabled={disabled}
-    options={[{
+    options={[...permissionOptions("full", t), {
       value: "",
-      label: t("Workspace read-only by default"),
+      label: t("Use per-task grants"),
       icon: "book" as const,
-      description: t("A named task can use an access level explicitly granted in your instruction."),
-    }, ...permissionOptions("full", t)].map(option => ({ ...option, group: t("Workspace task permissions") }))}
+      description: t("Read-only unless your instruction grants access to a named task."),
+    }].map(option => ({ ...option, group: t("Workspace task permissions") }))}
     onChange={value => onPermission(taskPermission(value))}
     panelWidth={320}
     closeOnSelect={false}

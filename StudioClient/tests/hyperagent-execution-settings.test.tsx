@@ -71,7 +71,7 @@ it("keeps the selected read-only ceiling and Goal when reopening and sending a d
   }]));
 });
 
-it("requires an explicit workspace write choice and clears the grant from the next objective", async () => {
+it("defaults independent tasks to workspace access and resets a wider explicit grant", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const bodies: Record<string, unknown>[] = [];
   const reply = (data: unknown) => ({ status: 200, headers: {}, data });
@@ -87,23 +87,22 @@ it("requires an explicit workspace write choice and clears the grant from the ne
     <HyperAgentPage />
   </ClientTestContext></PreferencesProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
-  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
-    .getAttribute("aria-selected")).toBe("true");
   const writeChoice = await screen.findByRole("option", { name: "Workspace access" });
+  expect(writeChoice.getAttribute("aria-selected")).toBe("true");
   expect(writeChoice.textContent).toContain("Edit files and run commands in the workspace");
-  fireEvent.click(writeChoice);
+  fireEvent.click(screen.getByRole("option", { name: "Full access" }));
   const editor = screen.getByRole("textbox", { name: "Message HyperAgent" });
   fireEvent.change(editor, { target: { value: "Fix Harbor stock." } });
   fireEvent.keyDown(editor, { key: "Enter" });
   await waitFor(() => expect(bodies).toEqual([{
     interpretation: "conversation", database_epoch: "write-choice", text: "Fix Harbor stock.",
-    execution_settings: { permission_level: "workspace_full" },
+    execution_settings: { permission_level: "full" },
   }]));
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("getHyperObjective", expect.objectContaining({
     path: { objective_id: "saved" },
   })));
   fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
-  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
+  expect((await screen.findByRole("option", { name: "Workspace access" }))
     .getAttribute("aria-selected")).toBe("true");
 });
 

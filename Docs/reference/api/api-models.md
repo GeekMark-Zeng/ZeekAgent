@@ -1577,6 +1577,7 @@ Additional properties: false. Conditional definitions: none.
 | workspace_name | yes | `string` |  |
 | session_id | yes | `string \| null` |  |
 | status | yes | `"completed" \| "failed" \| "incomplete"` |  |
+| verification_status | no | `"completed" \| "incomplete" \| "not_applicable" \| null` | Verification on the original workspace reply. Omitted for legacy summaries or absent receipts. |
 
 ## HyperNotification
 

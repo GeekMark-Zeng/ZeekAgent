@@ -18,7 +18,7 @@ import {
   fileDrafts,
   type FileDraft,
 } from "./FileHandoffs";
-import { TaskSettings, taskPermission, type TaskPermission } from "./TaskSettings";
+import { defaultTaskPermission, TaskSettings, taskPermission, type TaskPermission } from "./TaskSettings";
 import {
   isOfferedAnswer,
   resolveWorkspaceChoice,
@@ -61,10 +61,13 @@ function resultReference(source: RecordValue): RecordValue {
   return Object.fromEntries(fields.map((name) => [name, source[name]]));
 }
 
+function newDraft(): Draft {
+  return { text: "", key: "", permission: defaultTaskPermission };
+}
+
 function readDraft(slot: string): Draft {
   const active = volatileDrafts.get(slot);
   if (active) return active;
-  const fallback = { text: "", key: "" };
   try {
     const value = record(JSON.parse(localStorage.getItem(slot) ?? "null"));
     const target = record(value.recipient);
@@ -90,20 +93,21 @@ function readDraft(slot: string): Draft {
           recipient,
           files: fileDrafts(value.files),
           goal: value.goal === true ? true : undefined,
+          // A previously saved draft or retry without a grant must keep its original scope.
           permission: taskPermission(value.permission),
           settingsTurn: text(value.settingsTurn) || undefined,
           fromResult: value.fromResult ? resultReference(record(value.fromResult)) : undefined,
           quote: readMessageQuote(value.quote),
         }
-      : fallback;
+      : newDraft();
   } catch {
-    return fallback;
+    return newDraft();
   }
 }
 
 function saveDraft(slot: string, value: Draft) {
   const hasContent = Boolean(value.text || value.files?.length || value.fromResult || value.quote ||
-    value.goal || value.permission);
+    value.goal || value.permission !== defaultTaskPermission);
   try {
     if (hasContent) localStorage.setItem(slot, JSON.stringify(value));
     else localStorage.removeItem(slot);
@@ -321,7 +325,7 @@ export function ObjectiveConversation({
   const followDelegation = useCallback((goal: string, turn: string) => {
     const saved = readDraft(slot);
     if (saved.settingsTurn === turn) saveDraft(slot, {
-      ...saved, goal: undefined, permission: undefined, settingsTurn: undefined,
+      ...saved, goal: undefined, permission: defaultTaskPermission, settingsTurn: undefined,
     });
     select(goal);
   }, [select, slot]);
@@ -380,7 +384,7 @@ export function ObjectiveConversation({
       fromResult: draft.fromResult,
       quote: draft.quote,
       goal: draft.goal,
-      permission: draft.permission,
+      permission: draft.fromResult && !draft.key ? undefined : draft.permission,
     };
     const settings = submission.goal || submission.permission ? {
       ...(submission.goal && { verification_strategy: "goal" as const }),
@@ -394,7 +398,7 @@ export function ObjectiveConversation({
       if (recipient) {
         await resolveWorkspaceChoice(api, id, epoch, recipient, submission.text, submission.key);
         if (readDraft(slot).key === submission.key)
-          saveDraft(slot, { text: "", key: "" });
+          saveDraft(slot, newDraft());
         if (alive.current) setDraft(readDraft(slot));
         return;
       }
@@ -432,11 +436,14 @@ export function ObjectiveConversation({
       if (accepted.turn_id && accepted.conversation_id && submission.conversationTurn) {
         const turn = text(accepted.turn_id);
         const chat = text(accepted.conversation_id);
-        const remaining: Draft = { text: "", key: "", goal: submission.goal, permission: submission.permission,
-          settingsTurn: settings ? turn : undefined };
+        const remaining: Draft = {
+          text: "", key: "", goal: submission.goal,
+          permission: submission.fromResult ? draft.permission : submission.permission,
+          settingsTurn: submission.fromResult ? undefined : turn,
+        };
         if (readDraft(slot).key === submission.key) {
-          saveDraft(slot, !id && chat !== conversation ? { text: "", key: "" } : remaining);
-          if (!id && chat !== conversation && settings) saveDraft(objectiveDraftSlot(scope, epoch, "", chat), remaining);
+          saveDraft(slot, !id && chat !== conversation ? newDraft() : remaining);
+          if (!id && chat !== conversation) saveDraft(objectiveDraftSlot(scope, epoch, "", chat), remaining);
         }
         if (alive.current) {
           setDraft(remaining);
@@ -449,9 +456,9 @@ export function ObjectiveConversation({
       if (!identity || !text(accepted.input_id) || (id && identity !== id))
         throw Error("Invalid objective receipt.");
       if (readDraft(slot).key === submission.key)
-        saveDraft(slot, { text: "", key: "" });
+        saveDraft(slot, newDraft());
       if (alive.current) {
-        setDraft({ text: "", key: "" });
+        setDraft(newDraft());
         if (!id) select(identity);
         else {
           clearFocus();
@@ -604,7 +611,7 @@ export function ObjectiveConversation({
                 {!draft.fromResult && id && !draft.text && !draft.files?.length && (
                   <IconButton type="button" icon="activity" label="Analyze workspace reports" disabled={sending || !canSend}
                     onClick={() => {
-                      update({text:`/review ${t("Analyze the workspace reports")}`, key:""});
+                      update({ ...draft, text: `/review ${t("Analyze the workspace reports")}`, key: "" });
                       textarea.current?.focus();
                     }} />
                 )}

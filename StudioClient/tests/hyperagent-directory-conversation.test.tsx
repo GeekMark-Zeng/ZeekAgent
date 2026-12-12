@@ -58,6 +58,7 @@ it("opens a separate addressed draft from a directory session without replacing 
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await vi.waitFor(() => expect(submissions).toEqual([{
     database_epoch: "db", text: message, interpretation: "conversation",
+    execution_settings: { permission_level: "workspace_full" },
   }]));
 });
 

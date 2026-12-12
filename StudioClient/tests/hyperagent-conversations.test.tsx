@@ -372,7 +372,7 @@ it("uses the composer settings after clarifying a separate task from an existing
   }));
   expect(within(nav()).getByRole("button", { name: "Harbor ledger" }).getAttribute("aria-current")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
-  expect((await screen.findByRole("option", { name: "Workspace read-only by default" }))
+  expect((await screen.findByRole("option", { name: "Workspace access" }))
     .getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("switch", { name: "Goal mode" }).getAttribute("aria-checked")).toBe("false");
 });
@@ -393,6 +393,29 @@ it("restores each chat's selected goal and unfinished task draft after reopening
   expect(composer().value).toBe("Draft for Harbor");
   fireEvent.click(within(nav()).getByRole("button", { name: "Billing audit" }));
   expect(composer().value).toBe("Draft for billing");
+});
+
+it("retains per-task grants across a chat-only first turn before the first delegation", async () => {
+  setup();
+  const request = bridge.request.getMockImplementation()!;
+  bridge.request.mockImplementation(async (op, options) => {
+    if (op === "createHyperObjective") return ok({ conversation_id: "new-chat", turn_id: "greeting" });
+    if (op === "getHyperConversation" && options.path.conversation_id === "new-chat")
+      return ok({ id: "new-chat", title: "Greeting", objective_count: 0 });
+    if (op === "listHyperConversationTurns" && options.path.conversation_id === "new-chat")
+      return ok({ items: [{ id: "greeting", status: "reply", text: "Hello", reply: "Welcome back." }] });
+    return request(op, options);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Task settings" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Use per-task grants" }));
+  write("Hello"); send();
+  await screen.findByText("Welcome back.");
+  fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
+  expect((await screen.findByRole("option", { name: "Use per-task grants" }))
+    .getAttribute("aria-selected")).toBe("true");
+  expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", expect.objectContaining({
+    body: { database_epoch: "epoch", text: "Hello", interpretation: "conversation" },
+  }));
 });
 
 it("replays an unresolved first message from before conversations with its original request scope", async () => {

@@ -120,7 +120,8 @@ it("saves Goal with the new objective draft and retries the unchanged instructio
   fireEvent.click(screen.getByRole("button", { name: "Retry submission" }));
   await waitFor(() => expect(submissions).toHaveLength(2));
   expect(submissions[0].body).toEqual({
-    interpretation: "conversation", database_epoch: "goal-choice", text: prompt, execution_settings: { verification_strategy: "goal" },
+    interpretation: "conversation", database_epoch: "goal-choice", text: prompt,
+    execution_settings: { permission_level: "workspace_full", verification_strategy: "goal" },
   });
   expect(submissions[1]).toEqual(submissions[0]);
 });
@@ -763,6 +764,7 @@ it("submits only the designated file and both chosen workspace identities", asyn
       body: {
         interpretation: "conversation", database_epoch: "file-intake",
         text: "Deliver the ledger.",
+        execution_settings: { permission_level: "workspace_full" },
         file_handoffs: [
           {
             producer_workspace_id: "api",
@@ -1214,6 +1216,7 @@ it("retries the same global submission after a lost response and opens its durab
     expect(options.body).toEqual({
       interpretation: "conversation", text: original,
       database_epoch: "original-epoch",
+      execution_settings: { permission_level: "workspace_full" },
     });
     keys.push(options.headers["Idempotency-Key"]);
     if (keys.length === 1) throw Error("Response lost");
@@ -1326,6 +1329,7 @@ it("reloads the database epoch on same-address reconnect and isolates the origin
   fireEvent.keyDown(second, { key: "Enter" });
   await screen.findByText("Service busy");
   expect(sends).toEqual([
-    { interpretation: "conversation", text: "A new decision", database_epoch: "after-restore" },
+    { interpretation: "conversation", text: "A new decision", database_epoch: "after-restore",
+      execution_settings: { permission_level: "workspace_full" } },
   ]);
 });

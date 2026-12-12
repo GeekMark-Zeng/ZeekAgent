@@ -4,7 +4,7 @@ import { number, record, text, type RecordValue } from "../../state/records";
 import { useQuery } from "../../state/queries";
 import { ArtifactPreview } from "../conversation/ArtifactPreview";
 import { conversationBlocks } from "../conversation/conversation-activity";
-import { briefWorkspaceSummary } from "./WorkspaceSummary";
+import { briefWorkspaceReport } from "./WorkspaceSummary";
 
 const artifactImage = /!\[[^\]\r\n]*\]\(\/api\/v1\/artifacts\/([a-zA-Z0-9_-]+)\/content(?:\s+"[^"\r\n]*")?\)/g;
 
@@ -44,7 +44,7 @@ export function WorkspaceReplyContent({ source, fallback, brief = false }: {
     return <p>{t(response.loaded || response.error ? "Source unavailable" : "Loading…")}</p>;
   }
   return <>
-    {prose && <MarkdownMessage text={brief ? briefWorkspaceSummary(prose) : prose} />}
+    {prose && <MarkdownMessage text={brief ? briefWorkspaceReport(prose) : prose} />}
     {[...visuals].map(artifact => <ArtifactPreview key={artifact} id={artifact} image inlineSession={session} />)}
   </>;
 }

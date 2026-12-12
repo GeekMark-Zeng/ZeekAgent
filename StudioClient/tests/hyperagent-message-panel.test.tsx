@@ -239,6 +239,51 @@ it("shows a concise workspace update and opens its original conversation", async
   expect(log.queryByRole("button", { name: "Open workspace report" })).toBeNull();
 });
 
+it("keeps measured results and caveats in a short update without exposing process handles", async () => {
+  const source = {
+    kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
+    label: "Delivered a booking CLI. " + "Implementation detail. ".repeat(13)
+      + "9 tests passed (process_19be812605c24ac6af20f6c7834e5a45). "
+      + "Measured 1,833.4 bookings/s. Limitation: local databases only.",
+  };
+  const notice = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [notice] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/Delivered a booking CLI/)).closest(".message.assistant")!;
+  expect(reply.textContent).toContain("9 tests passed");
+  expect(reply.textContent).toContain("1,833.4 bookings/s");
+  expect(reply.textContent).toContain("Limitation: local databases only");
+  expect(reply.textContent).not.toContain("process_");
+  expect(reply.textContent!.length).toBeLessThan(250);
+});
+
+it("shows incomplete verification on the finished task and retires only its earlier pending label", async () => {
+  const report = {
+    id: "early", objective_id: "release", purpose: "workspace_report", state: "recorded",
+    published_at: "2026-12-07T01:50:00Z", semantic_revision: 1,
+    source: { kind: "workspace_report", report_kind: "result", id: "booking", task_id: "room-task",
+      label: "Room booking ready.", workspace_id: "room", workspace_name: "Room", session_id: "room-session" },
+  };
+  const settled = {
+    id: "settled", objective_id: "release", purpose: "execution_summary", state: "recorded",
+    semantic_revision: 1, published_at: "2026-12-07T02:00:00Z",
+    execution_summary: [{ task_id: "room-task", workspace_id: "room", workspace_name: "Room",
+      session_id: "room-session", status: "completed", verification_status: "incomplete" }],
+  };
+  const newer = { ...report, id: "other", published_at: "2026-12-07T03:00:00Z",
+    source: { ...report.source, id: "next", label: "Another update." } };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [newer, settled, report] : [],
+  }));
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} />);
+  const summary = (await screen.findByText("1 completed")).closest(".message.assistant")!;
+  expect(summary.textContent).toContain("Verification incomplete");
+  const earlier = screen.getByText("Room booking ready.").closest(".message.assistant")!;
+  expect(earlier.textContent).not.toContain("Awaiting acceptance");
+  expect(screen.getByText("Another update.").closest(".message.assistant")!.textContent)
+    .toContain("Awaiting acceptance");
+});
+
 it("shows live execution results independently of the acceptance status", async () => {
   const context = clientContext();
   const summary = {
@@ -261,7 +306,7 @@ it("shows live execution results independently of the acceptance status", async 
     return ok({ items: [] });
   });
   mount(<ConversationMessages objective="release" epoch="db" sent={0}
-    detail={{ id: "release", closure: "open" }} />, context);
+    detail={{ id: "release", closure: "open", input_revision: 1 }} />, context);
   const log = within(screen.getByRole("log"));
   await log.findByText("Inspect the release.");
   finished = true;
@@ -270,6 +315,7 @@ it("shows live execution results independently of the acceptance status", async 
   expect(log.getByText("1 completed")).toBeTruthy();
   expect(log.getByText("1 failed")).toBeTruthy();
   expect(log.getByText("1 unfinished")).toBeTruthy();
+  expect(log.getByText("Objective not yet accepted")).toBeTruthy();
   expect(log.queryByText("Objective delivered")).toBeNull();
   expect(log.queryByRole("button", { name: "Open workspace conversation · Data" })).toBeNull();
   expect(log.getByText("Data")).toBeTruthy();

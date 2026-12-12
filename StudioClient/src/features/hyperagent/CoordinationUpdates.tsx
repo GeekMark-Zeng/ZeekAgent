@@ -35,9 +35,38 @@ const executionResults = [
   { status: "incomplete", label: "{count} unfinished" },
 ] as const;
 
-function ExecutionUpdate({ row }: { row: RecordValue }) {
+export function executionTimeline(rows: RecordValue[]) {
+  const lastFinish = new Map<string, number>();
+  const latestSummary = new Map<string, number>();
+  for (const row of rows) {
+    if (row.purpose !== "execution_summary" || row.state !== "recorded") continue;
+    const when = Date.parse(text(row.published_at));
+    const goal = text(row.objective_id);
+    if (!goal || !Number.isFinite(when)) continue;
+    for (const result of records(row.execution_summary)) {
+      if (!result.task_id) continue;
+      const key = JSON.stringify([goal, result.task_id]);
+      lastFinish.set(key, Math.max(lastFinish.get(key) ?? 0, when));
+      latestSummary.set(goal, Math.max(latestSummary.get(goal) ?? 0, when));
+    }
+  }
+  return (row: RecordValue, detail: RecordValue) => {
+    const when = Date.parse(text(row.published_at));
+    const goal = text(row.objective_id);
+    const key = JSON.stringify([goal, record(row.source).task_id]);
+    return {
+      settled: (lastFinish.get(key) ?? -1) >= when,
+      open: latestSummary.get(goal) === when && detail.id === goal && detail.closure === "open" &&
+        !detail.review_required && detail.input_revision === row.semantic_revision,
+    };
+  };
+}
+
+function ExecutionUpdate({ row, open }: { row: RecordValue; open: boolean }) {
   const t = useTranslation();
   const results = records(row.execution_summary);
+  const unverified = results.filter(result => result.verification_status === "incomplete");
+  const legacy = open && results.some(result => result.status === "completed" && !result.verification_status);
   return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     <header className="hyper-reply-status">
       <Glyph name="checklist" size={15} /> <strong>{t("Workspace execution finished")}</strong>
@@ -47,6 +76,15 @@ function ExecutionUpdate({ row }: { row: RecordValue }) {
       return group.length > 0 && (
         <div key={status} className="hyper-execution-result" data-status={status}>
           <small>{t(label).replace("{count}", String(group.length))}</small>
+          {status === "completed" && unverified.length > 0 &&
+            <span className="hyper-execution-warning">
+              {t("Verification incomplete")}
+              {group.length > 1 && <span data-no-i18n>
+                {" · "}{unverified.map(item => text(item.workspace_name)).join(", ")}
+              </span>}
+            </span>}
+          {status === "completed" && !unverified.length && legacy &&
+            <span className="hyper-execution-warning">{t("Objective not yet accepted")}</span>}
           <WorkspaceSessionLinks sources={group} />
           {group.filter(result => !result.session_id).map(result =>
             <span key={text(result.task_id)} data-no-i18n>{text(result.workspace_name)}</span>)}
@@ -90,17 +128,19 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   </>;
 }
 
-export function CoordinationUpdate({ row, openObjective, epoch }: {
+export function CoordinationUpdate({ row, openObjective, epoch, settled, open }: {
   row: RecordValue;
   epoch: string;
   openObjective?: OpenNoticeObjective;
+  settled: boolean;
+  open: boolean;
 }) {
-  if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} />;
-  return <WorkspaceUpdate row={row} openObjective={openObjective} epoch={epoch} />;
+  if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} open={open} />;
+  return <WorkspaceUpdate row={row} openObjective={openObjective} epoch={epoch} settled={settled} />;
 }
 
-function WorkspaceUpdate({ row, openObjective, epoch }: {
-  row: RecordValue; openObjective?: OpenNoticeObjective; epoch: string;
+function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
+  row: RecordValue; openObjective?: OpenNoticeObjective; epoch: string; settled: boolean;
 }) {
   const t = useTranslation();
   const client = useClient();
@@ -140,7 +180,7 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
     <WorkspaceReplyContent source={source} fallback={label} brief />
     {!!source.id && <div className="hyper-update-meta">
       <WorkspaceSessionLinks sources={[source]} />
-      <span className="hyper-muted">{t("Awaiting acceptance")}</span>
+      {!settled && <span className="hyper-muted">{t("Awaiting acceptance")}</span>}
     </div>}
   </CoordinatorReply>;
   return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
@@ -150,7 +190,8 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
           {" · "}<span data-no-i18n>{text(source.workspace_name)}</span>
         </>}
         {resolved && <> · {t("Resolved")}</>}</p>
-        {!!label && <p data-no-i18n>{briefWorkspaceSummary(label)}</p>}
+        {report ? <WorkspaceReplyContent source={source} fallback={label} brief /> :
+          !!label && <p data-no-i18n>{briefWorkspaceSummary(label)}</p>}
       </div>
       {report ? <WorkspaceSessionLinks sources={[source]} /> : canOpen &&
         <button type="button" className="text-button hyper-reply-link" onClick={openSource}>

@@ -94,6 +94,10 @@ HyperExecutionResult:
     status:
       type: string
       enum: [completed, failed, incomplete]
+    verification_status:
+      type: [string, 'null']
+      enum: [completed, incomplete, not_applicable, null]
+      description: Verification on the original workspace reply. Omitted for legacy summaries or absent receipts.
   required: [task_id, workspace_id, workspace_name, session_id, status]
 HyperNotificationMember:
   properties:
