@@ -25,19 +25,14 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.persistence.approval_repository import supersede_approvals
 from zeekagent.modules.storage.internal.persistence.change_repository import sync_change_job
-from zeekagent.modules.storage.internal.persistence.execution_tables import (
-    attempts,
-    invocations,
-    message_streams,
-)
 from zeekagent.modules.storage.internal.persistence.hyperagent.job_events import (
     planning_progress,
     review_progress,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.settings import (
     MODEL_JOBS,
-    coordination_enabled,
 )
+from zeekagent.modules.storage.internal.persistence.job_queue import eligible_jobs
 from zeekagent.modules.storage.internal.persistence.job_tables import jobs
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
@@ -70,6 +65,23 @@ JobPublisher = Callable[[Transaction, JobLease, JobResult], Awaitable[None]]
 async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
     row = (
         (await transaction.connection.execute(select(jobs).where(jobs.c.id == job_id)))
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
+    return row
+
+
+async def _job_head(transaction: Transaction, identifier: str) -> RowMapping:
+    row = (
+        (
+            await transaction.connection.execute(
+                select(jobs.c.version, jobs.c.worker_token, jobs.c.snapshot_json).where(
+                    jobs.c.id == identifier
+                )
+            )
+        )
         .mappings()
         .one_or_none()
     )
@@ -276,7 +288,7 @@ class JobService:
             )
 
     async def request_cancel(self, transaction: Transaction, job_id: str) -> Job:
-        row = await job_row(transaction, job_id)
+        row = await _job_head(transaction, job_id)
         job = Job.model_validate(row["snapshot_json"])
         if job.status not in {"queued", "running", "waiting_approval"}:
             return job
@@ -456,73 +468,11 @@ class JobService:
         exclude_ids: set[str] | None = None,
         created_before: datetime | None = None,
     ) -> JobLease | None:
-        queued = select(jobs).where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
-        if supported.intersection(MODEL_JOBS):
-            queued = queued.where(jobs.c.kind.not_in(MODEL_JOBS) | coordination_enabled())
-        coordination = ("hyper_coordination", "hyper_review")
-        if supported.intersection(coordination):
-            other = jobs.alias("active_coordinator").c
-            same_goal = (
-                select(other.id)
-                .where(
-                    other.kind.in_(coordination),
-                    other.status.in_(("running", "cancelling")),
-                    other.payload_json["objective_id"].as_string()
-                    == jobs.c.payload_json["objective_id"].as_string(),
-                )
-                .correlate(jobs)
-                .exists()
-            )
-            queued = queued.where(jobs.c.kind.not_in(coordination) | ~same_goal)
+        if not supported:
+            return None
+        queued = eligible_jobs(frozenset(supported))
         if created_before is not None:
             queued = queued.where(jobs.c.created_at <= created_before.isoformat())
-        if "hyper_conversation" in supported:
-            earlier = jobs.alias("earlier_chat_turn").c
-            same_chat = (
-                select(earlier.id)
-                .where(
-                    earlier.kind == "hyper_conversation",
-                    earlier.ordinal < jobs.c.ordinal,
-                    earlier.status.in_(("queued", "running", "cancelling")),
-                    earlier.payload_json["conversation_id"].as_string()
-                    == jobs.c.payload_json["conversation_id"].as_string(),
-                )
-                .correlate(jobs)
-                .exists()
-            )
-            queued = queued.where((jobs.c.kind != "hyper_conversation") | ~same_chat)
-        if "session_title" in supported:
-            # Spare slots allow overlap after the first claim. With one slot, only
-            # a completed main output stream (not a private intent call) releases priority.
-            limits = jobs.c.payload_json["configuration"]["limits"]
-            single_model_slot = (
-                func.coalesce(limits["concurrent_model_requests"].as_integer(), 10) <= 1
-            )
-            first_run_has_priority = (
-                select(runs.c.id)
-                .where(
-                    runs.c.id == jobs.c.run_id,
-                    (runs.c.status == "queued")
-                    | (single_model_slot & runs.c.status.in_(["running", "cancelling"])),
-                )
-                .correlate(jobs)
-                .exists()
-            )
-            main_output_completed = (
-                select(attempts.c.id)
-                .join(message_streams, message_streams.c.attempt_id == attempts.c.id)
-                .join(invocations, invocations.c.id == attempts.c.invocation_id)
-                .where(
-                    attempts.c.run_id == jobs.c.run_id,
-                    attempts.c.kind == "model",
-                    attempts.c.status == "succeeded",
-                    invocations.c.parent_id.is_(None),
-                )
-                .exists()
-            )
-            queued = queued.where(
-                (jobs.c.kind != "session_title") | ~first_run_has_priority | main_output_completed
-            )
         if exclude_ids:
             queued = queued.where(jobs.c.id.not_in(exclude_ids))
         async with self.database.engine.connect() as connection:
@@ -569,7 +519,7 @@ class JobService:
         publish: JobPublisher | None = None,
     ) -> Job:
         async with self.database.transaction() as transaction:
-            row = await job_row(transaction, lease.job.id)
+            row = await _job_head(transaction, lease.job.id)
             current = Job.model_validate(row["snapshot_json"])
             if row["worker_token"] != lease.token:
                 raise JobLeaseLost()
@@ -617,53 +567,73 @@ class JobService:
             return completed
 
     async def recover_interrupted(self) -> list[Job]:
-        recovered = []
+        """Reconcile the full active set only during exclusive startup or final shutdown."""
         async with self.database.transaction() as transaction:
-            rows = (
+            rows = await transaction.connection.execute(
+                select(jobs.c.snapshot_json, jobs.c.version, jobs.c.recovery_policy)
+                .where(jobs.c.status.in_(("running", "cancelling")))
+                .order_by(jobs.c.ordinal)
+            )
+            return [await self._recover(transaction, row) for row in rows.mappings()]
+
+    async def recover_worker(self, job_id: str, token: str, *, max_attempts: int = 1) -> Job | None:
+        """Release only the departed owner's live lease. Never commandeer a replacement."""
+        async with self.database.transaction() as transaction:
+            row = (
                 (
                     await transaction.connection.execute(
-                        select(jobs)
-                        .where(jobs.c.status.in_(["running", "cancelling"]))
-                        .order_by(jobs.c.ordinal)
+                        select(jobs.c.snapshot_json, jobs.c.version, jobs.c.recovery_policy).where(
+                            jobs.c.id == job_id,
+                            jobs.c.worker_token == token,
+                            jobs.c.status.in_(("running", "cancelling")),
+                        )
                     )
                 )
                 .mappings()
-                .all()
+                .one_or_none()
             )
-            for row in rows:
-                job = Job.model_validate(row["snapshot_json"])
-                status: JobStatus = (
-                    "cancelled"
-                    if job.status == "cancelling"
-                    else "queued"
-                    if row["recovery_policy"] == "restart"
-                    else "recovery_required"
-                )
-                job = job.model_copy(
-                    update={
-                        "version": job.version + 1,
-                        "updated_at": utc_now(),
-                        "status": status,
-                        "diagnostics": [
-                            Diagnostic(
-                                code="job_interrupted",
-                                message="The previous worker stopped before confirming its result.",
-                                severity="warning",
-                            )
-                        ],
-                    }
-                )
-                await transaction.update_versioned(
-                    jobs,
-                    job.id,
-                    row["version"],
-                    {
-                        "status": status,
-                        "worker_token": None,
-                        "updated_at": job.updated_at.isoformat(),
-                        "snapshot_json": job.model_dump(mode="json"),
-                    },
-                )
-                await job_event(transaction, job)
-                recovered.append(job)
-        return recovered
+            if row is None:
+                return None
+            return await self._recover(transaction, row, max_attempts=max_attempts)
+
+    @staticmethod
+    async def _recover(
+        transaction: Transaction, row: RowMapping, *, max_attempts: int | None = None
+    ) -> Job:
+        job = Job.model_validate(row["snapshot_json"])
+        status: JobStatus = "recovery_required"
+        if job.status == "cancelling":
+            status = "cancelled"
+        elif row["recovery_policy"] == "restart" and (
+            max_attempts is None or job.attempts < max_attempts
+        ):
+            status = "queued"
+        job = job.model_copy(
+            update={
+                "version": job.version + 1,
+                "updated_at": utc_now(),
+                "status": status,
+                "diagnostics": [
+                    Diagnostic(
+                        code="job_interrupted",
+                        message="The previous worker stopped before confirming its result.",
+                        severity="warning",
+                    )
+                ],
+            }
+        )
+        await transaction.update_versioned(
+            jobs,
+            job.id,
+            row["version"],
+            {
+                "status": status,
+                "worker_token": None,
+                "updated_at": job.updated_at.isoformat(),
+                "snapshot_json": job.model_dump(mode="json"),
+            },
+        )
+        await job_event(transaction, job)
+        if status != "queued":
+            await supersede_approvals(transaction, job_id=job.id)
+        return job

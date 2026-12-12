@@ -69,6 +69,107 @@ async def test_slow_session_titles_leave_capacity_for_an_interactive_job(jobs):
         await dispatcher.stop()
 
 
+async def test_departed_worker_is_reconciled_without_touching_a_sibling_lease(jobs, monkeypatch):
+    active, release = asyncio.Event(), asyncio.Event()
+    calls = []
+    held = await enqueue(jobs, "held")
+    probe = await enqueue(jobs, "probe", kind="provider_test", policy="reconcile")
+    finish = jobs.finish
+
+    async def lose_publication(lease, status, **kwargs):
+        if lease.job.id == probe:
+            raise OSError("Cannot persist either completion or fallback")
+        return await finish(lease, status, **kwargs)
+
+    async def discover(lease):
+        active.set()
+        await release.wait()
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    async def execute(lease):
+        await active.wait()
+        calls.append(lease.job.id)
+        return ProviderTestJobResult(provider_id="example", test_kind="chat", valid=True)
+
+    monkeypatch.setattr(jobs, "finish", lose_publication)
+    dispatcher = JobDispatcher(
+        jobs, {"model_discovery": JobHandler(discover), "provider_test": JobHandler(execute)}
+    )
+    await dispatcher.start()
+    try:
+        interrupted = await wait_job(jobs, probe, "recovery_required")
+        assert interrupted.result is None and interrupted.attempts == 1
+        assert calls == [probe]
+        assert (await jobs.get(held)).status == "running"
+        release.set()
+        assert (await wait_job(jobs, held, "succeeded")).attempts == 1
+    finally:
+        release.set()
+        await dispatcher.stop()
+
+
+async def test_deadline_settlement_failure_cannot_strand_a_queued_probe(jobs):
+    busy, release = asyncio.Event(), asyncio.Event()
+    dispatched = []
+
+    async def hold(lease):
+        busy.set()
+        await release.wait()
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    async def probe(lease):
+        dispatched.append(lease.job.id)
+        return ProviderTestJobResult(provider_id="example", test_kind="chat", valid=True)
+
+    def unavailable(lease, seconds):
+        raise OSError("Failed to construct the expired reply")
+
+    await enqueue(jobs, "busy")
+    dispatcher = JobDispatcher(
+        jobs,
+        {
+            "model_discovery": JobHandler(hold),
+            "provider_test": JobHandler(probe, timeout_seconds=0.01, deadline_result=unavailable),
+        },
+        max_workers=1,
+    )
+    await dispatcher.start()
+    try:
+        await asyncio.wait_for(busy.wait(), 5)
+        stale = await enqueue(jobs, "expired", kind="provider_test", policy="reconcile")
+        expired = await wait_job(jobs, stale, "recovery_required")
+        assert expired.result is None and expired.attempts == 1 and not dispatched
+    finally:
+        release.set()
+        await dispatcher.stop()
+
+
+async def test_automatic_worker_recovery_respects_the_configured_attempt_budget(jobs):
+    identifier = await enqueue(jobs, "transient")
+    first = await jobs.claim_next({"model_discovery"})
+    await jobs.recover_worker(identifier, first.token, max_attempts=2)
+    retry = await jobs.claim_next({"model_discovery"})
+    assert retry and retry.job.id == identifier and retry.job.attempts == 2
+    await jobs.recover_worker(identifier, retry.token, max_attempts=2)
+    assert (await jobs.get(identifier)).status == "recovery_required"
+    assert await jobs.claim_next({"model_discovery"}) is None
+
+
+async def test_delayed_reconciliation_cannot_take_a_replacement_workers_job(jobs):
+    identifier = await enqueue(jobs, "rotated")
+    first = await jobs.claim_next({"model_discovery"})
+    await jobs.recover_interrupted()
+    current = await jobs.claim_next({"model_discovery"})
+    assert current and first and current.token != first.token
+    await jobs.recover_worker(identifier, first.token)
+    assert await jobs.lease_status(current) == "running"
+    completed = await jobs.finish(
+        current, "succeeded", result=ModelDiscoveryJobResult(provider_id="example")
+    )
+    await jobs.recover_worker(identifier, current.token)
+    assert await jobs.get(identifier) == completed
+
+
 async def wait_job(jobs, job_id, status):
     async with asyncio.timeout(5):
         while True:

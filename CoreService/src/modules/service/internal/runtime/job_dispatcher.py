@@ -56,6 +56,19 @@ class JobHandler:
         return self.deadline_result(lease, self.timeout_seconds)
 
 
+@dataclass(frozen=True, slots=True)
+class JobOwnership:
+    token: str
+    kind: JobKind
+    max_attempts: int
+
+
+@dataclass(frozen=True, slots=True)
+class JobWorker:
+    ownership: JobOwnership
+    task: asyncio.Task[None]
+
+
 class JobDispatcher:
     def __init__(
         self, jobs: JobService, handlers: dict[JobKind, JobHandler], *, max_workers: int = 2
@@ -68,8 +81,8 @@ class JobDispatcher:
         self.wake = jobs.database.job_queue_changed
         self.stopping = False
         self.loop_task: asyncio.Task[None] | None = None
-        self.workers: dict[str, asyncio.Task[None]] = {}
-        self.worker_kinds: dict[str, JobKind] = {}
+        self.workers: dict[str, JobWorker] = {}
+        self.unsettled: dict[str, JobOwnership] = {}
         self.interruptible: set[str] = set()
 
     async def start(self) -> None:
@@ -186,6 +199,26 @@ class JobDispatcher:
                     )
                 await self.jobs.finish(lease, failure_status, diagnostics=[diagnostic])
 
+    def _retire(self) -> None:
+        for identifier, worker in tuple(self.workers.items()):
+            if not worker.task.done():
+                continue
+            self.workers.pop(identifier)
+            if worker.task.cancelled() or worker.task.exception() is not None:
+                self.unsettled[identifier] = worker.ownership
+
+    async def _reconcile(self) -> None:
+        # Keep only ownership metadata. A lost publication can hold a large private payload.
+        for identifier, ownership in tuple(self.unsettled.items()):
+            try:
+                await self.jobs.recover_worker(
+                    identifier, ownership.token, max_attempts=ownership.max_attempts
+                )
+            except Exception:
+                logger.error("Job reconciliation deferred.", extra={"job_id": identifier})
+            else:
+                self.unsettled.pop(identifier)
+
     async def _expire_queued(self) -> None:
         # A busy worker pool must not leave an interactive probe pending past its deadline.
         for kind, handler in self.handlers.items():
@@ -196,66 +229,65 @@ class JobDispatcher:
                 lease = await self.jobs.claim_next({kind}, created_before=cutoff)
                 if lease is None:
                     break
-                await self.jobs.finish(
-                    lease,
-                    "succeeded",
-                    result=handler.deadline_result(lease, handler.timeout_seconds),
-                )
+                try:
+                    await self.jobs.finish(
+                        lease,
+                        "succeeded",
+                        result=handler.deadline_result(lease, handler.timeout_seconds),
+                    )
+                except JobLeaseLost:
+                    continue
+                except Exception:
+                    self.unsettled[lease.job.id] = JobOwnership(
+                        lease.token, kind, handler.max_attempts
+                    )
+                    self.notify()
+                    logger.error("Expired job completion deferred.", extra={"job_id": lease.job.id})
+                    break
+
+    def _available_kinds(self) -> set[JobKind]:
+        active = [worker.ownership.kind for worker in self.workers.values()]
+        foreground = sum(kind != "session_delete" for kind in active)
+        kinds = set(self.handlers) - {"session_delete"} if foreground < self.max_workers else set()
+        # Reserve a slot for interactive or prerequisite work when there is a choice.
+        background = {"session_title", "hyper_experience"}
+        if self.max_workers > 1 and kinds - background:
+            if sum(kind in background for kind in active) >= self.max_workers - 1:
+                kinds.difference_update(background)
+        # A single reclamation slot cannot consume foreground capacity needed to reach idle.
+        if "session_delete" in self.handlers and "session_delete" not in active:
+            kinds.add("session_delete")
+        return kinds
+
+    async def _dispatch(self) -> None:
+        active = {
+            identifier
+            for identifier in self.interruptible
+            if not self.workers[identifier].task.cancelling()
+        }
+        for identifier in await self.jobs.cancelling_ids(active):
+            if identifier in self.interruptible:
+                self.workers[identifier].task.cancel()
+        while not self.stopping and (kinds := self._available_kinds()):
+            lease = await self.jobs.claim_next(kinds, exclude_ids=set(self.workers))
+            if lease is None:
+                break
+            kind = lease.job.kind
+            ownership = JobOwnership(lease.token, kind, self.handlers[kind].max_attempts)
+            worker = asyncio.create_task(self._execute(lease), name=f"job-{kind}")
+            self.workers[lease.job.id] = JobWorker(ownership, worker)
+            worker.add_done_callback(lambda _: self.notify())
+        foreground = sum(w.ownership.kind != "session_delete" for w in self.workers.values())
+        if foreground >= self.max_workers:
+            await self._expire_queued()
 
     async def _loop(self) -> None:
         while not self.stopping:
             self.wake.clear()
+            self._retire()
+            await self._reconcile()
             try:
-                for job_id, task in list(self.workers.items()):
-                    if task.done():
-                        self.workers.pop(job_id)
-                        self.worker_kinds.pop(job_id, None)
-                        if not task.cancelled() and task.exception() is not None:
-                            logger.error(
-                                "A job worker requires reconciliation.", extra={"job_id": job_id}
-                            )
-                active = {
-                    job_id for job_id in self.interruptible if not self.workers[job_id].cancelling()
-                }
-                for job_id in await self.jobs.cancelling_ids(active):
-                    if job_id in self.interruptible:
-                        self.workers[job_id].cancel()
-                while not self.stopping:
-                    cleanup_active = "session_delete" in self.worker_kinds.values()
-                    foreground = sum(
-                        kind != "session_delete" for kind in self.worker_kinds.values()
-                    )
-                    kinds = (
-                        set(self.handlers) - {"session_delete"}
-                        if foreground < self.max_workers
-                        else set()
-                    )
-                    # Leave a worker for interactive and prerequisite jobs.
-                    background = {"session_title", "hyper_experience"}
-                    if self.max_workers > 1 and kinds - background:
-                        active_background = sum(
-                            kind in background for kind in self.worker_kinds.values()
-                        )
-                        if active_background >= self.max_workers - 1:
-                            kinds = {kind for kind in kinds if kind not in background}
-                    # Reclamation has one bounded background slot. Waiting for idle must not
-                    # consume every slot needed by the foreground work it is waiting on.
-                    if "session_delete" in self.handlers and not cleanup_active:
-                        kinds.add("session_delete")
-                    if not kinds:
-                        break
-                    lease = await self.jobs.claim_next(kinds, exclude_ids=set(self.workers))
-                    if lease is None:
-                        break
-                    worker = asyncio.create_task(self._execute(lease))
-                    self.workers[lease.job.id] = worker
-                    self.worker_kinds[lease.job.id] = lease.job.kind
-                    worker.add_done_callback(lambda _: self.notify())
-                if (
-                    sum(kind != "session_delete" for kind in self.worker_kinds.values())
-                    >= self.max_workers
-                ):
-                    await self._expire_queued()
+                await self._dispatch()
             except Exception:
                 logger.error("Background job scheduling temporarily failed.")
             try:
@@ -269,19 +301,20 @@ class JobDispatcher:
         if self.loop_task is not None:
             await self.loop_task
         for job_id in self.interruptible:
-            self.workers[job_id].cancel()
+            self.workers[job_id].task.cancel()
         if self.workers:
-            await asyncio.gather(*self.workers.values(), return_exceptions=True)
-        self.workers.clear()
-        self.worker_kinds.clear()
+            await asyncio.gather(*(w.task for w in self.workers.values()), return_exceptions=True)
+        self._retire()
+        await self._reconcile()
         await self.jobs.recover_interrupted()
+        self.unsettled.clear()
 
     async def cancel_index(self, identifier: str) -> None:
         job = await self.jobs.get(identifier)
         if job.kind != "index_rebuild" or job.status != "cancelled":
             raise ValueError("Only a durably cancelled index rebuild can stop its worker.")
-        task = self.workers.get(identifier)
-        if task is not None:
+        worker = self.workers.get(identifier)
+        if worker is not None:
             if identifier in self.interruptible:
-                task.cancel()
-            await asyncio.shield(asyncio.gather(task, return_exceptions=True))
+                worker.task.cancel()
+            await asyncio.shield(asyncio.gather(worker.task, return_exceptions=True))
