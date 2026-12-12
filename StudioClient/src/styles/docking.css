@@ -269,70 +269,76 @@
 .dockview-theme-studio .dv-dnd-compass-edge-preview {
   border-radius: var(--ui-radius);
 }
-.dockview-theme-studio .dv-tabs-overflow-container {
-  min-width: 160px;
-  width: max-content;
-  max-width: min(260px, calc(100vw - 32px));
+.studio-overflow-menu {
+  position: fixed;
+  z-index: 70;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--line-soft);
   border-radius: var(--panel-radius);
   background: var(--floating);
   box-shadow: var(--shadow);
 }
-.dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab {
-  height: 34px;
-  padding: 0 36px 0 8px;
-  gap: 6px;
-  cursor: default;
+.overflow-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-1);
+  border-radius: var(--ui-radius);
 }
-.dockview-theme-studio .dv-tabs-overflow-container .icon-button {
-  color: var(--muted);
+.overflow-tab:hover,
+.studio-overflow-menu[data-input-modality="keyboard"] .overflow-tab:focus-within {
+  background: var(--hover);
 }
-.dockview-theme-studio .dv-tabs-overflow-container .icon-button:hover {
-  color: var(--text);
+.studio-overflow-menu[data-input-modality="pointer"] button:focus {
+  outline: none;
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-tab {
-  padding: 0;
+.studio-overflow-menu[data-input-modality="keyboard"] button:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.dv-tabs-overflow-dropdown-root:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+  border-radius: var(--ui-radius);
+}
+.overflow-tab > [data-dock-tab] {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--ui-radius);
   background: transparent;
   color: var(--text);
-  box-shadow: none;
+  font-size: var(--label-size);
+  text-align: start;
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-tab + .dv-tab {
-  margin-top: 2px;
+.overflow-tab > [data-dock-tab] svg {
+  flex: none;
+  color: var(--muted);
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-tab:hover {
-  background: var(--hover);
+.overflow-tab > [data-dock-tab] span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-active-tab {
-  background: var(--blue-soft);
+.overflow-tab > [data-dock-tab][aria-current] {
   color: var(--blue);
+  font-weight: 600;
 }
-.dockview-theme-studio
-  .dv-tabs-overflow-container
-  .dv-active-tab
-  .studio-dock-tab::after {
-  content: "";
-  position: absolute;
-  right: 17px;
-  top: 50%;
-  width: 5px;
-  height: 9px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-65%) rotate(45deg);
-  pointer-events: none;
+.overflow-tab > .icon-button {
+  height: 26px;
+  width: 26px;
+  border-radius: var(--radius-small);
 }
-.dockview-theme-studio
-  .dv-tabs-overflow-container
-  .dv-active-tab
-  .studio-dock-tab:hover::after,
-.dockview-theme-studio
-  .dv-tabs-overflow-container
-  .dv-active-tab:is(:focus-visible, :has(:focus-visible))
-  .studio-dock-tab::after {
-  opacity: 0;
+.overflow-tab > .icon-button:hover {
+  background: var(--raised);
+  color: var(--text);
 }
 .studio-dock-content,
 .dock-changes-panel,

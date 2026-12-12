@@ -100,7 +100,6 @@ export function useMenuSurface({
       };
       element.style.maxHeight = previousHeight;
       element.style.width = previousWidth;
-      const serial = ++revision;
       if (native) {
         const current = surface.current;
         if (!current) return;
@@ -111,6 +110,8 @@ export function useMenuSurface({
           ready
         )
           return;
+        // Only a replacement request can supersede an in-flight layout.
+        const serial = ++revision;
         measured.current = { ...size, closeOnBlur };
         void current
           .update(size, closeOnBlur)
@@ -155,13 +156,26 @@ export function useMenuSurface({
       }
     };
     measure();
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(measure);
-    observer?.observe(element);
-    observer?.observe(trigger);
-    const content = new MutationObserver(measure);
+    // The trigger and menu may belong to different windows. Each document must
+    // own its observations. Never write layout during resize notification delivery.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (trigger.isConnected && element.isConnected) measure();
+      });
+    };
+    const observe = (node: HTMLElement) => {
+      const Observer = node.ownerDocument.defaultView?.ResizeObserver;
+      if (!Observer) return;
+      const observer = new Observer(schedule);
+      observer.observe(node);
+      return observer;
+    };
+    const menuSize = observe(element);
+    const triggerSize = observe(trigger);
+    const content = new MutationObserver(schedule);
     content.observe(element, {
       childList: true,
       subtree: true,
@@ -169,7 +183,9 @@ export function useMenuSurface({
     });
     return () => {
       revision++;
-      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      menuSize?.disconnect();
+      triggerSize?.disconnect();
       content.disconnect();
     };
   }, [open, native, width, target, closeOnBlur, ready]);

@@ -27,7 +27,7 @@ import {
   mergePanelIcon,
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
-import { useOverflowMenuSurface } from "./use-overflow-menu-surface";
+import { DockOverflowMenu } from "./DockOverflowMenu";
 import { useActiveTabVisibility } from "./use-active-tab-visibility";
 import { useTabStripCapacity } from "./use-tab-strip-capacity";
 import { useAgentBrowserTabs } from "../browser/agent-browser-tabs";
@@ -188,8 +188,7 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
           }}
           onClick={(event) => {
             event.preventDefault();
-            // Let Dockview dismiss the overflow menu without activating its row.
-            if (tabLocation !== "headerOverflow") event.stopPropagation();
+            event.stopPropagation();
             api.close();
           }}
         />
@@ -327,7 +326,6 @@ export function DockLayout({
   const t = useTranslation();
   const { preferences } = usePreferences();
   const root = useRef<HTMLDivElement>(null);
-  useOverflowMenuSurface(root);
   const [api, setApi] = useState<DockviewApi | null>(null);
   const showBrowser = useAgentBrowserTabs(api, sessionId, t, panelRequest?.id);
   const responsive = useRef<ResponsiveInspector | null>(null);
@@ -479,6 +477,7 @@ export function DockLayout({
               inspector.transient ? undefined : floatingDrag
             }
           >
+            <DockOverflowMenu root={root} api={api} transient={inspector.transient} />
             <DockviewReact
               components={components}
               onReady={ready}

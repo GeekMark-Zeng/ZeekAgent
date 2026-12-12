@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -84,6 +85,42 @@ it("renders the same interactive options in the owned window and commits a selec
   expect(content.queryByRole("listbox")).toBeNull();
   expect(menus.close).toHaveBeenCalledOnce();
 });
+it("applies the pending size when menu content changes without changing its height", async () => {
+  const { menus, content } = setup();
+  const choice = (label: string) => (
+    <MenuSelect
+      label="Choice"
+      icon="settings"
+      value="first"
+      options={[{ value: "first", label }]}
+      onChange={vi.fn()}
+    />
+  );
+  const view = render(choice("Initial"));
+  fireEvent.click(screen.getByRole("button", { name: "Choice" }));
+  await waitFor(() => expect(menus.show).toHaveBeenCalledOnce());
+  const popup = content.getByRole("listbox").parentElement!;
+  vi.spyOn(popup, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 260, 148));
+  let finish!: () => void;
+  vi.mocked(menus.configure).mockImplementationOnce(request => new Promise(resolve => {
+    finish = () => resolve({
+      popupId: request.popupId,
+      frameName: "adjusted",
+      url: popup.ownerDocument.location.href,
+      ...request.size,
+    });
+  }));
+  view.rerender(choice("Updated"));
+  await waitFor(() => expect(finish).toBeTypeOf("function"));
+  view.rerender(choice("Updated again"));
+  await act(async () => {
+    await new Promise(requestAnimationFrame);
+    finish();
+  });
+  expect(content.getByRole("option", { name: "Updated again" })).toBeTruthy();
+  expect(popup.style.maxHeight).toBe("148px");
+});
+
 it("reuses an already loaded stylesheet when its original build asset is no longer available", async () => {
   const { content, popup } = setup();
   const link = document.createElement("link");

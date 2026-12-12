@@ -11,7 +11,9 @@ import { join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 
-export async function measureDesktopLayout(name: "draft-reading" | "workflow-viewport" | "resource-drawer") {
+export async function measureDesktopLayout(
+  name: "draft-reading" | "workflow-viewport" | "resource-drawer" | "dock-menu",
+) {
   const temporary = resolve("../.dev/studio-client/tmp", name);
   await mkdir(temporary, { recursive: true });
   const root = await mkdtemp(join(temporary, "probe-"));

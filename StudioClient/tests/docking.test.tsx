@@ -825,6 +825,28 @@ it("collapses the inspector before the composer becomes narrow and peeks without
   );
 });
 
+it("opens hidden tabs by keyboard, navigates them and returns focus on Escape", async () => {
+  const { group, menu } = mountOverflowMenu();
+  const trigger = await within(group.element).findByRole("button", { name: "Hidden tabs" });
+  fireEvent.keyDown(within(menu).getAllByRole("menuitem")[0], { key: "Escape" });
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const list = screen.getByRole("menu", { name: "Hidden tabs" });
+  const options = within(list).getAllByRole("menuitem");
+  expect(options.map(button => button.textContent)).toEqual([
+    "Changes", "Context", "Trace", "Checkpoints", "New browser tab",
+  ]);
+  expect(document.activeElement).toBe(options[0]);
+  fireEvent.keyDown(options[0], { key: "End" });
+  expect(document.activeElement).toBe(options[4]);
+  fireEvent.keyDown(options[4], { key: "ArrowUp" });
+  expect(document.activeElement).toBe(options[3]);
+  fireEvent.keyDown(options[3], { key: "Enter" });
+  expect(group.activePanel?.id).toBe("checkpoints");
+  expect(screen.queryByRole("menu", { name: "Hidden tabs" })).toBeNull();
+});
+
 it("closes an overflow panel and dismisses the menu without activating it", () => {
   const { api, group, menu } = mountOverflowMenu();
   fireEvent.click(

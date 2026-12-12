@@ -27,7 +27,7 @@ reviewed: 2026-12-12
 | `public/menu-shell.html` | 无脚本、无 preload 的固定同源菜单壳 |
 | `features/shared/menu-surface.ts` | 同源窗口、样式同步、取消与清理 |
 | `features/shared/use-menu-surface.ts` | React Portal、动态内容测量与显示时机 |
-| `features/docking/use-overflow-menu-surface.ts` | 移动 Dockview 原溢出行，保留原动作 |
+| [DockOverflowMenu.tsx](../../../StudioClient/src/features/docking/DockOverflowMenu.tsx) | 依据当前标签栏的裁切范围生成溢出菜单，用面板 API 激活或关闭原标签 |
 
 宿主合并所属窗口内容坐标、组合 View 的顶部偏移、renderer 缩放及显示器原点，使用 `screen.getDisplayMatching(anchor).workArea` 定位。负显示器原点和缩放由单元测试覆盖，本次未实测混合 DPI 多显示器。
 
@@ -35,7 +35,11 @@ reviewed: 2026-12-12
 
 固定操作的图标由资源和动作共同决定。HyperAgent 的会话列表使用列表标识，对话轮次使用历史图标，用户输入使用输入框图标。[操作图标回归](../../../StudioClient/tests/menu-icons.test.tsx)
 
-React 菜单内容和业务回调继续由原主树拥有；不序列化成第二套业务动作，不重建服务连接。优先复制已加载的可信 CSSOM 规则，并同步主题、语言、字号和字体，避免重新读取已被构建替换的旧 CSS。含 import、相对资源 URL 或不可读规则的样式保留原绝对 stylesheet URL，不改变资源解析语义；等待样式支持取消与有界超时。Dockview 移动原菜单节点，原点击／关闭逻辑保持拥有关系。
+React 菜单内容和回调由主界面管理，业务动作和服务连接各自保留原来的实例。菜单优先复制已加载的可信 CSSOM 规则，同步主题、语言、字号和字体。含 import、相对资源 URL 或不可读规则的样式保留原绝对 stylesheet URL，等待样式支持取消和超时。
+
+标签栏仍由 Dockview 控制排序、宽度、溢出数量与面板生命周期。打开溢出菜单时，客户端只为当前组未能完整显示的标签创建临时按钮，关闭后释放菜单。原标签节点和尺寸监听留在主窗口。临时检查器中不提供单个标签的关闭操作。可用方向键、Home 与 End 选择，Enter 或空格执行，Escape 关闭并将焦点还给原入口。[跨窗口关闭与回收回归](../../../StudioClient/tests/desktop-dock-menu-live.test.ts)
+
+每个窗口各自观察本窗口的锚点或内容尺寸。同一帧的尺寸通知和内容变化合并测量，关闭时取消未执行的测量。相同尺寸的重复通知不使正在等待的宿主尺寸回执失效。[动态菜单测试](../../../StudioClient/tests/menu-surface.test.tsx)
 
 命令／技能／Agent 建议使用不激活窗口，保留输入焦点、IME、方向键和 Enter 语义。ARIA 引用不能跨文档，因此主文档保留仅供辅助技术使用的选项投影，可见菜单使用独立 ID。
 

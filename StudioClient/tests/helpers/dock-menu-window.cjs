@@ -1,0 +1,69 @@
+const { once } = require("node:events");
+const { copyFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+module.exports = async (web, step) => {
+  const menuFile = join(__dirname, "menu.html");
+  copyFileSync(join(process.cwd(), "public/menu-shell.html"), menuFile);
+  web.setWindowOpenHandler(({ url }) =>
+    url === pathToFileURL(menuFile).href
+      ? {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            show: false,
+            webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
+          },
+        }
+      : { action: "deny" },
+  );
+
+  const waitFor = (condition) =>
+    web.executeJavaScript(`(async () => {
+    while (!(${condition})) await new Promise(requestAnimationFrame);
+  })()`);
+  const choose = async (trigger, option) => {
+    step("open " + trigger);
+    await waitFor(`document.querySelector('${trigger}')?.clientWidth`);
+    const created = once(web, "did-create-window");
+    await web.executeJavaScript(`document.querySelector('${trigger}').click()`);
+    const [popup] = await created;
+    step("mount " + trigger);
+    await waitFor(
+      "document.body.dataset.open && document.body.dataset.open !== document.body.dataset.closed",
+    );
+    await popup.webContents.executeJavaScript(`(async () => {
+      for (let frame = 0; frame < 6; frame++) await new Promise(requestAnimationFrame);
+      const item = document.querySelector('${option}');
+      if (!item?.clientWidth) throw new Error("Missing menu option");
+      window.opener.menuItem = new window.opener.WeakRef(item);
+      item.click();
+    })()`);
+    step("close " + trigger);
+    await waitFor("document.body.dataset.open === document.body.dataset.closed");
+    popup.destroy();
+    return web.executeJavaScript(`(async () => {
+      for (let frame = 0; frame < 15; frame++) await new Promise(requestAnimationFrame);
+      const count = Number(document.body.dataset.resizeErrors || 0);
+      document.body.dataset.resizeErrors = "0";
+      return count;
+    })()`);
+  };
+
+  const panelErrors = await choose(".dock-icon-menu", '[data-option-value="changes"] button');
+  const overflowErrors = await choose(".dv-tabs-overflow-dropdown-default", '[data-dock-tab="checkpoints"]');
+  const selected = await web.executeJavaScript(
+    `document.querySelector('.dv-active-tab [data-dock-tab="checkpoints"]')?.clientWidth > 0`,
+  );
+  // Only the temporary fixture is inspected. Retain no snapshot or reference to the menu.
+  web.debugger.attach();
+  try {
+    await web.debugger.sendCommand("HeapProfiler.collectGarbage");
+    const released = await web.executeJavaScript("window.menuItem.deref() === undefined");
+    return { panelErrors, overflowErrors, selected, released };
+  } finally {
+    web.debugger.detach();
+  }
+};
+
+module.exports.width = 1100;

@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "../../i18n";
 
 /** An existing overflow button must not keep the last tab clipped after a resize. */
 export function useTabStripCapacity(groupId: string, active: boolean) {
   const anchor = useRef<HTMLDivElement>(null);
+  const t = useTranslation();
   useEffect(() => {
     if (!active) return;
     let release: (() => void) | undefined;
@@ -25,7 +27,13 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
           parseFloat(style.minWidth) +
           parseFloat(style.marginLeft) +
           parseFloat(style.marginRight);
-        const menu = header.querySelector(".dv-tabs-overflow-dropdown-root");
+        const menu = header.querySelector<HTMLElement>(".dv-tabs-overflow-dropdown-root");
+        if (menu) {
+          menu.tabIndex = 0;
+          menu.setAttribute("role", "button");
+          menu.setAttribute("aria-haspopup", "menu");
+          menu.setAttribute("aria-label", t("Hidden tabs"));
+        }
         const fixed = actions.reduce(
           (sum, el) => sum + el.getBoundingClientRect().width,
           0,
@@ -54,6 +62,6 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
       cancelAnimationFrame(frame);
       release?.();
     };
-  }, [groupId, active]);
+  }, [groupId, active, t]);
   return anchor;
 }

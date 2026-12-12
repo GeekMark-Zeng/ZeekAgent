@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 标签溢出菜单的窗口生命周期与动态尺寸
+
+面板标签继续由 Dockview 管理。打开溢出菜单时，在共用的桌面菜单窗口内按当前可见范围创建临时选项，选择和关闭操作仍指向原面板。关闭菜单时释放内容。普通弹窗按所属窗口观察尺寸，在下一帧统一测量，避免相同通知废弃尚未返回的有效尺寸。
+
+跨窗口回归先在菜单关闭后的 15 帧复现 14 次 ResizeObserver 报错。单独去掉文字监听可消除报错，但弱引用仍指向已关闭的选项。改用独立的临时菜单后，切换到检查点成功，报错为 0，原选项可回收。隔离 Electron 重复 8 轮「变更 → 检查点」，统一由主窗口记录弱引用并回收垃圾，旧版本的存活选项从 1 个增至 8 个，节点数从 225 增至 505，新版本各轮存活选项均为 0，节点数均为 204。完整隔离客户端重复 8 轮切换也无尺寸错误。另有动态菜单回归复现 148 px 的尺寸回执被同尺寸通知覆盖，修复后与停靠、键盘及关闭边界共 86 项通过。
+
 ## 2026-12-12 窄窗会话标题、消息定位与工作区提示
 
 紧凑顶栏以工作区名和会话名分行排版，避免执行环境、会话标题和模型名同时被省略。消息定位使用圆点和蓝色当前位置标记。修正文件树改到预览上方后仍提示从左侧选文件的中文文案。
