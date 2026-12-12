@@ -145,7 +145,6 @@ function SettingsContents({
         aria-label={tab}
       >
         <SectionTitle
-          eyebrow="MAKE IT YOURS"
           title="Settings"
           description="Control your workspace, models, and execution boundaries."
           actions={

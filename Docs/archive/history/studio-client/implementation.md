@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 活动筛选、状态校正与资源库
+
+活动概览可定位待审批、活动中与待恢复的任务，任务 ID 输入框和跟踪按钮一起排版。按 ID 查询失败时保留输入，不创建排队占位。工作副本等资源上的关联 `job_id` 不再生成后台任务，断线或重开时仅在活动页按需核对未结状态。资源库使用自适应卡片与头部搜索，名称不随语言翻译。通用水平页签支持左右方向键、Home 和 End。
+
+隔离应用中的三个工作副本均为 `ready`，对应作业和末次事件均为 `succeeded`，旧版活动页却显示为排队。新版无需打开各行即可显示活动数 0，搜索「工作副本」返回三项已完成作业。通过 560 × 600 实窗操作及活动导航、作业登记、生命周期缓存、事件刷新、连接通知、工作副本和内置技能测试。
+
 ## 2026-12-12 工作流编辑空间和视图跟随
 
 合并工作流编辑器的分散样式，流程选择与新建放在标题行，工具区移出图层。窗口由 1440 × 920 缩至 560 × 600 时，旧布局的结束节点会留在视野之外。新布局在桌面尺寸下将画布高度从 441 px 提高到 620 px。小窗中文 14 px 和英文 24 px 下，两个起始节点均完整可见，缩放按钮没有遮挡节点。

@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "./records";
+import { record, records, text } from "./records";
 export interface TrackedJob {
   id: string;
   kind: string;
@@ -6,9 +6,15 @@ export interface TrackedJob {
   version: number;
   updatedAt: string;
 }
+const activeStatuses = new Set(["queued", "running", "cancelling", "waiting_approval"]);
+const jobStatuses = new Set([...activeStatuses, "succeeded", "failed", "cancelled", "recovery_required"]);
+
+export const isActiveJob = (job: TrackedJob) => activeStatuses.has(job.status);
+
 export class JobRegistry {
   private jobs: TrackedJob[] = [];
   private internalJobs = new Set<string>();
+  private restored = new WeakSet<TrackedJob>();
   private listeners = new Set<() => void>();
   private key = "";
   snapshot = () => this.jobs;
@@ -21,6 +27,11 @@ export class JobRegistry {
       this.listeners.delete(listener);
     };
   };
+  markInterrupted() {
+    this.restored = new WeakSet(this.jobs.filter(job => isActiveJob(job) || job.status === "recovery_required"));
+  }
+  needsRefresh = (job: TrackedJob) => this.restored.has(job);
+
   useConnection(endpoint: string) {
     const key = `zeek-studio-jobs:${endpoint}`;
     if (key === this.key) return;
@@ -36,6 +47,7 @@ export class JobRegistry {
     } catch {
       this.jobs = [];
     }
+    this.markInterrupted();
     this.publish();
   }
   private publish() {
@@ -47,9 +59,10 @@ export class JobRegistry {
   }
   observe(value: unknown) {
     const row = record(value);
-    const id =
-      text(row.job_id) ||
-      (row.kind && Object.hasOwn(row, "attempts") ? text(row.id) : "");
+    // A working copy or approval can point at a job without reporting its state.
+    const isJob = !!row.kind && Object.hasOwn(row, "attempts");
+    const isAccepted = !row.id && jobStatuses.has(text(row.status));
+    const id = isJob ? text(row.id) || text(row.job_id) : isAccepted ? text(row.job_id) : "";
     if (id) {
       if (row.kind === "session_delete") this.internalJobs.add(id);
       if (this.internalJobs.has(id)) {
@@ -60,25 +73,14 @@ export class JobRegistry {
         return;
       }
       const previous = this.jobs.find((job) => job.id === id);
-      const isJob = !!row.kind && Object.hasOwn(row, "attempts");
-      const isAccepted = !!row.job_id && !row.id;
-      const version =
-        (isJob || isAccepted) && typeof row.version === "number"
-          ? row.version
-          : 0;
-      if (
-        !previous ||
-        ((isJob || isAccepted) && version >= previous.version) ||
-        (isAccepted && !previous.version)
-      ) {
+      const version = typeof row.version === "number" ? row.version : 0;
+      if (!previous || version >= previous.version) {
+        if (previous && (isJob || version > 0)) this.restored.delete(previous);
         const next = {
           id,
           kind: isJob ? text(row.kind) : previous?.kind || "Background job",
-          status:
-            isJob || isAccepted
-              ? text(row.status, previous?.status || "queued")
-              : previous?.status || "queued",
-          version: Math.max(version, previous?.version || 0),
+          status: text(row.status, previous?.status || "queued"),
+          version,
           updatedAt: text(
             row.updated_at,
             previous?.updatedAt || new Date().toISOString(),

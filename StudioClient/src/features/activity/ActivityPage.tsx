@@ -1,23 +1,68 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { SectionTitle, Tabs, Glyph } from "../../ui";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
+import { isActiveJob } from "../../state/job-registry";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized } from "../../i18n";
 import { ApprovalList, GrantList, JobList } from "./ActivityLists";
 import { RuntimeActivity } from "./RuntimeActivity";
+
+function useRestoredJobStatus() {
+  const { api, connected } = useClient();
+  const generation = api.connectionGeneration;
+  const [incomplete, setIncomplete] = useState(false);
+  useEffect(() => {
+    setIncomplete(false);
+    if (!connected) return;
+    const pending = api.jobs.snapshot().filter(api.jobs.needsRefresh);
+    if (!pending.length) return;
+    let disposed = false;
+    const current = () => !disposed && generation === api.connectionGeneration;
+    async function reconcile() {
+      while (current()) {
+        const job = pending.shift();
+        if (!job) return;
+        if (!api.jobs.needsRefresh(job)) continue;
+        const options = { path: { job_id: job.id } };
+        try {
+          const fresh = api.readFresh("getJob", options);
+          api.evictAfterRead("getJob", options);
+          await fresh;
+        } catch {
+          if (current() && api.jobs.needsRefresh(job)) setIncomplete(true);
+        }
+      }
+    }
+    // Limit reads on reconnect and share any in-flight job monitor requests.
+    for (let i = 0; i < 3; i++) void reconcile();
+    return () => { disposed = true; };
+  }, [api, connected, generation]);
+  return incomplete;
+}
+
 export function ActivityPage() {
+  const incomplete = useRestoredJobStatus();
   const [tab, setTab] = useState("Approvals");
+  const [approvalStatus, setApprovalStatus] = useState("pending");
+  const [jobScope, setJobScope] = useState<"Active jobs" | "Recovery required">();
   const { selectedSessionId, api } = useClient();
   const approvals = useQuery("listApprovals", { query: { status: "pending" } });
   const jobs = useSyncExternalStore(api.jobs.subscribe, api.jobs.snapshot);
+  const byScope = {
+    "Active jobs": jobs.filter(isActiveJob),
+    "Recovery required": jobs.filter(({ status }) => status === "recovery_required"),
+  };
+  const chooseTab = (value: string) => {
+    setTab(value);
+    setJobScope(undefined);
+    setApprovalStatus("pending");
+  };
   return (
     <Localized>
       <section className="system-page activity-page">
         <SectionTitle
-          eyebrow="IN THE BACKGROUND"
           title="Activity"
-          description="Keep an eye on everything your agents are doing."
           actions={
             <OperationMenu
               groups={[
@@ -32,35 +77,38 @@ export function ActivityPage() {
           }
         />
         <div className="activity-overview">
-          <div>
+          <button
+            type="button"
+            aria-pressed={tab === "Approvals" && approvalStatus === "pending"}
+            onClick={() => chooseTab("Approvals")}
+          >
             <Glyph name="shield" />
             <strong>
-              {approvals.rows.length}
-              {approvals.row.next_cursor ? "+" : ""}
-            </strong>
+              {approvals.loaded && !approvals.error
+                ? `${approvals.rows.length}${approvals.row.next_cursor ? "+" : ""}`
+                : "—"}
+            </strong>{" "}
             <span>Pending approvals</span>
-          </div>
-          <div>
-            <Glyph name="activity" />
-            <strong>
-              {
-                jobs.filter((job) =>
-                  ["queued", "running", "waiting_approval"].includes(
-                    job.status,
-                  ),
-                ).length
-              }
-            </strong>
-            <span>Active jobs</span>
-          </div>
-          <div>
-            <Glyph name="warning" />
-            <strong>
-              {jobs.filter((job) => job.status === "recovery_required").length}
-            </strong>
-            <span>Recovery required</span>
-          </div>
+            <Glyph name="chevron" size={14} />
+          </button>
+          {(["Active jobs", "Recovery required"] as const).map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              aria-pressed={jobScope === scope}
+              onClick={() => {
+                setTab("Jobs");
+                setJobScope(jobScope === scope ? undefined : scope);
+              }}
+            >
+              <Glyph name={scope === "Active jobs" ? "activity" : "warning"} />
+              <strong>{byScope[scope].length}</strong>{" "}
+              <span>{scope}</span>
+              <Glyph name="chevron" size={14} />
+            </button>
+          ))}
         </div>
+        {incomplete && <p role="status" className="activity-stale">Some jobs show their last known status.</p>}
         <Tabs
           items={[
             "Approvals",
@@ -72,11 +120,11 @@ export function ActivityPage() {
             "Index jobs",
           ]}
           value={tab}
-          onChange={setTab}
+          onChange={chooseTab}
         />
         <div className="activity-content">
           {tab === "Approvals" ? (
-            <ApprovalList />
+            <ApprovalList filter={approvalStatus} setFilter={setApprovalStatus} />
           ) : tab === "Grants" ? (
             <GrantList />
           ) : tab === "Processes" ? (
@@ -86,6 +134,9 @@ export function ActivityPage() {
           ) : (
             <JobList
               key={tab}
+              tracked={jobScope ? byScope[jobScope] : jobs}
+              scope={jobScope}
+              showAll={() => setJobScope(undefined)}
               kind={
                 tab === "Memory jobs"
                   ? "memory"

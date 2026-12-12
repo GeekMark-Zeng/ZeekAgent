@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -108,6 +108,7 @@ export function ResourceLibrary({ kind }: { kind: string }) {
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
+  const detailTitle = useId();
   useModalFocus(panel, () => setSelected(null), !!selected);
   const options = { query: workspaceId ? { workspace_id: workspaceId } : {} };
   const listing = useQuery(config.list, options);
@@ -116,9 +117,8 @@ export function ResourceLibrary({ kind }: { kind: string }) {
     { path: { [config.parameter]: selected || "" } },
     !!selected,
   );
-  const rows = listing.rows.filter((row) =>
-    JSON.stringify(row).toLowerCase().includes(filter.toLowerCase()),
-  );
+  const query = filter.toLowerCase();
+  const rows = query ? listing.rows.filter((row) => JSON.stringify(row).toLowerCase().includes(query)) : listing.rows;
   const writeScope = workspaceId
     ? { scope: "workspace", workspace_id: workspaceId }
     : { scope: "user" };
@@ -147,11 +147,26 @@ export function ResourceLibrary({ kind }: { kind: string }) {
     <Localized>
       <section className="resource-page">
         <SectionTitle
-          eyebrow="YOUR TOOLKIT"
           title={config.title}
           description={config.description}
           actions={
             <>
+              <div className="search-field">
+                <Glyph name="search" />
+                <input
+                  aria-label="Filter resources"
+                  placeholder="Search resources…"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </div>
+              <IconButton
+                icon="refresh"
+                label="Refresh"
+                onClick={() =>
+                  void listing.reload().catch((error) => notice(error.message))
+                }
+              />
               <OperationMenu
                 groups={[config.group]}
                 ids={menuIds}
@@ -185,7 +200,8 @@ export function ResourceLibrary({ kind }: { kind: string }) {
               )}
               {["skills", "plugins"].includes(kind) && (
                 <Button
-                  primary
+                  primary={!config.create}
+                  iconOnly={false}
                   icon="upload"
                   onClick={() =>
                     openAction({
@@ -226,24 +242,6 @@ export function ResourceLibrary({ kind }: { kind: string }) {
             </>
           }
         />
-        <div className="resource-toolbar">
-          <div className="search-field">
-            <Glyph name="search" />
-            <input
-              aria-label="Filter resources"
-              placeholder="Search resources…"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          </div>
-          <IconButton
-            icon="refresh"
-            label="Refresh"
-            onClick={() =>
-              void listing.reload().catch((error) => notice(error.message))
-            }
-          />
-        </div>
         {listing.error && (
           <p className="error-panel">{listing.error.message}</p>
         )}
@@ -255,16 +253,16 @@ export function ResourceLibrary({ kind }: { kind: string }) {
               onClick={() => setSelected(text(row.id))}
             >
               <div className="resource-card-top">
-                <span className="resource-icon">
+                <span className={`resource-icon ${kind}`}>
                   <Glyph name={config.icon} size={23} />
                 </span>
+                <h3 data-no-i18n>{nameOf(row)}</h3>
                 <Badge>
                   {kind === "memories"
                     ? text(row.scope)
                     : sourceLabel(row.source)}
                 </Badge>
               </div>
-              <h3>{nameOf(row)}</h3>
               <p data-no-i18n>
                 {text(record(row.definition).description) ||
                   text(row.content) ||
@@ -284,8 +282,11 @@ export function ResourceLibrary({ kind }: { kind: string }) {
             </button>
           ))}
         </div>
-        {!listing.loading && !rows.length && (
-          <p className="empty">No matching resources.</p>
+        {listing.loaded && !listing.error && !rows.length && (
+          <p className="empty" role="status">
+            <Glyph name={config.icon} size={28} />
+            No matching resources.
+          </p>
         )}
         {!!listing.row.next_cursor && (
           <Button
@@ -317,10 +318,12 @@ export function ResourceLibrary({ kind }: { kind: string }) {
               className="resource-detail"
               role="dialog"
               aria-modal="true"
-              aria-label={nameOf(detail.row) || config.title}
+              aria-labelledby={detailTitle}
             >
               <header>
-                <h2>{nameOf(detail.row) || config.title}</h2>
+                <h2 id={detailTitle} data-no-i18n={!!nameOf(detail.row)}>
+                  {nameOf(detail.row) || config.title}
+                </h2>
                 <IconButton
                   icon="close"
                   label="Close dialog"

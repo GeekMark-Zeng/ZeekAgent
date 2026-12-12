@@ -82,65 +82,6 @@
   margin: 12px 0;
   font-size: calc(12rem / 14);
 }
-.resource-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin: 20px 0;
-}
-.search-field {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex: 1;
-}
-.search-field input {
-  max-width: 420px;
-}
-.resource-grid {
-  display: grid;
-  gap: 16px;
-}
-.resource-card {
-  padding: 20px;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-}
-.resource-card-top,
-.resource-card-bottom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.resource-card-top {
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.resource-card-bottom {
-  font-size: calc(11rem / 14);
-  color: var(--muted);
-  margin-top: 20px;
-}
-.resource-card-bottom > :last-child {
-  margin-left: auto;
-}
-.resource-card h3 {
-  margin-bottom: 10px;
-}
-.resource-card p {
-  font-size: calc(12rem / 14);
-  color: var(--muted);
-  line-height: 1.6;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-.resource-page,
-.activity-page,
 .settings-page {
   overflow: auto;
   height: 100%;
@@ -171,10 +112,6 @@
 .modal .form-grid {
   align-items: start;
 }
-.resource-page > .resource-toolbar {
-  padding: 4px 32px 24px;
-  margin: 0;
-}
 .result-next-actions {
   margin-bottom: 16px;
 }
@@ -183,35 +120,12 @@
   color: var(--muted);
   font-size: calc(12rem / 14);
 }
-.activity-job,
 .mcp-connection,
 .mcp-tool {
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   padding: 15px;
   margin: 12px 0;
-}
-.activity-job-heading {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  padding: 0;
-  background: none;
-  border: 0;
-  text-align: left;
-}
-.activity-job-heading > span:not(.badge) {
-  flex: 1;
-  color: var(--muted);
-  font-family: var(--font-code);
-  font-size: calc(11rem / 14);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.activity-content > .field {
-  max-width: 480px;
-  margin-bottom: 18px;
 }
 .resource-detail-body .tabs {
   margin-bottom: 20px;
@@ -223,7 +137,4 @@
 }
 .mcp-connection .schema-heading {
   overflow-wrap: anywhere;
-}
-.activity-content details {
-  margin: 12px 0;
 }

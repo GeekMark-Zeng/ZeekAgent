@@ -153,6 +153,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
                   });
               }
               if (event.state === "reconnecting") {
+                api.jobs.markInterrupted();
                 setConnected(false);
                 setConnectionError(
                   new Error(

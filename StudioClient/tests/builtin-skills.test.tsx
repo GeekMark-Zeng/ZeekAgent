@@ -192,3 +192,21 @@ it("does not offer deletion of the selected builtin skill in its action menu", (
   expect(screen.queryByRole("menuitem", { name: "Delete Skill" })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Patch Skill" })).toBeTruthy();
 });
+
+it("keeps a skill's own name in the catalog and detail even if it matches a translated command", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  const context = clientContext();
+  const skill = { ...builtin, definition: { ...builtin.definition, name: "Workflows" } };
+  context.api.set("listSkills", { query: {} }, { items: [skill] });
+  context.api.set("getSkill", { path: { skill_id: skill.id } }, skill);
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ResourceLibrary kind="skills" />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Workflows/ }));
+  const detail = screen.getByRole("dialog", { name: "Workflows" });
+  expect(within(detail).getByRole("heading", { name: "Workflows" })).toBeTruthy();
+});

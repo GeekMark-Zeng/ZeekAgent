@@ -32,40 +32,10 @@
     font-size: calc(12rem / 14);
     line-height: calc(24rem / 14);
   }
-  .resource-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 @media (max-width: 1200px) {
   .conversation-body {
     grid-template-columns: minmax(345px, 1fr) minmax(280px, 0.9fr);
-  }
-  .resource-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .section-title {
-    padding: 27px 24px;
-  }
-  .section-title .actions {
-    max-width: 280px;
-  }
-  .memory-summary {
-    gap: 18px;
-    padding: 18px;
-    flex-wrap: wrap;
-  }
-  .activity-overview {
-    gap: 16px;
-    padding: 20px 15px;
-  }
-  .activity-overview > div {
-    gap: 7px;
-  }
-  .attention-row {
-    flex-wrap: wrap;
-  }
-  .attention-row > .actions {
-    margin-left: 66px;
   }
   .breadcrumb > span:first-of-type,
   .breadcrumb > .slash {
@@ -85,46 +55,8 @@
   .topbar-actions select {
     max-width: 110px;
   }
-  .system-page > .tabs {
-    margin: 0 20px;
-  }
-  .activity-overview {
-    flex-wrap: wrap;
-  }
-  .activity-overview > div {
-    width: 40%;
-  }
   .settings-body {
     padding: 25px 20px;
-  }
-  .library-filter {
-    flex-wrap: wrap;
-  }
-  .banner button {
-    display: none;
-  }
-  .job-row {
-    flex-wrap: wrap;
-  }
-  .job-row > div {
-    min-width: 200px;
-  }
-  .section-title {
-    flex-wrap: wrap;
-    gap: 18px;
-  }
-  .section-title .actions {
-    max-width: none;
-  }
-  .resource-grid {
-    gap: 12px;
-    padding: 0 20px 20px;
-  }
-  .library-filter {
-    padding: 0 20px 20px;
-  }
-  .resource-card {
-    padding: 16px;
   }
 }
 @media (max-width: 760px) {
@@ -176,29 +108,8 @@
   .log-download {
     display: none;
   }
-  .resource-grid {
-    grid-template-columns: 1fr;
-  }
-  .section-title h1 {
-    font-size: calc(25rem / 14);
-  }
-  .resource-card {
-    min-height: 180px;
-  }
   .form-grid {
     grid-template-columns: 1fr;
-  }
-  .activity-content {
-    padding: 0 20px 20px;
-  }
-  .attention-icon {
-    display: none;
-  }
-  .attention-row > .actions {
-    margin-left: 0;
-  }
-  .activity-overview {
-    margin: 0 20px 20px;
   }
   .modal-backdrop {
     padding: 12px;
@@ -211,9 +122,6 @@
   }
   .tour-grid {
     grid-template-columns: 1fr;
-  }
-  .memory-summary {
-    margin: 0 20px 20px;
   }
   .data-selection {
     grid-template-columns: 1fr;

@@ -307,23 +307,20 @@ export function Badge({
   );
 }
 export function SectionTitle({
-  eyebrow,
   title,
   description,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }) {
   return (
     <Localized>
       <header className="section-title">
         <div>
-          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
           <h1>{title}</h1>
-          <p>{description}</p>
+          {description && <p>{description}</p>}
         </div>
         <div className="actions">{actions}</div>
       </header>
@@ -404,10 +401,35 @@ export function Tabs({
   return (
     <Localized>
       <div className="tabs" role="tablist">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <button
             key={item}
             role="tab"
+            type="button"
+            tabIndex={value === item || (!index && !items.includes(value)) ? 0 : -1}
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              let next: number;
+              switch (event.key) {
+                case "ArrowRight":
+                  next = (index + 1) % items.length;
+                  break;
+                case "ArrowLeft":
+                  next = (index + items.length - 1) % items.length;
+                  break;
+                case "Home":
+                  next = 0;
+                  break;
+                case "End":
+                  next = items.length - 1;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+              if (items[next] !== value) onChange(items[next]);
+            }}
             aria-selected={value === item}
             className={value === item ? "active" : ""}
             onClick={() => onChange(item)}

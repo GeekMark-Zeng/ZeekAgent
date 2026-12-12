@@ -9,6 +9,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { Badge, Button, Glyph } from "../../ui";
+import { jobLabel } from "./job-label";
 import { DataView } from "./DataView";
 import { ApprovalById, OperationResolution } from "./ResourceDecisions";
 import { Localized, useTranslation } from "../../i18n";
@@ -74,11 +75,7 @@ export function JobMonitor({
         <div className="schema-heading">
           <strong>
             <Glyph name="activity" size={15} />
-            {probe
-              ? "Model test"
-              : job.row.kind === "model_discovery"
-                ? "Model discovery"
-                : text(job.row.kind, "Background job")}
+            {jobLabel(job.row.kind)}
           </strong>
           {outcome === undefined ? (
             <Badge>{status || "Loading…"}</Badge>
