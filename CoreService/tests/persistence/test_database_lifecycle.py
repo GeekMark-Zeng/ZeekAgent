@@ -19,6 +19,24 @@ from zeekagent.modules.storage.internal.persistence.connections import Connectio
 from zeekagent.modules.storage.internal.persistence.database_schema import SCHEMA_REVISION
 
 
+async def test_a_second_open_cannot_replace_the_same_owners_live_database(tmp_path: Path):
+    owner = Connections(AppSettings(data_dir=tmp_path))
+    await owner.open()
+    database = owner.business
+    try:
+        with pytest.raises(ServiceError) as conflict:
+            await owner.open()
+        assert conflict.value.code == ErrorCode.DEPENDENCY_CONFLICT
+        assert owner.business is database and await owner.ready()
+    finally:
+        await owner.close()
+    await owner.open()
+    try:
+        assert owner.business is not database and await owner.ready()
+    finally:
+        await owner.close()
+
+
 async def test_only_one_service_can_own_a_data_directory_and_shutdown_releases_it(tmp_path: Path):
     first = Connections(AppSettings(data_dir=tmp_path))
     second = Connections(AppSettings(data_dir=tmp_path))

@@ -60,7 +60,7 @@ class Connections:
         self.store: AsyncSqliteStore | None = None
         self.business: Database | None = None
         self._stack = AsyncExitStack()
-        self._close_lock = asyncio.Lock()
+        self._lifecycle_lock = asyncio.Lock()
         self._lock = FileLock(
             str(settings.data_dir / "service.lock"),
             timeout=0,
@@ -69,6 +69,16 @@ class Connections:
         )
 
     async def open(self) -> None:
+        async with self._lifecycle_lock:
+            # FileLock is reentrant for the same owner. A second open must not replace
+            # a live pool, saver or store, or acquire another claim on the same lock.
+            if self.engine is not None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "These connections are already open.", 409
+                )
+            await self._open()
+
+    async def _open(self) -> None:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
         try:
             self._lock.acquire()
@@ -126,6 +136,7 @@ class Connections:
             self.business = Database(self.engine)
             assert isinstance(self.saver, ManagedSqliteSaver)
             self.saver.bind_business(self.business)
+            versions = await asyncio.to_thread(framework_versions)
             async with self.business.transaction() as transaction:
                 await transaction.connection.execute(
                     insert(service_meta)
@@ -139,17 +150,18 @@ class Connections:
                 )
                 await transaction.connection.execute(
                     insert(service_meta)
-                    .values(key="framework_versions", value_json=framework_versions())
+                    .values(key="framework_versions", value_json=versions)
                     .on_conflict_do_update(
                         index_elements=[service_meta.c.key],
-                        set_={"value_json": framework_versions()},
+                        set_={"value_json": versions},
+                        where=service_meta.c.value_json != versions,
                     )
                 )
             await self._stack.enter_async_context(
                 background_backup_rotation(self.database, self.settings.limits.database_backups)
             )
         except BaseException:
-            await self.close()
+            await self._release()
             raise
 
     async def ready(self) -> bool:
@@ -163,11 +175,14 @@ class Connections:
             return False
 
     async def close(self) -> None:
-        async with self._close_lock:
-            try:
-                await complete_cleanup(self._stack.aclose())
-            finally:
-                self.engine = None
-                self.saver = None
-                self.store = None
-                self.business = None
+        async with self._lifecycle_lock:
+            await self._release()
+
+    async def _release(self) -> None:
+        try:
+            await complete_cleanup(self._stack.aclose())
+        finally:
+            self.engine = None
+            self.saver = None
+            self.store = None
+            self.business = None
