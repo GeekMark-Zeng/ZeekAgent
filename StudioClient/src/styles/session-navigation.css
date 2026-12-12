@@ -4,8 +4,10 @@
   justify-content: space-between;
   color: var(--faint);
   gap: 12px;
-  margin: 8px 0 10px;
-  font-size: calc(11rem / 14);
+  margin: var(--space-1) 0 6px;
+  padding-inline-start: var(--space-2);
+  font-weight: 500;
+  font-size: var(--detail-size);
 }
 .session-item {
   position: relative;
@@ -13,7 +15,7 @@
   gap: 0;
   padding: 0;
   border-radius: var(--ui-radius);
-  min-height: 34px;
+  min-height: 35px;
   flex-shrink: 0;
 }
 .session-open {
@@ -25,7 +27,8 @@
   text-align: left;
   background: none;
   border: 0;
-  padding: 6px 14px 6px 29px;
+  padding: 6px 10px 6px 31px;
+  min-height: inherit;
   border-radius: var(--ui-radius);
 }
 .session-open > svg {
@@ -41,10 +44,18 @@
 }
 .session-item strong {
   display: block;
-  font-weight: 500;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--text) 73%, var(--muted));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.session-item.selected strong {
+  color: var(--blue);
+  font-weight: 550;
+}
+.session-open:focus-visible {
+  outline-offset: -2px;
 }
 .session-item .status-dot {
   margin: 0;
@@ -52,7 +63,8 @@
 .session-row-action {
   position: absolute;
   right: 4px;
-  top: 3px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 26px;
   height: 26px;
   opacity: 0;
@@ -78,18 +90,19 @@
   min-width: 0;
 }
 .session-workspace-group:has(> div:not([hidden]) > .session-item) {
-  padding-bottom: 4px;
+  padding-bottom: var(--space-2);
 }
 .session-workspace-heading {
+  position: relative;
   display: flex;
   align-items: stretch;
   min-width: 0;
-  min-height: 32px;
+  min-height: 34px;
   margin: 0;
   border-radius: var(--ui-radius);
   font-size: calc(13rem / 14);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--text);
   transition:
     background-color 120ms ease,
     color 120ms ease;
@@ -160,9 +173,12 @@
   height: 20px;
   color: color-mix(in srgb, var(--amber) 84%, var(--muted));
 }
+/* Reserve the action strip only while it is usable, including keyboard navigation. */
 .session-workspace-actions {
+  position: absolute;
+  inset-inline-end: 0;
   align-self: center;
-  margin-inline-end: 8px;
+  margin-inline-end: var(--space-1);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -183,6 +199,7 @@
 .session-workspace-heading:hover .session-workspace-actions,
 .session-workspace-heading:has(:focus-visible) .session-workspace-actions,
 .session-workspace-actions:has([aria-expanded="true"]) {
+  position: static;
   opacity: 1;
   pointer-events: auto;
 }
@@ -193,10 +210,13 @@
 }
 .session-workspace-heading [data-tooltip]:focus-visible {
   outline: 1px solid var(--blue);
-  outline-offset: 3px;
+  outline-offset: -1px;
   border-radius: var(--ui-radius);
 }
 @media (hover: none) {
+  .session-workspace-actions {
+    position: static;
+  }
   .session-row-action,
   .session-workspace-actions {
     opacity: 1;

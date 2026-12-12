@@ -1,0 +1,109 @@
+/* One scale for the desktop frame, document panels and floating controls. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --page-inset: clamp(var(--space-4), 2.4vw, 40px);
+  --radius-small: 5px;
+  --ui-radius: 8px;
+  --panel-radius: 12px;
+  --shell-radius: 16px;
+  --radius-round: 999px;
+  --scrollbar-width: 7px;
+  --list-scroll-gap: 6px;
+  --control-height: 34px;
+  --body-size: calc(14rem / 14);
+  --label-size: calc(13rem / 14);
+  --detail-size: calc(12rem / 14);
+  --caption-size: calc(11rem / 14);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  color-scheme: dark;
+  --frame-background: #101318;
+  --sidebar: #15191f;
+  --base: #191d24;
+  --surface: #20252d;
+  --raised: #282e38;
+  --hover: #2d3541;
+  --inset: #13171e;
+  --field: #20252e;
+  --panel: #212630;
+  --floating: #252b35;
+  --inspector: #171b22;
+  --line: #343b46;
+  --line-soft: #ffffff0f;
+  --field-border: #3b4350;
+  --text: #eff2f7;
+  --muted: #abb6c7;
+  --faint: #939fb2;
+  --blue: #78bcff;
+  --blue-ink: #081f37;
+  --blue-soft: #203852;
+  --accent-fill: #428ff6;
+  --accent-text: #071729;
+  --green: #61dbac;
+  --green-bg: #15382f;
+  --red: #ff999e;
+  --red-bg: #40252e;
+  --amber: #ffc76f;
+  --amber-bg: #3d301e;
+  --violet: #b8a7ff;
+  --thumb: #495364;
+  --tab-background: #2a313c;
+  --tab-border: var(--line-soft);
+  --tab-shadow: 0 2px 5px #05091320;
+  --panel-shadow: 0 2px 5px #05080e14, 0 6px 16px #07090e0a;
+  --lift-shadow: 0 3px 7px #03071221, 0 12px 28px #05091221;
+  --shadow: 0 12px 36px #0004, 0 4px 12px #0002;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--blue) 16%, transparent);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --frame-background: #e9edf4;
+  --sidebar: #f2f5fa;
+  --base: #fdfdff;
+  --surface: #f3f5f9;
+  --raised: #ffffff;
+  --hover: #e5ebf4;
+  --inset: #f5f7fb;
+  --field: #f7f9fc;
+  --panel: #ffffff;
+  --floating: #ffffff;
+  --inspector: #f5f7fb;
+  --line: #dbe1eb;
+  --line-soft: #1a376616;
+  --field-border: #ced7e4;
+  --text: #192332;
+  --muted: #4d6079;
+  --faint: #5c6d85;
+  --blue: #155fc4;
+  --blue-ink: #ffffff;
+  --blue-soft: #dfecff;
+  --accent-fill: #1665d8;
+  --accent-text: #ffffff;
+  --green: #117456;
+  --green-bg: #e0f5ed;
+  --red: #b33246;
+  --red-bg: #fce9ec;
+  --amber: #895509;
+  --amber-bg: #fff2d7;
+  --violet: #7051b2;
+  --thumb: #b2bed1;
+  --tab-background: #ffffff;
+  --tab-shadow: 0 1px 4px #2135571c;
+  --panel-shadow: 0 1px 3px #1c31590b, 0 4px 12px #1c315907;
+  --lift-shadow: 0 2px 7px #182e510b, 0 9px 24px #182e5112;
+  --shadow: 0 12px 38px #1830531a, 0 4px 12px #1830530d;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --shell-radius: var(--panel-radius);
+    --page-inset: var(--space-4);
+  }
+}

@@ -1,10 +1,12 @@
 .app {
   --frame-size: 44px;
-  --frame-edge: 6px;
-  --rail-width: var(--frame-size);
-  grid-template-columns: var(--frame-size) minmax(0, 1fr) var(--frame-edge);
+  --frame-edge: 10px;
+  --rail-width: 56px;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--frame-edge);
   grid-template-rows: var(--frame-size) minmax(0, 1fr) var(--frame-edge);
-  background: var(--frame-background);
+  background:
+    radial-gradient(ellipse 380px 240px at 0 0, color-mix(in srgb, var(--blue) 6%, transparent), transparent),
+    var(--frame-background);
 }
 .topbar {
   grid-area: 1 / 1 / 2 / -1;
@@ -19,14 +21,18 @@
   height: 100%;
 }
 .brand-mark {
-  flex-shrink: 0;
-  width: var(--frame-size);
+  grid-template-columns: var(--rail-width) auto;
+  padding: 0 var(--space-2) 0 0;
   height: var(--frame-size);
+  color: var(--text);
+  font: 630 15px "Inter Variable", "Segoe UI", sans-serif;
+  letter-spacing: -0.035em;
+}
+.brand-mark:focus-visible {
+  outline-offset: -3px;
 }
 .frame-actions > .icon-button {
-  width: 32px;
-  height: 32px;
-  margin-left: 4px;
+  margin-inline-start: var(--space-2);
 }
 .topbar-spacer {
   flex: 1;
@@ -35,23 +41,39 @@
 .rail {
   grid-area: 2 / 1 / 4 / 2;
   min-height: 0;
+  padding-block: var(--space-2) var(--space-3);
 }
-.rail-link {
-  width: 36px;
-  height: 36px;
-  margin: 4px;
-  border-radius: var(--ui-radius);
+.rail,
+.rail-bottom {
+  gap: 6px;
+}
+.rail-link,
+.rail-bottom > .icon-button {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--panel-radius);
   flex-shrink: 0;
 }
-.rail-bottom {
-  gap: 0;
-  padding-bottom: 0;
+.rail-link:hover,
+.rail-bottom > .icon-button:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
-.rail-bottom > .icon-button {
-  width: 36px;
-  height: 36px;
-  margin: 4px;
-  border-radius: var(--ui-radius);
+.rail-link.active {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.rail-link[data-unread="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 7px;
+  height: 7px;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--frame-background);
+  border-radius: 50%;
+  pointer-events: none;
 }
 .workspace-frame {
   grid-area: 2 / 2 / 3 / 3;
@@ -60,12 +82,32 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--base);
+  border-radius: var(--shell-radius);
+  background: var(--sidebar);
+  box-shadow: var(--panel-shadow);
 }
 .workspace-frame > .explorer {
-  padding-top: 14px;
+  padding-top: var(--space-3);
+}
+.main-shell {
+  background: var(--base);
+  border-radius: var(--shell-radius);
+  overflow: clip;
+}
+.main-shell:has(.hyper-session-shell) {
+  background: var(--sidebar);
+}
+@media (max-width: 760px) {
+  .app {
+    --frame-edge: 6px;
+    --rail-width: 48px;
+  }
+  .rail-link,
+  .rail-bottom > .icon-button {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--ui-radius);
+  }
 }
 .window-controls {
   position: relative;
@@ -118,9 +160,10 @@
 .page-breadcrumb {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 22px;
-  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+  padding: 0 var(--page-inset);
+  background: var(--base);
+  color: var(--muted);
 }
 .session-toolbar > .breadcrumb {
   flex: 1;

@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 统一外框、侧栏与基础控件
+
+统一深浅色、间距、控件圆角与面板层次。保留品牌原图、主题切换、窗口拖动、侧栏尺寸及工作区搜索。工作区名称在操作按钮隐藏时拥有整行宽度。独立 Electron 测试窗口中，原来 LumenBoard 只有 70 px 可用，完整文字需要 75 px。修正后四个短名称均能完整显示，悬停后操作按钮与名称分开，展开和收起保持正常。
+
+应用外框、侧栏、工作区分组、菜单焦点、会话状态与设置导航共 56 项通过。品牌文字移动后，标题测试分开核对品牌、当前区域和搜索按钮，并保留原有快捷键行为。
+
 ## 2026-12-12 限定原文读取和缓存的生命周期
 
 创建新会话时，客户端从已返回的消息和工作副本取得归属，只重读对应的已打开资源。没有归属信息时仍核对当前值。最后一个查询和观察者都离开后，释放完整消息正文，迟到的网络响应也不能重新填回缓存。展开中的推理摘要可以继续阅读。

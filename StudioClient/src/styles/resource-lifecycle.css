@@ -63,7 +63,8 @@
 .session-row-delete {
   position: absolute;
   right: 3px;
-  top: 3px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 26px;
   height: 26px;
   opacity: 0;

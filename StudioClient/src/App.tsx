@@ -168,6 +168,7 @@ export default function App() {
               onClick={() => navigate("sessions")}
             >
               <Glyph name="logo" size={32} />
+              <span data-no-i18n>ZeekAgent</span>
             </button>
             {!settingsActive && !coordinationActive && (
               <IconButton
@@ -270,7 +271,7 @@ export default function App() {
               ) : (
                 <>
                   <div className="explorer-heading">
-                    <span data-no-i18n>ZeekAgent</span>
+                    <span>{libraryActive ? "Library" : "Sessions"}</span>
                     <IconButton
                       icon="search"
                       label="Search sessions"
@@ -296,7 +297,6 @@ export default function App() {
                   </Button>
                   {libraryActive ? (
                     <>
-                      <div className="explorer-label">YOUR TOOLKIT</div>
                       {resourceNav.map(([key, icon, label]) => (
                         <button
                           key={key}

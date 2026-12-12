@@ -6,25 +6,25 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  gap: 18px;
-  padding: 8px 0 20px;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-4);
 }
 .settings-search {
-  margin-inline: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+  margin-inline: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   min-height: 36px;
   padding: 0 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: var(--ui-radius);
-  background: var(--raised);
+  background: var(--field);
   color: var(--muted);
 }
 .settings-search:focus-within {
   border-color: var(--blue);
-  box-shadow: 0 0 0 1px var(--blue-soft);
+  box-shadow: var(--focus-ring);
 }
 .settings-search input {
   flex: 1;
@@ -63,6 +63,7 @@
   gap: 4px;
   scrollbar-gutter: stable both-edges;
   padding-inline-start: var(--list-scroll-gap);
+  margin-inline: calc(-1 * (var(--scrollbar-width) + var(--list-scroll-gap)));
 }
 .settings-category {
   display: flex;
@@ -70,8 +71,8 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  min-height: 40px;
-  padding: 10px;
+  min-height: 38px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--ui-radius);
   background: transparent;
@@ -88,7 +89,7 @@
 }
 .settings-category strong {
   overflow: hidden;
-  font-size: calc(12rem / 14);
+  font-size: var(--label-size);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,7 +106,6 @@
   color: var(--text);
 }
 .settings-category.selected {
-  border-color: var(--line);
   background: var(--blue-soft);
   color: var(--blue);
 }
@@ -121,16 +121,15 @@
   display: grid;
   gap: 10px;
   min-width: 0;
-  margin-inline: calc(var(--scrollbar-width) + var(--list-scroll-gap));
+  margin-inline: 0;
 }
 .settings-scope-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 3px;
-  gap: 3px;
-  background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  padding: var(--space-1);
+  gap: var(--space-1);
+  background: color-mix(in srgb, var(--muted) 10%, var(--sidebar));
+  border-radius: var(--panel-radius);
 }
 .settings-scope-tabs button {
   display: flex;
@@ -140,8 +139,9 @@
   min-height: 32px;
   min-width: 0;
   font-size: calc(12rem / 14);
+  overflow-wrap: anywhere;
   padding: 5px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--ui-radius);
   background: transparent;
   color: var(--muted);
@@ -151,8 +151,8 @@
   color: var(--text);
 }
 .settings-scope-tabs button[aria-pressed="true"] {
-  background: var(--blue-soft);
-  border-color: var(--line);
+  background: var(--tab-background);
+  box-shadow: var(--tab-shadow);
   color: var(--blue);
 }
 .settings-scope-actions {

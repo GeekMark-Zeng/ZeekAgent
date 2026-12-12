@@ -151,7 +151,10 @@ it("keeps search available without displaying its keyboard shortcut", () => {
   const explorer = within(screen.getByRole("complementary"));
   const search = explorer.getByRole("button", { name: "Search sessions" });
   expect(search.textContent).toBe("");
-  expect(search.parentElement?.textContent).toBe("ZeekAgent");
+  const header = within(screen.getByRole("banner"));
+  const home = within(header.getByRole("button", { name: "ZeekAgent home" }));
+  expect(home.getByText("ZeekAgent", { ignore: "title" })).toBeTruthy();
+  expect(search.parentElement?.textContent).toBe("Sessions");
   fireEvent.click(search);
   expect(context.openAction).toHaveBeenLastCalledWith({
     operation: "searchMessages",
