@@ -42,7 +42,7 @@ function mount(content: ReactNode, context = clientContext()) {
   return (next: ReactNode) => view.rerender(wrap(next));
 }
 
-it("shows time above the first bubble and after gaps, without per-message signatures", async () => {
+it("dates both sides of consecutive exchanges and keeps group dividers separate from the bubble actions", async () => {
   bridge.request.mockImplementation(async op => ok({ items: op === "listHyperConversationTurns" ? [
     { id: "third", status: "reply", text: "Third question", reply: "Third answer",
       created_at: "2026-12-06T12:00:00Z", responded_at: "2026-12-06T12:00:30Z" },
@@ -54,11 +54,21 @@ it("shows time above the first bubble and after gaps, without per-message signat
   mount(<ConversationMessages objective="" conversation="chat" epoch="db" sent={0} />);
   const log = screen.getByRole("log");
   await within(log).findByText("Second answer");
-  const timeLabels = [...log.querySelectorAll("time")];
+  const timeLabels = [...log.querySelectorAll<HTMLTimeElement>(".hyper-chat-time")];
   expect(timeLabels.map(label => label.dateTime)).toEqual([
     "2026-12-05T01:00:00Z", "2026-12-05T01:10:00Z", "2026-12-06T12:00:00Z",
   ]);
-  expect(log.querySelector(".message time, .message-sender, .hyper-signature")).toBeNull();
+  expect(log.querySelector(".message-sender, .hyper-signature")).toBeNull();
+  expect([...log.querySelectorAll(".message footer time")].map(node => node.getAttribute("datetime"))).toEqual([
+    "2026-12-05T01:00:00Z", "2026-12-05T01:00:30Z", "2026-12-05T01:04:00Z",
+    "2026-12-05T01:10:00Z", "2026-12-06T12:00:00Z", "2026-12-06T12:00:30Z",
+  ]);
+  const copy = within(log).getAllByRole("button", { name: "Copy message" });
+  expect(copy).toHaveLength(3);
+  for (const button of copy) {
+    expect(button.closest("footer")?.querySelector("time")).toBeTruthy();
+    expect(button.closest(".message-content")).toBeNull();
+  }
 });
 
 it("shows a new time above the next day's first bubble even after a short pause", async () => {
@@ -281,6 +291,7 @@ it("shows accepted chat activity in the assistant turn and replaces it with the 
   const update = mount(<ConversationTurn row={turn} epoch="db" />);
   const assistant = () => within(screen.getByRole("group", { name: "HyperAgent" }));
   expect(assistant().getByRole("status", { name: "Run activity" }).textContent).toMatch(/reply/i);
+  expect(assistant().queryByRole("time")).toBeNull();
   const user = within(screen.getByRole("group", { name: "You" }));
   expect(user.getByRole("strong").textContent).toBe("inventory");
   update(<ConversationTurn row={{ ...turn, activity: "running" }} epoch="db" />);
@@ -298,7 +309,7 @@ it("shows accepted chat activity in the assistant turn and replaces it with the 
     />,
   );
   expect(assistant().getByRole("heading", { name: "Inventory review" })).toBeTruthy();
-  expect(assistant().queryByRole("time")).toBeNull();
+  expect(assistant().getByRole("time").getAttribute("datetime")).toBe("2026-12-01T09:00:00Z");
   expect(screen.getByTitle("model")).toBe(screen.getByRole("group", { name: "HyperAgent" }));
   expect(assistant().queryByRole("status", { name: "Run activity" })).toBeNull();
 });

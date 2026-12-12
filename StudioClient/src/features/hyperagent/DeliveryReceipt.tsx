@@ -15,7 +15,7 @@ export function UnacceptedDelivery({ objective }: { objective: RecordValue }) {
   const blocker = workspaces.find(workspace => text(workspace.blocker))?.blocker;
   const summary = briefWorkspaceSummary(decision.summary || blocker);
   return (
-    <CoordinatorReply id={`unaccepted-${text(objective.id)}`}>
+    <CoordinatorReply id={`unaccepted-${text(objective.id)}`} sentAt={text(objective.updated_at)}>
       <header className="hyper-reply-status" data-tone="attention">
         <Glyph name="warning" size={15} /> <strong>{t("Delivery did not pass acceptance")}</strong>
       </header>
@@ -73,7 +73,7 @@ export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
   const sources = records(decision.citations).map(citation => record(citation.source));
   const skipped = number(receipt.unverified_optional_count);
   return (
-    <CoordinatorReply id={`delivery-${text(receipt.id)}`}>
+    <CoordinatorReply id={`delivery-${text(receipt.id)}`} sentAt={text(receipt.published_at)}>
       <header className="hyper-reply-status" data-tone={current ? "success" : undefined}>
         <Glyph name={current ? "check" : "history"} size={15} />
         <strong>{t(current ? "Objective delivered" : "Previously delivered")}</strong>

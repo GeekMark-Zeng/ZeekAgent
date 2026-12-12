@@ -51,7 +51,9 @@ export function instructionEntries(
 
   const model = text(inquiry.model_ref || plan.model_ref);
   const modelName = model.slice(model.indexOf("/") + 1);
+  const respondedAt = text(inquiry.responded_at || plan.responded_at || row.responded_at);
   const reply = <HyperMessage author="assistant" as="div" role="group" aria-label="HyperAgent"
+    sentAt={respondedAt || (grouped ? text(input.created_at) : undefined)}
     messageId={replyId} quotable={!pending} aria-busy={pending}
     title={[modelName, text(plan.provider_name)].filter(Boolean).join(" · ") || undefined}>
     {grouped && <InputReceipts row={input} goal={goal} context={context} latest={latest} />}
@@ -64,7 +66,7 @@ export function instructionEntries(
     return [{ id, time, goal, pending, groupedReply: replyId, body: <article>{user}{reply}</article> }];
   }
   return [instruction, { id: replyId, goal, pending, body: reply,
-    time: text(inquiry.responded_at || plan.responded_at || row.responded_at) || time }];
+    time: respondedAt || time }];
 }
 
 function InputReceipts({ row, goal, context, latest }: {

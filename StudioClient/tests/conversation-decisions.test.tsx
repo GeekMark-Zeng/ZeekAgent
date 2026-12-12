@@ -160,7 +160,7 @@ it("renders user and agent messages without role-dependent avatars", () => {
   expect(container.querySelector(".avatar")).toBeNull();
 });
 
-it("keeps completed Agent actions without per-action timestamps or identity labels", () => {
+it("dates completed assistant messages but omits tool timestamps and identity labels", () => {
   const createdAt = "2026-09-20T00:58:00Z";
   const { container } = show(
     <>
@@ -187,7 +187,8 @@ it("keeps completed Agent actions without per-action timestamps or identity labe
   expect(screen.queryByText("builtin:tester")).toBeNull();
   expect(screen.queryByText("ZeekAgent")).toBeNull();
   const times = [...container.querySelectorAll("time")];
-  expect(times).toHaveLength(0);
+  expect(times.map(node => node.dateTime)).toEqual([createdAt, createdAt]);
+  expect(container.querySelector(".message.tool time")).toBeNull();
   expect(
     screen.getAllByRole("button", { name: "Fork from message" }),
   ).toHaveLength(2);

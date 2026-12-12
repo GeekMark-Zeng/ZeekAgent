@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { usePreferences } from "../../preferences";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
@@ -9,17 +9,26 @@ import { AssignmentDetails, instructionHeading } from "../shared/WorkspaceInstru
 import { CoordinationAttribution } from "./CoordinationAttribution";
 import { forwardedInputId } from "./steering-messages";
 
-export function MessageTime({ instant }: { instant?: string }) {
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+export const MessageTime = memo(function MessageTime({ instant }: { instant?: string }) {
   const { preferences } = usePreferences();
   const date = instant ? new Date(instant) : null;
   if (!date || !Number.isFinite(date.getTime())) return null;
+  let clock = clocks.get(preferences.language);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat(preferences.language, {
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    clocks.set(preferences.language, clock);
+  }
   const full = date.toLocaleString(preferences.language);
   return (
     <time dateTime={instant} data-no-i18n aria-label={full} data-tooltip={full}>
-      {date.toLocaleTimeString(preferences.language, { hour: "2-digit", minute: "2-digit" })}
+      {clock.format(date)}
     </time>
   );
-}
+});
 
 export function MessageFooter({ message, children, pending, instruction }: {
   message: RecordValue; children?: ReactNode; pending?: boolean; instruction?: RecordValue;
@@ -29,7 +38,8 @@ export function MessageFooter({ message, children, pending, instruction }: {
   const outgoing = message.role === "user" || message.role === "coordinator";
   const dispatch = instruction ?? (message.role === "coordinator" ? message : undefined);
   const sender = dispatch ?? (forwardedInputId(message) ? message : undefined);
-  const lines = records(message.content_blocks)
+  const blocks = records(message.content_blocks);
+  const lines = blocks
     .filter((block) => block.type === "text")
     .map((block) => text(block.text));
   const content = lines.join("\n\n");
@@ -38,11 +48,15 @@ export function MessageFooter({ message, children, pending, instruction }: {
     message.status === "completed" &&
     !!message.id &&
     !!message.session_id &&
-    !records(message.content_blocks).some(
+    !blocks.some(
       (block) => block.type === "tool_call" || block.type === "tool_result",
     ) &&
     !!content.trim();
-  if (!outgoing && !canFork) return null;
+  const assistantTime = message.role === "assistant" && message.status === "completed" &&
+    !!text(message.created_at) && blocks.some(
+      block => ["text", "image", "artifact"].includes(text(block.type)),
+    );
+  if (!outgoing && !canFork && !assistantTime) return null;
   const command = instruction ? records(instruction.content_blocks)
     .filter(block => block.type === "text").map(block => text(block.text)).join("\n\n") : content;
   const bubbleText = message.role === "coordinator"
@@ -64,7 +78,7 @@ export function MessageFooter({ message, children, pending, instruction }: {
           <CoordinationAttribution message={sender} />
         </span>
       ) : <span className="message-sender">{t("You")}</span>)}
-      {outgoing && !pending && <MessageTime instant={text(message.created_at)} />}
+      {!pending && <MessageTime instant={text(message.created_at)} />}
       {outgoing && !pending && <CopyTextButton content={bubbleText} label="Copy message" />}
       {canFork && (
         <IconButton

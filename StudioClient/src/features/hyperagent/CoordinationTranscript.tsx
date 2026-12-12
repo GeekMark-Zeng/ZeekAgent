@@ -5,6 +5,7 @@ import { usePreferences } from "../../preferences";
 import { record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { ConversationMessage } from "../conversation/ConversationMessage";
+import { MessageTime } from "../conversation/MessageFooter";
 import { TranscriptViewport } from "../conversation/ConversationViewport";
 import { useConversationScroll } from "../conversation/use-conversation-scroll";
 import { CopyTextButton } from "../shared/CopyTextButton";
@@ -47,6 +48,7 @@ export function UserInstruction({
       quoted={readMessageQuote(row.reply_to)}
       footer={
         <footer className="message-footer hyper-user-actions">
+          {!pending && <CopyTextButton content={text(row.text)} label="Copy message" />}
           {goal && (
               <small className="hyper-goal-source" title={t("New workspace tasks will use Goal.")}>
                 <Glyph name="goal" size={12} />
@@ -54,9 +56,7 @@ export function UserInstruction({
               </small>
             )}
           {status && <span>{t(status)}</span>}
-          {!pending && <span className="hyper-copy-message">
-            <CopyTextButton content={text(row.text)} label="Copy message" />
-          </span>}
+          {!pending && <MessageTime instant={text(row.created_at)} />}
         </footer>
       }
     >
@@ -86,8 +86,10 @@ function TimeDivider({ instant }: { instant: string }) {
     title={date.toLocaleString(preferences.language)}>{sameDay ? `${t("Today")} ${label}` : label}</time>;
 }
 
-export function HyperMessage({ messageId, quoted, quotable = true, children, ...props }:
-  ComponentProps<typeof ConversationMessage> & { messageId?: string; quoted?: MessageQuote; quotable?: boolean }) {
+export function HyperMessage({ messageId, sentAt, quoted, quotable = true, children, ...props }:
+  ComponentProps<typeof ConversationMessage> & {
+    messageId?: string; sentAt?: string; quoted?: MessageQuote; quotable?: boolean;
+  }) {
   const dividers = useContext(TimeDividers);
   const actions = useContext(QuoteActionsContext);
   const instant = messageId && dividers.get(messageId);
@@ -95,6 +97,9 @@ export function HyperMessage({ messageId, quoted, quotable = true, children, ...
     <>
       {instant && <TimeDivider instant={instant} />}
       <ConversationMessage {...props} data-message-id={messageId || undefined}
+        footer={props.footer ?? (sentAt && !props["aria-busy"] && (
+          <footer className="message-footer"><MessageTime instant={sentAt} /></footer>
+        ))}
         onContextMenu={event => {
           if (quotable && actions?.offer(event.currentTarget, { x: event.clientX, y: event.clientY }))
             event.preventDefault();
@@ -111,10 +116,11 @@ export function HyperMessage({ messageId, quoted, quotable = true, children, ...
   );
 }
 
-export function CoordinatorReply({ id, children }: {
-  id: string; children: ReactNode;
+export function CoordinatorReply({ id, sentAt, children }: {
+  id: string; sentAt?: string; children: ReactNode;
 }) {
-  return <HyperMessage author="assistant" className="hyper-message" aria-label="HyperAgent" messageId={id}>
+  return <HyperMessage author="assistant" className="hyper-message" aria-label="HyperAgent" messageId={id}
+    sentAt={sentAt}>
     {children}
   </HyperMessage>;
 }

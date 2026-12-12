@@ -189,6 +189,11 @@ button.message-sender:is(:hover, :focus-visible) {
   min-height: 24px;
   font-variant-numeric: tabular-nums;
 }
+.message-footer time {
+  color: var(--faint);
+  white-space: nowrap;
+  user-select: none;
+}
 .message:is(.user, .dispatch-bubble) .message-footer {
   justify-content: flex-end;
   flex-wrap: wrap;

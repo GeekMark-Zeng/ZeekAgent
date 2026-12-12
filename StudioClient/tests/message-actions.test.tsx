@@ -55,7 +55,9 @@ it("formats message time and its full date using the selected interface language
   const { container } = mount("user", undefined, "completed", language);
   const time = container.querySelector("footer time")!;
   const date = new Date(time.getAttribute("datetime")!);
-  expect(time.textContent).toBe(date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" }));
+  expect(time.textContent).toBe(date.toLocaleTimeString(language, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }));
   expect(time.getAttribute("data-tooltip")).toBe(date.toLocaleString(language));
 });
 

@@ -174,14 +174,14 @@ it("copies only the original request and shows time groups from the recorded ins
     fireEvent.click(await screen.findByRole("button", { name: goal.title }));
     const user = await screen.findByRole("group", { name: "You" });
     expect(user.previousElementSibling?.getAttribute("datetime")).toBe(submitted);
-    expect(user.querySelector("time")).toBeNull();
+    expect(user.querySelector<HTMLTimeElement>("footer time")?.dateTime).toBe(submitted);
     fireEvent.click(within(user).getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(copied).toHaveBeenCalledWith(instruction));
     const agent = within(screen.getByRole("log")).getByRole("group", { name: "HyperAgent" });
     expect(within(agent).getByText("Inspect both totals")).toBeTruthy();
     expect(agent.previousElementSibling?.getAttribute("datetime")).toBe(answered);
     expect(agent.getAttribute("title")).toBe("reviewer · Local");
-    expect(agent.querySelector("footer, time")).toBeNull();
+    expect(agent.querySelector<HTMLTimeElement>("footer time")?.dateTime).toBe(answered);
   } finally {
     if (original) Object.defineProperty(navigator, "clipboard", original);
     else Reflect.deleteProperty(navigator, "clipboard");

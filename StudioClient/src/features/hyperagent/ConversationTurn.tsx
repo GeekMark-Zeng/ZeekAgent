@@ -65,6 +65,7 @@ export function ConversationTurn({
         role="group"
         aria-label="HyperAgent"
         aria-busy={active}
+        sentAt={pending ? undefined : text(row.responded_at)}
         messageId={`reply-${text(row.id)}`}
         quotable={!pending}
         title={model.slice(model.indexOf("/") + 1) || undefined}

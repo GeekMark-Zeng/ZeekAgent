@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 会话逐条时间与复制操作
+
+把 HyperAgent 的复制按钮从用户气泡右上角移到气泡下方，保留鼠标悬停和键盘聚焦入口。会话使用已有记录的本地时分秒。消息时间、正文和引用保持分离，未改变交付快照和 Fork 顺序。
+
+先复现缺少时间和只显示到分钟的问题。会话相关 151 项及两项单独启用的 Electron 回归通过。隔离 Electron 以 820、555 和 390 px 宽渲染五条消息，均有独立时间，悬停按钮未与正文相交，未出现横向溢出。
+
 ## 2026-12-12 按最终消息展示修改产物与 Fork 操作
 
 原布局把修改产物放在消息外，隐藏的 Fork 工具栏仍占用正文与清单之间的空间。现在按交付回执将运行、最终消息与文件快照归为一组，先展示正文，再展示本轮文件，最后放置 Fork。没有文件时省略清单。旧答复在续跑期间被活动分段时，只在末段放置清单与操作。点击文件和 Fork 各自沿用对应消息的快照与版本。详见[交付展示](../../../implementation/studio-client/execution-delivery.md)。

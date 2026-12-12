@@ -26,7 +26,7 @@ export function useLatestWorkspaceProgress(goal: string, epoch: string, eligible
 export function LatestWorkspaceProgress({ source }: { source: RecordValue }) {
   const t = useTranslation();
   return (
-    <CoordinatorReply id={`progress-${text(source.id)}`}>
+    <CoordinatorReply id={`progress-${text(source.id)}`} sentAt={text(source.created_at)}>
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t("Latest workspace progress")}</strong>{" · "}
           <span data-no-i18n>{text(source.workspace_name)}</span></p>

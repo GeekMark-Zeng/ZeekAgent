@@ -38,7 +38,7 @@ const executionResults = [
 function ExecutionUpdate({ row }: { row: RecordValue }) {
   const t = useTranslation();
   const results = records(row.execution_summary);
-  return <CoordinatorReply id={`notice-${text(row.id)}`}>
+  return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     <header className="hyper-reply-status">
       <Glyph name="checklist" size={15} /> <strong>{t("Workspace execution finished")}</strong>
     </header>
@@ -121,7 +121,7 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
   if (kind === "target" && canOpen) {
     const workspace = text(source.workspace_name);
     const request = briefWorkspaceSummary(label);
-    return <CoordinatorReply id={`notice-${text(row.id)}`}>
+    return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
       <div className="hyper-target-request">
         {(request || workspace) && <span data-no-i18n>
           {workspace && <strong>{workspace}</strong>}
@@ -136,14 +136,14 @@ function WorkspaceUpdate({ row, openObjective, epoch }: {
       </div>
     </CoordinatorReply>;
   }
-  if (result) return <CoordinatorReply id={`notice-${text(row.id)}`}>
+  if (result) return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     <WorkspaceReplyContent source={source} fallback={label} brief />
     {!!source.id && <div className="hyper-update-meta">
       <WorkspaceSessionLinks sources={[source]} />
       <span className="hyper-muted">{t("Awaiting acceptance")}</span>
     </div>}
   </CoordinatorReply>;
-  return <CoordinatorReply id={`notice-${text(row.id)}`}>
+  return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     {row.purpose === "stage" ? <StageUpdate row={row} epoch={epoch} /> : <>
       <div className="markdown-body hyper-reply-excerpt">
         <p><strong>{t(title)}</strong>{!!source.workspace_name && <>

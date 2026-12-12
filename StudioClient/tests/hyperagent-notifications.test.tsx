@@ -166,6 +166,7 @@ it("uses the interface locale for a workspace message's time divider", async () 
   const divider = log.querySelector("time")!;
   expect(divider.dateTime).toBe(notice.published_at);
   expect(divider.title).toBe(new Date(notice.published_at).toLocaleString("zh-CN"));
+  expect(log.querySelector<HTMLTimeElement>(".message footer time")?.dateTime).toBe(notice.published_at);
 });
 
 it("loads additional stage sources on demand and opens the recorded reply version", async () => {
