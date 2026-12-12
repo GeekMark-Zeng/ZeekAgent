@@ -32,7 +32,6 @@ from zeekagent.modules.agent.internal.runtime.verification_routes import (
     sensitive_path,
 )
 from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
@@ -115,8 +114,12 @@ async def advertise_verification_tools(
         ready = verification_ready(
             messages, owner, scoped_inspection=scoped and inspection_requested
         )
+        if ready and (not scoped or not limit or limit.permission_level != "workspace_readonly"):
+            # The general report is already available. Only a read-only assignment can narrow it.
+            return request
         read_ready = (
-            scoped
+            not ready
+            and scoped
             and not inspection_requested
             and verification_ready(messages, owner, scoped_inspection=True)
         )
@@ -213,10 +216,6 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
         or not settings.verification.enabled
         or not settings.verification.automatic
         or settings.verification.checks
-        or any(
-            limit.allowed_tools is not None and "submit_verification" not in limit.allowed_tools
-            for limit in tools.frozen.limits("frozen")
-        )
     ):
         return
 
@@ -282,28 +281,25 @@ def register_verification_tools(tools: "FileToolMiddleware") -> None:
             additional_kwargs={"zeek_verification_submission": envelope},
         )
 
-    tools.external["submit_verification"] = submit
-    tools.tools.append(
-        create_runtime_tool(
-            coroutine=tools.executor("submit_verification"),
-            name="submit_verification",
-            args_schema=VerificationSubmission,
-            description="Submit primary-agent outcome evidence for a bounded acceptance unit. "
-            "This tool is only for documentation, presentation or localized changes with all "
-            "required current outcomes verified; cite successful run_validation/run_browser "
-            "receipts for behavior. For an assigned read-only source review, bind each original "
-            "requirement to the file content you actually read. Use evidence_kind=inspection, "
-            "include the read paths and cite the relevant passages. Source-only evidence does "
-            "not need process receipts; do not run commands merely to populate process_ids. "
-            "Any supplied receipt must still be relevant and valid for these inputs. "
-            "Rendered UI needs a passing browser assertion "
-            "and screenshot in the cited receipt. Judge uncertainty against the requested scope; "
-            "unchanged, unrequested platform limits are coverage notes, not new blockers. "
-            "For new features, design changes, sensitive behavior, "
-            "explicit independent review or uncertain coverage, return a natural handoff instead: "
-            "the service already schedules independent review without this reporting call. "
-            "This records data, never grants delivery or execution authority. "
-            "Do not batch with file mutations or the checks whose receipts it cites; "
-            "wait for their actual results first.",
-        )
+    tools.catalog.register(
+        handler=submit,
+        name="submit_verification",
+        args_schema=VerificationSubmission,
+        description="Submit primary-agent outcome evidence for a bounded acceptance unit. "
+        "This tool is only for documentation, presentation or localized changes with all "
+        "required current outcomes verified; cite successful run_validation/run_browser "
+        "receipts for behavior. For an assigned read-only source review, bind each original "
+        "requirement to the file content you actually read. Use evidence_kind=inspection, "
+        "include the read paths and cite the relevant passages. Source-only evidence does "
+        "not need process receipts; do not run commands merely to populate process_ids. "
+        "Any supplied receipt must still be relevant and valid for these inputs. "
+        "Rendered UI needs a passing browser assertion "
+        "and screenshot in the cited receipt. Judge uncertainty against the requested scope; "
+        "unchanged, unrequested platform limits are coverage notes, not new blockers. "
+        "For new features, design changes, sensitive behavior, "
+        "explicit independent review or uncertain coverage, return a natural handoff instead: "
+        "the service already schedules independent review without this reporting call. "
+        "This records data, never grants delivery or execution authority. "
+        "Do not batch with file mutations or the checks whose receipts it cites; "
+        "wait for their actual results first.",
     )

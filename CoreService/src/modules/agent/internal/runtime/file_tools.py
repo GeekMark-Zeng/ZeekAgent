@@ -1,50 +1,39 @@
 """Native tool middleware binding reads to durable runs and ready copies."""
 
 import asyncio
-import json
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Any
 
 import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolCall, ToolMessage
-from langchain_core.tools import BaseTool
 from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
-from pydantic import Field, ValidationError, field_validator
-from sqlalchemy import select
+from pydantic import ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.content_search import ContentSearchInput
-from zeekagent.domain.contexts import ContextSource
-from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
+from zeekagent.domain.encoded_files import EncodedReadFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import (
     WRITE_TOOLS,
     BatchedEditFileInput,
-    DeleteDirectoryInput,
-    DeleteFileInput,
 )
-from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
-from zeekagent.domain.hyper_handoffs import ListHandoffsInput, ReadHandoffInput
-from zeekagent.domain.models import Diagnostic, Limits, StrictModel
+from zeekagent.domain.git_tools import GIT_READ_TOOLS
+from zeekagent.domain.models import Diagnostic, Limits
 from zeekagent.domain.processes import (
-    GetProcessInput,
     ScopedShellInput,
-    StopProcessInput,
 )
-from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.task_execution import TaskExecutionBinding
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
-from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.domain.working_copies import WorkingCopy
-from zeekagent.modules.agent.internal.runtime.coordination_reports import register_report_tool
+from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
 from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
@@ -52,15 +41,29 @@ from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
 from zeekagent.modules.agent.internal.runtime.skill_context import (
     SkillContext,
     SkillState,
-    UseSkillInput,
 )
 from zeekagent.modules.agent.internal.runtime.task_file_policy import (
     authorize_task_tool,
     prepare_read_view,
 )
-from zeekagent.modules.agent.internal.runtime.tool_feedback import ToolFeedback
+from zeekagent.modules.agent.internal.runtime.tool_feedback import ToolFeedback, tool_owner
 from zeekagent.modules.agent.internal.runtime.tool_model_request import prepare_tool_request
 from zeekagent.modules.agent.internal.runtime.tool_observations import bind_tool_observation
+from zeekagent.modules.agent.internal.runtime.tool_receipts import settle_tool, tool_event
+from zeekagent.modules.agent.internal.runtime.tool_registration import (
+    ListDirectoryInput as ListDirectoryInput,
+)
+from zeekagent.modules.agent.internal.runtime.tool_registration import (
+    ScopedSearchFilesInput as ScopedSearchFilesInput,
+)
+from zeekagent.modules.agent.internal.runtime.tool_registration import (
+    SearchFilesInput as SearchFilesInput,
+)
+from zeekagent.modules.agent.internal.runtime.tool_registration import (
+    register_capabilities,
+    register_external_paths,
+    register_workspace_tools,
+)
 from zeekagent.modules.agent.internal.runtime.verification_tools import (
     register_verification_tools,
 )
@@ -81,9 +84,9 @@ from zeekagent.modules.execution.api.approvals import ApprovalService
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
 from zeekagent.modules.execution.api.external_reads import READ_NAMES, ExternalReads
-from zeekagent.modules.execution.api.external_writes import EXTERNAL_WRITE_NAMES, ExternalWrites
+from zeekagent.modules.execution.api.external_writes import ExternalWrites
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall, FileMutationService
-from zeekagent.modules.execution.api.human_tools import AskUserInput, ask_user, review_operation
+from zeekagent.modules.execution.api.human_tools import ask_user, review_operation
 from zeekagent.modules.execution.api.mcp_connections import McpConnectionService
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.model_selection import ModelResolver
@@ -95,52 +98,21 @@ from zeekagent.modules.execution.api.review_dispatch import prepare_reviewed_cal
 from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.execution.api.skills import SkillService
-from zeekagent.modules.execution.api.task_read_scope import single_admitted_file
 from zeekagent.modules.execution.api.task_read_view import TaskReadView
 from zeekagent.modules.execution.api.tool_argument_recovery import recover_tool_arguments
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.execution.api.tool_validation import tool_validation_message
 from zeekagent.modules.execution.api.working_copies import owned_thread
 from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.conversation_tables import sessions
 from zeekagent.modules.storage.api.execution import require_running
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
+from zeekagent.modules.storage.api.execution_workspace import execution_copy, has_current_snapshot
 from zeekagent.modules.storage.api.file_snapshots import SnapshotContentStore
-from zeekagent.modules.storage.api.fork_tables import copy_snapshot_cursors
-from zeekagent.modules.storage.api.handoff_reads import HandoffReader
-from zeekagent.modules.storage.api.history import HistoryService
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
-from zeekagent.modules.storage.api.working_copy_tables import working_copies
-
-READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
-PathArgument = Annotated[str, Field(min_length=1, max_length=4096)]
-
-
-class ListDirectoryInput(StrictModel):
-    path: PathArgument = "."
-    limit: Annotated[int, Field(strict=True, ge=1, le=1000)] = 200
-
-
-class SearchFilesInput(StrictModel):
-    pattern: Annotated[str, Field(min_length=1, max_length=1024)]
-    limit: Annotated[int, Field(strict=True, ge=1, le=1000)] = 200
-
-    @field_validator("pattern")
-    @classmethod
-    def single_positive_pattern(cls, value: str) -> str:
-        if value.startswith(("!", "#")) or any(char in value for char in "\r\n\x00"):
-            raise ValueError("Use one positive gitwildmatch pattern.")
-        return value
-
-
-class ScopedSearchFilesInput(SearchFilesInput):
-    path: PathArgument = "."
 
 
 class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     state_schema = SkillState
-    tools: list[BaseTool]
 
     def __init__(
         self,
@@ -166,14 +138,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.read_view: TaskReadView | None = None
         self.copy_id: str | None = None
         self.initial_snapshot: dict[str, Any] | None = None
-        self.tools = []
-        self.external: dict[str, Callable[[FileMutationCall, dict[str, Any]], Awaitable[Any]]] = {}
+        self.catalog = InvocationTools(self.frozen, self.executor)
+        self.tools = self.catalog
         self.mcp = (
             McpTools(mcp_connections, run, configuration, observer.invocation_id)
             if (mcp_connections is not None)
             else None
         )
-        self.mcp_bindings = {item.tool.id: item for item in configuration.mcp_tools}
+        self.mcp_bindings = self.catalog.mcp_bindings
         self.file_lock = asyncio.Lock()
         self.read_view_lock = asyncio.Lock()
         self.active_call: ContextVar[FileMutationCall | None] = ContextVar(
@@ -228,165 +200,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         ):
             # A sealed text-only assignment has no workspace, skill or external tools to prepare.
             return
-        self.feedback.register()
-        if (
-            self.run.execution_limit
-            and not self.configuration.task_binding
-            and not self.configuration.parent_agent_binding
-        ):
-            handoffs = HandoffReader(self.web.artifacts, self.run, self.observer.invocation_id)
-            register_report_tool(self)
-            if await handoffs.available():
-
-                async def list_handoffs(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
-                    return await handoffs.listing(ListHandoffsInput.model_validate(arguments))
-
-                async def read_handoff(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
-                    return await handoffs.read(ReadHandoffInput.model_validate(arguments))
-
-                for name, handler, handoff_schema, help_text in (
-                    (
-                        "list_handoffs",
-                        list_handoffs,
-                        ListHandoffsInput,
-                        "List immutable files delivered to this work item. "
-                        "Pass next_cursor as after to read the next page.",
-                    ),
-                    (
-                        "read_handoff",
-                        read_handoff,
-                        ReadHandoffInput,
-                        "Read a delivered file by its handoff ID. "
-                        "UTF-8 offsets count characters. Base64 offsets count bytes.",
-                    ),
-                ):
-                    if all(
-                        bound.allowed_tools is None or name in bound.allowed_tools
-                        for bound in self.frozen.limits("frozen")
-                    ):
-                        self.external[name] = handler
-                        self.tools.append(
-                            create_runtime_tool(
-                                coroutine=self.executor(name),
-                                name=name,
-                                description=help_text,
-                                args_schema=handoff_schema,
-                            )
-                        )
-        if self.mcp is not None:
-            for binding in self.mcp_bindings.values():
-                if self.mcp.eligible(binding):
-                    self.tools.append(
-                        create_runtime_tool(
-                            coroutine=self.executor(binding.tool.id),
-                            name=binding.tool.id,
-                            description=(
-                                binding.tool.qualified_name + ": " + binding.tool.description
-                            ),
-                            args_schema=binding.tool.input_schema,
-                            metadata={
-                                "mcp": {
-                                    "server_id": binding.server.id,
-                                    "tool_name": binding.tool.name,
-                                }
-                            },
-                        )
-                    )
-        if self.skill_context is not None and self.configuration.skills:
-
-            async def load_skill(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
-                assert self.skill_context is not None
-                return await self.skill_context.load(arguments["name"])
-
-            self.external["use_skill"] = load_skill
-            if all(
-                limit.allowed_tools is None or "use_skill" in limit.allowed_tools
-                for limit in self.frozen.limits("frozen")
-            ):
-                self.tools.append(
-                    create_runtime_tool(
-                        coroutine=self.executor("use_skill"),
-                        name="use_skill",
-                        description="Load an available skill's complete instructions and resource "
-                        "paths. This does not grant tool permissions.",
-                        args_schema=UseSkillInput,
-                        examples=[{"name": str(self.configuration.skills[0]["id"])}],
-                    )
-                )
-        for name, description, web_schema in (
-            (
-                "read_artifact",
-                "Read owned immutable text or an image with a vision-capable model. "
-                "Image reads return the original pixels; omit offset and max_chars for images. "
-                "Inspect saved screenshots by artifact_id instead of rerunning browser actions. "
-                "Without max_chars, return up to 16384 characters. Follow next_offset for the "
-                "rest; use explicit offset and max_chars for a smaller selected passage.",
-                ReadArtifactInput,
-            ),
-            (
-                "web_fetch",
-                "Fetch one HTTP(S) page after target authorization. Redirect targets "
-                "are authorized separately. Returns bounded text and a complete artifact. "
-                "allow_private requests one-time approval for private network access.",
-                WebFetchInput,
-            ),
-            (
-                "web_search",
-                "Search the web using configured Tavily or Brave credentials. "
-                "Returns bounded results, provider usage, and a complete JSON artifact.",
-                WebSearchInput,
-            ),
-        ):
-            if all(
-                limit.allowed_tools is None or name in limit.allowed_tools
-                for limit in self.frozen.limits("frozen")
-            ):
-                self.tools.append(
-                    create_runtime_tool(
-                        coroutine=self.executor(name),
-                        name=name,
-                        description=description,
-                        args_schema=web_schema,
-                    )
-                )
-        if all(
-            limit.allowed_tools is None or "ask_user" in limit.allowed_tools
-            for limit in self.frozen.limits("frozen")
-        ):
-            self.tools.append(
-                create_runtime_tool(
-                    coroutine=self.executor("ask_user"),
-                    name="ask_user",
-                    description="Ask the user a question and durably wait for a textual answer. "
-                    "Options are suggestions; a free-text answer is allowed.",
-                    args_schema=AskUserInput,
-                )
-            )
+        await register_capabilities(self)
         copy = await self.copy()
         if copy is None:
-            self.external_writes.register()
-            for name, read_schema in (
-                ("read_file", EncodedReadFileInput),
-                ("list_directory", ListDirectoryInput),
-                ("search_files", ScopedSearchFilesInput),
-                ("search_content", ContentSearchInput),
-            ):
-                if all(
-                    limit.allowed_tools is None or name in limit.allowed_tools
-                    for limit in self.frozen.limits("frozen")
-                ):
-                    self.tools.append(
-                        create_runtime_tool(
-                            coroutine=self.executor(name),
-                            name=name,
-                            description="Read an absolute local path within granted scope."
-                            " Outside access can require review. "
-                            "Search patterns use path as root. "
-                            "read_file also accepts declared skill:// resources.",
-                            args_schema=read_schema,
-                            external_paths=True,
-                        )
-                    )
+            register_external_paths(self)
             return
         self.copy_id = copy.id
         if self.instructions is not None:
@@ -400,7 +217,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         from zeekagent.modules.execution.api.development_locks import workspace_file_lock
 
         self.file_lock = workspace_file_lock(self.journal.database, self.files.root)
-        artifacts = ArtifactService(self.journal.database, self.settings)
+        artifacts = self.web.artifacts
         self.mutations = FileMutationService(
             OperationService(self.journal.database, artifacts),
             self.settings,
@@ -432,226 +249,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
 
             register_snapshot_tools(self)
-        definitions: list[tuple[str, str, type[StrictModel]]] = [
-            (
-                "read_file",
-                (
-                    "Read UTF-8 text by one-based lines (start_line=1). Without max_lines, "
-                    "finish a small file within 2000 lines and the output byte limit, otherwise "
-                    "return up to 200 lines. Explicit max_lines selects a page. "
-                    "For text, omit offset, max_bytes and expected_digest; these are binary-only. "
-                    "Use encoding=base64 for raw bytes (offset=0, max_bytes=32768). "
-                    "Use only the selected pagination mode. Base64 pages return the whole-file "
-                    "digest; pass it as expected_digest on later pages to detect changed files."
-                ),
-                (EncodedReadFileInput),
-            ),
-            (
-                "list_directory",
-                "List direct children of a session copy directory.",
-                ListDirectoryInput,
-            ),
-            (
-                "search_files",
-                "Find copy files by gitwildmatch pattern, respecting nested gitignore.",
-                (ScopedSearchFilesInput),
-            ),
-        ]
-        definitions.append(
-            (
-                "search_content",
-                "Search text inside the copy and local gitignore scope. Defaults to literal "
-                "matching: set regex=true for alternation (a|b), anchors or other regular "
-                "expressions; without it, | and other metacharacters are literal text. "
-                "Regex and case-insensitive modes require ripgrep. "
-                "Results are bounded line previews.",
-                ContentSearchInput,
-            )
-        )
-        definitions.append(
-            (
-                "write_file",
-                "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
-                "canonical standard Base64 content. Overwrite with the whole-file "
-                "expected_digest from read_file; null requires an absent file. "
-                "To reuse exact existing bytes, omit content and provide source_path plus "
-                "its current source_digest instead; source read permission is required. "
-                "Source and destination are relative keys in this invocation's permitted view. "
-                "Parents are created. Decoded content is limited to 4 MiB or the "
-                "configured lower file limit.",
-                EncodedWriteFileInput,
-            )
-        )
-        definitions.append(
-            (
-                "delete_directory",
-                "Recursively delete a child directory in the session copy. "
-                "Its complete contents are captured and rechecked before deletion. "
-                "Optional expected_digest checks a known directory inventory; "
-                "Git metadata, links, special files, and the copy root are rejected.",
-                DeleteDirectoryInput,
-            )
-        )
-        definitions.extend(
-            [
-                (
-                    "edit_file",
-                    (
-                        "Apply exact UTF-8 edits to one file with one expected_digest. "
-                        "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
-                        "changes: edits apply in order in memory, then commit once; any "
-                        "failed match rejects the entire batch. Each match must be unique "
-                        "unless that edit sets replace_all=true. Use a one-element edits "
-                        "array for a single replacement. Use the digest "
-                        "from the latest read or successful write/edit receipt. Never send "
-                        "separate edits to the same file with the same stale digest. Include "
-                        "enough exact surrounding text to make each target unique; a conflict "
-                        "reports match positions and leaves the file and digest unchanged."
-                    ),
-                    (BatchedEditFileInput),
-                ),
-                (
-                    "delete_file",
-                    "Delete one regular file using its current digest. "
-                    "Directories are not supported.",
-                    DeleteFileInput,
-                ),
-            ]
-        )
-        if copy.kind == "worktree":
-            definitions.extend(
-                [
-                    (
-                        "git_status",
-                        "Read the session copy's Git index/worktree status. Two-character "
-                        "status codes use Git porcelain v1. Paths are literal; output is bounded.",
-                        GitStatusInput,
-                    ),
-                    (
-                        "git_diff",
-                        "Read a bounded tracked-file diff in the session copy against HEAD "
-                        "(default), the index (unstaged), or HEAD versus index (staged). Untracked "
-                        "content is excluded. External diff and text converters are disabled.",
-                        GitDiffInput,
-                    ),
-                    (
-                        "git_log",
-                        "Read local commit summaries from the session copy's detached HEAD. "
-                        "Use a literal path to filter, and limit/skip to page. Pass the returned "
-                        "head as expected_head on later pages. No network access.",
-                        GitLogInput,
-                    ),
-                ]
-            )
-        definitions.append(
-            (
-                "run_shell",
-                "Run a noninteractive command in the session's selected execution backend. "
-                "Choose exactly one command form: program plus argv for direct execution "
-                '(for example {"program":"node","argv":["--check","src/app.js"],'
-                '"write_paths":[]}), '
-                "or command for "
-                "shell text. argv contains arguments only, never the program name; "
-                "do not supply argv alone or combine command with program. "
-                "program must resolve to an executable, not a shell alias or cmdlet. "
-                "Prefer file tools for directory listings and file reads; use command for "
-                "actual shell syntax. "
-                "On Windows builds, write_paths=[] runs in a disposable input snapshot and "
-                "discards file effects, safely alongside developers. A finite write_paths list "
-                "publishes only exact main-owned files after successful execution and conflict "
-                "checks. Scoped commands are foreground, without network or host escalation. "
-                "For project tests prefer run_validation directly when available. A completed "
-                "scoped command already has a real process receipt; do not repeat the same "
-                "covered check just to obtain another receipt type. The verification pipeline "
-                "rechecks its inputs, ownership, environment, permissions and coverage. "
-                "Omit write_paths for exclusive whole-workspace execution. "
-                + (
-                    "Native workspace access uses a filesystem boundary and no network. "
-                    "For necessary host access, use sandbox_permissions=require_escalated "
-                    "with a concrete justification for exact-command review. Isolated "
-                    "containers use network_targets and cannot escalate to host execution. "
-                )
-                + "stdout/stderr are streamed "
-                "and saved as artifacts; background returns a managed process ID. "
-                "Timeout defaults to the run's tool limit; descendants stop with their owner.",
-                (ScopedShellInput),
-            )
-        )
-        definitions.extend(
-            [
-                (
-                    "get_process",
-                    "Inspect a process owned by this run, with bounded output previews. "
-                    "Optionally wait up to 30 seconds without stopping the process.",
-                    GetProcessInput,
-                ),
-                (
-                    "stop_process",
-                    "Stop an owned process tree; its output and final status remain available.",
-                    StopProcessInput,
-                ),
-            ]
-        )
-        from zeekagent.modules.agent.internal.runtime.git_tools import GitTools
-
-        GitTools(self).register(copy)
-        admitted_file = single_admitted_file(self.configuration.task_binding)
-        for name, description, schema in definitions:
-            if name == "write_file":
-                description += (
-                    " Without expected_digest this is CREATE ONLY and fails if the file exists. "
-                    "For overwrite, use the digest from the latest read or successful write/edit "
-                    "receipt; do not reread solely for a digest already returned in a receipt."
-                )
-            if name in EXTERNAL_WRITE_NAMES:
-                description += (
-                    " Use relative paths for the session copy. Absolute external paths "
-                    "require full ceilings and may need review; managed originals and "
-                    "service data are excluded."
-                )
-            if name in READ_NAMES:
-                description += (
-                    " Paths are relative to this task's snapshot root. Omit the workspace name."
-                    if self.read_view is not None
-                    else " Paths can be relative to the copy or explicit absolute local paths."
-                )
-            if all(
-                limit.allowed_tools is None or name in limit.allowed_tools
-                for limit in self.frozen.limits("frozen")
-            ):
-                self.tools.append(
-                    create_runtime_tool(
-                        coroutine=self.executor(name),
-                        name=name,
-                        description=description,
-                        args_schema=schema,
-                        examples=[{"path": admitted_file}]
-                        if name == "read_file" and admitted_file
-                        else None,
-                    )
-                )
+        register_workspace_tools(self, copy)
 
     async def copy(self) -> WorkingCopy | None:
-        async with self.journal.database.engine.connect() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        select(working_copies.c.snapshot_json, working_copies.c.capture_job_id)
-                        .join(sessions, sessions.c.working_copy_id == working_copies.c.id)
-                        .where(sessions.c.id == self.run.session_id)
-                    )
-                )
-                .mappings()
-                .one_or_none()
-            )
-        if row is None:
-            return None
-        copy = WorkingCopy.model_validate(row["snapshot_json"])
-        if copy.status != "ready" or row["capture_job_id"] is not None:
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT, "The execution directory is not available.", 409
-            )
-        return copy
+        return await execution_copy(
+            self.journal.database, self.run.session_id, self.configuration.workspace_id
+        )
 
     def executor(self, name: str) -> Callable[..., Awaitable[str | ToolMessage]]:
         async def execute(**arguments: Any) -> str | ToolMessage:
@@ -680,18 +283,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         ErrorCode.CAPACITY_EXCEEDED, "Tool output exceeded its limit.", 413
                     )
                 return encoded
-            if name in self.external:
+            if extension := self.catalog.handler(name):
                 active = self.active_call.get()
                 assert active is not None
-                result = await self.external[name](active, arguments)
+                result = await extension(active, arguments)
                 if name == "wait_agent_tasks" and isinstance(result, dict):
                     from zeekagent.modules.agent.internal.runtime.task_mailbox import (
                         waited_event_message,
                     )
 
-                    repository = getattr(
-                        getattr(self.external[name], "__self__", None), "repository", None
-                    )
+                    repository = getattr(getattr(extension, "__self__", None), "repository", None)
                     if repository is not None:
                         return waited_event_message(
                             repository, active.tool_call_id, arguments, result
@@ -762,7 +363,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
-            if self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS:
+            if self.read_view is not None and name in READ_NAMES | GIT_READ_TOOLS:
                 # Dispatch refreshed this view under the workspace lock; tool_lock retains
                 # the private view lock until this read and its persisted receipt settle.
                 files = self.read_view.files
@@ -870,7 +471,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         await guard_effect(self, name, arguments)
         await authorize_task_tool(self, name, arguments, publication_owner=publication_owner)
         if name in self.mcp_bindings and self.mcp is not None:
-            if name not in {tool.name for tool in self.tools}:
+            if self.catalog.get(name) is None:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The MCP tool is not registered.", 403
                 )
@@ -896,14 +497,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     403,
                 )
         if name in {"web_fetch", "web_search"}:
-            if name not in {tool.name for tool in self.tools}:
+            if self.catalog.get(name) is None:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The web tool is not registered.", 403
                 )
             await self.web.authorize(name)
             return
         if name == "run_shell":
-            if name not in {tool.name for tool in self.tools}:
+            if self.catalog.get(name) is None:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The shell tool is not registered.", 403
                 )
@@ -915,7 +516,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             and str(arguments.get("path", "")).startswith("skill://")
         )
         if (
-            name in {"ask_user", "get_process", "stop_process", "read_artifact", *self.external}
+            name in {"ask_user", "get_process", "stop_process", "read_artifact"}
+            or self.catalog.handler(name) is not None
             or skill_read
         ):
             live = await current_permissions(
@@ -923,7 +525,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 self.run.session_id,
                 self.run.id,
             )
-            if name not in {tool.name for tool in self.tools} or any(
+            if self.catalog.get(name) is None or any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
                 for limit in (*self.frozen.limits("frozen"), *live.limits("live"))
             ):
@@ -1088,17 +690,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         if self.configuration.workflow_parent and not fresh:
             # Node evidence is captured at its graph boundaries, outside the tool's lock.
             return None
-        if not fresh:
-            async with self.journal.database.engine.connect() as connection:
-                valid = await connection.scalar(
-                    select(copy_snapshot_cursors.c.snapshot_id).where(
-                        copy_snapshot_cursors.c.working_copy_id == self.copy_id,
-                        copy_snapshot_cursors.c.snapshot_epoch
-                        == copy_snapshot_cursors.c.effect_epoch,
-                    )
-                )
-            if valid is not None:
-                return None
+        if not fresh and await has_current_snapshot(self.journal.database, self.copy_id):
+            return None
         try:
             return await PipelineSnapshots(self).capture(fenced=True, lock_held=lock_held)
         except (ServiceError, OSError, TimeoutError):
@@ -1124,17 +717,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 raise ServiceError(
                     ErrorCode.INVALID_REQUEST, "A tool call requires a stable ID.", 422
                 )
-            source = next(
-                (
-                    value
-                    for value in reversed(list(self.observer.calls.values()))
-                    if value.output is not None
-                    and any(
-                        call["id"] == request.tool_call["id"] for call in value.output.tool_calls
-                    )
-                ),
-                None,
-            )
+            source = tool_owner(self.observer, tool_call_id, name=request.tool_call["name"])
             if source is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The tool call has no observed model owner.", 409
@@ -1149,32 +732,32 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             review = None
             name = request.tool_call["name"]
-            tool = next((tool for tool in self.tools if tool.name == name), None)
-            if (tool is not None) and (
-                name in WRITE_TOOLS
-                or name == "run_shell"
-                or name in self.mcp_bindings
-                or (name in READ_NAMES)
-            ):
+            # Older checkpoints have the recorded call but no separate advertisement audit.
+            entry = self.catalog.get(name)
+            if (
+                source.tool_names or source.tools_parameter_present
+            ) and name not in source.tool_names:
+                entry = None
+            if entry is not None and entry.review:
                 request, call.logical_key, review = await prepare_reviewed_call(
                     self.journal.database,
                     self.run,
                     self.observer.invocation_id,
                     request,
                     call.logical_key,
-                    tool,
+                    entry.tool,
                     mcp=name in self.mcp_bindings,
                 )
             token = self.active_call.set(call)
             review_token = editable_review.set(review)
             try:
-                return await self.dispatch(request, handler)
+                return await self.dispatch(request, handler, available=entry is not None)
             finally:
                 editable_review.reset(review_token)
                 self.active_call.reset(token)
 
     @asynccontextmanager
-    async def tool_lock(self, name: str):  # type: ignore[no-untyped-def]
+    async def tool_lock(self, name: str) -> AsyncIterator[None]:
         if self.private_read_tool(name):
             async with self.read_view_lock:
                 yield
@@ -1185,26 +768,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             yield
 
     def private_read_tool(self, name: str) -> bool:
-        return self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS
+        return self.read_view is not None and name in READ_NAMES | GIT_READ_TOOLS
 
     def logical_call_key(self, call: ToolCall, default: str) -> str:
         return default
 
     def uses_file_lock(self, name: str) -> bool:
-        from zeekagent.modules.agent.internal.runtime.mcp_tools import writable_container
-
-        if name == "run_shell" or self.private_read_tool(name):
-            # Shell dispatch locks only live effects; snapshot processes must not hold this lock.
-            return False
-        if self.configuration.task_scope_required and name in self.mcp_bindings:
-            return True
-        writable_mcp = name in self.mcp_bindings and writable_container(self.mcp_bindings[name])
-        return writable_mcp or (name not in self.external and name not in self.mcp_bindings)
+        entry = self.catalog.get(name)
+        return entry is not None and entry.workspace_lock and not self.private_read_tool(name)
 
     async def dispatch(
         self,
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+        *,
+        available: bool,
     ) -> ToolMessage | Command[Any]:
         call = request.tool_call
         attempt = await self.journal.begin_attempt(
@@ -1221,7 +799,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         suspended = False
         failure_data: dict[str, Any] = {}
         try:
-            if not any(tool.name == call["name"] for tool in self.tools):
+            if not available:
                 await self.feedback.reject(call["name"], call["id"])
             from zeekagent.modules.execution.api.user_decisions import guard_completion_tool
 
@@ -1324,136 +902,18 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 bind_tool_observation(result, call["name"], self.run, self.observer.invocation_id)
             review_context = editable_review.get()
             edited_from = review_context.edited_from if review_context else None
-            status: Literal["succeeded", "failed", "cancelled"] = (
-                "cancelled"
-                if cancelled
-                else (
-                    "succeeded" if result is not None and result.status == "success" else "failed"
-                )
-            )
             await complete_cleanup(
-                self.journal.finish_attempt(
-                    attempt.id,
-                    status,
-                    error=None
-                    if status == "succeeded"
-                    else Diagnostic(
-                        code="tool_suspended" if suspended else "tool_" + status,
-                        message="The tool is suspended at a native interrupt."
-                        if suspended
-                        else "The tool did not complete successfully.",
-                        severity="info" if suspended else "error",
-                    ),
+                settle_tool(
+                    self,
+                    call,
+                    state,
+                    result,
+                    cancelled=cancelled,
+                    suspended=suspended,
+                    failure_data=failure_data,
+                    edited_from=edited_from,
                 )
             )
-            if result is not None:
-                if result.status == "success" and call["name"] != "search_tools":
-                    await self.capture_boundary(lock_held=self.uses_file_lock(call["name"]))
-                receipt = state.operation.result if state.operation else None
-                native_artifact = (
-                    result.artifact.get("artifact_id")
-                    if isinstance(result.artifact, dict)
-                    and any(
-                        result.artifact.get(flag) is True
-                        for flag in ("native_mcp_result", "native_tool_result")
-                    )
-                    else None
-                )
-                artifact_id = (
-                    (
-                        receipt.get("artifact_id")
-                        or receipt.get("after_file_artifact_id")
-                        or receipt.get("before_file_artifact_id")
-                    )
-                    if isinstance(receipt, dict)
-                    else None
-                )
-                artifact_id = native_artifact or artifact_id
-                native_preview = (
-                    result.artifact.get("preview")
-                    if native_artifact and isinstance(result.artifact, dict)
-                    else None
-                )
-                async with self.journal.database.transaction() as transaction:
-                    message = await HistoryService(self.journal.database).record_message(
-                        transaction,
-                        self.run.session_id,
-                        "tool",
-                        [
-                            ContentBlock(
-                                type="tool_result",
-                                tool_call_id=call["id"],
-                                tool_name=call["name"],
-                                artifact_id=artifact_id if isinstance(artifact_id, str) else None,
-                                text=(
-                                    native_preview
-                                    if isinstance(native_preview, str)
-                                    else json.dumps(result.content, ensure_ascii=False)[:2000]
-                                    if (call["name"] in self.mcp_bindings or native_artifact)
-                                    and artifact_id
-                                    else result.content
-                                    if isinstance(result.content, str)
-                                    else json.dumps(result.content, ensure_ascii=False)
-                                ),
-                                data={
-                                    "status": result.status,
-                                    **failure_data,
-                                    "operation_id": state.operation.id if state.operation else None,
-                                    **(
-                                        {"edited_from_approval_id": edited_from}
-                                        if edited_from is not None
-                                        else {}
-                                    ),
-                                    **(
-                                        {
-                                            "native_tool_result"
-                                            if native_artifact
-                                            and result.artifact.get("native_tool_result")
-                                            else "native_mcp_result": True
-                                        }
-                                        if (call["name"] in self.mcp_bindings or native_artifact)
-                                        and artifact_id
-                                        else {}
-                                    ),
-                                },
-                            )
-                        ],
-                        turn_id=self.run.turn_id,
-                        invocation_id=self.observer.invocation_id,
-                        attempt_id=attempt.id,
-                        agent_name=self.configuration.agent_ref,
-                    )
-                    invocation = await get_invocation(
-                        transaction.connection, self.observer.invocation_id
-                    )
-                    await execution_event(
-                        transaction,
-                        self.run,
-                        invocation,
-                        "message.completed",
-                        {
-                            "message_id": message.id,
-                            "content_digest": message.content_digest,
-                            "message_url": "/api/v1/messages/" + message.id,
-                        },
-                        attempt.id,
-                    )
-                result.id = message.id
-                self.observer.message_sources.append(
-                    ContextSource(
-                        id=message.id, version=message.version, digest=message.content_digest
-                    )
-                )
-            if not suspended:
-                await self.event(
-                    call,
-                    attempt.id,
-                    "unknown"
-                    if state.operation and state.operation.status == "unknown"
-                    else "succeeded"
-                    if status == "succeeded"
-                    else "failed",
-                )
         assert result is not None
         return result
 
@@ -1466,13 +926,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 self.run,
                 invocation,
                 "tool.execution",
-                {
-                    "tool_call_id": call["id"],
-                    "tool_name": call["name"],
-                    "operation_id": state.operation.id if state and state.operation else None,
-                    "status": status,
-                    "input": call["args"],
-                },
+                tool_event(call, state, status),
                 attempt_id,
             )
 

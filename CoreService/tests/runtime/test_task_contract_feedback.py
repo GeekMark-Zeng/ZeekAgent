@@ -7,7 +7,9 @@ import pytest
 from tests.runtime.test_agent_task_coordinator import repository as repository
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.modules.agent.internal.runtime.agent_task_tools import register_task_blocker
+from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
@@ -76,20 +78,20 @@ async def test_contract_conflict_cannot_use_missing_duplicate_or_invented_quotes
         1,
     )
     tools = SimpleNamespace(
-        external={},
-        tools=[],
         journal=SimpleNamespace(database=repository.database),
         configuration=SimpleNamespace(delegation_task_id=task.id),
         run=SimpleNamespace(development_id=task.development_id),
     )
 
     async def execute(**arguments):
-        return await tools.external["report_agent_blocked"](FileMutationCall("conflict"), arguments)
+        return await tools.catalog.handler("report_agent_blocked")(
+            FileMutationCall("conflict"), arguments
+        )
 
-    tools.executor = lambda name: execute
+    tools.catalog = InvocationTools(ToolPermissionSnapshot(), lambda _: execute)
     register_task_blocker(tools)
     with pytest.raises(ServiceError, match="distinct, exact requirements"):
-        await tools.tools[-1].ainvoke(
+        await tools.catalog[-1].ainvoke(
             {
                 "message": "Which condition applies?",
                 "reason": "contract_conflict",

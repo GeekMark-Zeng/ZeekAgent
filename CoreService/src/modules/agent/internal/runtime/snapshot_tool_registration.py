@@ -20,7 +20,6 @@ def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
         BROWSER_DESCRIPTION,
         execute_browser,
     )
-    from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 
     validation = ValidationTools(tools)
 
@@ -39,16 +38,9 @@ def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
         ("run_validation", VALIDATION_DESCRIPTION, ValidationInput, run_validation),
         ("run_browser", BROWSER_DESCRIPTION, BrowserScenarioInput, run_browser),
     ):
-        tools.external[name] = handler
-        if all(
-            limit.allowed_tools is None or name in limit.allowed_tools
-            for limit in tools.frozen.limits("frozen")
-        ):
-            tools.tools.append(
-                create_runtime_tool(
-                    coroutine=tools.executor(name),
-                    name=name,
-                    description=description,
-                    args_schema=schema,
-                )
-            )
+        tools.catalog.register(
+            handler=handler,
+            name=name,
+            description=description,
+            args_schema=schema,
+        )

@@ -11,7 +11,7 @@ from tests.runtime.task_security_support import candidate, delivered
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, TaskWaitInput
 from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
@@ -27,7 +27,12 @@ async def test_waited_event_is_not_delivered_again_before_model(pipeline):
             pipeline.repository, AsyncMock(), run_id=task.run_id, generation=task.generation
         ),
     )
-    parent.external["wait_agent_tasks"] = MethodType(AgentTaskTools.wait, facade)
+    parent.catalog.register(
+        name="wait_agent_tasks",
+        description="Read actionable events.",
+        args_schema=TaskWaitInput,
+        handler=MethodType(AgentTaskTools.wait, facade),
+    )
     token = parent.active_call.set(FileMutationCall("wait-events", tool_call_id="wait-events"))
     try:
         result = await parent.executor("wait_agent_tasks")(after_cursor=0, timeout_seconds=0)

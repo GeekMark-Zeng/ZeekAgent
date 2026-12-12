@@ -28,7 +28,6 @@ from zeekagent.modules.execution.api.human_tools import review_operation
 from zeekagent.modules.execution.api.job_approvals import JobApprovalService
 from zeekagent.modules.execution.api.operations import OperationService
 from zeekagent.modules.execution.api.session_permissions import current_permissions
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.execution.api.working_copies import WorkingCopyService
 from zeekagent.modules.storage.api.artifact_tables import artifacts
 from zeekagent.modules.storage.api.artifacts import ArtifactService
@@ -84,8 +83,6 @@ class GitTools:
         ):
             if any(
                 limit.permission not in {"workspace_full", "full"}
-                or limit.allowed_tools is not None
-                and name not in limit.allowed_tools
                 for limit in self.parent.frozen.limits("frozen")
             ):
                 continue
@@ -95,14 +92,11 @@ class GitTools:
             ) -> Any:
                 return await self.execute(tool, args, call)
 
-            self.parent.external[name] = execute
-            self.parent.tools.append(
-                create_runtime_tool(
-                    coroutine=self.parent.executor(name),
-                    name=name,
-                    description=description,
-                    args_schema=schema,
-                )
+            self.parent.catalog.register(
+                handler=execute,
+                name=name,
+                description=description,
+                args_schema=schema,
             )
 
     async def authorize(self, name: str, call: FileMutationCall) -> WorkingCopy:

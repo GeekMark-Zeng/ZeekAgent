@@ -1,19 +1,22 @@
 """Durable invocation and attempt identities, phase transitions, and final usage facts."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
+from pydantic import JsonValue
 from sqlalchemy import insert, select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Attempt, Invocation
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.output_rates import ModelOutputPerformance
+from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.application.task_answers import record_task_answer
 from zeekagent.modules.storage.internal.application.usage import append_usage
 from zeekagent.modules.storage.internal.persistence import execution_tables as tables
@@ -53,6 +56,7 @@ class GraphAttempt:
 
 type AttemptOutcome = Literal["succeeded", "failed", "cancelled"]
 type InvocationOutcome = AttemptOutcome | Literal["waiting_input", "waiting_approval", "paused"]
+type AttemptPublisher = Callable[[Transaction, Run, Invocation, Attempt], Awaitable[None]]
 
 
 class ExecutionJournal:
@@ -335,6 +339,7 @@ class ExecutionJournal:
         error: Diagnostic | None = None,
         output_performance: ModelOutputPerformance | None = None,
         transaction: Transaction | None = None,
+        publish: AttemptPublisher | None = None,
     ) -> Attempt:
         scope = self.database.transaction() if transaction is None else nullcontext(transaction)
         async with scope as transaction:
@@ -431,7 +436,59 @@ class ExecutionJournal:
                 },
                 attempt_id,
             )
+            if publish is not None:
+                await publish(transaction, run, invocation, updated)
             return updated
+
+    async def finish_tool(
+        self,
+        attempt_id: str,
+        status: AttemptOutcome,
+        *,
+        run_id: str,
+        invocation_id: str,
+        agent_name: str | None,
+        error: Diagnostic | None,
+        result: ContentBlock | None,
+        event: dict[str, JsonValue] | None,
+    ) -> Message | None:
+        """Commit the observed result and terminal events exactly when the attempt closes."""
+        message: Message | None = None
+
+        async def publish(
+            tx: Transaction, run: Run, invocation: Invocation, attempt: Attempt
+        ) -> None:
+            nonlocal message
+            if attempt.kind != "tool" or (run.id, invocation.id) != (run_id, invocation_id):
+                raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Tool scope changed.", 409)
+            if result is not None:
+                message = await HistoryService(self.database).record_message(
+                    tx,
+                    run.session_id,
+                    "tool",
+                    [result],
+                    turn_id=run.turn_id,
+                    invocation_id=invocation.id,
+                    attempt_id=attempt.id,
+                    agent_name=agent_name,
+                )
+                await execution_event(
+                    tx,
+                    run,
+                    invocation,
+                    "message.completed",
+                    {
+                        "message_id": message.id,
+                        "content_digest": message.content_digest,
+                        "message_url": "/api/v1/messages/" + message.id,
+                    },
+                    attempt.id,
+                )
+            if event is not None:
+                await execution_event(tx, run, invocation, "tool.execution", event, attempt.id)
+
+        await self.finish_attempt(attempt_id, status, error=error, publish=publish)
+        return message
 
     async def _save_invocation(self, transaction: Transaction, value: Invocation) -> Invocation:
         updated = value.model_copy(update={"version": value.version + 1, "updated_at": utc_now()})

@@ -229,12 +229,6 @@
       "zeekagent.modules.storage.api.file_ownership_tables:development_baselines",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/file_tools.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.conversation_tables:sessions",
-      "zeekagent.modules.storage.api.fork_tables:copy_snapshot_cursors",
-      "zeekagent.modules.storage.api.working_copy_tables:working_copies"
-    ],
     "modules/agent/internal/runtime/git_tools.py": [
       "sqlalchemy:insert,select",
       "zeekagent.modules.storage.api.artifact_tables:artifacts",

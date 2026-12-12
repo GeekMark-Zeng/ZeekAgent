@@ -20,12 +20,27 @@ from zeekagent.modules.agent.internal.runtime.session_capability import (
     session_requires_readonly_tools,
 )
 from zeekagent.modules.execution.api.mcp_bindings import permits
+from zeekagent.modules.execution.api.model_observer import ModelObserver, ObservedModelCall
 from zeekagent.modules.execution.api.session_permissions import current_permissions
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.storage.api.mcp_repository import tools_by_ids
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+
+def tool_owner(
+    observer: ModelObserver, call_id: str, *, name: str | None = None
+) -> ObservedModelCall | None:
+    # A provider may reuse an ID on another turn. Never look past the latest matching output.
+    for owner in reversed(observer.calls.values()):
+        if owner.output is None:
+            continue
+        matches = [item["name"] for item in owner.output.tool_calls if item["id"] == call_id]
+        if matches:
+            if len(matches) != 1 or name is not None and matches[0] != name:
+                return None
+            return owner
+    return None
 
 
 def needs_tool_lookup(messages: list[Any]) -> bool:
@@ -59,43 +74,27 @@ class ToolFeedback:
 
     def register(self) -> None:
         source = self.source
-        if any(
-            limit.allowed_tools is not None and "search_tools" not in limit.allowed_tools
-            for limit in source.frozen.limits("frozen")
-        ):
-            return
 
         async def lookup(call: Any, arguments: dict[str, Any]) -> Any:
             return await self.search(call.tool_call_id, SearchToolsInput.model_validate(arguments))
 
-        source.external["search_tools"] = lookup
-        source.tools.append(
-            create_runtime_tool(
-                name="search_tools",
-                description="Find currently available tools by name or keyword after a tool "
-                "selection error. Returns up to five matches. For parameters, use the exact "
-                "tool name with include_schema=true. Metadata only; never executes a match "
-                "or grants access. A nested browser action uses query="
-                "'run_browser.browser_press_key' and include_schema=true. "
-                "Use the advertised tools directly when already known.",
-                args_schema=SearchToolsInput,
-                coroutine=source.executor("search_tools"),
-            )
+        source.catalog.register(
+            handler=lookup,
+            name="search_tools",
+            description="Find currently available tools by name or keyword after a tool "
+            "selection error. Returns up to five matches. For parameters, use the exact "
+            "tool name with include_schema=true. Metadata only; never executes a match "
+            "or grants access. A nested browser action uses query="
+            "'run_browser.browser_press_key' and include_schema=true. "
+            "Use the advertised tools directly when already known.",
+            args_schema=SearchToolsInput,
         )
 
     async def available(self, call_id: str | None, *, lookup_hint: bool = False) -> list[BaseTool]:
         source = self.source
         if not call_id:
             return []
-        owner = next(
-            (
-                call
-                for call in reversed(list(source.observer.calls.values()))
-                if call.output is not None
-                and any(item["id"] == call_id for item in call.output.tool_calls)
-            ),
-            None,
-        )
+        owner = tool_owner(source.observer, call_id)
         # No fallback to the global registry when a request's tool view is unavailable.
         if owner is None:
             return []

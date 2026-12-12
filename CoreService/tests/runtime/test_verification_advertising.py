@@ -11,8 +11,12 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 
 from tests.runtime.test_intent_pipeline import decision
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.tool_permissions import RunExecutionLimit, ToolPermissionSnapshot
 from zeekagent.modules.agent.internal.runtime import verification_tools
+from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
+from zeekagent.modules.agent.internal.runtime.source_citations import CitedFinding
 from zeekagent.modules.agent.internal.runtime.verification_context import (
     primary_finalization_scope,
     verification_repair_scope,
@@ -46,6 +50,7 @@ async def test_known_independent_route_omits_the_unused_primary_report_schema(re
     "case",
     [
         "requested",
+        "requested_readonly",
         "assigned",
         "not_requested",
         "ordinary",
@@ -56,8 +61,11 @@ async def test_known_independent_route_omits_the_unused_primary_report_schema(re
 )
 async def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(case, monkeypatch):
     intent = decision("question")
-    intent["needs_verification"] = case == "requested"
-    assigned = AsyncMock(return_value=["Assigned requirement"] if case == "assigned" else [])
+    intent["needs_verification"] = case in {"requested", "requested_readonly"}
+    outcome = AssignedOutcome("instruction", 0, len("Inspect entry.txt"), "Inspect entry.txt")
+    assigned = AsyncMock(
+        return_value=[outcome] if case in {"assigned", "requested_readonly"} else []
+    )
     monkeypatch.setattr(verification_tools, "assigned_sources", assigned)
     request, source = prepared_request(
         intent,
@@ -69,7 +77,16 @@ async def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(
         },
     )
     source.run.execution_limit = (
-        None if case == "ordinary" else SimpleNamespace(source_passages_verified=True)
+        None
+        if case == "ordinary"
+        else RunExecutionLimit(
+            id="limit",
+            work_item_id="work",
+            mandate_id="mandate",
+            mandate_revision=1,
+            permission_level="workspace_full" if case == "requested" else "workspace_readonly",
+            source_passages_verified=True,
+        )
     )
     read = request.messages[1]
     if case == "other_invocation":
@@ -79,9 +96,14 @@ async def test_scoped_inspection_offers_a_report_only_after_a_current_file_read(
     request = request.override(messages=request.messages[:2])
     offered = await advertise_verification_tools(request, source)
     assert ("submit_verification" in [t.name for t in offered.tools]) == (
-        case in {"requested", "assigned"}
+        case in {"requested", "assigned", "requested_readonly"}
     )
-    assert assigned.await_count == (1 if case in {"assigned", "not_requested"} else 0)
+    assert assigned.await_count == (
+        1 if case in {"assigned", "not_requested", "requested_readonly"} else 0
+    )
+    if case in {"assigned", "requested_readonly"}:
+        tool = next(t for t in offered.tools if t.name == "submit_verification")
+        assert tool.args_schema is CitedFinding
 
 
 @pytest.mark.parametrize("case", ["ordinary", "new_test", "other_invocation", "failed", "forged"])
@@ -153,13 +175,10 @@ def registered_submission():
 
     tools = SimpleNamespace(
         configuration=SimpleNamespace(pipeline={}, task_binding=None),
-        frozen=SimpleNamespace(limits=lambda _: []),
-        tools=[],
-        external={},
-        executor=lambda _: unused_executor,
+        catalog=InvocationTools(ToolPermissionSnapshot(), lambda _: unused_executor),
     )
     register_verification_tools(tools)
-    return tools.external["submit_verification"]
+    return tools.catalog.handler("submit_verification")
 
 
 def prepared_request(intent, name, path, receipt):

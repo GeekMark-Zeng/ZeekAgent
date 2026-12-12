@@ -49,7 +49,7 @@ async def failed_pipeline(pipeline):
 
 
 async def invoke(pipeline, name="repair_module_deliveries", arguments=None):
-    return await pipeline.parent.external[name](
+    return await pipeline.parent.catalog.handler(name)(
         FileMutationCall("permission-test:" + name),
         arguments
         if arguments is not None

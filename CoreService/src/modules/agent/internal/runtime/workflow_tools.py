@@ -26,7 +26,6 @@ from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.execution.api.tool_contracts import (
     advertised_schema,
-    create_runtime_tool,
     schema_examples,
 )
 from zeekagent.modules.execution.api.workflow_capabilities import validate_workflow_capabilities
@@ -40,10 +39,7 @@ class WorkflowTools(TaskExecutor):
             or self.configuration.workflow is not None
             or not self.configuration.workflow_tools
             or self.driver.workflow_versions is None
-            or any(
-                limit.allowed_tools is not None and "run_workflow" not in limit.allowed_tools
-                for limit in self.parent.frozen.limits("frozen")
-            )
+            or not self.parent.catalog.allows("run_workflow")
         ):
             return
         description = (
@@ -67,15 +63,12 @@ class WorkflowTools(TaskExecutor):
             raise ServiceError(
                 ErrorCode.PAYLOAD_TOO_LARGE, "The workflow tool catalog is too large.", 413
             )
-        self.parent.external["run_workflow"] = self.execute
-        self.parent.tools.append(
-            create_runtime_tool(
-                coroutine=self.parent.executor("run_workflow"),
-                name="run_workflow",
-                description=description,
-                args_schema=WorkflowCallInput,
-                examples=examples[:2],
-            )
+        self.parent.catalog.register(
+            handler=self.execute,
+            name="run_workflow",
+            description=description,
+            args_schema=WorkflowCallInput,
+            examples=examples[:2],
         )
 
     async def execute(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:

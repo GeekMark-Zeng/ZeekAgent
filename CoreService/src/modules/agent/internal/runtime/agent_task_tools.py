@@ -27,7 +27,6 @@ from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.api.file_ownership import (
     accept_main_files,
@@ -214,20 +213,17 @@ def register_task_blocker(tools: FileToolMiddleware) -> None:
         response = interrupt({"kind": "agent_task_blocked", "message": request.message, **extra})
         return {"coordinator_reply": response}
 
-    tools.external["report_agent_blocked"] = blocked
-    tools.tools.append(
-        create_runtime_tool(
-            coroutine=tools.executor("report_agent_blocked"),
-            name="report_agent_blocked",
-            description="Checkpoint this task and ask its coordinator for a missing fact. "
-            "Only use this when an unanswered question prevents progress. Never use it to "
-            "deliver a report or announce completion; call the report completion tool instead. "
-            "Other tasks continue; resume keeps this task's identity and history. "
-            "Before affected writes, report contradictions with reason=contract_conflict "
-            "and at least two exact conflicting_requirements excerpts from the assignment. "
-            "Ask for the smallest clarification; do not silently drop a criterion.",
-            args_schema=TaskBlockedInput,
-        )
+    tools.catalog.register(
+        handler=blocked,
+        name="report_agent_blocked",
+        description="Checkpoint this task and ask its coordinator for a missing fact. "
+        "Only use this when an unanswered question prevents progress. Never use it to "
+        "deliver a report or announce completion; call the report completion tool instead. "
+        "Other tasks continue; resume keeps this task's identity and history. "
+        "Before affected writes, report contradictions with reason=contract_conflict "
+        "and at least two exact conflicting_requirements excerpts from the assignment. "
+        "Ask for the smallest clarification; do not silently drop a criterion.",
+        args_schema=TaskBlockedInput,
     )
 
 
@@ -514,19 +510,11 @@ class AgentTaskTools:
                 self.coordinator.scheduling_enabled or self.coordinator.allow_verification
             ):
                 continue
-            if any(
-                limit.allowed_tools is not None and name not in limit.allowed_tools
-                for limit in target.frozen.limits("frozen")
-            ):
-                continue
-            target.external[name] = handler
-            target.tools.append(
-                create_runtime_tool(
-                    coroutine=target.executor(name),
-                    name=name,
-                    description=description,
-                    args_schema=schema,
-                )
+            target.catalog.register(
+                handler=handler,
+                name=name,
+                description=description,
+                args_schema=schema,
             )
 
     async def admit(self, connection: AsyncConnection, task: AgentTask) -> None:

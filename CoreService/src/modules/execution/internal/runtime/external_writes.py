@@ -36,7 +36,6 @@ from zeekagent.modules.execution.internal.application.tool_artifacts import publ
 from zeekagent.modules.execution.internal.application.working_copies import owned_thread
 from zeekagent.modules.execution.internal.runtime.development_locks import workspace_file_lock
 from zeekagent.modules.execution.internal.runtime.human_tools import review_operation
-from zeekagent.modules.execution.internal.runtime.tool_contracts import create_runtime_tool
 from zeekagent.modules.storage.api.approval_tables import approvals
 from zeekagent.modules.storage.api.conversation_tables import workspaces
 from zeekagent.modules.storage.api.development_files import reserve_paths
@@ -58,26 +57,19 @@ class ExternalWrites(ExternalReads):
             ("edit_file", BatchedEditFileInput),
             ("delete_file", DeleteFileInput),
         ):
-            if all(
-                limit.allowed_tools is None or name in limit.allowed_tools
-                for limit in self.parent.frozen.limits("frozen")
-            ):
-                self.parent.tools.append(
-                    create_runtime_tool(
-                        coroutine=self.parent.executor(name),
-                        name=name,
-                        args_schema=schema,
-                        external_paths=True,
-                        description="Modify an absolute external file within full ceilings. "
-                        "Existing files require expected_digest; "
-                        "null requires an absent file. write_file supports UTF-8/base64. "
-                        "edit_file requires a unique match unless replace_all is true. "
-                        "Managed project originals and service data require their resource APIs. "
-                        "For edit_file, use an ordered edits array and one digest, including "
-                        "for a single replacement; a failed edit rejects the whole batch. "
-                        "Reuse the latest successful write/edit receipt digest.",
-                    )
-                )
+            self.parent.catalog.register(
+                name=name,
+                args_schema=schema,
+                external_paths=True,
+                description="Modify an absolute external file within full ceilings. "
+                "Existing files require expected_digest; "
+                "null requires an absent file. write_file supports UTF-8/base64. "
+                "edit_file requires a unique match unless replace_all is true. "
+                "Managed project originals and service data require their resource APIs. "
+                "For edit_file, use an ordered edits array and one digest, including "
+                "for a single replacement; a failed edit rejects the whole batch. "
+                "Reuse the latest successful write/edit receipt digest.",
+            )
 
     def handles(self, name: str, arguments: dict[str, Any]) -> bool:
         if name not in EXTERNAL_WRITE_NAMES:

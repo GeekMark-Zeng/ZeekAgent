@@ -144,6 +144,7 @@ class ObservedModelCall:
     workflow_stage: ModelStage | None = None
     execution_tools_seen: bool = False
     tool_names: tuple[str, ...] = ()
+    tools_parameter_present: bool = False
     invalid_feedback_recorded: bool = False
 
     @property
@@ -387,6 +388,7 @@ class ModelObserver(AsyncCallbackHandler):
                 structured_output=contract is not None,
                 message_id=message.id if message is not None else None,
                 tool_names=estimate.tool_names,
+                tools_parameter_present=estimate.tools_parameter_present,
                 sealed=not self.stream_outputs,
                 measurement=measurements.start(attempt.id, self.invocation_id, started),
                 workflow_stage=current_model_stage.get() if self.stream_outputs else None,

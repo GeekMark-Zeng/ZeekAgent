@@ -13,7 +13,6 @@ from zeekagent.modules.contracts.api.permissions import ActionFacts
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 from zeekagent.modules.execution.api.permissions import PermissionPolicy
 from zeekagent.modules.execution.api.session_permissions import current_permissions
-from zeekagent.modules.execution.api.tool_contracts import create_runtime_tool
 from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
 from zeekagent.modules.storage.api.task_scope_admission import check_file, scope_lock
 
@@ -141,11 +140,6 @@ def register_module_tools(
                 tools, "has_module_pipeline", False
             ):
                 continue
-        if any(
-            limit.allowed_tools is not None and name not in limit.allowed_tools
-            for limit in tools.frozen.limits("frozen")
-        ):
-            continue
 
         async def handle(
             call: FileMutationCall,
@@ -179,12 +173,9 @@ def register_module_tools(
             state = await pipeline.load()
             return pipeline.summary(state) if state else {"configured": False}
 
-        tools.external[name] = handle
-        tools.tools.append(
-            create_runtime_tool(
-                coroutine=tools.executor(name),
-                name=name,
-                description=description,
-                args_schema=schema,
-            )
+        tools.catalog.register(
+            handler=handle,
+            name=name,
+            description=description,
+            args_schema=schema,
         )
