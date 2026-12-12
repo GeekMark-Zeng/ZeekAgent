@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
@@ -11,7 +12,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Attempt, Invocation
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.output_rates import ModelOutputPerformance
-from zeekagent.domain.runs import PhaseSummary, Run, Usage
+from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.application.task_answers import record_task_answer
 from zeekagent.modules.storage.internal.application.usage import aggregate_usage
@@ -21,6 +22,7 @@ from zeekagent.modules.storage.internal.persistence.agent_task_leases import (
     fenced_worker_error,
     lease_matches,
 )
+from zeekagent.modules.storage.internal.persistence.continuation_queue import consume_continuation
 from zeekagent.modules.storage.internal.persistence.execution_repository import (
     execution_event,
     get_attempt,
@@ -43,12 +45,92 @@ def require_running(run: Run, generation: int) -> None:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The run is not dispatching work.", 409)
 
 
+@dataclass(frozen=True)
+class GraphAttempt:
+    invocation_id: str
+    attempt_id: str
+
+
+type AttemptOutcome = Literal["succeeded", "failed", "cancelled"]
+type InvocationOutcome = AttemptOutcome | Literal["waiting_input", "waiting_approval", "paused"]
+
+
 class ExecutionJournal:
     def __init__(
         self, database: Database, *, phase_clock: Callable[[], datetime] = utc_now
     ) -> None:
         self.database = database
         self.phase_clock = phase_clock
+
+    async def open_graph(
+        self, run: Run, configuration: RunConfiguration, resume: dict[str, Any] | None
+    ) -> GraphAttempt:
+        """Admit the root invocation and its attempt together, including after a resume."""
+        workflow = configuration.workflow is not None
+        async with self.database.transaction() as tx:
+            if resume is not None:
+                invocation = await self.reopen_invocation(
+                    resume["invocation_id"], run.id, run.generation, transaction=tx
+                )
+                if invocation.parent_id is not None or invocation.kind != (
+                    "workflow" if workflow else "main_agent"
+                ):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The continuation does not identify the root invocation.",
+                        409,
+                        details={"recovery_required": True},
+                    )
+            elif workflow:
+                invocation = await self.begin_invocation(
+                    run.id, run.generation, "workflow-root", kind="workflow", transaction=tx
+                )
+                if invocation.status != "running":
+                    invocation = await self.reopen_invocation(
+                        invocation.id, run.id, run.generation, transaction=tx
+                    )
+            else:
+                invocation = await self.begin_invocation(
+                    run.id,
+                    run.generation,
+                    new_id("main"),
+                    agent_ref=configuration.agent_ref,
+                    model_ref=configuration.model_ref,
+                    transaction=tx,
+                )
+            attempt = await self.begin_attempt(
+                invocation.id,
+                new_id("workflow-graph" if workflow else "graph"),
+                kind="graph",
+                transaction=tx,
+            )
+            return GraphAttempt(invocation.id, attempt.id)
+
+    async def seal_graph(
+        self,
+        run: Run,
+        graph: GraphAttempt,
+        status: AttemptOutcome,
+        *,
+        invocation_status: InvocationOutcome | None,
+        diagnostic: Diagnostic | None,
+        resume: dict[str, Any] | None,
+    ) -> None:
+        """Only a child wait keeps the root invocation open across graph attempts."""
+        async with self.database.transaction() as tx:
+            attempt = await self.finish_attempt(
+                graph.attempt_id, status, error=diagnostic, transaction=tx
+            )
+            if (attempt.kind, attempt.run_id, attempt.invocation_id) != (
+                "graph",
+                run.id,
+                graph.invocation_id,
+            ):
+                raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Graph scope changed.", 409)
+            if invocation_status is not None:
+                await self.finish_invocation(graph.invocation_id, invocation_status, transaction=tx)
+            if resume is not None:
+                await consume_continuation(self.database, run, resume, transaction=tx)
 
     async def begin_invocation(
         self,
@@ -62,8 +144,10 @@ class ExecutionJournal:
         parent_id: str | None = None,
         task_id: str | None = None,
         title: str | None = None,
+        transaction: Transaction | None = None,
     ) -> Invocation:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             value = await transaction.connection.scalar(
                 select(tables.invocations.c.snapshot_json).where(
@@ -372,9 +456,15 @@ class ExecutionJournal:
         return updated
 
     async def reopen_invocation(
-        self, invocation_id: str, run_id: str, generation: int
+        self,
+        invocation_id: str,
+        run_id: str,
+        generation: int,
+        *,
+        transaction: Transaction | None = None,
     ) -> Invocation:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             require_running(run, generation)
             invocation = await get_invocation(transaction.connection, invocation_id)
@@ -404,16 +494,16 @@ class ExecutionJournal:
     async def finish_invocation(
         self,
         invocation_id: str,
-        status: Literal[
-            "succeeded", "failed", "cancelled", "waiting_input", "waiting_approval", "paused"
-        ],
+        status: InvocationOutcome,
         summary: str | None = None,
         *,
         artifact_ids: list[str] | None = None,
         structured_result: dict[str, Any] | None = None,
         task_lease: TaskLease | None = None,
+        transaction: Transaction | None = None,
     ) -> Invocation:
-        async with self.database.transaction() as transaction:
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as transaction:
             if task_lease is not None and not await lease_matches(
                 transaction.connection, task_lease
             ):

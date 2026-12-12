@@ -1,5 +1,6 @@
 """Persist admission and consumption of one exact continuation per Run."""
 
+from contextlib import nullcontext
 from typing import Any, Literal
 
 from sqlalchemy import select, update
@@ -136,7 +137,13 @@ async def read_continuation(database: Database, run: Run) -> dict[str, Any] | No
     return dict(payload)
 
 
-async def consume_continuation(database: Database, run: Run, payload: dict[str, Any]) -> None:
+async def consume_continuation(
+    database: Database,
+    run: Run,
+    payload: dict[str, Any],
+    *,
+    transaction: Transaction | None = None,
+) -> None:
     """A late finalizer cannot retire a new dispatch, even at the same checkpoint."""
     statement = (
         update(run_continuations)
@@ -158,7 +165,8 @@ async def consume_continuation(database: Database, run: Run, payload: dict[str, 
             c.payload["checkpoint_ref"]["checkpoint_id"].as_string()
             == payload["checkpoint_ref"]["checkpoint_id"]
         )
-    async with database.transaction() as tx:
+    scope = database.transaction() if transaction is None else nullcontext(transaction)
+    async with scope as tx:
         await tx.connection.execute(statement)
 
 

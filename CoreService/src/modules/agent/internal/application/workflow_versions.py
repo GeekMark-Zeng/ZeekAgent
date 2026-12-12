@@ -58,6 +58,21 @@ class WorkflowVersionService:
         self.paginator = Paginator(self.database)
         self.capacity = asyncio.Semaphore(2)
 
+    async def require_dispatch(self, version_id: str, workspace_id: str | None) -> None:
+        """A frozen version does not freeze its owner's live permission or workspace."""
+        owner = await self.repository.owner(version_id)
+        resource = await self.workflows.get(owner) if owner is not None else None
+        if (
+            resource is None
+            or not resource.enabled
+            or resource.source.scope_id not in {None, workspace_id}
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The workflow is disabled or outside this workspace.",
+                403,
+            )
+
     async def parse(self, source: WorkflowSource) -> WorkflowDocument:
         if isinstance(source, JsonWorkflowSource):
             return source.document.model_copy(deep=True)

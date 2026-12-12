@@ -15,9 +15,15 @@ from zeekagent.domain.resources import (
     Turn,
     UserInput,
 )
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.modules.contracts.api.coordination import ReceiverPassage
 from zeekagent.modules.storage.internal.persistence import conversation_tables as tables
+from zeekagent.modules.storage.internal.persistence.execution_repository import (
+    execution_event,
+    get_attempt,
+    get_invocation,
+)
 from zeekagent.modules.storage.internal.persistence.message_epochs import message_epoch
 from zeekagent.modules.storage.internal.persistence.message_pages import MessageSnapshot
 from zeekagent.modules.storage.internal.persistence.message_versions import (
@@ -26,6 +32,11 @@ from zeekagent.modules.storage.internal.persistence.message_versions import (
 )
 from zeekagent.modules.storage.internal.persistence.pagination import Paginator
 from zeekagent.modules.storage.internal.persistence.resource_scope import require_session
+from zeekagent.modules.storage.internal.persistence.run_repository import (
+    check_identity,
+    run_record,
+    run_row,
+)
 from zeekagent.modules.storage.internal.persistence.search import (
     match_expression,
     search_message_versions,
@@ -147,6 +158,73 @@ class HistoryService:
             )
             recorded.append(message.id)
         return recorded
+
+    async def publish_workflow_output(
+        self,
+        run: Run,
+        invocation_id: str,
+        attempt_id: str,
+        blocks: list[ContentBlock],
+    ) -> None:
+        """Publish exactly one answer for the root or nested workflow that produced it."""
+        async with self.database.transaction() as transaction:
+            connection = transaction.connection
+            invocation = await get_invocation(connection, invocation_id)
+            attempt = await get_attempt(connection, attempt_id)
+            current = run_record(await run_row(connection, run.id))
+            check_identity(current, generation=run.generation)
+            if (
+                current.session_id != run.session_id
+                or current.turn_id != run.turn_id
+                or invocation.run_id != current.id
+                or invocation.generation != current.generation
+                or invocation.kind != "workflow"
+                or attempt.invocation_id != invocation.id
+                or attempt.kind != "graph"
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The workflow output has a different scope.", 409
+                )
+            messages = tables.messages.c
+            existing = await connection.scalar(
+                select(messages.id)
+                .where(
+                    messages.owner_session_id == current.session_id,
+                    messages.turn_id == current.turn_id,
+                    messages.invocation_id == invocation.id,
+                    messages.role == "assistant",
+                    messages.agent_name == "workflow",
+                )
+                .limit(1)
+            )
+            if existing is not None:
+                return
+            if (current.status, invocation.status, attempt.status) != ("running",) * 3:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The workflow is no longer running.", 409
+                )
+            message = await self.record_message(
+                transaction,
+                current.session_id,
+                "assistant",
+                blocks,
+                turn_id=current.turn_id,
+                invocation_id=invocation.id,
+                attempt_id=attempt.id,
+                agent_name="workflow",
+            )
+            await execution_event(
+                transaction,
+                current,
+                invocation,
+                "message.completed",
+                {
+                    "message_id": message.id,
+                    "version": message.version,
+                    "content_digest": message.content_digest,
+                },
+                attempt.id,
+            )
 
     async def record_message(
         self,

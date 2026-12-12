@@ -41,6 +41,19 @@ def fragment(key, text, *, index=0, kind="text"):
     return StreamFragment(event_key=key, block_index=index, kind=kind, text=text)
 
 
+async def test_workflow_output_cannot_attach_to_another_invocations_attempt(app, execution):
+    run, journal, invocation, _ = execution
+    workflow = await journal.begin_invocation(run.id, run.generation, "flow", kind="workflow")
+    other = await journal.begin_attempt(invocation.id, "other", kind="graph")
+    original = await events(app, run.id)
+    with pytest.raises(ServiceError) as error:
+        await app.state.runs.history.publish_workflow_output(
+            run, workflow.id, other.id, [ContentBlock(type="text", text="wrong owner")]
+        )
+    assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
+    assert await events(app, run.id) == original
+
+
 @pytest.mark.parametrize("kind", ["graph", "tool"])
 async def test_non_model_attempt_cannot_claim_a_model_identity(app, execution, kind):
     run, journal, invocation, _ = execution

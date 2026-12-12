@@ -34,7 +34,11 @@ reviewed: 2026-11-07
 
 ## 主图与后台任务
 
-[agent/runtime/driver.py](../../../CoreService/src/modules/agent/internal/runtime/driver.py) 负责模型资源、原生图、事件投影、取消和安全恢复。[agent/runtime/zeek_agent.py](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) 提供会话与 workflow 共用的完整图，[agent/runtime/agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) 绑定每次调用的上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
+[RunDriver](../../../CoreService/src/modules/agent/internal/runtime/driver.py) 持有运行代次，处理引导、重试、等待和最终状态。只有本次执行自己应用了输入，才能接管下一代。旧执行迟到时不能调用模型、确认或结束新一代。[ZeekAgent](../../../CoreService/src/modules/agent/internal/runtime/zeek_agent.py) 提供会话与工作流共用的完整图，[agent_execution.py](../../../CoreService/src/modules/agent/internal/runtime/agent_execution.py) 绑定每次调用的上下文、意图、执行、验证、修复和答复。
+
+普通任务和独立工作流使用同一个 [GraphIteration](../../../CoreService/src/modules/agent/internal/runtime/graph_iteration.py)。它在资源准备前启动监控，在启动图和接入事件流时再次检查停止信号。监控失联时主动停止模型和进程，将任务交给恢复流程。正常完成只读取一次当前线程的根检查点，检查运行标识、配置摘要和代次后再确认。重放输入指定的历史检查点不会被当成本次输出。清理某项资源失败时，后续的检查点确认和执行记录收尾仍要继续，并保留首个可公开的诊断。
+
+[ExecutionJournal](../../../CoreService/src/modules/storage/internal/application/execution.py) 把主调用与图尝试的创建放入同一个事务。收尾时，图尝试、主调用状态和本次恢复记录的消费同样一起提交。只有等待子任务时，才保留主调用跨图尝试继续执行。普通任务和工作流保留各自的准备与输出处理。独立工作流和嵌套工作流在执行时都复查版本归属、当前启用状态和工作区范围，输出按实际运行、调用和尝试归属写入会话。
 
 首轮普通会话的可信意图分析可以在资源准备期间预备，图内 intent 节点仍负责重新核对并正式接纳任务约束；后续轮次、引导、工作流、子任务及恢复保持原语义。后备模型改为有需要时才初始化，普通队列同样排除仍归现有 worker 持有的运行。条件、回执恢复和启动耗时拆分以[完整交付效率](agent-efficiency.md#启动等待与安全并行准备)为准；阶段节点和质量门禁没有移除。
 

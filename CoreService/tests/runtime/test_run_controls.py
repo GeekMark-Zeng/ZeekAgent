@@ -43,6 +43,30 @@ async def test_stop_never_crosses_a_generation_boundary(execution):
     assert (await runs.get(accepted.id)).status == "running"
 
 
+async def test_stale_worker_cannot_dispatch_or_finish_the_next_generation(execution):
+    runs, driver, session, requests, *_ = execution
+    await accept(runs, session)
+    original = await runs.claim("original-owner")
+    await driver.inputs.submit(
+        original.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=original.generation,
+            input={"content_blocks": [{"type": "text", "text": "Use the revised draft."}]},
+        ),
+        original.version,
+        "revise",
+    )
+    revised = (await driver.inputs.boundary(original.id, original.generation)).run
+    assert revised.generation == original.generation + 1
+    await driver.execute(original)
+    assert not requests
+    assert (await runs.get(original.id)).status == "running"
+    await driver.execute(revised)
+    assert len(requests) == 1
+    assert (await runs.get(original.id)).status == "succeeded"
+
+
 async def test_answer_emits_a_visible_user_message_with_its_original_question(execution):
     runs, _, session, *_ = execution
     accepted = await accept(runs, session)

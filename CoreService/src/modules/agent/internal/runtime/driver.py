@@ -2,35 +2,36 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from contextlib import AsyncExitStack, suppress
-from dataclasses import dataclass, field
+from contextlib import AsyncExitStack
 from time import monotonic
-from typing import Any, Literal
+from typing import Any
 
 import httpx
+from langchain_core.language_models import BaseChatModel
 from langgraph.errors import GraphRecursionError
-from langgraph.graph.state import CompiledStateGraph
-from langgraph.stream.run_stream import AsyncGraphRunStream
-from langgraph.types import Command, Overwrite, StateSnapshot
-from langsmith import tracing_context
+from langgraph.types import Command, Overwrite
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import PipelineSettings
-from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
-from zeekagent.domain.serialization import new_id
+from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
 from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
-from zeekagent.modules.agent.internal.runtime.agent_runtime import AdmittedAgentRun, ZeekRuntime
+from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
 from zeekagent.modules.agent.internal.runtime.continuation import restore_observer
 from zeekagent.modules.agent.internal.runtime.development_baseline import prepare_main_baseline
 from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
+)
+from zeekagent.modules.agent.internal.runtime.graph_iteration import (
+    ExecutionControl,
+    GraphIteration,
+    IterationExit,
 )
 from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
@@ -68,51 +69,26 @@ from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
 from zeekagent.modules.execution.api.failure_diagnostics import (
     execution_failure_diagnostic,
-    finalization_failure,
 )
-from zeekagent.modules.execution.api.graph_budgets import GraphStepBudgetExceeded, agent_config
+from zeekagent.modules.execution.api.graph_budgets import agent_config
 from zeekagent.modules.execution.api.mcp_connections import McpConnectionService
 from zeekagent.modules.execution.api.mcp_content import McpResultLoader
-from zeekagent.modules.execution.api.mcp_elicitation import publish_questions
 from zeekagent.modules.execution.api.model_fallback import open_run_models
 from zeekagent.modules.execution.api.model_observer import ModelObserver
-from zeekagent.modules.execution.api.model_scope import ModelCallScope
 from zeekagent.modules.execution.api.policy import (
     ModelDispatchGate,
     ModelTargetPolicy,
-    SteeringBoundary,
     managed_model_source,
 )
 from zeekagent.modules.execution.api.processes import ProcessService
 from zeekagent.modules.execution.api.run_inputs import RunInputService
-from zeekagent.modules.execution.api.workflow_questions import (
-    publish_questions as publish_workflow_questions,
-)
 from zeekagent.modules.memory.api.memories import MemoryService
 from zeekagent.modules.memory.api.read import MemoryReadView
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 from zeekagent.modules.storage.api.connections import Connections
-from zeekagent.modules.storage.api.continuation_queue import consume_continuation, read_continuation
-from zeekagent.modules.storage.api.execution import ExecutionJournal
+from zeekagent.modules.storage.api.continuation_queue import read_continuation
+from zeekagent.modules.storage.api.execution import ExecutionJournal, GraphAttempt
 from zeekagent.modules.storage.api.run_context import RunContextQueries
-
-StopReason = Literal["cancelled", "shutdown", "user_finished"]
-
-
-@dataclass
-class ExecutionControl:
-    scope: ModelCallScope
-    stream: AsyncGraphRunStream | None = None
-    reason: StopReason | None = None
-    failure: ServiceError | None = None
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-    async def stop(self, reason: StopReason) -> None:
-        async with self.lock:
-            self.reason = self.reason or reason
-            await self.scope.cancel()
-            if self.stream is not None:
-                await self.stream.abort()
 
 
 class RunDriver:
@@ -152,8 +128,9 @@ class RunDriver:
         self.controls: dict[str, ExecutionControl] = {}
         self.control_poll = RunControlPoll(runs)
         self.memories = memories
+        self.artifacts = ArtifactService(runs.database, settings)
         self.processes = processes or ProcessService(
-            runs.database, ArtifactService(runs.database, settings), settings.processes
+            runs.database, self.artifacts, settings.processes
         )
         self.stopping = False
         from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
@@ -211,50 +188,7 @@ class RunDriver:
                 await self.runs.account_active_time(run.id, run.generation)
                 anchor = monotonic()
 
-    async def _confirm(
-        self, graph: CompiledStateGraph[Any, Any, Any, Any], run: Run
-    ) -> StateSnapshot | None:
-        state = await graph.aget_state({"configurable": {"thread_id": run.thread_id}})
-        config = state.config.get("configurable", {})
-        checkpoint_id = config.get("checkpoint_id")
-        step = (state.metadata or {}).get("step")
-        if checkpoint_id is None or not isinstance(step, int) or step < 0:
-            return None
-        if (
-            run.origin_run_id is not None
-            and run.checkpoint_ref is None
-            and state.values.get("run_id") != run.id
-        ):
-            return None
-        if (
-            state.values.get("run_id") != run.id
-            or state.values.get("config_digest") != run.config_digest
-            or state.values.get("generation") != run.generation
-        ):
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT, "Checkpoint identity requires reconciliation.", 409
-            )
-        await self.runs.confirm_checkpoint(
-            run.id,
-            run.generation,
-            CheckpointRef(
-                thread_id=run.thread_id,
-                checkpoint_ns=config.get("checkpoint_ns", ""),
-                checkpoint_id=checkpoint_id,
-                graph_version=run.graph_version,
-                config_digest=run.config_digest,
-            ),
-            step,
-        )
-        return state
-
-    async def _iteration(
-        self, run: Run, configuration: RunConfiguration
-    ) -> (
-        StopReason
-        | Literal["guided", "waiting_input", "waiting_approval", "awaiting_children"]
-        | None
-    ):
+    async def _iteration(self, run: Run, configuration: RunConfiguration) -> IterationExit:
         startup = StartupTimings(run)
         assert configuration.model_binding is not None
         resume = await read_continuation(self.runs.database, run)
@@ -268,537 +202,8 @@ class RunDriver:
             except ServiceError as inspection_error:
                 inspection_error.details["recovery_required"] = True
                 raise
-        invocation = (
-            await self.journal.reopen_invocation(resume["invocation_id"], run.id, run.generation)
-            if resume is not None
-            else await self.journal.begin_invocation(
-                run.id,
-                run.generation,
-                new_id("main"),
-                agent_ref=configuration.agent_ref,
-                model_ref=configuration.model_ref,
-            )
-        )
-        attempt = await self.journal.begin_attempt(invocation.id, new_id("graph"), kind="graph")
-        observer = ModelObserver(
-            self.journal,
-            invocation.id,
-            parent_attempt_id=attempt.id,
-            model_profiles={
-                binding.model_ref: binding.profile
-                for binding in [configuration.model_binding, *configuration.fallback_bindings]
-                if binding is not None
-            },
-            first_request=lambda: Diagnostic(
-                code="startup_preparation",
-                severity="info",
-                message="Observed invocation preparation before the first execution model input.",
-                details=startup.request_ready(),
-            ),
-        )
-        from zeekagent.modules.agent.internal.runtime.replay import (
-            configure_replay_observer,
-            replay_start,
-        )
-
-        await configure_replay_observer(self.runs.database, configuration, observer)
-        projection = GraphEventProjection(observer)
-        control = ExecutionControl(ModelCallScope())
-        self.controls[run.id] = control
-        monitor: asyncio.Task[None] | None = None
-        graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
-        error: BaseException | None = None
-        guided = False
-        awaiting_children = False
-        native_user_waiting = False
-        runtime: ZeekRuntime | None = None
-        admitted: AdmittedAgentRun | None = None
-        waiting: Literal["waiting_input", "waiting_approval"] | None = None
-        delegation: TaskExecutor | None = None
-        delegations: list[TaskExecutor] = []
-
-        agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
-
-        async def authorize(binding: Any) -> None:
-            current = await self.runs.get(run.id)
-            if current.status != "running" or current.generation != run.generation:
-                raise ServiceError(
-                    ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
-                )
-            await self.policy.authorize(binding)
-            await agent_policy.current_limit()
-
-        try:
-            if self.stopping:
-                raise asyncio.CancelledError("The service stopped before graph preparation.")
-            monitor = asyncio.create_task(self._monitor(run, configuration, control))
-            assert self.connections.saver is not None and self.connections.store is not None
-            assignment = await requested_task_set(self.runs.database, run, configuration)
-            forced = None
-            pipeline_enabled = PipelineSettings.model_validate(configuration.pipeline).enabled
-            intent_stage = (
-                IntentStage(
-                    self,
-                    run,
-                    configuration,
-                    observer,
-                    control.scope,
-                    self.factory_builder(authorize),
-                    startup,
-                )
-                if (pipeline_enabled or configuration.task_scope_required)
-                else None
-            )
-            verification_stage = None
-            with tracing_context(enabled=False):
-                async with (
-                    preparing_intent(intent_stage, enabled=resume is None),
-                    AsyncExitStack() as resources,
-                ):
-                    file_tools = (
-                        FileToolMiddleware(
-                            run,
-                            configuration,
-                            self.settings,
-                            observer,
-                            projection,
-                            self.processes,
-                            self.credentials,
-                            self.web_transport,
-                            self.mcp_connections,
-                        )
-                        if configuration.tool_permissions is not None
-                        else None
-                    )
-                    fresh_workspace = (
-                        resume is None
-                        and run.generation == 1
-                        and configuration.replay_preview_id is None
-                        and configuration.task_binding is None
-                    )
-
-                    async def prepare_workspace() -> None:
-                        if file_tools is None:
-                            return
-                        with startup.step("file_capabilities"):
-                            await file_tools.prepare()
-                        if (
-                            fresh_workspace
-                            and configuration.model_binding
-                            and configuration.model_binding.profile.tool_calling
-                        ):
-                            await resources.enter_async_context(
-                                file_tools.execution_preflight.preparing(file_tools)
-                            )
-                        with startup.step("workspace_snapshot"):
-                            file_tools.initial_snapshot = await file_tools.capture_boundary(
-                                fresh=True
-                            )
-
-                    # Both preparations finish before the execution graph receives project input.
-                    workspace_job = (
-                        asyncio.create_task(prepare_workspace(), name="prepare_native_workspace")
-                        if file_tools is not None and fresh_workspace
-                        else None
-                    )
-                    try:
-                        model, fallback_middleware = await resources.enter_async_context(
-                            startup.opening(
-                                "primary_model_open",
-                                open_run_models(
-                                    self.factory_builder(authorize), configuration, [observer]
-                                ),
-                            )
-                        )
-                        if workspace_job is None:
-                            await prepare_workspace()
-                        else:
-                            await workspace_job
-                    finally:
-                        if workspace_job is not None:
-                            if not workspace_job.done():
-                                workspace_job.cancel()
-                            await asyncio.gather(workspace_job, return_exceptions=True)
-                    model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
-                    file_middleware: list[Any] = []
-                    if file_tools is not None:
-                        if self.memories is not None:
-                            MemoryTools(self.memories, file_tools).register()
-                        with startup.step("development_baseline"):
-                            await prepare_main_baseline(file_tools)
-                        delegation = TaskExecutor(self, file_tools, control.scope)
-                        delegations.append(delegation)
-                        with startup.step("coordination_restore"):
-                            await delegation.register()
-                            if delegation.tasks is not None:
-                                await delegation.tasks.restore()
-                        from zeekagent.modules.agent.internal.runtime.workflow_tools import (
-                            WorkflowTools,
-                        )
-
-                        workflows = WorkflowTools(self, file_tools, control.scope)
-                        workflows.capacity = delegation.capacity
-                        with startup.step("workflow_registration"):
-                            await workflows.register()
-                        delegations.append(workflows)
-                        if assignment is not None:
-                            forced = RequestedTasks(delegation, assignment)
-                        if configuration.model_binding.profile.tool_calling:
-                            file_middleware.append(file_tools)
-                        else:
-                            file_middleware.append(FileContextMiddleware(file_tools))
-                    assembler = ContextAssembler(
-                        self.runs.database,
-                        image_loader=ArtifactService(self.runs.database, self.settings).image_input,
-                        tool_loader=McpResultLoader(
-                            ArtifactService(self.runs.database, self.settings)
-                        ),
-                        max_projection_bytes=self.settings.max_request_bytes,
-                        artifacts=ArtifactService(self.runs.database, self.settings),
-                        compress_history=HistoryPreflight(
-                            ArtifactService(self.runs.database, self.settings),
-                            run,
-                            configuration,
-                            SummaryRunner(
-                                self.summary_environment(),
-                                run,
-                                configuration,
-                                observer,
-                                control.scope,
-                            ),
-                            self.settings.max_request_bytes,
-                        ),
-                    )
-                    middleware = [
-                        control.scope,
-                        model_retry_middleware(
-                            on_retry=observer.retry, on_retry_async=observer.record_retry
-                        ),
-                        *fallback_middleware,
-                        AgentDispatchGate(agent_policy),
-                        *file_middleware,
-                        *(
-                            [
-                                ContextToolMiddleware(
-                                    ArtifactService(self.runs.database, self.settings),
-                                    run,
-                                    observer,
-                                    configuration.context_epoch,
-                                    read_context_settings(configuration.context).tool_preview_chars,
-                                    configuration=configuration,
-                                )
-                            ]
-                        ),
-                        *(
-                            [
-                                MemoryContextMiddleware(
-                                    MemoryReadView(self.memories.relevant),
-                                    run.id,
-                                    configuration,
-                                    self.settings.max_request_bytes,
-                                    run.generation,
-                                    history=RunContextQueries(self.runs.database),
-                                )
-                            ]
-                            if self.memories is not None
-                            else []
-                        ),
-                    ]
-                    middleware.append(
-                        TaskHistoryContext(
-                            ArtifactService(self.runs.database, self.settings),
-                            run,
-                            configuration,
-                            observer,
-                        )
-                    )
-                    middleware.append(
-                        ContextCompressionMiddleware(
-                            ArtifactService(self.runs.database, self.settings),
-                            run,
-                            configuration,
-                            observer,
-                            SummaryRunner(
-                                self.summary_environment(),
-                                run,
-                                configuration,
-                                observer,
-                                control.scope,
-                            ),
-                        )
-                    )
-                    if configuration.tracks_workflow_guidance:
-                        from zeekagent.modules.agent.internal.runtime.workflow_guidance import (
-                            WorkflowGuidanceMiddleware,
-                        )
-
-                        middleware.append(
-                            WorkflowGuidanceMiddleware(
-                                ArtifactService(self.runs.database, self.settings),
-                                run,
-                                configuration,
-                                observer,
-                                apply_pending=False,
-                            )
-                        )
-                    middleware.append(
-                        ModelDispatchGate(
-                            self.runs,
-                            run.id,
-                            run.generation,
-                            self.capacity,
-                            workflow_guidance=configuration.tracks_workflow_guidance,
-                        )
-                    )
-                    if pipeline_enabled and delegation:
-                        from .primary_collection import PrimaryEvidenceCollector
-                        from .verification_execution import (
-                            VerificationExecutionRunner,
-                        )
-
-                        verification_stage = VerificationStage(
-                            delegation,
-                            PipelineSettings.model_validate(configuration.pipeline).verification,
-                            RepairRunner(delegation.parent, model, middleware, delegation.tasks),
-                            VerificationExecutionRunner(delegation.parent, model, middleware),
-                            PrimaryEvidenceCollector(delegation.parent, model, middleware),
-                        )
-                    with startup.step("execution_graph_preparation"):
-                        execution = await joined_thread(
-                            prepare_agent_execution,
-                            model,
-                            run,
-                            configuration,
-                            self.journal,
-                            observer,
-                            assembler,
-                            middleware,
-                            forced=forced,
-                            intent_stage=intent_stage,
-                            verification_stage=verification_stage,
-                            task_coordinator=delegation.tasks if delegation is not None else None,
-                            startup=startup,
-                        )
-                    runtime = ZeekRuntime()
-                    admitted = await runtime.admit(execution)
-                    with startup.step("agent_graph_compilation"):
-                        graph = await joined_thread(
-                            create_zeek_agent,
-                            definition=configuration.agent_binding,
-                            runtime=runtime,
-                            checkpointer=self.connections.saver,
-                            store=self.connections.store,
-                        )
-                    graph_input: Any = {
-                        "run_id": run.id,
-                        "invocation_id": invocation.id,
-                        "generation": run.generation,
-                        "config_digest": run.config_digest,
-                        "messages": [],
-                        "source_ids": [],
-                        "context_diagnostics": [],
-                        "delegated_results": Overwrite([]),
-                        "verification_performed": False,
-                        "verification_baseline": await steered_baseline(graph, run)
-                        if resume is None and verification_stage is not None
-                        else None,
-                        "execution_finished": False,
-                    }
-                    graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
-                    if resume is not None:
-                        graph_config = await restore_observer(
-                            graph, run, configuration, observer, assembler, resume
-                        )
-                        graph_input = (
-                            Command(resume=resume["resume_values"])
-                            if resume.get("resume_values")
-                            else None
-                        )
-                    elif configuration.replay_preview_id is not None and run.generation == 1:
-                        graph_input, graph_config = await replay_start(
-                            self, run, configuration, observer, assembler, graph
-                        )
-                    graph_config = agent_config(graph_config)
-                    execution.initial.update(graph_input if isinstance(graph_input, dict) else {})
-                    if isinstance(graph_input, dict):
-                        graph_input = admitted.input
-                    async with await graph.astream_events(
-                        graph_input,
-                        graph_config,
-                        version="v3",
-                        context=admitted.context,
-                    ) as stream:
-                        control.stream = stream
-                        try:
-                            async for event in stream:
-                                await projection.consume(dict(event))
-                                for active_delegation in delegations:
-                                    await active_delegation.consume(dict(event))
-                            if control.reason is None:
-                                await stream.output()
-                                state = await graph.aget_state(graph_config)
-                                awaiting_children = (bool(state.interrupts)) and all(
-                                    isinstance(item.value, dict)
-                                    and item.value.get("kind") == "agent_tasks_wait"
-                                    for item in state.interrupts
-                                )
-                                native_user_waiting = (
-                                    bool(state.interrupts) and not awaiting_children
-                                )
-                                if not awaiting_children and not native_user_waiting:
-                                    await self.processes.wait_run(run.id)
-                                    if delegation is not None:
-                                        await delegation.parent.capture_boundary()
-                        except SteeringBoundary:
-                            guided = True
-                            raise
-                        finally:
-                            preserve_children = awaiting_children or guided
-                            if not preserve_children:
-                                self.processes.request_stop_run(run.id)
-                            watcher = monitor
-                            monitor = None
-                            if control.reason is None:
-                                watcher.cancel()
-                            try:
-                                with suppress(asyncio.CancelledError):
-                                    await watcher
-                            finally:
-                                await control.scope.cancel()
-        except SteeringBoundary:
-            guided = True
-        except asyncio.CancelledError as exc:
-            error = exc
-            control.reason = control.reason or "shutdown"
-            await control.stop(control.reason)
-        except GraphRecursionError as exc:
-            error = (
-                exc
-                if isinstance(exc, GraphStepBudgetExceeded)
-                else GraphStepBudgetExceeded("agent", agent_config()["recursion_limit"])
-            )
-        except BaseException as exc:
-            error = exc
-        finally:
-            if runtime is not None and admitted is not None:
-                runtime.release(admitted)
-            if control.failure is not None and (
-                error is None or isinstance(error, asyncio.CancelledError)
-            ):
-                error = control.failure
-            for active_delegation in delegations:
-                if active_delegation.tasks is not None:
-                    try:
-                        if (
-                            (awaiting_children or guided)
-                            and error is None
-                            and control.reason is None
-                        ):
-                            continue
-                        if native_user_waiting:
-                            await self.task_scheduler.suspend(run.id, reason="parent_waiting")
-                            continue
-                        if isinstance(error, ServiceError) and error.details.get(
-                            "external_request_exhausted"
-                        ):
-                            await self.task_scheduler.suspend(
-                                run.id, reason="external_request_exhausted"
-                            )
-                            continue
-                        if error is not None:
-                            from zeekagent.modules.agent.internal.runtime.task_scope_guard import (
-                                current_scope,
-                            )
-
-                            constraint = await current_scope(active_delegation.parent)
-                            if constraint is not None and constraint.pending:
-                                await self.task_scheduler.suspend(
-                                    run.id, reason="scope_resolution_failed"
-                                )
-                                continue
-                        await active_delegation.tasks.close(
-                            cancelled=error is not None or control.reason is not None or guided
-                        )
-                    except Exception as exc:
-                        error = error or exc
-            if not (awaiting_children or guided):
-                await self.processes.stop_run(run.id)
-            if (await self.runs.get(run.id)).status == "cancelling":
-                control.reason = "cancelled"
-                control.failure = None
-            if monitor is not None:
-                monitor.cancel()
-                with suppress(asyncio.CancelledError):
-                    await monitor
-            try:
-                await projection.finalize(cancelled=control.reason is not None or guided)
-                if graph is not None:
-                    checkpoint = await self._confirm(graph, run)
-                    if (
-                        error is None
-                        and control.reason is None
-                        and not guided
-                        and checkpoint is not None
-                        and checkpoint.interrupts
-                    ):
-                        if not awaiting_children:
-                            await publish_questions(self.inputs, run, checkpoint.interrupts)
-                            await publish_workflow_questions(
-                                self.inputs, run, checkpoint.interrupts
-                            )
-                            waiting = (
-                                "waiting_approval"
-                                if any(
-                                    isinstance(item.value, dict)
-                                    and item.value.get("kind") == "approval"
-                                    for item in checkpoint.interrupts
-                                )
-                                else "waiting_input"
-                            )
-            except Exception as exc:
-                error = finalization_failure(error, exc)
-            cancelled = (control.reason is not None and control.failure is None) or guided
-            status: Literal["succeeded", "failed", "cancelled"] = (
-                "cancelled" if cancelled else ("failed" if error else "succeeded")
-            )
-            diagnostic = (
-                Diagnostic(
-                    code="graph_interrupted",
-                    severity="error",
-                    message="Graph execution did not finish normally.",
-                )
-                if cancelled
-                else execution_failure_diagnostic(error)
-                if error is not None
-                else None
-            )
-            if diagnostic is not None and startup.finished is None:
-                diagnostic = diagnostic.model_copy(
-                    update={"details": {**diagnostic.details, "startup": startup.snapshot()}}
-                )
-            await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
-            if not awaiting_children:
-                try:
-                    await self.journal.finish_invocation(
-                        invocation.id,
-                        "paused"
-                        if not cancelled and isinstance(error, GraphRecursionError)
-                        else waiting or status,
-                    )
-                except ServiceError as exc:
-                    error = finalization_failure(error, exc)
-            if resume is not None:
-                await consume_continuation(self.runs.database, run, resume)
-            self.controls.pop(run.id, None)
-        if error is not None and not cancelled:
-            raise error
-        return (
-            "guided"
-            if guided
-            else "awaiting_children"
-            if awaiting_children
-            else waiting or control.reason
-        )
+        attempt = await self.journal.open_graph(run, configuration, resume)
+        return await AgentIteration(self, run, configuration, attempt, resume, startup).execute()
 
     async def execute(self, claimed: Run) -> None:
         run = claimed
@@ -824,6 +229,11 @@ class RunDriver:
                 )
             while True:
                 current = await self.runs.get(run.id)
+                if current.generation != run.generation or current.status not in {
+                    "running",
+                    "cancelling",
+                }:
+                    return
                 if current.status == "cancelling":
                     await self.runs.finish(run.id, current.generation, "cancelled")
                     return
@@ -863,9 +273,18 @@ class RunDriver:
                         WorkflowIteration,
                     )
 
-                    stopped = await WorkflowIteration(self).execute(run, configuration)
+                    stopped = await WorkflowIteration.start(self, run, configuration)
                 else:
                     stopped = await self._iteration(run, configuration)
+                current = await self.runs.get(run.id)
+                if current.generation != run.generation or current.status not in {
+                    "running",
+                    "cancelling",
+                }:
+                    return
+                if stopped == "cancelled" or current.status == "cancelling":
+                    await self.runs.finish(run.id, run.generation, "cancelled")
+                    return
                 if stopped == "awaiting_children":
                     from zeekagent.modules.agent.internal.application.async_run_waits import (
                         mark_waiting,
@@ -886,10 +305,6 @@ class RunDriver:
                         run.id
                     )
                     return
-                if (await self.runs.get(run.id)).status not in {"running", "cancelling"}:
-                    return
-                if stopped == "paused":
-                    return
                 if stopped == "shutdown":
                     await self.runs.finish(
                         run.id,
@@ -898,13 +313,9 @@ class RunDriver:
                         "The service stopped during execution.",
                     )
                     return
-                current = await self.runs.get(run.id)
-                if stopped == "user_finished" and current.status == "running":
-                    continue
-                if stopped == "cancelled" or current.status == "cancelling":
-                    await self.runs.finish(run.id, current.generation, "cancelled")
+                if stopped == "paused":
                     return
-                if stopped == "guided" or current.pending_input_ids:
+                if stopped in {"user_finished", "guided"} or current.pending_input_ids:
                     continue
                 try:
                     await self.runs.finish(run.id, run.generation, "succeeded")
@@ -918,7 +329,7 @@ class RunDriver:
                         raise
         except asyncio.CancelledError:
             current = await self.runs.get(run.id)
-            if current.status == "running":
+            if current.generation == run.generation and current.status == "running":
                 await self.runs.finish(
                     run.id,
                     current.generation,
@@ -928,6 +339,8 @@ class RunDriver:
             raise
         except Exception as error:
             current = await self.runs.get(run.id)
+            if current.generation != run.generation:
+                return
             if current.status == "cancelling":
                 await self.runs.finish(run.id, current.generation, "cancelled")
             elif current.status == "running":
@@ -973,6 +386,379 @@ class RunDriver:
                         reason,
                     )
         finally:
-            self.controls.pop(run.id, None)
             if source_token is not None:
                 managed_model_source.reset(source_token)
+
+
+class AgentIteration(GraphIteration):
+    """Assemble one native agent without leaking its tools, observers, or live admission."""
+
+    def __init__(
+        self,
+        driver: RunDriver,
+        run: Run,
+        configuration: RunConfiguration,
+        attempt: GraphAttempt,
+        resume: dict[str, Any] | None,
+        startup: StartupTimings,
+    ) -> None:
+        super().__init__(driver, run, configuration, attempt, resume, startup)
+        self.observer = ModelObserver(
+            driver.journal,
+            self.attempt.invocation_id,
+            parent_attempt_id=self.attempt.attempt_id,
+            model_profiles={
+                binding.model_ref: binding.profile
+                for binding in [configuration.model_binding, *configuration.fallback_bindings]
+                if binding is not None
+            },
+            first_request=lambda: Diagnostic(
+                code="startup_preparation",
+                severity="info",
+                message="Observed invocation preparation before the first execution model input.",
+                details=startup.request_ready(),
+            ),
+        )
+        self.projection = GraphEventProjection(self.observer)
+        self.delegations: list[TaskExecutor] = []
+        self.agent_policy = AgentPolicy(driver.runs.database, driver.settings, configuration)
+
+    async def authorize(self, binding: Any) -> None:
+        self.check_dispatch()
+        current = await self.driver.runs.get(self.run.id)
+        if current.status != "running" or current.generation != self.run.generation:
+            raise ServiceError(
+                ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
+            )
+        await self.driver.policy.authorize(binding)
+        await self.agent_policy.current_limit()
+
+    async def _open(
+        self, resources: AsyncExitStack
+    ) -> tuple[BaseChatModel, list[Any], FileToolMiddleware | None]:
+        driver, run, configuration = self.driver, self.run, self.configuration
+        startup = self.startup
+        assert startup is not None
+        file_tools = (
+            FileToolMiddleware(
+                run,
+                configuration,
+                driver.settings,
+                self.observer,
+                self.projection,
+                driver.processes,
+                driver.credentials,
+                driver.web_transport,
+                driver.mcp_connections,
+            )
+            if configuration.tool_permissions is not None
+            else None
+        )
+        fresh_workspace = (
+            self.resume is None
+            and run.generation == 1
+            and configuration.replay_preview_id is None
+            and configuration.task_binding is None
+        )
+
+        async def prepare_workspace() -> None:
+            if file_tools is None:
+                return
+            with startup.step("file_capabilities"):
+                await file_tools.prepare()
+            if (
+                fresh_workspace
+                and configuration.model_binding
+                and configuration.model_binding.profile.tool_calling
+            ):
+                await resources.enter_async_context(
+                    file_tools.execution_preflight.preparing(file_tools)
+                )
+            with startup.step("workspace_snapshot"):
+                file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
+
+        # Both preparations finish before the execution graph receives project input.
+        workspace_job = (
+            asyncio.create_task(prepare_workspace(), name="prepare_native_workspace")
+            if file_tools is not None and fresh_workspace
+            else None
+        )
+        try:
+            model, fallback_middleware = await resources.enter_async_context(
+                startup.opening(
+                    "primary_model_open",
+                    open_run_models(
+                        driver.factory_builder(self.authorize), configuration, [self.observer]
+                    ),
+                )
+            )
+            if workspace_job is None:
+                await prepare_workspace()
+            else:
+                await workspace_job
+        finally:
+            if workspace_job is not None:
+                if not workspace_job.done():
+                    workspace_job.cancel()
+                await asyncio.gather(workspace_job, return_exceptions=True)
+        self.check_dispatch()
+        model.metadata = {
+            **(model.metadata or {}),
+            "zeek_invocation_id": self.attempt.invocation_id,
+        }
+        return model, list(fallback_middleware), file_tools
+
+    async def _delegate(self, file_tools: FileToolMiddleware) -> TaskExecutor:
+        from zeekagent.modules.agent.internal.runtime.workflow_tools import WorkflowTools
+
+        driver, startup = self.driver, self.startup
+        assert startup is not None
+        if driver.memories is not None:
+            MemoryTools(driver.memories, file_tools).register()
+        with startup.step("development_baseline"):
+            await prepare_main_baseline(file_tools)
+        delegation = TaskExecutor(driver, file_tools, self.control.scope)
+        self.delegations.append(delegation)
+        with startup.step("coordination_restore"):
+            await delegation.register()
+            if delegation.tasks is not None:
+                await delegation.tasks.restore()
+        workflows = WorkflowTools(driver, file_tools, self.control.scope)
+        workflows.capacity = delegation.capacity
+        with startup.step("workflow_registration"):
+            await workflows.register()
+        self.delegations.append(workflows)
+        return delegation
+
+    def _context(
+        self,
+        fallbacks: list[Any],
+        tools: FileToolMiddleware | None,
+    ) -> tuple[ContextAssembler, list[Any]]:
+        driver, run, configuration = self.driver, self.run, self.configuration
+        assert configuration.model_binding is not None
+        artifacts = driver.artifacts
+        summary = SummaryRunner(
+            driver.summary_environment(), run, configuration, self.observer, self.control.scope
+        )
+        assembler = ContextAssembler(
+            driver.runs.database,
+            image_loader=artifacts.image_input,
+            tool_loader=McpResultLoader(artifacts),
+            max_projection_bytes=driver.settings.max_request_bytes,
+            artifacts=artifacts,
+            compress_history=HistoryPreflight(
+                artifacts, run, configuration, summary, driver.settings.max_request_bytes
+            ),
+        )
+        observer = self.observer
+        middleware: list[Any] = [
+            self.control.scope,
+            model_retry_middleware(on_retry=observer.retry, on_retry_async=observer.record_retry),
+            *fallbacks,
+            AgentDispatchGate(self.agent_policy),
+        ]
+        if tools is not None:
+            middleware.append(
+                tools
+                if configuration.model_binding.profile.tool_calling
+                else FileContextMiddleware(tools)
+            )
+        middleware.append(
+            ContextToolMiddleware(
+                artifacts,
+                run,
+                observer,
+                configuration.context_epoch,
+                read_context_settings(configuration.context).tool_preview_chars,
+                configuration=configuration,
+            )
+        )
+        if driver.memories is not None:
+            middleware.append(
+                MemoryContextMiddleware(
+                    MemoryReadView(driver.memories.relevant),
+                    run.id,
+                    configuration,
+                    driver.settings.max_request_bytes,
+                    run.generation,
+                    history=RunContextQueries(driver.runs.database),
+                )
+            )
+        middleware.append(TaskHistoryContext(artifacts, run, configuration, observer))
+        middleware.append(
+            ContextCompressionMiddleware(artifacts, run, configuration, observer, summary)
+        )
+        if configuration.tracks_workflow_guidance:
+            from zeekagent.modules.agent.internal.runtime.workflow_guidance import (
+                WorkflowGuidanceMiddleware,
+            )
+
+            middleware.append(
+                WorkflowGuidanceMiddleware(
+                    artifacts,
+                    run,
+                    configuration,
+                    observer,
+                    apply_pending=False,
+                )
+            )
+        middleware.append(
+            ModelDispatchGate(
+                driver.runs,
+                run.id,
+                run.generation,
+                driver.capacity,
+                workflow_guidance=configuration.tracks_workflow_guidance,
+            )
+        )
+        return assembler, middleware
+
+    async def run_graph(self, resources: AsyncExitStack) -> None:
+        from zeekagent.modules.agent.internal.runtime.replay import (
+            configure_replay_observer,
+            replay_start,
+        )
+
+        driver, run, configuration = self.driver, self.run, self.configuration
+        observer, startup, resume = self.observer, self.startup, self.resume
+        assert startup is not None
+        await configure_replay_observer(driver.runs.database, configuration, observer)
+        self.check_dispatch()
+        assert driver.connections.saver is not None and driver.connections.store is not None
+        assignment = await requested_task_set(driver.runs.database, run, configuration)
+        pipeline = PipelineSettings.model_validate(configuration.pipeline)
+        intent_stage = (
+            IntentStage(
+                driver,
+                run,
+                configuration,
+                observer,
+                self.control.scope,
+                driver.factory_builder(self.authorize),
+                startup,
+            )
+            if (pipeline.enabled or configuration.task_scope_required)
+            else None
+        )
+        await resources.enter_async_context(preparing_intent(intent_stage, enabled=resume is None))
+        model, fallbacks, file_tools = await self._open(resources)
+        delegation = await self._delegate(file_tools) if file_tools is not None else None
+        forced = (
+            RequestedTasks(delegation, assignment)
+            if delegation is not None and assignment is not None
+            else None
+        )
+        assembler, middleware = self._context(fallbacks, file_tools)
+        verification_stage = None
+        if pipeline.enabled and delegation:
+            from .primary_collection import PrimaryEvidenceCollector
+            from .verification_execution import (
+                VerificationExecutionRunner,
+            )
+
+            verification_stage = VerificationStage(
+                delegation,
+                pipeline.verification,
+                RepairRunner(delegation.parent, model, middleware, delegation.tasks),
+                VerificationExecutionRunner(delegation.parent, model, middleware),
+                PrimaryEvidenceCollector(delegation.parent, model, middleware),
+            )
+        with startup.step("execution_graph_preparation"):
+            execution = await joined_thread(
+                prepare_agent_execution,
+                model,
+                run,
+                configuration,
+                driver.journal,
+                observer,
+                assembler,
+                middleware,
+                forced=forced,
+                intent_stage=intent_stage,
+                verification_stage=verification_stage,
+                task_coordinator=delegation.tasks if delegation is not None else None,
+                startup=startup,
+            )
+        runtime = ZeekRuntime()
+        admitted = await runtime.admit(execution)
+        resources.callback(runtime.release, admitted)
+        with startup.step("agent_graph_compilation"):
+            graph = await joined_thread(
+                create_zeek_agent,
+                definition=configuration.agent_binding,
+                runtime=runtime,
+                checkpointer=driver.connections.saver,
+                store=driver.connections.store,
+            )
+        graph_input: Any = {
+            "run_id": run.id,
+            "invocation_id": self.attempt.invocation_id,
+            "generation": run.generation,
+            "config_digest": run.config_digest,
+            "messages": [],
+            "source_ids": [],
+            "context_diagnostics": [],
+            "delegated_results": Overwrite([]),
+            "verification_performed": False,
+            "verification_baseline": await steered_baseline(graph, run)
+            if resume is None and verification_stage is not None
+            else None,
+            "execution_finished": False,
+        }
+        graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
+        if resume is not None:
+            graph_config = await restore_observer(
+                graph, run, configuration, observer, assembler, resume
+            )
+            graph_input = (
+                Command(resume=resume["resume_values"]) if resume.get("resume_values") else None
+            )
+        elif configuration.replay_preview_id is not None and run.generation == 1:
+            graph_input, graph_config = await replay_start(
+                driver, run, configuration, observer, assembler, graph
+            )
+        graph_config = agent_config(graph_config)
+        execution.initial.update(graph_input if isinstance(graph_input, dict) else {})
+        if isinstance(graph_input, dict):
+            graph_input = admitted.input
+        await self.stream(
+            graph,
+            graph_input,
+            graph_config,
+            context=admitted.context,
+            consume=self._consume,
+            capture_boundary=file_tools.capture_boundary if file_tools is not None else None,
+        )
+
+    async def _consume(self, event: dict[str, Any]) -> None:
+        await self.projection.consume(event)
+        for delegation in self.delegations:
+            await delegation.consume(event)
+
+    async def before_checkpoint(self) -> None:
+        for delegation in self.delegations:
+            if delegation.tasks is None or self.preserve_children:
+                continue
+            with self.finalizing():
+                reason = await self._suspension(delegation)
+                if reason is not None:
+                    await self.driver.task_scheduler.suspend(self.run.id, reason=reason)
+                else:
+                    await delegation.tasks.close(cancelled=self.error is not None or self.cancelled)
+        await self.projection.finalize(cancelled=self.cancelled)
+
+    async def _suspension(self, delegation: TaskExecutor) -> str | None:
+        if self.snapshot is not None and self.snapshot.interrupts and not self.awaiting_children:
+            return "parent_waiting"
+        if isinstance(self.error, ServiceError) and self.error.details.get(
+            "external_request_exhausted"
+        ):
+            return "external_request_exhausted"
+        if self.error is not None:
+            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+
+            constraint = await current_scope(delegation.parent)
+            if constraint is not None and constraint.pending:
+                return "scope_resolution_failed"
+        return None

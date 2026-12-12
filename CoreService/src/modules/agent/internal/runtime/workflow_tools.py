@@ -5,7 +5,6 @@ from typing import Any
 
 from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
-from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
@@ -32,10 +31,6 @@ from zeekagent.modules.execution.api.tool_contracts import (
 )
 from zeekagent.modules.execution.api.workflow_capabilities import validate_workflow_capabilities
 from zeekagent.modules.execution.api.workflow_schemas import validate_value
-from zeekagent.modules.storage.api.artifacts import ArtifactService
-from zeekagent.modules.storage.api.conversation_tables import messages
-from zeekagent.modules.storage.api.execution_repository import execution_event
-from zeekagent.modules.storage.api.workflow_tables import workflow_versions
 
 
 class WorkflowTools(TaskExecutor):
@@ -184,23 +179,7 @@ class WorkflowTools(TaskExecutor):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The workflow tool was disabled.", 403
                 )
-            async with journal.database.engine.connect() as connection:
-                owner = await connection.scalar(
-                    select(workflow_versions.c.workflow_id).where(
-                        workflow_versions.c.id == version_id,
-                    )
-                )
-            resource = await versions.workflows.get(owner) if isinstance(owner, str) else None
-            if (
-                resource is None
-                or not resource.enabled
-                or resource.source.scope_id not in {None, configuration.workspace_id}
-            ):
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "The workflow is disabled or outside this workspace.",
-                    403,
-                )
+            await versions.require_dispatch(version_id, configuration.workspace_id)
 
         try:
             await authorize(selected.version_id)
@@ -259,7 +238,7 @@ class WorkflowTools(TaskExecutor):
                     413,
                 )
             artifact = await publish_context_artifact(
-                ArtifactService(journal.database, self.parent.settings),
+                self.driver.artifacts,
                 run,
                 invocation.id,
                 "workflow-output:" + invocation.id,
@@ -268,40 +247,15 @@ class WorkflowTools(TaskExecutor):
             )
             artifacts = [artifact.id]
             summary = data.decode("utf-8")[:2000]
-            async with journal.database.transaction() as transaction:
-                existing = await transaction.connection.scalar(
-                    select(messages.c.id).where(
-                        messages.c.invocation_id == invocation.id,
-                        messages.c.agent_name == "workflow",
-                        messages.c.role == "assistant",
-                    )
-                )
-                if existing is None:
-                    message = await self.driver.runs.history.record_message(
-                        transaction,
-                        run.session_id,
-                        "assistant",
-                        [
-                            ContentBlock(type="text", text=summary),
-                            ContentBlock(type="artifact", artifact_id=artifact.id),
-                        ],
-                        turn_id=run.turn_id,
-                        invocation_id=invocation.id,
-                        attempt_id=attempt.id,
-                        agent_name="workflow",
-                    )
-                    await execution_event(
-                        transaction,
-                        run,
-                        invocation,
-                        "message.completed",
-                        {
-                            "message_id": message.id,
-                            "version": message.version,
-                            "content_digest": message.content_digest,
-                        },
-                        attempt.id,
-                    )
+            await self.driver.runs.history.publish_workflow_output(
+                run,
+                invocation.id,
+                attempt.id,
+                [
+                    ContentBlock(type="text", text=summary),
+                    ContentBlock(type="artifact", artifact_id=artifact.id),
+                ],
+            )
             status = "succeeded"
         except GraphInterrupt as error:
             status = (

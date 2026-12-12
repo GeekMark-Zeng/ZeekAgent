@@ -53,6 +53,34 @@ async def start(client, document, *, key="run", debug=False):
     return workflow, session, result.json()
 
 
+async def test_workflow_rechecks_live_workspace_scope_after_admission(
+    workflow_api, approval_document, monkeypatch
+):
+    app, client = workflow_api
+    driver = app.state.dispatcher.driver
+    workflows = driver.workflow_versions.workflows
+    read = workflows.get
+
+    async def moved(identifier):
+        resource = await read(identifier)
+        if not driver.controls:
+            return resource
+        source = resource.source.model_copy(
+            update={"scope": "workspace_zeek", "scope_id": "other-workspace"}
+        )
+        return resource.model_copy(update={"source": source})
+
+    monkeypatch.setattr(workflows, "get", moved)
+    _, _, accepted = await start(client, approval_document)
+    run = await wait_status(
+        client, accepted["run_id"], {"waiting_input", "failed", "recovery_required"}
+    )
+    assert run["status"] == "failed"
+    assert "outside this workspace" in run["reason"]
+    assert run["checkpoint_ref"] is None
+    assert (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"] == []
+
+
 async def test_model_free_workflow_waits_for_json_answer_and_completes_from_checkpoint(
     workflow_api, approval_document
 ):

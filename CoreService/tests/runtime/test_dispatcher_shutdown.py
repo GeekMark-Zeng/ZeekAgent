@@ -108,6 +108,30 @@ async def test_shutdown_during_workflow_preparation_does_not_start_nodes(
     assert (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"] == []
 
 
+async def test_shutdown_after_binding_workflow_resources_prevents_starting_the_graph(
+    workflow_api, approval_document, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+    app, client = workflow_api
+    driver = app.state.dispatcher.driver
+    prepare = FileToolMiddleware.prepare
+
+    async def stopped_during_prepare(tools):
+        await prepare(tools)
+        driver.stopping = True
+        await driver.controls[tools.run.id].stop("shutdown")
+
+    monkeypatch.setattr(FileToolMiddleware, "prepare", stopped_during_prepare)
+    _, _, accepted = await start(client, approval_document)
+    run = await wait_status(
+        client, accepted["run_id"], {"recovery_required", "waiting_input", "failed", "succeeded"}
+    )
+    assert run["status"] == "recovery_required"
+    assert run["checkpoint_ref"] is None
+    assert (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"] == []
+
+
 async def test_shutdown_finishes_an_uncontrolled_business_boundary(execution, monkeypatch):
     runs, driver, session, *_ = execution
     entered, release = asyncio.Event(), asyncio.Event()

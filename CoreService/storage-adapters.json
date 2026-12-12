@@ -444,11 +444,6 @@
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.approval_tables:approvals"
     ],
-    "modules/agent/internal/runtime/workflow_driver.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.conversation_tables:messages",
-      "zeekagent.modules.storage.api.workflow_tables:workflow_versions"
-    ],
     "modules/agent/internal/runtime/workflow_events.py": [
       "zeekagent.modules.storage.api.transactions:MutationResult,Transaction"
     ],
@@ -464,11 +459,6 @@
       "sqlalchemy:update",
       "zeekagent.modules.storage.api.execution_tables:invocations",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
-    ],
-    "modules/agent/internal/runtime/workflow_tools.py": [
-      "sqlalchemy:select",
-      "zeekagent.modules.storage.api.conversation_tables:messages",
-      "zeekagent.modules.storage.api.workflow_tables:workflow_versions"
     ],
     "modules/context/internal/application/compression_capture.py": [
       "sqlalchemy:select",

@@ -119,6 +119,12 @@ class WorkflowVersionRepository:
     def __init__(self, database: Database) -> None:
         self.database = database
 
+    async def owner(self, version_id: str) -> str | None:
+        async with self.database.engine.connect() as connection:
+            return await connection.scalar(
+                select(workflow_versions.c.workflow_id).where(workflow_versions.c.id == version_id)
+            )
+
     async def get(
         self, workflow_id: str, version_id: str
     ) -> tuple[WorkflowVersion, WorkflowDependencies]:
