@@ -641,6 +641,42 @@ it("shows both joint attempts and the HTTP result for each tested page version",
   expect(screen.getAllByRole("button", { name: "Download original JSON" })).toHaveLength(3);
 });
 
+it("keeps the delivery checklist and decision records independent when switching objectives", async () => {
+  const errors = vi.spyOn(console, "error");
+  const goals = [
+    { id: "first", title: "Review sales", intent: "active", input_revision: 1 },
+    { id: "second", title: "Check inventory", intent: "active", input_revision: 1 },
+  ];
+  bridge.request.mockImplementation(async (op, options) => {
+    const id = options?.path?.objective_id;
+    if (op === "getHyperAgent") return reply({ database_epoch: "checklists" });
+    if (op === "listHyperObjectives") return reply({ items: goals });
+    if (op === "getHyperObjective") return reply(goals.find(goal => goal.id === id));
+    if (op === "listHyperRequirements") return reply({ items: [{
+      id: "step", text: id === "first" ? "Count sales" : "Count inventory", state: "unassigned", participants: [],
+    }] });
+    return reply({ items: [] });
+  });
+  try {
+    setup();
+    for (const [index, goal] of goals.entries()) {
+      fireEvent.click(await screen.findByRole("button", { name: "Objective history" }));
+      fireEvent.click(await screen.findByRole("button", { name: goal.title }));
+      await openManagement();
+      const expected = index === 0 ? "Count sales" : "Count inventory";
+      expect(await activity().findByText(expected)).toBeTruthy();
+      expect(activity().getAllByRole("button", { name: "Delivery checklist" })).toHaveLength(1);
+      const decisions = activity().getByText("Decision records", { selector: "summary" });
+      expect(decisions.closest("details")?.open).toBe(false);
+      if (index === 0) fireEvent.click(decisions);
+    }
+    expect(activity().queryByText("Count sales")).toBeNull();
+    expect(errors.mock.calls.filter(([message]) => String(message).includes("same key"))).toEqual([]);
+  } finally {
+    errors.mockRestore();
+  }
+});
+
 it("opens the original delivery checklist and distinguishes an unassigned result from missing joint evidence", async () => {
   const goal = { id: "ledger", title: "Review the ledger", input_revision: 1, intent: "active", unassigned_required: 1 };
   bridge.request.mockImplementation(async (op) => {

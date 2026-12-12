@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 区分 HyperAgent 清单与决策记录
+
+客户端离线测试日志的 21 个场景共出现 40 次重复 React 标识警告。交付清单和决策记录在同一层重复使用目标 ID。改为由目标状态组件统一处理目标切换，恢复操作保留独立的恢复 ID。
+
+新增双目标切换回归，复现重复标识警告，未观察到目标内容串用。修复后再次验证切换时旧清单退出、决策记录收起和新清单唯一，并单独复查 21 个产生警告的场景。22 项全部通过，重复标识警告为 0。
+
 ## 2026-12-12 工具栏只显示完整标签
 
 当检查器中五个工具标签无法同时放下时，根据实际可用于标签的宽度分配整数个可见位置，滚动停在标签边缘。此前在 289 px 可用宽度下，完整显示三个标签后还露出检查点的 35 px。新布局在相同宽度下显示三个完整标签，切换检查点后头尾都不再有残片。

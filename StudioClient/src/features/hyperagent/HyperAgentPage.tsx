@@ -185,16 +185,15 @@ function ObjectiveStatus({
               </div>
             )}
             <CoordinationAttention goal={text(detail.id)} openObjective={openObjective} />
-            {!!detail.restore_id && <RestoreReview key={text(detail.id) + text(detail.restore_id)}
+            {!!detail.restore_id && <RestoreReview key={text(detail.restore_id)}
               goal={detail} epoch={epoch} enabled={enabled} />}
             <DeliveryChecklist
-              key={text(detail.id)}
               goal={text(detail.id)}
               initiallyOpen={detail.closure !== "completed" && !assessmentDigest(detail)}
               settled={!!assessmentDigest(detail)}
               revision={`${number(detail.input_revision)}:${number(detail.requirements_revision)}`}
             />
-            <ObjectiveRecords key={text(detail.id)} objective={detail} epoch={epoch} continueFrom={continueFrom} />
+            <ObjectiveRecords objective={detail} epoch={epoch} continueFrom={continueFrom} />
             <details className="hyper-card hyper-disclosure-card hyper-objective-technical">
               <summary>
                 <Glyph name="cpu" size={16} />{t("Technical details")}
