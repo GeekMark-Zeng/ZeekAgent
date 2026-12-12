@@ -110,16 +110,27 @@ async def test_external_receipt_resumes_with_truthful_evidence_and_preserves_lat
     accepted = await resolve_receipt(client, operation, proof, receipt)
     assert accepted.status_code == 200, accepted.text
     target.write_text("later user edit")
-    resumed = await client.post(
-        f"/api/v1/runs/{run['id']}/resume",
-        headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "resume"},
-        json={
-            "expected_version": run["version"],
-            "expected_generation": run["generation"],
-            "action": "continue",
-            "checkpoint_ref": run["checkpoint_ref"],
-        },
-    )
+
+    async def resume(version, key):
+        return await client.post(
+            f"/api/v1/runs/{run['id']}/resume",
+            headers={"If-Match": f'"{version}"', "Idempotency-Key": key},
+            json={
+                "expected_version": version,
+                "expected_generation": run["generation"],
+                "action": "continue",
+                "checkpoint_ref": run["checkpoint_ref"],
+            },
+        )
+
+    stale = await resume(run["version"], "stale-resume")
+    assert stale.status_code == 412 and stale.json()["error"]["code"] == "version_conflict"
+    reviewed = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+    assert reviewed["version"] == run["version"] + 1
+    assert reviewed["generation"] == run["generation"]
+    assert reviewed["checkpoint_ref"] == run["checkpoint_ref"]
+    assert reviewed["status"] == "recovery_required"
+    resumed = await resume(reviewed["version"], "resume")
     assert resumed.status_code == 202, resumed.text
     final = await wait_status(client, run["id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded", final

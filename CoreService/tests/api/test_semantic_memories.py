@@ -206,9 +206,11 @@ async def test_embedding_failure_is_explicit_and_keyword_search_remains_availabl
 
 async def test_workspace_semantic_search_never_embeds_or_returns_coordination_knowledge(semantic):
     from tests.api.test_hyperagent_memories import remember as remember_preference
+    from tests.api.test_hyperagent_objectives import enable_coordination
     from tests.api.test_memory_retrieval import workspace
 
     app, client, calls, path, _, _ = semantic
+    await enable_coordination(client)
     epoch = (await client.get("/api/v1/hyperagent")).json()["database_epoch"]
     _, private = await remember_preference(
         client, epoch, "Keep PRIVATE_DOCK_657 in cargo reports.", "private"

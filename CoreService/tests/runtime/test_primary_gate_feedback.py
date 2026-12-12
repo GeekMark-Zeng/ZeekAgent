@@ -48,9 +48,8 @@ async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_fee
     async def repair(state):
         repair_states.append(state)
         request, source = prepared_request(decision("question"), "write_file", "guide.md", {})
-        assert [tool.name for tool in advertise_verification_tools(request, source).tools] == [
-            "read_file"
-        ]
+        advertised = await advertise_verification_tools(request, source)
+        assert [tool.name for tool in advertised.tools] == ["read_file"]
         if len(repair_states) == 2:
             feedback = state["reports"]["acceptance"]["report"]
             assert feedback["summary"] == rejected.summary

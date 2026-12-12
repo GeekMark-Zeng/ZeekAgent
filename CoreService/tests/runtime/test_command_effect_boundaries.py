@@ -96,10 +96,13 @@ async def test_private_command_preserves_live_snapshot_epoch_but_publication_inv
             )
             command = Operation.model_validate(saved)
             readonly = frozenset({command.id})
-            before = await snapshot_epoch(transaction, copy.id, readonly_ids=readonly)
+            before = await snapshot_epoch(transaction.connection, copy.id, readonly_ids=readonly)
             assert before is not None
             await invalidate_snapshot(transaction, command)
-            assert await snapshot_epoch(transaction, copy.id, readonly_ids=readonly) == before
+            assert (
+                await snapshot_epoch(transaction.connection, copy.id, readonly_ids=readonly)
+                == before
+            )
         publication_operation = await driver.processes.operations.register(
             "publish-files",
             {"tool": "apply_command_changes", "source_operation_id": command.id},
@@ -114,4 +117,7 @@ async def test_private_command_preserves_live_snapshot_epoch_but_publication_inv
         )
         await driver.processes.operations.record_result(lease, "succeeded", {})
         async with parent.journal.database.transaction() as transaction:
-            assert await snapshot_epoch(transaction, copy.id, readonly_ids=readonly) == before + 1
+            assert (
+                await snapshot_epoch(transaction.connection, copy.id, readonly_ids=readonly)
+                == before + 1
+            )
