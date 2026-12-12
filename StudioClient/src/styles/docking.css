@@ -67,6 +67,8 @@
 }
 .dockview-theme-studio .dv-tabs-container {
   scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
 }
 .dockview-theme-studio .dv-tabs-container::-webkit-scrollbar {
   display: none;
@@ -92,7 +94,8 @@
   .dv-tabs-container[aria-orientation="horizontal"]
   > .dv-tab {
   /* Size the strip from the original 160px tab body and its two border pixels. */
-  flex: 0 1 auto;
+  flex: var(--studio-tab-flex, 0 1 auto);
+  scroll-snap-align: start;
   width: 162px;
   min-width: 80px;
   max-width: 162px;

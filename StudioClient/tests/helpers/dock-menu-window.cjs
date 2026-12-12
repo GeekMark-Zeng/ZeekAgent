@@ -50,7 +50,23 @@ module.exports = async (web, step) => {
     })()`);
   };
 
+  const visibleTabs = () => web.executeJavaScript(`(() => {
+    const strip = document.querySelector(".dv-active-tab [data-dock-tab]").closest(".dv-tabs-container");
+    const bounds = strip.getBoundingClientRect();
+    const visible = [];
+    const partial = [];
+    for (const tab of strip.querySelectorAll(":scope > .dv-tab")) {
+      const { left, right, width } = tab.getBoundingClientRect();
+      const shown = Math.min(right, bounds.right) - Math.max(left, bounds.left);
+      if (shown <= 0) continue;
+      const id = tab.querySelector("[data-dock-tab]").dataset.dockTab;
+      if (shown < width - 0.5) partial.push(id);
+      else visible.push(id);
+    }
+    return { visible, partial };
+  })()`);
   const panelErrors = await choose(".dock-icon-menu", '[data-option-value="changes"] button');
+  const before = await visibleTabs();
   const overflowErrors = await choose(".dv-tabs-overflow-dropdown-default", '[data-dock-tab="checkpoints"]');
   const selected = await web.executeJavaScript(
     `document.querySelector('.dv-active-tab [data-dock-tab="checkpoints"]')?.clientWidth > 0`,
@@ -60,7 +76,7 @@ module.exports = async (web, step) => {
   try {
     await web.debugger.sendCommand("HeapProfiler.collectGarbage");
     const released = await web.executeJavaScript("window.menuItem.deref() === undefined");
-    return { panelErrors, overflowErrors, selected, released };
+    return { panelErrors, overflowErrors, selected, released, before, after: await visibleTabs() };
   } finally {
     web.debugger.detach();
   }

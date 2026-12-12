@@ -1,11 +1,23 @@
-import { expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { measureDesktopLayout } from "./helpers/desktop-layout";
 
-it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
-  "settles and releases the popup after selecting an inspector tab in a separate native window",
-  async () => {
-    const result = await measureDesktopLayout("dock-menu");
-    expect(result).toEqual({ selected: true, panelErrors: 0, overflowErrors: 0, released: true });
-  },
-  30000,
-);
+describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("inspector overflow in a native popup", () => {
+  let result: Awaited<ReturnType<typeof measureDesktopLayout>>;
+  beforeAll(async () => {
+    result = await measureDesktopLayout("dock-menu");
+  }, 30000);
+
+  it("settles and releases the popup after selecting an inspector tab", () => {
+    expect(result.selected).toBe(true);
+    expect(result.panelErrors).toBe(0);
+    expect(result.overflowErrors).toBe(0);
+    expect(result.released).toBe(true);
+  });
+
+  it("shows only complete tabs before and after bringing a hidden tab into view", () => {
+    expect(result.before.visible).toEqual(["changes", "context", "trace"]);
+    expect(result.after.visible).toContain("checkpoints");
+    expect(result.before.partial).toEqual([]);
+    expect(result.after.partial).toEqual([]);
+  });
+});

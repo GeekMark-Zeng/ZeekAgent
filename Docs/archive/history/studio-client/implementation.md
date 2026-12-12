@@ -5,6 +5,12 @@ reviewed: 2026-12-12
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-12 工具栏只显示完整标签
+
+当检查器中五个工具标签无法同时放下时，根据实际可用于标签的宽度分配整数个可见位置，滚动停在标签边缘。此前在 289 px 可用宽度下，完整显示三个标签后还露出检查点的 35 px。新布局在相同宽度下显示三个完整标签，切换检查点后头尾都不再有残片。
+
+离屏回归先复现检查点被部分裁切，修正后跨窗口释放和完整显示两项均通过。隔离客户端从 212 px 拉宽至 830 px 再收窄，能容纳五个标准标签时各为 162 px，收窄后按余量分配，鼠标悬停前后尺寸不变。
+
 ## 2026-12-12 标签溢出菜单的窗口生命周期与动态尺寸
 
 面板标签继续由 Dockview 管理。打开溢出菜单时，在共用的桌面菜单窗口内按当前可见范围创建临时选项，选择和关闭操作仍指向原面板。关闭菜单时释放内容。普通弹窗按所属窗口观察尺寸，在下一帧统一测量，避免相同通知废弃尚未返回的有效尺寸。

@@ -23,10 +23,8 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
         const tabs = strip.querySelectorAll<HTMLElement>(":scope > .dv-tab");
         if (!tabs.length) return;
         const style = getComputedStyle(tabs[0]);
-        const minimum =
-          parseFloat(style.minWidth) +
-          parseFloat(style.marginLeft) +
-          parseFloat(style.marginRight);
+        const margins = parseFloat(style.marginLeft) + parseFloat(style.marginRight);
+        const minimum = parseFloat(style.minWidth) + margins;
         const menu = header.querySelector<HTMLElement>(".dv-tabs-overflow-dropdown-root");
         if (menu) {
           menu.tabIndex = 0;
@@ -42,10 +40,17 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
           header.clientWidth -
           fixed +
           (menu?.getBoundingClientRect().width || 0);
-        header.toggleAttribute(
-          "data-tabs-fit",
-          minimum > 0 && minimum * tabs.length <= available,
-        );
+        const fit = minimum > 0 && minimum * tabs.length <= available;
+        header.toggleAttribute("data-tabs-fit", fit);
+        // The overflow button takes space only when needed. Split what remains
+        // across whole tabs, leaving the normal flex sizing untouched otherwise.
+        const width = strip.clientWidth;
+        const slots = Math.floor(width / minimum);
+        if (!fit && slots > 0 && slots < tabs.length) {
+          strip.style.setProperty("--studio-tab-flex", `0 0 ${width / slots - margins}px`);
+        } else {
+          strip.style.removeProperty("--studio-tab-flex");
+        }
       };
       const resize = new ResizeObserver(measure);
       for (const element of [header, ...actions]) resize.observe(element);
@@ -56,6 +61,7 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
         resize.disconnect();
         children.disconnect();
         header.removeAttribute("data-tabs-fit");
+        strip.style.removeProperty("--studio-tab-flex");
       };
     });
     return () => {
