@@ -224,19 +224,24 @@ async def test_cancellation_during_context_capture_finishes_the_model_attempt(
         blocked_capture,
     )
     accepted = (await create_turn(client, session_id, "cancel-capture")).json()
-    async with asyncio.timeout(5):
-        await entered.wait()
-    run = (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()
-    cancelled = await client.post(
-        f"/api/v1/runs/{run['id']}/cancel",
-        headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "cancel"},
-        json={"expected_version": run["version"], "expected_generation": run["generation"]},
-    )
-    assert cancelled.status_code == 202
-    await wait_status(client, run["id"], {"cancelled"})
-    release.set()
+    try:
+        async with asyncio.timeout(5):
+            await entered.wait()
+        run = (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()
+        async with asyncio.timeout(8):
+            cancelled = await client.post(
+                f"/api/v1/runs/{run['id']}/cancel",
+                headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "cancel"},
+                json={"expected_version": run["version"], "expected_generation": run["generation"]},
+            )
+            assert cancelled.status_code == 202
+        await wait_status(client, run["id"], {"cancelled"})
+    finally:
+        release.set()
     attempts = (await client.get(f"/api/v1/runs/{run['id']}/attempts")).json()["items"]
     assert [attempt["status"] for attempt in attempts if attempt["kind"] == "model"] == [
         "cancelled"
     ]
     assert probe.requests == []
+    history = await client.get(f"/api/v1/sessions/{session_id}/contexts")
+    assert history.status_code == 200 and history.json()["items"] == []

@@ -13,6 +13,10 @@ from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.task_execution import TaskExecutionBinding
+from zeekagent.modules.storage.internal.application.model_registration import (
+    ModelOwner,
+    ModelRegistration,
+)
 from zeekagent.modules.storage.internal.persistence.agent_task_tables import (
     agent_tasks,
     executing_run_id,
@@ -60,7 +64,7 @@ class ContextService:
 
     async def capture(
         self,
-        attempt_id: str,
+        attempt_id: str | ModelRegistration,
         *,
         model_ref: str | None,
         message_sources: list[ContextSource],
@@ -76,8 +80,9 @@ class ContextService:
         instruction_sources: list[ContextSource] | None = None,
         transaction: Transaction | None = None,
     ) -> Context:
-        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
-        async with scope as transaction:
+        async def store(
+            transaction: Transaction, attempt_id: str, owner: ModelOwner | None
+        ) -> Context:
             existing = await transaction.connection.scalar(
                 select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
             )
@@ -98,13 +103,17 @@ class ContextService:
             invocation = await get_invocation(transaction.connection, attempt.invocation_id)
             row = await run_row(transaction.connection, invocation.run_id)
             run = run_record(row)
-            configuration = RunConfiguration.model_validate(
-                await transaction.connection.scalar(
-                    select(config_snapshots.c.snapshot_json).where(
-                        config_snapshots.c.id == row["config_snapshot_id"]
+            if owner is None:
+                configuration = RunConfiguration.model_validate(
+                    await transaction.connection.scalar(
+                        select(config_snapshots.c.snapshot_json).where(
+                            config_snapshots.c.id == row["config_snapshot_id"]
+                        )
                     )
                 )
-            )
+            else:
+                owner.check(invocation, row["config_snapshot_id"])
+                configuration = owner.configuration
             bindings = [configuration.model_binding, *configuration.fallback_bindings]
             bindings.extend([configuration.intent_binding, *configuration.intent_fallback_bindings])
             selected_agent = configuration.agent_binding if invocation.parent_id is None else None
@@ -202,6 +211,14 @@ class ContextService:
                 attempt_id,
             )
             return context
+
+        if isinstance(attempt_id, ModelRegistration):
+            if transaction is not None:
+                raise ValueError("A new model registration owns its transaction.")
+            return await attempt_id.publish(self.database, model_ref, store)
+        scope = self.database.transaction() if transaction is None else nullcontext(transaction)
+        async with scope as active:
+            return await store(active, attempt_id, None)
 
     async def usage(
         self,

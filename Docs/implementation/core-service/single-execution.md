@@ -32,6 +32,12 @@ reviewed: 2026-11-07
 
 明确声明协调工具的工作流主节点可调用原任务服务；`workflow_coordination_allowed()` 只识别运行时设置的工作流主节点身份，拒绝已有委派任务身份。此例外仅覆盖协调工具，不允许 Shell、任意写入或嵌套工作流绕过隔离；工作节点仍不能再次委派，节点与祖先的权限交集仍执行。
 
+### 模型输入采集与取消
+
+[ModelRegistration](../../../CoreService/src/modules/storage/internal/application/model_registration.py) 在取得写锁前读取不可变配置和调用归属。采集输入时取消请求仍可以进入服务。落库前再次核对运行、调用、代次、配置和当前子任务绑定。正常注册的尝试、上下文、消息流在同一事务提交，任何一项失败都会一起回滚。只有收到提交回执的调用才交给流式结果清理器。
+
+采集阶段被取消时，只为匹配的活动调用登记一次取消结果，不开放新调度权、不写出半条消息、不发送模型请求。已经登记的调用由原来的结束流程处理，迟到的取消不改写其他代次和已存在的尝试。[取消请求回归](../../../CoreService/tests/api/test_memory_context.py)在阻塞采集时检查取消能否独立完成，[原子性回归](../../../CoreService/tests/runtime/test_model_observer_responsiveness.py)检查失败回滚、晚到取消和代次隔离。
+
 ## 命令参数错误的恢复
 
 `run_shell` 和 `run_validation` 共用 `domain/processes.py` 的命令校验。直接执行使用 `program` 和仅含参数的 `argv`；Shell 文本使用 `command`，两者互斥。只提供 `argv` 时明确反馈 `Missing execution target` 并给出有效示例，同时提供两种执行方式则报告互斥冲突。错误不会启动进程，服务不从参数猜测程序，不自动改写命令。模型纠正后继续原工具流程，已完成效果及检查点身份保持原样，诊断仍省略原始参数值。

@@ -231,104 +231,160 @@ class ExecutionJournal:
     ) -> Attempt:
         scope = self.database.transaction() if transaction is None else nullcontext(transaction)
         async with scope as transaction:
-            invocation = await get_invocation(transaction.connection, invocation_id)
-            actual_model = model_ref or invocation.model_ref if kind == "model" else None
-            if kind != "model" and model_ref is not None:
-                raise ServiceError(
-                    ErrorCode.INVALID_REQUEST, "Only model attempts name a model.", 422
-                )
-            run = run_record(await run_row(transaction.connection, invocation.run_id))
-            value = await transaction.connection.scalar(
-                select(tables.attempts.c.snapshot_json).where(
-                    tables.attempts.c.run_id == run.id,
-                    tables.attempts.c.execution_key == execution_key,
-                )
+            return await self._start_attempt(
+                transaction, invocation_id, execution_key, kind, parent_attempt_id, model_ref
             )
-            if value is not None:
-                existing = Attempt.model_validate(value)
-                if (
-                    existing.invocation_id,
-                    existing.kind,
-                    existing.parent_attempt_id,
-                    existing.model_ref,
-                ) != (
-                    invocation_id,
-                    kind,
-                    parent_attempt_id,
-                    actual_model,
-                ):
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT, "Attempt identity was reused.", 409
-                    )
-                return existing
+
+    async def cancel_model_start(
+        self,
+        invocation_id: str,
+        execution_key: str,
+        *,
+        generation: int,
+        parent_attempt_id: str | None,
+        model_ref: str | None,
+    ) -> None:
+        """Audit cancellation before dispatch without publishing a context or assistant stream."""
+        async with self.database.transaction() as transaction:
+            await self._start_attempt(
+                transaction,
+                invocation_id,
+                execution_key,
+                "model",
+                parent_attempt_id,
+                model_ref,
+                cancelled_generation=generation,
+            )
+
+    async def _start_attempt(
+        self,
+        transaction: Transaction,
+        invocation_id: str,
+        execution_key: str,
+        kind: Literal["graph", "model", "tool"],
+        parent_attempt_id: str | None,
+        model_ref: str | None,
+        *,
+        cancelled_generation: int | None = None,
+    ) -> Attempt:
+        invocation = await get_invocation(transaction.connection, invocation_id)
+        actual_model = model_ref or invocation.model_ref if kind == "model" else None
+        if kind != "model" and model_ref is not None:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Only model attempts name a model.", 422)
+        run = run_record(await run_row(transaction.connection, invocation.run_id))
+        value = await transaction.connection.scalar(
+            select(tables.attempts.c.snapshot_json).where(
+                tables.attempts.c.run_id == run.id,
+                tables.attempts.c.execution_key == execution_key,
+            )
+        )
+        if value is not None:
+            existing = Attempt.model_validate(value)
+            if (
+                existing.invocation_id,
+                existing.kind,
+                existing.parent_attempt_id,
+                existing.model_ref,
+            ) != (
+                invocation_id,
+                kind,
+                parent_attempt_id,
+                actual_model,
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "Attempt identity was reused.", 409
+                )
+            return existing
+        if cancelled_generation is None:
             require_running(run, invocation.generation)
-            if invocation.status != "running":
+        else:
+            # Only a terminal receipt may be added after cancellation. This path never
+            # returns dispatch authority or changes an existing request with the same key.
+            check_identity(run, generation=cancelled_generation)
+            if (
+                kind != "model"
+                or invocation.generation != cancelled_generation
+                or run.status not in ("running", "cancelling")
+            ):
                 raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The invocation has stopped.", 409
+                    ErrorCode.DEPENDENCY_CONFLICT, "The model request is no longer current.", 409
                 )
-            if parent_attempt_id is not None:
-                parent = await get_attempt(transaction.connection, parent_attempt_id)
-                if parent.run_id != run.id:
-                    raise ServiceError(
-                        ErrorCode.INVALID_REQUEST, "The parent attempt has a different run.", 422
-                    )
-            number = 1 + int(
-                await transaction.connection.scalar(
-                    select(tables.attempts.c.attempt_number)
-                    .where(
-                        tables.attempts.c.run_id == run.id,
-                        tables.attempts.c.invocation_id == invocation_id,
-                        tables.attempts.c.kind == kind,
-                    )
-                    .order_by(tables.attempts.c.ordinal.desc())
-                    .limit(1)
+        if invocation.status != "running":
+            raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The invocation has stopped.", 409)
+        if parent_attempt_id is not None:
+            parent = await get_attempt(transaction.connection, parent_attempt_id)
+            if parent.run_id != run.id:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "The parent attempt has a different run.", 422
                 )
-                or 0
+        number = 1 + int(
+            await transaction.connection.scalar(
+                select(tables.attempts.c.attempt_number)
+                .where(
+                    tables.attempts.c.run_id == run.id,
+                    tables.attempts.c.invocation_id == invocation_id,
+                    tables.attempts.c.kind == kind,
+                )
+                .order_by(tables.attempts.c.ordinal.desc())
+                .limit(1)
             )
-            now = utc_now()
-            attempt = Attempt(
-                id=new_id("attempt"),
-                created_at=now,
-                updated_at=now,
+            or 0
+        )
+        now = utc_now()
+        attempt = Attempt(
+            id=new_id("attempt"),
+            created_at=now,
+            updated_at=now,
+            run_id=run.id,
+            invocation_id=invocation_id,
+            kind=kind,
+            attempt_number=number,
+            parent_attempt_id=parent_attempt_id,
+            model_ref=actual_model,
+        )
+        await transaction.connection.execute(
+            insert(tables.attempts).values(
+                ordinal=await next_ordinal(transaction, tables.attempts, run.id),
+                id=attempt.id,
+                version=1,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
                 run_id=run.id,
                 invocation_id=invocation_id,
+                parent_attempt_id=parent_attempt_id,
+                execution_key=execution_key,
                 kind=kind,
                 attempt_number=number,
-                parent_attempt_id=parent_attempt_id,
-                model_ref=actual_model,
+                status="running",
+                snapshot_json=attempt.model_dump(mode="json"),
             )
-            await transaction.connection.execute(
-                insert(tables.attempts).values(
-                    ordinal=await next_ordinal(transaction, tables.attempts, run.id),
-                    id=attempt.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    run_id=run.id,
-                    invocation_id=invocation_id,
-                    parent_attempt_id=parent_attempt_id,
-                    execution_key=execution_key,
-                    kind=kind,
-                    attempt_number=number,
-                    status="running",
-                    snapshot_json=attempt.model_dump(mode="json"),
-                )
-            )
-            await execution_event(
-                transaction,
-                run,
-                invocation,
-                "attempt.started",
-                {
-                    "attempt_id": attempt.id,
-                    "kind": kind,
-                    "attempt_number": number,
-                    "status": "running",
-                    "model_ref": actual_model,
-                },
+        )
+        await execution_event(
+            transaction,
+            run,
+            invocation,
+            "attempt.started",
+            {
+                "attempt_id": attempt.id,
+                "kind": kind,
+                "attempt_number": number,
+                "status": "running",
+                "model_ref": actual_model,
+            },
+            attempt.id,
+        )
+        if cancelled_generation is not None:
+            return await self.finish_attempt(
                 attempt.id,
+                "cancelled",
+                error=Diagnostic(
+                    code="model_cancelled",
+                    severity="error",
+                    message="The model request was cancelled during input capture.",
+                ),
+                transaction=transaction,
             )
-            return attempt
+        return attempt
 
     async def finish_attempt(
         self,

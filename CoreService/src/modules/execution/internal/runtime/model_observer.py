@@ -47,7 +47,7 @@ from zeekagent.modules.execution.internal.runtime.output_measurement import (
     OutputMeasurement,
     output_measurements,
 )
-from zeekagent.modules.storage.api.contexts import ContextService
+from zeekagent.modules.storage.api.contexts import ContextService, ModelRegistration
 from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.api.message_streams import MessageStreams
 from zeekagent.modules.storage.api.runtime_notices import RuntimeNotices
@@ -338,64 +338,59 @@ class ModelObserver(AsyncCallbackHandler):
             ],
         ]
 
-        async def register_call() -> None:
-            async with self.journal.database.transaction() as transaction:
-                attempt = await self.journal.begin_attempt(
-                    self.invocation_id,
-                    "model:" + str(run_id),
-                    kind="model",
-                    parent_attempt_id=self.parent_attempt_id,
-                    model_ref=model_ref,
-                    transaction=transaction,
-                )
-                initial = self.first_request() if self.first_request is not None else None
-                await self.contexts.capture(
-                    attempt.id,
-                    output_budget_tokens=output_budget,
-                    model_profile=profile,
-                    model_ref=model_ref,
-                    message_sources=message_sources,
-                    memory_sources=memory_sources,
-                    skill_names=skill_names,
-                    skill_sources=skill_sources,
-                    instruction_sources=instruction_sources,
-                    checkpoint_sources=checkpoint_sources,
-                    input_digest=input_digest,
-                    estimated_tokens=estimate.total,
-                    diagnostics=[
-                        *self.context_diagnostics,
-                        *([initial] if initial is not None else []),
-                        *diagnostics,
-                    ],
-                    transaction=transaction,
-                )
-                message = (
-                    await self.streams.open(
-                        attempt.id, source_ids=source_ids, transaction=transaction
-                    )
-                    if self.stream_outputs
-                    else None
-                )
-                self.first_request = None
-            self.calls[str(run_id)] = ObservedModelCall(
-                attempt.id,
-                model_ref=model_ref,
-                estimated_input=estimate.total,
-                image_inputs=estimate.image_inputs,
-                image_adjustment=estimate.image_adjustment,
-                calibration_revision=revision,
+        registration = await ModelRegistration.prepare(
+            self.journal,
+            self.invocation_id,
+            "model:" + str(run_id),
+            streams=self.streams if self.stream_outputs else None,
+            parent_attempt_id=self.parent_attempt_id,
+            source_ids=source_ids,
+        )
+        try:
+            initial = self.first_request() if self.first_request is not None else None
+            await self.contexts.capture(
+                registration,
                 output_budget_tokens=output_budget,
-                structured_output=contract is not None,
-                message_id=message.id if message is not None else None,
-                tool_names=estimate.tool_names,
-                tools_parameter_present=estimate.tools_parameter_present,
-                sealed=not self.stream_outputs,
-                measurement=measurements.start(attempt.id, self.invocation_id, started),
-                workflow_stage=current_model_stage.get() if self.stream_outputs else None,
+                model_profile=profile,
+                model_ref=model_ref,
+                message_sources=message_sources,
+                memory_sources=memory_sources,
+                skill_names=skill_names,
+                skill_sources=skill_sources,
+                instruction_sources=instruction_sources,
+                checkpoint_sources=checkpoint_sources,
+                input_digest=input_digest,
+                estimated_tokens=estimate.total,
+                diagnostics=[
+                    *self.context_diagnostics,
+                    *([initial] if initial is not None else []),
+                    *diagnostics,
+                ],
             )
-
-        # Cancellation must not strand a committed attempt outside the finalizer's registry.
-        await complete_cleanup(register_call())
+        except asyncio.CancelledError:
+            await registration.cancelled(model_ref)
+            raise
+        finally:
+            # Registration and cancelling the caller may race after the SQLite commit.
+            # Only a committed receipt belongs to the stream finalizer.
+            if (receipt := registration.receipt) is not None:
+                self.first_request = None
+                self.calls[str(run_id)] = ObservedModelCall(
+                    receipt.attempt_id,
+                    model_ref=model_ref,
+                    estimated_input=estimate.total,
+                    image_inputs=estimate.image_inputs,
+                    image_adjustment=estimate.image_adjustment,
+                    calibration_revision=revision,
+                    output_budget_tokens=output_budget,
+                    structured_output=contract is not None,
+                    message_id=receipt.message_id,
+                    tool_names=estimate.tool_names,
+                    tools_parameter_present=estimate.tools_parameter_present,
+                    sealed=not self.stream_outputs,
+                    measurement=measurements.start(receipt.attempt_id, self.invocation_id, started),
+                    workflow_stage=current_model_stage.get() if self.stream_outputs else None,
+                )
 
     async def on_stream_event(self, event: Any, *, run_id: UUID, **kwargs: Any) -> None:
         call = self.calls.get(str(run_id))

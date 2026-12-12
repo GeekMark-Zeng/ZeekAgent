@@ -12,6 +12,7 @@ from tests.api.test_copy_dispatch import occupied_writer
 from tests.api.test_events import app as app
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
 
@@ -179,3 +180,42 @@ async def test_request_audit_allows_concurrent_work_while_processing_input(
             status_work.cancel()
         await asyncio.gather(status_work, return_exceptions=True)
         await observer.finalize(cancelled=True)
+
+
+async def test_cancelled_input_capture_cannot_claim_another_generation(observed):
+    run, observer, _ = observed
+    with pytest.raises(ServiceError) as error:
+        await observer.journal.cancel_model_start(
+            observer.invocation_id,
+            "model:" + str(uuid4()),
+            generation=run.generation + 1,
+            parent_attempt_id=None,
+            model_ref=None,
+        )
+    assert error.value.code == ErrorCode.RUN_GENERATION_CONFLICT
+    page = await ExecutionReads(observer.journal.database).page(
+        run.id, "attempts", limit=10, cursor=None, snapshot_cursor=None
+    )
+    assert not page.items
+
+
+async def test_late_capture_cancellation_cannot_replace_an_existing_attempt(observed):
+    run, observer, projection = observed
+    identifier = uuid4()
+    await observer.on_chat_model_start(
+        {}, [[HumanMessage(content="Inspect the report.")]], run_id=identifier
+    )
+    try:
+        await observer.journal.cancel_model_start(
+            observer.invocation_id,
+            "model:" + str(identifier),
+            generation=run.generation,
+            parent_attempt_id=None,
+            model_ref=None,
+        )
+        page = await ExecutionReads(observer.journal.database).page(
+            run.id, "attempts", limit=10, cursor=None, snapshot_cursor=None
+        )
+        assert [(item["kind"], item["status"]) for item in page.items] == [("model", "running")]
+    finally:
+        await projection.finalize(cancelled=True)
