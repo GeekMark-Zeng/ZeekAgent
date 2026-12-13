@@ -27,6 +27,7 @@ from zeekagent.modules.capabilities.processes.api.container_engine import (
     verify_container,
 )
 from zeekagent.modules.capabilities.processes.api.container_stream import ContainerStream
+from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.contracts.api.threads import joined_thread
 
 
@@ -144,6 +145,27 @@ class ContainerMcpTransport(ClientTransport):
         self.channel, self.authorize = channel, authorize
         self.proxy: EgressBridge | None = None
 
+    async def _authorize(self) -> None:
+        # AnyIO keeps cancelling a closing task group at every await. Let the check
+        # receive one cancellation and return its database connection before exit.
+        async def check() -> None:
+            await self.authorize()
+
+        await anyio.lowlevel.checkpoint_if_cancelled()
+        pending = asyncio.create_task(check())
+        try:
+            await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            pending.cancel()
+
+            async def drain() -> None:
+                await asyncio.gather(pending, return_exceptions=True)
+
+            with anyio.CancelScope(shield=True):
+                await complete_cleanup(drain())
+            raise
+        await anyio.lowlevel.checkpoint_if_cancelled()
+
     @asynccontextmanager
     async def connect_session(
         self, *, transport_options: TransportOptions | None = None, **session_kwargs: Any
@@ -195,7 +217,7 @@ class ContainerMcpTransport(ClientTransport):
         async def send() -> None:
             async with outgoing:
                 async for message in outgoing:
-                    await self.authorize()
+                    await self._authorize()
                     data = (
                         message.message.model_dump_json(by_alias=True, exclude_none=True).encode(
                             "utf-8"
@@ -213,18 +235,18 @@ class ContainerMcpTransport(ClientTransport):
         async def heartbeat() -> None:
             while not channel.closed:
                 await asyncio.sleep(channel.spec.settings.heartbeat_seconds)
-                await self.authorize()
+                await self._authorize()
                 if self.proxy is not None:
                     self.proxy.check()
                 await channel.renew()
 
         try:
-            await self.authorize()
+            await self._authorize()
             await channel.open()
             if channel.spec.network_targets:
 
                 async def authorize_target(target: NetworkTarget) -> None:
-                    await self.authorize()
+                    await self._authorize()
 
                 self.proxy = EgressBridge(
                     ProxyChannel(

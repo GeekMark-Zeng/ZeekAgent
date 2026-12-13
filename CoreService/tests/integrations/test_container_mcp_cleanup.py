@@ -3,6 +3,7 @@
 import asyncio
 import socket
 import threading
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +26,55 @@ def spec(tmp_path):
         "operation",
         "zeek-mcp-test",
     )
+
+
+async def test_disconnect_drains_interrupted_authorization_without_writing(tmp_path):
+    channel = ContainerMcpChannel(spec(tmp_path), ["python"], {}, 1024)
+    reading, released = asyncio.Event(), asyncio.Event()
+    closed = threading.Event()
+    writes = []
+
+    async def opened():
+        pass
+
+    async def close():
+        channel.closed = True
+        closed.set()
+
+    def read_frame():
+        assert closed.wait(3)
+        return None
+
+    channel.open = opened
+    channel.close = close
+    channel.write = writes.append
+    channel.read_frame = read_frame
+
+    async def authorize():
+        if not sending:
+            return
+        reading.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            # Returning a database lease needs an async checkpoint even during teardown.
+            await asyncio.sleep(0)
+            released.set()
+
+    @asynccontextmanager
+    async def session(*, read_stream, write_stream):
+        yield write_stream
+
+    sending = False
+    transport = ContainerMcpTransport(channel, authorize)
+    async with asyncio.timeout(3):
+        async with transport.connect_session(
+            transport_options=SimpleNamespace(session_class=session)
+        ) as stream:
+            sending = True
+            await stream.send(object())
+            await reading.wait()
+    assert released.is_set() and not writes
 
 
 async def test_closing_a_partial_frame_returns_eof(tmp_path):
