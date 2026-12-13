@@ -26,8 +26,8 @@ _UI = re.compile(
     re.I,
 )
 _RESULT = re.compile(r"^(?P<name>test_\w+) \((?P<owner>[\w.]+)\) \.\.\. ok\s*$", re.M)
-# unittest emits the optional short description on a separate line. Only the
-# candidate catalog uses it. The native CLI witness still requires its own proof.
+# unittest emits the optional short description on a separate line. Matching
+# an executed method does not grant a native transaction witness.
 _DESCRIBED = re.compile(
     r"^(test_\w+ \([\w.]+\))\r*\n(?!test_\w+ \()[^\r\n]{1,1024} \.\.\. ok\r*$", re.M
 )
@@ -274,22 +274,113 @@ def unittest_witness(
     return (entry, count) if count else None
 
 
-async def cli_witnesses(
+def _verbose_unittest(action: Mapping[str, Any]) -> bool:
+    argv = action.get("argv") or []
+    return (
+        action.get("tool") == "run_validation"
+        and action.get("execution_scope") == "readonly_snapshot"
+        and argv[1:3] == ["-m", "unittest"]
+        and bool(
+            re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I)
+        )
+        and any(arg == "--verbose" or re.fullmatch("-v+", arg) for arg in argv[3:])
+    )
+
+
+def _method_index(paths: Sequence[str], log: str) -> dict[tuple[str, str], str | None]:
+    """Index the full receipt, not the small list of suggestions sent to the model."""
+    modules: dict[str, list[str]] = {}
+    for path in paths:
+        file = PurePosixPath(path)
+        if file.suffix == ".py":
+            modules.setdefault(file.stem, []).append(path)
+    names: dict[tuple[str, str], str | None] = {}
+    for match in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", log)):
+        owner, method = match["owner"], match["name"]
+        # Older unittest versions print the qualified class without the method.
+        full = owner if owner.endswith("." + method) else f"{owner}.{method}"
+        parts = full.rsplit(".", 3)
+        if len(parts) < 3 or len(full) > 2048:
+            continue
+        module, cls = parts[-3:-1]
+        candidates = modules.get(module, [])
+        if len(candidates) != 1:
+            continue
+        for alias in {full, method, f"{cls}.{method}", f"{module}.{method}", ".".join(parts[-3:])}:
+            key = candidates[0], alias
+            names[key] = full if names.get(key, full) == full else None
+    return names
+
+
+def _bind_methods(
+    report: VerificationReport, indexes: dict[str, dict[tuple[str, str], str | None]]
+) -> VerificationReport:
+    """Resolve aliases before either user-outcome or distinct behavior evidence is counted."""
+    if not indexes:
+        return report
+    items = list(report.acceptance_items)
+    errors: list[str] = []
+    for index, item in enumerate(items):
+        scenario = item.scenario
+        if item.status != "passed" or not scenario:
+            continue
+        assertions = list(scenario.assertions)
+        for position, ref in enumerate(assertions):
+            if not ref.test_path or not ref.test_name or ref.process_id not in indexes:
+                continue
+            full = indexes[ref.process_id].get((ref.test_path, ref.test_name))
+            if not full:
+                error = (
+                    f"{ref.test_name[:160]!r} does not identify one passing unittest in "
+                    f"{ref.test_path[:160]!r} for this receipt. Cite the exact executed "
+                    "module.Class.method from its complete verbose output."
+                )
+                errors.append(error)
+                items[index] = item.model_copy(update={"status": "blocked", "evidence": error})
+                break
+            assertions[position] = ref.model_copy(update={"test_name": full})
+        else:
+            if assertions != scenario.assertions:
+                items[index] = item.model_copy(
+                    update={"scenario": scenario.model_copy(update={"assertions": assertions})}
+                )
+    if not errors:
+        return report.model_copy(update={"acceptance_items": items})
+    return report.model_copy(
+        update={
+            "acceptance_items": items,
+            "status": "failed" if report.status == "failed" else "blocked",
+            "summary": (report.summary + "\n" + " ".join(dict.fromkeys(errors)))[:32768],
+            "user_answer": None,
+        }
+    )
+
+
+async def command_evidence(
     queries: ReportReceiptQueries,
     store: SnapshotWriter | None,
     entry: str | None,
     report: VerificationReport,
     records: list[Process],
     actions: dict[str, dict[str, Any]],
-) -> Witnesses:
-    if not entry or store is None:
-        return {}
+) -> tuple[VerificationReport, Witnesses]:
+    verbose = {
+        ref.process_id
+        for item in report.acceptance_items
+        if item.status == "passed" and item.scenario
+        for ref in item.scenario.assertions
+        if ref.test_path and _verbose_unittest(actions.get(ref.process_id, {}))
+    }
+    indexes: dict[str, dict[tuple[str, str], str | None]] = {pid: {} for pid in verbose}
+    if store is None:
+        return _bind_methods(report, indexes), {}
     refs = {
         (ref.process_id, ref.test_path, ref.test_name)
         for item in report.acceptance_items
         if item.status == "passed" and item.scenario
         for ref in item.scenario.assertions
-        if ref.test_path
+        if entry
+        and ref.test_path
         and ref.test_name
         and entry in item.dependency_paths
         and ref.test_path in item.dependency_paths
@@ -298,10 +389,12 @@ async def cli_witnesses(
         and entry in (actions[ref.process_id].get("closed_input_paths") or [])
         and ref.test_path in (actions[ref.process_id].get("closed_input_paths") or [])
     }
-    if not refs:
-        return {}
-    ids = {pid for pid, _, _ in refs}
-    wanted = {p.id: p for p in records if p.id in ids and p.stderr_artifact_id}
+    if not refs and not verbose:
+        return report, {}
+    native_ids = {pid for pid, _, _ in refs}
+    wanted = {
+        p.id: p for p in records if (p.id in native_ids or p.id in verbose) and p.stderr_artifact_id
+    }
     metadata = await queries.command_test_inputs(frozenset(wanted))
     output: dict[str, str] = {}
     for pid, (_, log) in metadata.items():
@@ -320,9 +413,16 @@ async def cli_witnesses(
             data = await asyncio.to_thread(store.blobs.read, log["digest"], log["byte_length"])
         except (OSError, ValueError, ServiceError):
             continue
-        output[process.id] = "\n".join(
-            m[0] for m in _RESULT.finditer(data.decode("utf-8", "replace"))
-        )
+        stderr = data.decode("utf-8", "replace")
+        if pid in verbose:
+            indexes[pid] = await asyncio.to_thread(
+                _method_index, actions[pid].get("closed_input_paths") or [], stderr
+            )
+        if pid in native_ids:
+            output[pid] = "\n".join(m[0] for m in _RESULT.finditer(stderr))
+    report = _bind_methods(report, indexes)
+    if not entry:
+        return report, {}
     results: Witnesses = {}
     files: dict[tuple[str, str], str] = {}
     for pid, path, name in refs:
@@ -344,5 +444,7 @@ async def cli_witnesses(
         if witness := await asyncio.to_thread(
             unittest_witness, entry, path, name, files[snapshot, path], output[pid], actions[pid]
         ):
-            results[pid, path, name] = witness
-    return results
+            canonical = indexes[pid].get((path, name)) if pid in indexes else name
+            if canonical:
+                results[pid, path, canonical] = witness
+    return report, results

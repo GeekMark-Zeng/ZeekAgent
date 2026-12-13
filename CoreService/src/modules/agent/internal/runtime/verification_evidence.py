@@ -23,7 +23,7 @@ from zeekagent.domain.verification import (
     enforce_check_requirement,
 )
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
-from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import cli_witnesses
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import command_evidence
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
 from zeekagent.modules.agent.internal.runtime.verification_audits import (
     ScopedAudit,
@@ -567,7 +567,7 @@ async def validate_receipts(
                     }
                 )
                 break
-    witnesses = await cli_witnesses(
+    report, witnesses = await command_evidence(
         ReportReceiptQueries(database, run_id),
         snapshot_store,
         command_entry,

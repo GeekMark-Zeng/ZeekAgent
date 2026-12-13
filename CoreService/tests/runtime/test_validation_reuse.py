@@ -21,18 +21,28 @@ async def validation_run(
     command="check",
     commands=None,
     exit_code=0,
+    unittest_log=None,
 ):
     import zeekagent.modules.agent.internal.runtime.validation_tools as module
 
     runs, driver, *_ = execution
     # Keep the explicit fixture input when the test base is inside an ignored checkout path.
     driver.settings.working_copies.include = ["file.txt", "unrelated.txt"]
+    if unittest_log is not None:
+        driver.settings.working_copies.include.append("test_room.py")
     session = await workspace_session(execution, tmp_path / "project")
     captured = []
     original = module.ValidationTools.execute
 
     async def execute(self, *args, **kwargs):
         captured.append(self.tools)
+        if unittest_log is not None:
+            (self.tools.files.root / "test_room.py").write_text(
+                "import unittest\nclass Rooms(unittest.TestCase):\n"
+                "    def test_book(self): self.assertTrue(True)\n"
+                "    def test_move(self): self.assertTrue(True)\n"
+                "class Other(Rooms): pass\n"
+            )
         if input_paths:
             (self.tools.files.root / "unrelated.txt").write_text("Unrelated input.")
         return await original(self, *args, **kwargs)
@@ -52,14 +62,20 @@ async def validation_run(
                 assert not (cwd / "unrelated.txt").exists()
             content = (cwd / "file.txt").read_bytes()
             await sink("stdout", content)
+            if unittest_log is not None:
+                await sink("stderr", unittest_log)
             return ProcessResult(
-                exit_code, "completed" if exit_code == 0 else "error", content, b""
+                exit_code, "completed" if exit_code == 0 else "error", content, unittest_log or b""
             )
 
     monkeypatch.setattr(module.ValidationTools, "execute", execute)
     monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
     monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner", request.command])
+    if unittest_log is not None:
+        monkeypatch.setattr(
+            module, "shell_command", lambda request: ["python", "-m", "unittest", "-v"]
+        )
     install_transport(
         execution,
         [
