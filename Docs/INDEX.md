@@ -25,7 +25,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-12 | 7542e5d66ed0 |
-| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-25 | 6d4e55179fdc |
+| [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-25 | d3fbb723d036 |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-12-12 | d9da878eb0ca |
 | [当前系统架构](design/architecture/system.md) | current | 2026-12-12 | 25522a11527c |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -41,11 +41,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | a433ef8e8de5 |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | c743d0ab918b |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-12-12 | cb9dbab7052c |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-11-05 | 5a505071551b |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-13 | 5023d09fe18c |
 
 ## implementation/core-service
 
@@ -54,8 +54,8 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-12-13 | d2f39aaaf7e4 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-22 | 26872e8f6754 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-12 | 22e55f9d3f0d |
-| [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 9376b623a5ec |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-12 | b30dbb80a27a |
+| [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 0befe0eb0c88 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-11-18 | c2dcdecb23be |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
@@ -64,14 +64,14 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-13 | d926bd307d51 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-03 | 0c54e33df376 |
-| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-11-07 | 1d63f1df94fb |
+| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-12-13 | 61b6405da09e |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-12-12 | d140dd2f3a2c |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-12 | 59cfb30461c4 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-12 | 69a4ab9b0398 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | 83c9e9271c73 |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | 34d1c95ff27e |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-22 | a90638e6c322 |
@@ -108,7 +108,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Studio 桌面桥接协议](reference/studio-ipc.md) | current | 2026-11-06 | 28c2ba939963 |
-| [第三方依赖与分发材料](reference/third-party.md) | current | 2026-11-02 | 3e1e3b8f2e4a |
+| [第三方依赖与分发材料](reference/third-party.md) | current | 2026-12-13 | 4e3ac0041304 |
 
 ## reference/api
 
@@ -131,7 +131,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [并发容量与负载验收](verification/concurrency.md) | current | 2026-12-12 | b5795c41425e |
+| [并发容量与负载验收](verification/concurrency.md) | current | 2026-12-13 | 5ac3d0329a20 |
 | [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-11-08 | 1b00c72b312c |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
 | [当前验证方法与验收要求](verification/README.md) | current | 2026-11-20 | 0628c3b6db83 |

@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-13
 ---
 
 # 并发容量与负载验收
 
 ## 执行架构与事件延迟回归
+
+依赖升级前后各跑三轮，独立重建测试目录，保持原来的名额、期限和工具组合。记录每轮业务耗时以及容量查询、事件循环和全量 GC 的分布，再比较各轮同一指标的中位数。不要同时运行全量测试。检查真实委托时，将模型调用、交付代码运行、正式验收分别记录，认证失败不能算作零耗时或零 Token 的成功任务。示例见[2026-12-13 升级对照记录](../archive/verification/shared/2026-12-13-dependency-upgrade.md)。
 
 在 Windows 的 `CoreService` 目录执行[双目标满载测试](../../CoreService/tests/runtime/test_hyperagent_saturation.py)。测试需要已安装依赖的 StudioClient 和本地 Electron，运行时使用独立测试目录和离线模型。临时配置 24 个主任务名额，等 24 个运行和 10 个模型请求同时在途再放行。
 

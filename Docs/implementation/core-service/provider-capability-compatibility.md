@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-07
+reviewed: 2026-12-13
 ---
 
 # Provider 能力组合、SDK 升级与验证
@@ -84,6 +84,8 @@ Apple SDK 锁按 macOS 26 ARM64 解析；Windows 仍明确拒绝调用，不伪�
 当前目录与根包版本由 `src/data/provider_integrations.json`、`sdk-runtime-locks/` 和安装清单维护，不能从一台旧机器的安装表推导当前版本。升级需要验证实际适配，旧运行继续使用冻结环境，不自动重绑定到新 SDK。
 
 ## 2026-12-13 运行时升级
+
+每次调用按继承的检查点命名空间定位自己的根图。流式工具参数在执行前用原始片段核实 JSON 对象完整性，不能将预览阶段自动补齐的内容当作可执行写入。对于多条并行工具调用，保留错误调用的原始参数供历史恢复，同批的有效操作按原流程授权。OpenAI Responses 的工具声明保留原有 `strict` 语义。识别 HTTP 400 的 `context_length_exceeded` 时走上下文处理流程，不把相同请求作为网络错误重试。直接连接和独立 SDK 都有请求级回归。
 
 按[上游迁移说明](https://docs.langchain.com/oss/python/migrate/event-streaming)切换到 `astream(version="v2")`。只取根图的最终值与中断信息。原生模型回调以 `run_id` 关联已登记请求，分段写入正文、公开推理摘要和工具参数。工具参数只消费 `tool_call_chunks` 一份。最终输出仍受工作流交付阶段约束。连接失败沿原异常路径进入回执核对，不能伪装成远端工具已执行的结果。
 
