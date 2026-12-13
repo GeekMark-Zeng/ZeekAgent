@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from langgraph.stream import ProtocolEvent, StreamTransformer
 from langgraph.types import StateSnapshot
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -14,18 +13,10 @@ from zeekagent.modules.storage.api.transactions import MutationResult, Transacti
 
 
 class WorkflowEvents:
-    before_builtins = True
-
     def __init__(self, kernel: CompiledWorkflow, parent: FileToolMiddleware) -> None:
         self.kernel, self.parent = kernel, parent
         self.active: dict[str, dict[str, Any]] = {}
-        self.root_scope: tuple[str, ...] | None = None
         self.inherited_records: set[str] = set()
-
-    def __call__(self, scope: tuple[str, ...]) -> StreamTransformer:
-        if self.root_scope is None:
-            self.root_scope = scope
-        return WorkflowTaskTransformer(scope, self)
 
     def locate(
         self, namespace: list[str], native_name: str
@@ -47,15 +38,13 @@ class WorkflowEvents:
                     return kernel, path, name, stage
         return None
 
-    async def consume(self, event: ProtocolEvent, *, base_namespace: tuple[str, ...] = ()) -> None:
+    async def consume(self, event: dict[str, Any]) -> None:
         if event["method"] != "tasks":
             return
         params = event["params"]
         data = params["data"]
         namespace = params["namespace"]
-        if tuple(namespace[: len(base_namespace)]) != base_namespace:
-            return
-        found = self.locate(namespace[len(base_namespace) :], data["name"])
+        found = self.locate(namespace, data["name"])
         if found is None:
             return
         kernel, path, name, stage = found
@@ -138,20 +127,3 @@ class WorkflowEvents:
                     "status": "completed",
                 }
             )
-
-
-class WorkflowTaskTransformer(StreamTransformer):
-    before_builtins = True
-    required_stream_modes = ("tasks",)
-
-    def __init__(self, scope: tuple[str, ...], events: WorkflowEvents) -> None:
-        super().__init__(scope)
-        self.events = events
-
-    def init(self) -> dict[str, Any]:
-        return {}
-
-    async def aprocess(self, event: ProtocolEvent) -> bool:
-        if self.scope == self.events.root_scope:
-            await self.events.consume(event, base_namespace=self.scope)
-        return True

@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 from pydantic import JsonValue
 
@@ -204,6 +204,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.image_calibrations: dict[str, ImageCalibration] = {}
         self.stream_outputs = stream_outputs
         self.completion_callback: Callable[[str], Awaitable[None]] | None = None
+        self.chunk_callback: Callable[[str, AIMessageChunk], Awaitable[None]] | None = None
         self.first_request = first_request
 
     def retry(self, key: str, attempt: int, maximum: int, error: Exception | None) -> None:
@@ -412,8 +413,14 @@ class ModelObserver(AsyncCallbackHandler):
         **kwargs: Any,
     ) -> None:
         call = self.calls.get(str(run_id))
-        if call is not None and call.measurement is not None:
-            message = getattr(chunk, "message", None)
+        if call is None:
+            return
+        message = getattr(chunk, "message", None)
+        if isinstance(message, AIMessageChunk) and self.chunk_callback and not call.sealed:
+            # Stream-mode message metadata does not carry the model call's run_id.
+            # Bind each delta here, while the provider callback still has that identity.
+            await self.chunk_callback(str(run_id), message)
+        if call.measurement is not None:
             if not isinstance(message, AIMessage) and isinstance(token, list):
                 message = AIMessage(content=token)
             call.measurement.chunk(

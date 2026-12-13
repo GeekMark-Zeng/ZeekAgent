@@ -105,6 +105,12 @@ def safe_error_details(error: BaseException) -> dict[str, Any]:
         if type(status) is int and 400 <= status <= 599:
             result.setdefault("http_status", status)
         if isinstance(body, dict):
+            if result.get("http_status") == 400 and any(
+                body.get(key) == "context_length_exceeded" for key in ("code", "type")
+            ):
+                # New clients can omit the provider code from the exception text.
+                result["reason"] = "context_limit_exceeded"
+                break
             parameter = body.get("param")
             if isinstance(parameter, str) and parameter in PARAMETERS:
                 result["parameter"] = parameter

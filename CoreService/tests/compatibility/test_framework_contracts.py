@@ -17,10 +17,12 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.store.sqlite import AsyncSqliteStore
 from langgraph.types import Command, interrupt
 
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
+
 pytestmark = pytest.mark.compatibility
 
 
-async def test_nested_agent_v3_stream_and_store_survive_shared_database_reopen(tmp_path: Path):
+async def test_nested_agent_stream_and_store_survive_shared_database_reopen(tmp_path: Path):
     database = str(tmp_path / "shared.db")
     config = {"configurable": {"thread_id": "compatibility-thread"}}
     model = FakeMessagesListChatModel(responses=[AIMessage(content="Pinned agent completed.")])
@@ -36,14 +38,17 @@ async def test_nested_agent_v3_stream_and_store_survive_shared_database_reopen(t
         await store.setup()
         await store.aput(("users", "local", "memories"), "fact", {"content": "Retained fact"})
         graph = builder.compile(checkpointer=saver, store=store)
-        stream = await graph.astream_events(
+        events = []
+
+        async def record(event):
+            events.append(event)
+
+        output = await stream_graph(
+            graph,
             {"messages": [HumanMessage(content="Run the compatibility contract.")]},
             config,
-            version="v3",
+            consume=record,
         )
-        async with stream:
-            events = [event async for event in stream]
-            output = await stream.output()
         assert output["messages"][-1].content == "Pinned agent completed."
         assert any(event["method"] == "messages" for event in events)
         assert any(event["params"]["namespace"] for event in events)

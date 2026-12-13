@@ -4,7 +4,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import ceil, floor
-from time import monotonic
+from time import perf_counter
 from typing import Any, Literal
 from weakref import WeakKeyDictionary
 
@@ -116,7 +116,7 @@ class OutputMeasurement:
 
 
 class OutputMeasurements:
-    def __init__(self, clock: Callable[[], float] = monotonic) -> None:
+    def __init__(self, clock: Callable[[], float] = perf_counter) -> None:
         self.clock = clock
         self.recent: dict[str, deque[tuple[float, int]]] = {}
         self.active: dict[str, OutputMeasurement] = {}

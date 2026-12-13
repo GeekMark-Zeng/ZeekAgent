@@ -11,6 +11,7 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.workflow_resources import WorkflowCallInput, WorkflowRunBinding
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.task_results import InvocationOutcome
 from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
@@ -209,12 +210,13 @@ class WorkflowTools(TaskExecutor):
                 "invocation_id": invocation.id,
                 "config_digest": run.config_digest,
             }
-            async with await kernel.graph.astream_events(
-                initial, context=context, version="v3", transformers=[events]
-            ) as stream:
-                async for event in stream:
-                    await context.consume(dict(event))
-                response = await stream.output()
+            response = await stream_graph(
+                kernel.graph,
+                initial,
+                context=context,
+                consume=context.consume,
+                tasks=events.consume,
+            )
             if response is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The workflow produced no retained output.", 409

@@ -156,7 +156,7 @@ class WorkflowIteration(GraphIteration):
             consume=context.consume,
             capture_boundary=parent.capture_boundary,
             interrupt_after="*" if resume and resume.get("workflow_step") else None,
-            transformers=[node_events],
+            tasks=node_events.consume,
         )
 
     async def reconcile(self, checkpoint: StateSnapshot) -> None:

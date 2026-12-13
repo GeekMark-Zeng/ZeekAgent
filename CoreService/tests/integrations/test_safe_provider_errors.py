@@ -23,6 +23,16 @@ def rejected(body):
     )
 
 
+def test_structured_context_error_is_recognized_without_exporting_provider_content():
+    error = rejected({"error": {"message": "private", "code": "context_length_exceeded"}})
+    assert safe_error_details(error) == {"http_status": 400, "reason": "context_limit_exceeded"}
+
+
+def test_untrusted_free_text_cannot_request_context_compression():
+    error = rejected({"message": "context_length_exceeded", "code": "unrelated"})
+    assert safe_error_details(error) == {"http_status": 400}
+
+
 def test_unsupported_tool_choice_has_actionable_sanitized_details():
     error = rejected(
         {

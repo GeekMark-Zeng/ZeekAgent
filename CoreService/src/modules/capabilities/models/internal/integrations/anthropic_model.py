@@ -79,6 +79,8 @@ class ManagedChatAnthropic(ChatAnthropic):
         return super()._make_message_chunk_from_anthropic_event(
             event,
             stream_usage=stream_usage,
-            coerce_content_to_string=coerce_content_to_string,
+            # Empty string boundaries are normalized to text at index zero in v1.
+            # Keep the provider's typed blocks so the first tool call owns that index.
+            coerce_content_to_string=False,
             block_start_event=block_start_event,
         )

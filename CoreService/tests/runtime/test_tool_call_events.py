@@ -14,6 +14,7 @@ from tests.runtime.test_graph_stream import observed as observed
 from tests.runtime.tool_call_protocols import ARGUMENTS, GatedToolStream
 from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
 from zeekagent.modules.agent.internal.runtime.delivery_stage import WorkflowStageMiddleware
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 
@@ -49,26 +50,26 @@ async def test_native_tool_argument_stream_and_snapshot_preserve_the_same_block(
             model,
             middleware=[WorkflowStageMiddleware(run, "implementation")] if workflow_gated else [],
         )
+
+        async def observe(event):
+            nonlocal captured
+            await projection.consume(event)
+            chunk = event["params"]["data"][0]
+            for part in getattr(chunk, "tool_call_chunks", []):
+                if captured is None and part.get("args") == '{"path":':
+                    await projection.flush()
+                    captured = await RunSnapshotService(app.state.connections.business).capture(
+                        run.id
+                    )
+                    provider_stream.release.set()
+
         try:
-            async with await compiled.astream_events(
+            await stream_graph(
+                compiled,
                 {"messages": [HumanMessage(content="Read the file.")]},
                 {"configurable": {"thread_id": run.thread_id}},
-                version="v3",
-            ) as stream:
-                async for event in stream:
-                    await projection.consume(event)
-                    if event["method"] == "messages" and isinstance(
-                        event["params"]["data"][0], dict
-                    ):
-                        payload = event["params"]["data"][0]
-                        fields = payload.get("delta", {}).get("fields", {})
-                        if captured is None and fields.get("args") == '{"path":':
-                            await projection.flush()
-                            captured = await RunSnapshotService(
-                                app.state.connections.business
-                            ).capture(run.id)
-                            provider_stream.release.set()
-                await stream.output()
+                consume=observe,
+            )
         finally:
             provider_stream.release.set()
             await projection.finalize()

@@ -188,7 +188,7 @@ async def test_final_response_preserves_user_constraints_and_conclusions_without
 
 async def test_final_response_keeps_compressed_memory_and_does_not_invent_a_delivery():
     memory = AIMessage(
-        content="Earlier verified facts.", additional_kwargs={"zeek_summary_artifact": "s"}
+        id=None, content="Earlier verified facts.", additional_kwargs={"zeek_summary_artifact": "s"}
     )
 
     async def handler(request):
@@ -201,10 +201,30 @@ async def test_final_response_keeps_compressed_memory_and_does_not_invent_a_deli
             model=FakeListChatModel(responses=[]),
             messages=[
                 memory,
-                HumanMessage(content="Check only."),
+                HumanMessage(content="Check only.", id=None),
                 AIMessage(content="Blocked.", id="check"),
             ],
         ),
+        handler,
+    )
+
+
+async def test_final_response_preserves_generated_message_ids_without_inventing_a_delivery():
+    memory = AIMessage(
+        content="Earlier verified facts.", additional_kwargs={"zeek_summary_artifact": "s"}
+    )
+    user = HumanMessage(content="Check only.")
+    blocked = AIMessage(content="Blocked.", id="check")
+    assert memory.id and user.id and memory.id != user.id
+    expected = [memory.id, user.id, "check"]
+
+    async def handler(request):
+        assert request.messages == [memory, user, blocked]
+        assert [message.id for message in request.messages] == expected
+        return ModelResponse(result=[AIMessage(content="The required check remains blocked.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=[memory, user, blocked]),
         handler,
     )
 

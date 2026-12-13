@@ -32,6 +32,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileToolMiddleware,
 )
 from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_requirements
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.review_progress import ReviewProgressMiddleware
 from zeekagent.modules.agent.internal.runtime.task_failures import (
     TaskFailureBoundary,
@@ -620,12 +621,9 @@ class ObservedAgentInvocation:
                                 )
                             ]
                     with budget_boundary("agent", config["recursion_limit"]):
-                        async with await graph.astream_events(
-                            child_input, config, version="v3"
-                        ) as stream:
-                            async for event in stream:
-                                await projection.consume(dict(event))
-                            response = await stream.output()
+                        response = await stream_graph(
+                            graph, child_input, config, consume=projection.consume
+                        )
                     checkpoint = await graph.aget_state(config)
                     from zeekagent.modules.storage.api.agent_task_mailbox import AgentTaskMailbox
                     from zeekagent.modules.storage.api.agent_task_repository import (

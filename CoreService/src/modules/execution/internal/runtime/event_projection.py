@@ -1,10 +1,10 @@
-"""Project native v3 message events into the service's durable output protocol."""
+"""Project owned model chunks and graph message events into the durable output protocol."""
 
 import asyncio
 from time import monotonic
 from typing import Any, Literal
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
 
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -26,9 +26,68 @@ class GraphEventProjection:
         self.last_flush: dict[str, float] = {}
         self.streamed: set[str] = set()
         self.finished: set[str] = set()
-        self.block_indices: dict[str, dict[tuple[str, int], int]] = {}
+        self.block_indices: dict[str, dict[tuple[str, int | str], int]] = {}
+        self.sequence = 0
+        self.chunked: set[str] = set()
         self.lock = asyncio.Lock()
         observer.completion_callback = self.complete
+        observer.chunk_callback = self.consume_chunk
+
+    async def consume_chunk(self, native_id: str, chunk: AIMessageChunk) -> None:
+        async with self.lock:
+            call = self.observer.calls[native_id]
+            if call.sealed:
+                return
+            self.chunked.add(native_id)
+            fragments: list[StreamFragment | ToolCallFragment] = []
+            for position, block in enumerate(chunk.content_blocks):
+                kind = block["type"]
+                if kind not in {"text", "reasoning"}:
+                    continue
+                index = block.get("index")
+                text = block.get(kind)
+                if not isinstance(text, str) or not text:
+                    continue
+                ordinal = self._block_index(
+                    native_id, kind, index if isinstance(index, (int, str)) else position
+                )
+                if (
+                    kind == "text"
+                    and call.workflow_stage
+                    and not call.workflow_stage.delivery_allowed
+                ):
+                    continue
+                self.sequence += 1
+                fragments.append(
+                    StreamFragment(
+                        event_key=f"chunk:{self.sequence}",
+                        block_index=ordinal,
+                        kind="text" if kind == "text" else "reasoning",
+                        text=text,
+                    )
+                )
+            # Read arguments only from the incremental representation. content_blocks can
+            # also contain the same call, with a different provider-specific block index.
+            for position, part in enumerate(chunk.tool_call_chunks):
+                call.execution_tools_seen = True
+                self.sequence += 1
+                index = part.get("index")
+                fragments.append(
+                    ToolCallFragment(
+                        event_key=f"chunk:{self.sequence}",
+                        block_index=self._block_index(
+                            native_id, "tool_call", position if index is None else index
+                        ),
+                        text=part.get("args") or "",
+                        tool_call_id=part.get("id") or None,
+                        tool_name=part.get("name") or None,
+                        mode="append",
+                    )
+                )
+            if fragments:
+                self.streamed.add(native_id)
+                self.pending.setdefault(native_id, []).extend(fragments)
+                await self._flush_if_ready(native_id)
 
     async def consume(self, event: dict[str, Any]) -> None:
         async with self.lock:
@@ -47,6 +106,9 @@ class GraphEventProjection:
             None,
             self.observer.invocation_id,
         }:
+            return
+        if isinstance(payload, AIMessageChunk):
+            # Already projected by the owning model callback, including nested calls.
             return
         if isinstance(payload, AIMessage):
             await self._complete_message(payload, event["seq"])
@@ -109,7 +171,7 @@ class GraphEventProjection:
             self.finished.add(native_id)
             await self._seal_completed(native_id)
 
-    def _block_index(self, native_id: str, kind: str, index: int) -> int:
+    def _block_index(self, native_id: str, kind: str, index: int | str) -> int:
         # Native tool indices can restart at zero after reasoning or text blocks.
         # Keep persistence indices unique without changing provider call identities.
         indices = self.block_indices.setdefault(native_id, {})
@@ -118,7 +180,7 @@ class GraphEventProjection:
     async def complete(self, native_id: str) -> None:
         """Join the model callback with the independently consumed stream boundary."""
         async with self.lock:
-            if native_id in self.finished:
+            if native_id in self.finished or native_id in self.chunked:
                 await self._seal_completed(native_id)
 
     async def _seal_completed(self, native_id: str) -> None:

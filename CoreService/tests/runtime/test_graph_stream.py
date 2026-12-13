@@ -18,6 +18,7 @@ from tests.api.test_events import app as app
 from tests.api.test_events import seed_run
 from tests.integrations.test_models import STREAMS, binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
 from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
@@ -52,12 +53,12 @@ async def execute(app, run, model, projection, middleware=None):
     compiled = graph(app, model, middleware)
     config = {"configurable": {"thread_id": run.thread_id}}
     try:
-        async with await compiled.astream_events(
-            {"messages": [HumanMessage(content="Hello")]}, config, version="v3"
-        ) as stream:
-            async for event in stream:
-                await projection.consume(event)
-            output = await stream.output()
+        output = await stream_graph(
+            compiled,
+            {"messages": [HumanMessage(content="Hello")]},
+            config,
+            consume=projection.consume,
+        )
     finally:
         await projection.finalize()
     return output, await compiled.aget_state(config)
@@ -167,23 +168,28 @@ async def test_early_native_stream_abort_finalizes_partial_output_and_releases_t
     async with factory.open(binding("openai_chat"), callbacks=[observer]) as model:
         scope = ModelCallScope()
         compiled = graph(app, model, [scope])
-        async with (
-            asyncio.timeout(5),
-            await compiled.astream_events(
-                {"messages": [HumanMessage(content="Hello")]},
-                {"configurable": {"thread_id": run.thread_id}},
-                version="v3",
-            ) as stream,
-        ):
-            async for event in stream:
-                await projection.consume(event)
-                if (
-                    event["method"] == "messages"
-                    and event["params"]["data"][0]["event"] == "content-block-delta"
-                ):
-                    await scope.cancel()
-                    await stream.abort()
-                    break
+        partial = asyncio.Event()
+
+        async def observe(event):
+            await projection.consume(event)
+            if event["method"] == "messages" and event["params"]["data"][0].text == "Hello":
+                partial.set()
+
+        async with asyncio.timeout(5):
+            task = asyncio.create_task(
+                stream_graph(
+                    compiled,
+                    {"messages": [HumanMessage(content="Hello")]},
+                    {"configurable": {"thread_id": run.thread_id}},
+                    consume=observe,
+                )
+            )
+            try:
+                await partial.wait()
+                await scope.cancel()
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
     assert response.closed
     await projection.finalize(cancelled=True)
     messages = await assistant_messages(app, run)

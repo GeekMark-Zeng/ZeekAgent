@@ -55,11 +55,11 @@ DeepSeek 的工具续轮还需要保存原 assistant 消息中的 `reasoning_con
 
 ## 流式输出与执行收尾
 
-部分 SDK 的 v3 工具块索引会在推理或正文之后重新从零计数。消息投影按每次模型请求的内容种类和原生索引分配独立持久块身份，保留原工具调用 ID、参数和事件身份。只有 `additional_kwargs.reasoning_content` 保存推理的原生工具回复，从真实字段补全公开输出，不编造或重复推理内容。
+部分 SDK 的工具块索引会在推理或正文之后重新从零计数。消息投影按每次模型请求的内容种类和原生索引分配独立持久块身份，保留原工具调用 ID、参数和事件身份。只有 `additional_kwargs.reasoning_content` 保存推理的原生工具回复，从真实字段补全公开输出，不编造或重复推理内容。
 
 流式刷新失败仍会收敛模型尝试；先处理全部尝试，再独立封口各消息，避免单个输出错误遗留活动请求。清理或 Invocation 封口失败保留原始安全原因并要求核对记录，不绕过活动工具、未知效果或检查点守卫。本地索引转换不增加模型调用和额外持久化副本。
 
-真实 SDK 的正文、工具、多工具和混合流经过完整 LangGraph v3 与持久化验证。准确故障链、152 项定向结果、真实 DeepSeek 探针和原任务恢复边界见[流式索引冲突修复记录](../../archive/verification/core-service/sdk-stream-finalization-2026-10-18.md)。
+早期版本曾用 LangGraph v3 核对真实 SDK 的正文、工具、多工具和混合流。准确故障链、152 项定向结果、真实 DeepSeek 探针和原任务恢复边界见[流式索引冲突修复记录](../../archive/verification/core-service/sdk-stream-finalization-2026-10-18.md)。
 
 ## SDK 升级与冻结环境
 
@@ -82,6 +82,12 @@ Apple SDK 锁按 macOS 26 ARM64 解析；Windows 仍明确拒绝调用，不伪�
 ## SDK 版本来源
 
 当前目录与根包版本由 `src/data/provider_integrations.json`、`sdk-runtime-locks/` 和安装清单维护，不能从一台旧机器的安装表推导当前版本。升级需要验证实际适配，旧运行继续使用冻结环境，不自动重绑定到新 SDK。
+
+## 2026-12-13 运行时升级
+
+按[上游迁移说明](https://docs.langchain.com/oss/python/migrate/event-streaming)切换到 `astream(version="v2")`。只取根图的最终值与中断信息。原生模型回调以 `run_id` 关联已登记请求，分段写入正文、公开推理摘要和工具参数。工具参数只消费 `tool_call_chunks` 一份。最终输出仍受工作流交付阶段约束。连接失败沿原异常路径进入回执核对，不能伪装成远端工具已执行的结果。
+
+Windows 随包的 15 份锁按具体轮包重新核对，每个包只保留该平台选定发行物的 SHA-256。原先冻结的环境继续按原引用恢复。CoreService 和 13 份随包环境不再使用 `orjson`。Qwen 和 QwQ 当前使用的 [langchain-qwq 0.4.0](https://pypi.org/pypi/langchain-qwq/0.4.0/json) 仍强制依赖 `orjson` 及 `json-repair<0.54`，两者保留在各自独立的 SDK 环境内。不要将这两个环境用于处理不可信的第三方模式。后续需随上游解除限制后重新核验，[orjson 风险说明](https://osv.dev/vulnerability/PYSEC-2026-4404)。
 
 ## 实现与验证入口
 

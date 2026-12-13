@@ -108,9 +108,9 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
     # Only a staged copy may gain a checkpoint column. Existing writes retain their old
     # (task_id, idx) ordering under the empty path, just like the native SQLite saver.
-    for table, required in SCHEMA.items():
-        actual = {r[1] for r in target.execute(f"PRAGMA table_info({table})")}
-        if table == "writes" and actual == required - {"task_path"}:
+    for table_name, required in SCHEMA.items():
+        actual = {r[1] for r in target.execute(f"PRAGMA table_info({table_name})")}
+        if table_name == "writes" and actual == required - {"task_path"}:
             target.execute("ALTER TABLE writes ADD COLUMN task_path TEXT NOT NULL DEFAULT ''")
         elif actual != required:
             raise ValueError("The source checkpoint schema is incompatible.")

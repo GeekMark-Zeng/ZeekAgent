@@ -15,6 +15,7 @@ from tests.integrations.test_sdk_models import selected_runtime
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
@@ -97,14 +98,12 @@ async def test_native_reasoning_then_content_finishes_all_attempts(
         builder.add_edge("agent", END)
         graph = builder.compile(checkpointer=app.state.connections.saver)
         try:
-            async with await graph.astream_events(
+            output = await stream_graph(
+                graph,
                 {"messages": [HumanMessage(content="Double six.")]},
                 {"configurable": {"thread_id": run.thread_id}},
-                version="v3",
-            ) as stream:
-                async for item in stream:
-                    await projection.consume(dict(item))
-                output = await stream.output()
+                consume=projection.consume,
+            )
         finally:
             await projection.finalize()
     assert output["messages"][-1].text == "Hello"

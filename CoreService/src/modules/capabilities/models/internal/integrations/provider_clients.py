@@ -507,7 +507,9 @@ async def provider_clients(
             anthropic = await joined_thread(importlib.import_module, "anthropic")
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}
             headers.update({"Authorization": anthropic.Omit(), "X-Api-Key": anthropic.Omit()})
-            arguments.update(auth_token="", webhook_key="", default_headers=headers)
+            # The explicit placeholder selects API-key auth without consulting ambient tokens.
+            # Only the owner transport may attach the resolved credential.
+            arguments.update(webhook_key="", default_headers=headers)
             yield await joined_thread(
                 lambda: SDKClients(
                     anthropic.Anthropic(**arguments, http_client=sync_http),

@@ -188,6 +188,11 @@ async def main() -> None:
                 type(error).__name__,
             )
             details = details_module.safe_error_details(error)
+            if (
+                details.get("reason") == "context_limit_exceeded"
+                and details.get("http_status") == 400
+            ):
+                category = "ContextOverflowError"
             await channel.write(
                 {
                     "kind": "error",

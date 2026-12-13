@@ -27,7 +27,9 @@ async def core_model(parameters: dict[str, Any], broker: Any, reject: Any) -> An
                     if __package__
                     else "anthropic_model"
                 )
-                options.update(base_url=endpoint, auth_token="", webhook_key="")
+                options.update(base_url=endpoint, webhook_key="")
+                if sdk.__version__.startswith("1."):
+                    options["auth_token"] = ""
                 async with sdk.AsyncAnthropic(**options, http_client=async_http) as async_client:
                     with sdk.Anthropic(**options, http_client=sync_http) as client:
                         yield module.ManagedChatAnthropic(

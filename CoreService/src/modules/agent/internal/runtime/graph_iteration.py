@@ -10,13 +10,13 @@ from typing import TYPE_CHECKING, Any, Literal
 from langchain_core.runnables import RunnableConfig
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.stream.run_stream import AsyncGraphRunStream
 from langgraph.types import StateSnapshot
 from langsmith import tracing_context
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
+from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowTerminated
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
@@ -42,7 +42,7 @@ StopReason = Literal["cancelled", "shutdown", "user_finished"]
 @dataclass
 class ExecutionControl:
     scope: ModelCallScope = field(default_factory=ModelCallScope)
-    stream: AsyncGraphRunStream | None = None
+    stream: asyncio.Task[Any] | None = None
     reason: StopReason | None = None
     failure: ServiceError | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -54,7 +54,7 @@ class ExecutionControl:
                 await self.scope.cancel()
             finally:
                 if self.stream is not None:
-                    await self.stream.abort()
+                    self.stream.cancel()
 
 
 type Waiting = Literal["waiting_input", "waiting_approval"]
@@ -153,16 +153,19 @@ class GraphIteration(ABC):
     ) -> None:
         self.check_dispatch()
         self.graph = graph
-        async with await graph.astream_events(
-            graph_input, config, version="v3", context=context, **options
-        ) as stream:
-            self.control.stream = stream
-            self.check_dispatch()
-            async for event in stream:
-                await consume(dict(event))
-            if self.control.reason is not None:
-                return
-            await stream.output()
+        # Cancel only the owned stream. The driver must still settle tools and checkpoints.
+        self.control.stream = asyncio.create_task(
+            stream_graph(graph, graph_input, config, context=context, consume=consume, **options),
+            name=f"graph:{self.run.id}",
+        )
+        try:
+            await self.control.stream
+        except asyncio.CancelledError:
+            if self.control.reason is None:
+                raise
+        finally:
+            self.control.stream = None
+        if self.control.reason is None:
             # A replay config may point to an older checkpoint. Read the new root head once.
             self.snapshot = await self._read_head(graph)
             interrupts = self.snapshot.interrupts

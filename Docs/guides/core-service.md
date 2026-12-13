@@ -102,6 +102,6 @@ uv build --no-build-isolation
 
 开发仅运行受影响测试。整批交付需要全量时按收集清单和独立进程完成，结果及环境跳过写入明确标为历史的阶段报告；不要把开发命令中的 compatibility 子集当成完整验收。
 
-依赖由 uv.lock 锁定，PEP 517 后端保留四个平台 ripgrep 可执行权限与许可材料。没有 Deep Agents。固定的 MCPAdapter/v3 流接口仍处于上游 beta/experimental 阶段，其兼容性由针对性测试约束。
+依赖由 uv.lock 锁定，PEP 517 后端保留四个平台 ripgrep 可执行权限与许可材料。没有 Deep Agents。MCPAdapter 仍处于上游 beta 阶段。主任务、子智能体与工作流使用 LangGraph 1.3.3 的 `astream(version="v2")`。模型回调按请求身份处理增量，工作流按任务命名空间处理节点事件。
 
 服务代码位于 `CoreService/`，正式项目说明集中于根 `Docs/`。能力/API 变化更新当前指南及机器契约，日期限定的实施和验收记录写入 `Docs/archive/`；维护规则见[文档结构](../STRUCTURE.md)。历史接口不构成旧数据兼容承诺。
