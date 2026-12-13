@@ -547,6 +547,7 @@
   "Work is complete in {count} workspaces.": "\u5df2\u5b8c\u6210 {count} \u4e2a\u5de5\u4f5c\u533a\u7684\u4efb\u52a1\u3002",
   "I couldn't finish the task because the model request failed. You can check the work so far in the workspace conversation.": "\u6a21\u578b\u8bf7\u6c42\u5931\u8d25\uff0c\u8fd9\u6b21\u4efb\u52a1\u6ca1\u80fd\u5b8c\u6210\u3002\u5df2\u5b8c\u6210\u7684\u90e8\u5206\u53ef\u4ee5\u5728\u5de5\u4f5c\u533a\u4f1a\u8bdd\u91cc\u67e5\u770b\u3002",
   "Workspace execution finished": "\u5de5\u4f5c\u533a\u4efb\u52a1\u5df2\u7ed3\u675f",
+  "I received the workspace result, but it hasn't passed formal verification yet.": "\u6211\u6536\u5230\u4e86\u5de5\u4f5c\u533a\u7684\u7ed3\u679c\uff0c\u4f46\u8fd9\u6b21\u8fd8\u6ca1\u901a\u8fc7\u6b63\u5f0f\u9a8c\u6536\u3002",
   "{count} completed": "{count} \u9879\u6267\u884c\u5b8c\u6210",
   "{count} unfinished": "{count} \u9879\u672a\u5b8c\u6210",
   "You": "\u4f60",

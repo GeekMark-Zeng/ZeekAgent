@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 HyperAgent 预约任务汇报和待验收提醒
+
+工作区汇报现在优先保留实际入口、已修复的问题、复验结果和限制。压缩成功测试的命令与回执编号，保留失败用例名。当前目标只有一个工作区已交回结果但正式验收未通过时，用一句说明和原会话链接收尾。多工作区、历史版本和未知状态沿用各自的状态展示。实测时三条阶段成果和执行汇总都自动进入对话。修复后用 Windows 生产包重新打开原会话，对照三轮执行日志核实显示，未新增模型请求。详见[第六轮实测](../../verification/core-service/sundial-1213e-2026-12-13.md)。
+
 ## 2026-12-13 HyperAgent 图标
 
 主导航、会话、工作区目录、派工、任务时间线、模型用途和操作菜单改用同一枚四角星图标。两条弧线上的节点表示工作区协作，选中时中心星形填实。使用 Electron 和生产样式检查深浅主题下的 34 像素与 38 像素导航按钮，确认右上角未读点与图标分离，并核对 15 像素标记和操作菜单角标。

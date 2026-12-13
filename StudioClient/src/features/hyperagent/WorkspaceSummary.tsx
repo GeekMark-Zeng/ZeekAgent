@@ -9,8 +9,11 @@ const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?pr
 const processLabel = /\bprocess_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\b\x60?/giu;
 const commandContext = /[(\uff08]\s*(?:cwd\s*=\s*[^;\uff1b()\uff08\uff09\n]+[;\uff1b]\s*)?process_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\x60?\s*[)\uff09]/giu;
 const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff09])/giu;
-const processTail =
-  /[,\uff0c]\s*(?:(?:final |verification )?process|(?:\u6700\u7ec8)?(?:\u9a8c\u8bc1)?\u8fdb\u7a0b)\s*:?\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[\uff1b\u3002;.!?\n]|$)/giu;
+const processTail = new RegExp(
+  "[,\\uff0c]\\s*(?:(?:final |verification )?(?:process|receipt)|" +
+  "(?:\u6700\u7ec8)?(?:\u9a8c\u8bc1)?(?:\u8fdb\u7a0b|\u6536\u636e|\u56de\u6267))" +
+  "\\s*[:\\uff1a]?\\s*\\x60?process_[a-f0-9]{32}\\x60?(?=\\s*[\\uff1b\\u3002;.!?\\n]|$)", "giu",
+);
 const entry = /\b(?:entry(?:point)?|run|usage)\b|\u5165\u53e3|\u8fd0\u884c\u65b9\u5f0f/iu;
 const blocker =
   /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning)\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1/iu;
@@ -20,6 +23,11 @@ const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|
 // Only shorten positive test-run boilerplate with an explicit result. Keep commands
 // that describe an entry point or a failure; those are needed to act on the finding.
 const runner = "(?:python[\\d.]* -m (?:unittest|pytest)|pytest|node --test|npm test)";
+const passedSuite = new RegExp(
+  "(?:^|(?<=[\\n\\u3002\\uff1b]))[ \\t]*(?:\u6700\u7ec8\\s*)?\\x60" + runner +
+  "\\b[^\\x60\\r\\n]{0,180}\\x60\\s*(\\d+)\\s*\u9879(?:\u6d4b\u8bd5)?\u5168\u90e8?\u901a\u8fc7" +
+  "(?=[\\uff08(\\uff0c\\uff1b\\u3002]|$)", "gu",
+);
 const suiteResult = new RegExp(
   "\\u6574\\u5957\\s*\\x60" + runner + "[ \\w./-]{0,150}\\x60\\s*" +
   "\\u5728\\s*\\x60?process_[a-f0-9]{32}\\x60?\\s*\\u4e2d\\s*(\\d+)\\s*\\u9879\\u901a\\u8fc7", "gu",
@@ -27,6 +35,15 @@ const suiteResult = new RegExp(
 const targetedResult =
   /\u805a\u7126\u7528\u4f8b\s+\x60?process_[a-f0-9]{32}\x60?\s*\u7684\s*(\d+)\s*\u9879\u901a\u8fc7/gu;
 const inReceipt = /\u5728\s*\x60?process_[a-f0-9]{32}\x60?\s*\u4e2d\s*/gu;
+const successfulRun = new RegExp(
+  "(?:\u6700\u7ec8\\s*)?(?:verbose\\s+)?(?:unittest|pytest)\\s*\u8fdb\u7a0b\\s*" +
+  "\\x60?process_[a-f0-9]{32}\\x60?\\s*\u5168\u90e8\\s*(\\d+)\\s*\u9879\u901a\u8fc7", "giu",
+);
+const receiptRun = new RegExp(
+  "(?:\u6536\u636e|\u56de\u6267|\u8fdb\u7a0b)\\s*\\x60?process_[a-f0-9]{32}\\x60?\\s*" +
+  "(?:\u6267\u884c)?\u5168\u90e8\\s*(\\d+)\\s*\u9879\\s*(?:verbose\\s+)?(?:unittest|pytest)\\s*" +
+  "(?:\u5747|\u5168\u90e8)?\u901a\u8fc7", "giu",
+);
 const testResult = new RegExp(
   "^(?:\u5b8c\u6574)?(?:\u6d4b\u8bd5\u547d\u4ee4|(?:\u5b9e\u9645)?\u8fd0\u884c)\\s*\\x60?" + runner +
   "[ \\w./-]{0,150}\\x60?\\s*(?:[\u540e\uff0c]\\s*)?" +
@@ -38,6 +55,7 @@ function focusOnResult(part: string) {
   if (blocker.test(part)) return part;
   return part.replace(testResult, (_, outcome: string) => /^\d/u.test(outcome)
       ? outcome.replace(/\u9879(?!\u6d4b\u8bd5)/u, "\u9879\u6d4b\u8bd5") : "\u6d4b\u8bd5" + outcome)
+    .replace(/(\d\s*\u6b21[^\s\uff0c\u3002]{1,16})\u6d4b\u8bd5\u5b9e\u6d4b(?=\s*\d)/u, "$1\u7528\u65f6")
     .replace(testLocation, "\u8865\u5145\u4e86\u6d4b\u8bd5\uff0c")
     .replace(/\uff0c(?:\u540c\u4e00)?\u8fdb\u7a0b\u8f93\u51fa\u4e86(?:\u57fa\u51c6)?\u65ad\u8a00(?=\u3002)/u, "");
 }
@@ -57,6 +75,12 @@ function sentenceText(part: string) {
 export function briefWorkspaceReport(value: string) {
   // Remove a complete receipt before splitting on punctuation inside its metadata.
   const cleaned = value.slice(0, 4096)
+    .replace(receiptRun, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
+    .replace(/\u65b0\u589e\u547d\u540d\u6d4b\u8bd5\s*\x60test_[\w.]+\x60\uff0c([^\u3002\n]+)/gu,
+      (phrase, detail: string) => blocker.test(detail) || /^(?:\u4f46|\u5374|\u4ecd|\u672a)/u.test(detail)
+        ? phrase : detail)
+    .replace(passedSuite, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
+    .replace(successfulRun, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
     .replace(suiteResult, "\u5b8c\u6574\u56de\u5f52\u4e2d\uff0c$1 \u9879\u6d4b\u8bd5\u901a\u8fc7")
     .replace(targetedResult, " $1 \u9879\u4e13\u9879\u6d4b\u8bd5\u901a\u8fc7")
     .replace(inReceipt, "").replace(commandContext, "").replace(processLabel, "")
@@ -85,11 +109,16 @@ export function briefWorkspaceReport(value: string) {
     if (detail.length < opening.length && detail.length <= summaryLimit / 2) sentences[0] = detail;
   }
   const entryIndex = sentences.findIndex(part => entry.test(part) && part.includes("\x60"));
-  if (entryIndex > 0) {
-    const firstPath = sentences[entryIndex].match(/^[^\x60]{0,30}\x60[^\x60\n]+\x60/u);
-    if (firstPath && sentences[entryIndex].length > 60 && !result.test(sentences[entryIndex]) &&
-      !blocker.test(sentences[entryIndex]) && !limitation.test(sentences[entryIndex])) {
-      sentences[entryIndex] = firstPath[0];
+  if (entryIndex >= 0) {
+    const line = sentences[entryIndex];
+    const firstPath = line.match(/^([^\x60]{0,60})(\x60[^\x60\n]+\x60)/u);
+    if (firstPath && line.length > 60 && !result.test(line) && !blocker.test(line) && !limitation.test(line)) {
+      const [, prefix, command] = firstPath;
+      if (prefix.endsWith("\uff1a") && /^\s*\u4e3a\s*(?:CLI\s*)?\u5165\u53e3/iu.test(line.slice(firstPath[0].length))) {
+        sentences[entryIndex] = prefix.slice(0, -1) + "\u3002\u8fd0\u884c\u5165\u53e3\u4e3a " + command;
+      } else if (entry.test(prefix)) {
+        sentences[entryIndex] = firstPath[0];
+      }
     }
   }
   for (let index = sentences.length - 1; index >= 0; index--) {

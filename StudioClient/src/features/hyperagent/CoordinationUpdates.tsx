@@ -124,6 +124,14 @@ function ExecutionUpdate({ row, open }: { row: RecordValue; open: boolean }) {
   const t = useTranslation();
   const results = records(row.execution_summary);
   const unverified = results.filter(result => result.verification_status === "incomplete");
+  if (open && results.length === 1 && unverified[0]?.status === "completed" && unverified[0].session_id) {
+    return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
+      <div className="markdown-body hyper-reply-excerpt">
+        <p>{t("I received the workspace result, but it hasn't passed formal verification yet.")}</p>
+      </div>
+      <WorkspaceSessionLinks sources={results} />
+    </CoordinatorReply>;
+  }
   const legacy = open && results.some(result => result.status === "completed" && !result.verification_status);
   return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
     <header className="hyper-reply-status">

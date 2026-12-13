@@ -41,10 +41,10 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | 56a5cf10468e |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-03 | 7909c2f9e009 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-11-25 | 0a2d5769e748 |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-12 | 42b86fcf4688 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-12 | 5309b542954c |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-13 | 5023d09fe18c |
 
 ## implementation/core-service
@@ -60,7 +60,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
-| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | d4cfc94633fa |
+| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-11-11 | e5fe50ae3286 |
 | [HyperAgent 原生实现进度](implementation/core-service/hyperagent.md) | current | 2026-12-13 | d926bd307d51 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-03 | 0c54e33df376 |

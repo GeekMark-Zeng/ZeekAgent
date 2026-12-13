@@ -391,6 +391,20 @@ it("answers once with the actual outcome when the same revision also publishes a
   expect(within(log).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
 });
 
+it("explains an open single-workspace result without presenting a completion count as acceptance", async () => {
+  const incomplete = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], verification_status: "incomplete" },
+  ] };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [incomplete] : [] }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", closure: "open", input_revision: 1 }} />);
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("I received the workspace result, but it hasn't passed formal verification yet."))
+    .toBeTruthy();
+  expect(log.getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+  expect(log.queryByText("1 completed")).toBeNull();
+});
+
 it("does not let another revision or a partial result disappear behind an earlier delivery", async () => {
   const incomplete = { ...settledRooms, id: "incomplete", execution_summary: [
     { ...settledRooms.execution_summary[0], verification_status: "incomplete" },
@@ -483,6 +497,73 @@ it("keeps the requested rate, test count, entry and limits without splitting a r
   expect(bubble.textContent).toContain("python app.py");
   expect(bubble.textContent).toContain("\u65f6\u533a\u9650\u5236");
   expect(bubble.textContent).toContain("Awaiting acceptance");
+});
+
+it("leads with the working entry and a plain test result when a verbose runner reports success", async () => {
+  const label = "\u5df2\u5b8c\u6210\u9884\u7ea6\u5de5\u5177\uff1a\x60python schedule --db <db> ...\x60 \u4e3a CLI \u5165\u53e3\uff0c"
+    + "\u542b README \u548c SQLite \u65e5\u5fd7\uff0c\u652f\u6301\u8de8\u65e5\u9884\u7ea6\u548c\u91cd\u653e\u3002"
+    + "\u6700\u7ec8 verbose unittest \u8fdb\u7a0b \x60process_123456789012345678901234567890ab\x60 \u5168\u90e8 9 \u9879\u901a\u8fc7\uff1b"
+    + "\u8986\u76d6\u9884\u7ea6\u3001\u6539\u671f\u3001\u53d6\u6d88\u3001\u5e42\u7b49\u4e0e\u91cd\u653e\u3002".repeat(12)
+    + "10,000 \u6b21\u9884\u7ea6\u6d4b\u8bd5\u5b9e\u6d4b 4.535 \u79d2\uff0c\u7ea6 2,205.0 \u6b21/\u79d2\u3002"
+    + "\u5c1a\u6709\u9650\u5236\uff1a\u4ec5\u652f\u6301\u5355\u673a SQLite\u3002";
+  const update = { id: "first", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/2,205.0/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("python schedule --db <db>");
+  expect(bubble.textContent).toContain("\u8fd0\u884c\u5165\u53e3");
+  expect(bubble.textContent).toContain("\u7528\u65f6 4.535");
+  expect(bubble.textContent).toContain("9 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7");
+  expect(bubble.textContent).not.toMatch(/unittest|verbose|process_|\u8fdb\u7a0b/);
+  expect(bubble.textContent).toContain("\u5355\u673a SQLite");
+  expect(bubble.textContent).toContain("Awaiting acceptance");
+});
+
+it("keeps a repair and its measured runtime without the command or an orphaned receipt", async () => {
+  const label = "\u4fee\u590d\u4e86\u67e5\u8be2 9999-12-31 \u65f6\u7684\u6ea2\u51fa\u3002"
+    + "\u8865\u5145\u65e5\u671f\u8fb9\u754c\u68c0\u67e5\u3002".repeat(13)
+    + "\u6700\u7ec8 \x60python -m unittest discover -s plan/tests -p test_*.py -v\x60 "
+    + "11 \u9879\u5168\u901a\u8fc7\uff086.881 \u79d2\uff09\uff0c\u6536\u636e \x60process_123456789012345678901234567890ab\x60\u3002"
+    + "10,000 \u6b21\u9884\u7ea6\u5b9e\u6d4b 4.625 \u79d2\u3002";
+  const update = { id: "fix", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/4.625/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("9999-12-31");
+  expect(bubble.textContent).toContain("11 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7");
+  expect(bubble.textContent).toContain("6.881");
+  expect(bubble.textContent).not.toMatch(/\u6536\u636e|process_|unittest|test_\*/);
+});
+
+it("keeps the name of a new test when the next clause reports a failure", async () => {
+  const label = "\u65b0\u589e\u547d\u540d\u6d4b\u8bd5 \x60test_restore\x60\uff0c"
+    + "\u4f46\u6062\u590d\u8bb0\u5f55\u5931\u8d25\u3002";
+  const update = { id: "failed", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/\u6062\u590d\u8bb0\u5f55\u5931\u8d25/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("test_restore");
+});
+
+it("retains what the new restart test demonstrated without showing internal receipt labels", async () => {
+  const label = "\u5df2\u8865\u9f50\u91cd\u542f\u91cd\u653e\u68c0\u67e5\uff1a\u65b0\u589e\u547d\u540d\u6d4b\u8bd5 "
+    + "\x60test_restart_and_replay_after_projection_loss\x60\uff0c\u6e05\u9664\u6295\u5f71\u540e\u91cd\u653e\u4e8b\u4ef6\uff0c"
+    + "\u7528\u53e6\u4e00\u4e2a\u8fdb\u7a0b\u67e5\u8be2\u6838\u5bf9\u6062\u590d\u8bb0\u5f55\u3002"
+    + "\u6536\u636e \x60process_123456789012345678901234567890ab\x60 \u6267\u884c\u5168\u90e8 12 \u9879 verbose unittest "
+    + "\u5747\u901a\u8fc7\uff087.322 \u79d2\uff09\u3002"
+    + "10,000 \u6b21\u9884\u7ea6\u5b9e\u6d4b 4.665 \u79d2\u3002" + "Tool notes. ".repeat(10);
+  const update = { id: "restart", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/4.665/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("\u6062\u590d\u8bb0\u5f55");
+  expect(bubble.textContent).toContain("12 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7");
+  expect(bubble.textContent).toContain("7.322");
+  expect(bubble.textContent).not.toMatch(/\u6536\u636e|verbose|unittest|test_restart/);
 });
 
 it("reads naturally when a test result wraps its receipt in a preposition", async () => {
