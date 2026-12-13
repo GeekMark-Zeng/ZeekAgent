@@ -10,6 +10,18 @@
 .provider-create-fields > .form-grid:first-child {
   margin-top: 0;
 }
+.provider-create-fields > .form-grid {
+  column-gap: var(--space-5);
+}
+.provider-create-fields > .field,
+.provider-create-fields > .form-grid > .field {
+  gap: 6px;
+  margin-bottom: var(--space-4);
+}
+.provider-create-fields > .provider-authentication + .muted {
+  margin: var(--space-2) 0 0;
+  line-height: 1.6;
+}
 .provider-authentication {
   padding: var(--space-4);
   background: var(--panel);

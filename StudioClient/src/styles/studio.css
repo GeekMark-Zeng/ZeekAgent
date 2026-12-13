@@ -8,36 +8,6 @@
 .schema-heading strong {
   font-size: calc(13rem / 14);
 }
-.schema-section,
-.schema-array {
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  padding: 12px;
-  margin: 12px 0;
-}
-.schema-wide {
-  grid-column: 1/-1;
-}
-.schema-array-item {
-  display: flex;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
-  padding: 12px 0;
-}
-.schema-array-item > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-.schema-add {
-  display: block;
-  width: 100%;
-  padding: 9px 12px;
-  text-align: left;
-  background: transparent;
-  border: 1px dashed var(--line);
-  color: var(--muted);
-  border-radius: var(--ui-radius);
-}
 .text-link {
   background: transparent;
   border: 0;

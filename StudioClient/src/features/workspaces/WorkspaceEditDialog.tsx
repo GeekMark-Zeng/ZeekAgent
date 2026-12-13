@@ -7,7 +7,7 @@ import {
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
-import { Button, Field, IconButton } from "../../ui";
+import { Button, DialogTitle, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";
 
@@ -85,7 +85,7 @@ export function WorkspaceEditDialog() {
           aria-label="Edit workspace"
         >
           <header>
-            <h2>Edit workspace</h2>
+            <DialogTitle icon="folder">Edit workspace</DialogTitle>
             <IconButton
               icon="close"
               label="Close dialog"
@@ -130,7 +130,7 @@ export function WorkspaceEditDialog() {
                       onChange={(event) => setArchived(event.target.checked)}
                     />
                     <span>
-                      <strong>Archived</strong>
+                      <strong>Archived workspace</strong>
                       <span>
                         Hide this workspace from active projects. Existing runs
                         continue.

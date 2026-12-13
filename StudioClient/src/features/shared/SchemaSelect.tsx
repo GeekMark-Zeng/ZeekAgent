@@ -1,5 +1,8 @@
+import { useContext } from "react";
 import { useTranslation } from "../../i18n";
+import type { IconName } from "../../ui";
 import { MenuSelect } from "./MenuSelect";
+import { ResourceInputs } from "./ResourceInputs";
 
 export function SchemaSelect({
   label,
@@ -7,20 +10,24 @@ export function SchemaSelect({
   options,
   onChange,
   disabled = false,
+  icon = "settings",
 }: {
   label: string;
   value: string | number;
   options: { value: string | number; label: string; disabled?: boolean }[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  icon?: IconName;
 }) {
   const t = useTranslation();
+  const resourceForm = useContext(ResourceInputs);
   return (
     <MenuSelect
       label={label}
-      icon="settings"
+      icon={icon}
       className="settings-picker"
       panelWidth="trigger"
+      renderInWindow={!!resourceForm}
       value={String(value)}
       disabled={disabled}
       onChange={onChange}

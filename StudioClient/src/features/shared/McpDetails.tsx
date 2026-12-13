@@ -9,6 +9,7 @@ import {
 } from "../../state/records";
 import { Badge, Button, Field, Tabs } from "../../ui";
 import { DataView } from "./DataView";
+import { ServerFacts } from "./ResourceFacts";
 import { JobMonitor } from "./JobMonitor";
 import { AuthorizationMonitor } from "./AuthorizationMonitor";
 import { Localized } from "../../i18n";
@@ -77,6 +78,7 @@ export function McpDetails({ server }: { server: RecordValue }) {
       />
       {tab === "Connections" ? (
         <>
+          <ServerFacts server={server} />
           <div className="schema-heading">
             <h3>Session connections</h3>
             <Button
@@ -97,6 +99,9 @@ export function McpDetails({ server }: { server: RecordValue }) {
           {!selectedSessionId && (
             <p className="muted">Choose a session before connecting.</p>
           )}
+          {!!selectedSessionId && !server.enabled && <p className="muted">Enable the server before connecting.</p>}
+          {!!selectedSessionId && server.enabled === true && connections.loaded && !connections.error &&
+            !connections.rows.length && <p className="muted">No connections for this session.</p>}
           {connections.rows.map((connection) => (
             <div className="mcp-connection" key={text(connection.id)}>
               <div className="schema-heading">
@@ -104,6 +109,7 @@ export function McpDetails({ server }: { server: RecordValue }) {
                 <Badge>{text(connection.status)}</Badge>
                 <Button
                   icon="close"
+                  iconOnly={false}
                   disabled={["disconnected", "closing"].includes(
                     text(connection.status),
                   )}
@@ -125,12 +131,14 @@ export function McpDetails({ server }: { server: RecordValue }) {
       ) : tab === "Tools" ? (
         <>
           <h3>Discovered tools</h3>
+          {tools.loaded && !tools.error && !tools.rows.length && <p className="muted">No tools discovered yet.</p>}
           {tools.rows.map((tool) => (
             <div className="mcp-tool" key={text(tool.id)}>
               <div className="schema-heading">
                 <strong data-no-i18n>{text(tool.name)}</strong>
                 <Button
                   icon={tool.enabled ? "pause" : "play"}
+                  iconOnly={false}
                   disabled={!tool.catalog_approved}
                   onClick={() => openAction(mcpToolAction(tool))}
                 >

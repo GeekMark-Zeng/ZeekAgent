@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-13
 ---
 
 # 菜单定位与桌面弹出层
@@ -31,7 +31,9 @@ reviewed: 2026-12-12
 
 宿主合并所属窗口内容坐标、组合 View 的顶部偏移、renderer 缩放及显示器原点，使用 `screen.getDisplayMatching(anchor).workArea` 定位。负显示器原点和缩放由单元测试覆盖，本次未实测混合 DPI 多显示器。
 
-普通菜单、工作区操作、模型／权限／字体选择器、活动与工作流表单、Schema 枚举及标签溢出列表共用该机制。移除旧 `align`、原生 select 分支和 `menuSelects` 开关；原模型 datalist 改为共用菜单，仍允许自由输入模型引用。
+普通菜单、工作区操作、模型／权限／字体选择器、非模态 Schema 枚举及标签溢出列表共用该机制。移除旧 `align`、原生 select 分支和 `menuSelects` 开关；原模型 datalist 改为共用菜单，仍允许自由输入模型引用。
+
+通用操作弹窗的正文枚举和资源引用搜索使用同一套菜单控件，在当前窗口内定位。这样切换传输方式、搜索后退出等操作都在同一个窗口中完成。带输入框的搜索按整行输入区域的边缘及宽度定位，键盘焦点返回触发按钮。菜单打开时，搜索框和触发按钮都先处理 Esc，避免同时关闭底层表单。普通窗口外菜单仍保留原生弹出层及原有 IPC 边界。[表单与菜单定位回归](../../../StudioClient/tests/desktop-resource-form-live.test.ts)
 
 固定操作的图标由资源和动作共同决定。HyperAgent 的会话列表使用列表标识，对话轮次使用历史图标，用户输入使用输入框图标。[操作图标回归](../../../StudioClient/tests/menu-icons.test.tsx)
 

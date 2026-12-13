@@ -5,6 +5,14 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 二级页面表单与资源详情
+
+通用表单原先将未填写的选填项渲染成虚线按钮，字段启用后改变行高，部分空值还需再次操作。已改为直接编辑，按实际可用宽度排列名称和类型等短字段，长文本独占一行。资源表单共享一个 JSON 入口，凭据采用专用掩码输入。继承、保存范围、MCP 传输与环境变量均保持原有请求约束。智能体、技能、MCP、插件和记忆抽屉直接显示关键属性，技术原文按需读取。[操作说明](../../../implementation/studio-client/panels-and-trace.md#创建和编辑资源)
+
+原生 Electron 在相同测试数据下渲染 95 个可提交 JSON 的操作，初始状态中 63 个操作合计出现 204 个虚线入口。整改后按桌面中文深色和最小窗口英文浅色分别复查 95 个操作，虚线入口、横向溢出和底部按钮裁切均为零。另查专用对话框及抽屉。发现并修复了长路径挤掉保存按钮、环境变量两列各偏移 5 px、工具名在抽屉内被挤成一列单字、引用菜单未对齐和 Esc 关闭整张表单等问题。[原生表单测试](../../../../StudioClient/tests/desktop-resource-form-live.test.ts)和[抽屉测试](../../../../StudioClient/tests/desktop-resource-drawer-live.test.ts)保留几何及焦点断言。
+
+隔离的生产构建连接内置服务后，通过桌面界面核对中文描述输入、字段与 JSON 往返、工具搜索、Esc 保留草稿、内置智能体选择与继承字段省略、MCP 从 stdio 切到 Streamable HTTP 再切到 SSE 时保留地址。没有向日常库写入配置，没有连接外部 MCP 服务或调用模型。分批通过 199 项客户端专项测试与 9 项原生 Electron 测试，完成生产构建、类型、本地化和文档索引检查。改动限于客户端，未执行仓库全量。
+
 ## 2026-12-13 会议室预约第二轮与执行摘要
 
 通过生产构建在新会话的空目录复测。对话收到两次阶段成果和一次阻塞汇报。工作区执行 10 分 38 秒，调用工具成功 41/42，消耗 1,468,287 Token。执行完成时仍有未通过的验收项，汇总分别呈现两种状态。解决了命令与进程编号同处括号时摘要露出内部编号的问题。21 项消息回归通过，生产构建重启后复查了原会话。详见[两次实测、产物核对与原始回放](../../verification/core-service/sundial-hyperagent-2026-12-13.md)。

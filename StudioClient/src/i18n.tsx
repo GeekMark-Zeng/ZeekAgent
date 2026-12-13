@@ -27,6 +27,7 @@ import settingsModelMemory from "./locales/settings-model-memory.zh.json";
 import settingsProvidersUi from "./locales/settings-providers-ui.zh.json";
 import settingsSections from "./locales/settings-sections.zh.json";
 import providerScope from "./locales/provider-scope.zh.json";
+import schemaFields from "./locales/schema-fields.zh.json";
 
 const dictionary: Record<string, string> = {
   ...core,
@@ -46,6 +47,7 @@ const dictionary: Record<string, string> = {
   ...settingsProvidersUi,
   ...settingsSections,
   ...providerScope,
+  ...schemaFields,
   ...trace,
 };
 const patterns: [RegExp, string][] = [

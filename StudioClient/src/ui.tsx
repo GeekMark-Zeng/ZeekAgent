@@ -349,6 +349,22 @@ export function SectionTitle({
     </Localized>
   );
 }
+export function DialogTitle({ icon, children, id, literal }: {
+  icon?: IconName;
+  children: ReactNode;
+  id?: string;
+  literal?: boolean;
+}) {
+  return (
+    <Localized>
+      <div className="dialog-title">
+        {icon && <span><Glyph name={icon} size={19} /></span>}
+        <h2 id={id} data-no-i18n={literal}>{children}</h2>
+      </div>
+    </Localized>
+  );
+}
+
 export function Field({
   label,
   children,

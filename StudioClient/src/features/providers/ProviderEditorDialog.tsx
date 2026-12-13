@@ -11,7 +11,7 @@ import {
 } from "../../state/records";
 import { validateBody } from "../../contracts/schema-tools";
 import { ServiceError } from "../../bridge/protocol";
-import { Button, IconButton } from "../../ui";
+import { Button, DialogTitle, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import {
   ProviderAuthentication,
@@ -378,9 +378,9 @@ export function ProviderEditorDialog({
           aria-label={editing ? "Edit provider" : "Create provider"}
         >
           <header>
-            <h2>
+            <DialogTitle icon="plug">
               {dialog?.title || (editing ? "Edit provider" : "Create provider")}
-            </h2>
+            </DialogTitle>
             <IconButton
               icon="close"
               label="Close dialog"

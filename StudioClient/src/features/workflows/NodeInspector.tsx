@@ -14,7 +14,7 @@ const dataFields = [
   "bindings",
   "state_writes",
 ];
-const safetyFields = ["permission", "on_error", "timeout_seconds", "join"];
+const safetyFields = ["permission", "write_scope", "on_error", "timeout_seconds", "join"];
 const primaryFields = [
   "prompt",
   "agent_ref",

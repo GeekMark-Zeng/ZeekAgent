@@ -6,7 +6,11 @@ import { CoreApi } from "../../src/state/api";
 import "../../src/styles.css";
 
 const api = new CoreApi();
-const resource = { id: "review", definition: { name: "Review" }, source: { scope: "builtin", writable: false } };
+const resource = {
+  id: "review",
+  definition: { name: "Review", license: "Project license", allowed_tools: ["read_file", "list_directory"] },
+  source: { scope: "builtin", writable: false },
+};
 api.set("listSkills", { query: {} }, { items: [resource] });
 api.set("getSkill", { path: { skill_id: resource.id } }, resource);
 const client = { api, workspaceId: "", connected: false, page: "skills" } as ClientContext;

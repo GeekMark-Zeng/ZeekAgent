@@ -16,6 +16,7 @@ import {
 } from "../../contracts/schema-values";
 import {
   SectionTitle,
+  DialogTitle,
   Button,
   Glyph,
   IconButton,
@@ -321,9 +322,9 @@ export function ResourceLibrary({ kind }: { kind: string }) {
               aria-labelledby={detailTitle}
             >
               <header>
-                <h2 id={detailTitle} data-no-i18n={!!nameOf(detail.row)}>
-                  {nameOf(detail.row) || config.title}
-                </h2>
+                <DialogTitle icon={config.icon} id={detailTitle} literal={kind !== "memories" && !!nameOf(detail.row)}>
+                  {kind === "memories" ? "Memory entry" : nameOf(detail.row) || config.title}
+                </DialogTitle>
                 <IconButton
                   icon="close"
                   label="Close dialog"
@@ -331,7 +332,9 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 />
               </header>
               <div className="resource-detail-body">
-                {detail.error ? (
+                {!detail.loaded && !detail.error ? (
+                  <p role="status" className="muted">Loading…</p>
+                ) : detail.error ? (
                   <p className="error-panel">{detail.error.message}</p>
                 ) : (
                   <CatalogDetails
@@ -347,14 +350,16 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 )}
                 <Button
                   icon="edit"
+                  iconOnly={false}
                   disabled={!detail.loaded || !!detail.error || !writable}
                   onClick={edit}
                 >
                   Edit
                 </Button>
-                {!writable && config.create && (
+                {detail.loaded && !detail.error && !writable && config.create && (
                   <Button
                     icon="copy"
+                    iconOnly={false}
                     onClick={() =>
                       openAction({
                         operation: config.create!,
@@ -384,6 +389,7 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                   <Button
                     danger
                     icon="trash"
+                    className="resource-remove"
                     disabled={!detail.loaded || !!detail.error || !writable}
                     onClick={() =>
                       openAction({

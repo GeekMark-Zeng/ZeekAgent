@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { text, record, type RecordValue } from "../../state/records";
 import { useClient } from "../../state/client-context";
-import { Badge, Button, Tabs } from "../../ui";
+import { Button, Tabs } from "../../ui";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { DataView } from "./DataView";
 import { McpDetails } from "./McpDetails";
 import { Localized } from "../../i18n";
-import { permissionLabels } from "./permission-options";
-
-const agentTypes = new Map([["main", "Main agent"], ["sub", "Subagent"]]);
+import { AgentFacts, MemoryFacts, PluginFacts, SkillFacts } from "./ResourceFacts";
 
 function ResourceSection({ title, children }: { title: string; children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <Localized>
-      <details className="resource-section" onToggle={event => setExpanded(event.currentTarget.open)}>
+      <details className="resource-section" onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary>{title}</summary>
         {expanded && <div className="resource-section-content">{children}</div>}
       </details>
@@ -22,65 +20,40 @@ function ResourceSection({ title, children }: { title: string; children: ReactNo
   );
 }
 
-export function CatalogDetails({
-  kind,
-  row,
-}: {
-  kind: string;
-  row: RecordValue;
-}) {
+export function CatalogDetails({ kind, row }: { kind: string; row: RecordValue }) {
   const { openAction } = useClient();
   const [tab, setTab] = useState("Overview");
   if (kind === "mcp") return <McpDetails server={row} />;
   const definition = record(row.definition);
-  const permission = text(definition.permission);
-  const agentType = text(definition.type);
   return (
     <Localized>
-      <Tabs
-        items={["Overview", "Source", "Diagnostics"]}
-        value={tab}
-        onChange={setTab}
-      />
+      <Tabs items={["Overview", "Source", "Diagnostics"]} value={tab} onChange={setTab} />
       {tab === "Source" ? (
         <DataView
           value={{
-            source: row.source,
+            source: row.source ?? (row.scope ? { scope: row.scope, scope_id: row.scope_id } : undefined),
+            source_ids: row.source_ids,
             overridden_sources: row.overridden_sources,
             resource_paths: row.resource_paths,
           }}
         />
       ) : tab === "Diagnostics" ? (
-        <DataView value={row.diagnostics || []} />
+        Array.isArray(row.diagnostics) && row.diagnostics.length ? (
+          <DataView value={row.diagnostics} />
+        ) : (
+          <p className="muted">No diagnostics.</p>
+        )
       ) : (
         <>
           {kind === "agents" && (
             <>
-              <div className="agent-summary">
-                <Badge tone="blue">{agentTypes.get(agentType) || agentType}</Badge>
-                <span>
-                  Permission ceiling
-                  <strong>{permissionLabels[permission] || permission || "Inherited"}</strong>
-                </span>
-              </div>
-              <p data-no-i18n>{text(definition.description)}</p>
+              {!!definition.description && <p data-no-i18n>{text(definition.description)}</p>}
+              <AgentFacts row={row} />
               {!!definition.system_prompt && (
                 <ResourceSection title="System prompt">
                   <MarkdownMessage text={text(definition.system_prompt)} />
                 </ResourceSection>
               )}
-              <ResourceSection title="Effective tools">
-                <DataView value={row.effective_tools} />
-              </ResourceSection>
-              <ResourceSection title="Skills and task delegation">
-                <DataView
-                  value={{
-                    skills: definition.skills,
-                    delegation: definition.delegation,
-                    model_ref: definition.model_ref,
-                  }}
-                />
-              </ResourceSection>
             </>
           )}
           {kind === "skills" && (
@@ -89,6 +62,7 @@ export function CatalogDetails({
                 <p data-no-i18n>{text(definition.description)}</p>
                 <Button
                   icon="check"
+                  iconOnly={false}
                   onClick={() =>
                     openAction({
                       operation: "validateSkill",
@@ -99,18 +73,19 @@ export function CatalogDetails({
                   Validate
                 </Button>
               </div>
+              <SkillFacts definition={definition} />
               <ResourceSection title="Instructions">
                 <MarkdownMessage text={text(definition.body)} />
               </ResourceSection>
               {record(row.source).writable === false && (
                 <p className="inline-notice">
-                  This skill definition is read-only. You can change its enabled
-                  state or create an editable override.
+                  This skill definition is read-only. You can change its enabled state or create an editable
+                  override.
                 </p>
               )}
               <p className="muted small">
-                Skill content is loaded when used. Disabling a skill affects new
-                runs; existing runs keep their frozen skill set.
+                Skill content is loaded when used. Disabling a skill affects new runs; existing runs keep
+                their frozen skill set.
               </p>
               <ResourceSection title="Metadata">
                 <DataView
@@ -126,26 +101,11 @@ export function CatalogDetails({
               </ResourceSection>
             </>
           )}
-          {kind === "plugins" && (
-            <>
-              <div className="schema-heading">
-                <Badge>{text(row.status)}</Badge>
-                <Badge>{text(row.package_version)}</Badge>
-              </div>
-              <h4>Installed components</h4>
-              <DataView value={{ items: row.components }} />
-            </>
-          )}
+          {kind === "plugins" && <PluginFacts row={row} />}
           {kind === "memories" && (
             <>
-              <div className="schema-heading">
-                <Badge>{text(row.category)}</Badge>
-                <Badge>{text(row.scope)}</Badge>
-                {row.never_forget === true && (
-                  <Badge tone="blue">Never forget</Badge>
-                )}
-              </div>
               <MarkdownMessage text={text(row.content)} />
+              <MemoryFacts row={row} />
               <ResourceSection title="Metadata">
                 <DataView
                   value={{

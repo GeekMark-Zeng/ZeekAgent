@@ -592,16 +592,6 @@
 .node-property-fields .field > span {
   font-size: var(--detail-size);
 }
-.node-property-fields .schema-add {
-  border-style: solid;
-  border-color: var(--line-soft);
-  border-radius: var(--ui-radius);
-  font-size: var(--detail-size);
-}
-.node-property-fields .schema-add:hover {
-  background: var(--hover);
-  border-color: var(--line);
-}
 .node-property-fields .schema-heading {
   margin: 0 0 8px;
   font-size: var(--detail-size);
@@ -614,13 +604,6 @@
 }
 .node-property-fields .text-link {
   font-size: var(--caption-size);
-}
-.node-property-fields .schema-array {
-  padding: 10px;
-  margin: 0;
-}
-.node-property-fields .schema-array .schema-heading strong {
-  font-size: var(--detail-size);
 }
 .node-property-fields .field-hint {
   font-size: var(--caption-size);

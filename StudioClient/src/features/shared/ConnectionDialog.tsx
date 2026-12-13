@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { desktopAvailable } from "../../bridge/channel-client";
-import { Button, Field, IconButton } from "../../ui";
+import { Button, DialogTitle, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "./use-modal-focus";
 import { SchemaSelect } from "./SchemaSelect";
@@ -65,7 +65,7 @@ export function ConnectionDialog() {
           aria-label="Service connection"
         >
           <header>
-            <h2>Service connection</h2>
+            <DialogTitle icon="database">Service connection</DialogTitle>
             <IconButton
               icon="close"
               label="Close dialog"

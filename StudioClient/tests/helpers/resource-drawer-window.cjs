@@ -12,11 +12,19 @@ module.exports = async (web, step) => {
   };
   step("open resource");
   await click(".resource-card");
+  const facts = await web.executeJavaScript(`(async () => {
+    for (let n = 0; n < 6; n++) await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('[role="dialog"] dd')].map(element => {
+      const box = element.getBoundingClientRect();
+      return { x: box.left, width: box.width };
+    });
+  })()`);
   step("dismiss resource");
   await click('[role="dialog"] header button');
   return web.executeJavaScript(`(async () => {
     for (let n = 0; n < 6; n++) await new Promise(requestAnimationFrame);
     return {
+      facts: ${JSON.stringify(facts)},
       windowCloseRequested: document.body.dataset.closeRequested === "true",
       drawerVisible: !!document.querySelector('[role="dialog"]'),
       returnedToCard: document.activeElement.matches(".resource-card"),

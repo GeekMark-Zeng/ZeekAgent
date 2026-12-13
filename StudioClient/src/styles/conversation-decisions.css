@@ -85,13 +85,25 @@
 .workspace-edit-dialog {
   width: min(520px, calc(100vw - 32px));
 }
+.workspace-edit-dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .workspace-edit-dialog .modal-body {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-4);
+}
+.workspace-edit-dialog .modal-body > * {
+  flex: none;
+}
+.workspace-edit-dialog .field {
+  margin: 0;
 }
 .workspace-edit-path {
   color: var(--muted);
+  user-select: text;
   overflow-wrap: anywhere;
   margin: 0;
   line-height: 1.6;
@@ -100,11 +112,16 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--panel-radius);
+  cursor: pointer;
+  font-size: var(--label-size);
 }
 .workspace-archive-toggle input {
+  flex: none;
+  min-height: 0;
+  accent-color: var(--blue);
   width: 16px;
   height: 16px;
   margin: 3px 0 0;
@@ -121,10 +138,12 @@
 }
 .workspace-edit-dialog footer {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--line);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--dialog-inset);
+  background: var(--surface);
 }
 .submission-state {
   display: flex;

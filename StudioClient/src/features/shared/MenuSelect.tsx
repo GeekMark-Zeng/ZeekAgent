@@ -36,6 +36,7 @@ export function MenuSelect({
   onOpen,
   onSearchChange,
   triggerRef,
+  anchorRef,
   icon,
   searchLabel,
   hint,
@@ -58,6 +59,7 @@ export function MenuSelect({
   onOpen?: () => void;
   onSearchChange?: (query: string) => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  anchorRef?: RefObject<HTMLElement | null>;
   icon: IconName;
   searchLabel?: string;
   hint?: string;
@@ -116,7 +118,7 @@ export function MenuSelect({
   };
   const surface = useMenuSurface({
     open,
-    anchor: trigger,
+    anchor: anchorRef ?? trigger,
     panel,
     width: panelWidth === "trigger" ? "trigger" : preferredWidth,
     closeOnBlur: closeOnWindowBlur,
@@ -267,6 +269,13 @@ export function MenuSelect({
         aria-describedby="zeek-tooltip"
         onClick={(event) => (open ? close() : show(event.detail === 0))}
         onKeyDown={(event) => {
+          if (isInputMethodKey(event.nativeEvent)) return;
+          if (open && event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close(true);
+            return;
+          }
           if (["ArrowDown", "ArrowUp"].includes(event.key)) {
             event.preventDefault();
             show(true);

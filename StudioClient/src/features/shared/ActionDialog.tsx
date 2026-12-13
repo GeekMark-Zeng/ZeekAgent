@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import {
   defaultValue,
@@ -8,13 +8,15 @@ import {
   resolveSchema,
 } from "../../contracts/schema-tools";
 import { record, text } from "../../state/records";
-import { Button, Field, Glyph, IconButton } from "../../ui";
+import { Button, DialogTitle, Field, Glyph, IconButton, type IconName } from "../../ui";
 import { SessionFields } from "./SessionFields";
 import { DraftSessionCreation } from "../conversation/draft-session";
 import { ProviderEditorDialog } from "../providers/ProviderEditorDialog";
 import { ProviderEditDialog } from "../providers/ProviderEditDialog";
 import { ProviderDeleteDialog } from "../providers/ProviderDeleteDialog";
 import { ProviderScopeDialog } from "../providers/ProviderScopeDialog";
+import { ResourceInputs } from "./ResourceInputs";
+import { referenceName } from "./schema-presentation";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
@@ -25,20 +27,12 @@ import { ServiceError } from "../../bridge/protocol";
 import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
 import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
 import { ConversationSearchDialog } from "../conversation/ConversationSearchDialog";
-import {
-  chooseDirectory,
-  uploadFile,
-  downloadFile,
-} from "../../bridge/channel-client";
+import { chooseDirectory, uploadFile, downloadFile } from "../../bridge/channel-client";
 
 export function ActionDialog() {
   const { dialog } = useClient();
-  if (dialog?.operation === "searchMessages")
-    return <ConversationSearchDialog />;
-  if (
-    dialog?.operation === "migrateProviderScope" &&
-    dialog.options?.path?.provider_id
-  )
+  if (dialog?.operation === "searchMessages") return <ConversationSearchDialog />;
+  if (dialog?.operation === "migrateProviderScope" && dialog.options?.path?.provider_id)
     return <ProviderScopeDialog key={dialog.options.path.provider_id} />;
   if (
     dialog?.operation === "patchProvider" &&
@@ -46,25 +40,12 @@ export function ActionDialog() {
     !dialog.lockedFields?.length
   )
     return <ProviderEditDialog key={dialog.options.path.provider_id} />;
-  if (
-    dialog?.operation === "deleteProvider" &&
-    dialog.options?.path?.provider_id
-  )
+  if (dialog?.operation === "deleteProvider" && dialog.options?.path?.provider_id)
     return <ProviderDeleteDialog key={dialog.options.path.provider_id} />;
-  if (
-    dialog?.operation === "patchWorkspace" &&
-    dialog.options?.path?.workspace_id
-  )
+  if (dialog?.operation === "patchWorkspace" && dialog.options?.path?.workspace_id)
     return <WorkspaceEditDialog key={dialog.options.path.workspace_id} />;
-  if (
-    dialog?.operation === "deleteWorkspace" ||
-    dialog?.operation === "deleteSession"
-  )
-    return (
-      <ResourceDeleteDialog
-        key={`${dialog.operation}:${JSON.stringify(dialog.options)}`}
-      />
-    );
+  if (dialog?.operation === "deleteWorkspace" || dialog?.operation === "deleteSession")
+    return <ResourceDeleteDialog key={`${dialog.operation}:${JSON.stringify(dialog.options)}`} />;
   if (dialog?.operation === "createProvider" && !dialog.lockedFields?.length)
     return (
       <ProviderEditorDialog
@@ -77,6 +58,31 @@ export function ActionDialog() {
     />
   ) : null;
 }
+const actionIcons: Record<string, IconName> = {
+  MCP: "plug",
+  Agents: "users",
+  Skills: "book",
+  Memories: "brain",
+  Plugins: "puzzle",
+  Workspaces: "folder",
+  Workflows: "graph",
+  Credentials: "key",
+  Sessions: "chat",
+  Settings: "settings",
+};
+const submitLabels: Record<string, string> = {
+  createAgent: "Create agent",
+  createSkill: "Create skill",
+  createMcpServer: "Add server",
+  createMemory: "Save memory",
+  searchMemories: "Search",
+  createWorkspace: "Add workspace",
+  createCredential: "Save credential",
+  createWorkflow: "Create workflow",
+  planSkillImport: "Preview import",
+  planPluginImport: "Preview import",
+};
+
 function ActionForm() {
   const {
     dialog: active,
@@ -96,13 +102,12 @@ function ActionForm() {
           execution_mode: "trusted_local",
           ...record(dialog.initial ?? dialog.options?.body),
         }
-      : (dialog.initial ??
-        dialog.options?.body ??
-        (spec.body ? defaultValue(spec.body) : undefined)),
+      : (dialog.initial ?? dialog.options?.body ?? (spec.body ? defaultValue(spec.body) : undefined)),
   );
   const [path, setPath] = useState(dialog.options?.path || {});
   const [query, setQuery] = useState(dialog.options?.query || {});
   const [headers, setHeaders] = useState(dialog.options?.headers || {});
+  const [json, setJson] = useState(false);
   const [busy, setBusy] = useState(false);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const sessionCreation = useRef(new DraftSessionCreation());
@@ -112,60 +117,102 @@ function ActionForm() {
   const [error, setError] = useState<Error | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!issues.length && !error) return;
+    const target = panel.current?.querySelector<HTMLElement>(
+      '.schema-cell [aria-invalid="true"], .error-panel[tabindex]',
+    );
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "nearest" });
+  }, [issues, error]);
   useModalFocus(panel, () => {
     if (!blocked) closeDialog();
   });
   const signature = JSON.stringify({ body, path, query, headers });
   const protectedFields = dialog.lockedFields || [];
-  const checkpointConfirmation =
-    spec.id === "resumeRun" && dialog.presentation === "confirmed-checkpoint";
+  const checkpointConfirmation = spec.id === "resumeRun" && dialog.presentation === "confirmed-checkpoint";
   const protectedValues = Object.fromEntries(
     protectedFields.map((key) => [key, record(dialog.initial)[key]]),
   );
   const rawSchema = resolveSchema(spec.body);
   const visibleProperties = Object.fromEntries(
     Object.entries(record(rawSchema.properties))
-      .filter(
-        ([key]) =>
-          !protectedFields.includes(key) &&
-          !(spec.id === "uploadArtifact" && key === "file"),
-      )
+      .filter(([key]) => !protectedFields.includes(key) && !(spec.id === "uploadArtifact" && key === "file"))
       .map(([key, schema]) => [
         key,
-        dialog.fieldChoices?.[key]
-          ? { enum: dialog.fieldChoices[key] }
-          : schema,
+        dialog.fieldChoices?.[key] ? { enum: dialog.fieldChoices[key] } : schema,
       ]),
   );
   const formSchema = Object.keys(record(rawSchema.properties)).length
     ? {
         ...rawSchema,
         properties: visibleProperties,
-        required: (Array.isArray(rawSchema.required)
-          ? rawSchema.required
-          : []
-        ).filter(
+        required: (Array.isArray(rawSchema.required) ? rawSchema.required : []).filter(
           (key) =>
-            !protectedFields.includes(String(key)) &&
-            !(spec.id === "uploadArtifact" && key === "file"),
+            !protectedFields.includes(String(key)) && !(spec.id === "uploadArtifact" && key === "file"),
         ),
       }
     : rawSchema;
+  const regularForm = !checkpointConfirmation && spec.id !== "createSessionFromMessage";
+  const canEditJson =
+    regularForm &&
+    spec.id !== "createCredential" &&
+    !!Object.keys(visibleProperties).length &&
+    spec.content_type === "application/json";
+  const resourceIcon = checkpointConfirmation ? "history" : actionIcons[spec.group];
+  const toggleJson = () => {
+    const body = panel.current?.querySelector(".modal-body");
+    const invalid = body?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      "input:invalid,textarea:invalid",
+    );
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+    setJson(!json);
+    setIssues([]);
+    body?.scrollTo?.(0, 0);
+  };
+  const chooseRoot = async () => {
+    setChoosingFolder(true);
+    try {
+      const root = await chooseDirectory();
+      if (root) setBody((previous: unknown) => ({ ...record(previous), root_path: root }));
+    } catch (reason) {
+      notice(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setChoosingFolder(false);
+    }
+  };
+  const importAction = ["planSkillImport", "planPluginImport", "importWorkspace"].includes(spec.id);
+  const chooseSource = async (archive: boolean) => {
+    setChoosingFolder(true);
+    try {
+      const source = archive
+        ? { kind: "artifact", artifact_id: record((await uploadFile("import")).data).id }
+        : { kind: "local", path: await chooseDirectory() };
+      if (source.artifact_id || source.path) {
+        setBody((previous: unknown) => ({ ...record(previous), source_ref: source }));
+        setIssues([]);
+      }
+    } catch (reason) {
+      notice(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setChoosingFolder(false);
+    }
+  };
   const requestId = useMemo(() => crypto.randomUUID(), [signature]);
   const execute = async () => {
     setError(null);
     const invalid = [
-      ...(panel.current?.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement
-      >("input, textarea") || []),
+      ...(panel.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") || []),
     ].find((input) => !input.checkValidity());
     if (invalid) {
       invalid.reportValidity();
       return;
     }
     const submitted = lockedBody(body, dialog.initial, protectedFields);
-    const issues =
-      spec.id === "uploadArtifact" ? [] : validateBody(spec.id, submitted);
+    const issues = spec.id === "uploadArtifact" ? [] : validateBody(spec.id, submitted);
     setIssues(issues);
     if (issues.length) return;
     setBusy(true);
@@ -210,10 +257,7 @@ function ActionForm() {
       }
       notice(spec.method === "GET" ? "Loaded." : "Operation accepted.");
     } catch (error) {
-      if (
-        spec.id === "createSessionFromMessage" &&
-        !sessionCreation.current.settings
-      )
+      if (spec.id === "createSessionFromMessage" && !sessionCreation.current.settings)
         setSessionAttempted(false);
       setError(error instanceof Error ? error : new Error(String(error)));
     } finally {
@@ -230,37 +274,37 @@ function ActionForm() {
       >
         <section
           ref={panel}
-          className={`modal ${spec.id === "createSessionFromMessage" ? "session-dialog" : checkpointConfirmation ? "" : "large"}`}
+          className={`modal ${regularForm ? "action-form" : ""} ${spec.id === "createSessionFromMessage" ? "session-dialog" : checkpointConfirmation ? "" : "large"}`}
           role="dialog"
           aria-modal="true"
           aria-label={dialog.title || humanize(spec.id)}
         >
           <header>
-            <div>
-              <h2>{dialog.title || humanize(spec.id)}</h2>
-            </div>
-            <IconButton
-              icon="close"
-              label="Close dialog"
-              disabled={blocked}
-              onClick={closeDialog}
-            />
+            <DialogTitle icon={resourceIcon}>{dialog.title || humanize(spec.id)}</DialogTitle>
+            {canEditJson && result === undefined && (
+              <Button
+                className="schema-mode"
+                icon={json ? "rows" : "code"}
+                iconOnly={false}
+                aria-label={json ? "Use form" : "Edit JSON"}
+                disabled={blocked}
+                onClick={toggleJson}
+              >
+                {json ? "Use form" : "JSON"}
+              </Button>
+            )}
+            <IconButton icon="close" label="Close dialog" disabled={blocked} onClick={closeDialog} />
           </header>
           <div className="modal-body">
             {result === undefined && checkpointConfirmation ? (
               <>
-                <p>
-                  Continue the original run with its recorded operation results.
-                </p>
+                <p>Continue the original run with its recorded operation results.</p>
                 <div className="recovery-checkpoint-reference">
                   <Glyph name="history" size={17} />
                   <div>
                     <strong>Confirmed checkpoint</strong>
                     <code data-no-i18n>
-                      {text(
-                        record(record(dialog.initial).checkpoint_ref)
-                          .checkpoint_id,
-                      )}
+                      {text(record(record(dialog.initial).checkpoint_ref).checkpoint_id)}
                     </code>
                   </div>
                 </div>
@@ -273,21 +317,14 @@ function ActionForm() {
                     <DataView value={protectedValues} />
                   </details>
                 )}
-                <div className="form-grid">
+                <div className="form-grid action-path-fields">
                   {spec.parameters
                     .filter((p) => p.in === "path")
                     .map((parameter) => (
-                      <Field
-                        key={parameter.name}
-                        label={humanize(parameter.name)}
-                      >
+                      <Field key={parameter.name} label={humanize(parameter.name)}>
                         <input
                           readOnly={protectedFields.length > 0}
-                          value={String(
-                            (parameter.in === "path" ? path : query)[
-                              parameter.name
-                            ] ?? "",
-                          )}
+                          value={String((parameter.in === "path" ? path : query)[parameter.name] ?? "")}
                           required={parameter.required}
                           onChange={(e) => {
                             const value = e.target.value;
@@ -305,10 +342,18 @@ function ActionForm() {
                         />
                       </Field>
                     ))}
+                  {spec.parameters.some((parameter) => parameter.name === "If-Match") && (
+                    <Field label="Current version">
+                      <input
+                        value={headers["If-Match"] || ""}
+                        readOnly={dialog.lockVersion}
+                        placeholder={'"1"'}
+                        onChange={(event) => setHeaders({ ...headers, "If-Match": event.target.value })}
+                      />
+                    </Field>
+                  )}
                 </div>
-                {spec.parameters.some(
-                  (parameter) => parameter.in === "query",
-                ) && (
+                {spec.parameters.some((parameter) => parameter.in === "query") && (
                   <SchemaFields
                     label="Filters"
                     schema={{
@@ -316,25 +361,17 @@ function ActionForm() {
                       properties: Object.fromEntries(
                         spec.parameters
                           .filter((parameter) => parameter.in === "query")
-                          .map((parameter) => [
-                            parameter.name,
-                            parameter.schema,
-                          ]),
+                          .map((parameter) => [parameter.name, parameter.schema]),
                       ),
                       required: spec.parameters
-                        .filter(
-                          (parameter) =>
-                            parameter.in === "query" && parameter.required,
-                        )
+                        .filter((parameter) => parameter.in === "query" && parameter.required)
                         .map((parameter) => parameter.name),
                     }}
                     value={query}
                     onChange={(value) => setQuery(record(value))}
                   />
                 )}
-                {spec.parameters.some(
-                  (parameter) => parameter.name === "Range",
-                ) && (
+                {spec.parameters.some((parameter) => parameter.name === "Range") && (
                   <Field label="Byte range">
                     <input
                       value={headers.Range || ""}
@@ -344,38 +381,19 @@ function ActionForm() {
                           event.target.value
                             ? { ...headers, Range: event.target.value }
                             : Object.fromEntries(
-                                Object.entries(headers).filter(
-                                  ([name]) => name !== "Range",
-                                ),
+                                Object.entries(headers).filter(([name]) => name !== "Range"),
                               ),
                         )
                       }
                     />
                   </Field>
                 )}
-                {spec.parameters.some((p) => p.name === "If-Match") && (
-                  <Field label="Current version">
-                    <input
-                      value={headers["If-Match"] || ""}
-                      readOnly={dialog.lockVersion}
-                      placeholder={'"1"'}
-                      onChange={(e) =>
-                        setHeaders({ ...headers, "If-Match": e.target.value })
-                      }
-                    />
-                  </Field>
-                )}
-                {spec.id === "createSessionFromMessage" &&
-                !protectedFields.length ? (
+                {spec.id === "createSessionFromMessage" && !protectedFields.length ? (
                   <fieldset
                     disabled={sessionAttempted}
                     style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
                   >
-                    <SessionFields
-                      value={record(body)}
-                      onChange={setBody}
-                      onBusyChange={setChoosingFolder}
-                    />
+                    <SessionFields value={record(body)} onChange={setBody} onBusyChange={setChoosingFolder} />
                     {sessionAttempted && (
                       <p className="muted small" role="status">
                         {busy
@@ -386,116 +404,92 @@ function ActionForm() {
                   </fieldset>
                 ) : (
                   spec.body &&
-                  (!protectedFields.length ||
-                    Object.keys(visibleProperties).length > 0) && (
-                    <SchemaFields
-                      schema={formSchema}
-                      value={
-                        Object.keys(record(rawSchema.properties)).length
-                          ? Object.fromEntries(
-                              Object.entries(record(body)).filter(
-                                ([key]) =>
-                                  !protectedFields.includes(key) &&
-                                  !(
-                                    spec.id === "uploadArtifact" &&
-                                    key === "file"
-                                  ),
-                              ),
-                            )
-                          : body
-                      }
-                      onChange={(value) =>
-                        setBody(
-                          lockedBody(value, dialog.initial, protectedFields),
-                        )
-                      }
-                      sensitive={spec.id === "createCredential"}
-                    />
+                  (!protectedFields.length || Object.keys(visibleProperties).length > 0) && (
+                    <ResourceInputs.Provider
+                      value={{
+                        agentType: text(record(record(body).definition).type),
+                        workspaceId: record(body).write_scope
+                          ? text(record(record(body).write_scope).workspace_id)
+                          : workspaceId,
+                        showErrors: issues.length > 0,
+                        workspaceChoice: Object.hasOwn(actionIcons, spec.group),
+                        chooseRoot:
+                          spec.id === "createWorkspace" && !protectedFields.includes("root_path")
+                            ? chooseRoot
+                            : undefined,
+                        importActions: importAction && !protectedFields.includes("source_ref") && (
+                          <div className="actions schema-import-actions">
+                            <Button
+                              iconOnly={false}
+                              icon="folder"
+                              disabled={blocked}
+                              onClick={() => void chooseSource(false)}
+                            >
+                              Choose source folder
+                            </Button>
+                            <Button
+                              iconOnly={false}
+                              icon="upload"
+                              disabled={blocked}
+                              onClick={() => void chooseSource(true)}
+                            >
+                              Choose archive
+                            </Button>
+                          </div>
+                        ),
+                      }}
+                    >
+                      <SchemaFields
+                        schema={formSchema}
+                        kind={referenceName(spec.body)}
+                        json={json}
+                        value={
+                          Object.keys(record(rawSchema.properties)).length
+                            ? Object.fromEntries(
+                                Object.entries(record(body)).filter(
+                                  ([key]) =>
+                                    !protectedFields.includes(key) &&
+                                    !(spec.id === "uploadArtifact" && key === "file"),
+                                ),
+                              )
+                            : body
+                        }
+                        onChange={(value) => {
+                          if (issues.length) setIssues([]);
+                          setBody(lockedBody(value, dialog.initial, protectedFields));
+                        }}
+                        sensitive={spec.id === "createCredential"}
+                      />
+                    </ResourceInputs.Provider>
                   )
-                )}
-                {[
-                  "planSkillImport",
-                  "planPluginImport",
-                  "importWorkspace",
-                ].includes(spec.id) && (
-                  <div className="actions">
-                    <Button
-                      icon="upload"
-                      onClick={() =>
-                        void uploadFile("import")
-                          .then((response) =>
-                            setBody({
-                              ...record(body),
-                              source_ref: {
-                                kind: "artifact",
-                                artifact_id: record(response.data).id,
-                              },
-                            }),
-                          )
-                          .catch((error) => notice(error.message))
-                      }
-                    >
-                      Choose archive
-                    </Button>
-                    <Button
-                      icon="folder"
-                      onClick={() =>
-                        void chooseDirectory()
-                          .then((path) => {
-                            if (path)
-                              setBody({
-                                ...record(body),
-                                source_ref: { kind: "local", path },
-                              });
-                          })
-                          .catch((error) => notice(error.message))
-                      }
-                    >
-                      Choose source folder
-                    </Button>
-                  </div>
-                )}
-                {spec.id === "createWorkspace" && (
-                  <Button
-                    icon="folder"
-                    onClick={() =>
-                      void chooseDirectory()
-                        .then((root) => {
-                          if (root)
-                            setBody({ ...record(body), root_path: root });
-                        })
-                        .catch((error) => notice(error.message))
-                    }
-                  >
-                    Choose directory
-                  </Button>
                 )}
               </>
             ) : (
-              <OperationResult
-                operation={spec.id}
-                value={result}
-                path={path}
-                input={body}
-              />
+              <OperationResult operation={spec.id} value={result} path={path} input={body} />
             )}
             {result === undefined && issues.length > 0 && (
-              <div className="error-panel" role="alert">
-                {issues.map((issue) => (
-                  <p key={issue}>{issue}</p>
-                ))}
+              <div className="error-panel" role="alert" tabIndex={-1}>
+                {regularForm && !json ? (
+                  <>
+                    <strong>Check the required fields and value formats.</strong>
+                    <details>
+                      <summary>Validation details</summary>
+                      {issues.map((issue, index) => (
+                        <p key={index}>{issue}</p>
+                      ))}
+                    </details>
+                  </>
+                ) : (
+                  issues.map((issue, index) => <p key={index}>{issue}</p>)
+                )}
               </div>
             )}
             {error && (
-              <div className="error-panel" role="alert">
+              <div className="error-panel" role="alert" tabIndex={-1}>
                 <strong>{error.message}</strong>
-                {spec.id === "createSessionFromMessage" &&
-                  sessionCreation.current.retired && (
-                    <p>
-                      This session was deleted. Choose New session to start
-                      again.
-                    </p>
-                  )}
+                {spec.id === "createSessionFromMessage" && sessionCreation.current.retired && (
+                  <p>This session was deleted. Choose New session to start again.</p>
+                )}
                 {error instanceof ServiceError && (
                   <details>
                     <summary>Request details</summary>
@@ -512,6 +506,7 @@ function ActionForm() {
             )}
           </div>
           <footer>
+            {regularForm && <span className="schema-required-note">Required fields</span>}
             <Button disabled={blocked} onClick={closeDialog}>
               Close
             </Button>
@@ -519,9 +514,7 @@ function ActionForm() {
               <Button
                 primary
                 disabled={
-                  blocked ||
-                  (spec.id === "createSessionFromMessage" &&
-                    sessionCreation.current.retired)
+                  blocked || (spec.id === "createSessionFromMessage" && sessionCreation.current.retired)
                 }
                 onClick={() => void execute()}
               >
@@ -533,7 +526,7 @@ function ActionForm() {
                       ? "Start session"
                       : checkpointConfirmation
                         ? "Continue from checkpoint"
-                        : "Confirm"}
+                        : submitLabels[spec.id] || (spec.method === "PATCH" ? "Save changes" : "Confirm")}
               </Button>
             ) : (
               <Button onClick={() => setResult(undefined)}>Back</Button>

@@ -123,9 +123,9 @@ export function ProviderCreateFields({
               />
             </Field>
           )}
-          <Field label="Enabled">
+          <Field label="Activation">
             <ProviderSelect
-              label="Enabled"
+              label="Activation"
               icon="check"
               value={String(value.enabled === true)}
               options={[

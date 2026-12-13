@@ -1,0 +1,350 @@
+.dialog-title,
+.schema-group-title,
+.schema-switch,
+.schema-entry-actions,
+.schema-field-actions,
+.schema-folder,
+.schema-import-actions,
+.schema-choices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dialog-title {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.dialog-title > span {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--ui-radius);
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  flex: none;
+}
+.action-form > header .schema-mode {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--detail-size);
+  padding-inline: var(--space-2);
+}
+.action-form > header .schema-mode:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.action-form .modal-body {
+  scroll-padding: var(--space-3);
+}
+.action-form .modal-body > .schema-object + .schema-object,
+.schema-import-actions {
+  margin-top: var(--space-4);
+}
+
+.schema-object,
+.schema-variant {
+  min-width: 0;
+  container: schema / inline-size;
+}
+.schema-group,
+.schema-cell,
+.schema-grid > *,
+.schema-array-item,
+.schema-cell :is(input, textarea, .schema-switch, .menu-select-trigger),
+.schema-collection,
+.schema-pair-inputs {
+  min-width: 0;
+}
+.schema-group + .schema-group {
+  margin-top: var(--space-6);
+}
+.schema-group-title,
+.schema-nested-title {
+  font-size: var(--label-size);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  margin: 0 0 var(--space-3);
+}
+.schema-nested-title {
+  display: block;
+}
+.schema-group-title > svg {
+  color: var(--blue);
+}
+.schema-grid {
+  --schema-column-gap: var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--schema-column-gap);
+}
+.schema-cell {
+  position: relative;
+  grid-column: span 6;
+  overflow-wrap: anywhere;
+}
+.schema-cell.schema-quarter {
+  grid-column: span 3;
+}
+.schema-cell.schema-third {
+  grid-column: span 4;
+}
+.schema-cell.schema-full {
+  grid-column: 1 / -1;
+}
+.schema-cell .field,
+.schema-variant > .field,
+.schema-collection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.schema-cell .field > span,
+.schema-variant > .field > span,
+.schema-collection > span {
+  display: block;
+  min-height: 18px;
+  line-height: 1.5;
+  font-size: var(--detail-size);
+  color: color-mix(in srgb, var(--text) 38%, var(--muted));
+}
+.schema-required-note {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--detail-size);
+  color: var(--muted);
+  margin-right: auto;
+}
+.action-form:has(.schema-cell[data-required] > .field) .schema-required-note {
+  display: flex;
+}
+.schema-required-note::before,
+.schema-cell[data-required] > .field > span::after,
+.schema-cell[data-required] > .schema-json > .field > span::after,
+.schema-cell[data-required] > .schema-variant > .field > span::after,
+.schema-cell[data-required] > .schema-collection > span::after {
+  content: "";
+  display: inline-block;
+  vertical-align: 0.23em;
+  height: 4px;
+  width: 4px;
+  margin-left: 6px;
+  background: var(--blue);
+  border-radius: var(--radius-round);
+}
+.schema-required-note::before {
+  margin-left: 0;
+}
+.schema-cell input,
+.schema-cell textarea,
+.schema-entries input {
+  width: 100%;
+  font-size: var(--label-size);
+}
+.schema-cell input,
+.schema-entries input,
+.schema-cell .menu-select-trigger,
+.schema-variant > .field .menu-select-trigger,
+.schema-switch {
+  min-height: max(var(--control-height), 2.36rem);
+  line-height: 1.4;
+  padding-block: 6px;
+}
+.schema-cell :is(input, textarea)::placeholder,
+.schema-entries input::placeholder {
+  color: var(--faint);
+  font-size: var(--detail-size);
+}
+.schema-cell .schema-short-text {
+  field-sizing: content;
+  min-height: max(var(--control-height), 2.36rem);
+  max-height: 8rem;
+  line-height: 1.4;
+  padding-block: 6px;
+}
+.schema-switch {
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--detail-size);
+}
+.schema-switch .toggle {
+  flex: none;
+}
+.schema-variant > .field + .schema-object,
+.schema-variant > .field + .field {
+  margin-top: var(--space-4);
+}
+.schema-cell:has(> .schema-field-actions) > .field > span,
+.schema-cell:has(> .schema-field-actions) > .schema-variant > .field > span,
+.schema-cell:has(> .schema-field-actions) > .schema-collection > span {
+  padding-right: 46px;
+}
+.schema-field-actions {
+  position: absolute;
+  right: 0;
+  top: -2px;
+  gap: 0;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.schema-cell:is(:hover, :focus-within):not(:has(.schema-cell:is(:hover, :focus-within))) > .schema-field-actions,
+.schema-cell > .schema-field-actions:is(:hover, :focus-within) {
+  opacity: 1;
+}
+.schema-field-actions .icon-button,
+.schema-entry-actions .icon-button {
+  width: 23px;
+  height: 23px;
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--radius-small);
+}
+.schema-entry-actions svg,
+.schema-field-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.schema-entries {
+  display: grid;
+  gap: var(--space-2);
+}
+.schema-entry {
+  position: relative;
+  min-width: 0;
+}
+.schema-entry > input {
+  padding-right: 34px;
+}
+.schema-entry:has(.icon-button + .icon-button) > input {
+  padding-right: 58px;
+}
+.schema-entry:has(.reference-list-menu + .icon-button + .icon-button) > input {
+  padding-right: 84px;
+}
+.schema-entry-actions .reference-list-menu {
+  width: 23px;
+  height: 23px;
+  padding: 0;
+}
+.schema-entry-actions {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  gap: 2px;
+}
+.schema-pair-inputs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--schema-column-gap, var(--space-5));
+  color: var(--faint);
+}
+.schema-pair-inputs > svg {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.schema-pair [role="alert"] {
+  color: var(--red);
+  font-size: var(--detail-size);
+}
+.schema-cell [aria-invalid="true"] {
+  border-color: var(--red);
+}
+.schema-cell .field:has([aria-invalid="true"]) > small {
+  color: var(--red);
+}
+.schema-object[data-shape="WorkflowDocument"] .schema-array-item {
+  padding: var(--space-2);
+}
+.schema-choices {
+  flex-wrap: wrap;
+}
+.schema-choices [aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.schema-folder {
+  min-width: 0;
+}
+.schema-folder > input {
+  flex: 1;
+}
+.schema-collection > .button {
+  align-self: start;
+}
+.schema-array-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--inset) 52%, transparent);
+  border-radius: var(--ui-radius);
+}
+.schema-json .field {
+  margin-bottom: 0;
+}
+.schema-cell .highlighted-textarea {
+  height: 7rem;
+  min-height: 72px;
+}
+
+@container schema (min-width: 48rem) {
+  .schema-cell[data-field="write_scope"].schema-half:has([data-shape="WriteScope"] [data-field="workspace_id"]) {
+    grid-column: span 9;
+  }
+  .schema-cell[data-field="write_scope"]:has([data-shape="WriteScope"] [data-field="workspace_id"])
+    + .schema-cell[data-field="enabled"] {
+    grid-column: span 3;
+  }
+}
+@container schema (max-width: 39rem) {
+  .schema-grid {
+    --schema-column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+  .schema-cell.schema-quarter,
+  .schema-cell.schema-third {
+    grid-column: span 6;
+  }
+  .schema-half:has(+ .schema-quarter),
+  .schema-cell.schema-third:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container schema (max-width: 33rem) {
+  .schema-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+}
+@container schema (max-width: 24rem) {
+  .schema-pair-inputs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .schema-pair-inputs > svg {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .schema-field-actions {
+    opacity: 1;
+  }
+}

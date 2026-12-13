@@ -82,32 +82,38 @@ export function editableSchema(value: unknown): Schema {
       }
     : schema;
 }
+function matchesCondition(condition: Schema, current: Schema): boolean {
+  if (condition.not && matchesCondition(record(condition.not), current)) return false;
+  if (Array.isArray(condition.required) && condition.required.some((key) => !Object.hasOwn(current, String(key))))
+    return false;
+  return Object.entries(record(condition.properties)).every(([key, raw]) => {
+    if (!Object.hasOwn(current, key)) return true;
+    const field = record(raw);
+    return (
+      (!Object.hasOwn(field, "const") || field.const === current[key]) &&
+      (!Array.isArray(field.enum) || field.enum.includes(current[key]))
+    );
+  });
+}
 export function conditionalSchema(schema: Schema, value: unknown): Schema {
   let result = schema;
   const current = record(value);
   for (const rule of Array.isArray(schema.allOf) ? schema.allOf : []) {
     const condition = record(record(rule).if);
     if (!Object.keys(condition).length) continue;
-    const required = Array.isArray(condition.required)
-      ? condition.required
-      : [];
-    const matches =
-      required.every((key) => Object.hasOwn(current, String(key))) &&
-      Object.entries(record(condition.properties)).every(([key, raw]) => {
-        if (!Object.hasOwn(current, key)) return true;
-        const field = record(raw);
-        return (
-          (!Object.hasOwn(field, "const") || field.const === current[key]) &&
-          (!Array.isArray(field.enum) || field.enum.includes(current[key]))
-        );
-      });
+    const matches = matchesCondition(condition, current);
     const branch = resolveSchema(record(rule)[matches ? "then" : "else"]);
+    const properties = { ...record(result.properties) };
+    for (const [key, constraint] of Object.entries(record(branch.properties))) {
+      const field = record(constraint);
+      // A conditional limit refines the existing editor, but a type or reference replaces it.
+      properties[key] = field.type || field.$ref || field.oneOf || field.anyOf
+        ? field
+        : { ...record(properties[key]), ...field };
+    }
     result = {
       ...result,
-      properties: {
-        ...record(result.properties),
-        ...record(branch.properties),
-      },
+      properties,
       required: [
         ...new Set([
           ...(Array.isArray(result.required) ? result.required : []),

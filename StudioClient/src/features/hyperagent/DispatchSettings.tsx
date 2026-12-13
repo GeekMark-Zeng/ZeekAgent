@@ -3,7 +3,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, text } from "../../state/records";
-import { Button, IconButton, Toggle } from "../../ui";
+import { Button, DialogTitle, IconButton, Toggle } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
 import { ExecutionCapacity } from "./ExecutionCapacity";
 
@@ -72,7 +72,7 @@ export function DispatchSettings({ close }: { close: () => void }) {
           className="modal hyper-dispatch-settings"
         >
           <header>
-            <h2>Dispatch settings</h2>
+            <DialogTitle icon="tower">Dispatch settings</DialogTitle>
             <IconButton
               icon="close"
               label="Close"

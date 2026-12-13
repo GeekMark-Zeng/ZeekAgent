@@ -57,6 +57,7 @@ export function SkillStateControl({ skill }: { skill: RecordValue }) {
   return (
     <Localized>
       <Button
+        iconOnly={false}
         icon={skill.enabled === false ? "play" : "pause"}
         disabled={
           busy || !id || !connected || typeof skill.enabled !== "boolean"
