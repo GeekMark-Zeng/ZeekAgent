@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 预约系统实测后的工作区确认和阶段汇报
+
+仅有一个明确候选工作区时，HyperAgent 直接展示名称、路径与确认按钮，继续校验工作区选择版本和输入修订。清理进程标识时先处理括号和前后连接词，保留测试数、实测吞吐量、入口、限制和真实修复内容。同一工单的模型失败提示与紧随其后的单项失败数量合并，保留原来的引用定位和工作区跳转。Windows 生产包回看 sundial-1213d，确认有两条阶段回复和一条中断说明，双向跳转成功。详见[第五轮实测](../../verification/core-service/sundial-1213d-2026-12-13.md)。
+
 ## 2026-12-13 让 HyperAgent 对话保留实质结果和待办
 
 普通分工标题只用于会话导航与决策记录。需要选择工作区时直接提问，解决后撤下入口。未读查询忽略已处理的选择和旧版仅有计划的标记，不影响审批、阻塞及真正的答复。当前交付直接呈现内容，同一目标和版本的全通过执行汇总并入交付回复，保留工作区跳转和旧引用定位。长篇汇报优先呈现实际变更、测试结果、阻塞与限制。工作区工具提示分享对用户有用的新事实，不增加模型调用。Windows 隔离包回看 sundial-1213c，原有六条气泡精简为两条阶段成果和一条结论。

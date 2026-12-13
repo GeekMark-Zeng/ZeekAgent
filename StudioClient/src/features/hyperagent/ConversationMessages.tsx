@@ -10,7 +10,9 @@ import { type MessageQuote } from "./ConversationQuotes";
 import { ConversationTurn } from "./ConversationTurn";
 import { CoordinationViewport, HyperMessage, UserInstruction } from "./CoordinationTranscript";
 import { type OpenNoticeObjective } from "./coordination-notices";
-import { completedDeliveries, CoordinationUpdate, executionTimeline, hasCoordinationUpdate } from "./CoordinationUpdates";
+import {
+  completedDeliveries, CoordinationUpdate, executionTimeline, hasCoordinationUpdate, interruptedSummaries,
+} from "./CoordinationUpdates";
 import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
 import { LatestWorkspaceProgress, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { assessmentDigest } from "./settled-workspace-report";
@@ -120,6 +122,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   const seen = new Set<string>();
   const execution = useMemo(() => executionTimeline(updates.rows), [updates.rows]);
   const completed = useMemo(() => completedDeliveries(updates.rows), [updates.rows]);
+  const interrupted = useMemo(() => interruptedSummaries(updates.rows), [updates.rows]);
   const deliveryLinks = new Map<string, RecordValue[]>();
   for (const row of updates.rows) {
     const goal = text(row.objective_id);
@@ -134,6 +137,11 @@ export const ConversationMessages = memo(function ConversationMessages({
       continue;
     }
     if (!hasCoordinationUpdate(row, goal)) continue;
+    const failure = interrupted.get(text(row.id));
+    if (failure) {
+      aliases.set("notice-" + text(row.id), "notice-" + failure);
+      continue;
+    }
     const delivered = completed.get(text(row.id));
     if (delivered) {
       const id = text(delivered.id);
@@ -148,8 +156,11 @@ export const ConversationMessages = memo(function ConversationMessages({
       seen.add(key);
     }
     const id = "notice-" + text(row.id);
+    const choice = canSelectOriginal && goal === objective && workspaceChoice?.input_revision === revision
+      ? workspaceChoice : undefined;
     items.push({ id, goal, revision: number(row.semantic_revision), time: text(row.published_at),
-      body: <CoordinationUpdate row={row} epoch={epoch} openObjective={openObjective} {...execution(row, detail)} /> });
+      body: <CoordinationUpdate row={row} epoch={epoch} openObjective={openObjective}
+        choice={choice} {...execution(row, detail)} /> });
   }
   for (const [id, receipt] of deliveries) {
     const goal = text(receipt.objective_id) || objective;

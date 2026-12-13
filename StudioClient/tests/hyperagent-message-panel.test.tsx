@@ -264,6 +264,53 @@ it("keeps the original delegation without echoing the plan or an answered worksp
   expect(log.querySelectorAll(".hyper-chat-time")).toHaveLength(1);
 });
 
+it("offers the only current workspace as a direct confirmation without echoing the task", async () => {
+  const workspace = { id: "ws", name: "Release Docs", root_path: "/release/docs" };
+  const choice = { id: "pick", objective_id: "rooms", version: 3, input_revision: 2,
+    state: "needs_choice", candidates: [workspace], outcome: "Review every line of the release procedure." };
+  const pending = { id: "request", objective_id: "rooms", purpose: "workspace_choice", state: "pending",
+    semantic_revision: 3, source: { id: choice.id, version: choice.version, kind: "target", label: choice.outcome } };
+  let attempts = 0;
+  bridge.request.mockImplementation(async op => {
+    if (op === "answerHyperTargetResolution") {
+      if (!attempts++) throw Error("No response");
+      return ok({ ...choice, state: "registered", work_item_id: "work" });
+    }
+    return ok({ items: op === "listHyperNotifications" ? [pending] : [] });
+  });
+  const open = vi.fn();
+  const view = (version: number, enabled: boolean) =>
+    <ConversationMessages objective="rooms" epoch="db" sent={0} revision={2} openObjective={open}
+      workspaceChoice={{ ...choice, version }} canSelectOriginal={enabled} />;
+  const renderAgain = mount(view(4, true));
+  const log = within(screen.getByRole("log"));
+  await log.findByText("Which workspace should I use?");
+  expect(log.queryByRole("button", { name: "Confirm workspace" })).toBeNull();
+  renderAgain(view(3, false));
+  expect(log.queryByRole("button", { name: "Confirm workspace" })).toBeNull();
+  renderAgain(view(3, true));
+  const path = await log.findByText(workspace.root_path);
+  const bubble = within(path.closest<HTMLElement>(".message.assistant")!);
+  expect(bubble.getByText(/Release Docs/)).toBeTruthy();
+  expect(bubble.queryByText(choice.outcome)).toBeNull();
+  expect(bubble.queryByText("Which workspace should I use?")).toBeNull();
+  fireEvent.click(bubble.getByRole("button", { name: "Workspace details" }));
+  expect(open).toHaveBeenCalledWith("rooms", { kind: "target", id: "pick" });
+  expect(attempts).toBe(0);
+  fireEvent.click(bubble.getByRole("button", { name: "Confirm workspace" }));
+  await bubble.findByText("No response");
+  fireEvent.click(bubble.getByRole("button", { name: "Confirm workspace" }));
+  const calls = bridge.request.mock.calls.filter(([op]) => op === "answerHyperTargetResolution");
+  expect(calls).toHaveLength(2);
+  expect(calls[0][1]).toEqual({
+    path: { objective_id: "rooms", resolution_id: "pick" },
+    headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
+    body: { database_epoch: "db", text: "ws" },
+  });
+  expect(calls[1][1]).toEqual(calls[0][1]);
+  expect(bridge.request.mock.calls.some(([op]) => op.startsWith("submitHyper"))).toBe(false);
+});
+
 it("turns a workspace choice into one actionable question and removes it once answered", async () => {
   const open = vi.fn();
   const choice = { id: "request", objective_id: "rooms", purpose: "workspace_choice", state: "pending",
@@ -289,6 +336,42 @@ const settledRooms = {
   execution_summary: [{ task_id: "task", workspace_id: "workspace", session_id: "session",
     workspace_name: "Rooms", status: "completed", verification_status: "completed" }],
 };
+
+const modelFailure = {
+  id: "interrupted", objective_id: "rooms", purpose: "blocked", state: "pending",
+  semantic_revision: 252, published_at: "2026-12-13T12:31:15.7Z",
+  source: { id: "run", kind: "run", generation: 1, task_id: "task", workspace_id: "workspace",
+    session_id: "session", workspace_name: "Rooms", label: "The model request failed." },
+};
+
+it("reports a single interrupted run in plain language without a duplicate failure count", async () => {
+  const failed = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], status: "failed", verification_status: undefined },
+  ] };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [failed, modelFailure] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText(/model request/i);
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(1);
+  expect(log.textContent).toContain("I couldn't finish the task");
+  expect(log.textContent).not.toContain("1 failed");
+  expect(within(log).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+});
+
+it("keeps a different work item's failure visible beside an interrupted session", async () => {
+  const failed = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], task_id: "another", status: "failed" },
+  ] };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [modelFailure, failed] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText(/1 failed/);
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(2);
+});
 
 it("answers once with the actual outcome when the same revision also publishes a completion count", async () => {
   const result = "You can now book a room. All nine checks passed.";
@@ -378,6 +461,43 @@ it("keeps sentences intact when condensing a long delivery into a conversational
   expect(bubble.textContent).toContain("Dates use UTC.");
   expect(bubble.textContent).not.toContain("\u2026");
   expect(bubble.textContent).not.toContain("Tests:");
+});
+
+it("keeps the requested rate, test count, entry and limits without splitting a receipt into prose", async () => {
+  const label = "\u5df2\u5728\u672c\u5730\u5b8c\u6210\u79bb\u7ebf\u65e5\u7a0b\u5de5\u5177\u3001README \u548c\u81ea\u52a8\u5316\u6d4b\u8bd5\u3002"
+    + "\u8fd0\u884c `python -m unittest -v test_schedule.py`\uff08cwd=project\uff1bprocess_id=process_123456789012345678901234567890ab\uff09\uff0c"
+    + "9 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7\uff0c\u8017\u65f6 6.290 \u79d2\uff1b"
+    + "\u5305\u542b\u8de8\u5929\u3001\u6539\u671f\u3001\u91cd\u653e\u548c\u5e76\u53d1\u7ade\u4e89\u68c0\u67e5\u3002".repeat(8)
+    + "\u56fa\u5b9a\u79cd\u5b50 1213 \u7684 10,000 \u6b21\u9884\u7ea6\u5b9e\u6d4b 5.354 \u79d2\u30011,867.6 \u6b21/\u79d2\uff08\u540c\u4e00\u6d4b\u8bd5\u8f93\u51fa\uff09\u3002"
+    + "\u8fd0\u884c\u5165\u53e3\u4e3a `python app.py --db db.sqlite3`\uff1b\u6d4b\u8bd5\u5165\u53e3\u4e3a `python -m unittest -v test_schedule.py`\u3002"
+    + "README \u8bb0\u5f55\u5355\u673a\u90e8\u7f72\u548c\u65f6\u533a\u9650\u5236\u3002\u72ec\u7acb\u9a8c\u6536\u5c1a\u672a\u5b8c\u6210\u3002";
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/9 \u9879\u6d4b\u8bd5/)).closest(".message.assistant")!;
+  expect(bubble.textContent).not.toMatch(/process_id|process_123|cwd=|unittest/);
+  expect(bubble.textContent).toContain("6.290");
+  expect(bubble.textContent).toContain("5.354");
+  expect(bubble.textContent).toContain("1,867.6");
+  expect(bubble.textContent).toContain("python app.py");
+  expect(bubble.textContent).toContain("\u65f6\u533a\u9650\u5236");
+  expect(bubble.textContent).toContain("Awaiting acceptance");
+});
+
+it("reads naturally when a test result wraps its receipt in a preposition", async () => {
+  const label = "\u4fee\u590d\u4e86\u65e5\u671f\u8fb9\u754c\u3002"
+    + "\u4fee\u590d\u540e\u805a\u7126\u7528\u4f8b \x60process_123456789012345678901234567890ab\x60 \u7684 3 \u9879\u901a\u8fc7\uff1b"
+    + "\u6574\u5957 \x60python -m unittest -v test_booking.py\x60 \u5728 \x60process_123456789012345678901234567890ab\x60 \u4e2d 12 \u9879\u901a\u8fc7\u3002";
+  const update = { id: "progress", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/12 \u9879/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("\u4fee\u590d\u4e86\u65e5\u671f\u8fb9\u754c");
+  expect(bubble.textContent).toContain("3 \u9879");
+  expect(bubble.textContent).toContain("12 \u9879\u6d4b\u8bd5\u901a\u8fc7");
+  expect(bubble.textContent).not.toMatch(/process_|unittest|\u5728\s*\u4e2d|\s\u7684\s/);
 });
 
 it("keeps a warning visible even when the long report starts with successful checks", async () => {

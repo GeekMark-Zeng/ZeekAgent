@@ -268,6 +268,13 @@
   line-height: 1.55;
 }
 .hyper-target-request > span + span { color: var(--muted); overflow-wrap: anywhere; }
+.hyper-confirm-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+}
 .hyper-target-request .hyper-reply-link {
   color: var(--blue);
   padding-inline: 0;

@@ -8,6 +8,7 @@ import { CoordinatorReply } from "./CoordinationTranscript";
 import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";
 import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
 import { WorkspaceReplyContent, workspaceReplyProse } from "./WorkspaceReplyContent";
+import { ConfirmWorkspace } from "./ConfirmWorkspace";
 import { openNoticeWorkspace } from "./workspace-navigation";
 
 export function hasCoordinationUpdate(row: RecordValue, goal: string) {
@@ -50,6 +51,40 @@ export function completedDeliveries(rows: RecordValue[]) {
     pairs.set(text(row.id), delivery);
   }
   return pairs;
+}
+
+function modelInterruption(row: RecordValue) {
+  const source = record(row.source);
+  return row.purpose === "blocked" && row.state === "pending" && source.kind === "run" &&
+    source.label === "The model request failed." && !!source.workspace_id && !!source.session_id;
+}
+
+// A blocked notice tracks the run version. The execution notice tracks the input revision.
+// Fold only the redundant count emitted alongside the same single failed task.
+export function interruptedSummaries(rows: RecordValue[]) {
+  const aliases = new Map<string, string>();
+  const candidates = new Map<string, RecordValue[]>();
+  const key = (goal: unknown, source: RecordValue) =>
+    JSON.stringify([goal, source.task_id, source.workspace_id, source.session_id]);
+  for (const row of rows) {
+    const source = record(row.source);
+    if (!row.id || !row.objective_id || !source.task_id || !modelInterruption(row)) continue;
+    const identity = key(row.objective_id, source);
+    const group = candidates.get(identity) ?? [];
+    group.push(row);
+    candidates.set(identity, group);
+  }
+  if (!candidates.size) return aliases;
+  for (const row of rows) {
+    if (row.purpose !== "execution_summary" || row.state !== "recorded" || !row.id) continue;
+    const results = records(row.execution_summary);
+    if (results.length !== 1 || results[0].status !== "failed") continue;
+    const group = candidates.get(key(row.objective_id, results[0]));
+    if (group?.length !== 1) continue;
+    const gap = Date.parse(text(row.published_at)) - Date.parse(text(group[0].published_at));
+    if (gap >= 0 && gap <= 2000) aliases.set(text(row.id), text(group[0].id));
+  }
+  return aliases;
 }
 
 const executionResults = [
@@ -151,14 +186,28 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   </>;
 }
 
-export function CoordinationUpdate({ row, openObjective, epoch, settled, open }: {
+export function CoordinationUpdate({ row, openObjective, epoch, settled, open, choice }: {
   row: RecordValue;
   epoch: string;
   openObjective?: OpenNoticeObjective;
   settled: boolean;
   open: boolean;
+  choice?: RecordValue;
 }) {
   if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} open={open} />;
+  if (row.purpose === "workspace_choice" && row.state === "pending" && openObjective && choice) {
+    const source = record(row.source);
+    const candidates = records(choice.candidates);
+    if (choice.state === "needs_choice" && !choice.existing_task_required && !source.workspace_id &&
+      source.kind === "target" && choice.id === source.id && choice.objective_id === row.objective_id &&
+      number(choice.version) > 0 && source.version === choice.version && candidates.length === 1 &&
+      candidates[0].id && candidates[0].name && candidates[0].root_path) {
+      return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
+        <ConfirmWorkspace key={JSON.stringify([epoch, choice.id, choice.version, candidates[0].id])}
+          choice={choice} candidate={candidates[0]} epoch={epoch} openObjective={openObjective} />
+      </CoordinatorReply>;
+    }
+  }
   return <WorkspaceUpdate row={row} openObjective={openObjective} epoch={epoch} settled={settled} />;
 }
 
@@ -181,6 +230,10 @@ function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
     if (kind === "target") openObjective?.(text(row.objective_id), { kind: "target", id: text(source.id) });
     else openNoticeWorkspace(client, source);
   }
+  if (modelInterruption(row)) return <CoordinatorReply id={'notice-' + text(row.id)} sentAt={text(row.published_at)}>
+    <p>{t("I couldn't finish the task because the model request failed. You can check the work so far in the workspace conversation.")}</p>
+    <WorkspaceSessionLinks sources={[source]} />
+  </CoordinatorReply>;
   if (kind === "target" && canOpen) {
     const workspace = text(source.workspace_name);
     const request = briefWorkspaceSummary(label);

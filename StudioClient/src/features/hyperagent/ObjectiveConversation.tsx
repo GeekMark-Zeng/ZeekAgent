@@ -496,7 +496,7 @@ export function ObjectiveConversation({
           quoteJump={quoteJump}
           detail={detail}
           openObjective={select}
-          workspaceChoice={single}
+          workspaceChoice={targetPage.loaded && !targetPage.error ? single : undefined}
           revision={revision}
           canSelectOriginal={acceptChoices && canSend && !sending}
           live={!!id && detail.id === id && detail.intent === "active" && detail.closure !== "completed" &&

@@ -6,6 +6,8 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
+const processLabel = /\bprocess_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\b\x60?/giu;
+const commandContext = /[(\uff08]\s*(?:cwd\s*=\s*[^;\uff1b()\uff08\uff09\n]+[;\uff1b]\s*)?process_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\x60?\s*[)\uff09]/giu;
 const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff09])/giu;
 const processTail =
   /[,\uff0c]\s*(?:(?:final |verification )?process|(?:\u6700\u7ec8)?(?:\u9a8c\u8bc1)?\u8fdb\u7a0b)\s*:?\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[\uff1b\u3002;.!?\n]|$)/giu;
@@ -18,16 +20,24 @@ const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|
 // Only shorten positive test-run boilerplate with an explicit result. Keep commands
 // that describe an entry point or a failure; those are needed to act on the finding.
 const runner = "(?:python[\\d.]* -m (?:unittest|pytest)|pytest|node --test|npm test)";
+const suiteResult = new RegExp(
+  "\\u6574\\u5957\\s*\\x60" + runner + "[ \\w./-]{0,150}\\x60\\s*" +
+  "\\u5728\\s*\\x60?process_[a-f0-9]{32}\\x60?\\s*\\u4e2d\\s*(\\d+)\\s*\\u9879\\u901a\\u8fc7", "gu",
+);
+const targetedResult =
+  /\u805a\u7126\u7528\u4f8b\s+\x60?process_[a-f0-9]{32}\x60?\s*\u7684\s*(\d+)\s*\u9879\u901a\u8fc7/gu;
+const inReceipt = /\u5728\s*\x60?process_[a-f0-9]{32}\x60?\s*\u4e2d\s*/gu;
 const testResult = new RegExp(
   "^(?:\u5b8c\u6574)?(?:\u6d4b\u8bd5\u547d\u4ee4|(?:\u5b9e\u9645)?\u8fd0\u884c)\\s*\\x60?" + runner +
-  "[ \\w./-]{0,150}\\x60?\\s*(?:\u540e\\s*)?(\u901a\u8fc7\\s*\\d+/\\d+|\\d+\\s*\u9879(?:\u5168\u90e8)?\u901a\u8fc7)(?=[\uff1b\u3002]|$)", "u",
+  "[ \\w./-]{0,150}\\x60?\\s*(?:[\u540e\uff0c]\\s*)?" +
+  "(\u901a\u8fc7\\s*\\d+/\\d+|\\d+\\s*\u9879(?:\u6d4b\u8bd5)?(?:\u5168\u90e8)?\u901a\u8fc7)(?=[\uff0c\uff1b\u3002]|$)", "u",
 );
 const testLocation = /\u5728\s*\x60?[\w./-]+\x60?\s*\u65b0\u589e\s+\x60?test_[\w.]+\x60?\s*[:\uff1a]/u;
 
 function focusOnResult(part: string) {
   if (blocker.test(part)) return part;
   return part.replace(testResult, (_, outcome: string) => /^\d/u.test(outcome)
-      ? outcome.replace("\u9879", "\u9879\u6d4b\u8bd5") : "\u6d4b\u8bd5" + outcome)
+      ? outcome.replace(/\u9879(?!\u6d4b\u8bd5)/u, "\u9879\u6d4b\u8bd5") : "\u6d4b\u8bd5" + outcome)
     .replace(testLocation, "\u8865\u5145\u4e86\u6d4b\u8bd5\uff0c")
     .replace(/\uff0c(?:\u540c\u4e00)?\u8fdb\u7a0b\u8f93\u51fa\u4e86(?:\u57fa\u51c6)?\u65ad\u8a00(?=\u3002)/u, "");
 }
@@ -45,7 +55,13 @@ function sentenceText(part: string) {
 
 // Prefer ordered excerpts with measured outcomes and limitations over command metadata.
 export function briefWorkspaceReport(value: string) {
-  const cleaned = value.slice(0, 4096).replace(trailingReceipt, "").replace(processReference, "")
+  // Remove a complete receipt before splitting on punctuation inside its metadata.
+  const cleaned = value.slice(0, 4096)
+    .replace(suiteResult, "\u5b8c\u6574\u56de\u5f52\u4e2d\uff0c$1 \u9879\u6d4b\u8bd5\u901a\u8fc7")
+    .replace(targetedResult, " $1 \u9879\u4e13\u9879\u6d4b\u8bd5\u901a\u8fc7")
+    .replace(inReceipt, "").replace(commandContext, "").replace(processLabel, "")
+    .replace(/\uff08\u540c\u4e00\u6d4b\u8bd5\u8f93\u51fa\uff09/gu, "")
+    .replace(trailingReceipt, "").replace(processReference, "")
     .replace(processTail, "").replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();
   if (cleaned.length <= summaryLimit) return cleaned;
   const sentences = cleaned
@@ -62,7 +78,12 @@ export function briefWorkspaceReport(value: string) {
     remaining -= sentence.length + 3;
   }
   include(sentences.findIndex(part => blocker.test(part)));
-  if (sentences[0]?.length <= summaryLimit / 2) include(0);
+  const opening = sentences[0] ?? "";
+  if (opening.length > summaryLimit / 2 && /^(?:\u4fee\u590d\u4e86|\u5df2\u4fee\u590d)/u.test(opening) &&
+    !blocker.test(opening) && !limitation.test(opening)) {
+    const detail = opening.slice(opening.indexOf("\uff1a") + 1);
+    if (detail.length < opening.length && detail.length <= summaryLimit / 2) sentences[0] = detail;
+  }
   const entryIndex = sentences.findIndex(part => entry.test(part) && part.includes("\x60"));
   if (entryIndex > 0) {
     const firstPath = sentences[entryIndex].match(/^[^\x60]{0,30}\x60[^\x60\n]+\x60/u);
@@ -77,13 +98,14 @@ export function briefWorkspaceReport(value: string) {
       break;
     }
   }
-  include(entryIndex);
   sentences.forEach((part, index) => {
     if (/\d/.test(part) && /\/s\b|\/\u79d2|\u5b9e\u6d4b|\bmeasured\b/iu.test(part)) include(index);
   });
+  // A partial example command must not crowd the actual test results out of the summary.
   sentences.forEach((part, index) => {
-    if (/\d/.test(part) && result.test(part)) include(index);
+    if (index !== entryIndex && /\d/.test(part) && result.test(part)) include(index);
   });
+  include(entryIndex);
   include(0);
   if (!keep.size || (keep.size === 1 && keep.has(0))) return briefWorkspaceSummary(cleaned);
   const selected = [...keep].sort((a, b) => a - b);
