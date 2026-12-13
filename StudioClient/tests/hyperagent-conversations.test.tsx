@@ -17,6 +17,16 @@ vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.resetAllMocks(); });
 const ok = (data: unknown) => ({ status: 200, headers: {}, data });
 
+it("explains rejected provider credentials in a failed conversation turn", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ConversationTurn epoch="epoch" row={{ id: "source", conversation_id: "portfolio", status: "failed",
+      reason: "model_authentication_failed", text: "Check both workspaces." }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText(/Update authentication in provider settings/)).toBeTruthy();
+  expect(screen.queryByText(/model_authentication_failed/)).toBeNull();
+});
+
 it("retries the undispatched original work order without sending another chat message", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockResolvedValue(ok({ turn_id: "source", conversation_id: "portfolio" }));

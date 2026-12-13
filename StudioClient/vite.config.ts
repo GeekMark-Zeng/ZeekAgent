@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import operations from "./src/contracts/operations.json";
+import operations from "./src/contracts/operations.json" with { type: "json" };
 
 const reactPlugins = react();
 for (const plugin of reactPlugins) {
@@ -55,7 +55,7 @@ export default defineConfig({
       output: {
         codeSplitting: {
           includeDependenciesRecursively: false,
-          groups: [{ name: chunkName }],
+          groups: [{ name: chunkName, debugName: "studio-modules" }],
         },
       },
     },

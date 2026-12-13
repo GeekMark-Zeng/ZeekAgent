@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 让委托前的认证失败可操作
+
+实测发现 HyperAgent 在目标尚未生成时会直接显示 model_authentication_failed。会话和派工现在共享同一组服务商提示，告知用户检查凭据、账号权限、连接或限额，沿用原来的手动重试入口。前端回归 21 项、独立开发热刷新、契约和本地化检查通过。Vite 配置显式标注 JSON 导入及分包调试名称。
+
 ## 2026-12-13 旧库与服务商功能回归
 
 按历史格式补齐桌面旧库测试数据，核对 current-10 的压缩和 current-11 至 current-15、current-25 的离线升级。7 项均检验了升级前拒绝改写、升级后能连接和派工保持关闭。空 SDK 检查延迟加载解析和安装模块，路径祖先检查仍在判断是否安装之前。Windows 上实际启动隔离进程依次检查 82 项，从超过 60 秒降到 29.98 秒，随后安装内置 OpenAI 并验证同一环境引用可复用。

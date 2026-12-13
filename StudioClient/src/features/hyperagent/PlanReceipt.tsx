@@ -8,6 +8,7 @@ import { Pager } from "./CoordinationPage";
 import { PlanRequirements } from "./assignment-navigation";
 import { LastJointCheck } from "./LastJointCheck";
 import { RequirementText } from "./RequirementText";
+import { providerFailures } from "./provider-failures";
 
 const planningReasons: Record<string, string> = {
   source_quotes_overlap:
@@ -16,14 +17,7 @@ const planningReasons: Record<string, string> = {
     "A quoted passage occurs more than once in your instruction. Ask HyperAgent to revise the plan with a more specific excerpt.",
   source_quote_missing: "The proposal cites text that could not be verified against the original messages.",
   source_input_missing: "The proposal cites text that could not be verified against the original messages.",
-  model_not_configured: "Choose a coordination model, then retry.",
-  model_authentication_failed: "The provider rejected the API key. Update authentication in provider settings.",
-  model_permission_denied: "The provider denied access. Check the account and model permissions.",
-  model_not_found: "The provider could not find the model or API route. Check the model, protocol, and base URL.",
-  model_rate_limited: "The provider reported a rate or quota limit. Check account limits before retrying.",
-  model_timeout: "The provider request timed out. Check connectivity and retry.",
-  model_connection_failed: "Could not connect to the provider. Check the base URL, network, and TLS configuration.",
-  model_service_unavailable: "The provider reported a server error. Try again later.",
+  ...providerFailures,
   source_requirement_replaced: "The proposal assigns an outcome the user has already replaced.",
   native_recipient_unclear: "The proposed outcomes could not be matched to the tasks you named.",
   required_source_route_denied:
