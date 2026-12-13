@@ -211,6 +211,54 @@ async def retained_verification_reports(
     return reports
 
 
+def pending_test_observations(
+    report: VerificationReport,
+    reusable: dict[str, dict[str, Any]],
+    run_id: str,
+    invocation_id: str,
+) -> list[dict[str, Any]]:
+    """Index current self-checks for explanation only. No receipt or verdict is issued."""
+    names: dict[tuple[str, str], set[str]] = {}
+    for pid in report.process_ids:
+        check = reusable.get(pid, {})
+        if (
+            check.get("run_id") != run_id
+            or check.get("invocation_id") != invocation_id
+            or check.get("execution_scope") != "readonly_snapshot"
+            or check.get("tool") != "run_validation"
+            or check.get("exit_code") != 0
+        ):
+            continue
+        for ref in check.get("assertion_support", {}).get("observed_candidates", []):
+            if ref["process_id"] == pid:
+                names.setdefault((pid, ref["test_path"]), set()).add(ref["test_name"])
+
+    observations = []
+    size = 0
+    for item in report.acceptance_items:
+        if not item.scenario or item.evidence_kind != "execution":
+            continue
+        refs = item.scenario.assertions
+        if set(item.process_ids) != {r.process_id for r in refs}:
+            continue
+        for r in refs:
+            if not r.test_name or not r.test_path or r.test_path not in item.dependency_paths:
+                break
+            candidates = names.get((r.process_id, r.test_path), set())
+            if sum(n == r.test_name or n.endswith("." + r.test_name) for n in candidates) != 1:
+                break
+        else:
+            row: dict[str, JsonValue] = {
+                "process_ids": [*item.process_ids],
+                "observed": item.scenario.observed,
+            }
+            length = len(canonical_json(row))
+            if row not in observations and size + length <= 8192:
+                observations.append(row)
+                size += length
+    return observations
+
+
 def _uncited_checks(state: dict[str, Any], scoped: set[str]) -> dict[str, set[str]]:
     """Index reusable observations without turning them into acceptance evidence."""
     missing: dict[str, set[str]] = {}

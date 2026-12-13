@@ -1,6 +1,7 @@
 """Choose the verifier from actual changes and existing requirements, not task size."""
 
 import re
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 from zeekagent.domain.file_snapshots import FileManifest
@@ -45,6 +46,11 @@ SENSITIVE_FILES = frozenset(
 )
 PROSE_SUFFIXES = frozenset({".md", ".txt", ".rst"})
 VISUAL_SUFFIXES = frozenset({".html", ".htm", ".css", ".scss", ".sass", ".less", ".svg"})
+
+
+def independent_risks(risks: Iterable[str]) -> list[str]:
+    """These risks still require independent review after incremental repairs."""
+    return sorted(set(risks) - {"data_integrity", "recovery"})
 
 
 def sensitive_path(path: str) -> bool:

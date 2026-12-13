@@ -55,6 +55,13 @@ class ExecutionAgentState(AgentState[Any]):
     intent: NotRequired[dict[str, Any]]
 
 
+class DeliveryAgentState(ExecutionAgentState):
+    """Only the terminal subgraph needs the current checkpoint's verification facts."""
+
+    verification_status: NotRequired[str]
+    verification_evidence: NotRequired[dict[str, Any]]
+
+
 class MainState(CoordinationProgressState):
     run_id: str
     invocation_id: str
@@ -502,13 +509,12 @@ def prepare_agent_execution(
         async def analyze(state: MainState) -> dict[str, Any]:
             assert intent_stage is not None
             result = await intent_stage.analyze(dict(state))
-            from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
-                evidence_plan,
-                outcome_requirements,
+            from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+                implementation_contract,
             )
 
-            outcomes = outcome_requirements(result.get("intent", {}))
-            if outcomes:
+            contract = implementation_contract(result.get("intent", {}))
+            if contract["outcomes"]:
                 result["messages"] = [
                     *state["messages"],
                     HumanMessage(
@@ -522,14 +528,17 @@ def prepare_agent_execution(
                         "named test to run the real workload, assert its inputs and completed "
                         "work, validate and print the measurement. A standalone script's exit "
                         "or output alone has no assertion. Reuse tests across outcomes where "
-                        "they cover each in full. Use native entry navigation at each requested "
+                        "they cover each in full. Provide a distinct assertion per applicable "
+                        "behavior obligation. Plan the accepted values, downstream operations "
+                        "and post-reload checks together before independent review. "
+                        "Use native entry navigation at each requested "
                         "viewport. For persistent editing, use browser_begin_form_edit on an "
                         "existing record before exercising its visible editable fields, "
                         "commit and assert values before and after reload; reopen the form and "
                         "use browser_verify_form_values for every visible editable field. For a "
                         "persistent transaction, commit through the UI and cite the same business "
                         "result assertion (tool and arguments) before and after a reload.\n"
-                        + canonical_json(evidence_plan(outcomes)),
+                        + canonical_json(contract),
                         additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
                     ),
                 ]
@@ -606,7 +615,7 @@ def prepare_agent_execution(
     nodes["release_reply"] = release_reply
     nodes["response"] = create_agent(
         model,
-        state_schema=ExecutionAgentState,
+        state_schema=DeliveryAgentState,
         tools=[],
         middleware=[
             FinalResponseContext(RunDeliveryContext(journal.database, run, scope_id=scope).read),

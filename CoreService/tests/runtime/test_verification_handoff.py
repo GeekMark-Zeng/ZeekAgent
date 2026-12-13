@@ -84,6 +84,46 @@ async def test_repair_returns_missing_main_command_assertion_for_an_ordinary_out
     assert all(pid not in handoff for pid in ("unrelated", "unowned", "stale"))
 
 
+def test_pending_review_observations_require_matching_executed_tests_and_current_receipts():
+    from tests.runtime.test_assertion_citation_repair import original_report
+    from zeekagent.domain.verification import VerificationReport
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        pending_test_observations,
+    )
+
+    report = original_report()
+    ref = {"process_id": "process-tests", "test_path": "test_load.py", "test_name": "test_rate"}
+    item = report["acceptance_items"][0]
+    item.update(process_ids=["process-tests"], dependency_paths=["test_load.py"])
+    item["scenario"].update(assertions=[ref], observed="Measured 220.1 operations per second.")
+    report["dependency_paths"].append("test_load.py")
+    parsed = VerificationReport.model_validate(report)
+    receipt = {
+        "id": "process-tests",
+        "tool": "run_validation",
+        "execution_scope": "readonly_snapshot",
+        "exit_code": 0,
+        "run_id": "current",
+        "invocation_id": "owner",
+        "assertion_support": {
+            "observed_candidates": [{**ref, "test_name": "test_load.Check.test_rate"}]
+        },
+    }
+
+    def observations(**changes):
+        return pending_test_observations(
+            parsed, {"process-tests": {**receipt, **changes}}, "current", "owner"
+        )
+
+    assert observations() == [
+        {"process_ids": ["process-tests"], "observed": item["scenario"]["observed"]}
+    ]
+    assert observations(run_id="previous") == []
+    assert observations(invocation_id="other") == []
+    assert observations(exit_code=1) == []
+    assert observations(assertion_support={"kind": "receipt_only"}) == []
+
+
 async def test_repair_identifies_only_uncited_scoped_checks_for_blocked_coverage(monkeypatch):
     from zeekagent.modules.agent.internal.runtime import verification_reuse
 

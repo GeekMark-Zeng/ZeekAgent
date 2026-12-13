@@ -106,3 +106,30 @@ def test_evidence_plan_distinguishes_executed_measurements_from_documentation():
     assert all("id" not in entry for entry in plan)
     assert plan[0]["command_reference"] == ["process_id", "test_path", "test_name"]
     assert "command_reference" not in plan[1]
+
+
+def test_implementation_receives_the_same_data_obligations_as_the_independent_reviewer():
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+        coverage_checks,
+        implementation_contract,
+    )
+
+    intent = {**decision(), "verification_risks": ["data_integrity", "isolation", "recovery"]}
+    contract = implementation_contract(intent)
+    check = coverage_checks(
+        [{"name": "acceptance", "stage": "review", "instructions": "Check behavior."}],
+        intent,
+        ["app.py"],
+        goal=False,
+    )[0]
+    assert contract["behavior_obligations"] == [
+        {
+            "coverage_id": row["id"],
+            "requirement": row["requirement"],
+            "inspection_allowed": row["inspection_allowed"],
+        }
+        for row in check["coverage_requirements"]
+    ]
+    assert len(contract["behavior_obligations"]) == 5
+    assert contract["independent_review_risks"] == ["isolation"]
+    assert implementation_contract(decision("question"))["behavior_obligations"] == []

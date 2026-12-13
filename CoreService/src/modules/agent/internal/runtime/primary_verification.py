@@ -33,6 +33,7 @@ from zeekagent.modules.agent.internal.runtime.verification_inspections import ve
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
     independent_reasons,
+    independent_risks,
     requires_execution,
     requires_rendered_evidence,
 )
@@ -270,7 +271,7 @@ async def primary_evidence(
         # Ordinary data repairs can close after the required independent assessment.
         # Security boundaries and explicitly requested independent review remain mandatory;
         # the current behavior obligations and every prior requirement are still checked below.
-        if set(intent.verification_risks).union(submission.risks) <= {"data_integrity", "recovery"}:
+        if not independent_risks([*intent.verification_risks, *submission.risks]):
             reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
         _, reviewed, current = await PipelineSnapshots(parent).difference(
             reviewed_snapshot, snapshot

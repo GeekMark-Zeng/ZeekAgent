@@ -60,6 +60,7 @@ class VerificationState(TypedDict):
     replay_invocation_ids: NotRequired[list[str]]
     completion_reason: NotRequired[str]
     main_finalized: NotRequired[bool]
+    pending_review: NotRequired[dict[str, Any]]
     goal_obligations: NotRequired[dict[str, Any]]
     goal_remaining: NotRequired[list[str]]
     goal_stalled: NotRequired[int]
@@ -67,6 +68,19 @@ class VerificationState(TypedDict):
     main_finalization: NotRequired[bool]
     intent: NotRequired[dict[str, Any]]
     coverage_input_paths: NotRequired[list[str]]
+
+
+def current_review_gap(state: VerificationState) -> dict[str, Any]:
+    gap = state.get("pending_review")
+    if (
+        gap
+        and state.get("main_finalized")
+        and gap["digest"] == state["snapshot"]["digest"]
+        and gap["capture_config_digest"] == state["snapshot"]["capture_config_digest"]
+        and gap.get("input_paths") == state["snapshot"].get("input_paths")
+    ):
+        return gap
+    return {}
 
 
 class ReviewInput(VerificationState):
@@ -443,8 +457,13 @@ def build_verification_graph(
         )
 
     async def finish_incomplete(state: VerificationState) -> dict[str, Any]:
+        gap = current_review_gap(state)
         reason = (
-            "Goal made no further required-outcome progress after a strategy adjustment. "
+            "The current changes still require independent review. The ordinary review "
+            "limit was reached and the main agent's self-check cannot authorize acceptance "
+            "(" + ", ".join(gap["reasons"]) + ")."
+            if gap
+            else "Goal made no further required-outcome progress after a strategy adjustment. "
             "Current evidence and checkpoint are preserved."
             if state.get("goal_stalled", 0) >= 2 and state.get("goal_adjustment_used")
             else "The verification specialist could not establish a valid report. "
@@ -468,7 +487,7 @@ def build_verification_graph(
             + ": "
             + " | ".join(item["report"].get("findings") or [str(item["report"]["summary"])])[:1024]
             for name, item in sorted(state["reports"].items())
-            if item["report"]["status"] in {"failed", "blocked"}
+            if not item.get("stale") and item["report"]["status"] in {"failed", "blocked"}
         ]
         if reasons:
             reason += " " + " | ".join(reasons[:4])

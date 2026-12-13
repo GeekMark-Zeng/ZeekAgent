@@ -58,6 +58,32 @@ def test_command_catalog_indexes_only_unambiguous_successful_named_unittest_obse
     ]
 
 
+def test_verbose_unittest_docstring_keeps_the_named_benchmark_in_the_candidate_index():
+    support = command_assertion_support(
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "-v"],
+            "closed_input_paths": ["room/test_load.py"],
+        },
+        receipt={
+            "id": "measured",
+            "exit_code": 0,
+            "stderr": (
+                "test_rate (test_load.Check.test_rate)\r\r\n"
+                "Run a fixed-seed workload. ... ok\r\r\n"
+                "test_skip (test_load.Check.test_skip)\n"
+                "test_next (test_load.Check.test_next) ... ok\n"
+                "test_other (test_load.Check.test_other)\nWorkload. ... skipped 'offline'\n"
+            ),
+        },
+    )
+    assert [r["test_name"] for r in support["observed_candidates"]] == [
+        "test_load.Check.test_rate",
+        "test_load.Check.test_next",
+    ]
+
+
 def test_inline_probe_rejection_identifies_the_missing_snapshot_test_source():
     from zeekagent.domain.verification_coverage import AssertionReference
 

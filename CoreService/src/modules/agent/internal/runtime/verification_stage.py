@@ -51,6 +51,7 @@ from zeekagent.modules.agent.internal.runtime.verification_evidence import (
 from zeekagent.modules.agent.internal.runtime.verification_graph import (
     VerificationState,
     build_verification_graph,
+    current_review_gap,
 )
 from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     receipt_catalog_context,
@@ -308,7 +309,25 @@ class VerificationStage:
                 "check_digest": content_digest(check),
                 "verification_executor": "main",
             }
-        return {"messages": messages, "reports": reports, "snapshot": snapshot}
+        result = {"messages": messages, "reports": reports, "snapshot": snapshot}
+        if evidence is None and {"sensitive_behavior", "required_independent_review"}.intersection(
+            reasons
+        ):
+            result["pending_review"] = {
+                "reasons": reasons,
+                "digest": snapshot["digest"],
+                "capture_config_digest": snapshot["capture_config_digest"],
+                "input_paths": snapshot.get("input_paths"),
+                "observations": collected.observations
+                if collected
+                and collected.envelope
+                and all(
+                    collected.envelope.get("snapshot", {}).get(key) == snapshot.get(key)
+                    for key in ("digest", "capture_config_digest", "input_paths")
+                )
+                else [],
+            }
+        return result
 
     async def baseline(self) -> dict[str, Any] | None:
         if not self.settings.enabled:
@@ -1373,6 +1392,7 @@ class VerificationStage:
             "verification_evidence": {
                 "snapshot": result["snapshot"],
                 "checks": result["reports"],
+                **({"pending_review": gap} if (gap := current_review_gap(result)) else {}),
             },
         }
 
@@ -1386,6 +1406,7 @@ class VerificationStage:
             + "\n".join(
                 name + ": " + item["report"]["status"] + " -- " + item["report"]["summary"]
                 for name, item in sorted(state["reports"].items())
+                if not item.get("stale")
             )
             + "\nService-observed validation evidence (data):\n"
             + canonical_json(
@@ -1404,6 +1425,7 @@ class VerificationStage:
                         for receipt in item.get("receipts", [])
                     ]
                     for name, item in sorted(state["reports"].items())
+                    if not item.get("stale")
                 }
             )
         )

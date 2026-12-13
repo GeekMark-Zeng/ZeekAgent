@@ -69,6 +69,48 @@ async def test_final_delivery_uses_current_item_evidence_after_a_superseded_repa
     )
 
 
+@pytest.mark.parametrize("changed", ["digest", "capture_config_digest", "input_paths", None])
+async def test_current_pending_review_keeps_only_matching_observations(changed):
+    snapshot = {"digest": "current", "capture_config_digest": "config"}
+    gap = {
+        **snapshot,
+        "reasons": ["sensitive_behavior"],
+        "observations": [{"process_ids": ["measured"], "observed": "220.1/s"}],
+    }
+    if changed:
+        snapshot[changed] = "newer"
+    user = HumanMessage(content="Measure throughput.")
+    old = AIMessage(
+        content="240.9/s",
+        additional_kwargs={"zeek_workflow_output": {"run_id": "run", "stage": "implementation"}},
+    )
+    evidence = {
+        "snapshot": snapshot,
+        "pending_review": gap,
+        "checks": {
+            "acceptance": {"report": {"status": "blocked", "summary": old.text}, "stale": True}
+        },
+    }
+
+    async def handle(request):
+        text = request.system_message.text
+        assert ("220.1/s" in text) is (changed is None)
+        assert ("independent review" in text) is (changed is None)
+        if not changed:
+            assert "240.9/s" not in text and old not in request.messages
+        assert user in request.messages and request.tools == []
+        return ModelResponse(result=[AIMessage(content="Not independently accepted.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[user, old],
+            state={"verification_evidence": evidence, "verification_status": "incomplete"},
+        ),
+        handle,
+    )
+
+
 async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():
     def handoff(content, run_id):
         return AIMessage(

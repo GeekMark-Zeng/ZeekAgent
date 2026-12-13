@@ -139,6 +139,12 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         assert verify.details["verification_route"]["gate_recovery_rounds"] == 1
     if collected_status == "security_risk":
         assert "sensitive_behavior" in reasons
+        assert "independent review" in verify.details["completion_reason"]
+        assert "stable file snapshot" not in verify.details["completion_reason"]
+        final_request = str(execution[3][-1])
+        assert "sensitive_behavior" in final_request
+        assert "The current revision still requires independent review." in final_request
+        assert "The required guide content still needs correction." not in final_request
     if collected_status == "blocked":
         assert verify.details["verification_route"]["gate_recovery_rounds"] == 1
         report = verify.details["reports"]["acceptance"]

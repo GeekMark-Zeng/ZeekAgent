@@ -1,6 +1,6 @@
 """Collect a mandatory root report without granting another review or execution authority."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, cast
 from uuid import uuid4
@@ -24,7 +24,10 @@ from zeekagent.modules.agent.internal.runtime.primary_requirements import closur
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
-from zeekagent.modules.agent.internal.runtime.verification_handoff import receipt_catalog_context
+from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    pending_test_observations,
+    receipt_catalog_context,
+)
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
@@ -63,6 +66,7 @@ class PrimaryCollection:
     messages: list[Any]
     report: VerificationReport
     envelope: dict[str, Any] | None
+    observations: list[dict[str, Any]] = field(default_factory=list)
 
 
 class PrimaryEvidenceCollector:
@@ -242,4 +246,11 @@ class PrimaryEvidenceCollector:
             for message in result["messages"]
             if message.id not in input_ids
         ]
-        return PrimaryCollection([*messages, *additions], report, envelope)
+        return PrimaryCollection(
+            [*messages, *additions],
+            report,
+            envelope,
+            pending_test_observations(
+                report, reusable, parent.run.id, parent.observer.invocation_id
+            ),
+        )

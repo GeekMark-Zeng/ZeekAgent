@@ -132,15 +132,41 @@ def coverage_input_paths(changed: list[str], available: list[str]) -> list[str]:
     return sorted(set(changed) | set(entries))
 
 
+def _data_requirements(intent: dict[str, Any]) -> list[CoverageRequirement]:
+    risks = set(intent.get("verification_risks", []))
+    if "data_integrity" in risks:
+        return list(DATA_REQUIREMENTS)
+    return [DATA_REQUIREMENTS[-1]] if "recovery" in risks else []
+
+
+def implementation_contract(intent: dict[str, Any]) -> dict[str, Any]:
+    """Plan the same service-selected data assertions before the first immutable review."""
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
+        evidence_plan,
+        outcome_requirements,
+    )
+    from zeekagent.modules.agent.internal.runtime.verification_routes import independent_risks
+
+    return {
+        "outcomes": evidence_plan(outcome_requirements(intent)),
+        "behavior_obligations": [
+            {
+                "coverage_id": item.id,
+                "requirement": item.requirement,
+                "inspection_allowed": item.inspection_allowed,
+            }
+            for item in _data_requirements(intent)
+        ],
+        "independent_review_risks": independent_risks(intent.get("verification_risks", [])),
+    }
+
+
 def coverage_checks(
     definitions: list[dict[str, Any]], intent: dict[str, Any], paths: list[str], *, goal: bool
 ) -> list[dict[str, Any]]:
     from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
 
-    risks = set(intent.get("verification_risks", []))
-    selected = list(DATA_REQUIREMENTS) if "data_integrity" in risks else []
-    if not selected and "recovery" in risks:
-        selected = [DATA_REQUIREMENTS[-1]]
+    selected = _data_requirements(intent)
     if selected and goal:
         selected.append(GOAL_COMPOSITION)
     rendered = any(

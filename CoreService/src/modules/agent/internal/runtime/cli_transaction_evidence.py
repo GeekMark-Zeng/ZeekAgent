@@ -26,6 +26,11 @@ _UI = re.compile(
     re.I,
 )
 _RESULT = re.compile(r"^(?P<name>test_\w+) \((?P<owner>[\w.]+)\) \.\.\. ok\s*$", re.M)
+# unittest emits the optional short description on a separate line. Only the
+# candidate catalog uses it. The native CLI witness still requires its own proof.
+_DESCRIBED = re.compile(
+    r"^(test_\w+ \([\w.]+\))\r*\n(?!test_\w+ \()[^\r\n]{1,1024} \.\.\. ok\r*$", re.M
+)
 Witnesses = dict[tuple[str, str, str], tuple[str, int]]
 
 
@@ -62,7 +67,7 @@ def observed_unittests(
         if file.suffix == ".py":
             sources.setdefault(file.stem, []).append(path)
     result = []
-    for match in _RESULT.finditer(log):
+    for match in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", log)):
         name = match["owner"]
         parts = name.split(".")
         if len(parts) < 3 or parts[-1] != match["name"] or len(name) > 256:
