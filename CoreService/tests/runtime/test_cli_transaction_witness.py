@@ -20,6 +20,10 @@ from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
         ("Build the CLI and a browser UI.", ["book.py"], None),
         ("Build a scheduler.", ["book.py"], None),
         ("Build a Python CLI.", ["test_book.py"], None),
+        ("Build a CLI.", ["pkg/__main__.py", "pkg/cli.py", "pkg/store.py"], "pkg/__main__.py"),
+        ("Build a CLI.", ["pkg/__main__.py", "other/cli.py"], None),
+        ("Build a CLI.", ["pkg/__main__.py", "pkg/sub/__main__.py"], None),
+        ("Build a CLI.", ["pkg/__main__.py", "pkg/ui.vue"], None),
         ("Build a CLI to run scripts/other.py.", ["book.py"], None),
         ("Build a CLI.", ["book.py", "web/index.html"], None),
     ],
@@ -85,6 +89,55 @@ def test_only_executed_local_cli_helpers_support_a_persistent_command(variant, c
     assert witness == (("task/book.py", count) if count else None)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["native", "shadowed", "redirected", "substitute", "decorated", "overwritten", "no_launch"],
+)
+def test_unittest_discovery_binds_the_actual_package_entry_inside_a_module_helper(variant):
+    source = (
+        "import subprocess, sys, unittest\nfrom pathlib import Path\n"
+        "ROOT = Path(__file__).resolve().parents[1]\n"
+        "CLI = ROOT / '__main__.py'\nPYTHON = sys.executable\n"
+        "def cli(*args):\n"
+        "    return subprocess.run([PYTHON, str(CLI), *args], cwd=ROOT, capture_output=True)\n"
+        "class Cases(unittest.TestCase):\n"
+        "    def invoke(self, *args):\n"
+        "        return cli('--db', 'local.db', *args)\n"
+        "    def test_reopen(self):\n"
+        "        self.assertEqual(self.invoke('save').returncode, 0)\n"
+        "        self.assertIn(b'saved', self.invoke('read').stdout)\n"
+    )
+    if variant == "shadowed":
+        source = source.replace("return cli(", "cli = stub\n        return cli(")
+    if variant == "redirected":
+        source = source.replace(
+            "PYTHON = sys.executable", "PYTHON = sys.executable\nPYTHON = 'stub'"
+        )
+    if variant == "substitute":
+        source = source.replace("ROOT / '__main__.py'", "ROOT / 'store.py'")
+    if variant == "decorated":
+        source = source.replace("def cli(", "@cached\ndef cli(")
+    if variant == "overwritten":
+        source += "\ncli = stub\n"
+    if variant == "no_launch":
+        source = source.replace("self.invoke(", "fake(")
+    path, entry = "pkg/tests/test_cli.py", "pkg/__main__.py"
+    result = unittest_witness(
+        entry,
+        path,
+        "test_cli.Cases.test_reopen",
+        source,
+        "test_reopen (test_cli.Cases.test_reopen) ... ok\n",
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "discover", "-s", "pkg/tests", "-v"],
+            "closed_input_paths": [entry, "pkg/store.py", path],
+        },
+    )
+    assert result == ((entry, 2) if variant == "native" else None)
+
+
 def test_initial_cli_design_exposes_reopen_without_claiming_a_filename():
     from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
 
@@ -132,6 +185,14 @@ def test_reviewer_sees_the_same_relaunch_requirement_as_the_command_gate():
     command, desktop = evidence_plan(check.outcome_requirements, command_entry="task/book.py")
     assert command["native_cli"] == {"entry": "task/book.py", "minimum_launches_in_same_test": 2}
     assert "native_cli" not in desktop
+    restart = check.outcome_requirements[0].model_copy(
+        update={"kind": "behavior", "requirement": "Rebuild state after restart."}
+    )
+    assert evidence_plan([restart], planning_cli=True)[0]["native_cli"] == {
+        "entry": None,
+        "minimum_launches_in_same_test": 2,
+    }
+    assert "native_cli" not in evidence_plan([restart])[0]
 
 
 @pytest.mark.parametrize(
@@ -147,12 +208,23 @@ def test_reviewer_sees_the_same_relaunch_requirement_as_the_command_gate():
         ("mocked", "blocked"),
         ("setup_mock", "blocked"),
         ("stand_in", "blocked"),
+        ("restart_in_process", "blocked"),
+        ("restart_single_launch", "blocked"),
+        ("restart_verified", "passed"),
+        ("persistence_only", "passed"),
+        ("no_cli_assignment", "passed"),
     ],
 )
 def test_persisted_cli_transaction_requires_the_named_test_and_real_process_calls(case, expected):
     text = "Build the inventory CLI journal.py and check committed balances after restart."
     entry = assigned_cli_entry([AssignedOutcome("input", 0, len(text), text)])
     assert entry == "journal.py"
+    behavior = case.startswith("restart_") or case in {"persistence_only", "no_cli_assignment"}
+    requirement = "Commit a transfer."
+    if case == "restart_in_process":
+        requirement = "\u8fdb\u7a0b\u91cd\u542f\u540e\u91cd\u653e\u5e76\u6062\u590d\u72b6\u6001"
+    elif behavior and case != "persistence_only":
+        requirement = "Restore the balance after a process restart."
     check = VerificationCheck.model_validate(
         {
             "name": "acceptance",
@@ -161,8 +233,8 @@ def test_persisted_cli_transaction_requires_the_named_test_and_real_process_call
             "outcome_requirements": [
                 {
                     "id": "criterion:" + "a" * 64,
-                    "requirement": "Commit a transfer.",
-                    "kind": "transaction",
+                    "requirement": requirement,
+                    "kind": "behavior" if behavior else "transaction",
                     "persistent": True,
                     "viewport": "narrow" if case == "browser" else "any",
                 }
@@ -181,11 +253,11 @@ def test_persisted_cli_transaction_requires_the_named_test_and_real_process_call
     )
     if case == "wrong_entry":
         source = source.replace('"journal.py"', '"other.py"')
-    if case == "unit_only":
+    if case in {"unit_only", "restart_in_process", "persistence_only", "no_cli_assignment"}:
         source = source.replace('self.cli("transfer").returncode', "0").replace(
             'self.cli("balance").stdout', 'b"balance"'
         )
-    if case == "no_reopen":
+    if case in {"no_reopen", "restart_single_launch"}:
         source = source.replace('self.cli("balance").stdout', 'b"balance"')
     if case == "deferred":
         source = source.replace(
@@ -220,7 +292,7 @@ def test_persisted_cli_transaction_requires_the_named_test_and_real_process_call
     witness = unittest_witness(entry, "test_stock.py", "test_reopen", source, output, receipt)
     item = {
         "criterion_id": check.outcome_requirements[0].id,
-        "requirement": "Commit a transfer.",
+        "requirement": requirement,
         "status": "passed",
         "evidence": "The reopened CLI reported the expected balance.",
         "dependency_paths": ["journal.py", "test_stock.py"],
@@ -255,6 +327,7 @@ def test_persisted_cli_transaction_requires_the_named_test_and_real_process_call
         report,
         check,
         {"process-1": receipt},
+        command_entry=None if case == "no_cli_assignment" else entry,
         cli_witnesses={("process-1", "test_stock.py", "test_reopen"): witness} if witness else {},
     )
     assert checked.status == expected

@@ -12,6 +12,34 @@ from zeekagent.modules.capabilities.processes.internal.integrations.workspace_pr
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows validation boundary")
+async def test_validation_interpreter_reads_nested_utf8_cli_output(tmp_path):
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    child = "import sys;print(chr(0x4f1a));print(chr(0x4eba), file=sys.stderr)"
+    code = (
+        "import subprocess, sys\n"
+        f"p = subprocess.run([sys.executable, '-c', {child!r}], text=True, "
+        "capture_output=True, check=True)\n"
+        "assert p.stdout.strip() == chr(0x4f1a)\n"
+        "assert p.stderr.strip() == chr(0x4eba)\n"
+        "print(sys.flags.utf8_mode)\n"
+    )
+
+    async def sink(stream, data):
+        pass
+
+    result = await WorkspaceExecutor(candidate, tmp_path / "service", read_only=True).run(
+        [str(Path(sys.base_prefix) / "python.exe"), "-c", code],
+        candidate,
+        sink,
+        timeout_seconds=20,
+        max_output_bytes=8192,
+    )
+    assert result.exit_code == 0, result.stderr.decode(errors="replace")
+    assert result.stdout.strip() == b"1"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows validation boundary")
 async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp_path):
     candidate = tmp_path / "candidate"
     original = tmp_path / "original"

@@ -1,5 +1,6 @@
 """Admit user outcomes against exact receipts and the actual native interaction sequence."""
 
+import re
 from typing import Any
 
 from pydantic import JsonValue
@@ -18,6 +19,20 @@ NATIVE_COMMIT = {
     "browser_mouse_click_xy",
 }
 ENTRY = {"browser_reload", "browser_navigate"}
+_RESTART = re.compile(
+    r"\u91cd\u542f\u540e|\u8de8\u8fdb\u7a0b\u91cd\u542f"
+    r"|\b(?:after|across|survives?)\s+(?:an? |the )?(?:(?:process|CLI|application) )?restarts?\b",
+    re.I,
+)
+
+
+def _restart_required(item: OutcomeRequirement) -> bool:
+    return (
+        item.kind == "behavior"
+        and item.viewport == "any"
+        and item.persistent
+        and _RESTART.search(item.requirement) is not None
+    )
 
 
 def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
@@ -79,7 +94,9 @@ def evidence_plan(
         row["minimum_distinct_assertions"] = minimum
         if minimum and item.viewport == "any" and item.kind not in {"appearance", "navigation"}:
             row["command_reference"] = ["process_id", "test_path", "test_name"]
-            if item.kind in {"editing", "transaction"} and (command_entry or planning_cli):
+            if (command_entry or planning_cli) and (
+                item.kind in {"editing", "transaction"} or _restart_required(item)
+            ):
                 row["native_cli"] = {
                     "entry": command_entry,
                     "minimum_launches_in_same_test": _launches(item),
@@ -224,6 +241,7 @@ def _evidence_error(
     item: AcceptanceEvidence,
     actions: dict[str, dict[str, Any]],
     cli_witnesses: Witnesses | None,
+    command_entry: str | None,
 ) -> str | None:
     from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
         _assertion_error,
@@ -254,21 +272,29 @@ def _evidence_error(
             browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
     if len(distinct) < _minimum_assertions(requirement):
         return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
-    if browser_required:
+    restart = command_entry is not None and _restart_required(requirement)
+    if browser_required or restart:
         if (
             cli_witnesses
             and requirement.viewport == "any"
-            and requirement.kind in {"transaction", "editing"}
+            and (restart or requirement.kind in {"transaction", "editing"})
         ):
             for ref in item.scenario.assertions:
                 if ref.test_path and ref.test_name:
                     witness = cli_witnesses.get((ref.process_id, ref.test_path, ref.test_name))
                     if (
                         witness
+                        and (command_entry is None or witness[0] == command_entry)
                         and witness[0] in item.dependency_paths
                         and witness[1] >= _launches(requirement)
                     ):
                         return None
+        if restart:
+            return (
+                "Opening a database again in one process does not establish a restart. "
+                "Cite a passing named test that launches the assigned CLI in separate processes "
+                "and verifies the recovered state. Include the entry and test in dependency_paths."
+            )
         for identifier, steps in browser_steps.items():
             calls = actions[identifier].get("browser_scenario", {}).get("calls", [])
             if all(0 <= i < len(calls) and calls[i].get("tool") in ASSERTION_TOOLS for i in steps):
@@ -306,6 +332,7 @@ def enforce_outcomes(
     actions: dict[str, dict[str, Any]],
     *,
     cli_witnesses: Witnesses | None = None,
+    command_entry: str | None = None,
 ) -> VerificationReport:
     if not check.outcome_requirements:
         return report
@@ -336,7 +363,7 @@ def enforce_outcomes(
             error = (
                 "The frozen user requirement cannot be renamed or split into ambiguous outcomes."
                 if len(matches) != 1 or item.requirement != required.requirement
-                else _evidence_error(required, item, actions, cli_witnesses)
+                else _evidence_error(required, item, actions, cli_witnesses, command_entry)
                 if item.status == "passed"
                 else None
             )

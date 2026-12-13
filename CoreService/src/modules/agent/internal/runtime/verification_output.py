@@ -758,6 +758,26 @@ class VerificationOutputFormat(ReportOutputFormat):
 
     def validate_report(self, candidate: Any) -> VerificationReport:
         data = self.criterion_references.normalize(candidate)
+        if (
+            self.coverage_labels
+            and isinstance(data, dict)
+            and isinstance(data.get("acceptance_items"), list)
+        ):
+            # Supply only missing display text. Evidence, verdicts and identifiers remain
+            # untouched and still go through receipt, coverage and ownership validation.
+            rows = []
+            for item in data["acceptance_items"]:
+                if (
+                    isinstance(item, dict)
+                    and "requirement" not in item
+                    and item.get("criterion_id") is None
+                    and item.get("obligation_id") is None
+                    and isinstance(key := item.get("coverage_id"), str)
+                    and key in self.coverage_labels
+                ):
+                    item = {**item, "requirement": self.coverage_labels[key]}
+                rows.append(item)
+            data = {**data, "acceptance_items": rows}
         report = VerificationReport.model_validate(complete_verification_references(data))
         if self.require_items and report.status != "blocked" and not report.acceptance_items:
             raise InvalidVerificationReport(
@@ -774,12 +794,14 @@ class VerificationOutputFormat(ReportOutputFormat):
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
+        coverage_labels: dict[str, str] | None = None,
         assigned_criteria: frozenset[str] = frozenset(),
         compact_criteria: bool = False,
         managed_review_handoff: bool = False,
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
+        self.coverage_labels = coverage_labels or {}
         self.command_inputs = command_inputs
         super().__init__(
             VerificationReport,
@@ -813,22 +835,32 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "\nVerification requires itemized evidence for each necessary criterion. "
                 "Retain service-issued criterion IDs and unresolved requirements across repairs."
             )
-            if self.required_criteria:
+            if self.required_criteria or self.coverage_labels:
                 local = self.criterion_references.references
                 item_schema = self.schema["$defs"]["AcceptanceEvidence"]
                 item_schema["required"] = [
                     name for name in item_schema["required"] if name != "requirement"
                 ]
+                alternatives: list[dict[str, Any]] = [{"required": ["requirement"]}]
+                item_schema.setdefault("allOf", []).append({"anyOf": alternatives})
+                if self.coverage_labels:
+                    alternatives.append(
+                        {
+                            "required": ["coverage_id"],
+                            "properties": {"coverage_id": {"enum": sorted(self.coverage_labels)}},
+                        }
+                    )
+                    self.schema["description"] += (
+                        "\nA separate service coverage observation may omit requirement when "
+                        "citing its issued coverage_id. Include the actual evidence and verdict."
+                    )
+                if not self.required_criteria:
+                    return
                 aliases = list(local.references)
-                item_schema.setdefault("allOf", []).append(
+                alternatives.append(
                     {
-                        "anyOf": [
-                            {"required": ["requirement"]},
-                            {
-                                "required": ["criterion_id"],
-                                "properties": {"criterion_id": {"enum": aliases}},
-                            },
-                        ]
+                        "required": ["criterion_id"],
+                        "properties": {"criterion_id": {"enum": aliases}},
                     }
                 )
                 item_schema["properties"]["criterion_id"]["anyOf"].append({"enum": aliases})

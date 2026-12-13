@@ -575,7 +575,9 @@ async def validate_receipts(
         records,
         actions,
     )
-    report = enforce_behavior_coverage(report, check, actions, cli_witnesses=witnesses)
+    report = enforce_behavior_coverage(
+        report, check, actions, cli_witnesses=witnesses, command_entry=command_entry
+    )
     return report, [
         {
             "process_id": record.id,

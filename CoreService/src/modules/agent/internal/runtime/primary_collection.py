@@ -17,7 +17,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification_coverage import CoverageRequirement
 from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.coverage_identity import issued_coverage
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
@@ -126,6 +128,12 @@ class PrimaryEvidenceCollector:
             report_name="PrimaryVerificationReport",
             require_items=True,
             required_criteria=closure_requirements(state["reports"], state["checks"]),
+            coverage_labels=issued_coverage(
+                CoverageRequirement.model_validate(item)
+                for check in state["checks"]
+                if check.get("required", True)
+                for item in check.get("coverage_requirements", [])
+            ),
             compact_criteria=any(
                 check.get("required", True) and check.get("outcome_requirements")
                 for check in state["checks"]

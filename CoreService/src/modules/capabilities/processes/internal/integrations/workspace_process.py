@@ -205,6 +205,9 @@ def workspace_policy(
         environment["ZEEK_VALIDATION_SCRATCH"] = str(scratch)
     startup_paths = []
     if read_only and uses_validation_python(argv):
+        # PYTHONIOENCODING sets child stdout/stderr, but text=True in its parent otherwise
+        # decodes those pipes using the Windows ANSI code page.
+        environment["PYTHONUTF8"] = "1"
         startup = str(scratch.parent / "validation-python")
         if os.pathsep in startup:
             raise ValueError("The validation startup directory must be one Python path.")

@@ -308,13 +308,16 @@ def enforce_behavior_coverage(
     actions: dict[str, dict[str, Any]],
     *,
     cli_witnesses: Witnesses | None = None,
+    command_entry: str | None = None,
 ) -> VerificationReport:
     from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
         enforce_outcomes,
         paired_viewport_outcomes,
     )
 
-    report = enforce_outcomes(report, check, actions, cli_witnesses=cli_witnesses)
+    report = enforce_outcomes(
+        report, check, actions, cli_witnesses=cli_witnesses, command_entry=command_entry
+    )
     if report.status == "skipped":
         return report
     items = list(report.acceptance_items)

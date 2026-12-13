@@ -27,16 +27,19 @@ class RetainedCriteria:
     requirements: dict[str, str] = field(default_factory=dict)
     coverage: dict[str, str] = field(default_factory=dict)
     assigned: frozenset[str] = frozenset()
+    coverage_labels: dict[str, str] = field(default_factory=dict)
 
 
 def presented_review_context(context: str, *, formal: bool) -> str:
     """Keep composition metadata in the contract, outside the model's local slot table."""
-    if not formal or "assigned_original_ids" not in context:
+    metadata = ("assigned_original_ids", "issued_coverage")
+    if not formal or not any(key in context for key in metadata):
         return context
     value = parse_review_context(context)
-    if "assigned_original_ids" not in value:
+    if not any(key in value for key in metadata):
         return context
-    del value["assigned_original_ids"]
+    for key in metadata:
+        value.pop(key, None)
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -65,7 +68,17 @@ async def retained_requirements(
         if isinstance(tagged, list)
         else frozenset()
     )
-    initial = RetainedCriteria(declared, assigned=assigned)
+    issued = context.get("issued_coverage")
+    labels = (
+        {
+            key: text
+            for key, text in issued.items()
+            if isinstance(text, str) and 0 < len(text) <= 2048
+        }
+        if isinstance(issued, dict)
+        else {}
+    )
+    initial = RetainedCriteria(declared, assigned=assigned, coverage_labels=labels)
     if task.verification_strategy != "goal":
         return initial
     review = context.get("review", context)
@@ -100,7 +113,10 @@ async def retained_requirements(
     }
     coverage = coverage_identities(item.model_dump(mode="json") for item in items)
     return RetainedCriteria(
-        required, {key: value for key, value in coverage.items() if value in required}, assigned
+        required,
+        {key: value for key, value in coverage.items() if value in required},
+        assigned,
+        labels,
     )
 
 

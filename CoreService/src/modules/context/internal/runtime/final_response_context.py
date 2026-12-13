@@ -101,7 +101,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         conclusions = [
             message
             for message in candidates
-            if not pending.get("observations")
+            if not pending
             and (message is integrated or (not current and message in candidates[-2:]))
         ]
         retained = {id(message) for message in conclusions}
@@ -129,7 +129,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         ]
         system = request.system_message
         if self.outcome_context is not None:
-            outcome = await self.outcome_context(not current)
+            outcome = await self.outcome_context(not current and not pending)
             if outcome:
                 outcome_blocks: list[Any] = list(system.content_blocks) if system else []
                 outcome_blocks.append({"type": "text", "text": outcome})
@@ -137,7 +137,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
                     content=outcome_blocks,
                     additional_kwargs=dict(system.additional_kwargs) if system else {},
                 )
-        if current:
+        if current or pending:
             blocks: list[Any] = list(system.content_blocks) if system else []
             if pending:
                 blocks.append(
@@ -151,7 +151,7 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
                         + json.dumps(
                             {
                                 "reasons": pending["reasons"],
-                                "observations": pending["observations"],
+                                "observations": pending.get("observations", []),
                             },
                             ensure_ascii=False,
                             separators=(",", ":"),

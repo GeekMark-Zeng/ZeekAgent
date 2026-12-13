@@ -1,6 +1,7 @@
 """Let an agent inspect and stop only the managed processes owned by its current run."""
 
 import asyncio
+from collections.abc import Callable
 
 from pydantic import JsonValue
 
@@ -11,7 +12,11 @@ from zeekagent.modules.execution.api.processes import ProcessService
 
 
 async def process_summary(
-    service: ProcessService, process: Process, *, max_output_bytes: int = 8192
+    service: ProcessService,
+    process: Process,
+    *,
+    max_output_bytes: int = 8192,
+    index_stderr: Callable[[str], None] | None = None,
 ) -> dict[str, JsonValue]:
     if max_output_bytes < 128:
         raise ValueError("The process preview must allow at least 128 bytes.")
@@ -19,8 +24,21 @@ async def process_summary(
     for name in ("stdout", "stderr"):
         identifier = getattr(process, f"{name}_artifact_id")
         if identifier is not None:
-            _, data = await service.artifacts.content(identifier)
+            metadata, data = await service.artifacts.content(identifier)
             text = data.decode("utf-8", "replace")
+            if (
+                name == "stderr"
+                and index_stderr is not None
+                and metadata.status == "ready"
+                and metadata.id == identifier
+                and metadata.origin.get("kind") == "process"
+                and metadata.origin.get("process_id") == process.id
+                and metadata.origin.get("run_id") == process.run_id
+                and metadata.origin.get("stream") == "stderr"
+                and metadata.origin.get("complete") is True
+            ):
+                # Derive the small method index before shortening the display preview.
+                await asyncio.to_thread(index_stderr, text)
             normalized = text.encode("utf-8")
             truncated = len(normalized) > max_output_bytes
             if truncated:

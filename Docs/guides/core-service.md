@@ -13,6 +13,10 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 当前运行时使用 `current-26`。已有 `current-11` 至 `current-25` 数据目录需先停止服务，运行 `zeekagent database --data-dir PATH upgrade`。命令在副本上升级协调表与检查点写入格式，验证成功后替换活动库，并输出原库回退目录。`current-10` 使用 `database compact` 完成检查点转换和升级。普通启动遇到旧格式会提示对应的维护命令。[存储与恢复](../implementation/core-service/storage-and-recovery.md)
 
+### 如何核对命令行程序的重启验证
+
+对于明确要求重启后恢复的 Python 命令行任务，请让同一项命名测试通过独立进程运行实际入口，重启后再核对结果。仅断开后重新连接数据库不能证明进程重启。使用 `python -m unittest discover -s tests -v` 时，服务会从所属运行的完整日志核对执行过的测试名，界面预览长度不影响这项检查。若修复后仍需独立复核，主任务的自测结果可以用于说明进度，不能据此宣布验收通过。
+
 ## 文档
 
 - [模块职责与通信标准](../design/architecture/core-service-modules.md)、[项目结构](../overview/project-structure.md)、[开发日志与临时产物](development-artifacts.md)

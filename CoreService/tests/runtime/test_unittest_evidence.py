@@ -22,6 +22,21 @@ LOG = (
 )
 
 
+async def test_long_receipt_indexes_passing_methods_even_in_the_omitted_middle(
+    execution, tmp_path, monkeypatch
+):
+    log = b"setup diagnostics\n" * 122 + LOG + b"cleanup diagnostics\n" * 116
+    parent, snapshot = await validation_run(
+        execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=log
+    )
+    candidates = await reusable_processes(parent, snapshot)
+    (receipt,) = candidates.values()
+    assert receipt["stderr_truncated"] and BOOK not in receipt["stderr"]
+    methods = receipt["assertion_support"].get("observed_candidates", [])
+    assert [r["test_name"] for r in methods] == [BOOK, MOVE, "test_room.Other.test_move"]
+    assert {r["process_id"] for r in methods} == {receipt["id"]}
+
+
 async def checked_receipt(execution, tmp_path, monkeypatch, names):
     parent, snapshot = await validation_run(
         execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=LOG

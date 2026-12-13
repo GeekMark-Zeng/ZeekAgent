@@ -24,6 +24,7 @@ from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import 
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import coverage_input_paths
 from zeekagent.modules.agent.internal.runtime.check_task_recovery import existing_verification_task
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import assigned_cli_entry
+from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_context
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.regression_coverage import (
     validate_regression_coverage,
@@ -707,6 +708,10 @@ class VerificationStage:
                 # Only the service can tag original passages for multi-observation attribution.
                 # Old or already full contracts retain their previous single-observation behavior.
                 context = assigned_review_context(context, retained_context, sources)
+        if saved is None and check.coverage_requirements:
+            context = coverage_context(
+                context, parse_review_context(context), check.coverage_requirements
+            )
         if saved is None and publication is not None:
             instructions += await self.publication_context(
                 publication, candidate, instructions, artifact_inputs

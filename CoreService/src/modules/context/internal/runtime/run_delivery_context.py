@@ -54,7 +54,9 @@ class RunDeliveryContext:
         blocks = [contributions.get(block, block) for block in blocks]
         objective = "\n".join(blocks)
         stages: dict[str, list[dict[str, str]]] = {}
-        for value in values:
+        # The current delivery projection already selects eligible conclusions. Never
+        # restore an older implementation through diagnostics after a pending repair.
+        for value in values if include_history or check_name is not None else ():
             for item in value.get("diagnostics", []):
                 detail = item.get("details", {})
                 if item.get("code") != "workflow_handoff" or not detail.get("native_message"):

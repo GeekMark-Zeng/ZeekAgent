@@ -4,6 +4,7 @@ import asyncio
 import json
 from typing import TYPE_CHECKING, Any, cast
 
+from pydantic import JsonValue
 from sqlalchemy import and_, or_, select, true
 
 from zeekagent.domain.errors import ServiceError
@@ -58,6 +59,29 @@ async def execution_observation_revision(parent: "FileToolMiddleware") -> str:
         ).all()
     # Failed probes also add information; the normal receipt gate still evaluates every citation.
     return content_digest([list(row) for row in rows])
+
+
+async def _command_preview(
+    parent: "FileToolMiddleware", process: Process, operation: Operation
+) -> dict[str, JsonValue]:
+    support: dict[str, JsonValue] = {}
+
+    def index_stderr(log: str) -> None:
+        support.update(
+            command_assertion_support(
+                operation.normalized_action,
+                receipt={"id": process.id, "exit_code": process.exit_code, "stderr": log},
+            )
+        )
+
+    summary = await process_summary(
+        parent.processes,
+        process,
+        max_output_bytes=2048,
+        index_stderr=index_stderr if process.exit_code == 0 else None,
+    )
+    summary["assertion_support"] = support or command_assertion_support(operation.normalized_action)
+    return summary
 
 
 async def reusable_processes(
@@ -260,12 +284,16 @@ async def reusable_processes(
                     for value in snapshots
                 ):
                     continue
-                summary = await process_summary(parent.processes, process, max_output_bytes=2048)
-                if (
-                    operation.normalized_action.get("validation_backend")
-                    in {"playwright_mcp", "playwright_sdk"}
-                    and process.stdout_artifact_id is not None
-                ):
+                browser_backend = operation.normalized_action.get("validation_backend") in {
+                    "playwright_mcp",
+                    "playwright_sdk",
+                }
+                summary = (
+                    await _command_preview(parent, process, operation)
+                    if validation and not browser_backend
+                    else await process_summary(parent.processes, process, max_output_bytes=2048)
+                )
+                if browser_backend and process.stdout_artifact_id is not None:
                     _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)
                     try:
                         browser = json.loads(data)
@@ -311,10 +339,6 @@ async def reusable_processes(
                         else {}
                     ),
                 }
-                if validation and "browser" not in candidate:
-                    candidate["assertion_support"] = command_assertion_support(
-                        operation.normalized_action, receipt=summary
-                    )
                 candidates[process.id] = candidate
                 if identifiers is None and len(candidates) == RECEIPT_CATALOG_LIMIT:
                     break

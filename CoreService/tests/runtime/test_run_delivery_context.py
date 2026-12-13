@@ -62,6 +62,9 @@ async def test_outcome_context_recovers_main_handoff_without_private_reasoning_o
     assert "PRIVATE_CHILD" not in context
     assert "PRIVATE_REASONING" not in context
     assert "RAW_PROTOCOL_PAYLOAD" not in context
+    objective = await RunDeliveryContext(runs.database, run).read(include_history=False)
+    assert '"admitted_run_objective":"Hello"' in objective
+    assert "Created the complete requested game." not in objective
     verification_context = await RunDeliveryContext(runs.database, run).read(
         check_name="acceptance"
     )

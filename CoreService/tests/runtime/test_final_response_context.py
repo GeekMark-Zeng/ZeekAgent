@@ -111,6 +111,41 @@ async def test_current_pending_review_keeps_only_matching_observations(changed):
     )
 
 
+@pytest.mark.parametrize(
+    "checks", [{}, {"acceptance": {"stale": True, "report": {"status": "failed"}}}]
+)
+async def test_pending_review_without_eligible_observations_never_revives_a_superseded_answer(
+    checks,
+):
+    snapshot = {"digest": "current", "capture_config_digest": "config", "input_paths": ["cli.py"]}
+    user = HumanMessage(content="Measure throughput.")
+    old = AIMessage(
+        content="Old throughput 240.9/s",
+        additional_kwargs={"zeek_workflow_output": {"run_id": "run", "stage": "implementation"}},
+    )
+    evidence = {
+        "snapshot": snapshot,
+        "pending_review": {**snapshot, "reasons": ["sensitive_behavior"], "observations": []},
+        "checks": checks,
+    }
+
+    async def handle(request):
+        assert old not in request.messages
+        assert "240.9/s" not in request.system_message.text
+        assert "independent review" in request.system_message.text
+        assert user in request.messages and request.tools == []
+        return ModelResponse(result=[AIMessage(content="Pending verification.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[user, old],
+            state={"verification_evidence": evidence, "verification_status": "incomplete"},
+        ),
+        handle,
+    )
+
+
 async def test_late_refinement_does_not_erase_the_current_runs_original_delivery():
     def handoff(content, run_id):
         return AIMessage(

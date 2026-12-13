@@ -62,7 +62,16 @@ def assigned_cli_entry(
     ):
         return None
     candidates = {path for path in changed if path.endswith(".py") and not is_test_source(path)}
-    return candidates.pop() if len(candidates) == 1 else None
+    if len(candidates) == 1:
+        return candidates.pop()
+    # A package may split the CLI from its business logic. Require one conventional
+    # entry, with no unrelated Python project outside that package.
+    mains = [p for p in map(PurePosixPath, candidates) if p.name == "__main__.py"]
+    if len(mains) == 1 and all(
+        PurePosixPath(p).is_relative_to(mains[0].parent) for p in candidates
+    ):
+        return str(mains[0])
+    return None
 
 
 def observed_unittests(
@@ -192,10 +201,10 @@ def _uses_native_subprocess(tree: ast.Module) -> bool:
     return True
 
 
-def _bindings(method: ast.FunctionDef) -> Counter[str] | None:
+def _bindings(method: ast.FunctionDef | ast.Module) -> Counter[str] | None:
     bindings: Counter[str] = Counter()
     for node in ast.walk(method):
-        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+        if isinstance(node, (ast.Yield, ast.YieldFrom)) and isinstance(method, ast.FunctionDef):
             return None
         if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
             bindings[node.id] += 1
@@ -208,6 +217,17 @@ def _bindings(method: ast.FunctionDef) -> Counter[str] | None:
         elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
             bindings[node.name] += 1
     return bindings
+
+
+def _interpreter(expr: ast.expr, aliases: set[str]) -> bool:
+    if isinstance(expr, ast.Name):
+        return expr.id in aliases
+    return (
+        isinstance(expr, ast.Attribute)
+        and expr.attr == "executable"
+        and isinstance(expr.value, ast.Name)
+        and expr.value.id == "sys"
+    )
 
 
 def unittest_witness(
@@ -250,14 +270,24 @@ def unittest_witness(
         return None
     if not _uses_native_subprocess(tree):
         return None
+    defined = _bindings(tree)
+    if not defined:
+        return None
+    helpers = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and defined[node.name] == 1
+    }
+    interpreters: set[str] = set()
     variables = {"__file__": PurePosixPath("/") / path}
     for statement in tree.body:
         if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
             var = statement.targets[0]
-            if (
-                isinstance(var, ast.Name)
-                and (value := _path(statement.value, variables)) is not None
-            ):
+            if not isinstance(var, ast.Name) or defined[var.id] != 1:
+                continue
+            if _interpreter(statement.value, interpreters):
+                interpreters.add(var.id)
+            elif (value := _path(statement.value, variables)) is not None:
                 variables[var.id] = value
     classes = [s for s in tree.body if isinstance(s, ast.ClassDef) and s.name == owner]
     if len(classes) != 1 or classes[0].decorator_list:
@@ -266,12 +296,12 @@ def unittest_witness(
     if short not in methods:
         return None
     counts: dict[ast.FunctionDef, int] = {}
-    protected = {"subprocess", "sys", "str", "Path", *variables}
+    protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
 
     def launches(method: ast.FunctionDef, visiting: set[ast.FunctionDef]) -> int:
         if method in counts:
             return counts[method]
-        if method in visiting or method.decorator_list:
+        if method in visiting or method.decorator_list or len(visiting) >= 16:
             return 0
         bindings = _bindings(method)
         if bindings is None or not protected.isdisjoint(bindings):
@@ -287,8 +317,11 @@ def unittest_witness(
             if not isinstance(stmt, (ast.Expr, ast.Assign, ast.Return, ast.Assert)):
                 continue
             for call in _immediate_calls(stmt):
-                if isinstance(call.func, ast.Name) and call.func.id in local:
-                    total += launches(local[call.func.id], visiting | {method})
+                if isinstance(call.func, ast.Name):
+                    target = call.func.id
+                    helper = local.get(target) if target in bindings else helpers.get(target)
+                    if helper is not None:
+                        total += launches(helper, visiting | {method})
                     continue
                 if not isinstance(call.func, ast.Attribute):
                     continue
@@ -303,10 +336,7 @@ def unittest_witness(
                     and call.args
                     and isinstance(call.args[0], (ast.List, ast.Tuple))
                     and len(args := call.args[0].elts) > 1
-                    and isinstance(args[0], ast.Attribute)
-                    and args[0].attr == "executable"
-                    and isinstance(args[0].value, ast.Name)
-                    and args[0].value.id == "sys"
+                    and _interpreter(args[0], interpreters)
                     and _path(args[1], variables)
                     in {PurePosixPath(entry), PurePosixPath("/") / entry}
                     and not any(k.arg in {"shell", "executable"} for k in call.keywords)

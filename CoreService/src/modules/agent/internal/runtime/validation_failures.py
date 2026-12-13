@@ -59,7 +59,11 @@ def environment_digest(argv: list[str]) -> str:
             "path": [value for value in os.get_exec_path()],
             "platform": sys.platform,
             "snapshot_runtime_revision": "native-toolchains/2",
-            **({"python_tempfile_check": 1} if uses_validation_python(argv) else {}),
+            **(
+                {"python_tempfile_check": 1, "python_utf8": True}
+                if uses_validation_python(argv)
+                else {}
+            ),
             **({"browser_sdk_runtime": browser} if browser else {}),
         }
     )
