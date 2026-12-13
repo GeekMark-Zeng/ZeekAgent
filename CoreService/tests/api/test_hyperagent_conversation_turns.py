@@ -679,6 +679,33 @@ async def test_explicit_follow_up_is_appended_to_the_completed_objective(tmp_pat
         assert [item["id"] for item in objectives] == [goal]
 
 
+async def test_rejected_retry_identifies_a_changed_route_without_sending_history(tmp_path):
+    from tests.api.test_hyperagent_planning import choose
+
+    write(tmp_path, document())
+    origins = []
+
+    def reject(request):
+        origins.append(request.url.host)
+        return httpx2.Response(401, json={"error": {"message": "Authentication failed"}})
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(reject))
+    async with app.router.lifespan_context(app), open_local(app) as http:
+        await enable_coordination(http)
+        state = (await http.get(ROOT)).json()
+        epoch = state["database_epoch"]
+        turn = await send(http, epoch, "Review my project notes.", "initial")
+        failed = await settled(http, turn)
+        assert failed["reason"] == "model_authentication_failed"
+        assert (await choose(http, state, "second/test-model", "change")).status_code == 200
+        path = f"{ROOT}/conversations/{turn['conversation_id']}/turns/{turn['turn_id']}/retry"
+        retry = await http.post(path, headers=key("retry"), json={"database_epoch": epoch})
+        assert retry.status_code == 403
+        assert (await settled(http, turn)) == failed
+        assert origins == ["first.example.test"]
+        assert retry.json()["error"]["details"]["reason"] == "conversation_retry_route_changed"
+
+
 async def test_unconfigured_model_keeps_the_message_for_an_explicit_retry(tmp_path):
     from tests.api.test_hyperagent_planning import choose
 

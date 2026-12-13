@@ -27,6 +27,21 @@ it("explains rejected provider credentials in a failed conversation turn", () =>
   expect(screen.queryByText(/model_authentication_failed/)).toBeNull();
 });
 
+it("explains how to resend when the original conversation route is no longer permitted", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  bridge.request.mockRejectedValue(new ServiceError({
+    code: "permission_denied", status: 403, retryable: false, message: "Route excluded.",
+    details: { reason: "conversation_retry_route_changed" },
+  }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <ConversationTurn epoch="epoch" row={{ id: "source", conversation_id: "portfolio", status: "failed",
+      reason: "model_authentication_failed", text: "Review my project notes." }} />
+  </ClientTestContext></PreferencesProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(/resend the message in a new conversation/i)).toBeTruthy();
+  expect(bridge.request).toHaveBeenCalledTimes(1);
+});
+
 it("retries the undispatched original work order without sending another chat message", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   bridge.request.mockResolvedValue(ok({ turn_id: "source", conversation_id: "portfolio" }));

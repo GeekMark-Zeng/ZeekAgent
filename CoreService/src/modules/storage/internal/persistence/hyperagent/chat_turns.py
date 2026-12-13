@@ -436,6 +436,7 @@ class ConversationTurnJournal:
                     ErrorCode.PERMISSION_DENIED,
                     "The original message excludes the selected route.",
                     403,
+                    details={"reason": "conversation_retry_route_changed"},
                 )
             version, context_epoch = None, None
             if row.scope_goal:

@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 委托失败后的模型配置变更提示
+
+在旧消息的服务商凭据或允许的调用目标发生变化后，主动重试仍受原消息绑定限制。服务端返回 403 和独立原因，客户端提示切回原配置或在新会话重新发送，保留原消息，不自动转发历史。服务端 13 项会话与派工回归、客户端 3 项认证和重试回归、静态类型检查及中文检查通过。
+
 ## 2026-12-13 让委托前的认证失败可操作
 
 实测发现 HyperAgent 在目标尚未生成时会直接显示 model_authentication_failed。会话和派工现在共享同一组服务商提示，告知用户检查凭据、账号权限、连接或限额，沿用原来的手动重试入口。前端回归 21 项、独立开发热刷新、契约和本地化检查通过。Vite 配置显式标注 JSON 导入及分包调试名称。

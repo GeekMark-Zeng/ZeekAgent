@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
+import { ServiceError } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { ActivityStatus } from "../conversation/ActivityStatus";
 import { HyperMessage, UserInstruction } from "./CoordinationTranscript";
@@ -45,7 +46,12 @@ export function ConversationTurn({
       });
       retryKey.current = "";
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const reason = cause instanceof ServiceError ? record(cause.detail.details).reason : "";
+      if (reason === "conversation_retry_route_changed") {
+        setError(t("The provider or model settings changed. Switch back to the original settings or resend the message in a new conversation."));
+      } else {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
       setRetrying(false);
     }
