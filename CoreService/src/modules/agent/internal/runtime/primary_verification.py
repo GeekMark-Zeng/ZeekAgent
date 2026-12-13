@@ -358,7 +358,7 @@ async def primary_evidence(
             parent, snapshot, report.process_ids
         ),
         snapshot_store=parent.mutations.writes.store if parent.mutations else None,
-        command_entry=assigned_cli_entry(sources),
+        command_entry=assigned_cli_entry(sources, changed),
     )
     report, inspections = await verify_inspections(
         parent, report, parent.observer.invocation_id, snapshot, manifest=after

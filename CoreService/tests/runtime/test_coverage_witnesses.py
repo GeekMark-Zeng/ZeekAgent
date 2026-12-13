@@ -38,6 +38,29 @@ def test_witness_assignment_reconsiders_an_earlier_choice_instead_of_rejecting_v
     assert checked.model_dump() == original
 
 
+def test_repeating_a_named_test_in_a_second_process_is_not_an_independent_obligation():
+    check = contract(rendered=False)
+    check.coverage_requirements = check.coverage_requirements[:2]
+    report, _ = covered_report(check)
+    body = report.model_dump(mode="json")
+    body.update(process_ids=["early", "later"], dependency_paths=["test_room.py"])
+    actions = {}
+    for item, pid in zip(body["acceptance_items"], body["process_ids"], strict=True):
+        item.update(process_ids=[pid], dependency_paths=["test_room.py"])
+        item["scenario"]["assertions"] = [
+            {"process_id": pid, "test_path": "test_room.py", "test_name": "test_room.Room.test_id"}
+        ]
+        actions[pid] = {
+            "tool": "run_validation",
+            "argv": ["python", "-m", "unittest", "-v"],
+            "execution_scope": "readonly_snapshot",
+            "closed_input_paths": ["test_room.py"],
+        }
+    checked = enforce_behavior_coverage(type(report).model_validate(body), check, actions)
+    assert [item.status for item in checked.acceptance_items] == ["passed", "blocked"]
+    assert "already covers" in checked.acceptance_items[1].evidence
+
+
 def test_two_distinct_assertions_cannot_prove_three_separate_obligations():
     check = contract()
     report, actions = covered_report(check)

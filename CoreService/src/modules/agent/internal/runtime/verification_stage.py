@@ -414,6 +414,7 @@ class VerificationStage:
         run = self.parent.run
         selected = state.get("checks", [check.model_dump(mode="json")])
         sources = await assigned_sources(self.parent) if source_review(check.name, selected) else []
+        command_entry = assigned_cli_entry(sources, state["changed_paths"])
         document = (
             scoped_document_review(run, sources)
             if not self.settings.checks
@@ -498,11 +499,16 @@ class VerificationStage:
         if check.outcome_requirements:
             from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
 
-            instructions += (
-                "\nFrozen user outcomes selected before implementation (all remain required):\n"
-                + canonical_json(evidence_plan(check.outcome_requirements))
-                + "\nReport each outcome separately using its supplied short criterion reference. "
-                "Navigation must start from the entry at the requested viewport, using visible "
+            native = (
+                "For native_cli cite a passing named unittest that uses subprocess with the "
+                "actual command entry. Assert the business result and for persistence relaunch "
+                "and verify it in the same test. Include both files in dependency_paths. "
+                if command_entry
+                and all(
+                    r.viewport == "any" and r.kind not in {"navigation", "appearance"}
+                    for r in check.outcome_requirements
+                )
+                else "Navigation must start at the entry in the requested viewport, using visible "
                 "native controls to reach that view. Editing must exercise every visible enabled "
                 "editable field, save, assert the accepted values and reload if persistent. "
                 "Start with browser_begin_form_edit before editing an existing record. "
@@ -511,7 +517,15 @@ class VerificationStage:
                 "For a persistent transaction, cite the same business-result assertion "
                 "(tool and arguments) before and after a reload following a native commit. "
                 "A success toast alone is insufficient. Inspect advertised but ignored controls. "
-                "Data semantic outcomes need separate assertions for invalid values of the correct "
+            )
+            instructions += (
+                "\nFrozen user outcomes selected before implementation (all remain required):\n"
+                + canonical_json(
+                    evidence_plan(check.outcome_requirements, command_entry=command_entry)
+                )
+                + "\nReport each outcome separately using its supplied short criterion reference. "
+                + native
+                + "Data semantics need separate assertions for invalid values of the correct "
                 "type and valid boundaries. Derive expected results from the public promise, not "
                 "the implementation's validator or tests. Missing evidence stays blocked."
             )
@@ -760,7 +774,7 @@ class VerificationStage:
                     self.parent.mutations.writes.store if self.parent.mutations else None
                 ),
                 browser_audits=browser_audits,
-                command_entry=assigned_cli_entry(sources),
+                command_entry=command_entry,
             )
             report = await validate_regression_coverage(
                 self.parent,

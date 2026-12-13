@@ -65,7 +65,12 @@ def _minimum_assertions(item: OutcomeRequirement) -> int:
     return 2 if item.kind == "data_semantics" else 1
 
 
-def evidence_plan(outcomes: list[OutcomeRequirement]) -> list[JsonValue]:
+def evidence_plan(
+    outcomes: list[OutcomeRequirement],
+    *,
+    command_entry: str | None = None,
+    planning_cli: bool = False,
+) -> list[JsonValue]:
     """Project the gate's minimum evidence shape without disclosing internal identities."""
     plan: list[JsonValue] = []
     for item in outcomes:
@@ -74,6 +79,11 @@ def evidence_plan(outcomes: list[OutcomeRequirement]) -> list[JsonValue]:
         row["minimum_distinct_assertions"] = minimum
         if minimum and item.viewport == "any" and item.kind not in {"appearance", "navigation"}:
             row["command_reference"] = ["process_id", "test_path", "test_name"]
+            if item.kind in {"editing", "transaction"} and (command_entry or planning_cli):
+                row["native_cli"] = {
+                    "entry": command_entry,
+                    "minimum_launches_in_same_test": _launches(item),
+                }
         plan.append(row)
     return plan
 
@@ -205,13 +215,20 @@ def _browser_witness(
     return False
 
 
+def _launches(requirement: OutcomeRequirement) -> int:
+    return 2 if requirement.persistent else 1
+
+
 def _evidence_error(
     requirement: OutcomeRequirement,
     item: AcceptanceEvidence,
     actions: dict[str, dict[str, Any]],
     cli_witnesses: Witnesses | None,
 ) -> str | None:
-    from zeekagent.modules.agent.internal.runtime.behavior_coverage import _assertion_error
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+        _assertion_error,
+        assertion_identity,
+    )
 
     if requirement.kind == "documentation":
         return None if item.dependency_paths else "Cite the inspected documentation dependencies."
@@ -232,9 +249,7 @@ def _evidence_error(
         error = _assertion_error(reference, item, action, False)
         if error:
             return error
-        distinct.add(
-            (reference.process_id, reference.browser_step, reference.test_path, reference.test_name)
-        )
+        distinct.add(assertion_identity(reference))
         if reference.browser_step is not None:
             browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
     if len(distinct) < _minimum_assertions(requirement):
@@ -248,14 +263,33 @@ def _evidence_error(
             for ref in item.scenario.assertions:
                 if ref.test_path and ref.test_name:
                     witness = cli_witnesses.get((ref.process_id, ref.test_path, ref.test_name))
-                    minimum = 2 if requirement.persistent else 1
-                    if witness and witness[0] in item.dependency_paths and witness[1] >= minimum:
+                    if (
+                        witness
+                        and witness[0] in item.dependency_paths
+                        and witness[1] >= _launches(requirement)
+                    ):
                         return None
         for identifier, steps in browser_steps.items():
             calls = actions[identifier].get("browser_scenario", {}).get("calls", [])
             if all(0 <= i < len(calls) and calls[i].get("tool") in ASSERTION_TOOLS for i in steps):
                 if _browser_witness(requirement, calls, steps):
                     return None
+        if (
+            requirement.viewport == "any"
+            and requirement.kind in {"transaction", "editing"}
+            and not browser_steps
+        ):
+            return (
+                "Missing native interaction. For an assigned Python CLI cite a passing named "
+                "unittest that launches the actual entry via subprocess and asserts this result. "
+                + (
+                    "Relaunch and assert persisted state in that same test. "
+                    if requirement.persistent
+                    else ""
+                )
+                + "Include the entry and test in dependency_paths. In-process calls alone do not "
+                "qualify. For a UI cite a native browser scenario."
+            )
         return (
             "No complete native interaction witness in the requested viewport. Navigation must "
             "start at the entry in that viewport; persisted editing needs input, commit, a saved "

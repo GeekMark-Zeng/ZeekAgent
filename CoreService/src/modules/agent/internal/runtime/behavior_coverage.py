@@ -11,6 +11,7 @@ from zeekagent.domain.verification_coverage import AssertionReference, CoverageR
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
     Witnesses,
     observed_unittests,
+    plans_cli,
 )
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
@@ -147,8 +148,20 @@ def implementation_contract(intent: dict[str, Any]) -> dict[str, Any]:
     )
     from zeekagent.modules.agent.internal.runtime.verification_routes import independent_risks
 
+    outcomes = outcome_requirements(intent)
+    cli = plans_cli([row.requirement for row in outcomes])
     return {
-        "outcomes": evidence_plan(outcome_requirements(intent)),
+        "outcomes": evidence_plan(outcomes, planning_cli=cli),
+        **(
+            {
+                "native_cli_tests": "Use verbose unittest and subprocess with the CLI entry. "
+                "For persistence, assert the result after relaunch in the same test."
+            }
+            if cli
+            else {}
+        ),
+        "distinct_behavior_evidence": "Each behavior check needs a distinct named test "
+        "or browser assertion. Multiple assertions or aliases of one method count only once.",
         "behavior_obligations": [
             {
                 "coverage_id": item.id,
@@ -261,6 +274,14 @@ def _assertion_error(
     if ref.test_path not in item.dependency_paths or paths is None or ref.test_path not in paths:
         return "The cited test is outside this item's dependencies or the command's input snapshot."
     return None
+
+
+def assertion_identity(ref: AssertionReference) -> tuple[Any, ...]:
+    # A repeated test on the same current input remains one check. Browser step indexes,
+    # in contrast, are meaningful only inside the process that recorded the scenario.
+    if ref.test_path and ref.test_name:
+        return ("test", ref.test_path, ref.test_name)
+    return ("browser", ref.process_id, ref.browser_step)
 
 
 def _unassigned_outcomes(candidates: dict[int, list[tuple[Any, ...]]]) -> set[int]:
@@ -376,8 +397,7 @@ def enforce_behavior_coverage(
             if error:
                 errors[index] = error
                 break
-            identity = (ref.process_id, ref.browser_step, ref.test_path, ref.test_name)
-            references.append(identity)
+            references.append(assertion_identity(ref))
         if index not in errors and obligation.id == RECOVERY and not backup_witness(item, actions):
             errors[index] = (
                 "Cite one current browser journey: original download, corrupt_saved_json, reload, "
@@ -388,7 +408,9 @@ def enforce_behavior_coverage(
             candidates[index] = list(dict.fromkeys(references))
     for index in _unassigned_outcomes(candidates):
         errors[index] = (
-            "This assertion already covers a different obligation; cite the distinct check."
+            "This assertion already covers a different obligation; cite the distinct check. "
+            "Use a different executed method or browser assertion. Split independent cases "
+            "combined in a single test into separate named tests if necessary."
         )
     if not errors:
         return report

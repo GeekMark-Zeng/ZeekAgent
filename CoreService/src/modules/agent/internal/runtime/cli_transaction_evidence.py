@@ -3,6 +3,7 @@
 import ast
 import asyncio
 import re
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
@@ -20,6 +21,7 @@ _ENTRY = re.compile(
     r"\s+(?:(?:in|named)\s+)?[\x60'\"]?([A-Za-z0-9_-]+\.py)(?![\w./\\-])",
     re.I,
 )
+_CLI = re.compile(r"\b(?:CLI|command[- ]line)\b|\u547d\u4ee4\u884c", re.I)
 _UI = re.compile(
     r"\b(?:browser|webpage|HTML|desktop UI|front[- ]end|web UI)\b|\u6d4f\u89c8\u5668"
     r"|\u7f51\u9875|\u56fe\u5f62\u754c\u9762",
@@ -34,11 +36,33 @@ _DESCRIBED = re.compile(
 Witnesses = dict[tuple[str, str, str], tuple[str, int]]
 
 
-def assigned_cli_entry(sources: Sequence[AssignedOutcome]) -> str | None:
-    if any(_UI.search(item.text) for item in sources):
+def plans_cli(requirements: Sequence[str]) -> bool:
+    """A planning hint only. Admission separately requires an assigned and bound entry."""
+    return any(_CLI.search(text) for text in requirements) and not any(
+        _UI.search(text) for text in requirements
+    )
+
+
+def assigned_cli_entry(
+    sources: Sequence[AssignedOutcome], changed: Sequence[str] = ()
+) -> str | None:
+    """Only resolve an unnamed CLI from the frozen task changes, never from a proposed citation."""
+    from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
+
+    if any(_UI.search(item.text) for item in sources) or any(
+        PurePosixPath(path).suffix.lower() in {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}
+        for path in changed
+    ):
         return None
     entries = {match[1] for item in sources for match in _ENTRY.finditer(item.text)}
-    return entries.pop() if len(entries) == 1 else None
+    if entries:
+        return entries.pop() if len(entries) == 1 else None
+    if not any(_CLI.search(item.text) for item in sources) or any(
+        re.search(r"\.py(?![a-z0-9_])", item.text, re.I) for item in sources
+    ):
+        return None
+    candidates = {path for path in changed if path.endswith(".py") and not is_test_source(path)}
+    return candidates.pop() if len(candidates) == 1 else None
 
 
 def observed_unittests(
@@ -168,6 +192,24 @@ def _uses_native_subprocess(tree: ast.Module) -> bool:
     return True
 
 
+def _bindings(method: ast.FunctionDef) -> Counter[str] | None:
+    bindings: Counter[str] = Counter()
+    for node in ast.walk(method):
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            return None
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bindings[node.id] += 1
+        elif isinstance(node, ast.arg):
+            bindings[node.arg] += 1
+        elif isinstance(node, ast.alias):
+            bindings[node.asname or node.name.split(".")[0]] += 1
+        elif isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.FunctionDef)):
+            bindings[node.name] += 1
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            bindings[node.name] += 1
+    return bindings
+
+
 def unittest_witness(
     entry: str, path: str, name: str, source: str, output: str, action: Mapping[str, Any]
 ) -> tuple[str, int] | None:
@@ -189,7 +231,7 @@ def unittest_witness(
     short = name.rsplit(".", 1)[-1]
     owners = {
         m["owner"]
-        for m in _RESULT.finditer(output)
+        for m in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", output))
         if m["name"] == short
         and len(m["owner"].split(".")) >= 3
         and m["owner"].split(".")[-3] == stem
@@ -223,23 +265,37 @@ def unittest_witness(
     methods = {m.name: m for m in classes[0].body if isinstance(m, ast.FunctionDef)}
     if short not in methods:
         return None
-    counts: dict[str, int] = {}
+    counts: dict[ast.FunctionDef, int] = {}
+    protected = {"subprocess", "sys", "str", "Path", *variables}
 
-    def launches(method: str, visiting: set[str]) -> int:
+    def launches(method: ast.FunctionDef, visiting: set[ast.FunctionDef]) -> int:
         if method in counts:
             return counts[method]
-        if method in visiting or method not in methods or methods[method].decorator_list:
+        if method in visiting or method.decorator_list:
             return 0
+        bindings = _bindings(method)
+        if bindings is None or not protected.isdisjoint(bindings):
+            return 0
+        local: dict[str, ast.FunctionDef] = {}
         total = 0
-        for stmt in methods[method].body:
+        for stmt in method.body:
+            if isinstance(stmt, ast.FunctionDef):
+                # A declaration, callback, or rebound name proves no process launch.
+                if bindings[stmt.name] == 1:
+                    local[stmt.name] = stmt
+                continue
             if not isinstance(stmt, (ast.Expr, ast.Assign, ast.Return, ast.Assert)):
                 continue
             for call in _immediate_calls(stmt):
+                if isinstance(call.func, ast.Name) and call.func.id in local:
+                    total += launches(local[call.func.id], visiting | {method})
+                    continue
                 if not isinstance(call.func, ast.Attribute):
                     continue
                 func = call.func
                 if isinstance(func.value, ast.Name) and func.value.id == "self":
-                    total += launches(func.attr, visiting | {method})
+                    if func.attr in methods:
+                        total += launches(methods[func.attr], visiting | {method})
                 elif (
                     isinstance(func.value, ast.Name)
                     and func.value.id == "subprocess"
@@ -270,7 +326,7 @@ def unittest_witness(
         for stmt in methods[short].body
     ):
         return None
-    count = launches(short, set())
+    count = launches(methods[short], set())
     return (entry, count) if count else None
 
 
@@ -419,7 +475,9 @@ async def command_evidence(
                 _method_index, actions[pid].get("closed_input_paths") or [], stderr
             )
         if pid in native_ids:
-            output[pid] = "\n".join(m[0] for m in _RESULT.finditer(stderr))
+            output[pid] = "\n".join(
+                m[0] for m in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", stderr))
+            )
     report = _bind_methods(report, indexes)
     if not entry:
         return report, {}
@@ -441,10 +499,17 @@ async def command_evidence(
                 files[snapshot, path] = raw.decode("utf-8-sig")
             except (OSError, ValueError, ServiceError):
                 continue
+        canonical = indexes[pid].get((path, name)) if pid in indexes else name
+        if not canonical or (pid, path, canonical) in results:
+            continue
         if witness := await asyncio.to_thread(
-            unittest_witness, entry, path, name, files[snapshot, path], output[pid], actions[pid]
+            unittest_witness,
+            entry,
+            path,
+            canonical,
+            files[snapshot, path],
+            output[pid],
+            actions[pid],
         ):
-            canonical = indexes[pid].get((path, name)) if pid in indexes else name
-            if canonical:
-                results[pid, path, canonical] = witness
+            results[pid, path, canonical] = witness
     return report, results

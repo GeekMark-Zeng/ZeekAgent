@@ -5,6 +5,133 @@ import pytest
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+    assigned_cli_entry,
+    unittest_witness,
+)
+
+
+@pytest.mark.parametrize(
+    ("task", "paths", "expected"),
+    [
+        ("Build a Python CLI.", ["project/book.py", "project/test_booking.py"], "project/book.py"),
+        ("\u4ea4\u4ed8\u547d\u4ee4\u884c\u7a0b\u5e8f", ["project/book.py"], "project/book.py"),
+        ("Build the command-line program.", ["book.py", "helper.py"], None),
+        ("Build the CLI and a browser UI.", ["book.py"], None),
+        ("Build a scheduler.", ["book.py"], None),
+        ("Build a Python CLI.", ["test_book.py"], None),
+        ("Build a CLI to run scripts/other.py.", ["book.py"], None),
+        ("Build a CLI.", ["book.py", "web/index.html"], None),
+    ],
+)
+def test_unnamed_cli_binding_uses_only_an_unambiguous_frozen_entry(task, paths, expected):
+    assert assigned_cli_entry([AssignedOutcome("input", 0, len(task), task)], paths) == expected
+
+
+@pytest.mark.parametrize(
+    ("variant", "count"),
+    [
+        ("real", 2),
+        ("skipped", 0),
+        ("other_file", 0),
+        ("deferred", 1),
+        ("rebound", 0),
+        ("generator", 0),
+        ("shadow", 0),
+        ("decorated", 0),
+    ],
+)
+def test_only_executed_local_cli_helpers_support_a_persistent_command(variant, count):
+    source = (
+        "import subprocess, sys, unittest\nfrom pathlib import Path\n"
+        "BASE = Path(__file__).resolve().parent\nAPP = BASE / 'book.py'\n"
+        "class Checks(unittest.TestCase):\n"
+        "    def test_commit(self):\n"
+        "        def cli(*args):\n"
+        "            result = subprocess.run([sys.executable, str(APP), *args], "
+        "capture_output=True)\n"
+        "            self.assertEqual(result.returncode, 0)\n"
+        "            return result.stdout\n"
+        "        cli('commit')\n"
+        "        self.assertIn(b'ok', cli('reopen'))\n"
+    )
+    if variant == "other_file":
+        source = source.replace("'book.py'", "'other.py'")
+    if variant == "deferred":
+        source = source.replace("cli('reopen')", "lambda: cli('reopen')")
+    if variant == "rebound":
+        source = source.replace("cli('commit')", "cli = lambda *args: b'ok'\n        cli('commit')")
+    if variant == "generator":
+        source = source.replace("return result.stdout", "yield result.stdout")
+    if variant == "shadow":
+        source = source.replace("def cli(*args)", "def cli(*args, APP='other.py')")
+    if variant == "decorated":
+        source = source.replace("def cli(*args)", "@replace\n        def cli(*args)")
+    log = "test_commit (test_booking.Checks.test_commit)\r\r\nCheck reopen. ... "
+    log += "skipped 'local'" if variant == "skipped" else "ok"
+    witness = unittest_witness(
+        "task/book.py",
+        "task/test_booking.py",
+        "test_booking.Checks.test_commit",
+        source,
+        log,
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "-v"],
+            "closed_input_paths": ["task/test_booking.py", "task/book.py"],
+        },
+    )
+    assert witness == (("task/book.py", count) if count else None)
+
+
+def test_initial_cli_design_exposes_reopen_without_claiming_a_filename():
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
+
+    plan = implementation_contract(
+        {
+            "acceptance_outcomes": [
+                {
+                    "requirement": "Save through the CLI.",
+                    "kind": "transaction",
+                    "persistent": True,
+                    "viewports": [],
+                },
+            ],
+        }
+    )
+    assert plan["outcomes"][0]["native_cli"] == {"entry": None, "minimum_launches_in_same_test": 2}
+
+
+def test_reviewer_sees_the_same_relaunch_requirement_as_the_command_gate():
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+
+    check = VerificationCheck.model_validate(
+        {
+            "name": "acceptance",
+            "stage": "review",
+            "instructions": "Check the booking.",
+            "outcome_requirements": [
+                {
+                    "id": "criterion:" + "a" * 64,
+                    "requirement": "Save the booking.",
+                    "kind": "transaction",
+                    "persistent": True,
+                    "viewport": "any",
+                },
+                {
+                    "id": "criterion:" + "b" * 64,
+                    "requirement": "Save in the browser.",
+                    "kind": "transaction",
+                    "persistent": True,
+                    "viewport": "desktop",
+                },
+            ],
+        }
+    )
+    command, desktop = evidence_plan(check.outcome_requirements, command_entry="task/book.py")
+    assert command["native_cli"] == {"entry": "task/book.py", "minimum_launches_in_same_test": 2}
+    assert "native_cli" not in desktop
 
 
 @pytest.mark.parametrize(
@@ -23,11 +150,6 @@ from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_b
     ],
 )
 def test_persisted_cli_transaction_requires_the_named_test_and_real_process_calls(case, expected):
-    from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
-        assigned_cli_entry,
-        unittest_witness,
-    )
-
     text = "Build the inventory CLI journal.py and check committed balances after restart."
     entry = assigned_cli_entry([AssignedOutcome("input", 0, len(text), text)])
     assert entry == "journal.py"

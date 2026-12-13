@@ -5,7 +5,7 @@ from http import HTTPStatus
 import httpx2
 import openai
 import pytest
-from langchain_core.exceptions import ModelAPIError
+from langchain_core.exceptions import ModelAPIError, ModelError
 
 from zeekagent.modules.capabilities.models.internal.integrations.provider_failures import (
     provider_failure_diagnostic,
@@ -21,6 +21,21 @@ def rejected(body):
     return openai.BadRequestError(
         "Private request text sk-private-value", response=response, body=body
     )
+
+
+def test_unclassified_model_errors_keep_only_the_sanitized_sdk_failure_metadata():
+    error = ModelError("private prompt")
+    error.zeek_details = {
+        "http_status": 409,
+        "parameter": "messages",
+        "reason": "private reason",
+        "body": "private response",
+        "token": "secret",
+    }
+    diagnostic = provider_failure_diagnostic(error)
+    assert diagnostic.code == "model_request_failed"
+    assert diagnostic.details == {"http_status": 409, "parameter": "messages"}
+    assert "private" not in diagnostic.message
 
 
 def test_structured_context_error_is_recognized_without_exporting_provider_content():

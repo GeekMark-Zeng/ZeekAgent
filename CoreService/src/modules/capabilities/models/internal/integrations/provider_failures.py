@@ -154,6 +154,9 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
         )
     if any(isinstance(item, (ModelError, *_loaded_sdk_errors("APIError"))) for item in chain):
         return Diagnostic(
-            code="model_request_failed", message="The model request failed.", severity="error"
+            code="model_request_failed",
+            message="The model request failed.",
+            severity="error",
+            details=details,
         )
     return None
