@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 独立校验浏览器运行时
+
+更新 Electron 45.7.0、Playwright 1.66.0、WebKit 2405、CPython 3.12.16。Node 26.15.0 按官方 Windows x64 SHA-256 固定，构建缓存和新下载均验签摘要。受控页面弹窗仍要求精确版本、单一原生处理器与页面归属。客户端浏览器 23 项、服务端浏览器 89 项、内置服务 6 项通过，损坏下载不会替换旧运行时。[开发指南](../../../guides/studio-development.md)
+
 ## 2026-12-13 构建依赖与服务端兼容性
 
 Windows 打包链更新 cross-spawn 和 tar，单独限定 minimatch 的 9、10 系依赖，保留旧 asar 需要的回调式 glob。归档与解包、路径过滤和生成目录保护通过。CoreService 的新检查点格式必须离线迁移，客户端继续展示服务端给出的维护操作，未改变权限或启动时自动写入旧库。[升级说明](../../../implementation/core-service/storage-and-recovery.md)

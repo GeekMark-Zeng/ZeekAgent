@@ -1,9 +1,9 @@
 // Electron 45 routes JavaScript dialogs to native windows even when CDP handles them.
 // Keep Blink's real callbacks, but replace only this owned page's native presentation.
 exports.bindDialogs = function bindDialogs(contents) {
-  if (process.versions.electron !== "45.0.0")
+  if (process.versions.electron !== "45.7.0")
     throw new Error(
-      "The owned dialog adapter requires the verified Electron 45.0.0 runtime.",
+      "The owned dialog adapter requires the verified Electron 45.7.0 runtime.",
     );
   const defaults = contents.listeners("-run-dialog");
   if (defaults.length !== 1)

@@ -11,7 +11,7 @@ const adapter = createRequire(import.meta.url)(
 it("rejects application-wide CDP commands and target or session identities outside the owned page", async () => {
   vi.stubGlobal("process", {
     ...process,
-    versions: { ...process.versions, electron: "45.0.0" },
+    versions: { ...process.versions, electron: "45.7.0" },
   });
   const received: {
     id: number;

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-02
+reviewed: 2026-12-13
 ---
 
 # 第三方依赖与分发材料
@@ -12,7 +12,7 @@ reviewed: 2026-11-02
 | Electron 与前端 | `StudioClient/package-lock.json`；保留 Electron 许可、Chromium notices 和随包依赖许可 |
 | Python 服务 | `CoreService/pyproject.toml`、`uv.lock`、分发约束；保留各 wheel 元数据和许可 |
 | Provider SDK | `CoreService/src/data/sdk-runtime-locks/` 及安装计划；独立安装，不默认视作核心包已包含 |
-| 浏览器 SDK | `CoreService/src/builtin/browser_sdk/package-lock.json`，锁定 `playwright-core`；打包匹配 WebKit、Node 与许可，不分发浏览器专用 Playwright MCP 预设 |
+| 浏览器 SDK | `CoreService/src/builtin/browser_sdk/package-lock.json`，锁定 `playwright-core`；打包匹配 WebKit、独立校验的 Node 26.15.0 与许可，不分发浏览器专用 Playwright MCP 预设 |
 | Chromium 验证宿主 | 复用锁定 Electron 内的 Chromium 与 notices，不额外下载 Chromium；WebView2 专属宿主和编译依赖已移除 |
 | 原生工具 | `CoreService/src/vendor/ripgrep/`、`vendor/mxc/` 各平台来源、摘要与许可，构建保留所需执行位和资源 |
 | 字体与图标 | npm 字体包、Phosphor 图标及其许可；品牌资源另见[品牌规范](../design/studio-client/brand.md) |

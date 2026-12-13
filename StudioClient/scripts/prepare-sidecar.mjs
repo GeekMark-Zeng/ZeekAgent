@@ -20,7 +20,7 @@ const studio = resolve(import.meta.dirname, "..");
 const core = resolve(studio, "../CoreService");
 const build = resolve(studio, "../.dev/studio-client/cache/core-runtime");
 const destination = join(studio, "desktop-resources/core-runtime");
-const pythonVersion = "3.12.14";
+const pythonVersion = "3.12.16";
 if (process.platform !== "win32" || process.arch !== "x64") {
   throw new Error(
     "The bundled runtime currently supports Windows x64. Build another target explicitly before distributing it.",

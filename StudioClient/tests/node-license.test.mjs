@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { prepareNodeLicense } from "../scripts/prepare-node-license.mjs";
+import { prepareNodeLicense, preparePinnedNode } from "../scripts/prepare-node-license.mjs";
+
+test("a stale Node cache and an unverified download cannot replace the packaged runtime", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "zeek-node-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, "output");
+  mkdirSync(output);
+  writeFileSync(join(root, "node-v26.15.0.exe"), "truncated cache");
+  writeFileSync(join(output, "node.exe"), "prior runtime");
+  const downloads = [];
+  await assert.rejects(
+    preparePinnedNode(output, root, async (url) => {
+      downloads.push(url);
+      return new Response("corrupt binary");
+    }),
+    /digest/,
+  );
+  assert.deepEqual(downloads, ["https://nodejs.org/dist/v26.15.0/win-x64/node.exe"]);
+  assert.equal(readFileSync(join(output, "node.exe"), "utf8"), "prior runtime");
+});
 
 test("a matching cached Node notice permits an offline rebuild", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "zeek-license-"));

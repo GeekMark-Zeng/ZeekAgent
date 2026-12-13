@@ -13,7 +13,7 @@ reviewed: 2026-11-05
 
 ## 开发启动
 
-首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm、uv。默认浏览器验证复用 Electron 自带 Chromium，显式 WebKit 和 Node 在构建时准备；不再需要 WebView2 SDK／Runtime、专属 C++ 编译链或 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。
+首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm 和 uv 0.13.15 或以上。内置服务使用 CPython 3.12.16。默认浏览器验证复用 Electron 自带 Chromium，显式 WebKit 和 Node 在构建时准备；不再需要 WebView2 SDK／Runtime、专属 C++ 编译链或 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
@@ -24,7 +24,7 @@ npm.cmd run desktop:dev
 
 正常启动不设置 profile，不清空数据。`desktop:dev` 准备 Python 运行时、编译宿主、启动固定端口 Vite 与客户端。修改 React/CSS 可热更新；修改宿主、监督器或服务后，关闭客户端再构建重启。若构建提示运行时仍被占用，等待正常退出并核对日志，不强行删除运行时目录。
 
-运行时缓存记录构建所用的 Node 版本，该版本也随浏览器验证 SDK 分发。升级构建机的 Node 或修改浏览器启动脚本后，下次准备会重新装配运行时。在 CoreService 源目录单独生成的开发用 `node.exe` 和许可证副本不会触发重建。
+构建缓存记录构建机的 Node 版本。随 WebKit 分发的 Windows x64 Node 固定为 26.15.0，首次构建从 Node 官方发行目录获取，后续复用缓存前仍核对固定 SHA-256。升级构建机的 Node 或修改浏览器启动脚本后，下次准备会重新装配运行时。在 CoreService 源目录单独生成的开发用 `node.exe` 和许可证副本不会触发重建。
 
 | 命令 | 用途 |
 |---|---|

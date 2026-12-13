@@ -11,7 +11,7 @@ from zeekagent.domain.browser_tools import ASSERTION_TOOLS as ASSERTION_TOOLS
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.schema_validation import schema_validation_message
 
-SDK_VERSION = "1.64.1"
+SDK_VERSION = "1.66.0"
 
 SHARED_ASSETS = (
     "actions.cjs",

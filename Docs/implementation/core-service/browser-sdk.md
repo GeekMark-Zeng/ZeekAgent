@@ -7,7 +7,7 @@ reviewed: 2026-12-12
 
 ## 当前路线
 
-`run_browser` 使用固定 Playwright SDK 1.64.1，默认 `engine="chromium"`，由配对的 Electron 45 宿主驱动自带 Chromium。每个场景使用独立、非持久 Session 和启用沙箱的 WebContentsView，验证与客户端预览使用同一页面。显式 `engine="webkit"` 保留 Windows MXC／PSEC 原生隔离链路；不会在同一操作内静默切引擎。
+`run_browser` 使用固定 Playwright SDK 1.66.0，默认 `engine="chromium"`，由配对的 Electron 45 宿主驱动自带 Chromium。每个场景使用独立、非持久 Session 和启用沙箱的 WebContentsView，验证与客户端预览使用同一页面。显式 `engine="webkit"` 保留 Windows MXC／PSEC 原生隔离链路；不会在同一操作内静默切引擎。
 
 默认 Chromium 只向桌面管理的本机服务开放。独立服务仍可正常启动；未配对时明确说明 Chromium 不可用，若真实 WebKit 预检通过则提供显式 WebKit，调用必须写出引擎。无需系统 WebView2 Runtime、COM 宿主或额外 Chromium 下载。当前未实现外部服务手动配对。
 
@@ -35,7 +35,7 @@ reviewed: 2026-12-12
 
 首次导航记录实际 URL；显式 `browser_navigate` 仍填写原逻辑 HTTPS 入口，由宿主映射到已选择的传输。回执与场景复用保留 `entry_mode`，复用时不能偷换入口类型。文件协议验收不证明 Windows 文件关联或其他浏览器版本；静态 HTTP 验收也不证明 README 中任意项目后端或 `python -m http.server` 命令已启动。交付说明必须准确，承诺的自有服务启动需要独立命令证据。外部 ES module 导入在正常文件协议安全策略下可能失败，不能关闭浏览器安全设置来通过验收。
 
-网页原生 `alert`／`confirm` 使用 `browser_expect_dialog` 在触发前声明一次精确类型、消息和 accept 布尔值，随后另行断言页面结果。未出现、未声明或内容不匹配都会失败；未声明的弹窗取消，不无限阻塞。Electron 45.0.0 的宿主会在 CDP 已处理时仍创建原生窗口，因此只对所属验证页绑定版本限定的对话框适配器，保留真实 Blink 回调，避免原生展示，关闭时取消待处理回调并恢复原处理器。没有覆盖网页的 `window.confirm`、全局自动确认或改动普通用户浏览页。Electron 的 `window.prompt` 仍不支持，不声称已经验证。版本或监听器合同变化时拒绝启动，必须重新验收适配器。
+网页原生 `alert`／`confirm` 使用 `browser_expect_dialog` 在触发前声明一次精确类型、消息和 accept 布尔值，随后另行断言页面结果。未出现、未声明或内容不匹配都会失败；未声明的弹窗取消，不无限阻塞。早期 Electron 45.0.0 宿主会在 CDP 已处理时仍创建原生窗口，目前固定并验证 45.7.0，因此只对所属验证页绑定版本限定的对话框适配器，保留真实 Blink 回调，避免原生展示，关闭时取消待处理回调并恢复原处理器。没有覆盖网页的 `window.confirm`、全局自动确认或改动普通用户浏览页。Electron 的 `window.prompt` 仍不支持，不声称已经验证。版本或监听器合同变化时拒绝启动，必须重新验收适配器。
 
 Chromium 的 `browser_download {target:'#export'}` 通过一次原生点击捕获一份实际下载，返回原始文件产物及文件名、MIME、字节数、SHA-256；只允许所属主框架、相同页面来源，下载只能写到宿主生成名称的当前执行临时目录。无主机保存路径参数；未声明下载仍禁止。16 MiB 大小边界、十秒完成等待、关闭取消与执行结束清理适用；WebKit 在执行前拒绝此动作。下载完成不属于内容通过断言，需要读取产物，依据业务数据另行核对。替换 Blob、URL 或锚点点击只能检查应用生成逻辑，不能代替真实文件交付。
 
@@ -249,4 +249,4 @@ Chromium 每步先记录意图并等待许可，完整结果和产物持久确�
 
 - Electron 的 [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)、[Debugger](https://www.electronjs.org/docs/latest/api/debugger)、[独立 Session](https://www.electronjs.org/docs/latest/api/session) 与 [protocol](https://www.electronjs.org/docs/latest/api/protocol)。
 - [Electron 安全建议](https://www.electronjs.org/docs/latest/tutorial/security)与[renderer sandbox](https://www.electronjs.org/docs/latest/tutorial/sandbox)。
-- [Playwright connectOverCDP](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)与[页面求值](https://playwright.dev/docs/evaluating)；公开 transport 的准确签名由锁定 1.64.1 发行包与真实连接核验。
+- [Playwright connectOverCDP](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp)与[页面求值](https://playwright.dev/docs/evaluating)；公开 transport 的准确签名由锁定 1.66.0 发行包与真实连接核验。

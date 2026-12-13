@@ -8,8 +8,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { prepareNodeLicense } from "./prepare-node-license.mjs";
+import { basename, dirname, join, resolve } from "node:path";
+import { preparePinnedNode } from "./prepare-node-license.mjs";
 
 // Installation happens only during the trusted application build.
 export async function prepareBrowserSdk(source, destination, cache) {
@@ -78,8 +78,9 @@ export async function prepareBrowserSdk(source, destination, cache) {
   ]);
   cpSync(cache, destination, {
     recursive: true,
-    filter: (file) => !file.endsWith("/native") && !file.endsWith("\\native"),
+    filter: (file) =>
+      basename(file) !== "native" &&
+      !(dirname(file) === cache && /^node(?:-v|\.exe$)/i.test(basename(file))),
   });
-  cpSync(process.execPath, join(destination, "node.exe"));
-  await prepareNodeLicense(process.execPath, destination, cache);
+  await preparePinnedNode(destination, cache);
 }
