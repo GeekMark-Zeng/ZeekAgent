@@ -1,5 +1,4 @@
 import {
-  AirTrafficControl,
   Bell,
   BookBookmark,
   BookOpenText,
@@ -106,7 +105,7 @@ import {
   UsersThree,
   ChatCenteredDots,
 } from "@phosphor-icons/react";
-import { Glyph, type IconName } from "../../ui";
+import { Glyph, icons, type IconName } from "../../ui";
 
 export const resourceGlyphs = {
   health: Heartbeat,
@@ -116,7 +115,7 @@ export const resourceGlyphs = {
   coordinationWorkspaces: Folders,
   coordinationTargets: Signpost,
   coordinationTasks: Kanban,
-  coordinationAgents: AirTrafficControl,
+  coordinationAgents: icons.hyperAgent,
   coordinationObjectives: FlagPennant,
   coordinationConversations: ChatsCircle,
   coordinationInputs: ChatDots,

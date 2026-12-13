@@ -97,7 +97,7 @@ export function ModelAssignments({
         ))}
         <section className="settings-section-card">
           <div className="settings-section-heading">
-            <Glyph name="tower" size={18} />
+            <Glyph name="hyperAgent" size={18} />
             <h4>HyperAgent</h4>
           </div>
           <p className="settings-section-description">

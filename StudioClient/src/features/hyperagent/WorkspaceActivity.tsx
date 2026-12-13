@@ -140,7 +140,7 @@ function WorkActivityDetail({ selected, epoch, continueFrom }: {
         const excerpt = text(receipt.source_excerpt);
         return <Fragment key={text(receipt.id)}>
           <li>
-            <span className="hyper-task-marker"><Glyph name="tower" size={15} /></span>
+            <span className="hyper-task-marker"><Glyph name="hyperAgent" size={15} /></span>
             <header className="hyper-task-timeline-heading">
               <strong>{t("HyperAgent instruction")}</strong>
               <ActivityDate value={receipt.delivered_at} />

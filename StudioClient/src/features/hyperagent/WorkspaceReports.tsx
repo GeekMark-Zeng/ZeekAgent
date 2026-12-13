@@ -300,7 +300,7 @@ export function InquiryResponse({
   return (
     <section className="hyper-plan hyper-inquiry" aria-label={title}>
       <header>
-        <Glyph name="tower" size={16} />
+        <Glyph name="hyperAgent" size={16} />
         <strong>{title}</strong>
         {!conversation && (progress ? (
           <ReportTime instant={text(snapshot.captured_at)} />

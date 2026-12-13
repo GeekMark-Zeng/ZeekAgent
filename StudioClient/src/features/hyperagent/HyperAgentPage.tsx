@@ -51,7 +51,7 @@ import "./conversations.css";
 function CoordinatorHeading({ children }: { children?: ReactNode }) {
   return <div className="page-breadcrumb hyper-objective-heading">
     <div className="breadcrumb hyper-breadcrumb">
-      <Glyph name="tower" />
+      <Glyph name="hyperAgent" />
       <strong>HyperAgent</strong>
       {children}
     </div>

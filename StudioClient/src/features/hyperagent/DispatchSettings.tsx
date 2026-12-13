@@ -72,7 +72,7 @@ export function DispatchSettings({ close }: { close: () => void }) {
           className="modal hyper-dispatch-settings"
         >
           <header>
-            <DialogTitle icon="tower">Dispatch settings</DialogTitle>
+            <DialogTitle icon="hyperAgent">Dispatch settings</DialogTitle>
             <IconButton
               icon="close"
               label="Close"

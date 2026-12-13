@@ -213,7 +213,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     {!entries.length && !pending && loading && <p role="status" className="hyper-muted">{t("Loading…")}</p>}
     {!entries.length && !rejected && !pending && !loading && !errors.length &&
       <div className="welcome hyper-chat-welcome">
-        <Glyph name="tower" size={36} />
+        <Glyph name="hyperAgent" size={36} />
         <h1>{t("New conversation")}</h1>
         <p>{t("What would you like to discuss or work on?")}</p>
       </div>}

@@ -32,7 +32,7 @@ function Workspaces({
           aria-pressed={!selected}
           onClick={() => choose("")}
         >
-          <Glyph name="tower" />
+          <Glyph name="hyperAgent" />
           <strong>All workspaces</strong>
         </button>
         <PageMessage page={page} empty="No matching workspaces." />

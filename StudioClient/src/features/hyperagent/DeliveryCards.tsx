@@ -54,7 +54,7 @@ export function SynthesisCard({ decision }: { decision: RecordValue }) {
   return (
     <details className="hyper-card hyper-disclosure-card hyper-synthesis">
       <summary>
-        <span className="hyper-synthesis-title"><Glyph name="tower" size={16} />
+        <span className="hyper-synthesis-title"><Glyph name="hyperAgent" size={16} />
           <strong>{t("Coordinator decision · HyperAgent")}</strong>
         </span>
         <ReviewBadge state={text(decision.status)} label={t(synthesisLabel(decision))} />

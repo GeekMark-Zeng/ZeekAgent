@@ -55,7 +55,7 @@ const resourceNav: [Page, IconName, string][] = [
   ["memories", "brain", "Memory entries"],
 ];
 const rail: [Page, IconName, string][] = [
-  ["hyperagent", "tower", "HyperAgent"],
+  ["hyperagent", "hyperAgent", "HyperAgent"],
   ["sessions", "sessions", "Sessions"],
   ["workflows", "tree", "Workflows"],
   ["agents", "book", "Library"],

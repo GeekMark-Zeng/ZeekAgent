@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 HyperAgent 图标
+
+主导航、会话、工作区目录、派工、任务时间线、模型用途和操作菜单改用同一枚四角星图标。两条弧线上的节点表示工作区协作，选中时中心星形填实。使用 Electron 和生产样式检查深浅主题下的 34 像素与 38 像素导航按钮，确认右上角未读点与图标分离，并核对 15 像素标记和操作菜单角标。
+
 ## 2026-12-13 预约系统实测后的工作区确认和阶段汇报
 
 仅有一个明确候选工作区时，HyperAgent 直接展示名称、路径与确认按钮，继续校验工作区选择版本和输入修订。清理进程标识时先处理括号和前后连接词，保留测试数、实测吞吐量、入口、限制和真实修复内容。同一工单的模型失败提示与紧随其后的单项失败数量合并，保留原来的引用定位和工作区跳转。Windows 生产包回看 sundial-1213d，确认有两条阶段回复和一条中断说明，双向跳转成功。详见[第五轮实测](../../verification/core-service/sundial-1213d-2026-12-13.md)。
