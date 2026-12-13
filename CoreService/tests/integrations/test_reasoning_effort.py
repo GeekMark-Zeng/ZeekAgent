@@ -76,7 +76,9 @@ def test_missing_effort_settings_do_not_change_old_profile_serialization():
     assert "reasoning_effort_levels" not in profile.model_dump(mode="json")
 
 
-async def test_declared_images_override_static_model_metadata_in_native_agent(credentials, monkeypatch):
+async def test_declared_images_override_static_model_metadata_in_native_agent(
+    credentials, monkeypatch
+):
     # The live SDK catalog can retire models. Supply a stale entry to the real chat adapter.
     from langchain_openai.data._profiles import _PROFILES
 

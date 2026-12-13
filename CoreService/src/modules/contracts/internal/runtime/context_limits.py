@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from langchain_core.exceptions import ContextOverflowError
+from langchain_core.exceptions import ContextOverflowError, ModelInvalidRequestError
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from pydantic import JsonValue, TypeAdapter
@@ -38,6 +38,15 @@ class ContextInputLimit(ServiceError):
 
 
 def is_context_overflow(error: BaseException | None) -> bool:
+    if isinstance(error, ModelInvalidRequestError) and getattr(error, "status_code", None) == 400:
+        # Some native clients keep the provider code only in the structured HTTP error.
+        body = getattr(error, "body", None)
+        if isinstance(body, dict):
+            body = body.get("error", body)
+            if isinstance(body, dict) and any(
+                body.get(field) == "context_length_exceeded" for field in ("code", "type")
+            ):
+                return True
     return isinstance(
         error,
         (

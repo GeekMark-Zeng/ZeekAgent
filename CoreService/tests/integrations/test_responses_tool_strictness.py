@@ -16,6 +16,7 @@ from zeekagent.modules.capabilities.models.api.models import ModelFactory
 from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnvironments
 
 
+@pytest.mark.parametrize("isolated", [True, False])
 @pytest.mark.parametrize(
     "protocol,structured,expected",
     [
@@ -25,16 +26,17 @@ from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnviro
     ],
 )
 async def test_disabled_structured_output_opts_out_of_implicit_responses_tool_strictness(
-    credentials, tmp_path, monkeypatch, protocol, structured, expected
+    credentials, tmp_path, monkeypatch, protocol, structured, expected, isolated
 ):
     monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
     selected = binding(protocol)
     selected.profile.structured_output = structured
     selected.profile.context_window_tokens = 1050000
     selected.profile.max_output_tokens = 128000
-    definition = selected.provider.model_dump(mode="json")
-    definition.update(integration_id="chatopenai", sdk_runtime_ref="sdk_" + "a" * 64)
-    selected.provider = ProviderDefinition.model_validate(definition)
+    if isolated:
+        definition = selected.provider.model_dump(mode="json")
+        definition.update(integration_id="chatopenai", sdk_runtime_ref="sdk_" + "a" * 64)
+        selected.provider = ProviderDefinition.model_validate(definition)
     requests = []
     tool = {
         "type": "function",
@@ -65,6 +67,7 @@ async def test_disabled_structured_output_opts_out_of_implicit_responses_tool_st
     if protocol == "openai_chat":
         sent = sent["function"]
     assert sent.get("strict") is expected
+    assert "_leave_strict_unset" not in payload
     assert sent["parameters"] == tool["function"]["parameters"]
     assert json.dumps(tool, sort_keys=True) == original
     assert payload.get("max_output_tokens", payload.get("max_completion_tokens")) == 128000

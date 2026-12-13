@@ -73,7 +73,11 @@ async def core_model(parameters: dict[str, Any], broker: Any, reject: Any) -> An
                     webhook_secret="",
                 )
                 sync_type, async_type = sdk.OpenAI, sdk.AsyncOpenAI
-                model_type = module.ChatOpenAI
+                model_type = importlib.import_module(
+                    "zeekagent.modules.capabilities.models.internal.integrations.openai_model"
+                    if __package__
+                    else "openai_model"
+                ).ManagedChatOpenAI
                 model_options = {"base_url": endpoint}
             async with async_type(**options, http_client=async_http) as async_client:
                 with sync_type(**options, http_client=sync_http) as client:

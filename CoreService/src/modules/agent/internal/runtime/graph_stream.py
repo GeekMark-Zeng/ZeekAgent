@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AsyncExitStack
 from typing import Any
 
-from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables import RunnableConfig, ensure_config
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StreamMode
 
@@ -25,6 +25,10 @@ async def stream_graph(
     modes: list[StreamMode] = ["messages", "values"]
     if tasks is not None:
         modes.append("tasks")
+    # A workflow invoked as a tool inherits its caller's checkpoint namespace.
+    # Only this invocation's prefix is local. Descendants must retain their own paths.
+    checkpoint_ns = ensure_config(config).get("configurable", {}).get("checkpoint_ns")
+    prefix = tuple(checkpoint_ns.split("|")) if checkpoint_ns else ()
     output: Any = None
     sequence = 0
     parts = graph.astream(
@@ -40,7 +44,10 @@ async def stream_graph(
         if isinstance(parts, AsyncGenerator):
             resources.push_async_callback(parts.aclose)
         async for part in parts:
-            namespace = part["ns"]
+            path = part["ns"]
+            if path[: len(prefix)] != prefix:
+                continue
+            namespace = path[len(prefix) :]
             if part["type"] == "values":
                 if not namespace:
                     output = part["data"]

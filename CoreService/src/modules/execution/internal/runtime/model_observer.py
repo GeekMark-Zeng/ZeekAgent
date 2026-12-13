@@ -48,6 +48,7 @@ from zeekagent.modules.execution.internal.runtime.output_measurement import (
     OutputMeasurement,
     output_measurements,
 )
+from zeekagent.modules.execution.internal.runtime.streamed_arguments import StreamedArguments
 from zeekagent.modules.storage.api.contexts import ContextService, ModelRegistration
 from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.api.message_streams import MessageStreams
@@ -148,6 +149,7 @@ class ObservedModelCall:
     tools_parameter_present: bool = False
     deferred_session_writes: frozenset[str] = frozenset()
     invalid_feedback_recorded: bool = False
+    arguments: StreamedArguments = field(default_factory=StreamedArguments)
 
     @property
     def holds_terminal_output(self) -> bool:
@@ -416,6 +418,8 @@ class ModelObserver(AsyncCallbackHandler):
         if call is None:
             return
         message = getattr(chunk, "message", None)
+        if isinstance(message, AIMessageChunk) and not call.completed.is_set():
+            call.arguments.observe(message)
         if isinstance(message, AIMessageChunk) and self.chunk_callback and not call.sealed:
             # Stream-mode message metadata does not carry the model call's run_id.
             # Bind each delta here, while the provider callback still has that identity.
@@ -451,6 +455,7 @@ class ModelObserver(AsyncCallbackHandler):
         async with call.completion_lock:
             if call.completed.is_set():
                 return
+            call.arguments.finish(generation.message)
             call.output = generation.message
             output = generation.message
             usage = reported_usage(output)
@@ -541,6 +546,7 @@ class ModelObserver(AsyncCallbackHandler):
         call = self.calls.get(str(run_id))
         if call is None or call.completed.is_set():
             return
+        call.arguments.clear()
         async with call.completion_lock:
             if call.completed.is_set():
                 return

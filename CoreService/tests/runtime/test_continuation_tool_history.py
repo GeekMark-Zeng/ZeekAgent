@@ -56,6 +56,31 @@ async def test_restore_loads_only_the_current_head_of_each_authorized_namespace(
     assert len(loaded) == 3
 
 
+async def test_incomplete_streamed_write_arguments_never_reach_the_filesystem(execution, tmp_path):
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    sent = False
+
+    async def respond(payload):
+        nonlocal sent
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
+        if not sent:
+            sent = True
+            unfinished = '{"path":"unapproved.txt","content":"partial"'
+            return tool_stream([("write_file", {}), ("read_file", {"path": "file.txt"})]).replace(
+                '"arguments": "{}"', '"arguments": ' + json.dumps(unfinished)
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await accept(runs, session)
+    await driver.execute(await runs.claim("incomplete-arguments"))
+    assert sent and not (root / "unapproved.txt").exists()
+    assert not await effect_rows(runs, accepted.id)
+
+
 @pytest.mark.parametrize("malformed", ['{"path":"file.txt","text":"invalid\nstring"}', "not-json"])
 async def test_answer_restores_invalid_tool_calls_without_repeating_file_effects(
     execution, tmp_path, malformed

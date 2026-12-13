@@ -50,10 +50,12 @@ async def new_pending_question(client, run_id, previous_id):
                 ),
                 None,
             )
-            if found is not None:
-                return found, questions
             run = (await client.get(f"/api/v1/runs/{run_id}")).json()
             assert run["status"] not in {"failed", "succeeded", "recovery_required"}, run
+            # input.request precedes the transaction that releases the running owner.
+            # Use the waiting version for If-Match, just as for the initial question.
+            if found is not None and run["status"] == "waiting_input":
+                return found, questions
             await asyncio.sleep(0.02)
 
 

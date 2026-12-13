@@ -269,9 +269,9 @@ class ModelFactory:
                         managed_async_client=clients.async_,
                     )
                 else:
-                    from langchain_openai import ChatOpenAI
+                    from .openai_model import ManagedChatOpenAI
 
-                    model = ChatOpenAI(
+                    model = ManagedChatOpenAI(
                         **common,
                         client=clients.sync.chat.completions,
                         async_client=clients.async_.chat.completions,
