@@ -49,10 +49,12 @@ from zeekagent.modules.storage.api.run_history import RunHistoryQueries
 from zeekagent.modules.storage.api.run_queue import NEXT_RUN, ClaimClass, ClaimGate
 from zeekagent.modules.storage.api.run_repository import (
     RunControlState,
+    RunInputBoundary,
     accepted,
     check_identity,
     pending_run_queues,
     read_control_states,
+    read_input_boundary,
     read_run,
     run_event,
     run_record,
@@ -115,6 +117,12 @@ class RunService:
         self.on_managed_stop: (
             Callable[[Transaction, RunExecutionLimit, str], Awaitable[None]] | None
         ) = None
+
+    async def input_boundary(self, run_id: str) -> RunInputBoundary:
+        async with self.database.engine.connect() as connection:
+            return await read_input_boundary(
+                connection, run_id, include_adoption=self.adopt_at_boundary is not None
+            )
 
     async def live_adoption_ready(self, run: Run) -> bool:
         if not self.adopt_at_boundary or not run.pending_hyper_adoption:

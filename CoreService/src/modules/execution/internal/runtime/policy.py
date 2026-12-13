@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.errors import SteeringBoundary as SteeringBoundary
 from zeekagent.domain.providers import ModelBinding, Provider, ProviderDefinition
 from zeekagent.modules.contracts.api.provider_identity import activation_digest, provider_id
 from zeekagent.modules.contracts.api.run_model_routes import require_routes
@@ -28,16 +29,6 @@ from zeekagent.modules.storage.api.run_access import (
     require_history_routes,
 )
 from zeekagent.modules.storage.api.transactions import Database
-
-
-class SteeringBoundary(ServiceError):
-    def __init__(self) -> None:
-        super().__init__(
-            ErrorCode.DEPENDENCY_CONFLICT,
-            "Pending guidance requires a new execution boundary.",
-            409,
-        )
-
 
 managed_model_source: ContextVar[tuple[str, str] | None] = ContextVar(
     "managed_model_source", default=None
@@ -235,11 +226,19 @@ class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         async with self.capacity:
-            run = await self.runs.get(self.run_id)
-            require_running(run, self.generation)
-            if run.pending_hyper_adoption and await self.runs.live_adoption_ready(run):
+            # Addressed coordinator instructions can be ready before the native input exists.
+            # Match the tool gate so a stale model turn cannot produce a discarded action.
+            boundary = await self.runs.input_boundary(self.run_id)
+            require_running(boundary, self.generation)
+            if boundary.pending in ("addressed", "adoption"):
                 raise SteeringBoundary()
-            if run.pending_input_ids and not self.inline_guidance:
-                if not self.workflow_guidance or not await self.runs.has_workflow_in_progress(run):
+            if boundary.pending == "native":
+                if not self.inline_guidance and not self.workflow_guidance:
+                    raise SteeringBoundary()
+                run = await self.runs.get(self.run_id)
+                require_running(run, self.generation)
+                if run.pending_hyper_adoption and await self.runs.live_adoption_ready(run):
+                    raise SteeringBoundary()
+                if not self.inline_guidance and not await self.runs.has_workflow_in_progress(run):
                     raise SteeringBoundary()
             return await handler(request)

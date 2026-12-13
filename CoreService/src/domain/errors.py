@@ -81,3 +81,12 @@ class ServiceError(Exception):
                 details=self.details,
             )
         )
+
+
+class SteeringBoundary(ServiceError):
+    def __init__(self) -> None:
+        super().__init__(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "Pending guidance requires a new execution boundary.",
+            409,
+        )

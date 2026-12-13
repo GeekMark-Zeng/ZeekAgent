@@ -5,7 +5,7 @@ from contextlib import nullcontext
 from sqlalchemy import insert, select, update
 
 from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
-from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.errors import ErrorCode, ServiceError, SteeringBoundary
 from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.model_capacity import input_capacity
 from zeekagent.domain.models import Diagnostic
@@ -114,6 +114,17 @@ class ContextService:
             else:
                 owner.check(invocation, row["config_snapshot_id"])
                 configuration = owner.configuration
+                if (
+                    run.execution_limit
+                    and run.status == "running"
+                    and invocation.kind == "main_agent"
+                ):
+                    # A review may have committed while this request waited for the writer.
+                    # Do not send a model turn under obsolete ownership.
+                    from ..persistence.hyperagent.input_delivery import pending_input_scope
+
+                    if await pending_input_scope(transaction.connection, run.id):
+                        raise SteeringBoundary()
             bindings = [configuration.model_binding, *configuration.fallback_bindings]
             bindings.extend([configuration.intent_binding, *configuration.intent_fallback_bindings])
             selected_agent = configuration.agent_binding if invocation.parent_id is None else None
