@@ -34,8 +34,8 @@ export function instructionEntries(
   const plan = record(input.planning);
   const inquiry = record(input.inquiry);
   const directories = records(input.workspace_registrations);
-  const summary = text(inquiry.summary || record(inquiry.analysis).summary ||
-    plan.summary || record(plan.plan).summary);
+  // Plan summaries are work titles. The decision record owns them, not the reply stream.
+  const summary = text(inquiry.summary || record(inquiry.analysis).summary);
   const live = context.live && goal === context.objective;
   const preparing = live && (plan.input_revision ?? input.input_revision) === context.revision &&
     (plan.status === "queued" || plan.status === "planning");
@@ -45,7 +45,7 @@ export function instructionEntries(
   const grouped = !!(directories.length || input.profile_edit || input.reporting ||
     records(input.setting_changes).length || records(input.deliveries).length ||
     records(input.file_handoffs).length || input.additional_targets_plan_revision);
-  const instruction = { id, time, body: standalone ? <article>{user}</article> : user };
+  const instruction = { id, time, goal, body: standalone ? <article>{user}</article> : user };
   const showInquiry = !!inquiry.kind && (!reviewing || live);
   if (!summary && !showInquiry && !grouped && !preparing && plan.status !== "blocked") return [instruction];
 

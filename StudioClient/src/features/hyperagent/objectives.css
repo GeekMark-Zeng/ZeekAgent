@@ -262,11 +262,12 @@
 .hyper-update-meta .hyper-muted { font-size: var(--detail-size); }
 .hyper-target-request {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   line-height: 1.55;
 }
+.hyper-target-request > span + span { color: var(--muted); overflow-wrap: anywhere; }
 .hyper-target-request .hyper-reply-link {
   color: var(--blue);
   padding-inline: 0;

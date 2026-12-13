@@ -227,7 +227,8 @@ it("hydrates the current summary only from the matching receipt and opens the wo
   </ClientTestContext></PreferencesProvider>);
   expect(await screen.findByText("Release checked on Windows only.")).toBeTruthy();
   expect(screen.getByText("Delivery instructions saved")).toBeTruthy();
-  const current = screen.getByText("Objective delivered").closest<HTMLElement>(".message.assistant")!;
+  const current = screen.getByText("Release checked on Windows only.").closest<HTMLElement>(".message.assistant")!;
+  expect(current.getAttribute("data-message-id")).toBe("delivery-current");
   fireEvent.click(within(current).getByRole("button", { name: "Open workspace conversation · West" }));
   expect(selectWorkspace).toHaveBeenCalledWith("west");
   expect(selectSession).toHaveBeenCalledWith("session", undefined);

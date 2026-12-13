@@ -663,7 +663,8 @@ class PlanningJournal:
         self, tx: Transaction, decision: RowMapping, state: str, reason: str | None
     ) -> None:
         now = utc_now().isoformat()
-        if state in ("proposed", "blocked"):
+        # A plan names the work. Only a blocker needs a reply in the conversation.
+        if state == "blocked":
             await received_reply(
                 tx.connection, decision["objective_id"], "reply-" + decision["cause_ref"], now
             )

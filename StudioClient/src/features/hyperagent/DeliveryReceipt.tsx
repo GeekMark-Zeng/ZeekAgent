@@ -54,11 +54,13 @@ function ReceiptWorkspaces({ id, epoch }: { id: string; epoch: string }) {
   </>;
 }
 
-export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
+export function DeliveryReceipt({ receipt, current, completion, lookupEpoch, conversational = false, links = [] }: {
   receipt: RecordValue;
   current: boolean;
   completion?: RecordValue;
   lookupEpoch?: string;
+  conversational?: boolean;
+  links?: RecordValue[];
 }) {
   const t = useTranslation();
   const ownDecision = record(receipt.synthesis);
@@ -79,21 +81,26 @@ export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
     previews.length === 1 && candidate.kind === "message" && candidate.session_id && candidate.workspace_id &&
     candidate.id && candidate.version && candidate.digest ? candidate : undefined;
   const skipped = number(receipt.unverified_optional_count);
+  const workspaces = [...sources, ...(soleReply ? [soleReply] : []), ...links];
+  const direct = conversational && current;
   return (
     <CoordinatorReply id={`delivery-${text(receipt.id)}`} sentAt={text(receipt.published_at)}>
-      <header className="hyper-reply-status" data-tone={current ? "success" : undefined}>
+      {!direct && <header className="hyper-reply-status" data-tone={current ? "success" : undefined}>
         <Glyph name={current ? "check" : "history"} size={15} />
         <strong>{t(current ? "Objective delivered" : "Previously delivered")}</strong>
-      </header>
+      </header>}
+      {direct && !summary && !soleReply && <p className="hyper-reply-excerpt">
+        {t("I've finished the work.")}
+      </p>}
       {summary && <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>}
-      {soleReply && <WorkspaceReplyContent source={soleReply} brief textOnly />}
+      {soleReply && <WorkspaceReplyContent source={soleReply} brief textOnly
+        fallback={direct ? t("I've finished the work.") : undefined} />}
       {skipped > 0 && <small className="hyper-muted">
         {t("{count} optional not delivered").replace("{count}", String(skipped))}
       </small>}
-      {soleReply ? <WorkspaceSessionLinks sources={[soleReply]} />
-        : lookupEpoch && receipt.id && !sources.some(source => source.session_id && source.workspace_id)
+      {lookupEpoch && receipt.id && !workspaces.some(source => source.session_id && source.workspace_id)
         ? <ReceiptWorkspaces id={text(receipt.id)} epoch={lookupEpoch} />
-        : <WorkspaceSessionLinks sources={sources} />}
+        : <WorkspaceSessionLinks sources={workspaces} />}
     </CoordinatorReply>
   );
 }

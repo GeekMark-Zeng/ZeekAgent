@@ -39,6 +39,73 @@ async def page(client, **filters):
     return result.json()
 
 
+async def test_routed_proposal_keeps_title_without_creating_a_chat_reply(tmp_path):
+    folder = tmp_path / "registered" / "project"
+    proposals = [{"outcome": "Check the ledger", "workspace_reference": str(folder)}]
+    async with planner(tmp_path, proposals) as (_, client, _, _, release):
+        await register_candidate(client, folder)
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        release.set()
+        goal = await accepted(client, epoch, f'Check the ledger in "{folder}".', "routed")
+        detail = await wait_plan(client, goal, "proposed")
+        assert detail["work_item_count"] == 1
+        chat = await client.get(
+            f"{ROOT}/conversations/{detail['conversation_id']}", params={"include_activity": True}
+        )
+        assert chat.json()["title"] == "Split the delivery"
+        assert chat.json()["unread"] == []
+
+
+async def test_reopening_a_legacy_proposal_does_not_resurrect_an_invisible_reply(tmp_path):
+    folder = tmp_path / "legacy" / "project"
+    proposals = [{"outcome": "Check the ledger", "workspace_reference": str(folder)}]
+    async with planner(tmp_path, proposals) as (_, client, _, _, release):
+        await register_candidate(client, folder)
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        release.set()
+        goal = await accepted(client, epoch, f'Check the ledger in "{folder}".', "legacy-plan")
+        chat = (await wait_plan(client, goal, "proposed"))["conversation_id"]
+        (choice,) = (await placements(client, goal))["items"]
+    marker = {"message": "reply-" + choice["source_input_id"], "at": utc_now().isoformat()}
+    with closing(sqlite3.connect(tmp_path / "zeek.db")) as legacy:
+        legacy.execute(
+            "INSERT OR REPLACE INTO zeek_service_meta (key, value_json) VALUES (?, ?)",
+            ("hyperagent.unread_reply:" + goal, json.dumps(marker)),
+        )
+        legacy.commit()
+    async with planner(tmp_path, proposals) as (_, client, *_):
+        response = await client.get(
+            f"{ROOT}/conversations/{chat}", params={"include_activity": True}
+        )
+        assert response.json()["unread"] == []
+
+
+async def test_answered_workspace_only_stays_in_decision_history(tmp_path):
+    proposals = [{"outcome": "Verify the report", "workspace_reference": "project"}]
+    async with planner(tmp_path, proposals) as (_, client, _, _, release):
+        await register_candidate(client, tmp_path / "north" / "project")
+        await register_candidate(client, tmp_path / "south" / "project")
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        release.set()
+        goal = await accepted(client, epoch, "Verify the report for project.", "select-project")
+        detail = await wait_plan(client, goal, "proposed")
+        chat = f"{ROOT}/conversations/{detail['conversation_id']}"
+        (choice,) = (await placements(client, goal))["items"]
+        (notice,) = (await page(client, objective_id=goal, unread_only=True))["items"]
+        assert notice["state"] == "pending"
+        assert (await client.get(chat, params={"include_activity": True})).json()["unread"]
+        response = await client.post(
+            f"{ROOT}/objectives/{goal}/target-resolutions/{choice['id']}/answer",
+            headers=edit("confirm", choice),
+            json={"database_epoch": epoch, "text": "1"},
+        )
+        assert response.status_code == 200, response.text
+        history = await page(client, objective_id=goal, include_reminder_count=True)
+        assert history["items"][0]["state"] == "resolved"
+        assert (history["unread_count"], history["reminder_count"]) == (0, 0)
+        assert (await client.get(chat, params={"include_activity": True})).json()["unread"] == []
+
+
 async def read(client, notice, epoch, request_id, **changes):
     return await client.post(
         f"{ROOT}/notifications/{notice['id']}/read",

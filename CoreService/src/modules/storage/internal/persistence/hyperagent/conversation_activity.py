@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import String, delete, literal, select, union_all, update
+from sqlalchemy import String, delete, func, literal, select, union_all, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -16,10 +16,14 @@ from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.modules.storage.internal.persistence.hyperagent.conversation_visibility import (
     require_visible_chat,
 )
+from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import (
+    unread_notification,
+)
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     conversation_goals,
     conversation_turns,
     conversations,
+    inputs,
     notifications,
     objectives,
 )
@@ -105,8 +109,7 @@ async def unread_messages(
         .where(
             m.conversation_id.in_(chats),
             ~g.review_required,
-            n.status == "published",
-            n.read_revision < n.semantic_revision,
+            unread_notification(),
         )
     )
     pending: dict[tuple[str, str | None], list[Incoming]] = defaultdict(list)
@@ -122,12 +125,25 @@ async def unread_messages(
     if only_scope:
         chat_scope = chat_scope.where(c.id == only_scope)
     owners = union_all(scopes, chat_scope).subquery()
+    # Ignore plan-only markers from older clients without mutating saved conversations.
+    anchor = service_meta.c.value_json["message"].as_string()
+    plan_only = (
+        select(inputs.c.id)
+        .where(
+            inputs.c.id == func.substr(anchor, len("reply-") + 1),
+            inputs.c.objective_id == owners.c.goal,
+            inputs.c.delivery_state == "proposed",
+            anchor.like("reply-%"),
+        )
+        .correlate(owners, service_meta)
+        .exists()
+    )
     markers = await conn.execute(
-        select(
-            owners.c.chat, owners.c.goal, service_meta.c.value_json, service_meta.c.version
-        ).select_from(
+        select(owners.c.chat, owners.c.goal, service_meta.c.value_json, service_meta.c.version)
+        .select_from(
             owners.join(service_meta, service_meta.c.key == literal(REPLY_MARKER) + owners.c.scope)
         )
+        .where(~plan_only)
     )
     for chat, goal, marker, revision in markers:
         pending[chat, goal].append(Incoming(marker["at"], marker["message"], revision))
@@ -193,8 +209,7 @@ async def mark_conversation_read(
                     update(notifications)
                     .where(
                         n.objective_id == body.objective_id,
-                        n.status == "published",
-                        n.read_revision < n.semantic_revision,
+                        unread_notification(),
                     )
                     .values(
                         read_revision=n.semantic_revision,

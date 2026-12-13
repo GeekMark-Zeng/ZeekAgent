@@ -10,9 +10,38 @@ const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff0
 const processTail =
   /[,\uff0c]\s*(?:(?:final |verification )?process|(?:\u6700\u7ec8)?(?:\u9a8c\u8bc1)?\u8fdb\u7a0b)\s*:?\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[\uff1b\u3002;.!?\n]|$)/giu;
 const entry = /\b(?:entry(?:point)?|run|usage)\b|\u5165\u53e3|\u8fd0\u884c\u65b9\u5f0f/iu;
-const blocker = /\b(blocked|incomplete|unverified|unresolved|unable)\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a/iu;
+const blocker =
+  /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning)\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1/iu;
 const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae/iu;
 const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|\u7528\u4f8b|\u5b9e\u6d4b|\/\u79d2/iu;
+
+// Only shorten positive test-run boilerplate with an explicit result. Keep commands
+// that describe an entry point or a failure; those are needed to act on the finding.
+const runner = "(?:python[\\d.]* -m (?:unittest|pytest)|pytest|node --test|npm test)";
+const testResult = new RegExp(
+  "^(?:\u5b8c\u6574)?(?:\u6d4b\u8bd5\u547d\u4ee4|(?:\u5b9e\u9645)?\u8fd0\u884c)\\s*\\x60?" + runner +
+  "[ \\w./-]{0,150}\\x60?\\s*(?:\u540e\\s*)?(\u901a\u8fc7\\s*\\d+/\\d+|\\d+\\s*\u9879(?:\u5168\u90e8)?\u901a\u8fc7)(?=[\uff1b\u3002]|$)", "u",
+);
+const testLocation = /\u5728\s*\x60?[\w./-]+\x60?\s*\u65b0\u589e\s+\x60?test_[\w.]+\x60?\s*[:\uff1a]/u;
+
+function focusOnResult(part: string) {
+  if (blocker.test(part)) return part;
+  return part.replace(testResult, (_, outcome: string) => /^\d/u.test(outcome)
+      ? outcome.replace("\u9879", "\u9879\u6d4b\u8bd5") : "\u6d4b\u8bd5" + outcome)
+    .replace(testLocation, "\u8865\u5145\u4e86\u6d4b\u8bd5\uff0c")
+    .replace(/\uff0c(?:\u540c\u4e00)?\u8fdb\u7a0b\u8f93\u51fa\u4e86(?:\u57fa\u51c6)?\u65ad\u8a00(?=\u3002)/u, "");
+}
+
+// Preserve standalone sentences when condensing a structured workspace report.
+function sentenceText(part: string) {
+  const sentence = part.replace(
+    /^(?:tests?|verification|\u9a8c\u8bc1|\u6d4b\u8bd5|\u6027\u80fd\u5b9e\u6d4b)[:\uff1a]\s*(?=.{0,32}(?:tests?\b|\u6d4b\u8bd5|\u901a\u8fc7|\u7528\u65f6))/iu,
+    "",
+  );
+  if (/[\u3002\uff01\uff1f.!?]$/u.test(sentence)) return sentence;
+  if (/[\u3400-\u9fff]/u.test(sentence)) return sentence.replace(/\uff1b$/u, "") + "\u3002";
+  return sentence.replace(/;$/, "") + ".";
+}
 
 // Prefer ordered excerpts with measured outcomes and limitations over command metadata.
 export function briefWorkspaceReport(value: string) {
@@ -23,7 +52,7 @@ export function briefWorkspaceReport(value: string) {
     .replace(/^[ \t]*[-*+]\s+/gmu, "")
     .replace(/\*\*([^*\n]+)\*\*/gu, "$1")
     .split(/(?<=[\u3002\uff01\uff1f\uff1b])|(?<=[.!?;])\s+|\n+|\uff0c(?=\u8986\u76d6)|\u3001(?=.{0,6}\x60)/u)
-    .map(part => part.trim()).filter(Boolean);
+    .map(part => focusOnResult(part.trim())).filter(Boolean);
   const keep = new Set<number>();
   let remaining = summaryLimit;
   function include(index: number) {
@@ -33,11 +62,12 @@ export function briefWorkspaceReport(value: string) {
     remaining -= sentence.length + 3;
   }
   include(sentences.findIndex(part => blocker.test(part)));
-  if (sentences[0]?.length <= summaryLimit / 3) include(0);
+  if (sentences[0]?.length <= summaryLimit / 2) include(0);
   const entryIndex = sentences.findIndex(part => entry.test(part) && part.includes("\x60"));
   if (entryIndex > 0) {
     const firstPath = sentences[entryIndex].match(/^[^\x60]{0,30}\x60[^\x60\n]+\x60/u);
-    if (firstPath && sentences[entryIndex].length > 60 && !result.test(sentences[entryIndex])) {
+    if (firstPath && sentences[entryIndex].length > 60 && !result.test(sentences[entryIndex]) &&
+      !blocker.test(sentences[entryIndex]) && !limitation.test(sentences[entryIndex])) {
       sentences[entryIndex] = firstPath[0];
     }
   }
@@ -58,8 +88,9 @@ export function briefWorkspaceReport(value: string) {
   if (!keep.size || (keep.size === 1 && keep.has(0))) return briefWorkspaceSummary(cleaned);
   const selected = [...keep].sort((a, b) => a - b);
   return selected.map((index, i) => {
-    const gap = i === 0 ? "" : selected[i - 1] + 1 === index ? " " : " \u2026 ";
-    return gap + sentences[index];
+    const separate = index === entryIndex || limitation.test(sentences[index]) ||
+      blocker.test(sentences[index]) || selected[i - 1] === entryIndex;
+    return (i === 0 ? "" : separate ? "\n\n" : " ") + sentenceText(sentences[index]);
   }).join("");
 }
 

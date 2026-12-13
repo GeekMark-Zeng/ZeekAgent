@@ -246,6 +246,80 @@ const delivered = {
     session_id: "session", workspace_id: "workspace", workspace_name: "Rooms" }],
 };
 
+it("keeps the original delegation without echoing the plan or an answered workspace choice", async () => {
+  const input = { id: "source", objective_id: "rooms", text: "Build a room scheduler.",
+    created_at: "2026-12-13T12:17:51Z", input_revision: 1,
+    planning: { status: "proposed", summary: "Implement the scheduler", responded_at: "2026-12-13T12:18:03Z" } };
+  const resolved = { id: "choice", objective_id: "rooms", purpose: "workspace_choice",
+    state: "resolved", published_at: "2026-12-13T12:18:05Z", semantic_revision: 1, source: null };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperConversationTurns"
+    ? [{ ...input, id: "hturn_request", input_id: input.id, status: "delegated" }]
+    : op === "listHyperNotifications" ? [resolved] : [] }));
+  mount(<ConversationMessages objective="rooms" conversation="chat" sent={0} epoch="db" />);
+  const log = await screen.findByRole("log");
+  await within(log).findByText(input.text);
+  expect(log.textContent).not.toContain(input.planning.summary);
+  expect(log.textContent).not.toContain("Choose a workspace");
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(0);
+  expect(log.querySelectorAll(".hyper-chat-time")).toHaveLength(1);
+});
+
+it("turns a workspace choice into one actionable question and removes it once answered", async () => {
+  const open = vi.fn();
+  const choice = { id: "request", objective_id: "rooms", purpose: "workspace_choice", state: "pending",
+    semantic_revision: 1, source: { id: "pick", kind: "target", label: "Update the booking page" } };
+  let answered = false;
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications"
+    ? [answered ? { ...choice, state: "resolved", source: null } : choice] : [] }));
+  const context = clientContext();
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0} openObjective={open} />, context);
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("Which workspace should I use?")).toBeTruthy();
+  fireEvent.click(log.getByRole("button", { name: "Choose a workspace" }));
+  expect(open).toHaveBeenCalledWith("rooms", { kind: "target", id: "pick" });
+  answered = true;
+  context.api.refresh("listHyperNotifications", { objective_id: "rooms" });
+  await log.findByText("New conversation");
+  expect(log.queryByText(/Resolved/)).toBeNull();
+});
+
+const settledRooms = {
+  id: "finished", objective_id: "rooms", purpose: "execution_summary", state: "recorded",
+  semantic_revision: 1, published_at: "2026-12-13T12:31:15.8Z",
+  execution_summary: [{ task_id: "task", workspace_id: "workspace", session_id: "session",
+    workspace_name: "Rooms", status: "completed", verification_status: "completed" }],
+};
+
+it("answers once with the actual outcome when the same revision also publishes a completion count", async () => {
+  const result = "You can now book a room. All nine checks passed.";
+  const completion = { id: delivered.id, input_revision: 1, published_at: delivered.published_at,
+    synthesis: { status: "verified", summary: result } };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [settledRooms, delivered] : [],
+  }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", closure: "completed", completion }} />);
+  const log = screen.getByRole("log");
+  await within(log).findByText(result);
+  expect(log.querySelectorAll(".message.assistant")).toHaveLength(1);
+  expect(log.textContent).not.toContain("Objective delivered");
+  expect(log.textContent).not.toContain("Workspace execution finished");
+  expect(log.textContent).not.toContain("1 completed");
+  expect(within(log).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+});
+
+it("does not let another revision or a partial result disappear behind an earlier delivery", async () => {
+  const incomplete = { ...settledRooms, id: "incomplete", execution_summary: [
+    { ...settledRooms.execution_summary[0], verification_status: "incomplete" },
+  ] };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications"
+    ? [incomplete, { ...settledRooms, semantic_revision: 2 }, delivered] : [] }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0} />);
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("Verification incomplete")).toBeTruthy();
+  expect(log.getAllByText("1 completed")).toHaveLength(2);
+});
+
 function renderSingleDelivery(digest: string, answer: string) {
   const receipt = { id: delivered.id, published_at: delivered.published_at, outcome_count: 1 };
   bridge.request.mockImplementation(async op => {
@@ -259,6 +333,79 @@ function renderSingleDelivery(digest: string, answer: string) {
     detail={{ id: "rooms", completion: receipt }} />);
 }
 
+it("leads a stage reply with the change and keeps the outcome without the repeated runner boilerplate", async () => {
+  const label = "\u5df2\u5728 `schedule` \u5b8c\u6210\u4e86\u53ef\u4ee5\u79bb\u7ebf\u4f7f\u7528\u7684 Python \u9884\u7ea6\u7a0b\u5e8f\uff0c\u63d0\u4f9b\u4e2d\u6587\u8bf4\u660e\u548c\u64cd\u4f5c\u793a\u4f8b\u3002"
+    + "\u5b8c\u6574\u6d4b\u8bd5\u547d\u4ee4 `python -m unittest -v test_room.py` \u901a\u8fc7 8/8\uff1b"
+    + "\u672c\u6b21\u56de\u5f52\u8986\u76d6\u6240\u6709\u9884\u7ea6\u64cd\u4f5c\u3002".repeat(18)
+    + "\u5b9e\u6d4b 10,000 \u7b14\u5199\u5165\u7528\u65f6 41.3 \u79d2\u3002\u5269\u4f59\u9650\u5236\uff1a\u4e0d\u80fd\u8de8\u8bbe\u5907\u540c\u6b65\u3002";
+  const update = { id: "live", objective_id: "goal", purpose: "workspace_report", state: "recorded",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/41\.3/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toMatch(/^\u5df2\u5728 schedule \u5b8c\u6210/);
+  expect(bubble.textContent).toContain("8/8");
+  expect(bubble.textContent).toContain("\u4e0d\u80fd\u8de8\u8bbe\u5907\u540c\u6b65");
+  expect(bubble.textContent).not.toContain("unittest -v");
+});
+
+it("keeps the purpose of a regression test in a stage update instead of its internal identifier", async () => {
+  const label = "\u9488\u5bf9\u590d\u6838\u6307\u51fa\u7684\u95ee\u9898\uff0c\u5728 project/tests/test_import.py \u65b0\u589e test_import_after_existing_record\uff1a"
+    + "\u9a8c\u8bc1\u4e24\u6761\u540c\u540d\u8bb0\u5f55\u5728\u91cd\u65b0\u52a0\u8f7d\u540e\u4ecd\u5404\u81ea\u4fdd\u7559\u3002"
+    + "\u5b8c\u6574\u5b9e\u9645\u8fd0\u884c python -m unittest -v test_import.py \u540e 7 \u9879\u5168\u90e8\u901a\u8fc7\uff1b"
+    + "\u672c\u8f6e\u68c0\u6d4b\u4fe1\u606f\u3002".repeat(30);
+  const update = { id: "live", objective_id: "goal", purpose: "workspace_report", state: "recorded",
+    source: { id: "report", kind: "workspace_report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/7 \u9879/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("\u4e24\u6761\u540c\u540d\u8bb0\u5f55");
+  expect(bubble.textContent).not.toContain("test_import_after_existing_record");
+  expect(bubble.textContent).not.toContain("unittest -v");
+});
+
+it("keeps sentences intact when condensing a long delivery into a conversational answer", async () => {
+  renderSingleDelivery("sha256:original", [
+    "The room scheduler is ready.",
+    "- **Entry:** \`rooms/booking.py\`.",
+    "- Implementation: " + "resource allocation ".repeat(20) + ".",
+    "- **Tests:** 9 tests passed.",
+    "- **Limitations:** Dates use UTC.",
+  ].join("\n"));
+  await screen.findByText(/9 tests passed/);
+  const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
+  expect(bubble.textContent).toContain("9 tests passed.");
+  expect(bubble.textContent).toContain("Dates use UTC.");
+  expect(bubble.textContent).not.toContain("\u2026");
+  expect(bubble.textContent).not.toContain("Tests:");
+});
+
+it("keeps a warning visible even when the long report starts with successful checks", async () => {
+  const warning = "The release is blocked because the export dropped two invoices.";
+  renderSingleDelivery("sha256:original",
+    "All 9 automated checks passed. " + "Technical notes. ".repeat(20) + warning);
+  const bubble = (await screen.findByText(/dropped two invoices/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain(warning);
+  expect(bubble.textContent).toContain("All 9 automated checks passed.");
+});
+
+it("anchors a quote of the folded execution count to the matching delivery", async () => {
+  const context = clientContext();
+  const completion = { id: delivered.id, published_at: delivered.published_at,
+    synthesis: { status: "verified", summary: "The check is complete." } };
+  bridge.request.mockImplementation(async op => ok({
+    items: op === "listHyperNotifications" ? [delivered, settledRooms] :
+      op === "listHyperConversationTurns" ? [{ id: "follow-up", text: "Which room?", status: "reply",
+        reply: "Room A.", reply_to: { message_id: "notice-finished", objective_id: "rooms", excerpt: "1 completed" } }] : [],
+  }));
+  mount(<ConversationMessages conversation="chat" objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", completion }} />, context);
+  const log = within(screen.getByRole("log"));
+  const anchor = await log.findByText("The check is complete.");
+  fireEvent.click(log.getByRole("button", { name: "Jump to quoted message" }));
+  expect(document.activeElement).toBe(anchor.closest(".message.assistant"));
+});
+
 it("summarizes the pinned result when one workspace delivers without a separate synthesis", async () => {
   renderSingleDelivery("sha256:original", [
     "Booking system completed.",
@@ -268,8 +415,10 @@ it("summarizes the pinned result when one workspace delivers without a separate 
     "- **Benchmark:** 10,000 bookings in 38.847 seconds, 257.4 bookings/s.",
     "- **Limitations:** UTC only.",
   ].join("\n"));
-  await screen.findByText(/257\.4 bookings/);
-  const bubble = screen.getByText("Objective delivered").closest<HTMLElement>(".message.assistant")!;
+  const result = await screen.findByText(/257\.4 bookings/);
+  const bubble = result.closest<HTMLElement>(".message.assistant")!;
+  expect(bubble.getAttribute("data-message-id")).toBe("delivery-delivered");
+  expect(bubble.textContent).not.toContain("Objective delivered");
   expect(bubble.textContent).toContain("rooms/booking.py");
   expect(bubble.textContent).toContain("9 passed");
   expect(bubble.textContent).toContain("UTC only");

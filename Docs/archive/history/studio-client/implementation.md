@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 让 HyperAgent 对话保留实质结果和待办
+
+普通分工标题只用于会话导航与决策记录。需要选择工作区时直接提问，解决后撤下入口。未读查询忽略已处理的选择和旧版仅有计划的标记，不影响审批、阻塞及真正的答复。当前交付直接呈现内容，同一目标和版本的全通过执行汇总并入交付回复，保留工作区跳转和旧引用定位。长篇汇报优先呈现实际变更、测试结果、阻塞与限制。工作区工具提示分享对用户有用的新事实，不增加模型调用。Windows 隔离包回看 sundial-1213c，原有六条气泡精简为两条阶段成果和一条结论。
+
 ## 2026-12-13 单工作区正式交付的答复摘要
 
 直接结案的单工作区委托可以没有独立的汇总文本。消息流现在保留正式通知附带的来源，只对当前交付且仅有一个可定位来源的情况读取对应答复。必须匹配会话、消息、角色、状态、版本与内容摘要。多来源和历史交付仍保留原来的查看方式。阶段摘要优先保留运行结果、入口和限制，去掉进程编号，无需另调模型。用 sundial-1213c 原会话在 Windows 生产包核对两条阶段消息、最终答复与双向跳转。

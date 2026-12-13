@@ -35,8 +35,11 @@ def register_report_tool(host: "FileToolMiddleware") -> None:
         handler=report,
         name=name,
         args_schema=HyperWorkspaceReportInput,
-        description="Send a concise shareable finding from this work item to its coordinator. "
-        "Use needs_decision when a finding requires coordination. "
+        description="Share a new finding in the user's language. Your summary appears in chat. "
+        "Lead with what changed or what you found, then the practical impact or next decision. "
+        "Keep requested measurements, caveats and usable file names. Omit internal IDs, "
+        "routing updates, repeated assignments and raw logs. Use needs_decision for a blocker "
+        "requiring coordination. Say what is blocked and what choice would unblock it. "
         "When findings establish this workspace's ongoing responsibility, include "
         "workspace_purpose and explain the evidence in the summary. "
         "The user decides whether to adopt it. "

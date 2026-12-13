@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy import and_, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection
-from sqlalchemy.sql import CompoundSelect, Select
+from sqlalchemy.sql import ColumnElement, CompoundSelect, Select
 
 from zeekagent.domain.hyper_notifications import (
     HyperNotificationMember,
@@ -186,6 +186,33 @@ def stage_sources(*, current: bool, allow_paused: bool = False) -> Select[tuple[
     return query
 
 
+def actionable_choice() -> ColumnElement[bool]:
+    g, t = objectives.c, target_resolutions.c
+    return and_(
+        ~g.review_required,
+        t.input_revision == g.input_revision,
+        t.state != "registered",
+        g.intent == "active",
+    )
+
+
+def unread_notification() -> ColumnElement[bool]:
+    """A completed selection stays in history without inviting another response."""
+    n, t, g = notifications.c, target_resolutions.c, objectives.c
+    needs_choice = (
+        select(t.id)
+        .join(objectives, g.id == t.objective_id)
+        .where(t.id == n.subject_id, t.objective_id == n.objective_id, actionable_choice())
+        .correlate(notifications)
+        .exists()
+    )
+    return and_(
+        n.status == "published",
+        n.read_revision < n.semantic_revision,
+        (n.purpose != "workspace_choice") | needs_choice,
+    )
+
+
 def choice_sources() -> Select[tuple[Any, ...]]:
     n, g, t = notifications.c, objectives.c, target_resolutions.c
     return (
@@ -196,9 +223,7 @@ def choice_sources() -> Select[tuple[Any, ...]]:
             t.outcome,
             t.state,
             t.workspace,
-            and_(
-                t.input_revision == g.input_revision, t.state != "registered", g.intent == "active"
-            ).label("actionable"),
+            actionable_choice().label("actionable"),
         )
         .select_from(
             notifications.join(objectives, g.id == n.objective_id).join(

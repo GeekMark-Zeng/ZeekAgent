@@ -19,14 +19,37 @@ export function hasCoordinationUpdate(row: RecordValue, goal: string) {
       return row.state === "recorded" && records(row.stage_previews).some(source => source.kind === "message");
     case "workspace_report":
       return row.state === "recorded" && !!workspaceReplyProse(record(row.source).label);
+    case "workspace_choice":
+      return row.state === "pending" && !!record(row.source).id;
     case "approval":
     case "question":
-    case "workspace_choice":
     case "blocked":
       return row.state === "resolved" || (row.state === "pending" && !!record(row.source).id);
     default:
       return false;
   }
+}
+
+// Join the two records only when they describe the very same successful delivery.
+// Keep the execution record for partial results, unsatisfied checks and other revisions.
+export function completedDeliveries(rows: RecordValue[]) {
+  const finals = new Map<string, RecordValue>();
+  const pairs = new Map<string, RecordValue>();
+  const key = (row: RecordValue) => JSON.stringify([row.objective_id, row.semantic_revision]);
+  for (const row of rows) {
+    if (row.purpose === "final" && row.state === "recorded" && row.id && row.semantic_revision) {
+      finals.set(key(row), row);
+    }
+  }
+  for (const row of rows) {
+    if (row.purpose !== "execution_summary" || row.state !== "recorded" || !row.id) continue;
+    const delivery = finals.get(key(row));
+    const results = records(row.execution_summary);
+    if (!delivery || !results.length || results.some(item =>
+      item.status !== "completed" || item.verification_status !== "completed")) continue;
+    pairs.set(text(row.id), delivery);
+  }
+  return pairs;
 }
 
 const executionResults = [
@@ -106,7 +129,7 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
     ? sources.rows.map(item => record(item.source)).filter(source => source.kind === "message")
     : previews;
   return <>
-    <strong>{t("Workspace results")}</strong>
+    {row.source_count !== 1 && <strong>{t("Workspace results")}</strong>}
     {previews.length === 1 && <WorkspaceReplyContent source={previews[0]} brief
       fallback={text(previews[0].label)} />}
     <WorkspaceSessionLinks sources={links} />
@@ -163,6 +186,7 @@ function WorkspaceUpdate({ row, openObjective, epoch, settled }: {
     const request = briefWorkspaceSummary(label);
     return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
       <div className="hyper-target-request">
+        <span>{t(source.workspace_id ? "Which task should I continue?" : "Which workspace should I use?")}</span>
         {(request || workspace) && <span data-no-i18n>
           {workspace && <strong>{workspace}</strong>}
           {workspace && request && " · "}

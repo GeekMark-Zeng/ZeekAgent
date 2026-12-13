@@ -51,7 +51,8 @@ it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       </PreferencesProvider>,
     );
     const log = (await screen.findByText("Ready.")).closest<HTMLElement>('[role="log"]')!;
-    await within(log).findByText(planning.summary);
+    await within(log).findByText(outcome);
+    expect(within(log).queryByText(planning.summary)).toBeNull();
     const label = (name: string) => translate(name, "zh-CN");
     const activity = await screen.findByRole("complementary", { name: label("Activity") });
     fireEvent.click(within(activity).getByText(label("Manage objective"), { selector: "summary" }));

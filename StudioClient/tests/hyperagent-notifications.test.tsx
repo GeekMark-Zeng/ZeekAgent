@@ -77,7 +77,8 @@ it("adds substantiated stage results, blockers, and delivery replies to the conv
   expect(within(log).getByRole("button", { name: "Review approval" })).toBeTruthy();
   const conversation = log.textContent!;
   expect(conversation).toMatch(/Reconcile the ledgers\..*opening balance is 20\..*Ledger balanced\..*Check the West ledger too\..*Review live.*Both ledgers reconcile\./s);
-  expect(within(log).getAllByText("Objective delivered")).toHaveLength(1);
+  expect(within(log).getAllByText("Both ledgers reconcile.")).toHaveLength(1);
+  expect(within(log).queryByText("Objective delivered")).toBeNull();
   expect(screen.queryByRole("region", { name: "HyperAgent updates" })).toBeNull();
   expect(bridge.request.mock.calls.some(([op]) => op === "markHyperNotificationRead")).toBe(false);
   expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);

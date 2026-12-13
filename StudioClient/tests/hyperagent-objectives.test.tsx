@@ -157,7 +157,9 @@ it("copies only the original request and shows time groups from the recorded ins
   const row = {
     id: "source", issuer_kind: "user", text: instruction, created_at: submitted, input_revision: 1,
     planning: { status: "proposed", summary: "Inspect both totals", job_id: "first-job",
-      model_ref: "local/reviewer", provider_name: "Local", responded_at: answered },
+      provider_name: "Local" },
+    inquiry: { kind: "analysis", status: "succeeded", summary: "The first total matches.",
+      model_ref: "local/reviewer", responded_at: answered },
   };
   bridge.request.mockImplementation(async op => {
     if (op === "getHyperAgent") return reply({ database_epoch: "database" });
@@ -179,7 +181,8 @@ it("copies only the original request and shows time groups from the recorded ins
     fireEvent.click(within(user).getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(copied).toHaveBeenCalledWith(instruction));
     const agent = within(screen.getByRole("log")).getByRole("group", { name: "HyperAgent" });
-    expect(within(agent).getByText("Inspect both totals")).toBeTruthy();
+    expect(within(agent).getByText("The first total matches.")).toBeTruthy();
+    expect(within(agent).queryByText("Inspect both totals")).toBeNull();
     expect(agent.previousElementSibling?.getAttribute("datetime")).toBe(answered);
     expect(agent.getAttribute("title")).toBe("reviewer · Local");
     expect(agent.querySelector<HTMLTimeElement>("footer time")?.dateTime).toBe(answered);
@@ -265,8 +268,9 @@ it("opens a summary first and loads only the selected original proposal on reque
   const initial = bridge.request.mock.calls.filter(([op]) =>
     op === "getHyperObjective" || op === "listHyperObjectiveInputs");
   expect(initial.map(([, options]) => options.query?.plan_view)).toEqual(["summary", "summary"]);
-  expect(screen.getByText("Original release plan")).toBeTruthy();
+  expect(within(screen.getByRole("log")).queryByText("Original release plan")).toBeNull();
   await openDecisions();
+  expect(await activity().findByText("Original release plan")).toBeTruthy();
   const disclosure = await activity().findByRole("button", { name: "Original proposal" });
   expect(disclosure.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(disclosure);
@@ -1133,7 +1137,8 @@ it("keeps the original proposal and blocked reason in the decision records", asy
   await openDecisions();
   const first = (await activity().findByText("Compare counts")).closest("article");
   expect(first?.textContent).toContain("Reconcile totals");
-  expect(log.getByText("Review both reports").closest('[title="first \u00b7 Desk"]')).not.toBeNull();
+  expect(log.queryByText("Review both reports")).toBeNull();
+  expect(first?.textContent).toContain("Review both reports");
   expect(first?.textContent).not.toContain("provider_17");
   expect(first?.textContent).toContain("Ledger");
   expect(activity().getByText("Recheck").closest("article")?.textContent).toContain(

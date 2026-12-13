@@ -37,6 +37,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.notice_events imp
 from zeekagent.modules.storage.internal.persistence.hyperagent.notice_sources import (
     pending_subjects,
     resolve_sources,
+    unread_notification,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.notification_preferences import (
     includes_stage_badge,
@@ -146,7 +147,7 @@ class NotificationJournal:
             now = utc_now()
             if pending_only:
                 filters.append(n.id.in_(pending_subjects(now, objective)))
-            unread_filter = (n.status == "published") & (n.read_revision < n.semantic_revision)
+            unread_filter = unread_notification()
             restore = (
                 await conn.execute(
                     select(

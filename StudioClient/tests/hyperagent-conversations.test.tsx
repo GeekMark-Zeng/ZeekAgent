@@ -195,7 +195,7 @@ it("acknowledges only the rendered approval revision in a chat with several obje
   }
 });
 
-it("keeps delegated replies with their own input when the current objective changes", async () => {
+it("anchors a legacy plan read to its own request after the current objective changes", async () => {
   const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
   try {
     const { chats } = setup();
@@ -219,8 +219,9 @@ it("keeps delegated replies with their own input when the current objective chan
     });
     fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
     const log = within(await screen.findByRole("log"));
-    const plan = await log.findByText("I assigned the ledger check.");
-    expect(plan.closest("[data-message-id]")?.getAttribute("data-message-id")).toBe("reply-service-input");
+    const request = await log.findByText("Inspect the service");
+    expect(request.closest("[data-message-id]")?.getAttribute("data-message-id")).toBe("hturn_service");
+    expect(log.queryByText("I assigned the ledger check.")).toBeNull();
     expect(log.getAllByText("Inspect the service")).toHaveLength(1);
     expect(await log.findByText("Workspace registered")).toBeTruthy();
     expect(log.getByText("/projects/docs")).toBeTruthy();

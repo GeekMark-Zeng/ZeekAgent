@@ -10,7 +10,7 @@ import { type MessageQuote } from "./ConversationQuotes";
 import { ConversationTurn } from "./ConversationTurn";
 import { CoordinationViewport, HyperMessage, UserInstruction } from "./CoordinationTranscript";
 import { type OpenNoticeObjective } from "./coordination-notices";
-import { CoordinationUpdate, executionTimeline, hasCoordinationUpdate } from "./CoordinationUpdates";
+import { completedDeliveries, CoordinationUpdate, executionTimeline, hasCoordinationUpdate } from "./CoordinationUpdates";
 import { DeliveryReceipt, UnacceptedDelivery } from "./DeliveryReceipt";
 import { LatestWorkspaceProgress, useLatestWorkspaceProgress } from "./LatestWorkspaceProgress";
 import { assessmentDigest } from "./settled-workspace-report";
@@ -84,16 +84,25 @@ export const ConversationMessages = memo(function ConversationMessages({
   const context = { objective, epoch, revision, live, canSelectOriginal };
   const items: Entry[] = [];
   const linked = new Map<string, string>();
+  const aliases = new Map<string, string>();
   const turnIds = new Set(turns.rows.map(row => text(row.id)));
   const inputMap = new Map([...standalone.rows, ...original.rows,
     ...focusedInput.rows.filter(row => row.id === sourceInput?.id)].map(row => [text(row.id), row]));
   const inputs = [...inputMap.values()];
+  function addInstruction(row: RecordValue, source: RecordValue, separate: boolean, latest: boolean) {
+    const entries = instructionEntries(row, source, context, separate, latest);
+    items.push(...entries);
+    // Older quotes may address a plan bubble that now lives in the activity pane.
+    if (entries.length === 1 && !entries[0].groupedReply && source.planning) {
+      aliases.set("reply-" + text(row.input_id || row.id), text(row.id));
+    }
+  }
   for (const row of [...turns.rows].reverse()) {
     const id = text(row.id);
     const input = text(row.input_id);
     if (input) linked.set(input, id);
     if (row.status === "delegated") {
-      items.push(...instructionEntries(row, inputMap.get(input) ?? row, context, false, row === turns.rows[0]));
+      addInstruction(row, inputMap.get(input) ?? row, false, row === turns.rows[0]);
     } else {
       items.push({ id, time: text(row.created_at), body: <UserInstruction row={row} status="" /> });
       items.push({ id: "reply-" + id, goal: text(row.objective_id), pending: row.status === "pending",
@@ -103,13 +112,15 @@ export const ConversationMessages = memo(function ConversationMessages({
   }
   for (const row of [...inputs].reverse()) {
     if (row.issuer_kind !== "coordinator" && !linked.has(text(row.id))) {
-      items.push(...instructionEntries(row, row, context, true, row === inputs[0]));
+      addInstruction(row, row, true, row === inputs[0]);
     }
   }
   const completion = detail.id === objective ? record(detail.completion) : {};
   const deliveries = new Map(inputs.flatMap(row => records(row.completions)).map(row => [text(row.id), row]));
   const seen = new Set<string>();
   const execution = useMemo(() => executionTimeline(updates.rows), [updates.rows]);
+  const completed = useMemo(() => completedDeliveries(updates.rows), [updates.rows]);
+  const deliveryLinks = new Map<string, RecordValue[]>();
   for (const row of updates.rows) {
     const goal = text(row.objective_id);
     if (!goal || !row.id || (!conversation && goal !== objective)) continue;
@@ -123,6 +134,13 @@ export const ConversationMessages = memo(function ConversationMessages({
       continue;
     }
     if (!hasCoordinationUpdate(row, goal)) continue;
+    const delivered = completed.get(text(row.id));
+    if (delivered) {
+      const id = text(delivered.id);
+      aliases.set("notice-" + text(row.id), "delivery-" + id);
+      deliveryLinks.set(id, records(row.execution_summary));
+      continue;
+    }
     if (row.purpose === "workspace_report") {
       const source = record(row.source);
       const key = JSON.stringify([goal, source.id || source.label, source.version]);
@@ -136,7 +154,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   for (const [id, receipt] of deliveries) {
     const goal = text(receipt.objective_id) || objective;
     items.push({ id: "delivery-" + id, goal, revision: number(receipt.semantic_revision),
-      time: text(receipt.published_at), body: <DeliveryReceipt receipt={receipt}
+      time: text(receipt.published_at), body: <DeliveryReceipt receipt={receipt} conversational links={deliveryLinks.get(id)}
         current={goal === objective && completion.id === id} completion={completion} lookupEpoch={epoch} /> });
   }
   for (const row of [progress, currentProgress]) {
@@ -163,6 +181,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     return !!next || available.some(page => page.loading);
   }
   function resolveAlias(message: string) {
+    if (aliases.has(message)) return aliases.get(message)!;
     if (message.startsWith("notice-") && deliveries.has(message.slice(7))) return "delivery-" + message.slice(7);
     const reply = message.startsWith("reply-");
     const destination = linked.get(message.replace(/^reply-/, ""));
