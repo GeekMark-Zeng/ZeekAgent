@@ -12,7 +12,6 @@ from pathlib import Path
 def execute(
     integration_id: str, action: str, data_dir: Path, proxy_env: str | None
 ) -> dict:
-    from zeekagent.domain.installations import InstallationSettings
     from zeekagent.modules.capabilities.models.api.sdk_installation import SDKInstaller
     from zeekagent.sdk_catalog import SDK_ADAPTERS
 
@@ -26,6 +25,8 @@ def execute(
     if action == "inspect":
         plan = installer.inspect(integration_id)
     else:
+        from zeekagent.domain.installations import InstallationSettings
+
         proxy = os.environ.get(proxy_env) if proxy_env else None
         if proxy_env and not proxy:
             raise ValueError("The selected proxy environment variable is missing.")

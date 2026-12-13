@@ -1,37 +1,66 @@
 """Explicit current-version SDK installation without mutating configured runtime references."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import os
 import sys
 import tempfile
+from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.installations import InstallationSettings
-from zeekagent.modules.capabilities.files.api.package_installation import require_plain_ancestors
-from zeekagent.modules.capabilities.models.internal.integrations.sdk_bundle import bundled_plan
-from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
-    SDKEnvironments,
-    SDKRuntimePlan,
-)
-from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import SDKResolver
+from zeekagent.modules.capabilities.files.api.installation_paths import require_plain_ancestors
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_paths import runtime_root
 from zeekagent.sdk_catalog import SDK_ADAPTERS
+
+if TYPE_CHECKING:
+    from zeekagent.domain.installations import InstallationSettings
+    from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+        SDKEnvironments,
+        SDKRuntimePlan,
+    )
+    from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import (
+        SDKResolver,
+    )
 
 
 class SDKInstaller:
     def __init__(self, data_dir: Path, *, bundle_dir: Path | None = None) -> None:
-        self.environments = SDKEnvironments(data_dir)
-        self.resolver = SDKResolver(data_dir)
+        self._data_dir = data_dir.absolute()
+        self._root = runtime_root(data_dir)
         self.bundle_dir = bundle_dir or Path(sys.base_prefix) / "provider-sdk-bundle"
+
+    @cached_property
+    def environments(self) -> SDKEnvironments:
+        from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+            SDKEnvironments,
+        )
+
+        return SDKEnvironments(self._root.parent)
+
+    @cached_property
+    def resolver(self) -> SDKResolver:
+        from zeekagent.modules.capabilities.models.internal.integrations.sdk_resolution import (
+            SDKResolver,
+        )
+
+        return SDKResolver(self._data_dir)
 
     def inspect(self, integration_id: str) -> SDKRuntimePlan | None:
         if integration_id not in SDK_ADAPTERS:
+            from zeekagent.domain.errors import ErrorCode, ServiceError
+
             raise ServiceError(ErrorCode.INVALID_REQUEST, "Unknown SDK integration.", 422)
-        pointer = self.environments.root / "selected" / f"{integration_id}.json"
+        pointer = self._root / "selected" / f"{integration_id}.json"
         require_plain_ancestors(pointer)
         if not pointer.exists():
             return None
+        from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
+            SDKRuntimePlan,
+        )
+
         with pointer.open("rb") as stream:
             raw = stream.read(1024)
         reference = json.loads(raw)["sdk_runtime_ref"]
@@ -48,6 +77,11 @@ class SDKInstaller:
         upgrade: bool = False,
         proxy: str | None = None,
     ) -> SDKRuntimePlan:
+        from zeekagent.domain.errors import ServiceError
+        from zeekagent.modules.capabilities.models.internal.integrations.sdk_bundle import (
+            bundled_plan,
+        )
+
         try:
             previous = await asyncio.to_thread(self.inspect, integration_id)
         except ServiceError as error:

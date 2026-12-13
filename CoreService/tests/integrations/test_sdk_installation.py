@@ -1,10 +1,12 @@
 """Manual updates publish only complete environments and retain old checkpoint identities."""
 
 import copy
+from pathlib import Path
 
 import pytest
 
 from tests.integrations.test_sdk_resolution import report
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.modules.capabilities.files.api.package_installation import environment_python
 from zeekagent.modules.capabilities.models.api.sdk_installation import SDKInstaller
@@ -62,3 +64,13 @@ async def test_manual_upgrade_retains_the_original_environment_and_configuration
 def test_inspection_does_not_download_or_create_an_environment(tmp_path):
     assert SDKInstaller(tmp_path).inspect("chatopenai") is None
     assert not (tmp_path / "provider-runtimes").exists()
+
+
+def test_empty_sdk_selection_behind_a_junction_is_denied(tmp_path, monkeypatch):
+    installer = SDKInstaller(tmp_path)
+    selection = tmp_path.resolve() / "provider-runtimes" / "selected"
+    original = Path.is_junction
+    monkeypatch.setattr(Path, "is_junction", lambda path: path == selection or original(path))
+    with pytest.raises(ServiceError) as denied:
+        installer.inspect("chatopenai")
+    assert denied.value.code == ErrorCode.PERMISSION_DENIED

@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 旧库与服务商功能回归
+
+按历史格式补齐桌面旧库测试数据，核对 current-10 的压缩和 current-11 至 current-15、current-25 的离线升级。7 项均检验了升级前拒绝改写、升级后能连接和派工保持关闭。空 SDK 检查延迟加载解析和安装模块，路径祖先检查仍在判断是否安装之前。Windows 上实际启动隔离进程依次检查 82 项，从超过 60 秒降到 29.98 秒，随后安装内置 OpenAI 并验证同一环境引用可复用。
+
 ## 2026-12-13 客户端与构建工具升级
 
 React 和 React DOM 升到 19.3.1，Dockview 升到 8.11.1，Vite 升到 8.4.2，使用 Rolldown 按功能和服务操作分组。开发模式的刷新脚本仍由 Vite 外置，未放开内容安全策略。离线测试首轮 1,567 项通过，47 项按环境跳过。唯一失败是 jsdom 未提供新版标签栏二次测量所用的滚动宽度，补齐几何数据后键盘导航单项通过。Electron 原生弹窗、Diff、草稿、工作流、表单和开发模式热刷新通过。Windows 生产包启动后实际打开了升级前的工作区会话和 12 个历史检查点。

@@ -159,6 +159,11 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
 
     it.each([
       {
+        revision: "current-25",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
         revision: "current-15",
         action: "upgrade",
         code: "sidecar_database_upgrade_required",
@@ -198,8 +203,27 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         await manager.connect();
         await manager.shutdown();
         const previous = [
-          "import sqlite3, sys",
+          "import json, sqlite3, sys",
           "with sqlite3.connect(sys.argv[1]) as c:",
+          "    c.execute('ALTER TABLE writes DROP COLUMN task_path')",
+          "    framework = {'langgraph': '1.2.14', 'langgraph-checkpoint': '4.2.0', 'langgraph-checkpoint-sqlite': '3.1.1'}",
+          "    c.execute(\"UPDATE zeek_service_meta SET value_json=? WHERE key='framework_versions'\", (json.dumps(framework),))",
+          "    c.execute('UPDATE zeek_schema_version SET version_num=?', (sys.argv[2],))",
+          "    if sys.argv[2] == 'current-25':",
+          "        c.commit()",
+          "        sys.exit(0)",
+          "    for table in ('workspace_profile_checks', 'workspace_purpose_decisions', 'workspace_purpose_claims',",
+          "                  'workspace_aliases', 'hyper_conversation_turns', 'hyper_conversation_objectives',",
+          "                  'hyper_conversations', 'hyper_context_sources', 'hyper_context_decisions', 'hyper_run_grants',",
+          "                  'hyper_workspace_reports', 'hyper_inquiries', 'hyper_setting_changes'):",
+          "        c.execute('DROP TABLE zeek_' + table)",
+          "    for name in ('ix_zeek_memory_owner', 'ix_zeek_workspaces_live_label'):",
+          "        c.execute('DROP INDEX ' + name)",
+          "    for col in ('purpose_revision', 'display_name_key', 'description', 'aliases', 'profile_modified_at',",
+          "                'directory_edits', 'location_epoch'):",
+          "        c.execute('ALTER TABLE zeek_workspaces DROP COLUMN ' + col)",
+          "    for col in ('alias_cutoff', 'profile_edit'):",
+          "        c.execute('ALTER TABLE zeek_hyper_inputs DROP COLUMN ' + col)",
           "    names = c.execute(\"SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'zeek_hyper_*'\").fetchall()",
           "    for (name,) in names:",
           "        handoff = name in ('zeek_hyper_file_rules', 'zeek_hyper_output_publications',",
@@ -216,7 +240,6 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
           "                c.execute('DROP TRIGGER \"' + name + '\"')",
           "        for part in ('parts','chunks','payloads'):",
           "            c.execute('DROP TABLE zeek_checkpoint_' + part)",
-          "    c.execute('UPDATE zeek_schema_version SET version_num=?', (sys.argv[2],))",
         ].join("\n");
         await promisify(execFile)(
           python,
@@ -255,7 +278,7 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         );
         expect(JSON.parse(result.stdout)).toMatchObject({
           source_revision: revision,
-          target_revision: "current-16",
+          target_revision: "current-26",
           ...(action === "upgrade"
             ? { changed: true }
             : { verified_payloads: expect.any(Number) }),

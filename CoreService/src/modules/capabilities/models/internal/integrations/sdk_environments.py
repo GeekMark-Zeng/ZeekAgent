@@ -22,6 +22,7 @@ from zeekagent.modules.capabilities.files.api.package_installation import (
     prepare_dependency_environment,
     require_plain_ancestors,
 )
+from zeekagent.modules.capabilities.models.internal.integrations.sdk_paths import runtime_root
 from zeekagent.modules.capabilities.processes.api.native_process import (
     NativeExecutor,
     OutputSink,
@@ -96,7 +97,7 @@ class SDKRuntimePlan(StrictModel):
 
 class SDKEnvironments:
     def __init__(self, data_dir: Path) -> None:
-        self.root = data_dir.resolve() / "provider-runtimes"
+        self.root = runtime_root(data_dir)
 
     def directory(self, reference: str) -> Path:
         if re.fullmatch(r"sdk_[a-f0-9]{64}", reference) is None:

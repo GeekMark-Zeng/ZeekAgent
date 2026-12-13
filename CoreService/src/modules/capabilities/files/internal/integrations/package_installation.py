@@ -10,6 +10,7 @@ from filelock import FileLock
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings, PluginRequirements
+from zeekagent.modules.capabilities.files.api.installation_paths import require_plain_ancestors
 from zeekagent.modules.capabilities.files.api.package_files import read_directory
 from zeekagent.modules.capabilities.files.api.resource_files import resource_path
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl
@@ -20,13 +21,6 @@ from zeekagent.modules.capabilities.processes.api.native_process import (
     process_environment,
 )
 from zeekagent.modules.contracts.api.packages import PackageDefinition
-
-
-def require_plain_ancestors(path: Path) -> None:
-    if any(item.is_symlink() or item.is_junction() for item in (path, *path.parents)):
-        raise ServiceError(
-            ErrorCode.PERMISSION_DENIED, "Installation paths cannot traverse links.", 403
-        )
 
 
 def prepare_content(
