@@ -14,6 +14,7 @@ from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import 
 )
 from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
     GoalCriterionGuard,
+    presented_review_context,
     retained_requirements,
 )
 
@@ -56,6 +57,16 @@ async def test_only_declared_originals_of_managed_reviews_are_composable(origin)
     )
     retained = await retained_requirements(task, AsyncMock())
     assert retained.assigned == ({key} if origin == "host" else set())
+
+
+def test_assignment_context_keeps_host_only_binding_ids_out_of_the_reviewers_slot_table():
+    host_id = "criterion:" + "a" * 64
+    snapshot = {"after": {"digest": "fixed"}, "change_paths": ["booking.py"]}
+    original = json.dumps({**snapshot, "assigned_original_ids": [host_id]})
+    assert json.loads(presented_review_context(original, formal=True)) == snapshot
+    assert presented_review_context(original, formal=False) == original
+    plain = "Read the original text."
+    assert presented_review_context(plain, formal=True) == plain
 
 
 @pytest.mark.parametrize("fault", [None, "reference", "omission", "fabricated", "native", "failed"])

@@ -205,12 +205,15 @@ class ReportAssertionGuard:
         """Keep the captured facts usable after bounded formatter failure, never grant a pass."""
         if self.original is None:
             return None
-        affected = {index for index, _ in self.sites}
+        # Corrections are checked independently, even when a sibling site is
+        # malformed. Only pending sites need the conservative fallback.
+        pending = self.sites - self.corrected.keys()
+        affected = {index for index, _ in pending}
         report = self.patch(
             {
                 "replacements": [
                     {"item_index": i, "assertion_index": j, "reference": None}
-                    for i, j in sorted(self.sites - self.corrected.keys())
+                    for i, j in sorted(pending)
                 ]
             }
         )

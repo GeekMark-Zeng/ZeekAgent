@@ -3,6 +3,8 @@
 from pathlib import PurePosixPath
 from typing import Any
 
+from pydantic import JsonValue
+
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference, CoverageRequirement
@@ -84,6 +86,26 @@ COVERAGE_INSTRUCTIONS = (
     "is blocked, a reproduced product mismatch is failed, and neither can become passed by "
     "omission. This supplements the full user objective, not a replacement for it.\n"
 )
+
+
+def command_assertion_support(action: dict[str, Any]) -> dict[str, JsonValue]:
+    """Describe possible citation sources without interpreting any test outcome."""
+    paths = action.get("closed_input_paths") or []
+    tests = [path for path in paths if is_test_source(path)]
+    if not tests:
+        return {
+            "kind": "receipt_only",
+            "reason": "No scoped test source. Cite the process in process_ids only, never as "
+            "a scenario assertion. For required command coverage run a named test with its "
+            "source in input_paths. Reuse matching evidence where available.",
+        }
+    return {
+        "kind": "named_test_inputs",
+        "candidate_paths": [path for path in tests[:8] if len(path) <= 256],
+        "source_count": len(tests),
+        "required_fields": ["process_id", "test_path", "test_name"],
+        "scope": "Only cite a named assertion actually executed by this command.",
+    }
 
 
 def coverage_input_paths(changed: list[str], available: list[str]) -> list[str]:

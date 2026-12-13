@@ -24,6 +24,7 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
     assert len(candidates) == 1
     ((identifier, candidate),) = candidates.items()
     assert candidate["arguments"]["command"] == command
+    assert candidate["assertion_support"]["kind"] == "receipt_only"
 
     from zeekagent.modules.agent.internal.runtime.verification_handoff import (
         receipt_catalog_context,
@@ -38,6 +39,7 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
         assert entry["id"] == identifier
         assert entry["exit_code"] == 0
         assert entry["closed_input_paths"] == ["file.txt"]
+        assert entry["assertion_support"] == candidate["assertion_support"]
         assert artifact_inputs == {entry["evidence_artifact_id"]}
         assert entry["read_artifact"] == {"artifact_id": entry["evidence_artifact_id"]}
         assert entry["read_artifact"]["artifact_id"] != identifier

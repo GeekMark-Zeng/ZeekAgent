@@ -91,6 +91,38 @@ async def test_invalid_inline_reference_uses_a_small_patch_and_preserves_review_
         assert output == expected
 
 
+async def test_unresolved_benchmark_citation_does_not_invalidate_repaired_sibling_evidence():
+    original = original_report()
+    first = original["acceptance_items"][0]
+    different = copy.deepcopy(first)
+    different.update(requirement="Run a fixed-seed benchmark", coverage_id="accepted_transition")
+    different["scenario"]["assertions"] = [{"process_id": "process-tests"}]
+    original["acceptance_items"].append(different)
+    patch = {
+        "replacements": [
+            {"item_index": 0, "assertion_index": 1, "reference": None},
+            {"item_index": 1, "assertion_index": 0, "reference": {"process_id": "process-tests"}},
+        ]
+    }
+    attempts = iter([original, patch, {"replacements": patch["replacements"][1:]}])
+
+    async def handle(actual):
+        value = next(attempts)
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(receipt_lookup=available).awrap_model_call(
+        request(), handle
+    )
+    report = result.structured_response
+    supported, unresolved = report["acceptance_items"]
+    assert report["status"] == "blocked" and not report.get("user_answer")
+    assert unresolved["status"] == "blocked" and not unresolved.get("scenario")
+    assert supported["status"] == "passed" and supported["evidence"] == first["evidence"]
+    assert supported["scenario"]["assertions"] == first["scenario"]["assertions"][:1]
+
+
 @pytest.mark.parametrize("defect", ["valid_site", "foreign_process", "duplicate_site"])
 async def test_assertion_patch_cannot_rewrite_valid_evidence_or_borrow_receipts(defect):
     calls = 0

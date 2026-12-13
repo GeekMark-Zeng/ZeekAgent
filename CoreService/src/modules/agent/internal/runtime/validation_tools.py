@@ -16,6 +16,7 @@ from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import CommandInput, ShellInput
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.process_tools import process_summary
 from zeekagent.modules.agent.internal.runtime.shell_tools import saved_command_argv, shell_command
@@ -47,6 +48,8 @@ VALIDATION_DESCRIPTION = (
     "Preferred tool for project tests and read-only checks: execute directly on a fixed "
     "read-only snapshot with no network or live workspace "
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
+    "For Python tempfile, omit dir= to use private scratch. The bundled Windows interpreter "
+    "rejects temporary files inside the read-only source tree. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
     ' Prefer the project\'s documented test entry, e.g. {"program":"node",'
@@ -414,5 +417,11 @@ class ValidationTools:
             "process_id": process.id,
             "validation_snapshot_id": snapshot_id,
             "validation_snapshot_digest": operation.normalized_action["snapshot_digest"],
+            **(
+                {"assertion_support": command_assertion_support(operation.normalized_action)}
+                if operation.normalized_action.get("tool") == "run_validation"
+                and process.exit_code == 0
+                else {}
+            ),
             "execution_scope": "readonly_snapshot",
         }

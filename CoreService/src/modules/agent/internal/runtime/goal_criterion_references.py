@@ -29,6 +29,17 @@ class RetainedCriteria:
     assigned: frozenset[str] = frozenset()
 
 
+def presented_review_context(context: str, *, formal: bool) -> str:
+    """Keep composition metadata in the contract, outside the model's local slot table."""
+    if not formal or "assigned_original_ids" not in context:
+        return context
+    value = parse_review_context(context)
+    if "assigned_original_ids" not in value:
+        return context
+    del value["assigned_original_ids"]
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def presented_criterion(index: int, criterion: str, formal: bool) -> str:
     identifier, separator, wording = criterion.partition("\n")
     if formal and separator and re.fullmatch(r"criterion:[a-f0-9]{64}", identifier):

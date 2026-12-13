@@ -591,7 +591,8 @@ class VerificationStage:
                 "\nThis is a read-only verification assignment. Use run_validation against the "
                 "fixed snapshot; no write_file or run_shell. The main agent or original owner "
                 "repairs concrete defects and required coverage gaps. Reuse sufficient offered "
-                "receipts; a valid executed probe need not be duplicated as a persistent test."
+                "receipts. A receipt_only probe supports observations, not named assertions. "
+                "If a required assertion is absent, identify that gap for the original owner."
             )
         if reusable:
             instructions += (

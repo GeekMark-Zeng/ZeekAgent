@@ -77,6 +77,11 @@ async def receipt_catalog_context(
                 "command_preview": arguments[:96],
                 "command_preview_complete": len(arguments) <= 96,
                 "closed_input_paths": candidate.get("closed_input_paths"),
+                **(
+                    {"assertion_support": candidate["assertion_support"]}
+                    if "assertion_support" in candidate
+                    else {}
+                ),
                 "evidence_artifact_id": artifact.id,
                 "read_artifact": {"artifact_id": artifact.id},
                 "total_chars": len(content),

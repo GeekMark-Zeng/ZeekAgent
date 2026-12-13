@@ -6,12 +6,23 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+    command_assertion_support,
     coverage_checks,
     coverage_input_paths,
     enforce_behavior_coverage,
 )
 from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+
+
+def test_command_citation_candidates_exclude_implementation_and_standalone_benchmark():
+    source = "checks/test_booking.py"
+    support = command_assertion_support(
+        {"closed_input_paths": ["booking.py", source, "benchmark.py", "README.md"]}
+    )
+    assert support["kind"] == "named_test_inputs"
+    assert support["candidate_paths"] == [source]
+    assert support["required_fields"] == ["process_id", "test_path", "test_name"]
 
 
 def test_inline_probe_rejection_identifies_the_missing_snapshot_test_source():

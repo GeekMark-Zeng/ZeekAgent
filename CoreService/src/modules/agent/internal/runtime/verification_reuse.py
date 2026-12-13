@@ -11,6 +11,7 @@ from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
     browser_assertion_references,
 )
@@ -310,6 +311,10 @@ async def reusable_processes(
                         else {}
                     ),
                 }
+                if validation and "browser" not in candidate:
+                    candidate["assertion_support"] = command_assertion_support(
+                        operation.normalized_action
+                    )
                 candidates[process.id] = candidate
                 if identifiers is None and len(candidates) == RECEIPT_CATALOG_LIMIT:
                     break

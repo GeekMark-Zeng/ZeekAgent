@@ -1169,15 +1169,17 @@ class AgentTaskTools:
         await policy.current_limit()
         from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
             presented_criterion,
+            presented_review_context,
         )
 
+        formal = task.managed_by == "verification"
         assignment = AgentAssignment(
             task=task.contract.task,
             images=task.contract.images,
-            context=task.contract.context
+            context=presented_review_context(task.contract.context, formal=formal)
             + "\nAcceptance criteria:\n"
             + "\n".join(
-                presented_criterion(index, criterion, task.managed_by == "verification")
+                presented_criterion(index, criterion, formal)
                 for index, criterion in enumerate(task.contract.acceptance_criteria, 1)
             )
             + "\nNon-goals:\n"

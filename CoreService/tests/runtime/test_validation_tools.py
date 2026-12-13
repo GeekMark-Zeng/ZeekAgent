@@ -110,6 +110,7 @@ async def test_validation_receipt_records_the_fixed_candidate_when_live_source_c
     assert result["validation_snapshot_id"] == action["before_snapshot_id"]
     assert result["validation_snapshot_digest"] == action["snapshot_digest"]
     assert result["process_id"] == receipt["process_id"]
+    assert result["assertion_support"]["kind"] == "receipt_only"
     assert not driver.processes.active
     report = VerificationReport(
         status="passed",
