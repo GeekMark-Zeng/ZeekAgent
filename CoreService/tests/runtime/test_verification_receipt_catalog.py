@@ -10,6 +10,20 @@ from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes
+from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
+
+
+async def test_citation_repair_only_sees_scoped_command_inputs(execution, tmp_path, monkeypatch):
+    parent, snapshot = await validation_run(
+        execution, tmp_path, monkeypatch, input_paths=["file.txt"]
+    )
+    identifier = next(iter(await reusable_processes(parent, snapshot)))
+    ids = frozenset({identifier, "missing"})
+    database = parent.journal.database
+    assert await ReportReceiptQueries(database, parent.run.id).command_inputs(ids) == {
+        identifier: ["file.txt"]
+    }
+    assert await ReportReceiptQueries(database, "other").command_inputs(ids) == {}
 
 
 @pytest.mark.parametrize("large", [False, True])

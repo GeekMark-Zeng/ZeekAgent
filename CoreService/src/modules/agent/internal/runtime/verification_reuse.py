@@ -313,7 +313,7 @@ async def reusable_processes(
                 }
                 if validation and "browser" not in candidate:
                     candidate["assertion_support"] = command_assertion_support(
-                        operation.normalized_action
+                        operation.normalized_action, receipt=summary
                     )
                 candidates[process.id] = candidate
                 if identifiers is None and len(candidates) == RECEIPT_CATALOG_LIMIT:

@@ -8,7 +8,10 @@ from pydantic import JsonValue
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference, CoverageRequirement
-from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import Witnesses
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+    Witnesses,
+    observed_unittests,
+)
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
     RECOVERY,
@@ -88,7 +91,9 @@ COVERAGE_INSTRUCTIONS = (
 )
 
 
-def command_assertion_support(action: dict[str, Any]) -> dict[str, JsonValue]:
+def command_assertion_support(
+    action: dict[str, Any], *, receipt: dict[str, JsonValue] | None = None
+) -> dict[str, JsonValue]:
     """Describe possible citation sources without interpreting any test outcome."""
     paths = action.get("closed_input_paths") or []
     tests = [path for path in paths if is_test_source(path)]
@@ -97,15 +102,20 @@ def command_assertion_support(action: dict[str, Any]) -> dict[str, JsonValue]:
             "kind": "receipt_only",
             "reason": "No scoped test source. Cite the process in process_ids only, never as "
             "a scenario assertion. For required command coverage run a named test with its "
-            "source in input_paths. Reuse matching evidence where available.",
+            "source in input_paths. If this measures a required outcome such as a benchmark, "
+            "use a named test to run the real measurement and assert its parameters, completed "
+            "work and measured result before handoff. Reuse matching evidence where available.",
         }
-    return {
+    support: dict[str, JsonValue] = {
         "kind": "named_test_inputs",
         "candidate_paths": [path for path in tests[:8] if len(path) <= 256],
         "source_count": len(tests),
         "required_fields": ["process_id", "test_path", "test_name"],
         "scope": "Only cite a named assertion actually executed by this command.",
     }
+    if receipt and (observed := observed_unittests(action, receipt, tests)):
+        support["observed_candidates"] = [dict(ref) for ref in observed]
+    return support
 
 
 def coverage_input_paths(changed: list[str], available: list[str]) -> list[str]:

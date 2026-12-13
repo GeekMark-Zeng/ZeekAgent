@@ -115,8 +115,10 @@ class PrimaryEvidenceCollector:
         )
         tools.file_lock = parent.file_lock
         await tools.prepare()
+        receipts = ReportReceiptQueries(parent.journal.database, parent.run.id)
         output = VerificationOutputFormat(
-            receipt_lookup=ReportReceiptQueries(parent.journal.database, parent.run.id).known_ids,
+            receipt_lookup=receipts.known_ids,
+            command_inputs=receipts.command_inputs,
             report_name="PrimaryVerificationReport",
             require_items=True,
             required_criteria=closure_requirements(state["reports"], state["checks"]),

@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic import JsonValue
+
 from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX, OutcomeRequirement, UserOutcome
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.serialization import content_digest
@@ -55,6 +57,25 @@ def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
                 }
             )
     return list(requirements.values())
+
+
+def _minimum_assertions(item: OutcomeRequirement) -> int:
+    if item.kind == "documentation":
+        return 0
+    return 2 if item.kind == "data_semantics" else 1
+
+
+def evidence_plan(outcomes: list[OutcomeRequirement]) -> list[JsonValue]:
+    """Project the gate's minimum evidence shape without disclosing internal identities."""
+    plan: list[JsonValue] = []
+    for item in outcomes:
+        row = item.model_dump(mode="json", exclude={"id"})
+        minimum = _minimum_assertions(item)
+        row["minimum_distinct_assertions"] = minimum
+        if minimum and item.viewport == "any" and item.kind not in {"appearance", "navigation"}:
+            row["command_reference"] = ["process_id", "test_path", "test_name"]
+        plan.append(row)
+    return plan
 
 
 def required_outcomes(checks: list[dict[str, Any]]) -> dict[str, str]:
@@ -216,7 +237,7 @@ def _evidence_error(
         )
         if reference.browser_step is not None:
             browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
-    if requirement.kind == "data_semantics" and len(distinct) < 2:
+    if len(distinct) < _minimum_assertions(requirement):
         return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
     if browser_required:
         if (

@@ -477,14 +477,11 @@ class VerificationStage:
         )
         instructions += verification_handoff(state.get("messages", []))
         if check.outcome_requirements:
+            from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+
             instructions += (
                 "\nFrozen user outcomes selected before implementation (all remain required):\n"
-                + canonical_json(
-                    [
-                        item.model_dump(mode="json", exclude={"id"})
-                        for item in check.outcome_requirements
-                    ]
-                )
+                + canonical_json(evidence_plan(check.outcome_requirements))
                 + "\nReport each outcome separately using its supplied short criterion reference. "
                 "Navigation must start from the entry at the requested viewport, using visible "
                 "native controls to reach that view. Editing must exercise every visible enabled "

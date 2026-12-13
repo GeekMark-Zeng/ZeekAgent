@@ -4,10 +4,12 @@ import copy
 import json
 
 import pytest
+from jsonschema import Draft202012Validator
 from langchain.agents.middleware import ModelResponse
 from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
+from zeekagent.modules.agent.internal.runtime.report_assertion_patch import AssertionCitationPatch
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
 )
@@ -41,6 +43,123 @@ def original_report(*, sole_reference=False):
         ],
     }
     return value
+
+
+def test_initial_and_repair_schemas_require_a_concrete_execution_reference():
+    for schema in (VerificationOutputFormat().schema, AssertionCitationPatch.model_json_schema()):
+        validator = Draft202012Validator(schema["$defs"]["AssertionReference"])
+        receipt = {"process_id": "process-tests"}
+        command = {"test_path": "test_load.py", "test_name": "test_fixed_seed"}
+        assert validator.is_valid({**receipt, **command})
+        assert validator.is_valid({**receipt, "browser_step": 0, "test_name": None})
+        assert not validator.is_valid(receipt)
+        assert not validator.is_valid({**receipt, "test_name": None, "test_path": None})
+        assert not validator.is_valid({**receipt, **command, "browser_step": 0})
+
+
+async def test_repeated_receipt_only_patch_preserves_a_turn_for_original_requirement_binding():
+    original = original_report(sole_reference=True)
+    original["process_ids"] = ["process-tests"]
+    original["dependency_paths"] = ["benchmark.py"]
+    item = original["acceptance_items"][0]
+    item.pop("coverage_id")
+    item.update(
+        requirement="Measured the seeded load",
+        evidence="10,000 transactions completed in the measured run.",
+        process_ids=["process-tests"],
+        dependency_paths=["benchmark.py"],
+    )
+    item["scenario"]["assertions"] = [{"process_id": "process-tests"}]
+    original["acceptance_items"].append(
+        {**corrected_report()["acceptance_items"][0], "process_ids": ["process-tests"]}
+    )
+    criterion = "criterion:" + "b" * 64
+    calls = []
+
+    async def inputs(ids):
+        assert ids == {"process-tests"}
+        return {"process-tests": ["benchmark.py"]}
+
+    async def handle(actual):
+        name = actual.tools[0]["function"]["name"] if calls else "VerificationReport"
+        calls.append(name)
+        if name == "VerificationReport":
+            value = original
+        elif name == "AssertionCitationPatch":
+            value = {
+                "replacements": [
+                    {
+                        "item_index": 0,
+                        "assertion_index": 0,
+                        "reference": {"process_id": "receipt:1"},
+                    }
+                ]
+            }
+        else:
+            value = {"bindings": [{"criterion_id": "criterion:1", "item_index": None}]}
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=available,
+        command_inputs=inputs,
+        require_items=True,
+        required_criteria={criterion: "Measure throughput with a fixed seed."},
+    ).awrap_model_call(request(), handle)
+    report = result.structured_response
+    assert calls == ["VerificationReport", "AssertionCitationPatch", "GoalCriterionPatch"]
+    assert report["status"] == "blocked" and not report.get("user_answer")
+    retained = report["acceptance_items"][0]
+    assert retained["status"] == "blocked" and "scenario" not in retained
+    assert retained["process_ids"] == ["process-tests"]
+    assert item["evidence"] in retained["evidence"]
+    assert "named test" in retained["evidence"]
+    assert report["acceptance_items"][1]["status"] == "passed"
+
+
+async def test_repeated_missing_benchmark_does_not_discard_late_named_test_correction():
+    original = original_report(sole_reference=True)
+    item = original["acceptance_items"][0]
+    item.update(process_ids=["process-browser"], dependency_paths=["test_reload.py"])
+    item["scenario"]["assertions"] = [{"process_id": "process-browser"}]
+    benchmark = copy.deepcopy(item)
+    benchmark.update(
+        process_ids=["process-tests"],
+        dependency_paths=["benchmark.py"],
+        requirement="Measure the workload",
+        coverage_id="accepted_transition",
+    )
+    benchmark["scenario"]["assertions"] = [{"process_id": "process-tests"}]
+    original["acceptance_items"].append(benchmark)
+    calls = 0
+
+    async def inputs(ids):
+        return {"process-browser": ["test_reload.py"], "process-tests": ["benchmark.py"]}
+
+    async def handle(actual):
+        nonlocal calls
+        calls += 1
+        first = {"process_id": "receipt:1"}
+        if calls == 3:
+            first.update(test_path="test_reload.py", test_name="test_reload")
+        refs = [first, {"process_id": "receipt:2"}]
+        patch = {
+            "replacements": [
+                {"item_index": i, "assertion_index": 0, "reference": ref}
+                for i, ref in enumerate(refs)
+            ]
+        }
+        data = original if calls == 1 else patch
+        return ModelResponse(result=[AIMessage(content=json.dumps(data))], structured_response=data)
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=available, command_inputs=inputs
+    ).awrap_model_call(request(), handle)
+    supported, unsupported = result.structured_response["acceptance_items"]
+    assert supported["status"] == "passed"
+    assert supported["scenario"]["assertions"][0]["test_name"] == "test_reload"
+    assert unsupported["status"] == "blocked" and "named test" in unsupported["evidence"]
 
 
 @pytest.mark.parametrize("sole_reference", [False, True])

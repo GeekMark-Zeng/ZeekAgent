@@ -412,13 +412,18 @@ class ValidationTools:
                 "The validation receipt does not identify its fixed input snapshot.",
                 409,
             )
+        summary = await process_summary(self.service, process)
         return {
-            **await process_summary(self.service, process),
+            **summary,
             "process_id": process.id,
             "validation_snapshot_id": snapshot_id,
             "validation_snapshot_digest": operation.normalized_action["snapshot_digest"],
             **(
-                {"assertion_support": command_assertion_support(operation.normalized_action)}
+                {
+                    "assertion_support": command_assertion_support(
+                        operation.normalized_action, receipt=summary
+                    )
+                }
                 if operation.normalized_action.get("tool") == "run_validation"
                 and process.exit_code == 0
                 else {}

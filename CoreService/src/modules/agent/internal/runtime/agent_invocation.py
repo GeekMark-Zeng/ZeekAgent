@@ -398,9 +398,11 @@ class ObservedAgentInvocation:
                     criteria = await retained_requirements(
                         self.task_record, self.parent.web.artifacts
                     )
+                    receipts = ReportReceiptQueries(journal.database, run.id)
                     middleware.append(
                         VerificationOutputFormat(
-                            receipt_lookup=ReportReceiptQueries(journal.database, run.id).known_ids,
+                            receipt_lookup=receipts.known_ids,
+                            command_inputs=receipts.command_inputs,
                             require_items=bool(criteria.requirements)
                             or (
                                 self.task_record is not None

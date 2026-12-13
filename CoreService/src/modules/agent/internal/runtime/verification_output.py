@@ -26,6 +26,7 @@ from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
 )
 from zeekagent.modules.agent.internal.runtime.report_assertion_patch import (
     AssertionCitationPatch,
+    CommandInputs,
     ReportAssertionGuard,
 )
 from zeekagent.modules.agent.internal.runtime.report_citation_patch import ReceiptCitationPatch
@@ -119,6 +120,7 @@ def report_data(message: AIMessage, report_name: str = "VerificationReport") -> 
 
 class ReportOutputFormat(StructuredOutputFormat):
     managed_review_handoff: bool = False
+    command_inputs: CommandInputs | None = None
 
     def __init__(
         self,
@@ -308,6 +310,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                             "Complete only the missing descriptions for these pinned observations."
                         ) from None
                     if assertions is not None and assertions.capture(candidate, error):
+                        if self.command_inputs is not None:
+                            await assertions.classify(self.command_inputs)
                         raise InvalidVerificationReport(
                             "Correct only the listed malformed assertion references. "
                             "All other original facts and valid references are retained."
@@ -619,8 +623,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "instead of retyping a long ID. These aliases are local to this report "
                         "and cannot borrow another item's receipt. "
                         "Inline command descriptions are not test files; "
-                        "never invent a source path. Use null only for an unsupported extra "
-                        "reference. If no assertion remains the item becomes blocked. Other "
+                        "never invent a source path. Use null for unsupported references, "
+                        "including receipt_only_references with no applicable alternative. "
+                        "If no assertion remains the item becomes blocked. Other "
                         "facts, requirements and valid assertions cannot change. This does not "
                         "grant a pass: current-input and behavior coverage gates still apply. "
                         "No execution tools are available."
@@ -765,6 +770,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         self,
         *,
         receipt_lookup: ReceiptLookup | None = None,
+        command_inputs: CommandInputs | None = None,
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
@@ -774,6 +780,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
+        self.command_inputs = command_inputs
         super().__init__(
             VerificationReport,
             receipt_lookup=receipt_lookup,

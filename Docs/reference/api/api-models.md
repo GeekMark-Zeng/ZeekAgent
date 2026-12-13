@@ -6269,7 +6269,7 @@ Additional properties: false. Conditional definitions: none.
 
 ## AssertionReference
 
-Additional properties: false. Conditional definitions: none.
+Additional properties: false. Conditional definitions: anyOf.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|

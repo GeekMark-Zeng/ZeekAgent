@@ -45,6 +45,45 @@ def test_handoff_is_bounded_and_does_not_treat_a_pending_tool_call_as_delivery()
     assert len(text) < 4500
 
 
+async def test_repair_returns_missing_main_command_assertion_for_an_ordinary_outcome(monkeypatch):
+    from zeekagent.modules.agent.internal.runtime import verification_reuse
+
+    command = {
+        "invocation_id": "developer",
+        "tool": "run_validation",
+        "execution_scope": "readonly_snapshot",
+        "exit_code": 0,
+        "arguments": {"program": "python", "argv": ["benchmark.py"]},
+        "assertion_support": {"kind": "receipt_only"},
+    }
+    available = {
+        "measured": command,
+        "unrelated": {**command, "arguments": {"command": "other"}},
+        "unowned": {**command, "execution_scope": "workspace"},
+    }
+    monkeypatch.setattr(verification_reuse, "reusable_processes", AsyncMock(return_value=available))
+    item = {
+        "status": "blocked",
+        "criterion_id": "criterion:" + "b" * 64,
+        "requirement": "Measure throughput",
+        "process_ids": ["measured", "unowned", "stale"],
+    }
+    report = {
+        "process_ids": [*available, "stale"],
+        "acceptance_items": [
+            item,
+            {**item, "status": "passed", "process_ids": ["unrelated"]},
+        ],
+    }
+    handoff = await repair_check_sources(
+        SimpleNamespace(configuration=SimpleNamespace(context={})),
+        {"snapshot": {"digest": "fixed"}, "reports": {"acceptance": {"report": report}}},
+    )
+    assert item["criterion_id"] in handoff and "measured" in handoff
+    assert "benchmark.py" in handoff and "receipt_only" in handoff
+    assert all(pid not in handoff for pid in ("unrelated", "unowned", "stale"))
+
+
 async def test_repair_identifies_only_uncited_scoped_checks_for_blocked_coverage(monkeypatch):
     from zeekagent.modules.agent.internal.runtime import verification_reuse
 

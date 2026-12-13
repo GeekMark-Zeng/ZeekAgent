@@ -36,6 +36,45 @@ def assigned_cli_entry(sources: Sequence[AssignedOutcome]) -> str | None:
     return entries.pop() if len(entries) == 1 else None
 
 
+def observed_unittests(
+    action: Mapping[str, Any], receipt: Mapping[str, Any], tests: list[str]
+) -> list[dict[str, str]]:
+    """Offer copyable candidates, never infer coverage from a test name or output."""
+    argv = action.get("argv") or []
+    pid, log = receipt.get("id"), receipt.get("stderr")
+    if (
+        len(argv) < 3
+        or argv[1:3] != ["-m", "unittest"]
+        or not re.fullmatch(
+            r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I
+        )
+        or action.get("tool") != "run_validation"
+        or action.get("execution_scope") != "readonly_snapshot"
+        or receipt.get("exit_code") != 0
+        or receipt.get("stderr_truncated")
+        or not isinstance(pid, str)
+        or not isinstance(log, str)
+    ):
+        return []
+    sources: dict[str, list[str]] = {}
+    for path in tests:
+        file = PurePosixPath(path)
+        if file.suffix == ".py":
+            sources.setdefault(file.stem, []).append(path)
+    result = []
+    for match in _RESULT.finditer(log):
+        name = match["owner"]
+        parts = name.split(".")
+        if len(parts) < 3 or parts[-1] != match["name"] or len(name) > 256:
+            continue
+        paths = sources.get(parts[-3], [])
+        if len(paths) == 1 and len(paths[0]) <= 256:
+            result.append({"process_id": pid, "test_path": paths[0], "test_name": name})
+            if len(result) == 16:
+                break
+    return result
+
+
 def _path(node: ast.expr, values: dict[str, PurePosixPath]) -> PurePosixPath | None:
     if isinstance(node, ast.Name):
         return values.get(node.id)

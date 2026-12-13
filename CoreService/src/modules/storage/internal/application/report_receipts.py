@@ -17,6 +17,31 @@ class ReportReceiptQueries:
         self._database = database
         self._run_id = run_id
 
+    async def command_inputs(self, identifiers: frozenset[str]) -> dict[str, list[str]]:
+        """Classify citations without exposing commands, output or other sessions' files."""
+        scoped = await self.known_ids(identifiers, passing=True)
+        if not scoped:
+            return {}
+        action = operations.c.snapshot_json["normalized_action"]
+        query = (
+            select(processes.c.id, action["closed_input_paths"])
+            .join_from(processes, operations, processes.c.operation_id == operations.c.id)
+            .where(
+                processes.c.id.in_(scoped),
+                operations.c.status == "succeeded",
+                action["tool"].as_string() == "run_validation",
+                action["execution_scope"].as_string() == "readonly_snapshot",
+                action["before_snapshot_id"].as_string() == action["after_snapshot_id"].as_string(),
+                action["browser_scenario"].as_string().is_(None),
+            )
+        )
+        async with self._database.engine.connect() as connection:
+            return {
+                pid: paths
+                for pid, paths in await connection.execute(query)
+                if isinstance(paths, list) and all(isinstance(p, str) for p in paths)
+            }
+
     async def command_test_inputs(
         self, identifiers: frozenset[str]
     ) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:

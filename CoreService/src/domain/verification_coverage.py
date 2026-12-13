@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
@@ -27,6 +27,30 @@ class CoverageRequirement(StrictModel):
 
 
 class AssertionReference(StrictModel):
+    # Expose the same mutually exclusive shapes to report and correction tools as
+    # the runtime validator. A receipt on its own is never an assertion.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "anyOf": [
+                {
+                    "required": ["test_path", "test_name"],
+                    "properties": {
+                        "test_path": {"type": "string", "minLength": 1},
+                        "test_name": {"type": "string"},
+                        "browser_step": {"type": "null"},
+                    },
+                },
+                {
+                    "required": ["browser_step"],
+                    "properties": {
+                        "browser_step": {"type": "integer"},
+                        "test_path": {"type": "null"},
+                        "test_name": {"type": "null"},
+                    },
+                },
+            ]
+        }
+    )
     process_id: Annotated[str, Field(min_length=1, max_length=256)]
     browser_step: Annotated[int, Field(strict=True, ge=0)] | None = Field(
         default=None,

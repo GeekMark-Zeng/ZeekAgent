@@ -503,6 +503,7 @@ def prepare_agent_execution(
             assert intent_stage is not None
             result = await intent_stage.analyze(dict(state))
             from zeekagent.modules.agent.internal.runtime.outcome_coverage import (
+                evidence_plan,
                 outcome_requirements,
             )
 
@@ -515,16 +516,20 @@ def prepare_agent_execution(
                         "Plan implementation and evidence against these required results. "
                         "They supplement the original request and do not grant permissions. "
                         "Reuse sufficient current evidence; missing required outcomes cannot "
-                        "pass by omission. Use actual native entry navigation at each requested "
+                        "pass by omission. For command evidence, implement named tests in test "
+                        "sources (test_*.py or *.test.js), include those files in run_validation "
+                        "inputs and run with verbose test names. For required benchmarks use a "
+                        "named test to run the real workload, assert its inputs and completed "
+                        "work, validate and print the measurement. A standalone script's exit "
+                        "or output alone has no assertion. Reuse tests across outcomes where "
+                        "they cover each in full. Use native entry navigation at each requested "
                         "viewport. For persistent editing, use browser_begin_form_edit on an "
                         "existing record before exercising its visible editable fields, "
                         "commit and assert values before and after reload; reopen the form and "
                         "use browser_verify_form_values for every visible editable field. For a "
                         "persistent transaction, commit through the UI and cite the same business "
                         "result assertion (tool and arguments) before and after a reload.\n"
-                        + canonical_json(
-                            [item.model_dump(mode="json", exclude={"id"}) for item in outcomes]
-                        ),
+                        + canonical_json(evidence_plan(outcomes)),
                         additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
                     ),
                 ]

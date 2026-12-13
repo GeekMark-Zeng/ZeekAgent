@@ -1,5 +1,6 @@
 """Repair only malformed assertion sites while retaining the original review facts."""
 
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Annotated, Any
 
@@ -8,10 +9,13 @@ from pydantic import Field, ValidationError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference
+from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
 )
+
+CommandInputs = Callable[[frozenset[str]], Awaitable[dict[str, list[str]]]]
 
 
 class _CitationSite(StrictModel):
@@ -45,6 +49,20 @@ class ReportAssertionGuard:
         self.corrected: dict[tuple[int, int], AssertionReference | None] = {}
         self.pending = False
         self.references = LocalReferences("receipt", ())
+        self.receipt_only: set[str] = set()
+
+    async def classify(self, lookup: CommandInputs) -> None:
+        """Only consult scoped command metadata for malformed, explicitly listed sites."""
+        assert self.original is not None
+        items = self.original["acceptance_items"]
+        ids = frozenset(pid for i, _ in self.sites for pid in items[i].get("process_ids", []))
+        if ids and len(ids) <= 256:
+            inputs = await lookup(ids)
+            self.receipt_only = {
+                pid
+                for pid, paths in inputs.items()
+                if pid in ids and not any(map(is_test_source, paths))
+            }
 
     def capture(self, candidate: Any, error: ValidationError) -> bool:
         if self.original is not None or not isinstance(candidate, dict):
@@ -126,6 +144,12 @@ class ReportAssertionGuard:
                     "allowed_process_references": [
                         self.references.short(identifier)
                         for identifier in items[i].get("process_ids", [])
+                        if identifier not in self.receipt_only
+                    ],
+                    "receipt_only_references": [
+                        self.references.short(identifier)
+                        for identifier in items[i].get("process_ids", [])
+                        if identifier in self.receipt_only
                     ],
                     "malformed_reference": items[i]["scenario"]["assertions"][j],
                     "retained_assertions": [
@@ -157,18 +181,39 @@ class ReportAssertionGuard:
                 "Correct each listed malformed assertion once; valid sites cannot change."
             )
         accepted: dict[tuple[int, int], AssertionReference | None] = {}
+        unsupported: set[tuple[int, int]] = set()
         first_error: ValueError | None = None
         for site, value in mapping.items():
             try:
                 reference = None
+                item = self.original["acceptance_items"][site[0]]
+                # A repeated bare receipt cannot become an assertion by changing its
+                # spelling. Preserve the measurement and block this outcome for repair.
+                if (
+                    isinstance(value, dict)
+                    and isinstance(value.get("process_id"), str)
+                    and all(
+                        value.get(k) is None for k in ("test_name", "test_path", "browser_step")
+                    )
+                    and value.keys() <= {"process_id", "browser_step", "test_name", "test_path"}
+                    and (pid := self.references.resolve(value["process_id"])) in self.receipt_only
+                    and item.get("process_ids") == [pid]
+                    and item["scenario"]["assertions"] == [{"process_id": pid}]
+                ):
+                    # This is not an explicit null correction. Keep it in the address
+                    # set until the batch is complete, so a later complete patch cannot
+                    # invalidate a sibling's actual test citation by repeating it.
+                    unsupported.add(site)
+                    continue
                 if value is not None:
                     parsed = AssertionReference.model_validate(value)
                     identifier = self.references.resolve(parsed.process_id)
-                    item = self.original["acceptance_items"][site[0]]
                     if identifier not in item.get("process_ids", []):
                         raise ValueError(
                             "An assertion correction cannot borrow another item's process."
                         )
+                    if identifier in self.receipt_only:
+                        raise ValueError("This command has no test source. Return null for it.")
                     reference = parsed.model_copy(update={"process_id": identifier})
                 accepted[site] = reference
             except ValueError as error:
@@ -177,6 +222,7 @@ class ReportAssertionGuard:
         if first_error is not None:
             self.corrected.update(accepted)
             raise first_error
+        accepted.update(dict.fromkeys(unsupported))
         result = deepcopy(self.original)
         blocked = False
         for (i, j), reference in sorted((self.corrected | accepted).items(), reverse=True):
@@ -190,9 +236,10 @@ class ReportAssertionGuard:
                 if item["status"] == "passed":
                     item["status"] = "blocked"
                     blocked = True
-                item["evidence"] = (
-                    item["evidence"] + " No valid assertion reference remains for this outcome."
-                )[:4096]
+                reason = " No valid assertion reference remains for this outcome."
+                if item.get("process_ids") and self.receipt_only.issuperset(item["process_ids"]):
+                    reason += " The command lacks a named test in its fixed input snapshot."
+                item["evidence"] = (item["evidence"] + reason)[:4096]
         if blocked:
             if result["status"] not in {"failed", "blocked"}:
                 result["status"] = "blocked"

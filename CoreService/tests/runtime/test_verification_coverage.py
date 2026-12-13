@@ -25,6 +25,39 @@ def test_command_citation_candidates_exclude_implementation_and_standalone_bench
     assert support["required_fields"] == ["process_id", "test_path", "test_name"]
 
 
+def test_command_catalog_indexes_only_unambiguous_successful_named_unittest_observations():
+    support = command_assertion_support(
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "-v"],
+            "closed_input_paths": [
+                "room/test_load.py",
+                "one/test_room.py",
+                "two/test_room.py",
+                "booking.py",
+            ],
+        },
+        receipt={
+            "id": "measured",
+            "exit_code": 0,
+            "stderr": (
+                "test_rate (test_load.Check.test_rate) ... ok\n"
+                "test_gap (test_load.Check.test_gap) ... skipped 'offline'\n"
+                "test_id (test_room.Check.test_id) ... ok\n"
+                "test_other (test_other.Check.test_other) ... ok\n"
+            ),
+        },
+    )
+    assert support["observed_candidates"] == [
+        {
+            "process_id": "measured",
+            "test_path": "room/test_load.py",
+            "test_name": "test_load.Check.test_rate",
+        }
+    ]
+
+
 def test_inline_probe_rejection_identifies_the_missing_snapshot_test_source():
     from zeekagent.domain.verification_coverage import AssertionReference
 

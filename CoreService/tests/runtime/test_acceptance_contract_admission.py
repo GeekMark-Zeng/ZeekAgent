@@ -76,3 +76,33 @@ def test_data_risk_adds_semantic_values_when_the_proposal_only_lists_other_resul
     assert len(requirements) == 2
     assert requirements[1].kind == "data_semantics"
     assert "calendar validity" in requirements[1].requirement
+
+
+def test_evidence_plan_distinguishes_executed_measurements_from_documentation():
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+
+    outcomes = outcome_requirements(
+        {
+            "verification_risks": ["data_integrity"],
+            "acceptance_outcomes": [
+                {
+                    "requirement": "Measure throughput",
+                    "kind": "behavior",
+                    "viewports": [],
+                    "persistent": False,
+                },
+                {
+                    "requirement": "Document entry",
+                    "kind": "documentation",
+                    "viewports": [],
+                    "persistent": False,
+                },
+            ],
+        }
+    )
+    plan = evidence_plan(outcomes)
+    assert [entry["minimum_distinct_assertions"] for entry in plan] == [1, 0, 2]
+    assert [entry["requirement"] for entry in plan] == [o.requirement for o in outcomes]
+    assert all("id" not in entry for entry in plan)
+    assert plan[0]["command_reference"] == ["process_id", "test_path", "test_name"]
+    assert "command_reference" not in plan[1]
