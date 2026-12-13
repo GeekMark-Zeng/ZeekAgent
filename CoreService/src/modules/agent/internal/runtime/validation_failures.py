@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
+from zeekagent.modules.capabilities.processes.api.workspace_process import uses_validation_python
 from zeekagent.modules.contracts.api.blob_identity import content_digest as bytes_digest
 from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.execution_tables import invocations
@@ -58,6 +59,7 @@ def environment_digest(argv: list[str]) -> str:
             "path": [value for value in os.get_exec_path()],
             "platform": sys.platform,
             "snapshot_runtime_revision": "native-toolchains/2",
+            **({"python_tempfile_check": 1} if uses_validation_python(argv) else {}),
             **({"browser_sdk_runtime": browser} if browser else {}),
         }
     )

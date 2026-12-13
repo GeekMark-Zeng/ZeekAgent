@@ -7,6 +7,9 @@ from zeekagent.modules.capabilities.processes.internal.integrations.workspace_pr
     probe_workspace_isolation as probe_workspace_isolation,
 )
 from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
+    uses_validation_python as uses_validation_python,
+)
+from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (
     workspace_executor_binary as workspace_executor_binary,
 )
 from zeekagent.modules.capabilities.processes.internal.integrations.workspace_process import (

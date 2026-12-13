@@ -63,6 +63,47 @@ async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp
     assert not await asyncio.to_thread(scratch.parent.exists)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows validation boundary")
+@pytest.mark.parametrize("factory", ["TemporaryDirectory", "NamedTemporaryFile"])
+async def test_source_tempfile_fails_promptly_without_redirecting_writes(tmp_path, factory):
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    script = (
+        "import os, sys, tempfile\n"
+        "from pathlib import Path\n"
+        "root = Path(__file__).parent\n"
+        f"factory = tempfile.{factory}\n"
+        "try:\n"
+        "    with factory(dir=root): raise AssertionError('source write escaped')\n"
+        "except PermissionError as error:\n"
+        "    print(str(error), flush=True)\n"
+        "with tempfile.TemporaryDirectory() as tmp:\n"
+        "    assert Path(tmp).parent == Path(os.environ['ZEEK_VALIDATION_SCRATCH'])\n"
+        "    (Path(tmp) / 'scratch.txt').write_text('ok')\n"
+        "    print('private scratch works')\n"
+    )
+    path = candidate / "check.py"
+    path.write_text(script, encoding="utf-8")
+
+    async def sink(stream, data):
+        pass
+
+    executor = WorkspaceExecutor(candidate, tmp_path / "service", read_only=True)
+    result = await executor.run(
+        [str(Path(sys.base_prefix) / "python.exe"), "check.py"],
+        candidate,
+        sink,
+        timeout_seconds=5,
+        max_output_bytes=8192,
+    )
+    assert result.reason == "completed", result
+    assert result.exit_code == 0, result.stderr
+    assert b"ZEEK_VALIDATION_SCRATCH" in result.stdout
+    assert b"private scratch works" in result.stdout
+    assert list(candidate.iterdir()) == [path]
+    assert path.read_text(encoding="utf-8") == script
+
+
 def test_readonly_validation_cannot_use_the_denied_original_as_its_candidate(tmp_path):
     with pytest.raises(ValueError, match="denied"):
         WorkspaceExecutor(tmp_path, tmp_path / "service", read_only=True, denied_paths=(tmp_path,))

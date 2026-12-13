@@ -159,6 +159,23 @@ def toolchain_roots(
     return sorted(set(roots))
 
 
+def uses_validation_python(argv: list[str]) -> bool:
+    return (
+        sys.platform == "win32"
+        and bool(argv)
+        and Path(argv[0]) == Path(sys.base_prefix) / "python.exe"
+    )
+
+
+def _prepare_python_startup(owned: Path) -> None:
+    # Never import a helper from writable scratch or inherit a host PYTHONPATH.
+    startup = owned / "validation-python"
+    startup.mkdir()
+    shutil.copyfile(
+        Path(__file__).with_name("validation_tempfiles.py"), startup / "sitecustomize.py"
+    )
+
+
 def workspace_policy(
     argv: list[str],
     root: Path,
@@ -186,6 +203,14 @@ def workspace_policy(
     )
     if read_only:
         environment["ZEEK_VALIDATION_SCRATCH"] = str(scratch)
+    startup_paths = []
+    if read_only and uses_validation_python(argv):
+        startup = str(scratch.parent / "validation-python")
+        if os.pathsep in startup:
+            raise ValueError("The validation startup directory must be one Python path.")
+        environment["PYTHONPATH"] = startup
+        environment["ZEEK_VALIDATION_INPUT_ROOT"] = str(root)
+        startup_paths.append(startup)
     if read_only or snapshot:
         # Snapshot manifests contain regular files, never links. Preserve their already
         # resolved paths so Node and its test children do not walk denied drive roots.
@@ -206,6 +231,7 @@ def workspace_policy(
             "readwritePaths": [str(scratch)] if read_only else [str(root), str(scratch)],
             "readonlyPaths": [
                 *([str(root)] if read_only else []),
+                *startup_paths,
                 *(
                     path
                     for path in toolchain_roots(
@@ -378,6 +404,8 @@ class WorkspaceExecutor:
                 raise ValueError("The private process directory escaped its owner.")
             scratch = owned / "scratch"
             await asyncio.to_thread(scratch.mkdir)
+            if self.read_only and uses_validation_python(argv):
+                await asyncio.to_thread(_prepare_python_startup, owned)
             # The owner deadline classifies timeout and kills its entire job. The broker's
             # longer deadline is a backstop if that owner disappears before job cleanup.
             policy = await asyncio.to_thread(
