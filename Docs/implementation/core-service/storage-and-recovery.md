@@ -37,7 +37,9 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 记忆 Store 停止接收新请求后，先等待队列里已经受理的批次结算，再结束后台任务并关闭连接。并发的关闭请求共用这一顺序。服务重启后可读回在关闭前已被接收并成功完成的写入。[关闭与恢复回归](../../../CoreService/tests/persistence/test_transactions.py)
 
-当前格式为 `current-25`。停止服务后，`zeekagent database --data-dir PATH upgrade` 可将框架版本兼容的 `current-11` 至 `current-24` 升至当前格式。从 `current-12` 升级保留原有目标、输入与工单，并增加工作区选择记录。`current-14` 增加按输入修订保存的成果和依赖。`current-15` 新增用户指定的文件、交付版本、读取回执和上游来源记录。从更早格式升级时，历史工单继续使用原有依赖，文件共享权限初始为空。`current-16` 新增原始要求清单。在升级副本上按历史用户原话的位置恢复条目，保留既有工单、文件授权和代次。历史分工没有逐项验收归属的，保持待指派。已有选择及登记工单可继续读取，只有经过新方案校验的工单才能显示就绪。
+当前格式为 `current-26`。停止服务后，`zeekagent database --data-dir PATH upgrade` 可将框架版本兼容的 `current-11` 至 `current-25` 升至当前格式。从 `current-12` 升级保留原有目标、输入与工单，并增加工作区选择记录。`current-14` 增加按输入修订保存的成果和依赖。`current-15` 新增用户指定的文件、交付版本、读取回执和上游来源记录。从更早格式升级时，历史工单继续使用原有依赖，文件共享权限初始为空。`current-16` 新增原始要求清单。在升级副本上按历史用户原话的位置恢复条目，保留既有工单、文件授权和代次。历史分工没有逐项验收归属的，保持待指派。已有选择及登记工单可继续读取，只有经过新方案校验的工单才能显示就绪。
+
+`current-26` 记录并行任务的写入路径。只在离线升级、压实或还原的暂存副本上添加 `writes.task_path`，旧记录使用空路径，沿用任务 ID 和索引的顺序。新写入按路径、任务 ID、索引回放。旧框架仅接受 LangGraph 1.2.14、checkpoint 4.2.0 和 SQLite saver 3.1.1 的原组合，未知框架或异常写入表结构会阻止替换。原库保留在命令返回的回退目录中。[跨版本恢复回归](../../../CoreService/tests/persistence/test_checkpoint_framework_upgrade.py)
 
 `current-25` 支持没有执行目标的 HyperAgent 会话。从 `current-24` 升级时，首个和最近目标、各目标在会话里的顺序和历史回执均保留，新消息可以先进入会话。
 
@@ -109,7 +111,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 服务启动时按 `database_backups` 轮换备份，默认保留最近 5 份。本机候选副本超过保留数时，后台才会读取数据库并核对清单中的 SHA-256；服务可同时接受请求。缺文件、摘要不符、来自其他数据目录或带有用户附加文件的副本会留在原处。轮换按清单时间保留足额的已核对副本，再清理更早的应用备份。生成新备份时，如果时钟读数与已有清单相同，就按微秒顺延以记录先后。旧备份恰好在保留分界线上时间相同时，暂时全部保留；积累足够多且时间更晚的有效备份后才删除。停服时中止正在进行的摘要读取，等文件操作结束后再释放数据目录锁。离线恢复另行执行 SQLite 完整性与检查点内容校验。
 
-离线命令、SDK 管理和版本查询均可独立运行，无需导入 HTTP 服务和执行器。`zeekagent database upgrade --help` 从兼容性清单读取来源与目标版本。当前可将 `current-11` 至 `current-24` 的库离线升级到 `current-25`。
+离线命令、SDK 管理和版本查询均可独立运行，无需导入 HTTP 服务和执行器。`zeekagent database upgrade --help` 从兼容性清单读取来源与目标版本。当前可将 `current-11` 至 `current-25` 的库离线升级到 `current-26`。
 
 先停止服务，再使用 `zeekagent database --data-dir PATH` 的 `backup`、`upgrade`、`compact`、`validate`、`restore`、`status`、`activate`、`recover` 子命令。参数以 `database_cli.py` 或 CLI 帮助为准。备份产生一致 SQLite 副本与清单；恢复校验格式、SQLite 完整性及检查点共享块摘要，通过恢复日志管理替换中断。`compact` 保持业务状态不变，不触发恢复后的任务重新执行或外部效果回滚；成功后原库仍在 `rescue_<id>` 中保留，活动数据库变小不等于这份回退文件自动消失。
 

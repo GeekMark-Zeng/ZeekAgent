@@ -142,7 +142,7 @@ async def test_previous_format_upgrades_settings_history_without_inventing_grant
     settings, data, epoch = await previous_database(tmp_path, "current-16")
     original = data.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-16", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-16", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     with closing(sqlite3.connect(data)) as conn:
         assert conn.execute("SELECT count(*) FROM zeek_hyper_setting_changes").fetchone() == (0,)
@@ -188,7 +188,7 @@ async def test_upgrading_current_20_keeps_existing_data_without_issuing_live_aut
         conn.commit()
     original = database.read_bytes()
     result = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (result["source_revision"], result["target_revision"]) == ("current-20", "current-25")
+    assert (result["source_revision"], result["target_revision"]) == ("current-20", "current-26")
     assert (Path(result["original_directory"]) / "zeek.db").read_bytes() == original
     with closing(sqlite3.connect(database)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM zeek_hyper_run_grants").fetchone() == (0,)
@@ -221,7 +221,7 @@ async def test_upgrade_current_21_preserves_the_original_plan_and_records_only_n
         conn.commit()
     original = database.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(AppSettings(data_dir=tmp_path)).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-21", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-21", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     async with planner(tmp_path) as (_, client, _, entered, release):
         target = f"{ROOT}/objectives/{goal}"
@@ -299,7 +299,7 @@ async def test_upgrade_keeps_original_assignments_and_only_historical_reports(
     before = database.read_bytes()
     settings = AppSettings(data_dir=tmp_path)
     result = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert result["source_revision"] == revision and result["target_revision"] == "current-25"
+    assert result["source_revision"] == revision and result["target_revision"] == "current-26"
     assert (Path(result["original_directory"]) / "zeek.db").read_bytes() == before
     restored = create_app(settings, start_executor=False)
     async with restored.router.lifespan_context(restored), open_local(restored) as client:
@@ -354,7 +354,7 @@ async def test_offline_upgrade_retains_original_bytes_epoch_and_memory_and_can_b
     command = ["--data-dir", str(settings.data_dir), "upgrade"]
     await asyncio.to_thread(main, command)
     report = json.loads(capsys.readouterr().out)
-    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-11", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     with closing(sqlite3.connect(data)) as conn:
         assert (
@@ -407,7 +407,7 @@ async def test_restoring_a_previous_format_backup_upgrades_only_the_staged_copy(
     report = await asyncio.to_thread(maintenance.restore, backup)
     assert (report.report.source_revision, report.report.restored_revision) == (
         revision,
-        "current-25",
+        "current-26",
     )
     assert (backup / "zeek.db").read_bytes() == original
     assert report.report.event_epoch != json.loads(old_epoch)
@@ -466,7 +466,7 @@ async def test_version_15_upgrade_recovers_every_original_input_without_inventin
         await Connections(settings).open()
     assert original == data.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-15", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-15", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:
@@ -511,7 +511,7 @@ async def test_offline_maintenance_preserves_prior_plans_without_registering_his
     report = await asyncio.to_thread(
         maintenance.upgrade if operation == "upgrade" else maintenance.compact
     )
-    assert (report["source_revision"], report["target_revision"]) == ("current-12", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-12", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == old
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:
@@ -617,7 +617,7 @@ async def test_version_13_assigned_work_waits_for_a_checked_plan_after_upgrade(t
         connection.execute("UPDATE zeek_schema_version SET version_num='current-13'")
     original = data.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(AppSettings(data_dir=tmp_path)).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-13", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-13", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     async with planner(tmp_path, proposals) as (_, client, _, _, release):
         release.set()
@@ -669,7 +669,7 @@ async def test_current_22_upgrade_keeps_ordinary_memories_out_of_coordination(
         conn.commit()
     original = db.read_bytes()
     report = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (report["source_revision"], report["target_revision"]) == ("current-22", "current-25")
+    assert (report["source_revision"], report["target_revision"]) == ("current-22", "current-26")
     assert (Path(report["original_directory"]) / "zeek.db").read_bytes() == original
     app = create_app(settings, start_executor=False)
     async with app.router.lifespan_context(app), open_local(app) as client:

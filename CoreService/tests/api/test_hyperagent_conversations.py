@@ -104,7 +104,7 @@ async def test_upgrading_old_histories_keeps_each_as_a_separate_conversation(tmp
         database.execute("DROP TABLE zeek_hyper_conversations")
         database.execute("UPDATE zeek_schema_version SET version_num='current-23'")
     upgrade = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
-    assert (upgrade["source_revision"], upgrade["target_revision"]) == ("current-23", "current-25")
+    assert (upgrade["source_revision"], upgrade["target_revision"]) == ("current-23", "current-26")
     reopened = create_app(settings, start_executor=False)
     async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:
         chats = (await http.get(ROOT + "/conversations")).json()["items"]
@@ -154,7 +154,7 @@ async def test_current_24_upgrade_preserves_a_chat_with_multiple_goals(tmp_path)
     upgraded = await asyncio.to_thread(DatabaseMaintenance(settings).upgrade)
     assert (upgraded["source_revision"], upgraded["target_revision"]) == (
         "current-24",
-        "current-25",
+        "current-26",
     )
     reopened = create_app(settings, start_executor=False)
     async with reopened.router.lifespan_context(reopened), open_local(reopened) as http:

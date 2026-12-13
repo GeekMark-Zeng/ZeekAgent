@@ -95,7 +95,12 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
 from zeekagent.modules.storage.internal.persistence.memory_tables import memory_scope_index
 from zeekagent.modules.storage.internal.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-25"
+SCHEMA_REVISION = "current-26"
+PREVIOUS_FRAMEWORK = {
+    "langgraph": "1.2.14",
+    "langgraph-checkpoint": "4.2.0",
+    "langgraph-checkpoint-sqlite": "3.1.1",
+}
 UPGRADE_SOURCES = frozenset(
     {
         "current-11",
@@ -112,6 +117,7 @@ UPGRADE_SOURCES = frozenset(
         "current-22",
         "current-23",
         "current-24",
+        "current-25",
     }
 )
 schema_version = Table(
@@ -173,7 +179,9 @@ def require_current_database(
             stored = connection.execute(
                 "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)
             ).fetchone()
-            if stored is not None and json.loads(stored[0]) != framework_versions():
+            saved = json.loads(stored[0]) if stored is not None else None
+            legacy = revision[0] != SCHEMA_REVISION and saved == PREVIOUS_FRAMEWORK
+            if stored is not None and not legacy and saved != framework_versions():
                 raise DatabaseFormatError(
                     "The saved framework state does not match the installed runtime. "
                     "Use a compatible runtime or a verified compatible backup."
@@ -182,7 +190,7 @@ def require_current_database(
             if revision and revision[0] in UPGRADE_SOURCES:
                 raise DatabaseFormatError(
                     "Stop the service and run 'database upgrade' on this data directory "
-                    "to install the coordination schema and preserve the original database.",
+                    "to migrate the database and preserve the original.",
                     maintenance_action="upgrade",
                 )
             if revision != ("current-10",):
@@ -203,6 +211,10 @@ def require_current_database(
                 "The coordination schema is incomplete. Restore a verified database copy."
             )
         if revision == (SCHEMA_REVISION,):
+            if "task_path" not in {r[1] for r in connection.execute("PRAGMA table_info(writes)")}:
+                raise DatabaseFormatError(
+                    "Checkpoint write metadata is incomplete. Restore a verified copy."
+                )
             for table, required in (
                 (
                     "zeek_workspaces",

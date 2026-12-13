@@ -12,13 +12,29 @@ from fastmcp.client.group import ClientGroup
 from langchain.mcp import MCPAdapter, as_langchain_tool
 from langchain.mcp.adapter import MCPAdapterTarget
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import BaseTool
+from langchain_core.tools import BaseTool, ToolException
 from pydantic import BaseModel, JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.capabilities.mcp.internal.integrations.mcp_notifications import watch_catalog
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
+
+
+def preserve_transport_errors(tool: BaseTool) -> None:
+    # LangChain 1.6 wraps both server replies and missing replies as ToolException.
+    # Only the former can settle an operation. Propagate the transport cause so the
+    # receipt and recovery layers can distinguish a lost response from a tool error.
+    handler = tool.handle_tool_error
+    if not callable(handler):
+        raise RuntimeError("Unsupported MCP tool error handler.")
+
+    def handle(error: ToolException) -> Any:
+        if isinstance(error.__cause__, Exception):
+            raise error.__cause__
+        return handler(error)
+
+    tool.handle_tool_error = handle
 
 
 @dataclass
@@ -267,6 +283,8 @@ class McpSession:
                 413,
             )
         discovered = [await as_langchain_tool(tool, adapter.client) for tool in remote]
+        for tool in discovered:
+            preserve_transport_errors(tool)
         outputs = {tool.name: tool.output_schema for tool in remote}
         catalog: list[dict[str, Any]] = [
             {

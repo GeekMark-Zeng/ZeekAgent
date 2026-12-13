@@ -31,13 +31,16 @@ from zeekagent.modules.storage.internal.persistence.checkpoint_payloads import (
     schema_statements,
     store_payload,
 )
+from zeekagent.modules.storage.internal.persistence.checkpoint_retention import (
+    SUPPORTED_SQLITE_SAVER,
+)
 
 
 class PayloadSqliteSaver(AsyncSqliteSaver):
     async def setup(self) -> None:
         if getattr(self, "_payloads_ready", False):
             return
-        if version("langgraph-checkpoint-sqlite") != "3.1.1":
+        if version("langgraph-checkpoint-sqlite") != SUPPORTED_SQLITE_SAVER:
             raise RuntimeError(
                 "Checkpoint payload storage requires the validated SQLite saver version."
             )
@@ -68,7 +71,7 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
         async with self.conn.execute(
             "SELECT task_id, channel, type, value FROM writes "
             "WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ? "
-            "ORDER BY task_id, idx",
+            "ORDER BY task_path, task_id, idx",
             key,
         ) as cursor:
             rows = await cursor.fetchall()
@@ -192,15 +195,17 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
         config: RunnableConfig,
         writes: Sequence[tuple[str, Any]],
         task_id: str,
+        task_path: str,
     ) -> None:
         values = config["configurable"]
         query = (
             "INSERT INTO writes (thread_id, checkpoint_ns, checkpoint_id, task_id, "
-            "idx, channel, type, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "idx, channel, type, value, task_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id, task_id, idx) "
         )
         query += (
-            "DO UPDATE SET channel = excluded.channel, type = excluded.type, value = excluded.value"
+            "DO UPDATE SET channel = excluded.channel, type = excluded.type, "
+            "value = excluded.value, task_path = excluded.task_path"
             if all(channel in WRITES_IDX_MAP for channel, _ in writes)
             else "DO NOTHING"
         )
@@ -217,6 +222,7 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
                     channel,
                     kind,
                     blob,
+                    task_path,
                 ),
             )
         await self.conn.executemany(query, parameters)

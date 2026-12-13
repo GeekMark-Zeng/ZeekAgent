@@ -223,4 +223,4 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 ## 数据和验证边界
 
-当前数据库为 `current-25`。旧格式需在停服后离线升级。维护、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)。
+当前数据库为 `current-26`。旧格式需在停服后离线升级。维护、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)。

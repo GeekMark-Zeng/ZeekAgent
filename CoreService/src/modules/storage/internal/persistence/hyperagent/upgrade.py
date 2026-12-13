@@ -1,5 +1,6 @@
 """Install the coordination format on an offline copy using the runtime's table definitions."""
 
+import json
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
@@ -17,6 +18,7 @@ from zeekagent.domain.workspace_profile import PROFILE_CHECK_INTERVAL, RECENT_WO
 from zeekagent.modules.storage.internal.persistence.checkpoint_payload_validation import (
     validate_payloads,
 )
+from zeekagent.modules.storage.internal.persistence.checkpoint_retention import SCHEMA
 from zeekagent.modules.storage.internal.persistence.conversation_tables import (
     live_workspace_name_index,
     workspace_aliases,
@@ -24,6 +26,7 @@ from zeekagent.modules.storage.internal.persistence.conversation_tables import (
 )
 from zeekagent.modules.storage.internal.persistence.database_schema import (
     SCHEMA_REVISION,
+    framework_versions,
     require_current_database,
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.context_tables import CONTEXT_TABLES
@@ -103,6 +106,21 @@ def install_coordination_tables(target: sqlite3.Connection) -> None:
 
     pending: tuple[Table, ...]
     revision = target.execute("SELECT version_num FROM zeek_schema_version").fetchone()[0]
+    # Only a staged copy may gain a checkpoint column. Existing writes retain their old
+    # (task_id, idx) ordering under the empty path, just like the native SQLite saver.
+    for table, required in SCHEMA.items():
+        actual = {r[1] for r in target.execute(f"PRAGMA table_info({table})")}
+        if table == "writes" and actual == required - {"task_path"}:
+            target.execute("ALTER TABLE writes ADD COLUMN task_path TEXT NOT NULL DEFAULT ''")
+        elif actual != required:
+            raise ValueError("The source checkpoint schema is incompatible.")
+    target.execute(
+        "UPDATE zeek_service_meta SET value_json = ? WHERE key = 'framework_versions'",
+        (json.dumps(framework_versions()),),
+    )
+    if revision == "current-25":
+        target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))
+        return
     if revision == "current-24":
         upgrade_conversations(target)
         target.execute("UPDATE zeek_schema_version SET version_num = ?", (SCHEMA_REVISION,))

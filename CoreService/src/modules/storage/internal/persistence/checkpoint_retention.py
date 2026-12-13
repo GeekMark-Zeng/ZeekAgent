@@ -11,7 +11,7 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.storage.internal.persistence.checkpoint_payloads import collection_statements
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins
 
-SUPPORTED_SQLITE_SAVER = "3.1.1"
+SUPPORTED_SQLITE_SAVER = "3.2.0"
 SCHEMA = {
     "checkpoints": {
         "thread_id",
@@ -27,6 +27,7 @@ SCHEMA = {
         "checkpoint_ns",
         "checkpoint_id",
         "task_id",
+        "task_path",
         "idx",
         "channel",
         "type",

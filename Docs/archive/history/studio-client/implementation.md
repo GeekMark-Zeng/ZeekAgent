@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 构建依赖与服务端兼容性
+
+Windows 打包链更新 cross-spawn 和 tar，单独限定 minimatch 的 9、10 系依赖，保留旧 asar 需要的回调式 glob。归档与解包、路径过滤和生成目录保护通过。CoreService 的新检查点格式必须离线迁移，客户端继续展示服务端给出的维护操作，未改变权限或启动时自动写入旧库。[升级说明](../../../implementation/core-service/storage-and-recovery.md)
+
 ## 2026-12-13 二级页面表单与资源详情
 
 通用表单原先将未填写的选填项渲染成虚线按钮，字段启用后改变行高，部分空值还需再次操作。已改为直接编辑，按实际可用宽度排列名称和类型等短字段，长文本独占一行。资源表单共享一个 JSON 入口，凭据采用专用掩码输入。继承、保存范围、MCP 传输与环境变量均保持原有请求约束。智能体、技能、MCP、插件和记忆抽屉直接显示关键属性，技术原文按需读取。[操作说明](../../../implementation/studio-client/panels-and-trace.md#创建和编辑资源)

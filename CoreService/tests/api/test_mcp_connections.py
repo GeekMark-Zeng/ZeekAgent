@@ -6,6 +6,7 @@ import httpx
 import httpx2
 import pytest
 from fastmcp import FastMCP
+from fastmcp.utilities.asgi_transport import StreamingASGITransport
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_approvals import decide
@@ -25,7 +26,8 @@ async def connections_api(tmp_path, request):
         return "ready"
 
     remote = server.http_app(path="/mcp", json_response=True, stateless_http=True)
-    backend = httpx2.ASGITransport(app=remote)
+    # Catalog subscriptions return a live event stream before tools/list can start.
+    backend = StreamingASGITransport(remote)
     sent = []
 
     class Observe(httpx2.AsyncBaseTransport):
@@ -48,7 +50,7 @@ async def connections_api(tmp_path, request):
     entered, stop = asyncio.Event(), asyncio.Event()
 
     async def run_server():
-        async with remote.router.lifespan_context(remote):
+        async with remote.router.lifespan_context(remote), backend:
             entered.set()
             await stop.wait()
 

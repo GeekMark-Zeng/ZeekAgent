@@ -76,7 +76,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         task_id: str,
         task_path: str = "",
     ) -> None:
-        await self._settle(lambda: self._write_payloads(config, writes, task_id))
+        await self._settle(lambda: self._write_payloads(config, writes, task_id, task_path))
 
     async def aput_fenced(
         self,
@@ -98,7 +98,9 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         task_id: str,
         task_path: str = "",
     ) -> None:
-        await self._settle(lambda: self._write_payloads(config, writes, task_id), lease=lease)
+        await self._settle(
+            lambda: self._write_payloads(config, writes, task_id, task_path), lease=lease
+        )
 
     async def adelete_thread(self, thread_id: str) -> None:
         await self._settle(lambda: self._delete_payload_thread(thread_id))

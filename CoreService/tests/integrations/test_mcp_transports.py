@@ -5,6 +5,7 @@ import sys
 import httpx2
 import pytest
 from fastmcp import FastMCP
+from fastmcp.utilities.asgi_transport import StreamingASGITransport
 from mcp.shared.exceptions import MCPError
 
 from tests.persistence.test_credentials import database as database
@@ -44,7 +45,7 @@ async def test_native_http_mcp_uses_rotated_credentials_on_a_held_connection(ser
 
     app = server.http_app(path="/mcp", json_response=True, stateless_http=True)
     requests = []
-    backend = httpx2.ASGITransport(app=app)
+    backend = StreamingASGITransport(app)
 
     class Observe(httpx2.AsyncBaseTransport):
         async def handle_async_request(self, request):
@@ -58,7 +59,7 @@ async def test_native_http_mcp_uses_rotated_credentials_on_a_held_connection(ser
             "auth": {"type": "bearer", "credential_ref": credential.body["id"]},
         }
     )
-    async with app.router.lifespan_context(app):
+    async with app.router.lifespan_context(app), backend:
         client = await native_client(definition, service, None, approved, transport=Observe())
         revoked = False
         with pytest.raises(MCPError) as closed:

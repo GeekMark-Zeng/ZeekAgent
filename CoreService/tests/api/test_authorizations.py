@@ -11,6 +11,7 @@ import httpx
 import httpx2
 import pytest
 from fastmcp import FastMCP
+from fastmcp.utilities.asgi_transport import StreamingASGITransport
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
@@ -142,11 +143,11 @@ async def oauth_api(tmp_path):
         return "ready"
 
     remote = server.http_app(path="/mcp", stateless_http=True, json_response=True)
-    provider.backend = httpx2.ASGITransport(app=remote)
+    provider.backend = StreamingASGITransport(remote)
     entered, stop = asyncio.Event(), asyncio.Event()
 
     async def serve():
-        async with remote.router.lifespan_context(remote):
+        async with remote.router.lifespan_context(remote), provider.backend:
             entered.set()
             await stop.wait()
 
