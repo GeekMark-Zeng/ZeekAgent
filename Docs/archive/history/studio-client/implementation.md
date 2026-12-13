@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 单工作区正式交付的答复摘要
+
+直接结案的单工作区委托可以没有独立的汇总文本。消息流现在保留正式通知附带的来源，只对当前交付且仅有一个可定位来源的情况读取对应答复。必须匹配会话、消息、角色、状态、版本与内容摘要。多来源和历史交付仍保留原来的查看方式。阶段摘要优先保留运行结果、入口和限制，去掉进程编号，无需另调模型。用 sundial-1213c 原会话在 Windows 生产包核对两条阶段消息、最终答复与双向跳转。
+
 ## 2026-12-13 委托失败后的模型配置变更提示
 
 在旧消息的服务商凭据或允许的调用目标发生变化后，主动重试仍受原消息绑定限制。服务端返回 403 和独立原因，客户端提示切回原配置或在新会话重新发送，保留原消息，不自动转发历史。服务端 13 项会话与派工回归、客户端 3 项认证和重试回归、静态类型检查及中文检查通过。

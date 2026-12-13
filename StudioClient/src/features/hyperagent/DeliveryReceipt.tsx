@@ -5,6 +5,7 @@ import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { useTranscriptHistory } from "./use-transcript-history";
 import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
+import { WorkspaceReplyContent } from "./WorkspaceReplyContent";
 
 const previousRollupSuffix = "The versioned workspace findings and verification evidence are attached below.";
 
@@ -71,6 +72,12 @@ export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
       .replace("{count}", count)
     : briefWorkspaceSummary(original);
   const sources = records(decision.citations).map(citation => record(citation.source));
+  // A single workspace can complete directly, without a separate coordinator synthesis.
+  const previews = records(receipt.stage_previews);
+  const candidate = previews[0];
+  const soleReply = current && !decision.status && !sources.length && receipt.source_count === 1 &&
+    previews.length === 1 && candidate.kind === "message" && candidate.session_id && candidate.workspace_id &&
+    candidate.id && candidate.version && candidate.digest ? candidate : undefined;
   const skipped = number(receipt.unverified_optional_count);
   return (
     <CoordinatorReply id={`delivery-${text(receipt.id)}`} sentAt={text(receipt.published_at)}>
@@ -79,10 +86,12 @@ export function DeliveryReceipt({ receipt, current, completion, lookupEpoch }: {
         <strong>{t(current ? "Objective delivered" : "Previously delivered")}</strong>
       </header>
       {summary && <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>}
+      {soleReply && <WorkspaceReplyContent source={soleReply} brief textOnly />}
       {skipped > 0 && <small className="hyper-muted">
         {t("{count} optional not delivered").replace("{count}", String(skipped))}
       </small>}
-      {lookupEpoch && receipt.id && !sources.some(source => source.session_id && source.workspace_id)
+      {soleReply ? <WorkspaceSessionLinks sources={[soleReply]} />
+        : lookupEpoch && receipt.id && !sources.some(source => source.session_id && source.workspace_id)
         ? <ReceiptWorkspaces id={text(receipt.id)} epoch={lookupEpoch} />
         : <WorkspaceSessionLinks sources={sources} />}
     </CoordinatorReply>

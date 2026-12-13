@@ -239,6 +239,82 @@ it("shows a concise workspace update and opens its original conversation", async
   expect(log.queryByRole("button", { name: "Open workspace report" })).toBeNull();
 });
 
+const delivered = {
+  id: "delivered", objective_id: "rooms", state: "recorded", purpose: "final", source_count: 1,
+  published_at: "2026-12-13T12:31:15Z", semantic_revision: 1,
+  stage_previews: [{ id: "answer", kind: "message", version: 2, digest: "sha256:original",
+    session_id: "session", workspace_id: "workspace", workspace_name: "Rooms" }],
+};
+
+function renderSingleDelivery(digest: string, answer: string) {
+  const receipt = { id: delivered.id, published_at: delivered.published_at, outcome_count: 1 };
+  bridge.request.mockImplementation(async op => {
+    if (op === "listHyperNotifications") return ok({ items: [delivered] });
+    if (op === "listHyperObjectiveInputs") return ok({ items: [{ id: "input", completions: [receipt] }] });
+    if (op === "getMessage") return ok({ id: "answer", role: "assistant", status: "completed",
+      session_id: "session", version: 2, content_digest: digest, content_blocks: [{ type: "text", text: answer }] });
+    return ok({ items: [] });
+  });
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", completion: receipt }} />);
+}
+
+it("summarizes the pinned result when one workspace delivers without a separate synthesis", async () => {
+  renderSingleDelivery("sha256:original", [
+    "Booking system completed.",
+    "- **Entry:** `rooms/booking.py`.",
+    "- Implementation: " + "room selection ".repeat(22) + ".",
+    "- **Tests:** 9 passed.",
+    "- **Benchmark:** 10,000 bookings in 38.847 seconds, 257.4 bookings/s.",
+    "- **Limitations:** UTC only.",
+  ].join("\n"));
+  await screen.findByText(/257\.4 bookings/);
+  const bubble = screen.getByText("Objective delivered").closest<HTMLElement>(".message.assistant")!;
+  expect(bubble.textContent).toContain("rooms/booking.py");
+  expect(bubble.textContent).toContain("9 passed");
+  expect(bubble.textContent).toContain("UTC only");
+  expect(bubble.textContent).not.toContain("room selection");
+  expect(within(bubble).getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+  expect(bridge.request.mock.calls.some(([op]) => op === "listHyperNotificationSources")).toBe(false);
+});
+
+it("does not substitute an edited workspace reply for the verified delivery", async () => {
+  renderSingleDelivery("sha256:edited", "Unrelated edited version.");
+  await screen.findByRole("button", { name: "Open workspace conversation · Rooms" });
+  expect(bridge.request.mock.calls.some(([op]) => op === "getMessage")).toBe(true);
+  expect(screen.queryByText("Unrelated edited version.")).toBeNull();
+});
+
+it("keeps the measurement when a standalone process reference follows the test command", async () => {
+  const source = {
+    kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
+    label: "Delivered a booking CLI. Test command `python -m unittest -v test_rooms.py` passed 8/8, "
+      + "process `process_bb65f6eedc594dca99337a122b31223a`; " + "Internal detail. ".repeat(18)
+      + "Measured 246.2 bookings/s. Limitation: UTC only.",
+  };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/Delivered a booking CLI/)).closest(".message.assistant")!;
+  expect(reply.textContent).not.toContain("process_");
+  expect(reply.textContent).toContain("python -m unittest -v test_rooms.py");
+  expect(reply.textContent).toContain("246.2 bookings/s");
+});
+
+it("prioritizes numeric results over a long implementation preamble in a stage update", async () => {
+  const label = "Applied the changes and verified " + "independent relationships, ".repeat(5)
+    + "then checked stored quantities. All 9 tests passed. Measured 257.4 bookings/s. Limitation: UTC only.";
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const log = await screen.findByRole("log");
+  await within(log).findByText(/UTC only/);
+  expect(log.textContent).toContain("9 tests passed");
+  expect(log.textContent).toContain("257.4 bookings/s");
+  expect(log.textContent).not.toContain("independent relationships");
+});
+
 it("keeps measured results and caveats in a short update without exposing process handles", async () => {
   const source = {
     kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",

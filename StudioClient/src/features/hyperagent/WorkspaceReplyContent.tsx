@@ -17,10 +17,11 @@ export function workspaceReplyProse(value: unknown) {
   }).join("\n\n");
 }
 
-export function WorkspaceReplyContent({ source, fallback, brief = false }: {
+export function WorkspaceReplyContent({ source, fallback, brief = false, textOnly = false }: {
   source: RecordValue;
   fallback?: string;
   brief?: boolean;
+  textOnly?: boolean;
 }) {
   const t = useTranslation();
   const id = text(source.id);
@@ -37,6 +38,7 @@ export function WorkspaceReplyContent({ source, fallback, brief = false }: {
   const answer = blocks.filter(block => block.type === "text").map(block => text(block.text)).join("\n\n");
   const prose = brief ? workspaceReplyProse(answer) || workspaceReplyProse(fallback) :
     answer.replace(artifactImage, "").trim() || fallback;
+  if (textOnly) return prose ? <MarkdownMessage text={brief ? briefWorkspaceReport(prose) : prose} /> : null;
   const visuals = new Set(blocks.filter(block => block.type === "image" || block.type === "artifact")
     .map(block => text(record(block).artifact_id)).filter(Boolean));
   for (const match of answer.matchAll(artifactImage)) visuals.add(match[1]);

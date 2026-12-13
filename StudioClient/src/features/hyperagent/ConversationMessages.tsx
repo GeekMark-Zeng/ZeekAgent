@@ -116,7 +116,10 @@ export const ConversationMessages = memo(function ConversationMessages({
     if (row.purpose === "final" && row.state === "recorded") {
       const id = text(row.id);
       const receipt = deliveries.get(id) || (completion.id === id ? completion : row);
-      deliveries.set(id, { ...receipt, objective_id: goal, semantic_revision: row.semantic_revision });
+      deliveries.set(id, {
+        ...receipt, objective_id: goal, semantic_revision: row.semantic_revision,
+        source_count: row.source_count, stage_previews: row.stage_previews,
+      });
       continue;
     }
     if (!hasCoordinationUpdate(row, goal)) continue;
