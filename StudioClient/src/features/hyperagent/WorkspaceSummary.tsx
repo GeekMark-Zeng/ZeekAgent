@@ -6,6 +6,7 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
+const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff09])/giu;
 const measuredCommand = /[ \t]*\x60(?:python3?|node|npm|pytest)\s+[^\x60\n]+\x60(?=\s*(?:\u901a\u8fc7|\u4ee5\u79cd))/gu;
 const blocker = /\b(blocked|incomplete|unverified|unresolved|unable)\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a/iu;
 const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae/iu;
@@ -13,7 +14,7 @@ const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|
 
 // Prefer ordered excerpts with measured outcomes and limitations over command metadata.
 export function briefWorkspaceReport(value: string) {
-  const cleaned = value.slice(0, 4096).replace(processReference, "").trim();
+  const cleaned = value.slice(0, 4096).replace(trailingReceipt, "").replace(processReference, "").trim();
   if (cleaned.length <= summaryLimit) return cleaned;
   const sentences = cleaned
     .replace(measuredCommand, "")

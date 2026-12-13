@@ -5,6 +5,10 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 会议室预约第二轮与执行摘要
+
+通过生产构建在新会话的空目录复测。对话收到两次阶段成果和一次阻塞汇报。工作区执行 10 分 38 秒，调用工具成功 41/42，消耗 1,468,287 Token。执行完成时仍有未通过的验收项，汇总分别呈现两种状态。解决了命令与进程编号同处括号时摘要露出内部编号的问题。21 项消息回归通过，生产构建重启后复查了原会话。详见[两次实测、产物核对与原始回放](../../verification/core-service/sundial-hyperagent-2026-12-13.md)。
+
 ## 2026-12-13 HyperAgent 工作区权限和实测回报
 
 通过 Windows 上正在运行的开发客户端，用 gpt-6-luna 在已登记的 ZeekTest 工作区发送一次会议室预约系统开发任务。手动确认一次唯一候选工作区，未另选权限或追加消息。产生一个目标和一张工单，工单与实际 Run 都使用工作区权限。工作区运行 12 分 44 秒，共 2,356,632 Token，统计不含协调器。工具调用成功 67/69。两次失败分别是技能 ID 抄错和精确替换缩进不符，后续都完成了相应操作。首份成果在工作区启动约 4 分 17 秒后进入对话，执行结算后约 0.22 秒发布汇总。通过原会话链接和派工署名验证了双向跳转。

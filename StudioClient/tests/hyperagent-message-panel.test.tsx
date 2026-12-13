@@ -257,6 +257,20 @@ it("keeps measured results and caveats in a short update without exposing proces
   expect(reply.textContent!.length).toBeLessThan(250);
 });
 
+it("keeps a validation command beside a measurement but drops its internal handle", async () => {
+  const source = {
+    kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
+    label: "9/9 passed \uff08python -m unittest -v\uff0cprocess_83d64630159c4f2d82492d6d8727d3c9\uff09."
+      + " Measured 1,856.61 bookings/s (\x60python benchmark.py\x60, process_c7b4f0976c534573a8fa400f9c2536bc).",
+  };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  expect((await screen.findByText(/9\/9 passed/)).textContent).toBe(
+    "9/9 passed \uff08python -m unittest -v\uff09. Measured 1,856.61 bookings/s (python benchmark.py).",
+  );
+});
+
 it("shows incomplete verification on the finished task and retires only its earlier pending label", async () => {
   const report = {
     id: "early", objective_id: "release", purpose: "workspace_report", state: "recorded",
