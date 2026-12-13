@@ -76,9 +76,12 @@ def test_missing_effort_settings_do_not_change_old_profile_serialization():
     assert "reasoning_effort_levels" not in profile.model_dump(mode="json")
 
 
-async def test_declared_images_override_static_model_metadata_in_native_agent(credentials):
-    # Route this identifier to a mock endpoint; no real model capability is claimed.
-    stale_name = "gpt-3.5-turbo"
+async def test_declared_images_override_static_model_metadata_in_native_agent(credentials, monkeypatch):
+    # The live SDK catalog can retire models. Supply a stale entry to the real chat adapter.
+    from langchain_openai.data._profiles import _PROFILES
+
+    stale_name = "test-stale-vision"
+    monkeypatch.setitem(_PROFILES, stale_name, {"image_inputs": False})
     baseline = ChatOpenAI(model=stale_name, api_key="unused")
     assert baseline.profile["image_inputs"] is False
     selected = binding("openai_chat")
