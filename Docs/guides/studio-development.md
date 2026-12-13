@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-05
+reviewed: 2026-12-13
 ---
 
 # Studio 桌面开发与分发
@@ -12,6 +12,8 @@ reviewed: 2026-11-05
 会话列表上方的搜索按钮统一查询标题和消息内容，字号可在常规设置中拖动滑杆按整数像素调整；入口、分页与取消保护见[会话搜索与整体字号](../implementation/studio-client/conversation-search-and-typography.md)。
 
 ## 开发启动
+
+客户端构建采用 Vite 8 和 Rolldown，React、停靠面板、工作流与服务契约单独分包，语法高亮按需加载。升级后应同时检查生产构建与 `npm run test:desktop-live`，包括开发模式下的 Fast Refresh、窗口缩放、隐藏标签、键盘导航和内置服务重启。不要通过放开 CSP 或禁用渲染进程沙箱来解决开发脚本加载问题。
 
 首轮支持 Windows x64。需要 Node.js 22.12 或以上、npm 和 uv 0.13.15 或以上。内置服务使用 CPython 3.12.16。默认浏览器验证复用 Electron 自带 Chromium，显式 WebKit 和 Node 在构建时准备；不再需要 WebView2 SDK／Runtime、专属 C++ 编译链或 Rust/Cargo。最终用户使用完整安装包，不需要自行安装 Python 或 Node。
 

@@ -6,14 +6,30 @@ const reactPlugins = react();
 for (const plugin of reactPlugins) {
   const transform = plugin.transformIndexHtml;
   if (!transform) continue;
-  const handler =
-    typeof transform === "function"
-      ? transform
-      : "handler" in transform
-        ? transform.handler
-        : transform.transform;
+  const handler = typeof transform === "function" ? transform : transform.handler;
   // Let Vite externalize the refresh preamble before the desktop CSP applies.
   plugin.transformIndexHtml = { order: "pre", handler };
+}
+
+const validatorGroups = new Map(
+  operations.map(({ id, group }) => [id, group.toLowerCase()]),
+);
+
+function chunkName(moduleId: string) {
+  const id = moduleId.replaceAll("\\", "/");
+  const validator = id.match(/\/contracts\/validators\/([^/]+)\.js$/)?.[1];
+  if (validator) return `validate-${validatorGroups.get(validator) || "other"}`;
+  if (
+    id.includes("/contracts/schemas-") ||
+    id.endsWith("/contracts/operations.json")
+  )
+    return "service-contract";
+  if (id.includes("/@xyflow/") || id.includes("/d3-")) return "workflow-engine";
+  if (id.includes("/dockview")) return "docking-engine";
+  // Keep the full grammar registry lazy when a source file is first opened.
+  if (id.includes("/highlight.js/")) return null;
+  if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react-runtime";
+  return id.includes("/node_modules/") ? "ui-vendor" : null;
 }
 
 export default defineConfig({
@@ -35,31 +51,11 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          const validator = id.match(
-            /\/contracts\/validators\/([^/]+)\.js$/,
-          )?.[1];
-          if (validator)
-            return `validate-${operations.find((operation) => operation.id === validator)?.group.toLowerCase() || "other"}`;
-          if (
-            id.includes("/contracts/schemas-") ||
-            id.endsWith("/contracts/operations.json")
-          )
-            return "service-contract";
-          if (id.includes("/@xyflow/") || id.includes("/d3-"))
-            return "workflow-engine";
-          if (id.includes("/dockview")) return "docking-engine";
-          // Keep the full grammar registry lazy when a source file is first opened.
-          if (id.includes("/highlight.js/")) return undefined;
-          if (
-            id.includes("/node_modules/react/") ||
-            id.includes("/node_modules/react-dom/") ||
-            id.includes("/node_modules/scheduler/")
-          )
-            return "react-runtime";
-          if (id.includes("/node_modules/")) return "ui-vendor";
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [{ name: chunkName }],
         },
       },
     },

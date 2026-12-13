@@ -768,7 +768,13 @@ function mountOverflowMenu() {
   const { api } = mount();
   act(() => api.getPanel("trace")!.api.setActive());
   const group = api.getPanel("trace")!.group;
-  fireEvent.scroll(group.element.querySelector(".dv-tabs-container")!);
+  const strip = group.element.querySelector(".dv-tabs-container")!;
+  // Dockview rechecks overflow after a microtask. jsdom does not derive scroll geometry from DOMRects.
+  Object.defineProperties(strip, {
+    clientWidth: { value: 100, configurable: true },
+    scrollWidth: { value: 340, configurable: true },
+  });
+  fireEvent.scroll(strip);
   fireEvent.click(
     group.element.querySelector(".dv-tabs-overflow-dropdown-default")!,
   );

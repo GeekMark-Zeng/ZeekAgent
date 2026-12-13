@@ -5,9 +5,13 @@ reviewed: 2026-12-13
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-13 客户端与构建工具升级
+
+React 和 React DOM 升到 19.3.1，Dockview 升到 8.11.1，Vite 升到 8.4.2，使用 Rolldown 按功能和服务操作分组。开发模式的刷新脚本仍由 Vite 外置，未放开内容安全策略。离线测试首轮 1,567 项通过，47 项按环境跳过。唯一失败是 jsdom 未提供新版标签栏二次测量所用的滚动宽度，补齐几何数据后键盘导航单项通过。Electron 原生弹窗、Diff、草稿、工作流、表单和开发模式热刷新通过。Windows 生产包启动后实际打开了升级前的工作区会话和 12 个历史检查点。
+
 ## 2026-12-13 独立校验浏览器运行时
 
-更新 Electron 45.7.0、Playwright 1.66.0、WebKit 2405、CPython 3.12.16。Node 26.15.0 按官方 Windows x64 SHA-256 固定，构建缓存和新下载均验签摘要。受控页面弹窗仍要求精确版本、单一原生处理器与页面归属。客户端浏览器 23 项、服务端浏览器 89 项、内置服务 6 项通过，损坏下载不会替换旧运行时。[开发指南](../../../guides/studio-development.md)
+更新 Electron 45.7.0、Playwright 1.66.0、WebKit 2405、CPython 3.12.16。Node 26.15.0 按官方 Windows x64 SHA-256 固定，构建缓存和新下载均校验文件摘要。受控页面弹窗仍要求精确版本、单一原生处理器与页面归属。客户端浏览器 23 项、服务端浏览器 89 项、内置服务 6 项通过，损坏下载不会替换旧运行时。[开发指南](../../../guides/studio-development.md)
 
 ## 2026-12-13 构建依赖与服务端兼容性
 
