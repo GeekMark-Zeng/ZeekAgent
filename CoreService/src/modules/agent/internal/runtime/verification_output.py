@@ -338,6 +338,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                             "Complete only the missing descriptions for these pinned observations."
                         ) from None
                     if assertions is not None and assertions.capture(candidate, error):
+                        if issued_index and self.receipt_lookup:
+                            await assertions.offer_index_confirmation(
+                                issued_index, self.receipt_lookup
+                            )
                         if self.command_inputs is not None:
                             await assertions.classify(self.command_inputs)
                         raise InvalidVerificationReport(
@@ -665,6 +669,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "No execution tools are available."
                     )
                     patch_context = assertions.context()
+                    if assertions.confirmations:
+                        instruction += (
+                            " A confirm_assertion_index indicates an unavailable item index. "
+                            "Return that exact reference to confirm the original observation "
+                            "and repair its index, or null to leave it unverified."
+                        )
                 elif criteria.original is not None:
                     schema = GoalCriterionPatch
                     instruction = (

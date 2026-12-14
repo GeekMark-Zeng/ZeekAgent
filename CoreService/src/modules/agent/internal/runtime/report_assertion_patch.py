@@ -9,8 +9,10 @@ from pydantic import Field, ValidationError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_coverage import AssertionReference
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
+from zeekagent.modules.agent.internal.runtime.report_receipt_guard import PROCESS_ID, ReceiptLookup
 from zeekagent.modules.agent.internal.runtime.report_references import (
     complete_verification_references,
 )
@@ -50,6 +52,76 @@ class ReportAssertionGuard:
         self.pending = False
         self.references = LocalReferences("receipt", ())
         self.receipt_only: set[str] = set()
+        self.confirmations: dict[tuple[int, int], AssertionReference] = {}
+
+    async def offer_index_confirmation(self, issued: EvidenceIndex, lookup: ReceiptLookup) -> None:
+        """An unavailable item index may conflict with a *valid* assertion in the same item.
+
+        Ask the original reviewer to confirm that exact citation. Never infer a process
+        from a similar ID, discard a known receipt or substitute a sibling's assertion.
+        """
+        assert self.original is not None
+        aggregate = self.original.get("process_ids")
+        if not isinstance(aggregate, list) or not issued.references:
+            return
+        candidates = {}
+        for i, j in self.sites:
+            item = self.original["acceptance_items"][i]
+            ids = item.get("process_ids")
+            refs = item["scenario"]["assertions"]
+            if not (
+                isinstance(ids, list)
+                and len(ids) == len(refs) == 1
+                and isinstance(ids[0], str)
+                and PROCESS_ID.fullmatch(ids[0])
+                and ids[0] not in aggregate
+            ):
+                continue
+            try:
+                ref = AssertionReference.model_validate(refs[j])
+            except ValueError:
+                continue
+            if (
+                ref.process_id not in aggregate
+                or ref.model_dump(mode="json", exclude_none=True) not in issued.references.values()
+            ):
+                continue
+            candidates[i, j] = (ids[0], ref)
+        if not candidates:
+            return
+        known = await lookup(frozenset(pid for pid, _ in candidates.values()), False)
+        passing = await lookup(frozenset(ref.process_id for _, ref in candidates.values()), True)
+        self.confirmations = {
+            site: ref
+            for site, (pid, ref) in candidates.items()
+            if pid not in known and ref.process_id in passing
+        }
+        if self.confirmations:
+            self.references = LocalReferences(
+                "receipt",
+                [
+                    *self.references.aliases,
+                    *(ref.process_id for ref in self.confirmations.values()),
+                ],
+            )
+
+    def _allowed(self, site: tuple[int, int], item: dict[str, Any]) -> dict[str, Any]:
+        if ref := self.confirmations.get(site):
+            alias = self.references.short(ref.process_id)
+            return {
+                "allowed_process_references": [alias],
+                "confirm_assertion_index": {
+                    **ref.model_dump(mode="json", exclude_none=True),
+                    "process_id": alias,
+                },
+            }
+        return {
+            "allowed_process_references": [
+                self.references.short(identifier)
+                for identifier in item.get("process_ids", [])
+                if identifier not in self.receipt_only
+            ]
+        }
 
     async def classify(self, lookup: CommandInputs) -> None:
         """Only consult scoped command metadata for malformed, explicitly listed sites."""
@@ -141,11 +213,7 @@ class ReportAssertionGuard:
                     "assertion_index": j,
                     "requirement": items[i]["requirement"],
                     "evidence": items[i]["evidence"],
-                    "allowed_process_references": [
-                        self.references.short(identifier)
-                        for identifier in items[i].get("process_ids", [])
-                        if identifier not in self.receipt_only
-                    ],
+                    **self._allowed((i, j), items[i]),
                     "receipt_only_references": [
                         self.references.short(identifier)
                         for identifier in items[i].get("process_ids", [])
@@ -208,13 +276,18 @@ class ReportAssertionGuard:
                 if value is not None:
                     parsed = AssertionReference.model_validate(value)
                     identifier = self.references.resolve(parsed.process_id)
-                    if identifier not in item.get("process_ids", []):
+                    reference = parsed.model_copy(update={"process_id": identifier})
+                    if site in self.confirmations:
+                        if reference != self.confirmations[site]:
+                            raise ValueError(
+                                "Confirm the original issued assertion exactly or return null."
+                            )
+                    elif identifier not in item.get("process_ids", []):
                         raise ValueError(
                             "An assertion correction cannot borrow another item's process."
                         )
                     if identifier in self.receipt_only:
                         raise ValueError("This command has no test source. Return null for it.")
-                    reference = parsed.model_copy(update={"process_id": identifier})
                 accepted[site] = reference
             except ValueError as error:
                 if first_error is None:
@@ -227,6 +300,8 @@ class ReportAssertionGuard:
         blocked = False
         for (i, j), reference in sorted((self.corrected | accepted).items(), reverse=True):
             item = result["acceptance_items"][i]
+            if (i, j) in self.confirmations:
+                item["process_ids"] = [reference.process_id] if reference is not None else []
             if reference is not None:
                 item["scenario"]["assertions"][j] = reference.model_dump(mode="json")
             else:
