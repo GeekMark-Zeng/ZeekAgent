@@ -461,6 +461,38 @@ it("keeps the purpose of a regression test in a stage update instead of its inte
   expect(bubble.textContent).not.toContain("unittest -v");
 });
 
+it("keeps a failing run heading and the check it identifies", async () => {
+  renderSingleDelivery("sha256:original", [
+    "Published CLI.",
+    "Context: " + "conflict detection ".repeat(20) + ".",
+    "Previous tests passed.",
+    "The latest run failed:",
+    "- \x60python -m unittest test_booking\x60",
+    "Limitations: UTC only.",
+  ].join("\n"));
+  await screen.findByText(/UTC only/);
+  const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
+  expect(bubble.textContent).toContain("latest run failed");
+  expect(bubble.textContent).toContain("python -m unittest test_booking");
+});
+
+it("pairs a working-directory heading with the actual CLI entry in a condensed reply", async () => {
+  renderSingleDelivery("sha256:original", [
+    "Released the scheduler.",
+    "Implementation: " + "conflict detection ".repeat(20) + ".",
+    "12 tests passed. Measured 369.7 bookings/s.",
+    "**\u8fd0\u884c\u5165\u53e3**\uff08\u5de5\u4f5c\u76ee\u5f55\u4e3a \x60schedule\x60\uff09\uff1a",
+    "- \u6d4b\u8bd5\uff1a\x60python -m unittest -v test_booking\x60",
+    "- CLI \u5e2e\u52a9\uff1a\x60python booking.py --help\x60",
+    "Limitations: UTC only.",
+  ].join("\n"));
+  await screen.findByText(/369\.7/);
+  const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
+  expect(bubble.textContent).toContain("schedule");
+  expect(bubble.textContent).toContain("python booking.py --help");
+  expect(bubble.textContent).not.toMatch(/\uff1a\u3002|unittest/u);
+});
+
 it("keeps sentences intact when condensing a long delivery into a conversational answer", async () => {
   renderSingleDelivery("sha256:original", [
     "The room scheduler is ready.",
@@ -681,6 +713,42 @@ it("keeps measured results and caveats in a short update without exposing proces
   expect(reply.textContent).toContain("Limitation: local databases only");
   expect(reply.textContent).not.toContain("process_");
   expect(reply.textContent!.length).toBeLessThan(250);
+});
+
+it.each([
+  ["an executor clause", "\u6700\u8fd1\u4e00\u6b21\u771f\u5b9e\u8fd0\u884c\u7531 process_0916603b21084a6daca352d8811d1685 "
+    + "\u6267\u884c\uff0c10 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7\uff0828.014 \u79d2\uff09\u3002",
+    "\u6700\u8fd1\u4e00\u6b21\u771f\u5b9e\u8fd0\u884c\uff0c10 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7\uff0828.014 \u79d2\uff09\u3002"],
+  ["a space-delimited receipt label", "1 \u9879\u901a\u8fc7\uff0c\u7528\u65f6 0.207 \u79d2\uff0cprocess_id "
+    + "\x60process_a3853df5274244858a483e0403b05daf\x60\u3002\u672a\u91cd\u8dd1\u5176\u4ed6\u6d4b\u8bd5\u3002",
+    "1 \u9879\u901a\u8fc7\uff0c\u7528\u65f6 0.207 \u79d2\u3002\u672a\u91cd\u8dd1\u5176\u4ed6\u6d4b\u8bd5\u3002"],
+  ["a receipt label next to a failure", "2 failed, process_id: process_0916603b21084a6daca352d8811d1685. Not verified.",
+    "2 failed. Not verified."],
+])("removes %s together with the internal process handle in an update", async (_, label, expected) => {
+  const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = await screen.findByText(/28\.014|0\.207|2 failed/u);
+  expect(bubble.textContent).toBe(expected);
+});
+
+it("keeps the scope of a successful targeted recheck ahead of earlier suite results", async () => {
+  const test = "test_two_independent_processes_compete_for_one_room_only_one_wins";
+  const scope = "\u672c\u6b21\u53ea\u4fee\u6539\u7ade\u4e89\u6d4b\u8bd5\uff0c"
+    + "\u672a\u91cd\u8dd1\u5176\u4ed6\u6d4b\u8bd5\u6216\u57fa\u51c6\u3002";
+  const label = "Contender observations: " + "Independent subprocess results. ".repeat(9)
+    + "\u5df2\u5b9a\u5411\u5b9e\u9645\u91cd\u8dd1\uff1a\x60python -m unittest -v test_booking.Tests." + test
+    + "\x60\uff0c1 \u9879\u901a\u8fc7\uff0c\u7528\u65f6 0.207 \u79d2\u3002"
+    + "\u6b64\u524d\u5b8c\u6574 10 \u9879\u6d4b\u8bd5\u5957\u4ef6\u901a\u8fc7\uff1b" + scope;
+  const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/0\.207/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain(scope);
+  expect(bubble.textContent).toContain("1 \u9879\u901a\u8fc7");
+  expect(bubble.textContent).not.toContain(test);
 });
 
 it("keeps a validation command beside a measurement but drops its internal handle", async () => {

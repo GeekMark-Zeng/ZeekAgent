@@ -6,7 +6,16 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
-const processLabel = /\bprocess_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\b\x60?/giu;
+const processHandle = String.raw`\x60?process_[a-f0-9]{32}\b\x60?`;
+const processLabel = new RegExp(
+  String.raw`\bprocess_id(?:[ \t]*[:=\uff1a][ \t]*|[ \t]+)${processHandle}`, "giu",
+);
+const terminalLabel = new RegExp(
+  String.raw`[,\uff0c][ \t]*${processLabel.source}(?=[ \t]*(?:[\uff1b\u3002;.!?\n]|$))`, "giu",
+);
+const executorClause = new RegExp(
+  String.raw`(\u8fd0\u884c)[ \t]*\u7531[ \t]*${processHandle}[ \t]*\u6267\u884c(?=\s*[,\uff0c\u3002])`, "gu",
+);
 const commandContext = /[(\uff08]\s*(?:cwd\s*=\s*[^;\uff1b()\uff08\uff09\n]+[;\uff1b]\s*)?process_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\x60?\s*[)\uff09]/giu;
 const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff09])/giu;
 const processTail = new RegExp(
@@ -51,9 +60,35 @@ const testResult = new RegExp(
 );
 const testLocation = /\u5728\s*\x60?[\w./-]+\x60?\s*\u65b0\u589e\s+\x60?test_[\w.]+\x60?\s*[:\uff1a]/u;
 
+const recheckScope = /\b(?:not (?:rerun|rechecked)|did not (?:rerun|repeat))\b|\u672a(?:\u91cd\u8dd1|\u590d\u6d4b|\u91cd\u590d\u6267\u884c)/iu;
+const targetedRun = new RegExp(
+  "((?:\u5b9a\u5411|\u4e13\u9879)(?:\u5b9e\u9645)?(?:\u6267\u884c|\u91cd\u8dd1|\u590d\u6d4b))" +
+  "[:\uff1a]?\\s*\\x60" + runner + "\\b[^\\x60\\n]{0,256}\\x60(?=[\uff0c,]\\s*\\d+\\s*\u9879\u901a\u8fc7)", "u",
+);
+
+// Keep an entry heading and its first non-test command together even when the heading
+// already contains a code span for the working directory.
+function readableEntries(parts: string[]) {
+  const joined = new Set<number>();
+  const rows = parts.map((part, i) => {
+    if (!entry.test(part) || !/[:\uff1a]$/u.test(part)) return part;
+    const failed = blocker.test(part);
+    for (let j = i + 1; j < Math.min(i + 5, parts.length); j++) {
+      const line = parts[j];
+      if (!/^(?:[^\x60]{0,30}[:\uff1a]\s*)?\x60[^\x60\n]+\x60[.\u3002]?$/u.test(line)) break;
+      if (failed || !/^(?:tests?\b|\u6d4b\u8bd5)|\b(?:unittest|pytest|npm test|node --test)\b/iu.test(line)) {
+        joined.add(j);
+        return part + (part.endsWith(":") ? " " : "") + line;
+      }
+    }
+    return failed || limitation.test(part) ? part : "";
+  });
+  return rows.filter((line, i) => line && !joined.has(i));
+}
+
 function focusOnResult(part: string) {
   if (blocker.test(part)) return part;
-  return part.replace(testResult, (_, outcome: string) => /^\d/u.test(outcome)
+  return part.replace(targetedRun, "$1").replace(testResult, (_, outcome: string) => /^\d/u.test(outcome)
       ? outcome.replace(/\u9879(?!\u6d4b\u8bd5)/u, "\u9879\u6d4b\u8bd5") : "\u6d4b\u8bd5" + outcome)
     .replace(/(\d\s*\u6b21[^\s\uff0c\u3002]{1,16})\u6d4b\u8bd5\u5b9e\u6d4b(?=\s*\d)/u, "$1\u7528\u65f6")
     .replace(testLocation, "\u8865\u5145\u4e86\u6d4b\u8bd5\uff0c")
@@ -83,16 +118,17 @@ export function briefWorkspaceReport(value: string) {
     .replace(successfulRun, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
     .replace(suiteResult, "\u5b8c\u6574\u56de\u5f52\u4e2d\uff0c$1 \u9879\u6d4b\u8bd5\u901a\u8fc7")
     .replace(targetedResult, " $1 \u9879\u4e13\u9879\u6d4b\u8bd5\u901a\u8fc7")
-    .replace(inReceipt, "").replace(commandContext, "").replace(processLabel, "")
+    .replace(inReceipt, "").replace(commandContext, "").replace(executorClause, "$1")
+    .replace(terminalLabel, "").replace(processLabel, "")
     .replace(/\uff08\u540c\u4e00\u6d4b\u8bd5\u8f93\u51fa\uff09/gu, "")
     .replace(trailingReceipt, "").replace(processReference, "")
     .replace(processTail, "").replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();
   if (cleaned.length <= summaryLimit) return cleaned;
-  const sentences = cleaned
+  const sentences = readableEntries(cleaned
     .replace(/^[ \t]*[-*+]\s+/gmu, "")
     .replace(/\*\*([^*\n]+)\*\*/gu, "$1")
     .split(/(?<=[\u3002\uff01\uff1f\uff1b])|(?<=[.!?;])\s+|\n+|\uff0c(?=\u8986\u76d6)|\u3001(?=.{0,6}\x60)/u)
-    .map(part => focusOnResult(part.trim())).filter(Boolean);
+    .map(part => focusOnResult(part.trim())).filter(Boolean));
   const keep = new Set<number>();
   let remaining = summaryLimit;
   function include(index: number) {
@@ -102,6 +138,7 @@ export function briefWorkspaceReport(value: string) {
     remaining -= sentence.length + 3;
   }
   include(sentences.findIndex(part => blocker.test(part)));
+  include(sentences.findIndex(part => recheckScope.test(part)));
   const opening = sentences[0] ?? "";
   if (opening.length > summaryLimit / 2 && /^(?:\u4fee\u590d\u4e86|\u5df2\u4fee\u590d)/u.test(opening) &&
     !blocker.test(opening) && !limitation.test(opening)) {
@@ -116,7 +153,7 @@ export function briefWorkspaceReport(value: string) {
       const [, prefix, command] = firstPath;
       if (prefix.endsWith("\uff1a") && /^\s*\u4e3a\s*(?:CLI\s*)?\u5165\u53e3/iu.test(line.slice(firstPath[0].length))) {
         sentences[entryIndex] = prefix.slice(0, -1) + "\u3002\u8fd0\u884c\u5165\u53e3\u4e3a " + command;
-      } else if (entry.test(prefix)) {
+      } else if (entry.test(prefix) && !line.slice(firstPath[0].length).includes("`")) {
         sentences[entryIndex] = firstPath[0];
       }
     }

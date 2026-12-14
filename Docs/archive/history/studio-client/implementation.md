@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 工作区结果摘要
+
+会议室实测中，去掉进程编号会残留空的执行者和标签，入口标题会脱离下一行命令，旧套件结果会挤掉本轮未重跑的范围。现在按短句处理进程来源，保留复测范围，使启动入口和命令一同显示。复放三条真实阶段成果及最终答复，检查了 347 和 620 像素两种宽度。消息面板 46 项通过，补充失败命令保护后复验相关 5 项通过。
+
 ## 2026-12-15 按来源回读与实机派工
 
 上下文面板按需获取冻结的来源版本，防止错读其他会话或后续改写的内容。浏览器领取阶段的异常会上报服务端，确认开始后的页面动作保持原有隔离与防重复机制。参见[Windows 实机与压力测试记录](../../verification/shared/harness-2026-12-15.md)。
