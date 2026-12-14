@@ -4,7 +4,12 @@ import re
 from typing import TYPE_CHECKING
 
 from zeekagent.domain.hyper_conversation import is_conversation_only
-from zeekagent.domain.hyper_source_text import mask_quoted_examples
+from zeekagent.domain.hyper_source_text import (
+    audit_workspace,
+    mask_quoted_examples,
+    prose_sentences,
+)
+from zeekagent.domain.hyper_synthesis import readonly_synthesis, synthesis_passages
 
 if TYPE_CHECKING:
     from zeekagent.domain.resources import ContentBlock, Message
@@ -120,6 +125,53 @@ def factual_batch_report(text: str) -> str | None:
     if tail and _FACTUAL_TAIL.fullmatch(report := text[slice(*tail)]):
         return report
     return None
+
+
+_ISSUE_AUDIT = re.compile(
+    r"^(?:(?:please\s+)?(?:dispatch|assign)\b|(?:\u8bf7)?(?:\u73b0\u5728|\u5b9e\u9645)\u6d3e\u5de5"
+    r"(?=[\s,\uff0c:\uff1a\u3002]|$))",
+    re.I,
+)
+_QUALIFIED = re.compile(
+    r"[?\uff1f]|\b(?:if|unless|until|example|draft|suppose|pretend|hypothetical)\b"
+    r"|\u5982\u679c|\u5047\u5982|\u5047\u8bbe|\u793a\u4f8b|\u4f8b\u5982|\u8349\u7a3f|\u6682\u7f13\u6d3e\u5de5",
+    re.I,
+)
+
+
+def explicit_readonly_audits(text: str) -> bool:
+    """Skip chat classification only for complete, immediately issued local audit orders.
+
+    The normal planner still splits responsibility, resolves the addresses against the
+    registry and enforces the same read-only ceiling from the same synthesis request.
+    """
+    if text.count("\n") < 2 or is_conversation_only(text, selected_result=False):
+        return False
+    prose = mask_quoted_examples(text)
+    if _HOLD.search(prose) or _QUALIFIED.search(prose):
+        return False
+    scope = synthesis_passages(text)
+    if not readonly_synthesis([request for _, _, request in scope if request]):
+        return False
+    if not any(_ISSUE_AUDIT.match(prose[start:end].strip()) for start, end, _ in scope):
+        return False
+    cursor = 0
+    for start, end, _ in scope:
+        if text[cursor:start].strip():
+            return False
+        cursor = end
+    remaining = text[cursor:]
+    sentences = {remaining[a:b].strip() for a, _, b in prose_sentences(remaining)}
+    targets: set[str] = set()
+    for raw in remaining.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        address = audit_workspace(line)
+        if not address or line not in sentences or address.casefold() in targets:
+            return False
+        targets.add(address.casefold())
+    return len(targets) >= 2
 
 
 def explicit_batch_order(text: str) -> str | None:

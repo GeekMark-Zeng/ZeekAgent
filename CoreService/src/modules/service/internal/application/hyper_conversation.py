@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.hyper_batch_orders import explicit_batch_order
+from zeekagent.domain.hyper_batch_orders import explicit_batch_order, explicit_readonly_audits
 from zeekagent.domain.hyper_conversation import (
     ConversationAnswer,
     ConversationDecision,
@@ -180,7 +180,12 @@ async def interpret_turn(
                 delegated_body,
                 "chat-delegate-" + row.id,
                 conversation=None if destination else row.conversation_id,
-                delegation=DelegatedTurn(lease, attempt.route, plan, follow_current=plan is None),
+                delegation=DelegatedTurn(
+                    lease,
+                    attempt.route,
+                    plan,
+                    follow_current=destination is not None and plan is None,
+                ),
             )
 
         if row.scope_goal and explicitly_follows_current_task(body.text):
@@ -197,6 +202,19 @@ async def interpret_turn(
                 attempt.route,
                 continue_discussion=body.continue_from is None and is_bare_continuation(body.text),
             )
+
+        if (
+            "simplified_execution" not in worker.settings.harness_disabled
+            and row.scope_goal is None
+            and request.reply_to is None
+            and body.continue_from is None
+            and not context["conversation"]
+            and explicit_readonly_audits(body.text)
+        ):
+            await authorize(binding)
+            result.model_ref = attempt.route.model_ref
+            await delegate(None, None)
+            return
 
         native = StructuredJobModel(
             ModelFactory(
