@@ -4,16 +4,13 @@ from pydantic import JsonValue
 
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import RunInput, RunQuestion, RunSnapshot
-from zeekagent.modules.agent.internal.application.run_collections import (
-    collection_query,
-    read_run_collection,
-)
+from zeekagent.modules.agent.internal.application.run_collections import collection_query
 from zeekagent.modules.execution.api.approvals import expire_approvals
 from zeekagent.modules.storage.api.approval_repository import approval_query, read_approvals
 from zeekagent.modules.storage.api.event_log import EventScope, event_window
 from zeekagent.modules.storage.api.execution_reads import execution_query, read_execution_collection
 from zeekagent.modules.storage.api.pagination import MessageSnapshot, Paginator
-from zeekagent.modules.storage.api.run_repository import read_run
+from zeekagent.modules.storage.api.run_repository import read_run, read_run_collection
 from zeekagent.modules.storage.api.transactions import Database, Transaction
 
 

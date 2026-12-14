@@ -4,13 +4,20 @@ from collections.abc import Sequence
 from typing import Any, Literal, NamedTuple, Never
 
 from pydantic import JsonValue
-from sqlalchemy import bindparam, func, or_, select, update
+from sqlalchemy import bindparam, func, literal_column, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, EventName
-from zeekagent.domain.runs import TERMINAL_STATUSES, Run, RunAccepted, RunInput, RunStatus
+from zeekagent.domain.runs import (
+    TERMINAL_STATUSES,
+    Run,
+    RunAccepted,
+    RunInput,
+    RunQuestion,
+    RunStatus,
+)
 from zeekagent.domain.serialization import utc_now
 from zeekagent.modules.storage.internal.persistence import conversation_tables as history
 from zeekagent.modules.storage.internal.persistence import run_tables as tables
@@ -162,6 +169,37 @@ async def _missing_run(connection: AsyncConnection, run_id: str) -> Never:
 
 def run_record(row: RowMapping) -> Run:
     return Run.model_validate(row["snapshot_json"])
+
+
+async def read_run_collection(
+    transaction: Transaction,
+    run_id: str,
+    collection: Literal["inputs", "questions"],
+) -> list[dict[str, JsonValue]]:
+    # SQLite serializes these inserts. At the same clock tick the random resource IDs
+    # have no ordering semantics, and the admission events may have expired already.
+    insertion = literal_column("rowid")
+    if collection == "inputs":
+        values = (
+            await transaction.connection.execute(
+                select(tables.run_inputs.c.snapshot_json)
+                .where(
+                    tables.run_inputs.c.run_id == run_id,
+                )
+                .order_by(tables.run_inputs.c.created_at, insertion)
+            )
+        ).scalars()
+        return [RunInput.model_validate(value).model_dump(mode="json") for value in values]
+    rows = (
+        await transaction.connection.execute(
+            select(tables.run_questions)
+            .where(
+                tables.run_questions.c.run_id == run_id,
+            )
+            .order_by(tables.run_questions.c.created_at, insertion)
+        )
+    ).mappings()
+    return [RunQuestion.model_validate(dict(row)).model_dump(mode="json") for row in rows]
 
 
 async def read_run(connection: AsyncConnection, run_id: str) -> Run:

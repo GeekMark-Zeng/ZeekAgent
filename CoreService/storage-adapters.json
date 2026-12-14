@@ -104,7 +104,6 @@
       "zeekagent.modules.storage.api.run_tables:runs"
     ],
     "modules/agent/internal/application/run_collections.py": [
-      "sqlalchemy:select",
       "zeekagent.modules.storage.api.transactions:Database,Transaction"
     ],
     "modules/agent/internal/application/run_continuations.py": [
