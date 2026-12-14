@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.184
+  version: 1.0.0-rc.185
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -244,6 +244,8 @@ paths:
     $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1attempts
   /api/v1/runs/{run_id}/output-rate:
     $ref: ./paths/output-rate.yaml#/~1api~1v1~1runs~1{run_id}~1output-rate
+  /api/v1/runs/{run_id}/metrics:
+    $ref: ./paths/run-metrics.yaml#/~1api~1v1~1runs~1{run_id}~1metrics
   /api/v1/runs/{run_id}/inputs:
     $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1inputs
   /api/v1/runs/{run_id}/cancel:
@@ -788,6 +790,10 @@ components:
       $ref: ./schemas/output-rate.yaml#/ModelOutputPerformance
     OutputRate:
       $ref: ./schemas/output-rate.yaml#/OutputRate
+    UsageBreakdown:
+      $ref: ./schemas/run-metrics.yaml#/UsageBreakdown
+    RunMetrics:
+      $ref: ./schemas/run-metrics.yaml#/RunMetrics
     ModelActivity:
       $ref: ./schemas/output-rate.yaml#/ModelActivity
     RunInput:

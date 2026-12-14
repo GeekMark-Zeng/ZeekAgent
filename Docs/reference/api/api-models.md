@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.184; 543 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.185; 545 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -2970,6 +2970,37 @@ Additional properties: false. Conditional definitions: none.
 | refresh_ms | no | `number` | default: 1000 |
 | sampled_at | yes | `string` | format: "date-time" |
 | model_activity | no | `(Schemas["ModelActivity"] \| null)` | Live model activity. Scheduled retries are separately retained in message history.; default: null |
+
+## UsageBreakdown
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| requests | yes | `number` | minimum: 0 |
+| input_tokens | yes | `(number \| null)` |  |
+| output_tokens | yes | `(number \| null)` |  |
+| total_tokens | yes | `(number \| null)` |  |
+| cache_read_tokens | yes | `(number \| null)` |  |
+| cache_creation_tokens | yes | `(number \| null)` |  |
+| reasoning_tokens | yes | `(number \| null)` |  |
+
+## RunMetrics
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` |  |
+| harness_mode | yes | `("standard" \| "sim" \| null)` |  |
+| harness_mode_source | yes | `("draft" \| "workspace" \| "user" \| "default" \| null)` |  |
+| requests | yes | `number` | minimum: 0 |
+| usage | yes | `Schemas["Usage"]` |  |
+| actor | yes | `{ [key: string]: Schemas["UsageBreakdown"] }` |  |
+| activity | yes | `{ [key: string]: Schemas["UsageBreakdown"] }` |  |
+| input_estimates | yes | `{ [key: string]: (number \| null) }` |  |
+| latest_input | yes | `{ [key: string]: (number \| null) }` |  |
+| working_context | yes | `{ [key: string]: (number \| string) }` |  |
 
 ## ModelActivity
 
@@ -6717,6 +6748,7 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | session_id | yes | `string` |  |
+| run_id | no | `(string \| null)` | default: null |
 | context_epoch | yes | `number` | minimum: 0 |
 | context_version | yes | `number` | minimum: 0 |
 | status | yes | `"ready" \| "unavailable"` |  |

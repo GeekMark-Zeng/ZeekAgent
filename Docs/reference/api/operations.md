@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.184; 242 operations, 195 paths, 543 models.
+Generated from OpenAPI 1.0.0-rc.185; 243 operations, 196 paths, 545 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
@@ -117,6 +117,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getrun"></a>getRun | GET | `/api/v1/runs/{run_id}` | Runs |
 | <a id="listattempts"></a>listAttempts | GET | `/api/v1/runs/{run_id}/attempts` | Runs |
 | <a id="getrunoutputrate"></a>getRunOutputRate | GET | `/api/v1/runs/{run_id}/output-rate` | Runs |
+| <a id="getrunmetrics"></a>getRunMetrics | GET | `/api/v1/runs/{run_id}/metrics` | Runs |
 | <a id="listruninputs"></a>listRunInputs | GET | `/api/v1/runs/{run_id}/inputs` | Runs |
 | <a id="submitruninput"></a>submitRunInput | POST | `/api/v1/runs/{run_id}/inputs` | Runs |
 | <a id="cancelrun"></a>cancelRun | POST | `/api/v1/runs/{run_id}/cancel` | Runs |

@@ -200,6 +200,7 @@ class WorkingContext:
     protected_ids: set[str] = field(default_factory=set)
     protected_groups: int = 0
     discarded: int = 0
+    last_action: str = ""
 
     @classmethod
     def read(
@@ -334,6 +335,7 @@ class WorkingContext:
         except (ValidationError, ServiceError):
             return False
         self.head = record["revision"]
+        self.last_action = request.action
         for unit in rows:
             unit.change(request, self.head)
         return True

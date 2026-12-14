@@ -10,6 +10,7 @@ import {
 import { record, text } from "../../state/records";
 import { Button, DialogTitle, Field, Glyph, IconButton, type IconName } from "../../ui";
 import { SessionFields } from "./SessionFields";
+import { UsageDialog } from "../conversation/UsageDialog";
 import { DraftSessionCreation } from "../conversation/draft-session";
 import { ProviderEditorDialog } from "../providers/ProviderEditorDialog";
 import { ProviderEditDialog } from "../providers/ProviderEditDialog";
@@ -31,6 +32,8 @@ import { chooseDirectory, uploadFile, downloadFile } from "../../bridge/channel-
 
 export function ActionDialog() {
   const { dialog } = useClient();
+  if (dialog?.operation === "getSessionContextWindow" && dialog.options?.path?.session_id)
+    return <UsageDialog key={dialog.options.path.session_id} sessionId={dialog.options.path.session_id} />;
   if (dialog?.operation === "searchMessages") return <ConversationSearchDialog />;
   if (dialog?.operation === "migrateProviderScope" && dialog.options?.path?.provider_id)
     return <ProviderScopeDialog key={dialog.options.path.provider_id} />;

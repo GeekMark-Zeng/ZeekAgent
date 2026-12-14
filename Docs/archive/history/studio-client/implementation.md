@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 任务用量与工作上下文明细
+
+Token 计数和上下文页按会话显示任务明细、实际模式及来源。输入构成将系统与项目、历史与工具结果拆开。费用、缓存和推理只展示可确认数据。复用预加载桥、聚焦和关闭逻辑。8 个客户端专项文件共 56 项通过，类型与本地化检查通过。
+
 ## 2026-12-15 工作区和 HyperAgent 的新任务模式
 
 输入框、快捷命令、任务设置和按作用域保存的默认模式共用服务端合同。新工单显示实际执行模式。工作区切换、跟进、权限和 Goal 分别保留原行为。模式入口和命令见[使用指南](../../../guides/studio-client.md)。

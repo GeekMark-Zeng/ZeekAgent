@@ -6,12 +6,17 @@ from langchain.agents.middleware import ModelRequest
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool
 
+from zeekagent.modules.agent.internal.runtime.direct_intent import (
+    CONVERSATION,
+    READ,
+    direct_decision,
+)
 from zeekagent.modules.agent.internal.runtime.session_capability import apply_session_capability
 from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_capability
 from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
 from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
-from zeekagent.modules.agent.internal.runtime.tool_selection import select_tools
+from zeekagent.modules.agent.internal.runtime.tool_selection import select_tools, task_text
 from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
 from zeekagent.modules.context.api.project_context import append_project_context
 from zeekagent.modules.execution.api.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
@@ -62,6 +67,26 @@ async def prepare_tool_request(
         )
     request, deferred = await apply_session_capability(source, request)
     request = await advertise_verification_tools(request, source)
+    intent = request.state.get("intent")
+    if (
+        isinstance(intent, dict)
+        and intent.get("reason") in (CONVERSATION, READ)
+        and (direct := direct_decision(task_text(source, request), source.configuration))
+        and direct.reason == intent["reason"]
+    ):
+        allowed = (
+            {"read_file", "list_directory", "search_files", "search_content", "manage_context"}
+            if intent["reason"] == READ
+            else set()
+        )
+        request = request.override(
+            tools=[
+                tool
+                for tool in request.tools
+                if isinstance(tool, BaseTool) and tool.name in allowed
+            ]
+        )
+        return request, frozenset(), frozenset()
     request, discoverable = await select_tools(source, request)
     request = await source.execution_preflight.apply(source, request)
     if discoverable is not None:

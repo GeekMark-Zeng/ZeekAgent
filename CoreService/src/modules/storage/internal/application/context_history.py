@@ -2,17 +2,17 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from zeekagent.domain.context_summaries import ContextSummaryRecord
 from zeekagent.domain.resources import Message
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import Run, Usage
 from zeekagent.modules.storage.internal.persistence.context_records import (
     ContextRecord,
     context_records,
     hydrate_records,
 )
-from zeekagent.modules.storage.internal.persistence.execution_tables import attempts
+from zeekagent.modules.storage.internal.persistence.execution_tables import attempts, invocations
 from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.summary_tables import context_summaries
 from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
@@ -89,6 +89,59 @@ class ContextHistoryQueries:
                 .limit(1)
             )
         return ContextSummaryRecord.model_validate(raw) if raw is not None else None
+
+    async def resource_usage(
+        self, run: Run, invocation_id: str
+    ) -> tuple[Usage, int, int | None] | None:
+        """Project aggregate facts only. A child never receives the parent's counters."""
+        root = invocations.c.parent_id.is_(None)
+        count = (
+            select(func.count())
+            .select_from(attempts)
+            .where(
+                attempts.c.run_id == run.id,
+                attempts.c.kind == "model",
+                attempts.c.status != "running",
+                root | (attempts.c.invocation_id == invocation_id),
+            )
+            .correlate(invocations)
+            .scalar_subquery()
+        )
+        workers = invocations.alias("workers")
+        active = (
+            select(func.count())
+            .select_from(workers)
+            .where(
+                workers.c.run_id == run.id,
+                workers.c.generation == run.generation,
+                workers.c.parent_id.is_not(None),
+                workers.c.status == "running",
+            )
+            .scalar_subquery()
+        )
+        from sqlalchemy import case
+
+        query = (
+            select(
+                case(
+                    (root, runs.c.snapshot_json["usage"]),
+                    else_=invocations.c.snapshot_json["usage"],
+                ),
+                count,
+                case((root, active), else_=None),
+            )
+            .select_from(invocations.join(runs, invocations.c.run_id == runs.c.id))
+            .where(
+                invocations.c.id == invocation_id,
+                invocations.c.generation == run.generation,
+                runs.c.id == run.id,
+                runs.c.session_id == run.session_id,
+                runs.c.generation == run.generation,
+            )
+        )
+        async with self._database.engine.connect() as connection:
+            row = (await connection.execute(query)).one_or_none()
+        return (Usage.model_validate(row[0] or {}), row[1], row[2]) if row else None
 
     async def compression_inputs(
         self, run: Run, epoch: int

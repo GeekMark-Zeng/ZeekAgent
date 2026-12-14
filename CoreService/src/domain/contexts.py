@@ -60,6 +60,7 @@ class ContextClearResult(StrictModel):
 
 class SessionContextWindow(StrictModel):
     session_id: str
+    run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     context_epoch: NonnegativeInt
     context_version: NonnegativeInt
     status: Literal["ready", "unavailable"]

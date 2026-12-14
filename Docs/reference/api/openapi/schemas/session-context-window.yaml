@@ -4,6 +4,12 @@ SessionContextWindow:
     session_id:
       title: Session Id
       type: string
+    run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Run Id
     context_epoch:
       minimum: 0
       title: Context Epoch

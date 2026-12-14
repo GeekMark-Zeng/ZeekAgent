@@ -54,6 +54,7 @@ it("retains the selected mode after rejection and consumes it only on the new ta
   fireEvent.click(send);
   await waitFor(() => expect(onRun).toHaveBeenCalledWith("initial"));
   for (const [,options] of create.mock.calls) {
+    if (!options) throw new Error("Expected a task request with an explicit draft mode.");
     expect(options.body).toMatchObject({ harness_mode:"sim", input:{ content_blocks:[{type:"text",text:" Read this."}] } });
   }
   expect(create).toHaveBeenCalledTimes(2);

@@ -9,6 +9,7 @@ from zeekagent.domain.checkpoints import CheckpointDetails, CheckpointPage, Chec
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.output_rates import OutputRate
 from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview, ResumePreviewCreate
+from zeekagent.domain.run_metrics import RunMetrics
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import (
     Run,
@@ -44,6 +45,7 @@ from zeekagent.modules.service.internal.api.dependencies import (
 )
 from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.run_metrics import run_metrics
 
 router = APIRouter(prefix="/api/v1", tags=["Runs"])
 
@@ -261,6 +263,12 @@ async def get_run(run_id: str, service: Runs, response: Response, request: Reque
         request.app.state.dispatcher.recovery.prioritize(run_id)
     response.headers["ETag"] = f'"{run.version}"'
     return await enrich_run(ArtifactService(service.database, service.settings), run)
+
+
+@router.get("/runs/{run_id}/metrics", operation_id="getRunMetrics")
+async def get_run_metrics(run_id: str, service: Runs, response: Response) -> RunMetrics:
+    response.headers["Cache-Control"] = "no-store"
+    return await run_metrics(service.database, run_id)
 
 
 @router.get("/turns/{turn_id}/runs", operation_id="listTurnRuns")

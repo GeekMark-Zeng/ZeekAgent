@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | f7911b62034d |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | bfb91c6f7034 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | 34d1c95ff27e |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
@@ -90,7 +90,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-12 | 751ef1241de1 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-12 | e12e61f99d96 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-13 | 215fb8f68ad9 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | ff0b664c72e9 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-12-13 | 1912b16d9fd4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-12-12 | a88ff9a0cb77 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | b32109895a10 |
@@ -116,17 +116,17 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-12-12 | e061bf5a80db |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | f96b968fb23f |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 61d0b7783d2f |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-11-23 | 0a089a28f638 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
-| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | ac04917bf06f |
+| [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 0bac80a859c2 |
 | [单一执行体系的接口约束](reference/api/single-execution.md) | current | 2026-10-28 | cdbdf768a1ab |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-12 | 6831503a111e |
+| [OpenAPI 规范与生成入口](reference/api/openapi/README.md) | current | 2026-12-15 | 6a3b317676ac |
 
 ## verification
 

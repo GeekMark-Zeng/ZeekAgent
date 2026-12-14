@@ -18,7 +18,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.model_budgets import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
-from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.domain.serialization import canonical_json, content_digest, utc_now
 from zeekagent.modules.context.internal.runtime.context_groups import (
     identify_groups,
     observed_summary_ratio,
@@ -33,6 +33,11 @@ from zeekagent.modules.context.internal.runtime.context_summary_projection impor
 from zeekagent.modules.context.internal.runtime.live_compression import adopt_manual_summary
 from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
 from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
+from zeekagent.modules.context.internal.runtime.resource_feedback import (
+    ResourceReading,
+    due,
+    resource_note,
+)
 from zeekagent.modules.context.internal.runtime.summary_capacity import summary_input_capacity
 from zeekagent.modules.context.internal.runtime.summary_content import quoted_summary_message
 from zeekagent.modules.context.internal.runtime.summary_recovery import SummaryGenerationFailure
@@ -384,7 +389,34 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             measured = estimate_input([list(messages)], {}).total + overhead
             if measured > limit:
                 raise ContextInputLimit(binding.model_ref, measured, limit)
-            response = await handler(request.override(messages=messages))
+            outgoing = messages
+            if (
+                harness
+                and harness.enables("resource_feedback")
+                and request.tools
+                and due(messages, len(self.observer.calls), measured, limit)
+            ):
+                usage = await self.artifacts.history.resource_usage(
+                    self.run, self.observer.invocation_id
+                )
+                if usage is not None:
+                    total, calls, active = usage
+                    note = resource_note(
+                        ResourceReading(
+                            "Run" if active is not None else "Agent",
+                            calls,
+                            total,
+                            active,
+                            self.run.created_at,
+                        ),
+                        utc_now(),
+                        measured,
+                        limit,
+                        view.diagnostics,
+                    )
+                    if note is not None:
+                        outgoing = [*messages, note]
+            response = await handler(request.override(messages=outgoing))
             updates = {
                 "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],
                 "zeek_context_estimation_errors": dict(self.observer.input_estimation_errors),

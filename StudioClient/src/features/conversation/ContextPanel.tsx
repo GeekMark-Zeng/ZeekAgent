@@ -9,6 +9,7 @@ import {
 import { Badge, Button, Glyph } from "../../ui";
 import { Localized } from "../../i18n";
 import type { ContextOwnerState } from "./ContextOwner";
+import { RunMetrics } from "./RunMetrics";
 
 interface ContextPanelProps {
   sessionId: string;
@@ -235,7 +236,10 @@ export function ContextPanel({ sessionId }: ContextPanelProps) {
                 )}
               </section>
             )}
-            {records(row.diagnostics)
+          {context.loaded && !context.error && row.session_id === sessionId && !!row.run_id && (
+            <RunMetrics runId={text(row.run_id)} version={Number(row.context_version)} />
+          )}
+          {records(row.diagnostics)
               .filter(
                 (item) =>
                   item.severity === "warning" || item.severity === "error",

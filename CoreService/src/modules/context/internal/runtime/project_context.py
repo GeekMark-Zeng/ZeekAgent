@@ -181,6 +181,14 @@ async def append_project_context(
     if lightweight(request.messages):
         return request
     tools = {tool.name for tool in source.tools}
+    harness = source.configuration.harness
+    if harness and harness.sim and harness.enables("compact_prompts"):
+        # Do not inspect unrelated manifests or start Git just to assemble a minimal view.
+        tools &= (
+            {"list_directory", "git_status"}
+            if any(getattr(tool, "name", "") == "git_status" for tool in request.tools)
+            else {"list_directory"}
+        )
     if source.files is None or "list_directory" not in tools:
         return request
     copy = await source.copy()
@@ -232,7 +240,13 @@ async def append_project_context(
     blocks: list[Any] = list(original.content_blocks) if original is not None else []
     blocks.append({"type": "text", "text": text})
     metadata = dict(original.additional_kwargs) if original else {}
-    metadata["zeek_project_brief"] = [{"block_digest": content_digest(text), "snapshot": facts}]
+    metadata["zeek_project_brief"] = [
+        {
+            "block_digest": content_digest(text),
+            "snapshot": facts,
+            "estimated_tokens": count_tokens_approximately([SystemMessage(content=text)]),
+        }
+    ]
     return request.override(
         system_message=SystemMessage(content=blocks, additional_kwargs=metadata)
     )

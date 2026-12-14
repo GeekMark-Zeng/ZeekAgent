@@ -38,10 +38,10 @@ from zeekagent.modules.storage.api.conversation_tables import messages as messag
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.usage import aggregate_usage
 
+from .direct_intent import direct_decision
 from .intent_preparation import (
     IntentPreparation,
     PreparedIntent,
-    direct_conversation,
     fingerprint,
     scope_acknowledgements,
 )
@@ -153,13 +153,15 @@ class IntentStage:
         else:
             await self.driver.journal.phase(self.run.id, self.run.generation, phase)
 
-    def direct(self, text: str) -> IntentDecision | None:
+    def direct(self, text: str, *, plain: bool = True) -> IntentDecision | None:
         if self.settings.intent == "off":
             reason = "Intent analysis was disabled by configuration."
+        elif plain and (decision := direct_decision(text, self.configuration)):
+            return decision
         elif self.settings.intent == "auto" and (
             self.configuration.workspace_id is None
-            or direct_conversation(text, self.configuration)
-            or text.strip().casefold().rstrip(".!\u3002\uff01")
+            or plain
+            and text.strip().casefold().rstrip(".!\u3002\uff01")
             in {"hi", "hello", "hey", "thanks", "thank you", "\u4f60\u597d", "\u8c22\u8c22"}
         ):
             reason = "This conversational request does not need a separate intent call."
@@ -301,7 +303,13 @@ class IntentStage:
             )
             for message in prior
         ]
-        direct = self.direct(text)
+        plain = (
+            len(originals) == 1
+            and originals[0].role == "user"
+            and len(originals[0].content_blocks) == 1
+            and originals[0].content_blocks[0].type == "text"
+        )
+        direct = self.direct(text, plain=plain)
         fresh_texts: list[str] = []
         if constraint is not None:
             pending_text = await scope_context(self, constraint)
@@ -319,7 +327,11 @@ class IntentStage:
                     or (
                         direct is not None
                         and len(fresh_texts) == 1
-                        and direct_conversation(fresh_texts[0], self.configuration)
+                        and plain
+                        and not constraint.restrictions
+                        and not constraint.question
+                        and fresh_texts[0] == text
+                        and direct_decision(fresh_texts[0], self.configuration) == direct
                     )
                 )
             ):

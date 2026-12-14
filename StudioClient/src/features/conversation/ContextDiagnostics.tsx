@@ -2,6 +2,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Badge } from "../../ui";
 import { DataView } from "../shared/DataView";
+import { WorkingFacts } from "./RunMetrics";
 
 function count(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -164,6 +165,8 @@ export function ContextDiagnostics({
       <div className="context-diagnostics">
         {diagnostics.map((diagnostic, index) => {
           const details = record(diagnostic.details);
+          if (diagnostic.code === "working_context")
+            return <WorkingFacts key={index} details={details} />;
           if (diagnostic.code === "shell_unavailable")
             return (
               <section

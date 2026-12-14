@@ -94,12 +94,14 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
             message="Native history is retained. Working summaries are untrusted references.",
             details={
                 "revision": view.head,
+                "last_action": view.last_action or ("automatic" if archived else None),
                 "groups": len(view.units),
                 "archived": archived,
                 "pinned": pinned,
                 "protected_groups": view.protected_groups + pinned,
                 "saved_tokens_estimate": saved,
                 "reclaimable_chars": reclaimable,
+                "reclaimable_tokens_estimate": reclaimable // 4,
                 "ignored_revisions": view.discarded,
             },
         )

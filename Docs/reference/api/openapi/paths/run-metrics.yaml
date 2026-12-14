@@ -1,0 +1,34 @@
+/api/v1/runs/{run_id}/metrics:
+  get:
+    tags:
+    - Runs
+    operationId: getRunMetrics
+    summary: Read run usage by actor and activity
+    description: Aggregate attempts for one visible run including retries. Actor and activity are two partitions of the same requests. Unreported token counts remain null. Estimated inputs include tool results as part of conversation tokens.
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    responses:
+      '200':
+        description: Run totals and input estimates, without message content or tool arguments.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Cache-Control:
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunMetrics
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422

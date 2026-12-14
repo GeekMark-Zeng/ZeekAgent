@@ -87,6 +87,9 @@ class SessionContextWindowService:
                 )
         result = SessionContextWindow(
             session_id=session_id,
+            run_id=row.id
+            if row and configuration and configuration.context_epoch == epoch
+            else None,
             context_epoch=epoch,
             context_version=session.context_revision,
             status="unavailable",
