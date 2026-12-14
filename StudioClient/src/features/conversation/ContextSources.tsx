@@ -13,6 +13,8 @@ type Group = {
   icon: IconName;
   operation: OperationId;
   parameter: string;
+  session?: string;
+  reasons?: Map<string, string>;
 };
 const groups: Group[] = [
   {
@@ -67,6 +69,7 @@ function SourceItem({
   index: number;
 }) {
   const t = useTranslation();
+  const [reading, setReading] = useState(false);
   const query = useQuery(group.operation, {
     path: { [group.parameter]: text(source.id) },
   });
@@ -74,8 +77,15 @@ function SourceItem({
   const resource = record(row.source);
   const digest =
     text(row.content_digest) || text(row.digest) || text(resource.digest);
+  const reason = group.reasons?.get(text(source.id));
   const matches =
-    row.version === source.version && (!digest || digest === source.digest);
+    row.version === source.version &&
+    (group.session
+      ? row.id === source.id &&
+        row.session_id === group.session &&
+        !!digest &&
+        digest === source.digest
+      : !digest || digest === source.digest);
   const blocks = records(row.content_blocks);
   const role = text(row.role);
   const label = matches
@@ -89,28 +99,27 @@ function SourceItem({
           ? t("Assistant")
           : "")
     : "";
-  const preview = matches
-    ? (
-        blocks
-          .filter((block) => ["text", "tool_result"].includes(text(block.type)))
-          .map((block) => text(block.text))
-          .join(" ") ||
-        blocks
-          .filter((block) => block.type === "tool_call")
-          .map((block) => text(block.tool_name))
-          .join(", ") ||
-        text(record(row.definition).description) ||
-        text(row.content)
-      )
-        .replace(/\s+/g, " ")
-        .slice(0, 240)
+  const original = matches
+    ? blocks
+        .filter((block) => ["text", "tool_result"].includes(text(block.type)))
+        .map((block) => text(block.text))
+        .join(" ") ||
+      blocks
+        .filter((block) => block.type === "tool_call")
+        .map((block) => text(block.tool_name))
+        .join(", ") ||
+      text(record(row.definition).description) ||
+      text(row.content)
     : "";
+  const excerpt = reason ? original.replace(/^[-=_]{6,}\r?\n/, "") : original;
+  const preview = excerpt.replace(/\s+/g, " ").slice(0, 240);
   return (
     <Localized>
       <li className="context-source-item">
         <strong data-no-i18n>
           {label || `${t(group.label)} ${index + 1}`}
         </strong>
+        {reason && <span className="working-source-note">{t(reason)}</span>}
         {preview ? (
           <p data-no-i18n>{preview}</p>
         ) : (
@@ -124,10 +133,23 @@ function SourceItem({
                   : "Loading source details..."}
           </p>
         )}
-        <details>
-          <summary>Reference details</summary>
-          <DataView value={source} />
-        </details>
+        {reason ? (
+          original && (original.length > 240 || original.includes("\n")) ? (
+            <details onToggle={(event) => setReading(event.currentTarget.open)}>
+              <summary>View original text</summary>
+              {reading && (
+                <pre className="working-source-text" data-no-i18n>
+                  {original}
+                </pre>
+              )}
+            </details>
+          ) : null
+        ) : (
+          <details>
+            <summary>Reference details</summary>
+            <DataView value={source} />
+          </details>
+        )}
       </li>
     </Localized>
   );
@@ -191,6 +213,86 @@ function SourceGroup({
   );
 }
 
+const reasons = new Map([
+  ["duplicate_result", "Repeated result"],
+  ["earlier_success", "Earlier successful command"],
+  ["archived", "Archived by the agent"],
+  ["summarized", "Summarized by the agent"],
+  ["instruction", "Current user instruction"],
+  ["protected_result", "Protected tool result"],
+  ["pinned", "Pinned by the agent"],
+  ["restored", "Restored by the agent"],
+]);
+const archived = new Set([
+  "archived",
+  "summarized",
+  "duplicate_result",
+  "earlier_success",
+]);
+
+export function WorkingSources({ context }: { context: RecordValue }) {
+  const session = text(context.session_id);
+  const working = records(context.diagnostics).find(
+    (item) => item.code === "working_context",
+  );
+  const details = record(working?.details);
+  const states = record(details.source_states);
+  if (!session || !Object.keys(states).length) return null;
+  const grouped: Group[] = [
+    {
+      key: "archived",
+      icon: "archive",
+      label: "Archived observations",
+      description: "Original results behind references and summaries",
+      operation: "getMessage",
+      parameter: "message_id",
+      session,
+      reasons: new Map(),
+    },
+    {
+      key: "kept",
+      icon: "shield",
+      label: "Retained sources",
+      description: "Instructions and results kept in the current input",
+      operation: "getMessage",
+      parameter: "message_id",
+      session,
+      reasons: new Map(),
+    },
+  ];
+  const sources = records(context.message_sources);
+  for (const [index, source] of sources.entries()) {
+    const state = text(states[index]);
+    const reason = reasons.get(state);
+    if (reason && text(source.id)) {
+      grouped[archived.has(state) ? 0 : 1].reasons?.set(
+        text(source.id),
+        reason,
+      );
+    }
+  }
+  return (
+    <Localized>
+      {grouped.map((group) =>
+        group.reasons?.size ? (
+          <SourceGroup
+            key={`${text(context.id)}:${group.key}`}
+            group={group}
+            sources={sources
+              .filter((source) => group.reasons?.has(text(source.id)))
+              .reverse()}
+          />
+        ) : null,
+      )}
+      {details.source_sampled === true && (
+        <p className="muted small">
+          Showing up to 12 recent messages for each reason.
+        </p>
+      )}
+    </Localized>
+  );
+}
+
 export function ContextSources({ context }: { context: RecordValue }) {
   return (
     <Localized>
@@ -200,6 +302,7 @@ export function ContextSources({ context }: { context: RecordValue }) {
           See which messages, rules, skills and memories contributed to this
           context. Version references are available inside each source.
         </p>
+        <WorkingSources context={context} />
         {groups.map((group) => (
           <SourceGroup
             key={`${text(context.id)}:${group.key}`}

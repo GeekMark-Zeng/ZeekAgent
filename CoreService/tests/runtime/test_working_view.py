@@ -11,6 +11,7 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_harness_tools import OBJECTIVE, names
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.application.contexts import ContextService
 
 
 def tool_contents(payload):
@@ -136,6 +137,17 @@ async def test_archiving_and_restoring_an_observation_keeps_the_real_execution(
     if action == "summarize":
         assert reference["untrusted_summary_not_evidence"] == "Checked the rounding fixture."
     assert tool_contents(requests[4])[0] == original
+    observed = (await ContextService(runs.database).history(session)).items
+    states = {}
+    for packet in observed:
+        for info in packet.diagnostics:
+            if info.code == "working_context":
+                assert "working_markers" not in info.details
+                for index, reason in info.details.get("source_states", {}).items():
+                    states.setdefault(reason, set()).add(packet.message_sources[int(index)].id)
+    assert states["summarized" if action == "summarize" else "archived"] == states["restored"]
+    assert len(states["restored"]) == 1
+    assert states["instruction"].isdisjoint(states["restored"])
     assert all(OBJECTIVE in str(r["messages"]) for r in requests)
     for request in requests:
         assistant_calls = [

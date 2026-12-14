@@ -188,6 +188,32 @@ class ObservedModelCall:
         return public_blocks(self.output)
 
 
+def visible_diagnostic(
+    item: Diagnostic, sources: list[ContextSource], aliases: dict[str, str]
+) -> Diagnostic:
+    """Store positions in this exact input, never copies of messages or hidden identities."""
+    if item.code != "working_context" or "working_markers" not in item.details:
+        return item
+    details = dict(item.details)
+    markers = details.pop("working_markers")
+    if isinstance(markers, dict) and markers:
+        observed = {aliases.get(key, key): reason for key, reason in markers.items()}
+        positions: dict[str, JsonValue] = {}
+        counts: dict[str, int] = {}
+        for index in reversed(range(len(sources))):
+            reason = observed.get(sources[index].id)
+            if not isinstance(reason, str):
+                continue
+            counts[reason] = counts.get(reason, 0) + 1
+            if counts[reason] <= 12:
+                positions[str(index)] = reason
+        if sum(counts.values()) > len(positions):
+            details["source_sampled"] = True
+        if positions:
+            details["source_states"] = positions
+    return item.model_copy(update={"details": details})
+
+
 class ModelObserver(AsyncCallbackHandler):
     run_inline = True
     raise_error = True
@@ -417,7 +443,10 @@ class ModelObserver(AsyncCallbackHandler):
                 input_digest=input_digest,
                 estimated_tokens=estimate.total,
                 diagnostics=[
-                    *self.context_diagnostics,
+                    *(
+                        visible_diagnostic(item, message_sources, self.source_aliases)
+                        for item in self.context_diagnostics
+                    ),
                     *([initial] if initial is not None else []),
                     *diagnostics,
                 ],

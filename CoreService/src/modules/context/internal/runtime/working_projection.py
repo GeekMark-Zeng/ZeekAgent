@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core.messages import AnyMessage, ToolMessage
+from pydantic import JsonValue
 
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
@@ -68,6 +69,7 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
     output = WorkingProjection(protected_ids=set(view.protected_ids))
     summaries: set[str] = set()
     saved = pinned = reclaimable = archived = 0
+    markers: dict[str, JsonValue] = dict(view.protected_sources)
     for unit in view.units.values():
         if unit.state == "active":
             reclaimable += sum(max(0, len(msg.text) - 120) for msg in unit.results)
@@ -76,6 +78,9 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
             pinned += 1
         output.protected_ids.update(msg.id for msg in (unit.calls, *unit.results) if msg.id)
         if unit.state in {"pinned", "restored"}:
+            for result in unit.results:
+                if result.id:
+                    markers[result.id] = unit.state
             continue
         compact = [_replacement(unit, i, summaries) for i in range(len(unit.results))]
         gain = unit.tokens - estimate_input([list(compact)], {}).total
@@ -87,6 +92,7 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
             assert result.id is not None
             output.originals[result.id] = result
             output.replacements[result.id] = shortened
+            markers[result.id] = unit.automatic if unit.state == "automatic" else unit.state
     output.diagnostics = [
         Diagnostic(
             code="working_context",
@@ -103,6 +109,7 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
                 "reclaimable_chars": reclaimable,
                 "reclaimable_tokens_estimate": reclaimable // 4,
                 "ignored_revisions": view.discarded,
+                "working_markers": markers,
             },
         )
     ]

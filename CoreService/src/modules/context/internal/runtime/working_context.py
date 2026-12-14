@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import Field, JsonValue, ValidationError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -198,6 +198,7 @@ class WorkingContext:
     head: str
     units: dict[str, HistoryUnit] = field(default_factory=dict)
     protected_ids: set[str] = field(default_factory=set)
+    protected_sources: dict[str, str] = field(default_factory=dict)
     protected_groups: int = 0
     discarded: int = 0
     last_action: str = ""
@@ -218,6 +219,15 @@ class WorkingContext:
             pair = _paired(group, owner)
             if not pair:
                 current.protected_groups += 1
+                for msg in group:
+                    if (
+                        isinstance(msg, HumanMessage)
+                        and msg.id
+                        and not msg.additional_kwargs.get("zeek_runtime_context")
+                    ):
+                        origin = records.get(aliases.get(msg.id, msg.id))
+                        if origin and origin.turn_id == owner.turn_id:
+                            current.protected_sources[msg.id] = "instruction"
                 continue
             first, results = pair
             names = tuple(call["name"] for call in first.tool_calls)
@@ -237,6 +247,10 @@ class WorkingContext:
                 )
             ):
                 current.protected_groups += 1
+                if source:
+                    for result in results:
+                        if result.id:
+                            current.protected_sources[result.id] = "protected_result"
                 continue
             key = "G" + source[7:27]
             unit = HistoryUnit(key, source, names, sorted_by_call(first, results), first)

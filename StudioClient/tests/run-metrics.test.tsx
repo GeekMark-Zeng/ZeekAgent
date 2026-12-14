@@ -62,7 +62,12 @@ const usage = {
   },
 };
 
-function mount({ panel = false, session = "s1", runId = "run1" } = {}) {
+function mount({
+  panel = false,
+  session = "s1",
+  runId = "run1",
+  observed = false,
+} = {}) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -80,6 +85,7 @@ function mount({ panel = false, session = "s1", runId = "run1" } = {}) {
     { path: { session_id: "s1" } },
     {
       session_id: "s1",
+      context_epoch: 3,
       context_version: 1,
       run_id: runId,
       status: "ready",
@@ -89,6 +95,51 @@ function mount({ panel = false, session = "s1", runId = "run1" } = {}) {
     },
   );
   client.api.set("getRunMetrics", { path: { run_id: runId } }, usage);
+  if (observed) {
+    client.api.set(
+      "getSessionContext",
+      { path: { session_id: "s1" } },
+      {
+        session_id: "s1",
+        id: "window",
+        context_epoch: 3,
+        version: 1,
+        message_sources: [
+          { id: "archive", version: 2, digest: "first" },
+          { id: "held", version: 1, digest: "old" },
+        ],
+        diagnostics: [
+          {
+            code: "working_context",
+            details: {
+              source_states: {
+                0: "duplicate_result",
+                1: "pinned",
+                2: "archive",
+              },
+            },
+          },
+        ],
+      },
+    );
+    for (const [id, version, digest, value] of [
+      ["archive", 2, "first", "--------\nVerified source text."],
+      ["held", 1, "different", "Unrelated newer text."],
+    ] as const) {
+      client.api.set(
+        "getMessage",
+        { path: { message_id: id } },
+        {
+          id,
+          session_id: "s1",
+          version,
+          role: "tool",
+          content_digest: digest,
+          content_blocks: [{ type: "tool_result", text: value }],
+        },
+      );
+    }
+  }
   render(
     <PreferencesProvider>
       <ClientTestContext value={client}>
@@ -132,6 +183,30 @@ it("presents reversible working context within the session panel", () => {
   const card = screen.getByRole("region", { name: "Working context" });
   expect(within(card).getByText("Summarized by the agent")).toBeTruthy();
   expect(within(card).getByText("300")).toBeTruthy();
+});
+
+it("opens archived originals only on demand from the exact observed input", () => {
+  mount({ panel: true, observed: true });
+  expect(screen.queryByText("Verified source text.")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: /Archived observations/ }),
+  );
+  expect(screen.getByText("Repeated result")).toBeTruthy();
+  expect(screen.getByText("Verified source text.")).toBeTruthy();
+  const toggle = screen.getByText("View original text").parentElement!;
+  expect(toggle.querySelector("pre")).toBeNull();
+  toggle.setAttribute("open", "");
+  fireEvent(toggle, new Event("toggle"));
+  expect(toggle.querySelector("pre")?.textContent).toBe(
+    "--------\nVerified source text.",
+  );
+});
+
+it("never substitutes a newer message for an earlier retained source", () => {
+  mount({ panel: true, observed: true });
+  fireEvent.click(screen.getByRole("button", { name: /Retained sources/ }));
+  expect(screen.getByText(/source has changed since capture/)).toBeTruthy();
+  expect(screen.queryByText("Unrelated newer text.")).toBeNull();
 });
 
 it("does not retain a modal across selected sessions", () => {
