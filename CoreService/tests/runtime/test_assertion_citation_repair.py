@@ -210,6 +210,47 @@ async def test_invalid_inline_reference_uses_a_small_patch_and_preserves_review_
         assert output == expected
 
 
+@pytest.mark.parametrize("sole_reference", [False, True])
+async def test_issued_coverage_text_survives_a_malformed_citation_in_main_collection(
+    sole_reference,
+):
+    original = original_report(sole_reference=sole_reference)
+    item = original["acceptance_items"][0]
+    label = item.pop("requirement")
+    attempts = []
+
+    async def handle(actual):
+        attempts.append(actual)
+        if len(attempts) == 1:
+            value = original
+        else:
+            assert [t["function"]["name"] for t in actual.tools] == ["AssertionCitationPatch"]
+            value = {
+                "replacements": [
+                    {
+                        "item_index": 0,
+                        "assertion_index": 0 if sole_reference else 1,
+                        "reference": None,
+                    }
+                ]
+            }
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=available,
+        require_items=True,
+        report_name="PrimaryVerificationReport",
+        coverage_labels={"failure_recovery": label},
+    ).awrap_model_call(request(), handle)
+    assert len(attempts) == 2
+    (restored,) = result.structured_response["acceptance_items"]
+    assert restored["requirement"] == label and "requirement" not in item
+    assert restored["status"] == ("blocked" if sole_reference else "passed")
+    assert restored["status"] == result.structured_response["status"]
+
+
 async def test_unresolved_benchmark_citation_does_not_invalidate_repaired_sibling_evidence():
     original = original_report()
     first = original["acceptance_items"][0]

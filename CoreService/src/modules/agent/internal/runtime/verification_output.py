@@ -150,6 +150,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.receipt_lookup = receipt_lookup
         self.required_criteria: dict[str, str] = {}
         self.required_coverage: dict[str, str] = {}
+        self.coverage_labels: dict[str, str] = {}
         self.assigned_criteria: frozenset[str] = frozenset()
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
@@ -276,7 +277,10 @@ class ReportOutputFormat(StructuredOutputFormat):
         original = request
         references = ReportReceiptGuard(self.receipt_lookup) if self.receipt_lookup else None
         criteria = GoalCriterionGuard(
-            self.required_criteria, self.required_coverage, assigned=self.assigned_criteria
+            self.required_criteria,
+            self.required_coverage,
+            assigned=self.assigned_criteria,
+            coverage_labels=self.coverage_labels,
         )
         assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
         scenarios = ObservationScenarioGuard() if self.report_model is VerificationReport else None
@@ -780,26 +784,6 @@ class VerificationOutputFormat(ReportOutputFormat):
         if self.evidence_index:
             candidate = self.evidence_index.bind(candidate)
         data = self.criterion_references.normalize(candidate)
-        if (
-            self.coverage_labels
-            and isinstance(data, dict)
-            and isinstance(data.get("acceptance_items"), list)
-        ):
-            # Supply only missing display text. Evidence, verdicts and identifiers remain
-            # untouched and still go through receipt, coverage and ownership validation.
-            rows = []
-            for item in data["acceptance_items"]:
-                if (
-                    isinstance(item, dict)
-                    and "requirement" not in item
-                    and item.get("criterion_id") is None
-                    and item.get("obligation_id") is None
-                    and isinstance(key := item.get("coverage_id"), str)
-                    and key in self.coverage_labels
-                ):
-                    item = {**item, "requirement": self.coverage_labels[key]}
-                rows.append(item)
-            data = {**data, "acceptance_items": rows}
         report = VerificationReport.model_validate(complete_verification_references(data))
         if self.require_items and report.status != "blocked" and not report.acceptance_items:
             raise InvalidVerificationReport(
@@ -825,7 +809,6 @@ class VerificationOutputFormat(ReportOutputFormat):
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
-        self.coverage_labels = coverage_labels or {}
         self.command_inputs = command_inputs
         super().__init__(
             VerificationReport,
@@ -839,6 +822,7 @@ class VerificationOutputFormat(ReportOutputFormat):
             ),
         )
         self.report_name = report_name
+        self.coverage_labels = coverage_labels or {}
         self.assigned_criteria = assigned_criteria
         self.managed_review_handoff = managed_review_handoff
         self.evidence_index = evidence_index
@@ -846,7 +830,9 @@ class VerificationOutputFormat(ReportOutputFormat):
         if evidence_index is not None:
             allow_assertion_ids(self.schema)
         self.schema["title"] = report_name
-        self.criterion_references = GoalCriterionGuard(required_criteria or {})
+        self.criterion_references = GoalCriterionGuard(
+            required_criteria or {}, coverage_labels=self.coverage_labels
+        )
         if require_items:
             self.required_criteria = required_criteria or {}
             self.required_coverage = required_coverage or {}

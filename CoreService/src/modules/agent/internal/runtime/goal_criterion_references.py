@@ -158,7 +158,9 @@ class GoalCriterionGuard:
         coverage: dict[str, str] | None = None,
         *,
         assigned: frozenset[str] = frozenset(),
+        coverage_labels: dict[str, str] | None = None,
     ) -> None:
+        self.coverage_labels = coverage_labels or {}
         self.required = required
         self.assigned = assigned
         self.coverage = coverage or {}
@@ -168,7 +170,7 @@ class GoalCriterionGuard:
 
     def normalize(self, candidate: Any, *, allow_unbound: bool = False) -> Any:
         if (
-            not self.required
+            not (self.required or self.coverage_labels)
             or not isinstance(candidate, dict)
             or not isinstance(candidate.get("acceptance_items"), list)
         ):
@@ -217,6 +219,17 @@ class GoalCriterionGuard:
                         # This observation has no admissible identity. Keep its original
                         # text and verdict for an explicit binding or a blocked obligation.
                         item = {k: v for k, v in item.items() if k != "criterion_id"}
+            elif (
+                isinstance(item, dict)
+                and "requirement" not in item
+                and item.get("criterion_id") is None
+                and item.get("obligation_id") is None
+                and isinstance(coverage_id := item.get("coverage_id"), str)
+                and coverage_id in self.coverage_labels
+            ):
+                # Every guard must freeze the same canonical text, even if a later
+                # assertion needs repair. Never derive evidence or a verdict here.
+                item = {**item, "requirement": self.coverage_labels[coverage_id]}
             items.append(item)
         return {**candidate, "acceptance_items": items}
 
