@@ -89,4 +89,7 @@ async def resolve_browser_scenario(
             )
         value["calls"][replacement.index]["arguments"] = replacement.arguments
     value["timeout_seconds"] = request.timeout_seconds
-    return BrowserScenario.model_validate(value)
+    # A replacement is still wire input. Resolve selectors only against the owned,
+    # validated step list and freeze numeric arguments before preparing any action.
+    resolved = BrowserScenarioInput.model_validate(value)
+    return BrowserScenario.model_validate(resolved.model_dump(mode="json", exclude={"reuse"}))

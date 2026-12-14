@@ -2,9 +2,9 @@
 
 from typing import Annotated, Any, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
-from zeekagent.domain.browser_tools import BrowserScenario
+from zeekagent.domain.browser_tools import BrowserCall, BrowserScenario
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.operations import Digest
 
@@ -40,6 +40,25 @@ class BrowserScenarioInput(BrowserScenario):
         "be your own settled browser execution in this run. Every step executes again in a fresh "
         "isolated page; this is recipe reuse, not reuse of a failed verdict or page state.",
     )
+
+    @field_validator("calls")
+    @classmethod
+    def resolve_single_download(cls, calls: list[BrowserCall]) -> list[BrowserCall]:
+        """Accept an explicit wire selector, never repair or guess a numeric index."""
+        earlier: list[int] = []
+        resolved = []
+        for index, call in enumerate(calls):
+            if call.tool == "browser_download":
+                earlier.append(index)
+            elif (
+                call.tool in {"browser_upload", "browser_corrupt_saved_json"}
+                and call.arguments.get("download_step") == "only"
+                and len(earlier) == 1
+            ):
+                args = {**call.arguments, "download_step": earlier[0]}
+                call = call.model_copy(update={"arguments": args})
+            resolved.append(call)
+        return resolved
 
     @model_validator(mode="after")
     def distinct_recipe_modes(self) -> Self:

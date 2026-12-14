@@ -70,6 +70,67 @@ def recipe():
     return tools, request, source, process, operation
 
 
+def downloaded(index, count=1):
+    return {
+        "entry_path": "app/index.html",
+        "input_paths": ["app/index.html"],
+        "calls": [
+            *[{"tool": "browser_snapshot", "arguments": {}} for _ in range(41)],
+            *[
+                {"tool": "browser_download", "arguments": {"target": "#export"}}
+                for _ in range(count)
+            ],
+            {
+                "tool": "browser_corrupt_saved_json",
+                "arguments": {"key": "ledger", "download_step": index},
+            },
+            {
+                "tool": "browser_upload",
+                "arguments": {
+                    "target": "#import",
+                    "download_step": index,
+                    "fixture": {"kind": "invalid_json"},
+                },
+            },
+        ],
+    }
+
+
+def test_explicit_only_download_becomes_canonical_before_receipt_and_execution():
+    submitted = downloaded("only")
+    resolved = BrowserScenarioInput.model_validate(submitted)
+    assert resolved.model_dump(mode="json") == BrowserScenario.model_validate(
+        downloaded(41)
+    ).model_dump(mode="json")
+    assert submitted == downloaded("only")
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_only_download_requires_exactly_one_prior_capture(count):
+    with pytest.raises(ValidationError, match="earlier browser_download"):
+        BrowserScenarioInput.model_validate(downloaded("only", count))
+
+
+@pytest.mark.parametrize("index", [40, 42])
+def test_wrong_numeric_download_is_rejected_with_the_actual_prior_index(index):
+    with pytest.raises(ValidationError, match=r"calls\[42\].*earlier browser_download.*\[41\]"):
+        BrowserScenarioInput.model_validate(downloaded(index))
+
+
+async def test_replacement_can_bind_only_the_same_owned_scenarios_single_download(recipe):
+    tools, request, source, *_ = recipe
+    source.update(BrowserScenario.model_validate(downloaded(41)).model_dump(mode="json"))
+    before = deepcopy(source)
+    value = request.model_dump(mode="json")
+    value["reuse"].update(
+        digest=content_digest(source),
+        replacements=[{"index": 43, "arguments": {"target": "#backup", "download_step": "only"}}],
+    )
+    scenario = await resolve_browser_scenario(tools, BrowserScenarioInput.model_validate(value))
+    assert scenario.calls[43].arguments == {"target": "#backup", "download_step": 41}
+    assert source == before
+
+
 async def test_revision_changes_only_selected_arguments_and_preserves_source_recipe(recipe):
     tools, request, source, *_ = recipe
     before = deepcopy(source)

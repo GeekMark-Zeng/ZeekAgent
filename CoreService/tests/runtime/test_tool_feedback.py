@@ -199,6 +199,19 @@ async def test_unrelated_unknown_name_has_no_guess_and_keyword_lookup_is_bounded
     executor.assert_not_awaited()
 
 
+@pytest.mark.parametrize("action", ["browser_upload", "browser_corrupt_saved_json"])
+async def test_browser_scenario_lookup_offers_one_unambiguous_download(monkeypatch, action):
+    source, executor = feedback_source(monkeypatch, ["run_browser"])
+    result = await ToolFeedback(source).search(
+        "call", SearchToolsInput(query=f"run_browser.{action}", include_schema=True)
+    )
+    step = result["matches"][0]["parameters"]["properties"]["download_step"]
+    numeric, selector = step["oneOf"]
+    assert numeric["type"] == "integer" and numeric["minimum"] == 0
+    assert selector["const"] == "only"
+    executor.assert_not_awaited()
+
+
 async def test_browser_action_schema_lookup_needs_no_page_or_browser_process(monkeypatch):
     source, executor = feedback_source(monkeypatch, ["run_browser", "read_file"])
     feedback = ToolFeedback(source)

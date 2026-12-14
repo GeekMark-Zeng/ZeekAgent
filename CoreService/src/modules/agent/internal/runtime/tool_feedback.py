@@ -251,6 +251,18 @@ class ToolFeedback:
                 action = query.query.removeprefix("run_browser.")
                 schema = browser_action_schema(action)
                 if schema is not None:
+                    fields = schema.get("properties")
+                    if (
+                        action in {"browser_upload", "browser_corrupt_saved_json"}
+                        and isinstance(fields, dict)
+                        and "download_step" in fields
+                    ):
+                        fields["download_step"] = {
+                            "oneOf": [
+                                fields["download_step"],
+                                {"const": "only", "description": "Exactly one earlier download."},
+                            ]
+                        }
                     return {
                         **load("run_browser"),
                         "matches": [

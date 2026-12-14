@@ -301,7 +301,16 @@ class BrowserScenario(_BrowserScenario):
                 or not 0 <= source < index
                 or self.calls[source].tool != "browser_download"
             ):
-                raise ValueError("download_step must name an earlier browser_download calls index.")
+                earlier = [
+                    n
+                    for n, step in enumerate(self.calls[:index])
+                    if step.tool == "browser_download"
+                ]
+                raise ValueError(
+                    f"calls[{index}].arguments.download_step must name an earlier browser_download "
+                    f"calls index. Prior download indices (zero-based): {earlier}. "
+                    "No action was executed."
+                )
         keys: set[str] = set()
         for call in self.calls:
             if call.tool not in {"browser_corrupt_saved_json", "browser_verify_saved_json"}:
