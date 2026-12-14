@@ -38,6 +38,8 @@ async def checked_participants(
     plan: HyperPlanningOutput,
     originals: dict[int, str],
     result: HyperCoordinationJobResult,
+    *,
+    reused_proposal: bool,
 ) -> HyperPlanningOutput:
     invalid = invalid_participant_rows(plan)
     validate_source_quotes(plan, originals)
@@ -59,7 +61,9 @@ async def checked_participants(
     )
 
     def record_usage(usage: Usage) -> None:
-        result.usage = aggregate_usage([result.usage, usage])
+        # A reused draft was already charged to the conversation. Only an actual
+        # preceding planning call with unknown usage makes this job's total unknown.
+        result.usage = usage if reused_proposal else aggregate_usage([result.usage, usage])
 
     try:
         patch, _ = await native.generate(

@@ -316,10 +316,12 @@ class CoordinatorWorker:
                 result,
                 str(lease.payload["database_epoch"]),
             )
+        # Source binding can replace the plan object. Retain the origin before that happens.
+        reused_proposal = plan is proposal
         fresh_source = len(sources) == original.revision == 1 and original.work == original.text
-        if single_source and (fresh_source or rollups) and plan is not proposal:
+        if single_source and (fresh_source or rollups) and not reused_proposal:
             plan = bind_batch_sources(plan, original.text, original.work)
-        if rollups and plan is not proposal:
+        if rollups and not reused_proposal:
             projected = workspace_rollup_plan(plan, original.text, original.work, rollups)
             if projected is None:
                 raise invalid_plan("invalid_rollup_scope")
@@ -335,6 +337,7 @@ class CoordinatorWorker:
             plan,
             {source.revision: source.work for source in sources},
             result,
+            reused_proposal=reused_proposal,
         )
         plan = bind_sole_source_owners(plan)
         if len(sources) == 1 and original.revision == 1 and not original.file_rules:
