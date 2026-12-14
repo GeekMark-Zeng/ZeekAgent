@@ -262,9 +262,9 @@ def missing_browser_shapes(
             continue
         if backup and backup_steps(action, steps):
             backup = False
-        for key, item in list(pending.items()):
+        for shape, item in list(pending.items()):
             if _browser_witness(item, calls, steps):
-                del pending[key]
+                del pending[shape]
     gaps = {}
     for (viewport, kind), requirement in pending.items():
         resize = {

@@ -177,7 +177,10 @@ class EvidenceIndex:
             # asking for missing scenario details. Resolve their wire form first.
             flat = isinstance(item, dict) and "scenario" not in item
             container = item if flat else scenario
-            assertions = container.get("assertions") if isinstance(container, dict) else None
+            if not isinstance(container, dict):
+                indexed.append(item)
+                continue
+            assertions = container.get("assertions")
             if not isinstance(assertions, list) or not assertions:
                 indexed.append(item)
                 continue
@@ -189,7 +192,7 @@ class EvidenceIndex:
             current = (
                 {**item, "assertions": refs}
                 if flat
-                else {**item, "scenario": {**scenario, "assertions": refs}}
+                else {**item, "scenario": {**container, "assertions": refs}}
             )
             if all(ref in self.references.values() for ref in refs):
                 identifiers = list(dict.fromkeys(ref["process_id"] for ref in refs))
