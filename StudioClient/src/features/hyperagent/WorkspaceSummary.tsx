@@ -106,6 +106,22 @@ function sentenceText(part: string) {
   return sentence.replace(/;$/, "") + ".";
 }
 
+// A command or a test name can contain sentence punctuation. Skip whole inline
+// spans while retaining the original offsets and the separators between clauses.
+function reportSentences(value: string) {
+  const boundaries = /\x60[^\x60\n]+\x60|[\u3002\uff01\uff1f\uff1b]|[.!?;](?=\s)|\n+|\uff0c(?=\u8986\u76d6)|\u3001(?=.{0,6}\x60)/gu;
+  const parts = [];
+  let start = 0;
+  for (const { 0: token, index } of value.matchAll(boundaries)) {
+    if (token.startsWith("\x60")) continue;
+    const next = index + token.length;
+    parts.push(value.slice(start, /[\n\uff0c\u3001]/u.test(token) ? index : next));
+    start = next;
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
 // Prefer ordered excerpts with measured outcomes and limitations over command metadata.
 export function briefWorkspaceReport(value: string) {
   // Remove a complete receipt before splitting on punctuation inside its metadata.
@@ -124,10 +140,9 @@ export function briefWorkspaceReport(value: string) {
     .replace(trailingReceipt, "").replace(processReference, "")
     .replace(processTail, "").replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();
   if (cleaned.length <= summaryLimit) return cleaned;
-  const sentences = readableEntries(cleaned
+  const sentences = readableEntries(reportSentences(cleaned
     .replace(/^[ \t]*[-*+]\s+/gmu, "")
-    .replace(/\*\*([^*\n]+)\*\*/gu, "$1")
-    .split(/(?<=[\u3002\uff01\uff1f\uff1b])|(?<=[.!?;])\s+|\n+|\uff0c(?=\u8986\u76d6)|\u3001(?=.{0,6}\x60)/u)
+    .replace(/\*\*([^*\n]+)\*\*/gu, "$1"))
     .map(part => focusOnResult(part.trim())).filter(Boolean));
   const keep = new Set<number>();
   let remaining = summaryLimit;

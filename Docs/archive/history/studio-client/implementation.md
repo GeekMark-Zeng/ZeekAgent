@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 保留阶段汇报里的完整测试名称
+
+有一条看板汇报在测试名中间被断开，留下了单侧反引号和不成句的结果。生成短摘录时跳过行内代码中的句末标点，保留完整名称与复测限制。工作区模型请求失败也使用已有的本地化提示。消息面板和联合复核共 62 项回归通过。
+
 ## 2026-12-15 任务用量回执不完整时保留已知下限
 
 最终包回读长任务时发现，110 次调用中最后一次服务请求没有提供计数，导致整张累计面板都显示横线。新增只读的部分用量字段后，任务总览、执行者和用途分别显示有回执的部分，缺失值没有填成零，也不会计算缺失费用。兼容旧服务。用量、权限可见性与契约专项 20 项，客户端 9 项，契约脚本 8 项通过。

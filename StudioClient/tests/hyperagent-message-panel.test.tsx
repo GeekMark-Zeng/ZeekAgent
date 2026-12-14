@@ -727,6 +727,21 @@ it("does not substitute an edited workspace reply for the verified delivery", as
   expect(screen.queryByText("Unrelated edited version.")).toBeNull();
 });
 
+it("keeps the full test name when an inline code span contains its own sentence delimiter", async () => {
+  const scenario = "failed localStorage write creates no phantom undo entry; next save and reload stay consistent";
+  const source = {
+    kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
+    label: "All 6 tests passed, including `" + scenario + "`. " + "Additional observations. ".repeat(12)
+      + "Limitation: full desktop replay not rerun.",
+  };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/All 6 tests passed/)).closest(".message.assistant")!;
+  expect(reply.querySelector("code")?.textContent).toBe(scenario);
+  expect(reply.textContent).toContain("full desktop replay not rerun");
+});
+
 it("keeps the measurement when a standalone process reference follows the test command", async () => {
   const source = {
     kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
