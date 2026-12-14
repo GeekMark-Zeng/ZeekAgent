@@ -67,7 +67,7 @@ def metadata_bytes(path: Path, limit: int) -> bytes:
     with os.fdopen(os.open(path, flags), "rb") as source:
         if identity(os.fstat(source.fileno()))[:5] != identity(before)[:5]:
             raise unavailable("Git metadata changed before reading.")
-        data = source.read(limit + 1)
+        data = source.read(before.st_size + 1)
         if (
             len(data) != before.st_size
             or identity(os.fstat(source.fileno()))[:5] != identity(before)[:5]
@@ -102,7 +102,11 @@ class GitReadView:
 
     def run(self, args: list[str], control: CaptureControl) -> bytes:
         with self.output(args, control, MAX_OUTPUT_BYTES) as output:
-            return output.read(MAX_OUTPUT_BYTES + 1)
+            size = min(MAX_OUTPUT_BYTES, os.fstat(output.fileno()).st_size)
+            data = output.read(size + 1)
+            if len(data) > size:
+                raise unavailable("Git output grew after the command exited.")
+            return data
 
     @contextmanager
     def output(

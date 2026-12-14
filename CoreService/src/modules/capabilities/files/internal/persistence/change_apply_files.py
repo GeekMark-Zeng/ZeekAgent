@@ -66,7 +66,7 @@ def observe(root: Path, path: str, max_bytes: int) -> FileState | None:
         before = identity(os.fstat(source.fileno()))[:5]
         if before != identity(prior)[:5]:
             raise conflict(path)
-        data = source.read(max_bytes + 1)
+        data = source.read(prior.st_size + 1)
         if identity(os.fstat(source.fileno()))[:5] != before or len(data) != prior.st_size:
             raise conflict(path)
     if identity(target.lstat()) != identity(prior):

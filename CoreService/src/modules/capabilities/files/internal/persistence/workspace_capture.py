@@ -231,7 +231,9 @@ class StableCapture:
                     with os.fdopen(os.open(target, flags), "rb") as source:
                         if identity(os.fstat(source.fileno()))[:5] != observed[:5]:
                             raise FileNotFoundError("A file changed during capture.")
-                        data = source.read(self.settings.max_file_bytes + 1)
+                        # The checked size plus one byte detects growth without reserving
+                        # the entire file limit for every small file in parallel captures.
+                        data = source.read(observed[3] + 1)
                         if (
                             identity(os.fstat(source.fileno()))[:5] != observed[:5]
                             or len(data) != observed[3]

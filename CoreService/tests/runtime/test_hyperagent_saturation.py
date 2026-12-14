@@ -9,8 +9,10 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, process_time
+from unittest.mock import patch
 
 import pytest
 
@@ -79,7 +81,9 @@ def latency(values):
     ordered = sorted(values)
     return {
         "samples": len(values),
+        "p50_ms": round(ordered[(50 * len(values) - 1) // 100], 2),
         "p95_ms": round(ordered[(95 * len(values) - 1) // 100], 2),
+        "p99_ms": round(ordered[(99 * len(values) - 1) // 100], 2),
         "max_ms": round(max(values), 2),
     }
 
@@ -129,6 +133,33 @@ async def verify_board(db, client, identifier, board):
     return runs
 
 
+def claim_latencies(db):
+    rows = db.execute(
+        "SELECT run_id, MIN(CASE WHEN type='run.created' THEN committed_at END), "
+        "MIN(CASE WHEN type='run.status' AND json_extract(payload_json, '$.status')='running' "
+        "THEN committed_at END) FROM zeek_events WHERE type IN ('run.created','run.status') "
+        "AND run_id IS NOT NULL GROUP BY run_id"
+    ).fetchall()
+    assert len(rows) == 2 * PROJECTS
+    return latency(
+        [
+            (datetime.fromisoformat(taken) - datetime.fromisoformat(created)).total_seconds() * 1000
+            for _, created, taken in rows
+        ]
+    )
+
+
+def memory():
+    import win32api
+    import win32process
+
+    counters = win32process.GetProcessMemoryInfo(win32api.GetCurrentProcess())
+    return {
+        k: round(counters[k] / 2**20, 2)
+        for k in ("WorkingSetSize", "PeakWorkingSetSize", "PagefileUsage", "PeakPagefileUsage")
+    }
+
+
 async def exercise(root):
     secret = secrets.token_hex(32)
     data = root / "service"
@@ -157,10 +188,35 @@ async def exercise(root):
             epoch = await allow_dispatch(client, SLOTS)
             assert (await capacity(client))["available"] == SLOTS
             with closing(sqlite3.connect((data / "zeek.db").as_uri() + "?mode=ro", uri=True)) as db:
-                facts = await observe(pair, client, db, epoch)
+                lock = app.state.connections.business._write_lock
+                acquire = lock.acquire
+                waits = []
+
+                async def timed_acquire():
+                    tick = perf_counter()
+                    acquired = await acquire()
+                    waits.append((perf_counter() - tick) * 1000)
+                    return acquired
+
+                start_memory = memory()
+                cpu = process_time()
+                with patch.object(lock, "acquire", timed_acquire):
+                    facts = await observe(pair, client, db, epoch)
+                facts["core_cpu_seconds"] = round(process_time() - cpu, 2)
+                facts["writer_queue"] = latency(waits)
+                facts["claims"] = claim_latencies(db)
+                facts["start_mib"] = start_memory
+                facts["settled_mib"] = memory()
                 facts["model_requests"] = len(calls)
         cleanup = json.loads((root / "host" / "cleanup.json").read_text())
         assert not cleanup["remaining"] and cleanup["studioAlive"]
+    facts["desktop"] = cleanup["metrics"]
+    assert facts["desktop"]["samples"] > 0
+    facts["released_mib"] = memory()
+    facts["database_bytes"] = sum(
+        file.stat().st_size for file in data.glob("zeek.db*") if file.is_file()
+    )
+    facts["runtime"] = str(sys.modules["zeekagent"].__file__)
     print(json.dumps(facts), flush=True)
 
 

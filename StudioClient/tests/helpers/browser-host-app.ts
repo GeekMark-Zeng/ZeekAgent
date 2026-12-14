@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { queryObjects } from "node:v8";
 import { BrowserHost } from "../../desktop/browser/host";
 import { installedBrowserWorker } from "../../desktop/browser/worker-process";
@@ -11,6 +12,8 @@ import { ownedPreviewCommands } from "./owned-preview-commands";
 import { CoreClient } from "../../desktop/transport/http";
 
 const [root, sdk, secret] = process.argv.slice(2);
+const monitor = process.env.ZEEK_HYPER_SATURATION === "1" ? monitorEventLoopDelay({ resolution: 20 }) : null;
+monitor?.enable();
 app.setPath("userData", join(root, "profile"));
 
 async function activateTestWindow(target: BaseWindow) {
@@ -268,9 +271,20 @@ void app
       await host.shutdown();
       const remaining = host.state().executions.length;
       const studioAlive = !studio.webContents.isDestroyed();
+      monitor?.disable();
+      const cpu = monitor ? process.cpuUsage() : undefined;
+      const metrics = monitor && cpu ? {
+        samples: monitor.count,
+        p95_ms: Math.max(0, monitor.percentile(95) / 1e6 - 20),
+        p99_ms: Math.max(0, monitor.percentile(99) / 1e6 - 20),
+        max_ms: Math.max(0, monitor.max / 1e6 - 20),
+        cpu_seconds: (cpu.user + cpu.system) / 1e6,
+        peak_rss_mib: process.resourceUsage().maxRSS / 1024,
+        end_rss_mib: process.memoryUsage.rss() / 2**20,
+      } : undefined;
       await writeFile(
         join(root, "cleanup.json"),
-        JSON.stringify({ remaining, studioAlive }),
+        JSON.stringify({ remaining, studioAlive, metrics }),
       );
       studio.webContents.close();
       window.destroy();

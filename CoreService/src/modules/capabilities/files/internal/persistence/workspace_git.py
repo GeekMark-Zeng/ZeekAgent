@@ -126,8 +126,9 @@ def _invoke(
                     control.stop.wait(0.02)
             control.check()
             output.seek(0)
-            data = output.read(max_bytes + 1)
-            if len(data) > max_bytes:
+            size = min(max_bytes, os.fstat(output.fileno()).st_size)
+            data = output.read(size + 1)
+            if len(data) > size:
                 raise ServiceError(
                     ErrorCode.CAPACITY_EXCEEDED, "Git output exceeded its limit.", 413
                 )

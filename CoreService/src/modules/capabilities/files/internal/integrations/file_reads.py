@@ -90,7 +90,7 @@ class ReadOnlyFiles:
                 raise ServiceError(
                     ErrorCode.CAPACITY_EXCEEDED, "The file exceeds the read limit.", 413
                 )
-            data = source.read(self.max_file_bytes + 1)
+            data = source.read(size + 1)
             if len(data) != size:
                 raise denied("The file changed while it was being read.")
             return data
