@@ -83,6 +83,7 @@ async def test_new_builtin_guidance_does_not_rewrite_an_already_accepted_run(
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(old.id)).status == "succeeded"
     assert "LATER_RELEASE_GUIDANCE" not in system_text(requests[-1])
+    assert f"{PROMPT_REVISION}, compact." in system_text(requests[-1])
     new = await accept(runs, session, "new-guidance")
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(new.id)).status == "succeeded"

@@ -219,6 +219,18 @@ async def test_sim_cannot_discover_or_execute_a_write_in_a_readonly_workspace(ex
     assert not (folder / "forbidden.txt").exists()
 
 
+async def test_sim_cli_does_not_start_a_speculative_browser(execution, tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from zeekagent.modules.capabilities.browser.api import browser_sdk_capability
+
+    probe = AsyncMock()
+    monkeypatch.setattr(browser_sdk_capability, "probe_browser_sdk", probe)
+    session = await workspace_session(execution, tmp_path / "project")
+    await execute(execution, session, mode="sim")
+    probe.assert_not_awaited()
+
+
 @pytest.mark.parametrize("mode", ["standard", "sim"])
 async def test_page_request_preloads_browser_without_an_extra_lookup(execution, tmp_path, mode):
     session = await workspace_session(execution, tmp_path / "project")

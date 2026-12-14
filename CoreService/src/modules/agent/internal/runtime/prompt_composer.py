@@ -1,9 +1,9 @@
 """Compose stage instructions without rewriting user or project instructions."""
 
+from hashlib import sha256
 from typing import Any
 
 from zeekagent.builtin.coding_prompts import PROMPT_REVISION
-from zeekagent.builtin.execution_prompt import execution_prompt
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.runtime.conversation_guidance import LANGUAGE_GUIDANCE
@@ -43,6 +43,10 @@ LEGACY_VERIFICATION = (
 )
 
 
+# Only this reviewed, exact source has an equivalent short form. A later release
+# or local override must retain its own frozen guidance until reviewed separately.
+COMPACT_SOURCE_V1 = "041c96f6db3ae768a41d0b38c1e8f930cf8642cca2a68d0bcac19c5d63974e1e"
+
 STANDARD = f"""Operating guidance revision: {PROMPT_REVISION}, compact.
 You are ZeekAgent. Answer the current request within the user's authorized objective.
 Respect project rules, user decisions, read-only requests, stop instructions and file ownership.
@@ -75,14 +79,16 @@ def compact(config: RunConfiguration) -> bool:
 def implementation_prompt(config: RunConfiguration, *, verification: bool) -> str:
     definition = config.execution_definition
     configured = definition.system_prompt if definition else ""
-    if not compact(config):
+    builtin = config.agent_ref == "builtin:zeekagent"
+    if not compact(config) or (
+        builtin and configured and sha256(configured.encode()).hexdigest() != COMPACT_SOURCE_V1
+    ):
         return (
             system_prompt()
             + ("\n\n" + configured if definition else "")
             + (LEGACY_VERIFICATION if verification else "")
         )
     # Keep user-defined agents byte for byte, even if their name matches a built-in.
-    builtin = config.agent_ref == "builtin:zeekagent" and configured == execution_prompt()
     authored = "\n\n" + configured if configured and not builtin else ""
     if config.harness and not config.harness.sim:
         return (

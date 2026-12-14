@@ -115,10 +115,10 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         # Explicit pin/restore takes precedence over older lossless duplicate-page indexes.
         # Only recheck sources if such an edit exists. An old tag is never authoritative.
         pinned: set[str] = set()
+        harness = getattr(self.configuration, "harness", None)
         if (
-            self.configuration
-            and self.configuration.harness
-            and self.configuration.harness.enables("working_context")
+            harness
+            and harness.enables("working_context")
             and any(
                 isinstance(record := msg.additional_kwargs.get(MARKER), dict)
                 and record.get("action") in ("pin", "restore")

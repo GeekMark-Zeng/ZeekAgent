@@ -107,6 +107,7 @@ class ExecutionPreflight:
             and source.configuration.execution_mode == "trusted_local"
             and not (
                 (policy := getattr(source.configuration, "harness", None))
+                and policy.sim
                 and policy.enables("dynamic_tools")
             )
             and any(tool.name == "run_browser" for tool in source.tools)
