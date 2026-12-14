@@ -14,7 +14,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, required=True)
     parser.add_argument("--run-id", required=True)
+    parser.add_argument(
+        "--independent-checks",
+        type=Path,
+        help="Optional external observations bound to the final review snapshot (max 64 KiB).",
+    )
     args = parser.parse_args()
+    observations = None
+    if args.independent_checks is not None:
+        if not args.independent_checks.is_file():
+            parser.error("Expected a regular file with independent observations.")
+        with args.independent_checks.open("rb") as source:
+            observations = source.read(65537)
+        if len(observations) > 65536:
+            parser.error("Independent observations exceed 64 KiB.")
     database = args.database.resolve(strict=True)
     with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as connection:
         connection.execute("PRAGMA query_only=ON")
@@ -91,16 +104,22 @@ def main() -> None:
                             "tool_name": block["tool_name"],
                         }
                     )
-        output = evaluate_run(
-            run,
-            attempts,
-            usage,
-            records("zeek_processes"),
-            phases,
-            records("zeek_run_inputs"),
-            run_events=lifecycle,
-            argument_rejections=argument_rejections,
-        )
+        try:
+            output = evaluate_run(
+                run,
+                attempts,
+                usage,
+                records("zeek_processes"),
+                phases,
+                records("zeek_run_inputs"),
+                run_events=lifecycle,
+                argument_rejections=argument_rejections,
+                independent_checks=observations,
+            )
+        except ValueError:
+            if observations is None:
+                raise
+            parser.error("Invalid observations or mismatched run, generation or review snapshot.")
         children = {
             row[0]
             for row in connection.execute(

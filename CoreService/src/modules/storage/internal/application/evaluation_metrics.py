@@ -4,6 +4,11 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from zeekagent.modules.storage.internal.application.evaluation_quality import (
+    current_review,
+    formal_result,
+    observed_quality,
+)
 from zeekagent.modules.storage.internal.application.evaluation_wait_time import adjusted_time
 from zeekagent.modules.storage.internal.application.phase_timings import covered
 from zeekagent.modules.storage.internal.application.request_metrics import DETAILS
@@ -19,6 +24,7 @@ def evaluate_run(
     *,
     run_events: list[dict[str, Any]] | None = None,
     argument_rejections: list[dict[str, str]] | None = None,
+    independent_checks: bytes | None = None,
 ) -> dict[str, Any]:
     unique = {item["id"]: item for item in attempts}
     models = [item for item in unique.values() if item["kind"] == "model"]
@@ -43,21 +49,8 @@ def evaluate_run(
         for item in models
         if item["status"] != "running"
     ]
-    verdict = None
-    for phase in phases:
-        details = phase.get("details", {})
-        required = details.get("required_checks", [])
-        reports = details.get("reports", {})
-        if (
-            phase.get("phase") == "verify"
-            and phase.get("status") in {"completed", "failed"}
-            and required
-        ):
-            verdict = {
-                name: reports.get(name, {}).get("report", {}).get("status", "missing")
-                for name in required
-            }
-            break
+    first = next((result for phase in phases if (result := formal_result(phase))), None)
+    current = current_review(run)
     commands = {item["id"]: item for item in processes}
     passed = sum(
         item.get("status") == "exited"
@@ -85,10 +78,11 @@ def evaluate_run(
             "passed": passed,
             "not_passed": len(commands) - passed,
         },
-        "first_formal_verdict": verdict,
-        "first_formal_pass": all(value == "passed" for value in verdict.values())
-        if verdict
-        else None,
+        "harness_mode": run.get("harness_mode"),
+        "first_formal_verdict": first["verdict"] if first else None,
+        "first_formal_pass": first["passed"] if first else None,
+        "current_formal": current,
+        "independent_checks": observed_quality(independent_checks, run["id"], current),
         "steer_inputs": len({item["id"] for item in inputs if item.get("kind") == "steer"}),
         "phase_timings": [
             {
@@ -104,5 +98,5 @@ def evaluate_run(
         "Malformed argument rejections are separate from tool attempts because they executed "
         "no tool; their count includes only retained native rejection records. "
         "Parallel model intervals are unioned. First formal pass is not a product-quality score; "
-        "external acceptance and interventions must be recorded separately.",
+        "independent checks are optional external observations, never service verdicts.",
     }
