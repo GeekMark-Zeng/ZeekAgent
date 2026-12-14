@@ -202,7 +202,13 @@ class ReportOutputFormat(StructuredOutputFormat):
             }
             for call in output.tool_calls
         )
-        if not patch and recovered is None:
+        report = (
+            len(output.tool_calls) == 1
+            and output.tool_calls[0]["name"] == self.report_name
+            and bool(output.tool_calls[0].get("id"))
+            and not output.invalid_tool_calls
+        )
+        if not (report or patch or recovered is not None):
             return None
         # Inner context replacement can omit the locally added result acknowledgment.
         # Restore it after every middleware command, before native graph tool routing.
@@ -222,7 +228,11 @@ class ReportOutputFormat(StructuredOutputFormat):
                 completion_acknowledgment(dict(call), self.report_name)
                 if recovered is not None
                 else ToolMessage(
-                    content="Report reference correction validated locally; no tool executed.",
+                    content=(
+                        "Structured report received. No execution tool ran."
+                        if report
+                        else "Report reference correction validated locally; no tool executed."
+                    ),
                     name=call["name"],
                     tool_call_id=call["id"],
                 )

@@ -219,6 +219,43 @@ async def test_reasoning_model_can_deliver_typed_report_without_forcing_or_repea
     )
 
 
+@pytest.mark.parametrize("channel", ["PrimaryVerificationReport", "VerificationReport"])
+async def test_projected_collection_keeps_the_matching_receipt_before_main_repair(channel):
+    from langchain.agents.middleware import AgentMiddleware
+
+    from zeekagent.modules.context.internal.runtime.context_state_update import (
+        replace_model_context,
+    )
+
+    class CheckpointProjection(AgentMiddleware):
+        async def awrap_model_call(self, request, handler):
+            return replace_model_context(await handler(request), request.messages)
+
+    original = {**report(), "status": "blocked", "user_answer": None}
+    call = {"name": channel, "args": original, "id": "return-to-repair"}
+    model = AutomaticModel(
+        responses=[AIMessage(content="", tool_calls=[call])],
+        profile={"tool_calling": True, "structured_output": False},
+        metadata={"zeek_capabilities": {"native_schema": False, "forced_tools": False}},
+    )
+    fmt = VerificationOutputFormat(report_name=channel)
+    result = await create_agent(
+        model,
+        tools=[],
+        response_format=AutoStrategy(fmt.schema),
+        middleware=[fmt, CheckpointProjection()],
+    ).ainvoke(
+        {"messages": [HumanMessage(content="Collect the current verification result.")]},
+        config={"recursion_limit": 6},
+    )
+    assert result["structured_response"]["status"] == "blocked"
+    assert len(model.bindings) == 1
+    history = result["messages"]
+    assert [m.tool_call_id for m in history if isinstance(m, ToolMessage)] == [call["id"]]
+    assert history[-1].name == channel
+    assert history[-2].tool_calls[0]["id"] == call["id"]
+
+
 async def test_auto_report_format_repair_cannot_invent_pass_or_repeat_execution_tools():
     reads = []
 
