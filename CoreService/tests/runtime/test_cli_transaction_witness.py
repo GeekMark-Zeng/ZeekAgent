@@ -91,6 +91,65 @@ def test_only_executed_local_cli_helpers_support_a_persistent_command(variant, c
 
 @pytest.mark.parametrize(
     "variant",
+    [
+        "sibling",
+        "other",
+        "redirected",
+        "rebound",
+        "mutated",
+        "escaped",
+        "dynamic",
+        "shadow",
+        "skipped",
+    ],
+)
+def test_a_shared_argv_prefix_must_still_launch_the_bound_script_in_both_processes(variant):
+    source = """import subprocess, sys, unittest
+from pathlib import Path
+SCRIPT = Path(__file__).with_name("stock.py")
+class Checks(unittest.TestCase):
+    def test_restart(self):
+        cli = [sys.executable, str(SCRIPT), "--db", str(self.db)]
+        write = subprocess.run(cli + ["put", "4"], capture_output=True)
+        self.assertEqual(write.returncode, 0)
+        read = subprocess.run(cli + ["show"], capture_output=True)
+        self.assertEqual(read.stdout, b"4")
+"""
+    if variant == "other":
+        source = source.replace('"stock.py"', '"other.py"')
+    if variant == "redirected":
+        source = source.replace("capture_output=True", "**options")
+    if variant in {"mutated", "escaped", "rebound"}:
+        edit = {
+            "mutated": "cli[1] = 'other.py'",
+            "escaped": "change_command(cli)",
+            "rebound": "cli = ['other']",
+        }[variant]
+        source = source.replace("write = ", edit + "\n        write = ")
+    if variant == "dynamic":
+        source = source.replace('with_name("stock.py")', "with_name(resolve_entry())")
+    if variant == "shadow":
+        source = source.replace("from pathlib import Path", "from stub import Path")
+    log = "test_restart (test_cli.Checks.test_restart) ... "
+    log += "skipped" if variant == "skipped" else "ok"
+    outcome = unittest_witness(
+        "cli/stock.py",
+        "cli/test_cli.py",
+        "test_restart",
+        source,
+        log,
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "-v", "test_cli"],
+            "closed_input_paths": ["cli/stock.py", "cli/test_cli.py", "other.py"],
+        },
+    )
+    assert outcome == (("cli/stock.py", 2) if variant == "sibling" else None)
+
+
+@pytest.mark.parametrize(
+    "variant",
     ["native", "shadowed", "redirected", "substitute", "decorated", "overwritten", "no_launch"],
 )
 def test_unittest_discovery_binds_the_actual_package_entry_inside_a_module_helper(variant):

@@ -230,6 +230,66 @@ def _interpreter(expr: ast.expr, aliases: set[str]) -> bool:
     )
 
 
+def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
+    """Resolve only Path(__file__).with_name(<literal sibling>), without executing code."""
+    if not (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "with_name"
+        and not node.keywords
+        and len(node.args) == 1
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(name := node.args[0].value, str)
+        and name.endswith(".py")
+        and not any(char in name for char in "/\\:\x00")
+    ):
+        return None
+    base = node.func.value
+    if (
+        isinstance(base, ast.Call)
+        and isinstance(base.func, ast.Name)
+        and base.func.id == "Path"
+        and not base.keywords
+        and len(base.args) == 1
+        and isinstance(base.args[0], ast.Name)
+        and base.args[0].id == "__file__"
+    ):
+        return (PurePosixPath("/") / test_path).with_name(name)
+    return None
+
+
+def _command_prefixes(
+    method: ast.FunctionDef, bindings: Counter[str]
+) -> dict[ast.expr, list[ast.expr]]:
+    """Index non-escaping local lists used solely as prefix + literal arguments."""
+    prefixes = {
+        target.id: stmt.value
+        for stmt in method.body
+        if isinstance(stmt, ast.Assign)
+        and isinstance(stmt.value, ast.List)
+        and len(stmt.value.elts) >= 2
+        and len(stmt.targets) == 1
+        and isinstance(target := stmt.targets[0], ast.Name)
+        and bindings[target.id] == 1
+    }
+    if not prefixes:
+        return {}
+    uses = {
+        node.left: node
+        for node in ast.walk(method)
+        if isinstance(node, ast.BinOp)
+        and isinstance(node.op, ast.Add)
+        and isinstance(node.left, ast.Name)
+        and node.left.id in prefixes
+        and node.lineno > prefixes[node.left.id].lineno
+        and isinstance(node.right, ast.List)
+    }
+    for node in ast.walk(method):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node not in uses:
+            prefixes.pop(node.id, None)
+    return {expr: prefixes[name.id].elts for name, expr in uses.items() if name.id in prefixes}
+
+
 def unittest_witness(
     entry: str, path: str, name: str, source: str, output: str, action: Mapping[str, Any]
 ) -> tuple[str, int] | None:
@@ -280,6 +340,18 @@ def unittest_witness(
     }
     interpreters: set[str] = set()
     variables = {"__file__": PurePosixPath("/") / path}
+    pathlib_import = (
+        defined["Path"] == 1
+        and not defined["__file__"]
+        and not defined["str"]
+        and any(
+            isinstance(stmt, ast.ImportFrom)
+            and not stmt.level
+            and stmt.module == "pathlib"
+            and any(v.name == "Path" and not v.asname for v in stmt.names)
+            for stmt in tree.body
+        )
+    )
     for statement in tree.body:
         if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
             var = statement.targets[0]
@@ -289,6 +361,8 @@ def unittest_witness(
                 interpreters.add(var.id)
             elif (value := _path(statement.value, variables)) is not None:
                 variables[var.id] = value
+            elif pathlib_import and (sibling := _sibling_script(statement.value, path)):
+                variables[var.id] = sibling
     classes = [s for s in tree.body if isinstance(s, ast.ClassDef) and s.name == owner]
     if len(classes) != 1 or classes[0].decorator_list:
         return None
@@ -307,6 +381,7 @@ def unittest_witness(
         if bindings is None or not protected.isdisjoint(bindings):
             return 0
         local: dict[str, ast.FunctionDef] = {}
+        prefixes = _command_prefixes(method, bindings)
         total = 0
         for stmt in method.body:
             if isinstance(stmt, ast.FunctionDef):
@@ -334,12 +409,18 @@ def unittest_witness(
                     and func.value.id == "subprocess"
                     and func.attr in {"run", "Popen", "check_call", "check_output"}
                     and call.args
-                    and isinstance(call.args[0], (ast.List, ast.Tuple))
-                    and len(args := call.args[0].elts) > 1
+                    and len(
+                        args := (
+                            call.args[0].elts
+                            if isinstance(call.args[0], (ast.List, ast.Tuple))
+                            else prefixes.get(call.args[0], [])
+                        )
+                    )
+                    > 1
                     and _interpreter(args[0], interpreters)
                     and _path(args[1], variables)
                     in {PurePosixPath(entry), PurePosixPath("/") / entry}
-                    and not any(k.arg in {"shell", "executable"} for k in call.keywords)
+                    and not any(k.arg in {None, "shell", "executable"} for k in call.keywords)
                 ):
                     total += 1
             if isinstance(stmt, ast.Return):
