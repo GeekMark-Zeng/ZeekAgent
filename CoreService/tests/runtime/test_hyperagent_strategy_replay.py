@@ -64,8 +64,10 @@ def test_packaged_comparison_identifies_a_service_change_with_the_same_desktop_b
     assert studio_image(image) != before
 
 
-async def admit_sample(events, client, workspace, epoch, entry, strategy, start):
+async def admit_sample(events, client, workspace, epoch, entry, strategy, start, mode):
     policy = {"verification_strategy": strategy, "permission_level": "workspace_full"}
+    if mode is not None:
+        policy["harness_mode"] = mode
     goal = None
     if entry == "managed":
         accepted = await client.post(
@@ -199,7 +201,41 @@ async def inventory_service(root, listener, replay, owners):
 async def test_same_inventory_repair_uses_the_selected_native_policy(
     tmp_path, browser_listener, entry, strategy
 ):
-    replay = InventoryReplay()
+    await compare_inventory(tmp_path, browser_listener, entry, strategy, InventoryReplay())
+
+
+class DiscoveringInventoryReplay(InventoryReplay):
+    """Discover the page runner once, without altering the task or its acceptance evidence."""
+
+    requested = False
+    advertised = False
+
+    def response(self, body):
+        names = {spec["function"]["name"] for spec in body.get("tools", [])}
+        if self.step == 0 and "search_tools" in names:
+            if not self.requested:
+                assert "run_browser" not in names
+                self.requested = True
+                return tool_stream([("search_tools", {"query": "run_browser", "load": True})])
+            tools = [msg for msg in body["messages"] if msg["role"] == "tool"]
+            assert tool_value(tools[-1])["loaded"] == ["run_browser"]
+            assert "run_browser" in names
+            self.advertised = True
+        return super().response(body)
+
+
+@native_comparison
+@pytest.mark.parametrize("entry", ["direct", "managed"])
+@pytest.mark.parametrize("strategy", ["standard", "goal"])
+async def test_sim_loads_the_page_runner_before_repairing_the_same_native_inventory(
+    tmp_path, browser_listener, entry, strategy
+):
+    replay = DiscoveringInventoryReplay()
+    await compare_inventory(tmp_path, browser_listener, entry, strategy, replay, mode="sim")
+    assert replay.requested and replay.advertised
+
+
+async def compare_inventory(tmp_path, browser_listener, entry, strategy, replay, *, mode=None):
     owners = [
         {"input_revision": 1, "quote": text, "owner_index": 0, "participant_indices": [0]}
         for text in (IMPORT, SAVE)
@@ -226,11 +262,14 @@ async def test_same_inventory_repair_uses_the_selected_native_policy(
             epoch = await allow_dispatch(client)
             start = monotonic()
             goal, run_id, session, accepted_ms = await admit_sample(
-                events, client, workspace, epoch, entry, strategy, start
+                events, client, workspace, epoch, entry, strategy, start, mode
             )
             run, objective = await await_delivery(events, client, run_id, goal, replay)
             elapsed = monotonic() - start
             assert run["status"] == "succeeded", (run["status"], run.get("reason"), replay.step)
+            if mode is not None:
+                assert run["harness_mode"] == mode
+                assert run["harness_mode_source"] == "draft"
             assert replay.output_limits == {128_000}, (
                 "Every work or review request must use the comparison limit."
             )
@@ -290,6 +329,7 @@ async def test_same_inventory_repair_uses_the_selected_native_policy(
             result = {
                 "entry": entry,
                 "strategy": strategy,
+                "harness_mode": run.get("harness_mode"),
                 "run_id": run_id,
                 "seed_sha256": seed,
                 "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
