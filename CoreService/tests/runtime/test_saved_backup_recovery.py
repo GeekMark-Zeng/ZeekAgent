@@ -113,6 +113,43 @@ def test_valid_backup_must_be_restored_after_the_fault_and_verified_after_reopen
 
 
 @pytest.mark.parametrize(
+    "variant",
+    [
+        "complete",
+        "no_recheck",
+        "late_recheck",
+        "wrong_key",
+        "wrong_download",
+        "script",
+        "no_original",
+    ],
+)
+def test_rejected_import_requires_its_own_protection_check_before_retrying_the_real_backup(variant):
+    calls = ledger_witness()
+    calls[5:5] = [
+        step("upload", target="#restore", download_step=0, fixture={"kind": "invalid_json"}),
+        step("verify_saved_json", key="ledger", state="protected"),
+    ]
+    refs = [3, 6, 8, 10]
+    if variant == "no_recheck":
+        refs.remove(6)
+    if variant == "late_recheck":
+        calls.insert(6, step("reload"))
+        refs = [3, 7, 9, 11]
+    if variant == "wrong_key":
+        calls[6]["arguments"]["key"] = "some-other-key"
+    if variant == "wrong_download":
+        calls[4] = step("download", target="#another")
+        calls[5]["arguments"]["download_step"] = 4
+    if variant == "script":
+        calls.insert(6, step("evaluate", function="() => 'ready'"))
+        refs = [3, 7, 9, 11]
+    if variant == "no_original":
+        calls[7]["arguments"]["fixture"] = {"kind": "invalid_json"}
+    assert assessed(calls, refs).status == ("passed" if variant == "complete" else "blocked")
+
+
+@pytest.mark.parametrize(
     "missing", ["fault", "protection", "unchanged_backup", "restored", "reopen", "postcondition"]
 )
 def test_partial_evidence_cannot_close_backup_recovery(missing):

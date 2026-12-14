@@ -67,20 +67,34 @@ def _witness(calls: list[dict[str, Any]], cited: set[int]) -> bool:
             if tool == "browser_upload":
                 if (
                     stage != "upload"
+                    or type(params.get("download_step")) is not int
                     or params.get("download_step") != source
-                    or "fixture" in params
                 ):
                     break
-                stage = "restored"
+                if "fixture" in params:
+                    # A rejected variant is never a restore. Require another cited
+                    # byte-for-byte protection check before allowing the original.
+                    fixture = params["fixture"]
+                    if not isinstance(fixture, dict) or fixture.get("kind") not in (
+                        "invalid_json",
+                        "replace",
+                    ):
+                        break
+                    stage = "recheck_protection"
+                else:
+                    stage = "restored"
             elif tool in ENTRY:
                 if stage == "enter":
                     stage = "protected"
                 elif stage == "reopen":
                     stage = "durable"
-                elif stage == "restored":
+                elif stage in {"restored", "recheck_protection"}:
                     break
             elif pos in cited and tool == "browser_verify_saved_json" and params.get("key") == key:
-                if stage == "protected" and params.get("state") == "protected":
+                if (
+                    stage in {"protected", "recheck_protection"}
+                    and params.get("state") == "protected"
+                ):
                     stage = "upload"
                 elif stage == "restored" and params.get("state") == "restored":
                     stage = "reopen"
