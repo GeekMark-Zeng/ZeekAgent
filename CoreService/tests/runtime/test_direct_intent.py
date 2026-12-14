@@ -53,8 +53,13 @@ async def test_an_exact_request_for_the_previous_answer_uses_one_tool_free_call(
     assert not calls[0].get("tools")
 
 
-async def test_a_simple_file_question_goes_directly_to_controlled_reading(execution, tmp_path):
-    phase, calls = await submit(execution, tmp_path, "Read file.txt and summarize it.", read=True)
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_a_simple_file_question_goes_directly_to_controlled_reading(
+    execution, tmp_path, mode
+):
+    phase, calls = await submit(
+        execution, tmp_path, "Read file.txt and summarize it.", mode=mode, read=True
+    )
     assert phase.status == "skipped"
     assert len(execution[3]) == len(calls) == 2
     assert "copy content" in str(calls[-1]["messages"])

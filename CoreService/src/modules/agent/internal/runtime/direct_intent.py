@@ -76,7 +76,6 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
     # Turning off optional classification never skips mandatory workspace scope intake.
     if (
         config.pipeline.get("intent", "auto") != "auto"
-        or not policy.sim
         or config.development_epoch != 1
         or _RISKY.search(request)
     ):
@@ -90,6 +89,8 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
             needs_verification=False,
             reason=READ,
         )
+    if not policy.sim:
+        return None
     edit = _REPLACEMENT.fullmatch(request)
     if not edit:
         return None

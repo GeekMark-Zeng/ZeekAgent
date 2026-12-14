@@ -97,24 +97,26 @@ class ExecutionPreflight:
         self.browser_requested = False
         self.facts: dict[str, JsonValue] = {}
         self.preparation: asyncio.Task[tuple[float, dict[str, JsonValue]]] | None = None
+        self.preparing_browser = False
 
     @asynccontextmanager
     async def preparing(self, source: "FileToolMiddleware") -> AsyncIterator[None]:
         """Overlap a service-owned capability observation with independent first-turn work."""
         task = None
+        policy = getattr(source.configuration, "harness", None)
+        browser = not (policy and policy.sim and policy.enables("dynamic_tools"))
+        capabilities = {"run_browser"} if browser else {"run_shell", "run_validation"}
+        available = {tool.name for tool in source.tools if tool.name in capabilities}
         if (
             sys.platform == "win32"
             and source.configuration.execution_mode == "trusted_local"
-            and not (
-                (policy := getattr(source.configuration, "harness", None))
-                and policy.sim
-                and policy.enables("dynamic_tools")
-            )
-            and any(tool.name == "run_browser" for tool in source.tools)
+            and available
         ):
             limit = await source.agent_policy.current_limit()
-            if limit is None or "run_browser" in limit.allowed_tools:
-                task = asyncio.create_task(observe_environment(source, True))
+            if limit is None or available.intersection(limit.allowed_tools):
+                # Sim can overlap the local command probe without launching any browser runtime.
+                self.preparing_browser = browser
+                task = asyncio.create_task(observe_environment(source, browser))
                 self.preparation = task
         try:
             yield
@@ -138,10 +140,10 @@ class ExecutionPreflight:
             return request
         mode = source.configuration.execution_mode
         browser_requested = "run_browser" in names
-        if browser_requested and self.preparation is not None:
+        if self.preparation is not None and browser_requested == self.preparing_browser:
             self.expires, self.facts = await self.preparation
             self.preparation = None
-            self.mode, self.browser_requested = mode, True
+            self.mode, self.browser_requested = mode, browser_requested
         if self.expires <= monotonic() or (self.mode, self.browser_requested) != (
             mode,
             browser_requested,
