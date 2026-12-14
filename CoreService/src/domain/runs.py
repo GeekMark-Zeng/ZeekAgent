@@ -43,6 +43,11 @@ class Usage(StrictModel):
     input_tokens: NonnegativeInt | None = None
     output_tokens: NonnegativeInt | None = None
     total_tokens: NonnegativeInt | None = None
+    cache_read_tokens: NonnegativeInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    cache_creation_tokens: NonnegativeInt | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    reasoning_tokens: NonnegativeInt | None = Field(default=None, exclude_if=lambda v: v is None)
     cost_amount: float | None = Field(default=None, ge=0)
     currency: str | None = None
     estimated: bool = False

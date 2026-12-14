@@ -34,6 +34,7 @@ from zeekagent.modules.contracts.api.observations import (
     ModelStage,
     current_memory,
     current_model_stage,
+    report_correction,
 )
 from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics import (
@@ -116,13 +117,29 @@ def public_blocks(message: AIMessage) -> list[ContentBlock]:
     return blocks
 
 
+def _subcount(details: object, key: str, total: int | None) -> int | None:
+    value = details.get(key) if isinstance(details, dict) else None
+    return value if type(value) is int and total is not None and 0 <= value <= total else None
+
+
 def reported_usage(message: AIMessage) -> Usage:
-    if message.usage_metadata is None:
+    usage = message.usage_metadata
+    if usage is None:
         return Usage()
+    inputs = usage.get("input_tokens")
+    outputs = usage.get("output_tokens")
+    details = usage.get("input_token_details")
+    read = _subcount(details, "cache_read", inputs)
+    created = _subcount(details, "cache_creation", inputs)
+    if inputs is not None and (read or 0) + (created or 0) > inputs:
+        read = created = None
     return Usage(
-        input_tokens=message.usage_metadata.get("input_tokens"),
-        output_tokens=message.usage_metadata.get("output_tokens"),
-        total_tokens=message.usage_metadata.get("total_tokens"),
+        input_tokens=inputs,
+        output_tokens=outputs,
+        total_tokens=usage.get("total_tokens"),
+        cache_read_tokens=read,
+        cache_creation_tokens=created,
+        reasoning_tokens=_subcount(usage.get("output_token_details"), "reasoning", outputs),
         source="provider",
     )
 
@@ -247,7 +264,11 @@ class ModelObserver(AsyncCallbackHandler):
             self.image_calibrations.setdefault(revision, ImageCalibration()) if revision else None
         )
         estimate = await joined_thread(
-            estimate_input, messages, parameters, image_calibration=calibration
+            estimate_input,
+            messages,
+            parameters,
+            image_calibration=calibration,
+            measure_results=True,
         )
         contract = output_contract_diagnostic(parameters, messages)
         profile = self.model_profiles.get(model_ref) if isinstance(model_ref, str) else None
@@ -311,9 +332,25 @@ class ModelObserver(AsyncCallbackHandler):
                 [[message.model_dump(mode="json") for message in group] for group in messages]
             )
         )
+        measured = estimate.diagnostic()
+        purpose = (kwargs.get("metadata") or {}).get("zeek_output_purpose", "agent")
+        stage = current_model_stage.get()
+        measured.details["activity"] = (
+            purpose
+            if purpose in ("intent", "summary", "job", "probe")
+            else "report_correction"
+            if report_correction.get()
+            else "verification"
+            if contract
+            and contract.details.get("schema_name")
+            in ("VerificationReport", "PrimaryVerificationReport")
+            else stage.stage
+            if stage
+            else "agent"
+        )
         diagnostics = [
             *(injection.diagnostics if injection is not None else []),
-            estimate.diagnostic(),
+            measured,
             *(
                 [
                     Diagnostic(

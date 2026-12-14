@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-13
+reviewed: 2026-12-15
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-15 任务用量合同
+
+Studio 的用量类型增加可选的缓存读取、写入和推理计数。旧记录缺失的字段仍然省略。主任务与子任务、活动类别是同一组请求的两种划分，不累加。详见[双模式验证](../../verification/shared/harness-2026-12-15.md)。
 
 ## 2026-12-13 HyperAgent 预约任务汇报和待验收提醒
 

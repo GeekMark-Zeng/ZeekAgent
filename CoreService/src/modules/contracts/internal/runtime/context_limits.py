@@ -98,6 +98,7 @@ class InputEstimate:
     tools_parameter_present: bool = False
     image_inputs: ImageInputs = field(default_factory=dict)
     image_adjustment: int = 0
+    tool_result_tokens: int | None = None
 
     @property
     def total(self) -> int:
@@ -117,6 +118,7 @@ class InputEstimate:
                 - self.system_tokens
                 + self.image_adjustment,
                 "tool_tokens": self.tool_tokens,
+                "tool_result_tokens": self.tool_result_tokens,
                 "tool_names": list(self.tool_names),
                 "tools_parameter_present": self.tools_parameter_present,
                 "accounting_scope": "observed_request_estimate_not_provider_billing",
@@ -157,6 +159,7 @@ def estimate_input(
     parameters: dict[str, Any],
     *,
     image_calibration: ImageCalibration | None = None,
+    measure_results: bool = False,
 ) -> InputEstimate:
     tools = parameters.get("tools")
     schema = parameters.get("response_format")
@@ -171,6 +174,7 @@ def estimate_input(
     message_tokens = 0
     system_tokens = 0
     tool_tokens = 0
+    result_tokens = 0
     totals = []
     images: ImageInputs = {}
     for messages in groups:
@@ -219,6 +223,11 @@ def estimate_input(
             system_tokens += plain
         elif system:
             system_tokens += min(plain, count_tokens_approximately(system))
+        # Attribute only the actual dispatch. Capacity preflights need no breakdown.
+        if measure_results:
+            results = [item for item in counted if isinstance(item, ToolMessage)]
+            if results:
+                result_tokens += count_tokens_approximately(results)
         tool_tokens += complete - plain
         totals.append(complete + format_tokens)
     names = []
@@ -229,6 +238,11 @@ def estimate_input(
         )
         if isinstance(name, str) and name not in names:
             names.append(name)
+    adjustment = image_calibration.adjustment(images) if image_calibration else 0
+    if measure_results and image_calibration:
+        result_tokens += image_calibration.adjustment(
+            {k: v for k, v in images.items() if k.startswith("tool/")}
+        )
     return InputEstimate(
         tuple(totals),
         message_tokens,
@@ -238,5 +252,8 @@ def estimate_input(
         tuple(names),
         "tools" in parameters,
         images,
-        image_calibration.adjustment(images) if image_calibration else 0,
+        adjustment,
+        min(message_tokens - system_tokens + adjustment, result_tokens)
+        if measure_results
+        else None,
     )

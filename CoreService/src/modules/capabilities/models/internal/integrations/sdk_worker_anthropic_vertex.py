@@ -100,6 +100,11 @@ async def vertex_model(
                     "input_tokens": counts[0] + counts[2] + counts[3],
                     "output_tokens": counts[1],
                     "total_tokens": sum(counts),
+                    "input_token_details": {
+                        key: counts[index]
+                        for index, key in ((2, "cache_read"), (3, "cache_creation"))
+                        if key + "_input_tokens" in initial or key + "_input_tokens" in final
+                    },
                 }
                 if known
                 else None

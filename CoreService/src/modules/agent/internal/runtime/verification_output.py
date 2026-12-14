@@ -51,6 +51,7 @@ from zeekagent.modules.agent.internal.runtime.report_scenario_patch import (
     ObservationScenarioPatch,
 )
 from zeekagent.modules.context.api.report_context import report_context
+from zeekagent.modules.contracts.api.observations import report_correction
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
 from zeekagent.modules.execution.api.model_contract_diagnostics import observe_output_contract
 from zeekagent.modules.execution.api.output_budget import output_truncated
@@ -378,15 +379,19 @@ class ReportOutputFormat(StructuredOutputFormat):
                             )
                 else:
                     assert isinstance(request.response_format, (ProviderStrategy, ToolStrategy))
-                    if patch_schema is not None:
-                        response = await report_only_response(request, handler, patch_schema)
-                    elif (request.model.metadata or {}).get("zeek_capabilities"):
-                        response = await StructuredOutputFormat.awrap_model_call(
-                            self, request, handler
-                        )
-                    else:
-                        with observe_output_contract(request.response_format):
-                            response = await handler(request)
+                    token = report_correction.set(True)
+                    try:
+                        if patch_schema is not None:
+                            response = await report_only_response(request, handler, patch_schema)
+                        elif (request.model.metadata or {}).get("zeek_capabilities"):
+                            response = await StructuredOutputFormat.awrap_model_call(
+                                self, request, handler
+                            )
+                        else:
+                            with observe_output_contract(request.response_format):
+                                response = await handler(request)
+                    finally:
+                        report_correction.reset(token)
                 output = next(
                     (item for item in reversed(response.result) if isinstance(item, AIMessage)),
                     AIMessage(content=""),

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from zeekagent.modules.storage.internal.application.evaluation_metrics import evaluate_run
+from zeekagent.modules.storage.internal.application.request_metrics import request_metrics
 
 
 def main() -> None:
@@ -99,6 +100,34 @@ def main() -> None:
             records("zeek_run_inputs"),
             run_events=lifecycle,
             argument_rejections=argument_rejections,
+        )
+        children = {
+            row[0]
+            for row in connection.execute(
+                "SELECT id FROM zeek_invocations WHERE run_id=? AND parent_id IS NOT NULL",
+                (args.run_id,),
+            )
+        }
+        estimates = {
+            identity: json.loads(detail)
+            for identity, detail in connection.execute(
+                "SELECT a.id, json_extract(d.value,'$.details') FROM zeek_attempts a "
+                "JOIN zeek_contexts c ON c.attempt_id=a.id AND c.invocation_id=a.invocation_id "
+                "JOIN json_each(c.snapshot_json,'$.diagnostics') d "
+                "WHERE a.run_id=? AND a.kind='model' "
+                "AND json_extract(d.value,'$.code')='context_token_estimate'",
+                (args.run_id,),
+            )
+        }
+        output["requests"] = request_metrics(
+            (
+                a["id"],
+                a["invocation_id"] in children,
+                usage.get(a["id"], {}),
+                estimates.get(a["id"], {}),
+            )
+            for a in attempts
+            if a["kind"] == "model"
         )
     print(json.dumps(output, ensure_ascii=True, indent=2))
 

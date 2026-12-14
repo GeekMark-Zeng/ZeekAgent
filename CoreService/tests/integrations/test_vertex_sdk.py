@@ -266,6 +266,34 @@ def test_vertex_project_changes_invalidate_workspace_activation(common_sdk):
     assert activation_digest(original, "workspace") != activation_digest(changed, "workspace")
 
 
+async def test_vertex_reports_observed_cache_subtotals(common_sdk, credentials):
+    root, identifier, runtime = common_sdk
+    google = identifier == "chatvertexai"
+    usage = (
+        {
+            "promptTokenCount": 8,
+            "cachedContentTokenCount": 2,
+            "candidatesTokenCount": 1,
+            "thoughtsTokenCount": 2,
+            "totalTokenCount": 11,
+        }
+        if google
+        else {"input_tokens": 6, "cache_read_input_tokens": 2, "output_tokens": 3}
+    )
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(lambda request: vertex_response(identifier, usage=usage)),
+    )
+    async with factory.open(selected_sdk(identifier, runtime), timeout_seconds=40) as model:
+        answer = await model.ainvoke("Hello")
+    assert answer.usage_metadata["input_token_details"]["cache_read"] == 2
+    assert answer.usage_metadata["input_tokens"] == 8
+    if google:
+        assert answer.usage_metadata["output_token_details"]["reasoning"] == 2
+
+
 async def test_vertex_authoritative_final_usage_replaces_initial_counts(common_sdk, credentials):
     root, identifier, runtime = common_sdk
     usage = (

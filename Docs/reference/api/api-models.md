@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.182; 542 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.183; 542 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -2411,6 +2411,9 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| cache_read_tokens | no | `(number \| null)` | Reported cache reads within input_tokens. Omitted when unavailable. |
+| cache_creation_tokens | no | `(number \| null)` | Reported cache writes within input_tokens. Omitted when unavailable. |
+| reasoning_tokens | no | `(number \| null)` | Reported reasoning within output_tokens. Omitted when unavailable. |
 | input_tokens | no | `(number \| null)` |  |
 | output_tokens | no | `(number \| null)` |  |
 | total_tokens | no | `(number \| null)` |  |

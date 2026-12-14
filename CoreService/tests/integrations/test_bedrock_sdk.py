@@ -160,6 +160,27 @@ async def test_bedrock_native_structured_output_keeps_schema(common_sdk, credent
     assert json.loads(schema)["required"] == ["result"]
 
 
+async def test_bedrock_reports_observed_cache_subtotals(common_sdk, credentials):
+    root, identifier, runtime = common_sdk
+    usage = {
+        "inputTokens": 10,
+        "outputTokens": 3,
+        "totalTokens": 18,
+        "cacheReadInputTokens": 4,
+        "cacheWriteInputTokens": 1,
+    }
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(lambda request: bedrock_response(usage=usage)),
+    )
+    async with factory.open(selected_sdk(identifier, runtime), timeout_seconds=40) as model:
+        answer = await model.ainvoke("Hello")
+    assert answer.usage_metadata["input_token_details"] == {"cache_read": 4, "cache_creation": 1}
+    assert answer.usage_metadata["input_tokens"] == 15
+
+
 @pytest.mark.parametrize(
     "usage", [{}, {"inputTokens": 4}, {"inputTokens": 4, "outputTokens": 1, "totalTokens": 9}]
 )

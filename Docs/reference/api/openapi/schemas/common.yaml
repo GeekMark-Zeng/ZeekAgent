@@ -492,6 +492,24 @@ ExecutionContext:
 Usage:
   type: object
   properties:
+    cache_read_tokens:
+      description: Reported cache reads within input_tokens. Omitted when unavailable.
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    cache_creation_tokens:
+      description: Reported cache writes within input_tokens. Omitted when unavailable.
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    reasoning_tokens:
+      description: Reported reasoning within output_tokens. Omitted when unavailable.
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
     input_tokens:
       anyOf:
       - type: integer

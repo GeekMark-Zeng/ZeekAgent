@@ -150,6 +150,16 @@ async def bedrock_model(
                         "input_tokens": counts[0] + counts[3] + counts[4],
                         "output_tokens": counts[1],
                         "total_tokens": counts[2],
+                        "input_token_details": {
+                            **(
+                                {"cache_read": counts[3]} if "cacheReadInputTokens" in usage else {}
+                            ),
+                            **(
+                                {"cache_creation": counts[4]}
+                                if "cacheWriteInputTokens" in usage
+                                else {}
+                            ),
+                        },
                     }
                     if known
                     else None,

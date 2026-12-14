@@ -6,6 +6,7 @@ from typing import Any
 
 from zeekagent.modules.storage.internal.application.evaluation_wait_time import adjusted_time
 from zeekagent.modules.storage.internal.application.phase_timings import covered
+from zeekagent.modules.storage.internal.application.request_metrics import DETAILS
 
 
 def evaluate_run(
@@ -26,9 +27,8 @@ def evaluate_run(
         (item["invocation_id"], item["attempt_id"], item["tool_call_id"]): item
         for item in argument_rejections or []
     }
-    token_fields = ("input_tokens", "output_tokens", "total_tokens")
     totals = {}
-    for field in token_fields:
+    for field in DETAILS:
         values = [usage.get(item["id"], {}).get(field) for item in models]
         totals[field] = {
             "known_sum": sum(value for value in values if isinstance(value, int)),

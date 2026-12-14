@@ -40,6 +40,38 @@ async def test_model_registration_rolls_back_attempt_input_and_stream_together(
     assert not await assistant_messages(app, run)
 
 
+async def test_report_correction_activity_is_scoped_to_the_observed_request(observed):
+    from zeekagent.modules.contracts.api.observations import report_correction
+
+    run, observer, projection = observed
+    try:
+        expected = {}
+        for correcting in (True, False):
+            request_id = uuid4()
+            marker = report_correction.set(True) if correcting else None
+            try:
+                await observer.on_chat_model_start(
+                    {}, [[HumanMessage(content="Review the claim.")]], run_id=request_id
+                )
+            finally:
+                if marker is not None:
+                    report_correction.reset(marker)
+            expected[observer.calls[str(request_id)].attempt_id] = (
+                "report_correction" if correcting else "agent"
+            )
+            await observer.on_llm_end(completed_result(), run_id=request_id)
+            await projection.settle_completed()
+        contexts = (await observer.contexts.history(run.session_id)).items
+        assert {
+            ctx.attempt_id: value.details["activity"]
+            for ctx in contexts
+            for value in ctx.diagnostics
+            if value.code == "context_token_estimate"
+        } == expected
+    finally:
+        await projection.finalize(cancelled=True)
+
+
 async def test_model_usage_rolls_back_with_attempt_completion(app, observed, monkeypatch):
     run, observer, projection = observed
     native_id = uuid4()

@@ -30,3 +30,4 @@ current_model_stage: ContextVar[ModelStage | None] = ContextVar(
 current_memory: ContextVar[MemoryInjection | None] = ContextVar(
     "zeek_memory_injection", default=None
 )
+report_correction: ContextVar[bool] = ContextVar("zeek_report_correction", default=False)

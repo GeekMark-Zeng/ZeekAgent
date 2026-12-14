@@ -111,6 +111,7 @@ async def vertex_model(
             ]
             known = all(type(value) is int and value >= 0 for value in counts)
             known = known and counts[2] == counts[0] + counts[1] + counts[3]
+            cached = usage.get("cachedContentTokenCount")
             yield outputs.ChatGenerationChunk(
                 message=messages.AIMessageChunk(
                     content="",
@@ -118,6 +119,12 @@ async def vertex_model(
                         "input_tokens": counts[0],
                         "output_tokens": counts[1] + counts[3],
                         "total_tokens": counts[2],
+                        "input_token_details": {"cache_read": cached}
+                        if type(cached) is int and 0 <= cached <= counts[0]
+                        else {},
+                        "output_token_details": {"reasoning": counts[3]}
+                        if "thoughtsTokenCount" in usage
+                        else {},
                     }
                     if known
                     else None,

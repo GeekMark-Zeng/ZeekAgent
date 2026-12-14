@@ -1,11 +1,17 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-15
 ---
 
 # Provider、模型与 SDK：当前实现
 
 本页区分目录登记、依赖安装、配置授权、凭据可用和真实模型验证。接入与平台版本从随包目录及锁读取，不把旧环境安装结果当作当前可用性。
+
+## 用量与输入估算
+
+`Usage` 在服务商明确返回且计数合法时提供 `cache_read_tokens`、`cache_creation_tokens` 和 `reasoning_tokens`。缓存是输入的子集，推理是输出的子集。缺失、矛盾或越界的分项不推算，汇总时未知项保持未知。历史记录无须重写。总 Token 以服务商回执为准，不能直接推断价格。
+
+在 CoreService 目录使用 `python tools/export_run_metrics.py --database <db> --run-id <id>` 只读汇总一个任务。输出的 `requests.actor` 和 `requests.activity` 分别按调用者和用途分组，格式纠正单列。每次请求的本地估算见上下文诊断，汇总在 `requests.input_estimates`，其中工具结果已经包含在对话中。估算与服务商回执分开，旧请求缺乏用途时保留为 unknown。新增统计不保存消息、工具参数或密钥，也不额外调用模型。
 
 ## 目录、配置与可调用状态
 
