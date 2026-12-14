@@ -9,6 +9,7 @@ from zeekagent.domain.hyper_inquiries import PROGRESS_EXCERPT_LENGTH, HyperProgr
 from zeekagent.domain.hyper_synthesis import HyperSettledWorkspace
 from zeekagent.domain.hyper_tasks import HyperDeliveryReference
 from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.verification import SCENARIO_GAP_PREFIX, SCENARIO_GAP_SUFFIX
 from zeekagent.modules.storage.internal.persistence.hyperagent.execution_report import reply_receipt
 from zeekagent.modules.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
@@ -82,10 +83,23 @@ async def _current_blockers(conn: AsyncConnection, run_ids: list[str]) -> dict[s
         .correlate(check)
         .scalar_subquery()
     )
+    # The preserved evidence may describe a success even when the observation
+    # lacked an admissible scenario. Explain that gap only for a blocked report.
+    # A demonstrated failure must still lead with the actual failed observation.
+    summary = func.json_extract(report, "$.summary")
+    reason = case(
+        (
+            (verdict == "blocked")
+            & (func.instr(summary, SCENARIO_GAP_PREFIX) > 0)
+            & (func.instr(summary, SCENARIO_GAP_SUFFIX) > func.instr(summary, SCENARIO_GAP_PREFIX)),
+            "Some observations lack a complete verification scenario and matching assertions.",
+        ),
+        else_=func.coalesce(issue, summary),
+    )
     rows = await conn.execute(
         select(
             latest.c.run_id,
-            func.substr(func.coalesce(issue, func.json_extract(report, "$.summary")), 1, 361),
+            func.substr(reason, 1, 361),
         )
         .select_from(latest.join(check, true()))
         .where(
@@ -97,10 +111,10 @@ async def _current_blockers(conn: AsyncConnection, run_ids: list[str]) -> dict[s
         .order_by(latest.c.run_id, case((verdict == "failed", 0), else_=1), check.c.key)
     )
     result: dict[str, str] = {}
-    for run_id, reason in rows:
-        if reason:
+    for run_id, message in rows:
+        if message:
             result.setdefault(
-                run_id, reason if len(reason) <= 360 else reason[:359].rstrip() + "\u2026"
+                run_id, message if len(message) <= 360 else message[:359].rstrip() + "\u2026"
             )
     return result
 

@@ -14,6 +14,11 @@ from zeekagent.domain.verification_coverage import BehaviorScenario, CoverageId,
 
 Text = Annotated[str, Field(min_length=1, max_length=32768)]
 
+# Stable annotations in the retained review summary. These describe a rejected
+# evidence shape, never a change to an observation or a product verdict.
+SCENARIO_GAP_PREFIX = "\nExisting observations without a complete supported scenario: "
+SCENARIO_GAP_SUFFIX = ". Their recorded evidence is retained."
+
 
 def inspection_key(requirement: str, evidence: str) -> str:
     """Identify the observation across criterion binding and dependency-scope collection."""

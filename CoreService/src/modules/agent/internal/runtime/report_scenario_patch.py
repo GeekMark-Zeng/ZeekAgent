@@ -6,7 +6,11 @@ from typing import Annotated, Any
 from pydantic import Field, TypeAdapter, ValidationError
 
 from zeekagent.domain.models import StrictModel
-from zeekagent.domain.verification import VerificationReport
+from zeekagent.domain.verification import (
+    SCENARIO_GAP_PREFIX,
+    SCENARIO_GAP_SUFFIX,
+    VerificationReport,
+)
 from zeekagent.domain.verification_coverage import (
     AssertionReference,
     BehaviorScenario,
@@ -135,9 +139,9 @@ class ObservationScenarioGuard:
                 user_answer=None,
                 summary=(
                     self.original.summary
-                    + "\nExisting observations without a complete supported scenario: "
+                    + SCENARIO_GAP_PREFIX
                     + ", ".join(map(str, blocked))
-                    + ". Their recorded evidence is retained."
+                    + SCENARIO_GAP_SUFFIX
                 )[:32768],
             )
         return VerificationReport.model_validate(value)

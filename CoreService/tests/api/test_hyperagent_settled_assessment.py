@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from tests.api.contracts import assert_design_schema
 from tests.api.test_hyperagent_dispatch import (
     accepted,
@@ -20,8 +22,26 @@ from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_verification_pipeline import schema_name
 
 
+@pytest.mark.parametrize(
+    ("summary", "observation", "expected_blocker"),
+    [
+        pytest.param(
+            "The signed reference is absent.",
+            "The reference is absent.",
+            "The reference is absent.",
+            id="recorded-blocker",
+        ),
+        pytest.param(
+            "Read the signed reference.\nExisting observations without a complete supported "
+            "scenario: 0. Their recorded evidence is retained.",
+            "The reference was read and both signatures matched.",
+            "Some observations lack a complete verification scenario and matching assertions.",
+            id="blocked-observation",
+        ),
+    ],
+)
 async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_assessment(
-    tmp_path,
+    tmp_path, summary, observation, expected_blocker
 ):
     directory = tmp_path / "journal"
     duty = f'In "{directory.as_posix()}" inspect release.txt.'
@@ -33,11 +53,9 @@ async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_asses
         nonlocal published
         if schema_name(body) == "VerificationReport":
             report = submission(paths=["release.txt"])["report"]
-            report.update(
-                status="blocked", summary="The signed reference is absent.", user_answer=None
-            )
+            report.update(status="blocked", summary=summary, user_answer=None)
             report["acceptance_items"][0].update(
-                requirement=duty, status="blocked", evidence="The reference is absent."
+                requirement=duty, status="blocked", evidence=observation
             )
             return json_stream(report)
         if not published and any(
@@ -88,7 +106,7 @@ async def test_only_a_current_settled_workspace_can_report_an_unsuccessful_asses
         assert workspace_result["task_id"] == item["id"]
         assert workspace_result["workspace_name"] == "journal"
         assert workspace_result["status"] == "incomplete"
-        assert workspace_result["blocker"] == "The reference is absent."
+        assert workspace_result["blocker"] == expected_blocker
         assert workspace_result["result"]["excerpt"] == "The local file exists."
         assert workspace_result["result"]["run_id"] == item["run_id"]
         assert done["closure"] == "open" and not done.get("completion")
