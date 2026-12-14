@@ -497,7 +497,7 @@ def prepare_agent_execution(
                 result["messages"] = [
                     *state["messages"],
                     HumanMessage(
-                        content=outcome_prompt(configuration, result.get("intent", {}), contract),
+                        content=outcome_prompt(configuration, contract),
                         additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
                     ),
                 ]

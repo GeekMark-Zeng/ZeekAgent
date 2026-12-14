@@ -498,37 +498,12 @@ class VerificationStage:
         )
         instructions += verification_handoff(state.get("messages", []))
         if check.outcome_requirements:
-            from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
-
-            native = (
-                "For native_cli cite a passing named unittest that uses subprocess with the "
-                "actual command entry. Assert the business result and for persistence relaunch "
-                "and verify it in the same test. Include both files in dependency_paths. "
-                if command_entry
-                and all(
-                    r.viewport == "any" and r.kind not in {"navigation", "appearance"}
-                    for r in check.outcome_requirements
-                )
-                else "Navigation must start at the entry in the requested viewport, using visible "
-                "native controls to reach that view. Editing must exercise every visible enabled "
-                "editable field, save, assert the accepted values and reload if persistent. "
-                "Start with browser_begin_form_edit before editing an existing record. "
-                "Reopen the edit form and cite browser_verify_form_values for all its visible "
-                "editable fields; it requires their actual native changes in this viewport. "
-                "For a persistent transaction, cite the same business-result assertion "
-                "(tool and arguments) before and after a reload following a native commit. "
-                "A success toast alone is insufficient. Inspect advertised but ignored controls. "
+            from zeekagent.modules.agent.internal.runtime.prompt_composer import (
+                review_outcome_prompt,
             )
-            instructions += (
-                "\nFrozen user outcomes selected before implementation (all remain required):\n"
-                + canonical_json(
-                    evidence_plan(check.outcome_requirements, command_entry=command_entry)
-                )
-                + "\nReport each outcome separately using its supplied short criterion reference. "
-                + native
-                + "Data semantics need separate assertions for invalid values of the correct "
-                "type and valid boundaries. Derive expected results from the public promise, not "
-                "the implementation's validator or tests. Missing evidence stays blocked."
+
+            instructions += review_outcome_prompt(
+                self.parent.configuration, check.outcome_requirements, command_entry
             )
         if check.coverage_requirements:
             from zeekagent.modules.agent.internal.runtime.behavior_coverage import (

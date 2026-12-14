@@ -4,6 +4,7 @@ from hashlib import sha256
 from typing import Any
 
 from zeekagent.builtin.coding_prompts import PROMPT_REVISION
+from zeekagent.domain.acceptance_outcomes import OutcomeRequirement
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.runtime.conversation_guidance import LANGUAGE_GUIDANCE
@@ -142,21 +143,72 @@ BROWSER_GUIDANCE = (
 )
 
 
-def outcome_prompt(
-    config: RunConfiguration, intent: dict[str, Any], contract: dict[str, Any]
-) -> str:
-    """Keep every frozen obligation. Omit only inapplicable tool instructions."""
+def _browser_outcome(item: dict[str, Any]) -> bool:
+    """Use the already selected witness shape for both sides of the handoff."""
     from zeekagent.modules.agent.internal.runtime.tool_selection import BROWSER
 
-    outcomes = intent.get("acceptance_outcomes", [])
-    wants_browser = any(
-        item.get("viewports")
-        or item.get("kind") in {"appearance", "editing", "transaction", "backup_restore"}
-        or BROWSER.search(item["requirement"])
-        for item in outcomes
+    return item.get("viewport") in {"desktop", "narrow"} or (
+        "native_cli" not in item
+        and (
+            item["kind"] in {"appearance", "navigation", "editing", "transaction", "backup_restore"}
+            or BROWSER.search(item["requirement"]) is not None
+        )
     )
-    return (
-        OUTCOME_GUIDANCE
-        + (BROWSER_GUIDANCE if wants_browser or not compact(config) else "\n")
-        + canonical_json(contract)
+
+
+def outcome_prompt(config: RunConfiguration, contract: dict[str, Any]) -> str:
+    """Keep every frozen obligation. Omit only inapplicable tool instructions."""
+    browser = not compact(config) or any(map(_browser_outcome, contract["outcomes"]))
+    return OUTCOME_GUIDANCE + (BROWSER_GUIDANCE if browser else "\n") + canonical_json(contract)
+
+
+def review_outcome_prompt(
+    config: RunConfiguration, outcomes: list[OutcomeRequirement], command_entry: str | None
+) -> str:
+    from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+
+    plan = evidence_plan(outcomes, command_entry=command_entry)
+    rows = [item for item in plan if isinstance(item, dict)]
+    if compact(config):
+        cli = any("native_cli" in item for item in rows)
+        browser = any(map(_browser_outcome, rows))
+        semantics = any(item.kind == "data_semantics" for item in outcomes)
+    else:
+        cli = command_entry is not None and all(
+            item.viewport == "any" and item.kind not in {"navigation", "appearance"}
+            for item in outcomes
+        )
+        browser = not cli
+        semantics = True
+    guidance = (
+        "\nFrozen user outcomes selected before implementation (all remain required):\n"
+        + canonical_json(plan)
+        + "\nReport each outcome separately using its supplied short criterion reference. "
+    )
+    if cli:
+        guidance += (
+            "For native_cli cite a passing named unittest that uses subprocess with the "
+            "actual command entry. Assert the business result and for persistence relaunch "
+            "and verify it in the same test. Include both files in dependency_paths. "
+        )
+    if browser:
+        guidance += (
+            "Navigation must start at the entry in the requested viewport, using visible "
+            "native controls to reach that view. Editing must exercise every visible enabled "
+            "editable field, save, assert the accepted values and reload if persistent. "
+            "Start with browser_begin_form_edit before editing an existing record. "
+            "Reopen the edit form and cite browser_verify_form_values for all its visible "
+            "editable fields; it requires their actual native changes in this viewport. "
+            "For a persistent transaction, cite the same business-result assertion "
+            "(tool and arguments) before and after a reload following a native commit. "
+            "A success toast alone is insufficient. Inspect advertised but ignored controls. "
+        )
+    if semantics:
+        guidance += (
+            "Data semantics need separate assertions for invalid values of the correct "
+            "type and valid boundaries. "
+        )
+    return guidance + (
+        "Derive expected results from the public promise, not "
+        "the implementation's validator or tests. Missing evidence stays blocked."
     )
