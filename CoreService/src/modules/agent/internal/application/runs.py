@@ -462,6 +462,7 @@ class RunService:
                     },
                 )
         run_id = new_id("run")
+        harness_applied = False
         if configuration.task_scope_required:
             from zeekagent.modules.storage.api.development_repository import admit_development
 
@@ -472,6 +473,7 @@ class RunService:
                 action="new" if configuration.workflow is not None else request.development_action,
                 requested_id=request.development_id,
                 routing=routing,
+                harness=configuration.harness,
                 verification_strategy=request.verification_strategy,
                 verification_policy_target=request.verification_policy_target,
                 text="\n".join(
@@ -487,6 +489,15 @@ class RunService:
             from zeekagent.modules.storage.api.development_repository import get_development
 
             target = await get_development(transaction.connection, development.development_id)
+            # Routing can choose an existing development after configuration was prepared.
+            # Keep its frozen policy (including the absence of a pre-upgrade policy).
+            configuration = configuration.model_copy(update={"harness": target.harness})
+            harness_applied = (
+                development.relation == "new"
+                and request.harness_mode is not None
+                and target.harness is not None
+                and target.harness.source == "draft"
+            )
             if target.verification_policy is not None:
                 configuration = configuration.model_copy(
                     update={
@@ -566,6 +577,8 @@ class RunService:
         now = utc_now()
         config_id = new_id("config")
         run = Run(
+            harness_mode=configuration.harness.mode if configuration.harness else None,
+            harness_mode_source=configuration.harness.source if configuration.harness else None,
             id=run_id,
             execution_limit=execution_limit,
             execution_limit_ref=execution_limit.id if execution_limit else None,
@@ -652,7 +665,7 @@ class RunService:
                 source_ids=[recheck.source, receipt],
             )
         await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
-        return accepted(run)
+        return accepted(run, harness_selection_applied=harness_applied)
 
     async def claim(
         self, worker_owner: str, excluded_run_ids: tuple[str, ...] = (), *, kind: ClaimClass = "any"

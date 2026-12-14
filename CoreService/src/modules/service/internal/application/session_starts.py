@@ -126,12 +126,13 @@ class SessionStartService:
                 Path(workspace["canonical_root"]), workspace["root_identity"]
             )
             workspace_version = workspace["version"]
-        seed_values = request.model_dump(exclude={"input", "verification_strategy"})
+        seed_values = request.model_dump(exclude={"input", "verification_strategy", "harness_mode"})
         seed = SessionCreate.model_validate(seed_values)
         session = await self.resources.prepare_session(seed)
         turn = TurnCreate(
             input=request.input,
             busy_action="reject",
+            harness_mode=request.harness_mode,
             verification_strategy=request.verification_strategy,
         )
         configuration = await self.resolver.prepare(session, turn)

@@ -117,6 +117,12 @@ Session:
 SessionFromMessage:
   additionalProperties: false
   properties:
+    harness_mode:
+      anyOf:
+      - type: string
+        enum: [standard, sim]
+      - type: 'null'
+      default: null
     verification_strategy:
       anyOf:
       - type: string

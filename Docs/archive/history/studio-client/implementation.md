@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 工作区和 HyperAgent 的新任务模式
+
+输入框、快捷命令、任务设置和按作用域保存的默认模式共用服务端合同。新工单显示实际执行模式。工作区切换、跟进、权限和 Goal 分别保留原行为。模式入口和命令见[使用指南](../../../guides/studio-client.md)。
+
 ## 2026-12-15 任务用量合同
 
 Studio 的用量类型增加可选的缓存读取、写入和推理计数。旧记录缺失的字段仍然省略。主任务与子任务、活动类别是同一组请求的两种划分，不累加。详见[双模式验证](../../verification/shared/harness-2026-12-15.md)。

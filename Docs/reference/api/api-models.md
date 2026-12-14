@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.183; 542 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.184; 543 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -331,6 +331,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `("standard" \| "sim" \| null)` | default: null |
 | model_ref | no | `(string \| null)` |  |
 | reasoning_effort | no | `(string \| null)` |  |
 | permission_level | no | `("workspace_readonly" \| "workspace_full" \| "full" \| null)` |  |
@@ -1552,6 +1553,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `("standard" \| "sim" \| null)` | default: null |
 | has_unknown_operations | no | `boolean` | default: false |
 | generation | yes | `number` | minimum: 1 |
 | run_status | yes | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` |  |
@@ -2286,6 +2288,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_selection_applied | no | `boolean` | default: false |
 | turn_id | yes | `Schemas["Id"]` |  |
 | run_id | yes | `Schemas["Id"]` |  |
 | status | yes | `Schemas["RunStatus"]` |  |
@@ -2482,6 +2485,8 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `"standard" \| "sim"` | default: "standard" |
+| available_harness_modes | no | `Array<"standard" \| "sim">` |  |
 | pipeline | no | `Schemas["PipelineSettings"]` |  |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |
 | version | yes | `number` | minimum: 1 |
@@ -2505,6 +2510,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `"standard" \| "sim"` |  |
 | pipeline | no | `Schemas["PipelineSettings"]` |  |
 | limits | no | `Schemas["Limits"]` |  |
 | search | no | `Schemas["SearchSettings"]` |  |
@@ -2628,6 +2634,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `"standard" \| "sim"` |  |
 | model_ref | no | `(string \| null)` | default: null |
 | execution_mode | no | `"trusted_local" \| "isolated"` |  |
 | memory | no | `Schemas["MemorySettings"]` |  |
@@ -2712,6 +2719,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `("standard" \| "sim" \| null)` | default: null |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | Atomically select the first task's verification strategy without changing permissions.; default: null |
 | reasoning_effort | no | `string \| null` | Session override for the selected main model; null inherits its configured default.; default: null; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
 | permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
@@ -2806,6 +2814,7 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `("standard" \| "sim" \| null)` | default: null |
 | verification_policy_target | no | `(Schemas["VerificationPolicyTarget"] \| null)` | default: null |
 | verification_strategy | no | `("standard" \| "goal" \| null)` | Initial policy for a newly admitted task. Existing tasks use versioned Goal controls.; default: null |
 | input | yes | `Schemas["UserInput"]` |  |
@@ -2829,6 +2838,8 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness_mode | no | `("standard" \| "sim" \| null)` | default: null |
+| harness_mode_source | no | `("draft" \| "workspace" \| "user" \| "default" \| null)` | default: null |
 | pending_hyper_adoption | no | `(string \| null)` | Selected work item awaiting a native execution boundary. Selection grants no execution authority. |
 | execution_limit_ref | no | `(string \| null)` |  |
 | execution_limit | no | `(Schemas["RunExecutionLimit"] \| null)` |  |
@@ -6499,12 +6510,24 @@ Additional properties: false. Conditional definitions: none.
 | deleted_blobs | no | `number` | default: 0; minimum: 0 |
 | deleted_working_copies | no | `number` | default: 0; minimum: 0 |
 
+## HarnessPolicy
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| version | no | `1` | default: 1 |
+| mode | yes | `"standard" \| "sim"` |  |
+| source | yes | `"draft" \| "workspace" \| "user" \| "default"` |  |
+| disabled | no | `Array<"sim_harness" \| "compact_prompts" \| "dynamic_tools" \| "working_context" \| "resource_feedback" \| "automatic_evidence_binding" \| "simplified_execution">` | default: [] |
+
 ## Development
 
 Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| harness | no | `(Schemas["HarnessPolicy"] \| null)` | default: null |
 | id | yes | `string` |  |
 | session_id | yes | `string` |  |
 | goal | yes | `string` | maxLength: 32768 |

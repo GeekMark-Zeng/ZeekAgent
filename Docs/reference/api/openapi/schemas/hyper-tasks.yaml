@@ -558,6 +558,12 @@ HyperDeliveryReference:
 HyperTaskExecution:
   additionalProperties: false
   properties:
+    harness_mode:
+      anyOf:
+      - type: string
+        enum: [standard, sim]
+      - type: 'null'
+      default: null
     has_unknown_operations: {type: boolean, default: false}
     generation:
       minimum: 1

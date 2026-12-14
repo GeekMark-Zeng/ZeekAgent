@@ -9,7 +9,7 @@ from pydantic import JsonValue
 
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.pipeline import IntentDecision
-from zeekagent.domain.runs import PhaseSummary
+from zeekagent.domain.runs import PhaseSummary, RunConfiguration
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.task_constraints import TaskConstraintProposal, TaskConstraintState
 from zeekagent.modules.storage.api.run_context import RunContextQueries
@@ -18,6 +18,28 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from zeekagent.modules.agent.internal.runtime.intent import IntentStage
+
+
+def direct_conversation(text: str, config: RunConfiguration) -> bool:
+    """Only literal self-questions can bypass analysis in an ordinary first turn."""
+    return bool(
+        config.harness
+        and config.harness.sim
+        and config.harness.enables("simplified_execution")
+        and not config.execution_limit
+        and not config.required_delegations
+        and not config.task_binding
+        and not config.workflow
+        and config.development_epoch == 1
+        and (config.verification_policy or {}).get("strategy") != "goal"
+        and text.strip().casefold().rstrip("?\uff1f")
+        in {
+            "who are you",
+            "what can you do",
+            "\u4f60\u662f\u8c01",
+            "\u4f60\u80fd\u505a\u4ec0\u4e48",
+        }
+    )
 
 
 def scope_acknowledgements(texts: list[str]) -> bool:
@@ -110,7 +132,9 @@ class IntentPreparation:
         # Keep their analysis in the graph, with the fully restored context.
         # Even with optional intent analysis off, substantive pending scope needs a decision.
         # Keep direct acknowledgements in the graph so their scope is never applied early.
-        if scope_acknowledgements(texts):
+        if scope_acknowledgements(texts) or (
+            len(texts) == 1 and direct_conversation(texts[0], config)
+        ):
             return None
         return scope, texts, sources
 

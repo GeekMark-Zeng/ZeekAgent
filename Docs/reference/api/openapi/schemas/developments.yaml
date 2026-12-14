@@ -1,6 +1,25 @@
+HarnessPolicy:
+  type: object
+  additionalProperties: false
+  properties:
+    version: {type: integer, const: 1, default: 1}
+    mode: {type: string, enum: [standard, sim]}
+    source: {type: string, enum: [draft, workspace, user, default]}
+    disabled:
+      type: array
+      default: []
+      items:
+        type: string
+        enum: [sim_harness, compact_prompts, dynamic_tools, working_context, resource_feedback, automatic_evidence_binding, simplified_execution]
+  required: [mode, source]
 Development:
   additionalProperties: false
   properties:
+    harness:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/HarnessPolicy
+      - type: 'null'
+      default: null
     id:
       title: Id
       type: string

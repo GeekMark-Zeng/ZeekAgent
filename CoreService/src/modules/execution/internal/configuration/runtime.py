@@ -12,6 +12,7 @@ from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.pipeline import PipelineSettings
@@ -347,6 +348,14 @@ class RunConfigurationResolver:
         # coordinated build ownership belongs only to conversation task orchestration.
         index_route = selected_index_route(user, memory)
         return RunConfiguration(
+            harness=HarnessPolicy.select(
+                request.harness_mode,
+                workspace.settings,
+                user.settings,
+                self.settings.harness_disabled,
+            )
+            if conversation
+            else None,
             manual_summary_ids=manual_summaries,
             development_id=None,
             task_scope_required=conversation,

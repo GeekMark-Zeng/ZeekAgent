@@ -412,6 +412,14 @@ class DispatchJournal:
             epoch,
         )
         preferences = HyperExecutionPreferences.model_validate(row["execution_settings"])
+        if row["input_revision"] > 1:
+            from zeekagent.modules.storage.internal.persistence.hyperagent.source_grants import (
+                objective_harness,
+            )
+
+            preferences.harness_mode = await objective_harness(
+                tx.connection, row["objective"], epoch, row["input_revision"]
+            )
         ceiling = row["permission_ceiling"]
         if destination and destination.new_session_task:
             ceiling = narrower_permission(ceiling, destination.new_session_task.permission_ceiling)

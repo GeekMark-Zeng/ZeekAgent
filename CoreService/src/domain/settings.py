@@ -9,6 +9,7 @@ from zeekagent.domain.configuration import ResourceSource
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.harness import HarnessMode
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import (
     Diagnostic,
@@ -24,6 +25,10 @@ from zeekagent.domain.working_copies import WorkingCopySettings
 
 
 class ServiceSettings(Resource):
+    harness_mode: HarnessMode = "standard"
+    available_harness_modes: list[HarnessMode] = Field(
+        default_factory=lambda: list[HarnessMode](("standard", "sim"))
+    )
     default_model_ref: NonemptyString | None = None
     limits: Limits
     search: SearchSettings
@@ -39,6 +44,7 @@ class ServiceSettings(Resource):
 
 
 class SettingsPatch(PatchModel):
+    harness_mode: HarnessMode | None = None
     nullable_fields = frozenset({"default_model_ref"})
     default_model_ref: NonemptyString | None = None
     limits: Limits | None = None
@@ -63,6 +69,7 @@ class SettingsPatch(PatchModel):
 
 
 class WorkspaceConfigurationPatch(PatchModel):
+    harness_mode: HarnessMode | None = None
     nullable_fields = frozenset({"model_ref"})
     model_ref: NonemptyString | None = None
     execution_mode: ExecutionMode | None = None
@@ -83,7 +90,7 @@ class WorkspaceConfigurationPatch(PatchModel):
     def global_embedding_only(self) -> Self:
         if self.memory is not None and "embedding_provider_ref" in self.memory.model_fields_set:
             raise ValueError("Embedding provider selection is a service setting.")
-        allowed = {"model_ref", "execution_mode", "memory", "search", "context"}
+        allowed = {"model_ref", "execution_mode", "harness_mode", "memory", "search", "context"}
         for group, schema in (
             ("memory", MemorySettings),
             ("search", SearchSettings),

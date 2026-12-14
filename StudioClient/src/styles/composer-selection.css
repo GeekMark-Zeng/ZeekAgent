@@ -80,6 +80,49 @@
   max-width: 180px;
   flex: 0 1 auto;
 }
+.composer .harness-picker {
+  border: 0;
+  background: transparent;
+  padding: 0 6px;
+  flex: 0 0 auto;
+  width: auto;
+  color: var(--muted);
+}
+.composer .harness-picker:is(.is-configured, [aria-expanded="true"]) {
+  color: var(--blue);
+}
+.composer .harness-picker:hover:not(:disabled) {
+  background: var(--line-soft);
+}
+.menu-select-popover[data-menu-trigger^="harness-picker"] .menu-select-footer {
+  font-size: calc(12rem / 14);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.harness-inherit {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.harness-inherit:hover {
+  text-decoration: underline;
+}
+@container (max-width: 640px) {
+  .composer .harness-picker {
+    min-width: 29px;
+    padding-inline: 5px;
+  }
+  .composer .harness-picker > svg:last-child {
+    display: none;
+  }
+}
+@container (max-width: 420px) {
+  .composer .harness-picker .menu-select-value {
+    display: none;
+  }
+}
 .permission-picker,
 .agent-picker,
 .execution-picker,

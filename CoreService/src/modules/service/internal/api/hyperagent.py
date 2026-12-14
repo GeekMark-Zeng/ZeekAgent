@@ -14,6 +14,7 @@ from zeekagent.domain.coordination_memories import (
     explicit_preference,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.hyper_context import (
     HyperContextClearReceipt,
     HyperContextInputPassages,
@@ -157,6 +158,14 @@ def chat_journal(request: Request) -> ConversationTurnJournal:
 
 
 ChatTurns = Annotated[ConversationTurnJournal, Depends(chat_journal)]
+
+
+def check_new_task_mode(request: Request, body: HyperInputSubmit, *, existing: bool) -> None:
+    preferences = body.new_task_settings or (None if existing else body.execution_settings)
+    if preferences and preferences.harness_mode:
+        HarnessPolicy.select(
+            preferences.harness_mode, {}, {}, request.app.state.settings.harness_disabled
+        ).require_available()
 
 
 def interpret_message(body: HyperInputSubmit, *, existing: bool) -> bool:
@@ -1048,6 +1057,7 @@ async def get_objective(
     openapi_extra=IDEMPOTENT,
 )
 async def create_objective(
+    request: Request,
     body: HyperInputSubmit,
     coordinator: Coordinator,
     key: IdempotencyKey,
@@ -1055,6 +1065,7 @@ async def create_objective(
     conversation_id: Annotated[str | None, Query(min_length=1)] = None,
     new_conversation: bool = False,
 ) -> JSONResponse:
+    check_new_task_mode(request, body, existing=False)
     if interpret_message(body, existing=False):
         if conversation_id and new_conversation:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "Choose one conversation.", 422)
@@ -1097,12 +1108,14 @@ async def list_inputs(
     openapi_extra=IDEMPOTENT,
 )
 async def submit_input(
+    request: Request,
     objective_id: str,
     body: HyperInputSubmit,
     coordinator: Coordinator,
     key: IdempotencyKey,
     chat: ChatTurns,
 ) -> JSONResponse:
+    check_new_task_mode(request, body, existing=True)
     if interpret_message(body, existing=True):
         return mutation_response(await chat.submit(body, key, chat=None, goal=objective_id))
     return mutation_response(await coordinator.objectives.submit(objective_id, body, key))

@@ -1,6 +1,7 @@
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../shared/permission-options";
+import { harnessLabel, simHint, standardHint, simUnavailable, type HarnessMode } from "../shared/harness-mode";
 
 export type TaskPermission = "workspace_readonly" | "workspace_full" | "full";
 export const defaultTaskPermission: TaskPermission = "workspace_full";
@@ -9,15 +10,18 @@ export function taskPermission(value: unknown): TaskPermission | undefined {
   return value === "workspace_readonly" || value === "workspace_full" || value === "full" ? value : undefined;
 }
 
-export function TaskSettings({ permission, goal, disabled, onPermission, onGoal }: {
+export function TaskSettings({ permission, goal, mode, sim, disabled, onPermission, onGoal, onMode }: {
   permission?: TaskPermission;
+  mode?: HarnessMode;
+  sim: boolean;
+  onMode(value?: HarnessMode): void;
   goal: boolean;
   disabled: boolean;
   onPermission(value: TaskPermission | undefined): void;
   onGoal(value: boolean): void;
 }) {
   const t = useTranslation();
-  const configured = permission !== defaultTaskPermission || goal;
+  const configured = permission !== defaultTaskPermission || goal || !!mode;
   return <MenuSelect
     label="Task settings"
     triggerLabel={goal ? "Task settings · Goal" : "Task settings"}
@@ -32,11 +36,26 @@ export function TaskSettings({ permission, goal, disabled, onPermission, onGoal 
       description: t("Read-only unless your instruction grants access to a named task."),
     }].map(option => ({ ...option, group: t("Workspace task permissions") }))}
     onChange={value => onPermission(taskPermission(value))}
-    panelWidth={320}
+    panelWidth={340}
     closeOnSelect={false}
     renderInWindow
     hint="Applies to an independent new task."
-    footer={<button
+    footer={<div className="hyper-task-preferences">
+      <div className="hyper-task-mode" role="group" aria-label={t("Workspace task mode")}>
+        <span>{t("Workspace task mode")}</span>
+        <div className="hyper-harness-options">
+          <button type="button" aria-pressed={!mode} onClick={() => onMode()} disabled={disabled}>
+            {t("Use workspace defaults")}
+          </button>
+          {(["standard", "sim"] as const).map(option => (
+            <button type="button" key={option} aria-pressed={option === mode}
+              disabled={disabled || (option === "sim" && !sim)}
+              data-tooltip={t(option === "standard" ? standardHint : sim ? simHint : simUnavailable)}
+              onClick={() => onMode(option)}>{t(harnessLabel(option))}</button>
+          ))}
+        </div>
+      </div>
+      <button
       type="button"
       className="hyper-task-goal-switch"
       role="switch"
@@ -46,6 +65,6 @@ export function TaskSettings({ permission, goal, disabled, onPermission, onGoal 
     >
       <span>{t("Goal mode")}</span>
       <span className={`toggle${goal ? " on" : ""}`} aria-hidden="true"><span /></span>
-    </button>}
+    </button></div>}
   />;
 }

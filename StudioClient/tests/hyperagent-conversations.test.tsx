@@ -356,6 +356,26 @@ it("keeps new goals, follow-ups and independent chats on their intended destinat
     expect.objectContaining({ query: { new_conversation: true } })));
 });
 
+it("uses the last explicit mode and keeps it on a same-goal follow-up", async () => {
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
+  await screen.findByText("Original: Verify the page");
+  write("/standard"); send();
+  expect(bridge.request.mock.calls.map(call => call[0])).not.toContain("submitHyperObjectiveInput");
+  fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
+  const sim = await screen.findByRole("button", { name: "Sim" });
+  fireEvent.click(sim);
+  fireEvent.keyDown(sim, { key: "Escape" });
+  write("Follow the current task."); send();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
+    expect.objectContaining({ body: expect.objectContaining({
+      text:"Follow the current task.", new_task_settings:{ permission_level:"workspace_full", harness_mode:"sim" },
+    }) })));
+  await waitFor(() => expect((screen.getByRole("button", {name:"Task settings"}) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", {name:"Task settings"}));
+  expect((await screen.findByRole("button", { name:"Sim" })).getAttribute("aria-pressed")).toBe("true");
+});
+
 it("uses the composer settings after clarifying a separate task from an existing goal", async () => {
   setup();
   const text = "Start a separate task to check the docs.";

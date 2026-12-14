@@ -12,6 +12,12 @@ HyperEpochRequest:
   title: HyperEpochRequest
 HyperExecutionPreferences:
   properties:
+    harness_mode:
+      anyOf:
+      - type: string
+        enum: [standard, sim]
+      - type: 'null'
+      default: null
     model_ref:
       anyOf:
       - type: string

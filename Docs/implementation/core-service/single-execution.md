@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-15
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -37,6 +37,14 @@ reviewed: 2026-12-12
 [ModelRegistration](../../../CoreService/src/modules/storage/internal/application/model_registration.py) 在取得写锁前读取不可变配置和调用归属。采集输入时取消请求仍可以进入服务。落库前再次核对运行、调用、代次、配置和当前子任务绑定。正常注册的尝试、上下文、消息流在同一事务提交，任何一项失败都会一起回滚。只有收到提交回执的调用才交给流式结果清理器。
 
 采集阶段被取消时，只为匹配的活动调用登记一次取消结果，不开放新调度权、不写出半条消息、不发送模型请求。已经登记的调用由原来的结束流程处理，迟到的取消不改写其他代次和已存在的尝试。[取消请求回归](../../../CoreService/tests/api/test_memory_context.py)在阻塞采集时检查取消能否独立完成，[原子性回归](../../../CoreService/tests/runtime/test_model_observer_responsiveness.py)检查失败回滚、晚到取消和代次隔离。
+
+## 任务的模式归属
+
+新任务接受 `harness_mode`，取值为 `standard` 或 `sim`。显式草稿高于工作区覆盖，工作区高于用户默认，最终回落到标准。设置写入独立字段，`reset_fields: ["harness_mode"]` 只清理工作区覆盖。HyperAgent 对话在判定新目标后才绑定草稿。后续派工沿用原目标明确指定的模式，未指定时工作区分别解析。权限上限、执行环境和验收策略有各自的来源。
+
+Development 首次接收时冻结版本 1 的 `HarnessPolicy`。同一事务写入 Run 配置快照和实际模式来源。任务关系判定为继续时，以原 Development 覆盖预解析结果。新任务回执的 `harness_selection_applied` 表明已经消费明确选择。旧任务缺少策略时保留原序列化形式和执行逻辑，未知版本拒绝加载。
+
+本机服务启动环境变量 `ZEEK_HARNESS_DISABLED` 可用逗号分隔关闭 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding`、`simplified_execution`。开关冻结到新任务，旧任务只按自己的快照继续。关闭 Sim 时，设置接口返回可用模式，继承默认改用标准，显式选择 Sim 的新任务被拒绝。
 
 ## 命令参数错误的恢复
 

@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 
 from zeekagent.domain.browser_screenshots import BrowserReportReference
 from zeekagent.domain.developments import DevelopmentStatus
+from zeekagent.domain.harness import HarnessMode
 from zeekagent.domain.hyper_handoffs import HyperHandoffReference
 from zeekagent.domain.hyper_objectives import (
     HyperEpochRequest,
@@ -118,6 +119,7 @@ class HyperDeliveryReference(StrictModel):
 
 
 class HyperTaskExecution(StrictModel):
+    harness_mode: HarnessMode | None = Field(default=None, exclude_if=lambda value: value is None)
     generation: PositiveInt
     run_status: RunStatus
     has_unknown_operations: bool = Field(default=False, exclude_if=lambda value: not value)

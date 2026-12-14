@@ -12,6 +12,7 @@ from zeekagent.domain.authorizations import OAuthSettings
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.harness import HarnessFeature
 from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
 from zeekagent.domain.pipeline import PipelineSettings
@@ -62,6 +63,7 @@ class EventSettings(StrictModel):
 
 
 class AppSettings(StrictModel):
+    harness_disabled: tuple[HarnessFeature, ...] = ()
     data_dir: Path = Field(default_factory=lambda: Path.home() / ".zeek")
     user_home: Path = Field(
         default_factory=lambda: Path(os.environ.get("ZEEK_USER_HOME", Path.home()))
@@ -122,4 +124,10 @@ class AppSettings(StrictModel):
                 values[field] = os.environ[variable]
         if "ZEEK_ALLOWED_ORIGINS" in os.environ:
             values["allowed_origins"] = json.loads(os.environ["ZEEK_ALLOWED_ORIGINS"])
+        if "ZEEK_HARNESS_DISABLED" in os.environ:
+            values["harness_disabled"] = tuple(
+                name.strip()
+                for name in os.environ["ZEEK_HARNESS_DISABLED"].split(",")
+                if name.strip()
+            )
         return cls.model_validate(values)

@@ -274,8 +274,9 @@ async def run_event(
             )
 
 
-def accepted(run: Run) -> MutationResult:
+def accepted(run: Run, *, harness_selection_applied: bool = False) -> MutationResult:
     body = RunAccepted(
+        harness_selection_applied=harness_selection_applied,
         turn_id=run.turn_id,
         run_id=run.id,
         status=run.status,

@@ -74,7 +74,7 @@ const workspaceSections: Partial<Record<SettingsCategory, SettingsSection[]>> =
     ],
     Execution: serviceSections.Execution.filter(
       (section) =>
-        section.title === "Session context" || section.title === "Web search",
+        section.title === "New task mode" || section.title === "Session context" || section.title === "Web search",
     ),
   };
 

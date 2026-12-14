@@ -339,6 +339,7 @@ class WorkspaceDispatch:
                     input=user_input,
                     busy_action="reject",
                     development_action="new",
+                    harness_mode=reserved.preferences.harness_mode,
                     verification_strategy=reserved.verification_strategy,
                 )
                 if reserved.preferences.model_ref:
@@ -371,6 +372,7 @@ class WorkspaceDispatch:
                 "model_ref": reserved.preferences.model_ref or effective.get("model_ref"),
                 "reasoning_effort": reserved.preferences.reasoning_effort,
                 "permission_level": reserved.limit.permission_level,
+                "harness_mode": reserved.preferences.harness_mode,
                 "verification_strategy": reserved.verification_strategy,
                 "input": user_input,
             }

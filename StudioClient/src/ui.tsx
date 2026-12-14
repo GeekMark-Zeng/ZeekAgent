@@ -3,6 +3,7 @@ import { BrandMark } from "./brand/BrandMark";
 import { HyperAgentMark } from "./brand/HyperAgentMark";
 import {
   Archive,
+  Feather,
   ArrowUUpLeft,
   Pulse,
   FloppyDisk,
@@ -120,6 +121,7 @@ const NewSessionIcon = forwardRef<SVGSVGElement, IconProps>(
 export const icons = {
   hyperAgent: HyperAgentMark,
   archive: Archive,
+  feather: Feather,
   unarchive: ArrowUUpLeft,
   activity: Pulse,
   save: FloppyDisk,

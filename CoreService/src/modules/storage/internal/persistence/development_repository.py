@@ -13,6 +13,7 @@ from zeekagent.domain.developments import (
     DevelopmentRouting,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.domain.verification_policy import (
     VerificationPolicy,
@@ -86,6 +87,7 @@ async def admit_development(
     requested_id: str | None = None,
     text: str = "",
     routing: DevelopmentRouting | None = None,
+    harness: HarnessPolicy | None = None,
     verification_strategy: VerificationStrategy | None = None,
     verification_policy_target: VerificationPolicyTarget | None = None,
 ) -> DevelopmentAdmission:
@@ -199,8 +201,11 @@ async def admit_development(
                 reason="goal_requires_versioned_control",
             )
     if selected is None:
+        if harness is not None:
+            harness.require_available()
         now = utc_now().isoformat()
         selected = Development(
+            harness=harness,
             id=new_id("development"),
             session_id=session_id,
             goal=text[:32768],

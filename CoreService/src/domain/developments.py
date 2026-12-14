@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline_state import ModulePipelineState
 from zeekagent.domain.verification_policy import VerificationPolicy
@@ -29,6 +30,7 @@ class DevelopmentRouting(StrictModel):
 
 
 class Development(StrictModel):
+    harness: HarnessPolicy | None = Field(default=None, exclude_if=lambda v: v is None)
     id: str
     session_id: str
     goal: str = Field(max_length=32768)

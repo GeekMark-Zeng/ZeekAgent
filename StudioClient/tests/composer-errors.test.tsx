@@ -28,6 +28,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("retains the selected mode after rejection and consumes it only on the new task receipt", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const create = vi.spyOn(context.api, "mutate").mockRejectedValueOnce(
+    new ServiceError({ status:422, code:"invalid_request", retryable:false,
+      message:"Choose another model." }),
+  );
+  const started = { session: { id: "harness" }, run: { run_id: "initial", harness_selection_applied: true } };
+  create.mockResolvedValueOnce({ status:201, headers:{}, data: started });
+  vi.spyOn(context.api, "acceptSessionStart").mockReturnValue(started.session);
+  const onRun = vi.fn();
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <Composer session={{workspace_id:"ws"}} draftKey={crypto.randomUUID()} run={{}} onRun={onRun} />
+  </ClientTestContext></PreferencesProvider>);
+  const input = screen.getByRole("textbox", {name:"Message"});
+  const picker = screen.getByRole("button", {name:"New task mode"});
+  const send = screen.getByRole("button", {name:"Send message"}) as HTMLButtonElement;
+  fireEvent.change(input, { target:{ value:"/sim  Read this." } });
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await screen.findByRole("alert");
+  expect(picker.textContent).toContain("Sim");
+  fireEvent.change(input, { target:{ value:" Read this." } });
+  fireEvent.click(send);
+  await waitFor(() => expect(onRun).toHaveBeenCalledWith("initial"));
+  for (const [,options] of create.mock.calls) {
+    expect(options.body).toMatchObject({ harness_mode:"sim", input:{ content_blocks:[{type:"text",text:" Read this."}] } });
+  }
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(picker.textContent).toContain("Standard mode");
+});
+
 it("retains a rejected first-message error beside the preserved editable draft", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

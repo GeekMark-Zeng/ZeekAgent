@@ -4,6 +4,7 @@ from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
+from zeekagent.domain.harness import HarnessMode
 from zeekagent.domain.models import ReasoningEffort, StrictModel
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, Session, UserInput
 from zeekagent.domain.runs import RunAccepted
@@ -11,6 +12,7 @@ from zeekagent.modules.contracts.api.permissions import PermissionLevel
 
 
 class SessionFromMessage(StrictModel):
+    harness_mode: HarnessMode | None = Field(default=None, exclude_if=lambda value: value is None)
     verification_strategy: Literal["standard", "goal"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

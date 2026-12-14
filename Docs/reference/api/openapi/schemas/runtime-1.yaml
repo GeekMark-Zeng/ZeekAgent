@@ -100,6 +100,10 @@ MemorySettings:
 ServiceSettings:
   type: object
   properties:
+    harness_mode: {type: string, enum: [standard, sim], default: standard}
+    available_harness_modes:
+      type: array
+      items: {type: string, enum: [standard, sim]}
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     id:
@@ -161,6 +165,7 @@ ServiceSettings:
 SettingsPatch:
   type: object
   properties:
+    harness_mode: {type: string, enum: [standard, sim]}
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     limits:
@@ -453,6 +458,7 @@ WorkspaceConfigurationPatch:
   additionalProperties: false
   minProperties: 1
   properties:
+    harness_mode: {type: string, enum: [standard, sim]}
     model_ref:
       anyOf:
       - minLength: 1
@@ -666,6 +672,12 @@ Turn:
 TurnCreate:
   type: object
   properties:
+    harness_mode:
+      anyOf:
+      - type: string
+        enum: [standard, sim]
+      - type: 'null'
+      default: null
     verification_policy_target:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/VerificationPolicyTarget

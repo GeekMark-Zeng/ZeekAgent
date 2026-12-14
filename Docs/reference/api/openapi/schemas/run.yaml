@@ -56,6 +56,18 @@ RunExecutionLimit:
 Run:
   type: object
   properties:
+    harness_mode:
+      anyOf:
+      - type: string
+        enum: [standard, sim]
+      - type: 'null'
+      default: null
+    harness_mode_source:
+      anyOf:
+      - type: string
+        enum: [draft, workspace, user, default]
+      - type: 'null'
+      default: null
     pending_hyper_adoption:
       anyOf:
       - type: string

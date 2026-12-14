@@ -21,6 +21,16 @@ const minutes = (path: string, label: string) =>
 export const serviceSections: Record<string, SettingsSection[]> = {
   Execution: [
     {
+      title: "New task mode",
+      description: "Applies to new tasks. Permissions and verification stay unchanged.",
+      fields: [{
+        path: "harness_mode",
+        label: "Default task mode",
+        choices: [["standard", "Standard mode"], ["sim", "Sim"]],
+        hint: "Standard starts with common tools. Sim discovers tools as needed.",
+      }],
+    },
+    {
       title: "Task execution",
       description:
         "Control parallel work and how long individual tools may execute.",

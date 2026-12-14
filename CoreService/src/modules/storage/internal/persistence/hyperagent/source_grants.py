@@ -7,6 +7,7 @@ from sqlalchemy import JSON, and_, bindparam, case, func, insert, literal, or_, 
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql import ColumnElement, FromClause
 
+from zeekagent.domain.harness import HarnessMode
 from zeekagent.domain.hyper_inquiries import NON_PLANNING_STATES
 from zeekagent.domain.verification_policy import VerificationStrategy
 from zeekagent.modules.contracts.api.coordinator_models import CoordinationIndexRoute
@@ -58,6 +59,25 @@ async def issue_source_mandate(
             created_at=now,
             updated_at=now,
         )
+    )
+
+
+async def objective_harness(
+    conn: AsyncConnection, objective: str, epoch: str, revision: int
+) -> HarnessMode | None:
+    """Only the original new-goal draft can pin a mode across placement revisions."""
+    return await conn.scalar(
+        select(inputs.c.execution_settings["harness_mode"].as_string())
+        .where(
+            inputs.c.objective_id == objective,
+            inputs.c.request_epoch == epoch,
+            inputs.c.issuer_kind == "user",
+            inputs.c.work_item_id.is_(None),
+            inputs.c.delivery_state.not_in(("addressed", *NON_PLANNING_STATES)),
+            inputs.c.input_revision.between(restore_input_floor(objective), revision),
+        )
+        .order_by(inputs.c.input_revision)
+        .limit(1)
     )
 
 

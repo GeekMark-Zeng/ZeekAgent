@@ -41,6 +41,7 @@ from zeekagent.modules.storage.api.usage import aggregate_usage
 from .intent_preparation import (
     IntentPreparation,
     PreparedIntent,
+    direct_conversation,
     fingerprint,
     scope_acknowledgements,
 )
@@ -156,6 +157,7 @@ class IntentStage:
             reason = "Intent analysis was disabled by configuration."
         elif self.settings.intent == "auto" and (
             self.configuration.workspace_id is None
+            or direct_conversation(text, self.configuration)
             or text.strip().casefold().rstrip(".!\u3002\uff01")
             in {"hi", "hello", "hey", "thanks", "thank you", "\u4f60\u597d", "\u8c22\u8c22"}
         ):
@@ -308,7 +310,18 @@ class IntentStage:
 
             async with self.driver.runs.database.engine.connect() as connection:
                 fresh_texts = await input_texts(connection, constraint)
-            if not prepare_only and not guidance_ids and scope_acknowledgements(fresh_texts):
+            if (
+                not prepare_only
+                and not guidance_ids
+                and (
+                    scope_acknowledgements(fresh_texts)
+                    or (
+                        direct is not None
+                        and len(fresh_texts) == 1
+                        and direct_conversation(fresh_texts[0], self.configuration)
+                    )
+                )
+            ):
                 await apply_scope(
                     self,
                     constraint,

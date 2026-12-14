@@ -492,6 +492,7 @@ export interface Schemas {
   SpendGuardOptions: import("./models/SpendGuardOptions").SpendGuardOptions;
   CloudIdentityOptions: import("./models/CloudIdentityOptions").CloudIdentityOptions;
   SessionDeleteJobResult: import("./models/SessionDeleteJobResult").SessionDeleteJobResult;
+  HarnessPolicy: import("./models/HarnessPolicy").HarnessPolicy;
   Development: import("./models/Development").Development;
   VerificationPolicy: import("./models/VerificationPolicy").VerificationPolicy;
   VerificationPolicyTarget: import("./models/VerificationPolicyTarget").VerificationPolicyTarget;

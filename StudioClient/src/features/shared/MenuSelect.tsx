@@ -43,6 +43,7 @@ export function MenuSelect({
   disabled: triggerDisabled = false,
   busy = false,
   closeOnSelect = true,
+  selectCurrent = false,
   closeOnWindowBlur = true,
   renderInWindow = false,
   panelWidth,
@@ -66,6 +67,7 @@ export function MenuSelect({
   disabled?: boolean;
   busy?: boolean;
   closeOnSelect?: boolean;
+  selectCurrent?: boolean;
   closeOnWindowBlur?: boolean;
   renderInWindow?: boolean;
   panelWidth?: number | "trigger";
@@ -136,7 +138,7 @@ export function MenuSelect({
   const choose = (option: MenuOption) => {
     if (disabled || busy || option.disabled) return;
     if (closeOnSelect) close(true);
-    if (option.value !== value) onChange(option.value);
+    if (option.value !== value || selectCurrent) onChange(option.value);
   };
   useEffect(() => {
     if (!open || !surface.ready) return;

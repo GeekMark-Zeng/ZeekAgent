@@ -223,6 +223,7 @@ async def execution_report(
                     .exists()
                     .label("has_unknown_operations"),
                     runs.c.snapshot_json["reason"].as_string().label("reason"),
+                    runs.c.snapshot_json["harness_mode"].as_string().label("harness_mode"),
                     developments.c.status.label("development_status"),
                     developments.c.snapshot_json["verification_policy"]["strategy"]
                     .as_string()
@@ -253,6 +254,7 @@ async def execution_report(
         has_unknown_operations=run.has_unknown_operations,
         reason=run.reason,
         development_status=run.development_status,
+        harness_mode=run.harness_mode,
         verification_strategy=run.verification_strategy,
         checkpoint_id=run.checkpoint if run.sync == "confirmed" else None,
     )

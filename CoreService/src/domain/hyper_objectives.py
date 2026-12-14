@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import ConfigDict, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from zeekagent.domain.harness import HarnessMode
 from zeekagent.domain.hyper_handoffs import HyperFileHandoff, HyperFileHandoffState
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt, HyperReportReference
 from zeekagent.domain.hyper_joint import HyperJointCheck, HyperSourceVersion
@@ -62,6 +63,7 @@ class HyperState(StrictModel):
 class HyperExecutionPreferences(StrictModel):
     """Receiver preferences, independently of authorization and the coordinator model."""
 
+    harness_mode: HarnessMode | None = Field(default=None, exclude_if=lambda value: value is None)
     model_ref: Annotated[str, Field(min_length=1)] | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel | None = None

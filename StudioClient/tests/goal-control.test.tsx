@@ -61,6 +61,17 @@ function setup(session: RecordValue = {}, run: RecordValue = {}) {
   return context;
 }
 
+it("applies a standalone Sim command locally on the first Enter", async () => {
+  const context = setup();
+  const input = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: "/sim" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(input.value).toBe(""));
+  expect(screen.getByRole("button", { name: "New task mode" }).textContent).toContain("Sim");
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect(bridge.request.mock.calls.map(call => call[0])).not.toContain("createSessionFromMessage");
+});
+
 it("recognizes only complete trusted Goal commands and rejects unsupported arguments", () => {
   expect(goalCommand(" /goal ")).toBe("on");
   expect(goalCommand("/goal off")).toBe("off");

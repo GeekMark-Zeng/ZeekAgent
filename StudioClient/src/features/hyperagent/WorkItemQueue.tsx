@@ -5,6 +5,7 @@ import { useQuery } from "../../state/queries";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
+import { harnessLabel, harnessMode } from "../shared/harness-mode";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { QueryError } from "./QueryError";
 import { WorkspaceExecution } from "./WorkspaceExecution";
@@ -107,6 +108,7 @@ export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; g
   const preferences = record(info.row.requested_settings);
   const linked = !!info.row.session_id && !!info.row.workspace_id;
   const strategy = record(info.row.execution).verification_strategy;
+  const mode = harnessMode(record(info.row.execution).harness_mode);
   return (
     <Localized>
       <div className="hyper-task-detail">
@@ -153,6 +155,7 @@ export function TaskDetail({ row, goal, focused = false }: { row: RecordValue; g
           <div className="hyper-work-settings-body">
             <dl className="hyper-work-metadata">
               <dt>Source revision</dt><dd>{number(info.row.input_revision)}</dd>
+              {mode && <><dt>{t("Workspace task mode")}</dt><dd>{t(harnessLabel(mode))}</dd></>}
               {!!strategy && <><dt>Verification strategy</dt><dd>{strategy === "goal" ? "Goal" : "Standard"}</dd></>}
               {!info.row.settings_revision && !!preferences.model_ref && <>
                 <dt>Requested model</dt><dd data-no-i18n>{text(preferences.model_ref)}</dd>

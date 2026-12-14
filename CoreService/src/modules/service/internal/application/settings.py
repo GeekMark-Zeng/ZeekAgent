@@ -41,6 +41,7 @@ from zeekagent.modules.storage.api.transactions import (
 )
 
 FIELDS = {
+    "harness_mode",
     "default_model_ref",
     "limits",
     "search",
@@ -133,6 +134,7 @@ class SettingsService:
             **self.baseline.model_dump(mode="json"),
         }
         defaults = {name: baseline.get(name) for name in FIELDS}
+        defaults["harness_mode"] = "standard"
         effective = merge(
             defaults,
             {name: value for name, value in user.document.settings.items() if name in FIELDS},
@@ -299,6 +301,9 @@ class SettingsService:
                 "created_at": record.created_at,
                 "updated_at": record.updated_at,
                 **record.effective,
+                "available_harness_modes": ["standard"]
+                if "sim_harness" in self.running.harness_disabled
+                else ["standard", "sim"],
                 "diagnostics": self.diagnostics(record.effective),
             }
         )

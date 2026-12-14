@@ -6,6 +6,7 @@ from pydantic import ConfigDict, Field, JsonValue, model_validator
 
 from zeekagent.domain.agents import AgentBinding, AgentDefinition
 from zeekagent.domain.file_snapshots import SnapshotBlob
+from zeekagent.domain.harness import HarnessMode, HarnessPolicy, HarnessSource
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.pipeline import IntentDecision
@@ -74,6 +75,7 @@ class CheckpointRef(StrictModel):
 
 
 class TurnCreate(StrictModel):
+    harness_mode: HarnessMode | None = Field(default=None, exclude_if=lambda value: value is None)
     input: UserInput
     verification_policy_target: VerificationPolicyTarget | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -90,6 +92,8 @@ class TurnCreate(StrictModel):
 
 
 class Run(Resource):
+    harness_mode: HarnessMode | None = Field(default=None, exclude_if=lambda value: value is None)
+    harness_mode_source: HarnessSource | None = Field(default=None, exclude_if=lambda v: v is None)
     pending_hyper_adoption: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
@@ -125,6 +129,7 @@ class Run(Resource):
 
 
 class RunAccepted(StrictModel):
+    harness_selection_applied: bool = Field(default=False, exclude_if=lambda v: not v)
     turn_id: NonemptyString
     run_id: NonemptyString
     status: RunStatus
@@ -204,6 +209,7 @@ class RunInput(Resource):
 
 
 class RunConfiguration(StrictModel):
+    harness: HarnessPolicy | None = Field(default=None, exclude_if=lambda v: v is None)
     execution_limit: RunExecutionLimit | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

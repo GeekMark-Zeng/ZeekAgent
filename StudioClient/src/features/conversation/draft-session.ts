@@ -49,6 +49,7 @@ export class DraftSessionCreation {
         model_ref: settings.model_ref || null,
         reasoning_effort: settings.reasoning_effort || null,
         permission_level: text(settings.permission_level, "workspace_full"),
+        ...(settings.harness_mode ? { harness_mode: settings.harness_mode } : {}),
         ...(settings.verification_strategy
           ? { verification_strategy: settings.verification_strategy }
           : {}),

@@ -221,6 +221,7 @@ JobAccepted:
 RunAccepted:
   type: object
   properties:
+    harness_selection_applied: {type: boolean, default: false}
     turn_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     run_id:

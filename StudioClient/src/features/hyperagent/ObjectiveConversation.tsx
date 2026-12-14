@@ -7,6 +7,7 @@ import { number, record, records, text, type RecordValue } from "../../state/rec
 import { Button, Glyph, IconButton } from "../../ui";
 import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../conversation/goal-command";
+import { harnessCommand, harnessMode, simUnavailable, type HarnessMode } from "../shared/harness-mode";
 import { isInputMethodKey } from "../shared/input-method";
 import { CopyTextButton } from "../shared/CopyTextButton";
 import { CoordinatorModel } from "./CoordinatorModel";
@@ -37,6 +38,7 @@ type Draft = {
   fromResult?: RecordValue;
   quote?: MessageQuote;
   goal?: true;
+  harness?: HarnessMode;
   permission?: TaskPermission;
   settingsTurn?: string;
 };
@@ -93,6 +95,7 @@ function readDraft(slot: string): Draft {
           recipient,
           files: fileDrafts(value.files),
           goal: value.goal === true ? true : undefined,
+          harness: harnessMode(value.harness),
           // A previously saved draft or retry without a grant must keep its original scope.
           permission: taskPermission(value.permission),
           settingsTurn: text(value.settingsTurn) || undefined,
@@ -107,7 +110,7 @@ function readDraft(slot: string): Draft {
 
 function saveDraft(slot: string, value: Draft) {
   const hasContent = Boolean(value.text || value.files?.length || value.fromResult || value.quote ||
-    value.goal || value.permission !== defaultTaskPermission);
+    value.harness || value.goal || value.permission !== defaultTaskPermission);
   try {
     if (hasContent) localStorage.setItem(slot, JSON.stringify(value));
     else localStorage.removeItem(slot);
@@ -238,6 +241,10 @@ export function ObjectiveConversation({
     return sessionPrompt && !saved.text ? { ...saved, text: sessionPrompt + " " } : saved;
   });
   const hasInstruction = !!draft.text.trim() && draft.text.trim() !== sessionPrompt;
+  const modes = useQuery("getServiceSettings", {}).row.available_harness_modes;
+  const sim = !Array.isArray(modes) || modes.includes("sim");
+  const modeCommand = !draft.key && !draft.fromResult ? harnessCommand(draft.text) : undefined;
+  const selectedMode = modeCommand?.mode ?? draft.harness;
   const [sending, setSending] = useState(false);
   const composerText = sending ? "" : draft.text;
   const [savingModel, setSavingModel] = useState(false);
@@ -325,7 +332,7 @@ export function ObjectiveConversation({
   const followDelegation = useCallback((goal: string, turn: string) => {
     const saved = readDraft(slot);
     if (saved.settingsTurn === turn) saveDraft(slot, {
-      ...saved, goal: undefined, permission: defaultTaskPermission, settingsTurn: undefined,
+      ...saved, goal: undefined, harness: undefined, permission: defaultTaskPermission, settingsTurn: undefined,
     });
     select(goal);
   }, [select, slot]);
@@ -342,6 +349,16 @@ export function ObjectiveConversation({
       !completeFiles(draft.files || [])
     )
       return;
+    if (modeCommand?.only) {
+      if (modeCommand.mode === "sim" && !sim) {
+        notice(t(simUnavailable));
+        return;
+      }
+      update({ ...draft, key: "", text: "", harness: modeCommand.mode, settingsTurn: undefined });
+      setError("");
+      textarea.current?.focus();
+      return;
+    }
     const command = goalCommand(draft.text);
     if (command && !draft.fromResult) {
       if (command === "invalid") {
@@ -353,6 +370,10 @@ export function ObjectiveConversation({
         chooseGoal(command === "on", "");
         textarea.current?.focus();
       }
+      return;
+    }
+    if (selectedMode === "sim" && !sim && !draft.fromResult) {
+      notice(t(simUnavailable));
       return;
     }
     const canAnswer = !draft.fromResult && !draft.files?.length && !draft.quote;
@@ -374,7 +395,8 @@ export function ObjectiveConversation({
     }
     const startsConversation = !id && !conversation && (!draft.key || draft.newConversation);
     const submission: Draft = {
-      text: draft.text,
+      text: modeCommand?.text ?? draft.text,
+      harness: selectedMode,
       key: draft.key || crypto.randomUUID(),
       newConversation: startsConversation || undefined,
       conversationTurn: (!draft.key || draft.conversationTurn || draft.quote) ? true : undefined,
@@ -386,7 +408,9 @@ export function ObjectiveConversation({
       goal: draft.goal,
       permission: draft.fromResult && !draft.key ? undefined : draft.permission,
     };
-    const settings = submission.goal || submission.permission ? {
+    const nextMode = submission.fromResult ? undefined : submission.harness;
+    const settings = submission.goal || submission.permission || nextMode ? {
+      ...(nextMode && { harness_mode: nextMode }),
       ...(submission.goal && { verification_strategy: "goal" as const }),
       ...(submission.permission && { permission_level: submission.permission }),
     } : undefined;
@@ -398,7 +422,7 @@ export function ObjectiveConversation({
       if (recipient) {
         await resolveWorkspaceChoice(api, id, epoch, recipient, submission.text, submission.key);
         if (readDraft(slot).key === submission.key)
-          saveDraft(slot, newDraft());
+          saveDraft(slot, { ...newDraft(), harness: submission.harness });
         if (alive.current) setDraft(readDraft(slot));
         return;
       }
@@ -437,7 +461,7 @@ export function ObjectiveConversation({
         const turn = text(accepted.turn_id);
         const chat = text(accepted.conversation_id);
         const remaining: Draft = {
-          text: "", key: "", goal: submission.goal,
+          text: "", key: "", goal: submission.goal, harness: submission.harness,
           permission: submission.fromResult ? draft.permission : submission.permission,
           settingsTurn: submission.fromResult ? undefined : turn,
         };
@@ -455,10 +479,11 @@ export function ObjectiveConversation({
       const identity = text(accepted.objective_id);
       if (!identity || !text(accepted.input_id) || (id && identity !== id))
         throw Error("Invalid objective receipt.");
+      const remaining = { ...newDraft(), harness: id || submission.fromResult ? submission.harness : undefined };
       if (readDraft(slot).key === submission.key)
-        saveDraft(slot, newDraft());
+        saveDraft(slot, remaining);
       if (alive.current) {
-        setDraft(newDraft());
+        setDraft(remaining);
         if (!id) select(identity);
         else {
           clearFocus();
@@ -562,6 +587,7 @@ export function ObjectiveConversation({
                 update({
                   files: draft.files,
                   goal: draft.goal,
+                  harness: draft.harness,
                   permission: draft.permission,
                   settingsTurn: draft.settingsTurn,
                   fromResult: draft.fromResult,
@@ -601,6 +627,9 @@ export function ObjectiveConversation({
               <div className="composer-context">
                 {!draft.fromResult && (
                   <TaskSettings permission={draft.permission} goal={!!draft.goal} disabled={sending || !canSend}
+                  mode={selectedMode} sim={sim}
+                  onMode={harness => update({ ...draft, key:"", harness, text: modeCommand?.text ?? draft.text,
+                    settingsTurn: undefined })}
                     onPermission={permission => update({ ...draft, key: "", permission, settingsTurn: undefined })}
                     onGoal={chooseGoal} />
                 )}

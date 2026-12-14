@@ -35,6 +35,8 @@ import { ServiceError } from "../../bridge/protocol";
 import { GoalControl } from "./GoalControl";
 import { goalCommand } from "./goal-command";
 import { useGoalControl } from "./use-goal-control";
+import { HarnessPicker, useHarnessSelection } from "./HarnessPicker";
+import { harnessCommand, simUnavailable } from "../shared/harness-mode";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const steeringSubmissions = new Map<string, SteeringSubmission>();
@@ -75,6 +77,7 @@ export function Composer({
   const session =
     (!sessionId && creations.get(storageKey)?.settings) || providedSession;
   const goal = useGoalControl(session, run, storageKey);
+  const harness = useHarnessSelection(storageKey, text(session.workspace_id));
   const retired = !sessionId && !!creations.get(storageKey)?.retired;
   const workspace = useQuery(
     "getWorkspace",
@@ -108,7 +111,10 @@ export function Composer({
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const [sending, setSending] = useState(false);
-  const isSlashCommand = draft.trimStart().startsWith("/");
+  const modeCommand = harnessCommand(draft);
+  const selectedMode = modeCommand?.mode ?? harness.selected;
+  const messageText = modeCommand?.text ?? draft;
+  const isSlashCommand = !modeCommand && /^ {0,3}\/[\w-]+(?:\s|$)/.test(draft);
   const composerText = sending && !isSlashCommand ? "" : draft;
   const [selectedSkills, setSelectedSkills] = useState(
     () => skillDrafts.get(storageKey) || [],
@@ -132,17 +138,17 @@ export function Composer({
         ? { selected_skill_ids: selectedSkills.map((skill) => skill.id) }
         : {}),
       content_blocks: [
-        ...(draft.trim() ? [{ type: "text", text: draft }] : []),
+        ...(messageText.trim() ? [{ type: "text", text: messageText }] : []),
         ...attachments
           .filter((a) => text(a.media_type).startsWith("image/"))
           .map((a) => ({ type: "image", artifact_id: a.id, detail: "auto" })),
       ],
       attachments: attachments.map((a) => text(a.id)),
       mentioned_agents: [
-        ...new Set([...draft.matchAll(/@([a-zA-Z0-9_-]+)/g)].map((m) => m[1])),
+        ...new Set([...messageText.matchAll(/@([a-zA-Z0-9_-]+)/g)].map((m) => m[1])),
       ],
     }),
-    [draft, selectedSkills, attachments],
+    [messageText, selectedSkills, attachments],
   );
   const inputKey = useMemo(
     () => stableKey({ scope: storageKey, input: messageInput }),
@@ -206,22 +212,22 @@ export function Composer({
     busyAction === "steer" &&
     (cancelling ||
       ["queued", "cancelling", "recovery_required"].includes(text(run.status)));
-  const isGoalCommand = goalCommand(draft) !== null;
+  const localCommand = goalCommand(draft) !== null || !!modeCommand?.only;
   const sendBlocked =
     sending ||
     retired ||
-    (workspaceRequired && goalCommand(draft) === null) ||
-    (directoryBlocked && goalCommand(draft) === null) ||
+    (workspaceRequired && !localCommand) ||
+    (directoryBlocked && !localCommand) ||
     archiveBlocked ||
     !connected ||
     uploading ||
     updatingSettings ||
     goal.pending ||
-    (!sessionId && creationStarted && goalCommand(draft) !== null) ||
-    (steeringBlocked && !isGoalCommand) ||
+    (!sessionId && creationStarted && localCommand) ||
+    (steeringBlocked && !localCommand) ||
     (choosingTask &&
       taskRelation?.development_action === "auto" &&
-      !isGoalCommand) ||
+      !localCommand) ||
     (!draft.trim() && !attachments.length);
   const completion = useComposerCompletions({
     draft: composerText,
@@ -243,6 +249,17 @@ export function Composer({
     setSending(true);
     const wasDraft = !sessionId;
     try {
+      if (selectedMode === "sim" && !harness.sim && (modeCommand || !steering)) {
+        notice(simUnavailable);
+        return;
+      }
+      if (modeCommand) {
+        harness.choose(modeCommand.mode);
+        if (modeCommand.only) {
+          setDraft("");
+          return;
+        }
+      }
       const goalAction = goalCommand(draft);
       if (goalAction !== null) {
         if (goalAction === "invalid") {
@@ -297,6 +314,7 @@ export function Composer({
           api,
           {
             ...session,
+            ...(selectedMode && { harness_mode: selectedMode }),
             ...(goal.draftStrategy
               ? { verification_strategy: goal.draftStrategy }
               : {}),
@@ -304,6 +322,7 @@ export function Composer({
           input,
         );
         goal.resetDraft();
+        harness.accept(record(started.run), selectedMode);
         const target = api.acceptSessionStart(started);
         drafts.delete(storageKey);
         skillDrafts.delete(storageKey);
@@ -335,6 +354,7 @@ export function Composer({
               input,
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
+              ...(selectedMode && { harness_mode: selectedMode }),
               ...(taskRelation || { development_action: "auto" }),
               ...(goal.draftTarget
                 ? { verification_policy_target: goal.draftTarget }
@@ -363,6 +383,7 @@ export function Composer({
       }
       requestIds.delete(identity);
       const accepted = record(response.data);
+      if (!steering) harness.accept(accepted, selectedMode);
       if (!steering) goal.resetDraft();
       drafts.delete(storageKey);
       skillDrafts.delete(storageKey);
@@ -552,7 +573,7 @@ export function Composer({
             }}
             onBlur={completion.dismiss}
             onKeyDown={(e) => {
-              if (completion.onKeyDown(e)) return;
+              if (!modeCommand && completion.onKeyDown(e)) return;
               if (
                 e.key === "Enter" &&
                 !e.shiftKey &&
@@ -608,6 +629,16 @@ export function Composer({
                     onClick={() => void attach()}
                   />
                   {permissions}
+                  <HarnessPicker
+                    value={selectedMode}
+                    inherited={harness.inherited}
+                    sim={harness.sim}
+                    disabled={sending || (!sessionId && creationStarted)}
+                    choose={mode => {
+                      if (modeCommand) setDraft(modeCommand.text);
+                      harness.choose(mode);
+                    }}
+                  />
                   <GoalControl
                     enabled={goal.enabled}
                     pending={goal.pending}
@@ -623,13 +654,13 @@ export function Composer({
                 </div>
                 <div className="composer-actions">
                   {controls}
-                  {run.status === "paused" && !isGoalCommand ? (
+                  {run.status === "paused" && !localCommand ? (
                     <ResumeRunButton
                       run={run}
                       blocked={directoryBlocked || updatingSettings}
                       onRun={onRun}
                     />
-                  ) : busy && !isGoalCommand ? (
+                  ) : busy && !localCommand ? (
                     <IconButton
                       className="send-button stop-button"
                       icon={
