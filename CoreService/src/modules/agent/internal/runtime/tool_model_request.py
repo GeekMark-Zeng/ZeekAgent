@@ -6,6 +6,7 @@ from langchain.agents.middleware import ModelRequest
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool
 
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import plans_cli
 from zeekagent.modules.agent.internal.runtime.direct_intent import (
     CONVERSATION,
     READ,
@@ -98,11 +99,18 @@ async def prepare_tool_request(
         discoverable
         and "run_browser" in discoverable
         and source.read_view is None
-        and source.configuration.execution_limit
         and source.configuration.harness
         and not source.configuration.harness.sim
+        and (
+            source.configuration.execution_limit
+            or (
+                isinstance(intent, dict)
+                and intent.get("intent") in {"code_change", "debug"}
+                and not plans_cli([task_text(source, request)])
+            )
+        )
     ):
-        # A delegated check can describe a business result without naming the browser.
+        # Both direct repairs and delegated checks can describe only the business result.
         # Reuse the authorized brief and keep the original tool order before native preflight.
         request = await append_project_context(source, request)
         inspected = True

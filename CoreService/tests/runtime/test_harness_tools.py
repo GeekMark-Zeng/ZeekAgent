@@ -282,6 +282,27 @@ async def test_page_request_preloads_browser_without_an_extra_lookup(execution, 
     assert "run_browser" in names(calls[0])
 
 
+@pytest.mark.parametrize(
+    "mode, request_text, advertised",
+    [
+        ("standard", "Save stock across reloads.", True),
+        ("standard", "Fix the command-line parser.", False),
+        ("sim", "Save stock across reloads.", False),
+    ],
+)
+async def test_direct_project_with_a_local_web_entry_uses_the_task_specific_browser_view(
+    execution, tmp_path, mode, request_text, advertised
+):
+    folder = tmp_path / "project"
+    execution[1].settings.working_copies.include = ["file.txt", "index.html"]
+    session = await workspace_session(execution, folder)
+    (folder / "index.html").write_text("<title>Stock</title>")
+    calls = await execute(execution, session, mode=mode, request=request_text)
+    assert len(calls) == 1
+    assert "index.html" in system_text(calls[0])
+    assert ("run_browser" in names(calls[0])) is advertised
+
+
 async def test_restored_tool_owner_retains_the_exact_advertisement(execution, tmp_path):
     from types import SimpleNamespace
 
