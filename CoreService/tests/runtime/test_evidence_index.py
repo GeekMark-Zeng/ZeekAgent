@@ -85,6 +85,50 @@ async def test_compact_evidence_is_resolved_before_any_format_correction():
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("issued", [True, False], ids=["current", "foreign"])
+async def test_flat_short_citation_stays_bound_through_description_only_repair(issued):
+    index = EvidenceIndex.from_receipts({PID: command()}, SNAPSHOT)
+    (code,) = index.references
+    original = report(code if issued else "E000000000000")
+    original["process_ids"] = [PID]
+    item = original["acceptance_items"][0]
+    scenario = item.pop("scenario")
+    item.update(
+        process_ids=[PID],
+        dependency_paths=[PATH],
+        evidence=scenario.pop("observed"),
+        assertions=scenario.pop("assertions"),
+    )
+    frozen = deepcopy(original)
+    correction = {
+        "scenarios": [scenario],
+        "bindings": [{"item_index": 0, "scenario_index": 0}],
+    }
+    calls = []
+
+    async def answer(actual):
+        calls.append(actual)
+        data = original if len(calls) == 1 else correction
+        return ModelResponse(result=[AIMessage(content="")], structured_response=deepcopy(data))
+
+    async def lookup(ids, passing=False):
+        return ids & {PID}
+
+    result = await VerificationOutputFormat(
+        receipt_lookup=lookup, evidence_index=index
+    ).awrap_model_call(request(), answer)
+    restored = result.structured_response
+    assert original == frozen
+    assert restored["status"] == ("passed" if issued else "blocked")
+    if issued:
+        assert restored["acceptance_items"][0]["scenario"]["assertions"] == [
+            {**FULL, "browser_step": None}
+        ]
+        assert len(calls) == 2
+    else:
+        assert not restored["acceptance_items"][0].get("scenario")
+
+
 def test_only_one_matching_full_name_can_supply_the_omitted_path():
     index = EvidenceIndex.from_receipts({PID: command()}, SNAPSHOT)
     value = report({"process_id": PID, "test_name": NAME})

@@ -156,8 +156,12 @@ class EvidenceIndex:
         claimed = []
         for item in candidate["acceptance_items"]:
             scenario = item.get("scenario") if isinstance(item, dict) else None
-            assertions = scenario.get("assertions") if isinstance(scenario, dict) else None
-            if not isinstance(scenario, dict) or not isinstance(assertions, list) or not assertions:
+            # The correction channel accepts flat references and freezes them before
+            # asking for missing scenario details. Resolve their wire form first.
+            flat = isinstance(item, dict) and "scenario" not in item
+            container = item if flat else scenario
+            assertions = container.get("assertions") if isinstance(container, dict) else None
+            if not isinstance(assertions, list) or not assertions:
                 indexed.append(item)
                 continue
             stated = item.get("process_ids", candidate.get("process_ids", []))
@@ -165,7 +169,11 @@ class EvidenceIndex:
                 indexed.append(item)
                 continue
             refs = [self._resolve(ref, stated) for ref in assertions]
-            current = {**item, "scenario": {**scenario, "assertions": refs}}
+            current = (
+                {**item, "assertions": refs}
+                if flat
+                else {**item, "scenario": {**scenario, "assertions": refs}}
+            )
             if all(ref in self.references.values() for ref in refs):
                 identifiers = list(dict.fromkeys(ref["process_id"] for ref in refs))
                 current.setdefault("process_ids", identifiers)
