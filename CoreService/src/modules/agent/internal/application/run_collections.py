@@ -3,7 +3,7 @@
 from typing import Literal
 
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.runs import RunInput, RunQuestion
@@ -20,6 +20,9 @@ async def read_run_collection(
     run_id: str,
     collection: RunCollection,
 ) -> list[dict[str, JsonValue]]:
+    # SQLite serializes these inserts. At the same clock tick the random resource IDs
+    # have no ordering semantics, and the admission events may have expired already.
+    insertion = literal_column("rowid")
     if collection == "inputs":
         values = (
             await transaction.connection.execute(
@@ -27,7 +30,7 @@ async def read_run_collection(
                 .where(
                     tables.run_inputs.c.run_id == run_id,
                 )
-                .order_by(tables.run_inputs.c.created_at, tables.run_inputs.c.id)
+                .order_by(tables.run_inputs.c.created_at, insertion)
             )
         ).scalars()
         return [RunInput.model_validate(value).model_dump(mode="json") for value in values]
@@ -37,7 +40,7 @@ async def read_run_collection(
             .where(
                 tables.run_questions.c.run_id == run_id,
             )
-            .order_by(tables.run_questions.c.created_at, tables.run_questions.c.id)
+            .order_by(tables.run_questions.c.created_at, insertion)
         )
     ).mappings()
     return [RunQuestion.model_validate(dict(row)).model_dump(mode="json") for row in rows]

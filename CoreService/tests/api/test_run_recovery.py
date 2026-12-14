@@ -122,6 +122,42 @@ async def test_snapshot_question_and_input_pages_remain_frozen_after_application
 
 
 @pytest.mark.parametrize("collection", ["questions", "inputs"])
+async def test_same_tick_snapshot_keeps_acceptance_order_after_event_expiry(
+    app, collection, monkeypatch
+):
+    from zeekagent.modules.execution.internal.application import run_inputs
+
+    run = await seed_run(app)
+    await app.state.runs.claim("worker")
+    inputs = RunInputService(app.state.connections.business)
+    now = utc_now()
+    suffixes = iter(("f" * 32, "a" * 32))
+    monkeypatch.setattr(run_inputs, "utc_now", lambda: now)
+    monkeypatch.setattr(run_inputs, "new_id", lambda prefix: f"{prefix}_{next(suffixes)}")
+    expected = []
+    for text in ("First", "Second"):
+        if collection == "questions":
+            expected.append(
+                await inputs.request_question(
+                    run.id, 1, text, UserInput.model_json_schema(), "clarification"
+                )
+            )
+        else:
+            current = await app.state.runs.get(run.id)
+            result = await inputs.submit(
+                run.id,
+                RunInputCreate(kind="steer", input=input_text(text), expected_generation=1),
+                current.version,
+                text,
+            )
+            expected.append(result.body["id"])
+    await app.state.events.prune(now + timedelta(seconds=1))
+    start, body = await request(app, path=f"/api/v1/runs/{run.id}/snapshot")
+    assert start["status"] == 200
+    assert [item["id"] for item in json.loads(body)[collection]] == expected
+
+
+@pytest.mark.parametrize("collection", ["questions", "inputs"])
 async def test_unknown_run_collections_are_not_reported_as_empty_success(app, collection):
     start, body = await request(app, path=f"/api/v1/runs/missing/{collection}")
     assert start["status"] == 404

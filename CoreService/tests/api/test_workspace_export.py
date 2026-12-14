@@ -18,8 +18,16 @@ from tests.api.test_workflow_conversion import document as document
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.session_seeds import seed_session
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.domain.workspace_transfer import WorkspaceBundle
 from zeekagent.modules.service.internal.integrations.workspace_bundle import read_bundle
 from zeekagent.modules.storage.internal.application.history import HistoryService
+
+
+def test_published_workspace_contract_matches_the_serialized_bundle():
+    path = Path(__file__).parents[3] / "Docs/reference/api/workspace-bundle.schema.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == WorkspaceBundle.model_json_schema(
+        mode="serialization"
+    )
 
 
 @pytest.fixture
