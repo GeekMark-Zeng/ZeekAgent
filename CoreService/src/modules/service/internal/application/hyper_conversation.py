@@ -1,6 +1,7 @@
 """Interpret a natural message before granting it any execution identity."""
 
 import re
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -104,6 +105,36 @@ ASK_DESTINATION = (
 )
 
 
+def conversation_references(context: dict[str, Any]) -> dict[str, Any]:
+    """Only fold exact duplicates in this already filtered conversation, never new authority."""
+    facts = context.get("objective") or {}
+    instruction = facts.get("instruction")
+    if not isinstance(instruction, str) or len(instruction) < 256:
+        return context
+
+    def refer(entry: dict[str, Any], field: str) -> dict[str, Any]:
+        if entry.get(field) != instruction:
+            return entry
+        folded = dict(entry)
+        del folded[field]
+        folded[field + "_ref"] = "objective.instruction"
+        return folded
+
+    result = dict(context)
+    result["conversation"] = [
+        refer(entry, "user") if entry["kind"] == "delegated" else entry
+        for entry in context["conversation"]
+    ]
+    if "workspace_selections" in facts:
+        result["objective"] = {
+            **facts,
+            "workspace_selections": [
+                refer(entry, "outcome") for entry in facts["workspace_selections"]
+            ],
+        }
+    return result
+
+
 async def interpret_turn(
     lease: JobLease,
     *,
@@ -186,12 +217,17 @@ async def interpret_turn(
         async def generate[T: BaseModel](schema: type[T], instructions: str) -> T:
             while True:
                 try:
+                    references = (
+                        context
+                        if "simplified_execution" in worker.settings.harness_disabled
+                        else conversation_references(context)
+                    )
                     decision, _ = await native.generate(
                         schema,
                         configuration,
                         body.text,
                         system_instructions=instructions,
-                        reference_records=canonical_json(context),
+                        reference_records=canonical_json(references),
                         on_usage=record_usage,
                     )
                     return decision

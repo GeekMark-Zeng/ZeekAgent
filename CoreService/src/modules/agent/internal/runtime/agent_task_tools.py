@@ -151,7 +151,11 @@ def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
         ),
         **failure_view(task.result),
         **(
-            {"result": task.result, "acceptance_criteria": task.contract.acceptance_criteria}
+            {
+                "result": task.result,
+                "acceptance_criteria": task.contract.acceptance_criteria,
+                **({"message": task.message} if task.message else {}),
+            }
             if details
             else {
                 "summary": str(task.result.get("summary", ""))[:512],
@@ -470,7 +474,8 @@ class AgentTaskTools:
                 "Wait for actionable task events after a durable cursor. In service-managed "
                 "runs, timeout_seconds=0 reads current events; a positive value opts into "
                 "durable waiting until an event or new user input, without model polling. "
-                "Handle a completed or blocked child while unrelated children continue.",
+                "Handle a completed or blocked child while unrelated children continue. "
+                "Read truncated reports with get_agent_tasks, matching the stated revision.",
             ),
             (
                 "reply_agent_task",
@@ -723,33 +728,40 @@ class AgentTaskTools:
         return message.model_dump(mode="json")
 
     async def wait(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
+        from zeekagent.modules.agent.internal.runtime.task_mailbox import wait_page
+
         request = TaskWaitInput.model_validate(arguments)
         pending = await self.coordinator.pending()
+        owner = getattr(self, "parent", None)
+        events = await wait_page(
+            self.repository, request.after_cursor, owner=owner, coordinator=self.coordinator
+        )
         settled = [
             task for task in pending if task.status not in {"running", "queued", "cancelling"}
         ]
         if settled:
             return {
-                **await self.repository.events(request.after_cursor, actionable=True),
+                **events,
                 "needs_action": True,
                 "tasks": [task_view(task) for task in settled],
                 "next_step": "Waiting cannot resolve these settled tasks. Inspect their reports "
                 "and use an allowed action at the current revision; do not repeat an empty wait.",
             }
         if request.timeout_seconds > 0:
-            events = await self.repository.events(request.after_cursor, actionable=True)
             if not events["events"] and any(
                 task.status in {"running", "queued", "cancelling"} for task in pending
             ):
                 interrupt(
                     {
                         "kind": "agent_tasks_wait",
-                        "after_cursor": request.after_cursor,
+                        "after_cursor": events["cursor"],
                         "task_ids": [task.id for task in pending],
                     }
                 )
-            return await self.repository.events(request.after_cursor, actionable=True)
-        return await self.coordinator.wait(request.after_cursor, request.timeout_seconds)
+                return await wait_page(
+                    self.repository, events["cursor"], owner=owner, coordinator=self.coordinator
+                )
+        return events
 
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskReplyInput.model_validate(arguments)

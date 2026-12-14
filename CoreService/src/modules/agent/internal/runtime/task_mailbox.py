@@ -20,6 +20,48 @@ class TaskEventsState(AgentState):
     task_event_cursor: NotRequired[int]
 
 
+def compact_event(event: dict[str, Any]) -> dict[str, Any]:
+    """Keep decision facts and both ends of a long report; details stay on its owner."""
+    result = dict(event)
+    for key, bound in (("summary", 1024), ("message", 720)):
+        value = str(event.get(key, ""))
+        if len(value) <= bound:
+            continue
+        tail = bound // 3
+        result[key] = value[: bound - tail - 5] + " ... " + value[-tail:]
+        result["truncated"] = True
+        result["get_agent_tasks"] = {"task_ids": [event["task_id"]]}
+        result["notice"] = (
+            "Read the owning task and compare its revision before relying on details."
+        )
+    return result
+
+
+async def wait_page(
+    repository: AgentTaskRepository,
+    after: int,
+    *,
+    owner: Any,
+    coordinator: Any,
+) -> dict[str, Any]:
+    """Share the same generation and development boundary as automatic notifications."""
+    run = getattr(owner, "run", None)
+    harness = getattr(getattr(owner, "configuration", None), "harness", None)
+    compact = harness and harness.enables("simplified_execution")
+    result = await repository.events(
+        after,
+        actionable=True,
+        limit=8 if compact else 256,
+        run_id=run.id if run else getattr(coordinator, "run_id", None),
+        generation=run.generation
+        if run
+        else getattr(getattr(coordinator, "dispatch", None), "generation", None),
+    )
+    if compact:
+        result = {**result, "events": [compact_event(event) for event in result["events"]]}
+    return result
+
+
 class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
     state_schema = TaskEventsState
 
@@ -29,9 +71,11 @@ class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
         *,
         run_id: str | None = None,
         generation: int | None = None,
+        compact: bool = False,
     ) -> None:
         self.repository = repository
         self.run_id, self.generation = run_id, generation
+        self.compact = compact
 
     async def abefore_model(
         self, state: TaskEventsState, runtime: Runtime[Any]
@@ -56,7 +100,11 @@ class TaskEventsMiddleware(AgentMiddleware[TaskEventsState, Any, Any]):
             if start <= cursor <= end:
                 cursor = end
         page = await task_events(
-            self.repository, cursor, run_id=self.run_id, generation=self.generation
+            self.repository,
+            cursor,
+            run_id=self.run_id,
+            generation=self.generation,
+            compact=self.compact,
         )
         if page["cursor"] == previous:
             return None
@@ -146,13 +194,16 @@ async def task_events(
     *,
     run_id: str | None = None,
     generation: int | None = None,
+    compact: bool = False,
 ) -> dict[str, Any]:
     """Return stable IDs; the caller checkpoints the returned cursor with its messages."""
     result = await repository.events(
         after_cursor, actionable=True, limit=8, run_id=run_id, generation=generation
     )
     summaries = [
-        {
+        compact_event(event)
+        if compact
+        else {
             **event,
             "summary": str(event.get("summary", ""))[:2048],
             "message": str(event.get("message", ""))[:1024],

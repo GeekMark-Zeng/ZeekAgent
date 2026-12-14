@@ -66,8 +66,12 @@ class AgentTaskScope:
         return await list_task_views(self.repository, arguments)
 
     async def wait(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
+        from zeekagent.modules.agent.internal.runtime.task_mailbox import wait_page
+
         request = TaskWaitInput.model_validate(arguments)
-        page = await self.repository.events(request.after_cursor, actionable=True)
+        page = await wait_page(
+            self.repository, request.after_cursor, owner=self.parent, coordinator=self.coordinator
+        )
         status = await self.completion_status()
         if (
             request.timeout_seconds
@@ -84,7 +88,9 @@ class AgentTaskScope:
                     "task_ids": [task["task_id"] for task in status["tasks"]],
                 }
             )
-            return await self.repository.events(request.after_cursor, actionable=True)
+            return await wait_page(
+                self.repository, page["cursor"], owner=self.parent, coordinator=self.coordinator
+            )
         return {**page, **status}
 
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:

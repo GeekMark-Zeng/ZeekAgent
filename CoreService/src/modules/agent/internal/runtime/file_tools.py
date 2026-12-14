@@ -880,6 +880,19 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             request = request.override(
                                 tool_call={**call, "args": {**args, "report": bound}}
                             )
+            if (
+                call["name"] == "wait_agent_tasks"
+                and "after_cursor" not in call["args"]
+                and self.configuration.harness
+                and self.configuration.harness.enables("simplified_execution")
+            ):
+                delivered = request.state.get("task_event_cursor")
+                if type(delivered) is int and delivered > 0:
+                    # Explicit cursors still support intentional historical reads. The default
+                    # starts at the last boundary delivered in this graph's own checkpoint.
+                    request = request.override(
+                        tool_call={**call, "args": {**call["args"], "after_cursor": delivered}}
+                    )
             if call["name"] == "manage_context":
                 from zeekagent.modules.agent.internal.runtime.context_tools import active_history
 

@@ -344,7 +344,12 @@ def prepare_agent_execution(
 
         task_middleware.append(
             TaskEventsMiddleware(
-                task_coordinator.repository, run_id=run.id, generation=run.generation
+                task_coordinator.repository,
+                run_id=run.id,
+                generation=run.generation,
+                compact=bool(
+                    configuration.harness and configuration.harness.enables("simplified_execution")
+                ),
             )
         )
     nodes["context"] = context
@@ -397,7 +402,13 @@ def prepare_agent_execution(
             from zeekagent.modules.agent.internal.runtime.task_mailbox import task_events
 
             events = await task_events(
-                task_coordinator.repository, cursor, run_id=run.id, generation=run.generation
+                task_coordinator.repository,
+                cursor,
+                run_id=run.id,
+                generation=run.generation,
+                compact=bool(
+                    configuration.harness and configuration.harness.enables("simplified_execution")
+                ),
             )
             cursor = events["cursor"]
             status = await task_coordinator.completion_status()

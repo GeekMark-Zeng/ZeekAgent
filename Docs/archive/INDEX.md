@@ -427,7 +427,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [ZeekTest 日常开发库桌面验收](verification/shared/2026-12-04-zeektest-live.md) | historical | 2026-12-04 | 23f5294c6c6b |
 | [2026-12-12 核心运行时、存储与桌面消息回归](verification/shared/2026-12-12-core-architecture.md) | historical | 2026-12-12 | 754d45550773 |
 | [Windows 客户端与 CoreService 依赖分阶段升级验证](verification/shared/2026-12-13-dependency-upgrade.md) | historical | 2026-12-13 | 4654928e325e |
-| [双模式与主动上下文改造验证记录](verification/shared/harness-2026-12-15.md) | historical | 2026-12-15 | d4fc8a1b8057 |
+| [双模式与主动上下文改造验证记录](verification/shared/harness-2026-12-15.md) | historical | 2026-12-15 | 2c4ad45b8b56 |
 
 ## verification/studio-client
 
