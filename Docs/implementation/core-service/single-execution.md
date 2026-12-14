@@ -20,7 +20,7 @@ reviewed: 2026-12-15
 | 职责 | 源码入口 | 当前实现 |
 |---|---|---|
 | 内置主 Agent | `CoreService/src/builtin/agents.py` | `definitions()` 仅返回 `zeekagent`，保留协调、模块交付、验证、文件及工作流工具 |
-| 唯一执行提示词 | `CoreService/src/builtin/execution_prompt.py` | 组合共享 Coding 指导和动态并行规则，不再拼接模式分支 |
+| 执行提示 | [prompt_composer.py](../../../CoreService/src/modules/agent/internal/runtime/prompt_composer.py) | 按冻结策略精简内置执行指导，保留用户编写的 Agent 指令和项目规则。无策略的旧任务继续使用原提示词 |
 | 共享职责指导 | `CoreService/src/builtin/coding_prompts.py` | 主 Agent、通用任务和验证提示词按职责组织 |
 | 解析当前主 Agent | `CoreService/src/modules/execution/internal/configuration/runtime.py` | 会话固定解析 `zeekagent`，保留同名声明解析和来源身份冻结 |
 | 冻结运行输入 | `CoreService/src/domain/runs.py` | `RunConfiguration` 保留模型绑定、权限、工具、任务身份和快照，不再保存模式或模式交接上下文 |

@@ -70,14 +70,14 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | 7f44605a9cd0 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | f7911b62034d |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | 34d1c95ff27e |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-11-22 | a90638e6c322 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-11-07 | 66593a8dda5a |
-| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-12-13 | 220113a76c85 |
+| [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-12-15 | 1c4af8273dc0 |
 | [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-12-13 | e90ef01ec155 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 

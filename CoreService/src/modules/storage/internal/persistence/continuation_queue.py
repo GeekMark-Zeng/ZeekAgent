@@ -3,7 +3,7 @@
 from contextlib import nullcontext
 from typing import Any, Literal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, true, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -168,6 +168,52 @@ async def consume_continuation(
     scope = database.transaction() if transaction is None else nullcontext(transaction)
     async with scope as tx:
         await tx.connection.execute(statement)
+
+
+async def invocation_advertisements(
+    database: Database, session_id: str, invocation_id: str
+) -> dict[str, dict[str, Any]]:
+    """Project just the advertising audit, not historical model prompts, for a resumed owner."""
+    import json
+
+    from zeekagent.modules.storage.internal.persistence.context_tables import contexts
+
+    d = func.json_each(contexts.c.snapshot_json, "$.diagnostics").table_valued("value")
+    async with database.engine.connect() as connection:
+        rows = await connection.execute(
+            select(
+                contexts.c.attempt_id,
+                func.json_extract(d.c.value, "$.details.tool_names"),
+                func.json_extract(d.c.value, "$.details.tools_parameter_present"),
+                func.json_extract(d.c.value, "$.details.discoverable_tools"),
+            )
+            .select_from(contexts.join(d, true()))
+            .where(
+                contexts.c.session_id == session_id,
+                contexts.c.invocation_id == invocation_id,
+                func.json_extract(d.c.value, "$.code") == "context_token_estimate",
+            )
+        )
+
+    def names(raw: str | None) -> tuple[str, ...]:
+        if not raw:
+            return ()
+        items = json.loads(raw)
+        return (
+            tuple(item for item in items if isinstance(item, str))
+            if isinstance(items, list)
+            else ()
+        )
+
+    return {
+        attempt: {
+            "tool_names": names(advertised),
+            "tools_parameter_present": bool(present),
+            "reduced_tool_view": extra is not None,
+            "discoverable_tools": frozenset(names(extra)),
+        }
+        for attempt, advertised, present, extra in rows
+    }
 
 
 async def invocation_history(

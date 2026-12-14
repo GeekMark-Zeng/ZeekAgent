@@ -25,7 +25,7 @@ from zeekagent.modules.storage.internal.application.jobs import JobService
 from zeekagent.modules.storage.internal.persistence.event_log import EventLog, EventScope
 
 
-async def workspace_session(execution, root, backend="trusted_local"):
+async def workspace_session(execution, root, backend="trusted_local", *, key_suffix=""):
     """Create a ready direct-workspace session for current tool execution."""
     runs, driver, _, requests, config_path, document = execution
     root.mkdir()
@@ -41,14 +41,16 @@ async def workspace_session(execution, root, backend="trusted_local"):
         prepare_copy=copies.allocate,
         verify_agent=AgentService(runs.database, driver.settings).validate_main,
     )
-    workspace = await resources.create_workspace(WorkspaceCreate(root_path=str(root)), "workspace")
+    workspace = await resources.create_workspace(
+        WorkspaceCreate(root_path=str(root)), "workspace" + key_suffix
+    )
     session = await resources.create_session(
         SessionCreate(
             workspace_id=workspace.body["id"],
             execution_mode=backend,
             permission_level="full",
         ),
-        "copy-session",
+        "copy-session" + key_suffix,
     )
     lease = await jobs.claim_next({"working_copy"})
     result = await copies.execute(lease)

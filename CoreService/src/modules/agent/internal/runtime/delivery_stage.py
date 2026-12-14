@@ -81,10 +81,12 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
         *,
         scope_id: str | None = None,
         policy: Callable[[], Awaitable[dict[str, Any]]] | None = None,
+        concise: bool = False,
     ) -> None:
         self.run, self.stage, self.guard = run, stage, guard
         self.scope_id = scope_id or run.id
         self.policy = policy
+        self.concise = concise
 
     async def awrap_model_call(
         self,
@@ -123,6 +125,8 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
                     "checks for mechanical assertions and reserve independent workers for "
                     "meaningful combined review; do not add a worker per small module.",
                 }
+        if self.concise and "verification_policy" in view:
+            view["verification_policy"].pop("scope_guidance", None)
         original = request.system_message
         blocks: list[Any] = list(original.content_blocks) if original else []
         blocks.append(
@@ -141,6 +145,8 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
                     else "Compose the final reply from the settled result; do not restart "
                     "execution."
                     if self.stage == "delivery"
+                    else "Give a grounded handoff. The service authorizes delivery."
+                    if self.concise
                     else STRATEGY_GUIDANCE
                     + "Returning without tools hands work to the workflow, not final delivery."
                 ),

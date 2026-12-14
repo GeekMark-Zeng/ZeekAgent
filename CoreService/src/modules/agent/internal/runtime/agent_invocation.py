@@ -164,7 +164,12 @@ class ObservedAgentInvocation:
         messages = await invocation_messages(
             saver, self.checkpoint_thread_id(), observer.invocation_id
         )
-        await restore_tool_owners(observer, self.parent.run.session_id, messages)
+        await restore_tool_owners(
+            observer,
+            self.parent.run.session_id,
+            messages,
+            strict=self.parent.configuration.harness is not None,
+        )
 
     async def invoke(
         self,
@@ -369,7 +374,9 @@ class ObservedAgentInvocation:
                             report_blocker=report_stalled,
                         )
                     )
-                if self.driver.memories is not None:
+                if self.driver.memories is not None and not (
+                    configuration.harness and configuration.harness.sim
+                ):
                     middleware.append(
                         MemoryContextMiddleware(
                             MemoryReadView(self.driver.memories.relevant),

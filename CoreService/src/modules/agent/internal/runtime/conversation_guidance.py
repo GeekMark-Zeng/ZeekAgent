@@ -54,8 +54,9 @@ REPLY_CONTRACT = (
 class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
     """Keep the reply contract after dynamic project, tool and service context."""
 
-    def __init__(self, *, pending_verification: bool = False) -> None:
+    def __init__(self, *, pending_verification: bool = False, concise: bool = False) -> None:
         self.pending_verification = pending_verification
+        self.concise = concise
 
     async def awrap_model_call(
         self,
@@ -77,11 +78,24 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
             }
             for message in repair_context
         )
+        guidance = REPLY_CONTRACT + (STAGE_HANDOFF_GUIDANCE if self.pending_verification else "")
+        if self.concise:
+            guidance = (
+                "Reply contract for this model call: Keep user-facing progress, handoffs, repairs "
+                "and final replies in the user's language, including alongside tools. "
+                "A Chinese request for English source code still needs Chinese replies. "
+                "Only an explicit user language choice overrides this. "
+            ) + (
+                "This call is an intermediate execution stage. After submitting complete "
+                "primary verification evidence, draft the final answer for gated publication. "
+                "Otherwise hand off for any required review."
+                if self.pending_verification
+                else ""
+            )
         blocks.append(
             {
                 "type": "text",
-                "text": REPLY_CONTRACT
-                + (STAGE_HANDOFF_GUIDANCE if self.pending_verification else ""),
+                "text": guidance,
             }
         )
         messages = [
@@ -104,6 +118,7 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
 def user_reply_middleware(
     middleware: list[AgentMiddleware[Any, Any, Any]],
     *,
+    concise: bool = False,
     pending_verification: bool = False,
     stage: AgentMiddleware[Any, Any, Any] | None = None,
 ) -> list[AgentMiddleware[Any, Any, Any]]:
@@ -123,6 +138,6 @@ def user_reply_middleware(
     return [
         *middleware[:position],
         *([stage] if stage is not None else []),
-        ConversationGuidanceMiddleware(pending_verification=pending_verification),
+        ConversationGuidanceMiddleware(pending_verification=pending_verification, concise=concise),
         *middleware[position:],
     ]

@@ -82,16 +82,16 @@ class ToolFeedback:
         source.catalog.register(
             handler=lookup,
             name="search_tools",
-            description="Find currently available tools by name or keyword after a tool "
-            "selection error. Returns up to five matches. For parameters, use the exact "
-            "tool name with include_schema=true. Metadata only; never executes a match "
-            "or grants access. A nested browser action uses query="
-            "'run_browser.browser_press_key' and include_schema=true. "
-            "Use the advertised tools directly when already known.",
+            description="Discover authorized tools by keyword (browser, git, process, skill, MCP, "
+            "web, agent, memory). To use a missing tool, query its exact name with load=true, "
+            "then call it on the next turn. For nested browser parameters query "
+            "'run_browser.browser_press_key' with include_schema=true. No actions or grants.",
             args_schema=SearchToolsInput,
         )
 
-    async def available(self, call_id: str | None, *, lookup_hint: bool = False) -> list[BaseTool]:
+    async def available(
+        self, call_id: str | None, *, lookup_hint: bool = False, discovery: bool = False
+    ) -> list[BaseTool]:
         source = self.source
         if not call_id:
             return []
@@ -100,8 +100,14 @@ class ToolFeedback:
         if owner is None:
             return []
         names = set(owner.tool_names)
+        if discovery and "search_tools" in names:
+            names.update(getattr(owner, "discoverable_tools", ()))
         if lookup_hint and names:
             names.add("search_tools")
+        return await self.permitted(names)
+
+    async def permitted(self, names: set[str]) -> list[BaseTool]:
+        source = self.source
         try:
             live = await current_permissions(source.resolver, source.run.session_id, source.run.id)
             live.agent = await source.agent_policy.current_limit()
@@ -220,8 +226,18 @@ class ToolFeedback:
         )
 
     async def search(self, call_id: str, query: SearchToolsInput) -> dict[str, Any]:
-        tools = [tool for tool in await self.available(call_id) if tool.name != "search_tools"]
+        tools = [
+            tool
+            for tool in await self.available(call_id, discovery=True)
+            if tool.name != "search_tools"
+        ]
         exact = next((tool for tool in tools if tool.name == query.query), None)
+        owner = tool_owner(self.source.observer, call_id)
+        deferred = getattr(owner, "discoverable_tools", ())
+
+        def load(name: str) -> dict[str, Any]:
+            return {"loaded": [name]} if query.load and name in deferred else {}
+
         if query.include_schema:
             if (
                 exact is None
@@ -236,6 +252,7 @@ class ToolFeedback:
                 schema = browser_action_schema(action)
                 if schema is not None:
                     return {
+                        **load("run_browser"),
                         "matches": [
                             {"name": action, "parent_tool": "run_browser", "parameters": schema}
                         ],
@@ -249,21 +266,46 @@ class ToolFeedback:
                     "matches": [],
                     "message": "Schema lookup requires an exact available tool name.",
                 }
-            return {"matches": [convert_to_openai_tool(exact)["function"]]}
+            return {**load(exact.name), "matches": [convert_to_openai_tool(exact)["function"]]}
         terms = re.findall(r"\w+", query.query.casefold())
         ranked = []
         for tool in tools:
             description = tool.description.split("\n", 1)[0]
             text = (tool.name + " " + description).casefold()
+            binding = self.source.mcp_bindings.get(tool.name)
+            if binding is not None:
+                text += " mcp " + binding.tool.qualified_name.casefold()
             if terms and all(term in text for term in terms):
                 ranked.append((tool.name != query.query, tool.name, description))
         ranked.sort()
-        return {
+        choice = exact.name if exact else ranked[0][1] if len(ranked) == 1 else None
+        result: dict[str, Any] = {
+            **(load(choice) if choice else {}),
             "matches": [
                 {"name": name, "description": description[:240]}
                 for _, name, description in ranked[: query.limit]
             ],
             "has_more": len(ranked) > query.limit,
-            "message": "Refine query if needed. Use an exact name and include_schema=true "
-            "for parameters. Matches do not grant execution permission.",
+            "message": "Use an exact name and load=true to expose its schema on the next turn. "
+            "Matches do not grant execution permission.",
         }
+        if query.load and choice is None:
+            result["message"] = (
+                "No unique match loaded. Refine the query or name exactly one available tool."
+            )
+        if (
+            "skill" in terms
+            and any(t.name == "use_skill" for t in tools)
+            and self.source.skill_context
+        ):
+            skills = await self.source.skill_context.available()
+            result["skills"] = [
+                {"name": s.source.qualified_name, "description": s.definition.description[:160]}
+                for s in skills
+                if all(
+                    term == "skill"
+                    or term in (s.source.qualified_name + " " + s.definition.description).casefold()
+                    for term in terms
+                )
+            ][: query.limit]
+        return result

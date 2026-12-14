@@ -668,11 +668,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        prepared, deferred = await prepare_tool_request(self, request)
+        prepared, deferred, discovery = await prepare_tool_request(self, request)
         token = self.observer.session_writes.set(deferred)
+        selection = self.observer.discovery.set(discovery)
         try:
             return await recover_tool_arguments(prepared, handler)
         finally:
+            self.observer.discovery.reset(selection)
             self.observer.session_writes.reset(token)
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
@@ -738,7 +740,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             # Older checkpoints have the recorded call but no separate advertisement audit.
             entry = self.catalog.get(name)
             if (
-                source.tool_names or source.tools_parameter_present
+                source.tool_names or source.tools_parameter_present or source.reduced_tool_view
             ) and name not in source.tool_names:
                 if not (
                     source.tool_names
@@ -867,6 +869,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ErrorCode.INTERNAL_ERROR, "A file tool must return a message.", 500
                 )
             result = value
+            if self.configuration.harness and self.configuration.harness.enables("dynamic_tools"):
+                from zeekagent.modules.agent.internal.runtime.tool_selection import keep_selection
+
+                keep_selection(value, call["name"], self.observer.invocation_id)
         except GraphInterrupt:
             cancelled = suspended = True
             raise

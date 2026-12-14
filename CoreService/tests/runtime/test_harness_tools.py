@@ -1,0 +1,269 @@
+"""Observe the actual native tool view on the shared execution graph."""
+
+import json
+
+import pytest
+
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_delegation import transport
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_tools import tool_stream, workspace_session
+from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_skills import system_text
+from zeekagent.domain.runs import TurnCreate
+from zeekagent.modules.storage.internal.application.contexts import ContextService
+
+OBJECTIVE = "Implement a local Python CLI for payroll rounding, with tests."
+
+
+async def execute(
+    execution, session, *, mode, actions=(), request=OBJECTIVE, token="test", before=None
+):
+    runs, driver, *_ = execution
+    actual = []
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        actual.append(payload)
+        index = len(actual) - 1
+        if before:
+            before(index)
+        return tool_stream(actions[index]) if index < len(actions) else chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": request}]},
+            harness_mode=mode,
+            development_action="new",
+        ),
+        token,
+    )
+    await driver.execute(await runs.claim("test-worker"))
+    result = await runs.get(accepted.body["run_id"])
+    assert result.status == "succeeded", result.reason
+    return actual
+
+
+def names(payload):
+    return {item["function"]["name"] for item in payload["tools"]}
+
+
+def replies(payload):
+    return [
+        json.loads(message["content"])
+        for message in payload["messages"]
+        if message["role"] == "tool"
+    ]
+
+
+async def test_first_request_estimates_drop_without_changing_the_task_or_output_budget(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    measurements = {}
+    budgets = set()
+    for label, mode, disabled in (
+        (
+            "baseline",
+            "standard",
+            (
+                "dynamic_tools",
+                "compact_prompts",
+                "working_context",
+                "resource_feedback",
+                "simplified_execution",
+                "automatic_evidence_binding",
+            ),
+        ),
+        (
+            "prompts",
+            "standard",
+            (
+                "dynamic_tools",
+                "working_context",
+                "resource_feedback",
+                "simplified_execution",
+                "automatic_evidence_binding",
+            ),
+        ),
+        ("standard", "standard", ()),
+        ("sim", "sim", ()),
+    ):
+        driver.settings.harness_disabled = disabled
+        session = await workspace_session(execution, tmp_path / label, key_suffix=label)
+        calls = await execute(execution, session, mode=mode, token=label)
+        assert len(calls) == 1
+        assert OBJECTIVE in str(calls[0]["messages"])
+        budgets.add(calls[0].get("max_completion_tokens", calls[0].get("max_tokens")))
+        context = await ContextService(runs.database).get(session_id=session)
+        estimate = next(
+            d.details for d in context.diagnostics if d.code == "context_token_estimate"
+        )
+        measurements[label] = (
+            estimate["system_tokens"],
+            estimate["tool_tokens"],
+            len(names(calls[0])),
+        )
+        print(label, measurements[label], sorted(names(calls[0])))
+    assert len(budgets) == 1
+    for label in ("standard", "sim"):
+        assert measurements[label][0] < measurements["baseline"][0] * 0.50
+        assert measurements[label][1] < measurements["baseline"][1] * 0.40
+
+
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_discovery_requires_a_separate_authorized_call_and_rejects_a_sibling_guess(
+    execution, tmp_path, mode
+):
+    session = await workspace_session(execution, tmp_path / "project")
+    actions = [
+        [
+            ("search_tools", {"query": "search_files", "load": True}),
+            ("search_files", {"pattern": "*.txt"}),
+        ],
+        [("search_files", {"pattern": "*.txt"})],
+    ]
+    requests = await execute(execution, session, mode=mode, actions=actions)
+    assert len(requests) == 3
+    first = names(requests[0])
+    assert "search_tools" in first and "search_files" not in first
+    assert "run_browser" not in first and "start_agent_task" not in first
+    assert names(requests[1]) == first | {"search_files"}
+    index, guessed, success = replies(requests[2])
+    assert index["loaded"] == ["search_files"]
+    assert guessed["executed"] is False
+    assert "file.txt" in str(success)
+    assert names(requests[2]) == names(requests[1])
+
+
+async def test_index_query_alone_neither_exposes_a_schema_nor_loads_the_tool(execution, tmp_path):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution, session, mode="sim", actions=[[("search_tools", {"query": "browser"})]]
+    )
+    result = replies(calls[-1])[0]
+    assert any(item["name"] == "run_browser" for item in result["matches"])
+    assert "parameters" not in result["matches"][0]
+    assert "run_browser" not in names(calls[-1])
+
+
+async def test_revocation_between_discovery_and_dispatch_prevents_execution(execution, tmp_path):
+    *_, config_path, _ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    path = config_path.parent / "agents/zeekagent.yaml"
+    path.parent.mkdir(exist_ok=True)
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
+    path.write_text(declaration + "[search_tools, read_file, search_files]\n")
+
+    def revoke(index):
+        if index == 1:
+            path.write_text(declaration + "[search_tools, read_file]\n")
+
+    actions = [
+        [("search_tools", {"query": "search_files", "load": True})],
+        [("search_files", {"pattern": "*.txt"})],
+    ]
+    calls = await execute(execution, session, mode="sim", actions=actions, before=revoke)
+    assert "search_files" in names(calls[1])
+    assert "search_files" not in names(calls[2])
+    assert "search_files" not in names(calls[0])
+    result = next(msg["content"] for msg in reversed(calls[2]["messages"]) if msg["role"] == "tool")
+    assert "file.txt" not in result
+
+
+async def test_sim_loads_one_user_requested_skill_without_dumping_other_skills(execution, tmp_path):
+    from tests.runtime.test_skills import create_skill
+
+    _, driver, *_ = execution
+    await create_skill(driver, "amber")
+    await create_skill(driver, "unrelated-skill")
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[
+            [("search_tools", {"query": "use_skill", "load": True})],
+            [("use_skill", {"name": "amber"})],
+        ],
+    )
+    assert "use_skill" not in names(calls[0])
+    assert "use_skill" in names(calls[1])
+    assert "amber invariant" in system_text(calls[2])
+    assert all("unrelated-skill" not in system_text(payload) for payload in calls)
+
+
+async def test_sim_cannot_discover_or_execute_a_write_in_a_readonly_workspace(execution, tmp_path):
+    from tests.runtime.test_session_permissions import set_permission
+    from zeekagent.modules.execution.internal.application.resources import ResourceService
+
+    runs, *_ = execution
+    folder = tmp_path / "readonly"
+    session = await workspace_session(execution, folder)
+    await set_permission(ResourceService(runs.database), session, "workspace_readonly")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[
+            [("search_tools", {"query": "write_file", "load": True})],
+            [("write_file", {"path": "forbidden.txt", "content": "unsafe"})],
+        ],
+    )
+    assert all("write_file" not in names(payload) for payload in calls)
+    assert replies(calls[1])[0]["matches"] == []
+    assert replies(calls[2])[-1]["executed"] is False
+    assert not (folder / "forbidden.txt").exists()
+
+
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_page_request_preloads_browser_without_an_extra_lookup(execution, tmp_path, mode):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(execution, session, mode=mode, request="Check the release page.")
+    assert len(calls) == 1
+    assert "run_browser" in names(calls[0])
+
+
+async def test_restored_tool_owner_retains_the_exact_advertisement(execution, tmp_path):
+    from types import SimpleNamespace
+
+    from zeekagent.modules.agent.internal.runtime.continuation import restore_tool_owners
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution, session, mode="sim", actions=[[("read_file", {"path": "file.txt"})]]
+    )
+    context = await ContextService(runs.database).get(session_id=session)
+    observer = SimpleNamespace(
+        journal=driver.journal, invocation_id=context.invocation_id, calls={}, source_aliases={}
+    )
+    await restore_tool_owners(observer, session, {})
+    owner = next(call for call in observer.calls.values() if call.output.tool_calls)
+    assert set(owner.tool_names) == names(calls[0])
+    assert owner.tools_parameter_present
+
+
+async def test_sim_preserves_the_project_rules_and_excludes_unrequested_catalogs(
+    execution, tmp_path
+):
+    folder = tmp_path / "project"
+    session = await workspace_session(execution, folder)
+    from pathlib import Path
+
+    from tests.runtime.test_file_mutations import services
+
+    copy, *_ = await services(execution, session)
+    (Path(copy.root_path) / "AGENTS.md").write_text(
+        "Test only with the project test runner.", encoding="utf-8"
+    )
+    calls = await execute(execution, session, mode="sim")
+    content = system_text(calls[0])
+    assert "Test only with the project test runner." in content
+    assert "Available skills follow" not in content
+    assert "Electron Chromium" not in content
+    assert "browser_begin_form_edit" not in str(calls[0]["messages"])
+    assert "start_agent_task" not in names(calls[0])

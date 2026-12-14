@@ -574,7 +574,9 @@ class AgentIteration(GraphIteration):
                 configuration=configuration,
             )
         )
-        if driver.memories is not None:
+        if driver.memories is not None and not (
+            configuration.harness and configuration.harness.sim
+        ):
             middleware.append(
                 MemoryContextMiddleware(
                     MemoryReadView(driver.memories.relevant),

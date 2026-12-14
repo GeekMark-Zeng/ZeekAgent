@@ -11,6 +11,7 @@ from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_ca
 from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
 from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
+from zeekagent.modules.agent.internal.runtime.tool_selection import select_tools
 from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
 from zeekagent.modules.context.api.project_context import append_project_context
 from zeekagent.modules.execution.api.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
@@ -21,10 +22,10 @@ if TYPE_CHECKING:
 
 async def prepare_tool_request(
     source: "FileToolMiddleware", request: ModelRequest[Any]
-) -> tuple[ModelRequest[Any], frozenset[str]]:
+) -> tuple[ModelRequest[Any], frozenset[str], frozenset[str] | None]:
     await source.projection.settle_completed()
     if request.state.get("zeek_finish_input_id"):
-        return request.override(tools=[]), frozenset()
+        return request.override(tools=[]), frozenset(), frozenset()
     if source.instructions is not None:
         request = request.override(
             system_message=await source.instructions.system(
@@ -60,14 +61,18 @@ async def prepare_tool_request(
             ]
         )
     request, deferred = await apply_session_capability(source, request)
-    request = await source.execution_preflight.apply(source, request)
     request = await advertise_verification_tools(request, source)
-    if not needs_tool_lookup(list(request.messages)):
+    request, discoverable = await select_tools(source, request)
+    request = await source.execution_preflight.apply(source, request)
+    if discoverable is not None:
+        # A later grant cannot convert a guess into a call in a reduced tool view.
+        deferred = frozenset()
+    elif not needs_tool_lookup(list(request.messages)):
         request = request.override(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]
         )
     if source.read_view is None:
-        return await append_project_context(source, request), deferred
+        return await append_project_context(source, request), deferred, discoverable
     blocks = (
         [dict(block) for block in request.system_message.content_blocks]
         if request.system_message
@@ -81,4 +86,4 @@ async def prepare_tool_request(
             else {},
         )
     )
-    return updated, deferred
+    return updated, deferred, discoverable

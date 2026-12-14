@@ -1,0 +1,172 @@
+"""Select a stable subset of already filtered tools. This module grants no authority."""
+
+import json
+import re
+from typing import TYPE_CHECKING, Any
+
+from langchain.agents.middleware import ModelRequest
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import BaseTool
+
+from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+
+CORE = frozenset(
+    {
+        "read_file",
+        "list_directory",
+        "search_content",
+        "write_file",
+        "edit_file",
+        "run_shell",
+        "search_tools",
+        "read_artifact",
+        "manage_context",
+        "ask_user",
+        "submit_verification",
+        "report_to_coordinator",
+        "report_agent_blocked",
+        "list_handoffs",
+        "read_handoff",
+    }
+)
+CONTROL = frozenset(COORDINATION_TOOLS) - {"start_agent_task"}
+BROWSER = re.compile(
+    r"\b(browser|playwright|chromium|viewport|webkit|responsive|website|html|frontend|page|ui)\b"
+    r"|\u6d4f\u89c8\u5668|\u7a84\u5c4f|\u7f51\u9875|\u54cd\u5e94\u5f0f|\u524d\u7aef|\u89c6\u53e3"
+    r"|\u9875\u9762|\u754c\u9762",
+    re.I,
+)
+ASSIGNMENT = re.compile(
+    r"\b(delegate|delegation|sub[- ]?agents?|parallel (?:workers|agents))\b"
+    r"|\u5b50\u4efb\u52a1|\u5b50\u667a\u80fd\u4f53|\u5b50\s*agent|\u59d4\u6d3e",
+    re.I,
+)
+
+
+def recent_selection(messages: list[Any], invocation: str) -> set[str]:
+    """Bound the lifetime of optional tools in model turns, not by a wall clock."""
+    names: set[str] = set()
+    turns = 0
+    for message in reversed(messages):
+        if isinstance(message, AIMessage) and message.tool_calls:
+            turns += 1
+            if turns >= 12:
+                break
+        elif isinstance(message, ToolMessage) and message.status == "success":
+            marker = message.additional_kwargs.get("zeek_tool_selection")
+            if isinstance(marker, dict) and marker.get("invocation_id") == invocation:
+                names.update(marker["names"])
+    return names
+
+
+def keep_selection(message: ToolMessage, name: str, invocation: str) -> None:
+    """Record metadata on the native checkpoint only, never trust model-authored tool names."""
+    if message.status != "success":
+        return
+    names = {name}
+    if name == "search_tools":
+        try:
+            data = json.loads(message.text)
+        except (TypeError, ValueError):
+            return
+        loaded = data.get("loaded", []) if isinstance(data, dict) else []
+        if isinstance(loaded, list):
+            names.update(item for item in loaded if isinstance(item, str))
+    message.additional_kwargs["zeek_tool_selection"] = {
+        "invocation_id": invocation,
+        "names": sorted(names),
+    }
+
+
+def task_text(source: "FileToolMiddleware", request: ModelRequest[Any]) -> str:
+    # Never use retrieved data, assistant prose or tool output as a user instruction.
+    return "\n".join(
+        message.text
+        for message in request.messages
+        if isinstance(message, HumanMessage)
+        and not message.additional_kwargs.get("zeek_runtime_context")
+        and message.additional_kwargs.get("zeek_turn_id", source.run.turn_id) == source.run.turn_id
+    )
+
+
+async def select_tools(
+    source: "FileToolMiddleware", request: ModelRequest[Any]
+) -> tuple[ModelRequest[Any], frozenset[str] | None]:
+    config = source.configuration
+    policy = config.harness
+    if not policy or not policy.enables("dynamic_tools"):
+        return request, None
+    names = {tool.name for tool in request.tools if isinstance(tool, BaseTool)}
+    # A custom agent which cannot use discovery must retain all of its declared capabilities.
+    if "search_tools" not in names or config.workflow is not None:
+        return request, None
+    intent = request.state.get("intent") or {}
+    if not isinstance(intent, dict):
+        intent = {}
+    private = config.task_binding is not None or config.parent_agent_binding is not None
+    if not policy.sim and not (
+        config.execution_limit
+        or intent.get("acceptance_outcomes")
+        or intent.get("needs_verification")
+        or intent.get("intent") in {"code_change", "debug", "research"}
+    ):
+        # No grounded work contract: keep the existing general-purpose or specialist tool view.
+        return request, None
+    if private:
+        # Worker contracts are already purpose-filtered. Their required capabilities are binding.
+        return request, None
+    selected = set(CORE)
+    recent = recent_selection(list(request.messages), source.observer.invocation_id)
+    text = task_text(source, request)
+    if not policy.sim or intent.get("needs_verification") or config.execution_limit:
+        selected.add("run_validation")
+    if BROWSER.search(text) or (
+        not policy.sim
+        and any(item.get("viewports") for item in intent.get("acceptance_outcomes", []))
+    ):
+        selected.add("run_browser")
+    if re.search(r"\bgit\b", text, re.I):
+        selected.update({"git_status", "git_log", "git_diff"})
+    if (
+        config.required_delegations
+        or ASSIGNMENT.search(text)
+        or (not policy.sim and intent.get("complexity") == "complex")
+    ):
+        selected.add("start_agent_task")
+    if (
+        "start_agent_task" in selected
+        or recent.intersection(COORDINATION_TOOLS)
+        or config.required_delegations
+        or (config.development_epoch or 0) > 1
+        or any(
+            isinstance(item, ToolMessage)
+            and item.name == "start_agent_task"
+            and item.status == "success"
+            for item in request.messages
+        )
+    ):
+        selected.update(CONTROL)
+    if source.has_module_pipeline or "configure_module_pipeline" in recent:
+        selected.update(MODULE_PIPELINE_CONTINUATION_TOOLS)
+    if recent.intersection({"run_shell", "get_process", "stop_process"}):
+        selected.update({"get_process", "stop_process"})
+    if request.state.get("zeek_loaded_skills") or (not policy.sim and config.skills):
+        selected.add("use_skill")
+    if re.search(r"\b(delete|remove|rename)\b|\u5220\u9664", text, re.I):
+        selected.add("delete_file")
+    if re.search(r"\bweb (?:search|research)|https?://|\u8054\u7f51|\u7f51\u4e0a", text, re.I):
+        selected.update({"web_fetch", "web_search"})
+    # Explicit names narrow schema loading but cannot add anything to the candidate view.
+    selected.update(names.intersection(re.findall(r"[\w-]+", text)))
+    selected.update(recent & names)
+    if selected & source.mcp_bindings.keys():
+        requested = selected & source.mcp_bindings.keys()
+        allowed = {t.name for t in await source.feedback.permitted(requested)}
+        selected.difference_update(requested - allowed)
+    keep = [
+        tool for tool in request.tools if not isinstance(tool, BaseTool) or tool.name in selected
+    ]
+    return request.override(tools=keep), frozenset(names - selected)

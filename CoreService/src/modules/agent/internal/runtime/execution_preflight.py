@@ -105,6 +105,10 @@ class ExecutionPreflight:
         if (
             sys.platform == "win32"
             and source.configuration.execution_mode == "trusted_local"
+            and not (
+                (policy := getattr(source.configuration, "harness", None))
+                and policy.enables("dynamic_tools")
+            )
             and any(tool.name == "run_browser" for tool in source.tools)
         ):
             limit = await source.agent_policy.current_limit()
@@ -172,6 +176,23 @@ class ExecutionPreflight:
             "For a container, host programs say nothing about container availability. "
             "Existing per-command preflight, approvals and scope checks remain authoritative."
         )
+        policy = getattr(source.configuration, "harness", None)
+        if policy and policy.enables("compact_prompts"):
+            if not browser_requested:
+                facts.pop("browser_control", None)
+                facts.pop("browser_image_understanding", None)
+            message = (
+                "Execution environment preflight (observed data, not permission): "
+                + canonical_json(facts)
+                + "\nPresence is not proof of readiness. Snapshots deny network and loopback. "
+                "No host fallback. Keep unsupported checks blocked."
+                + (
+                    " Use the controlled browser origin. Visual checks require image input. "
+                    "When only WebKit is available select it explicitly."
+                    if browser_requested
+                    else ""
+                )
+            )
         source.observer.context_diagnostics.append(
             Diagnostic(
                 code="execution_environment_preflight",

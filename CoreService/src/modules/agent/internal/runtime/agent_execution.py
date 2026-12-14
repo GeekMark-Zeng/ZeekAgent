@@ -33,7 +33,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddlewa
 from zeekagent.modules.agent.internal.runtime.implementation_progress import (
     ImplementationProgressMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.prompt_composer import implementation_prompt
+from zeekagent.modules.agent.internal.runtime.prompt_composer import compact, implementation_prompt
 from zeekagent.modules.agent.internal.runtime.prompt_composer import system_prompt as system_prompt
 from zeekagent.modules.context.api.context import ContextAssembler
 from zeekagent.modules.context.api.final_response_context import FinalResponseContext
@@ -364,9 +364,11 @@ def prepare_agent_execution(
                     run,
                     "implementation",
                     require_current_input,
+                    concise=compact(configuration),
                     scope_id=scope,
                     policy=verification_stage.policy if verification_stage else None,
                 ),
+                concise=compact(configuration),
                 pending_verification=(
                     verification_stage is not None and verification_stage.settings.enabled
                 ),
@@ -477,33 +479,14 @@ def prepare_agent_execution(
             from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
                 implementation_contract,
             )
+            from zeekagent.modules.agent.internal.runtime.prompt_composer import outcome_prompt
 
             contract = implementation_contract(result.get("intent", {}))
             if contract["outcomes"]:
                 result["messages"] = [
                     *state["messages"],
                     HumanMessage(
-                        content="Service-frozen user outcomes, derived before implementation. "
-                        "Plan implementation and evidence against these required results. "
-                        "They supplement the original request and do not grant permissions. "
-                        "Reuse sufficient current evidence; missing required outcomes cannot "
-                        "pass by omission. For command evidence, implement named tests in test "
-                        "sources (test_*.py or *.test.js), include those files in run_validation "
-                        "inputs and run with verbose test names. For required benchmarks use a "
-                        "named test to run the real workload, assert its inputs and completed "
-                        "work, validate and print the measurement. A standalone script's exit "
-                        "or output alone has no assertion. Reuse tests across outcomes where "
-                        "they cover each in full. Provide a distinct assertion per applicable "
-                        "behavior obligation. Plan the accepted values, downstream operations "
-                        "and post-reload checks together before independent review. "
-                        "Use native entry navigation at each requested "
-                        "viewport. For persistent editing, use browser_begin_form_edit on an "
-                        "existing record before exercising its visible editable fields, "
-                        "commit and assert values before and after reload; reopen the form and "
-                        "use browser_verify_form_values for every visible editable field. For a "
-                        "persistent transaction, commit through the UI and cite the same business "
-                        "result assertion (tool and arguments) before and after a reload.\n"
-                        + canonical_json(contract),
+                        content=outcome_prompt(configuration, result.get("intent", {}), contract),
                         additional_kwargs={"zeek_runtime_context": "acceptance_contract"},
                     ),
                 ]

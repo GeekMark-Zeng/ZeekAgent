@@ -13,6 +13,9 @@ from zeekagent.modules.storage.internal.persistence.continuation_queue import (
     decide_continuation as decide_continuation,
 )
 from zeekagent.modules.storage.internal.persistence.continuation_queue import (
+    invocation_advertisements as invocation_advertisements,
+)
+from zeekagent.modules.storage.internal.persistence.continuation_queue import (
     invocation_history as invocation_history,
 )
 from zeekagent.modules.storage.internal.persistence.continuation_queue import (

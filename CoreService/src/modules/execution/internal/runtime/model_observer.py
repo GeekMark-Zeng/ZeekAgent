@@ -165,6 +165,8 @@ class ObservedModelCall:
     tool_names: tuple[str, ...] = ()
     tools_parameter_present: bool = False
     deferred_session_writes: frozenset[str] = frozenset()
+    discoverable_tools: frozenset[str] = frozenset()
+    reduced_tool_view: bool = False
     invalid_feedback_recorded: bool = False
     arguments: StreamedArguments = field(default_factory=StreamedArguments)
 
@@ -217,6 +219,9 @@ class ModelObserver(AsyncCallbackHandler):
         self.calls: dict[str, ObservedModelCall] = {}
         self.session_writes: ContextVar[frozenset[str]] = ContextVar(
             "deferred_session_writes", default=frozenset()
+        )
+        self.discovery: ContextVar[frozenset[str] | None] = ContextVar(
+            "tool_discovery", default=None
         )
         self.input_estimation_errors: dict[str, float] = {}
         self.input_estimation_revisions: dict[str, str] = {}
@@ -333,6 +338,11 @@ class ModelObserver(AsyncCallbackHandler):
             )
         )
         measured = estimate.diagnostic()
+        discovery = self.discovery.get()
+        if discovery is not None:
+            measured.details["discoverable_tools"] = (
+                sorted(discovery) if "search_tools" in estimate.tool_names else []
+            )
         purpose = (kwargs.get("metadata") or {}).get("zeek_output_purpose", "agent")
         stage = current_model_stage.get()
         measured.details["activity"] = (
@@ -433,6 +443,8 @@ class ModelObserver(AsyncCallbackHandler):
                     tool_names=estimate.tool_names,
                     tools_parameter_present=estimate.tools_parameter_present,
                     deferred_session_writes=self.session_writes.get(),
+                    discoverable_tools=discovery or frozenset(),
+                    reduced_tool_view=discovery is not None,
                     sealed=not self.stream_outputs,
                     measurement=measurements.start(receipt.attempt_id, self.invocation_id, started),
                     workflow_stage=current_model_stage.get() if self.stream_outputs else None,

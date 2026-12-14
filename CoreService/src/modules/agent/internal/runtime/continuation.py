@@ -16,7 +16,10 @@ from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
 from zeekagent.modules.context.api.context import ContextAssembler
 from zeekagent.modules.execution.api.model_observer import ModelObserver, ObservedModelCall
 from zeekagent.modules.storage.api.checkpoint_heads import namespace_heads
-from zeekagent.modules.storage.api.continuation_queue import invocation_history
+from zeekagent.modules.storage.api.continuation_queue import (
+    invocation_advertisements,
+    invocation_history,
+)
 
 
 async def restore_observer(
@@ -99,7 +102,9 @@ async def restore_observer(
     native_messages.update(
         await invocation_messages(graph.checkpointer, run.thread_id, observer.invocation_id)
     )
-    await restore_tool_owners(observer, run.session_id, native_messages)
+    await restore_tool_owners(
+        observer, run.session_id, native_messages, strict=configuration.harness is not None
+    )
     return dict(config)
 
 
@@ -135,10 +140,21 @@ def _call_ids(message: AIMessage) -> CallIds:
 
 
 async def restore_tool_owners(
-    observer: ModelObserver, session_id: str, native_messages: dict[str, AIMessage]
+    observer: ModelObserver,
+    session_id: str,
+    native_messages: dict[str, AIMessage],
+    *,
+    strict: bool = False,
 ) -> None:
     records = await invocation_history(
         observer.journal.database, session_id, observer.invocation_id
+    )
+    advertisements = (
+        await invocation_advertisements(
+            observer.journal.database, session_id, observer.invocation_id
+        )
+        if records
+        else {}
     )
     # Preserve first-match ordering when a provider reuses a call ID on different turns.
     matching: dict[CallIds, deque[str]] = defaultdict(deque)
@@ -164,6 +180,7 @@ async def restore_tool_owners(
                 message_id=message.id,
                 output=restored,
                 sealed=True,
+                **advertisements.get(message.attempt_id, {"reduced_tool_view": strict}),
             )
             call.completed.set()
             observer.calls["restored:" + message.attempt_id] = call
