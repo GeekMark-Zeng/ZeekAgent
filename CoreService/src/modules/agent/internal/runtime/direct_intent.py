@@ -50,7 +50,7 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
     if (
         not policy
         or not policy.enables("simplified_execution")
-        or config.pipeline.get("intent", "auto") != "auto"
+        or config.pipeline.get("intent", "auto") == "always"
         or config.execution_limit
         or config.required_delegations
         or config.agent_ref != "builtin:zeekagent"
@@ -73,7 +73,13 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
             needs_verification=False,
             reason=CONVERSATION,
         )
-    if not policy.sim or config.development_epoch != 1 or _RISKY.search(request):
+    # Turning off optional classification never skips mandatory workspace scope intake.
+    if (
+        config.pipeline.get("intent", "auto") != "auto"
+        or not policy.sim
+        or config.development_epoch != 1
+        or _RISKY.search(request)
+    ):
         return None
     read = _INSPECTION.fullmatch(request)
     if read and not sensitive_path(read["path"]):

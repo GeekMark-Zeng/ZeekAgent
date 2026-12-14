@@ -90,10 +90,12 @@ def _primary_request(request: ModelRequest[Any], source: "FileToolMiddleware") -
         allow_assertion_ids,
     )
 
+    if not EvidenceIndex().with_results(request.messages, source.observer.invocation_id).references:
+        return request
+    # Legacy and inspection-only calls have no issued selectors. Keep their original schema
+    # without requiring a configuration snapshot in the evidence-free path.
     policy = source.configuration.harness
     if not policy or not policy.enables("automatic_evidence_binding"):
-        return request
-    if not EvidenceIndex().with_results(request.messages, source.observer.invocation_id).references:
         return request
     schema = VerificationSubmission.model_json_schema()
     allow_assertion_ids(schema)

@@ -154,10 +154,10 @@ class IntentStage:
             await self.driver.journal.phase(self.run.id, self.run.generation, phase)
 
     def direct(self, text: str, *, plain: bool = True) -> IntentDecision | None:
+        if plain and (decision := direct_decision(text, self.configuration)):
+            return decision
         if self.settings.intent == "off":
             reason = "Intent analysis was disabled by configuration."
-        elif plain and (decision := direct_decision(text, self.configuration)):
-            return decision
         elif self.settings.intent == "auto" and (
             self.configuration.workspace_id is None
             or plain

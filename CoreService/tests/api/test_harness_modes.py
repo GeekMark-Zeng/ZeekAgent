@@ -105,6 +105,23 @@ async def test_literal_sim_self_question_needs_no_workspace_analysis(start_servi
     assert any(p["phase"] == "intent" and p["status"] == "skipped" for p in run["phases"])
 
 
+async def test_intent_off_still_interprets_workspace_scope_on_a_sim_file_request(
+    start_service, tmp_path
+):
+    _, client, *_ = start_service
+    workspace = await profile(client, tmp_path / "example" / "project")
+    initial = await admit(
+        client,
+        "read",
+        workspace_id=workspace["id"],
+        harness_mode="sim",
+        input={"content_blocks": [{"type": "text", "text": "Read notes.md."}]},
+    )
+    run = await wait_status(client, initial["run"]["run_id"], {"succeeded", "failed"})
+    assert run["status"] == "succeeded"
+    assert any(p["phase"] == "intent" and p["status"] == "completed" for p in run["phases"])
+
+
 async def test_unknown_harness_cannot_silently_change_the_request(start_service):
     _, client, controls, *_ = start_service
     reply = await client.post(
