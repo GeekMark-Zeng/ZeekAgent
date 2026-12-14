@@ -48,6 +48,13 @@ ASSIGNMENT = re.compile(
 REMOVAL = re.compile(
     r"\b(?:delet(?:e|ing|ion)|remov(?:e|ing|al)|rename)s?\b|\u5220\u9664|\u79fb\u9664", re.I
 )
+WEB = re.compile(r"\bweb (?:search|research)|https?://|\u8054\u7f51|\u7f51\u4e0a", re.I)
+OFFLINE = re.compile(
+    r"\b(?:no|without|do not|don't|avoid|skip) (?:any |a |using )*web (?:search|research)\b"
+    r"|(?:\u65e0\u9700|\u4e0d\u9700\u8981|\u4e0d\u53ef|\u4e0d\u8981|\u4e0d\u7528|\u7981\u6b62|\u4e0d)"
+    r"[ \t]*(?:\u8054\u7f51|\u4e0a\u7f51)",
+    re.I,
+)
 
 
 def removal_check(config: "RunConfiguration") -> bool:
@@ -172,19 +179,29 @@ async def select_tools(
         )
     ):
         selected.add("start_agent_task")
+    # Starting a specialist is independent of controlling an existing one.
+    # Mail, recovery or an observed task immediately restores the continuation view.
     if (
-        "start_agent_task" in selected
-        or recent.intersection(COORDINATION_TOOLS)
+        recent.intersection(COORDINATION_TOOLS)
         or config.required_delegations
         or (config.development_epoch or 0) > 1
         or any(
-            isinstance(item, ToolMessage)
-            and item.name == "start_agent_task"
-            and item.status == "success"
+            (
+                isinstance(item, ToolMessage)
+                and item.name == "start_agent_task"
+                and item.status == "success"
+            )
+            or (
+                isinstance(item, HumanMessage)
+                and item.additional_kwargs.get("zeek_runtime_context")
+                in ("task_mail", "task_event")
+            )
             for item in request.messages
         )
     ):
         selected.update(CONTROL)
+    elif "start_agent_task" in selected:
+        selected.add("get_agent_tasks")
     if source.has_module_pipeline or "configure_module_pipeline" in recent:
         selected.update(MODULE_PIPELINE_CONTINUATION_TOOLS)
     if recent.intersection({"run_shell", "get_process", "stop_process"}):
@@ -193,7 +210,9 @@ async def select_tools(
         selected.add("use_skill")
     if REMOVAL.search(text) or (not policy.sim and removal_check(config)):
         selected.add("delete_file")
-    if re.search(r"\bweb (?:search|research)|https?://|\u8054\u7f51|\u7f51\u4e0a", text, re.I):
+    # Ignore only the negated phrase for preloading. Other requests in the same
+    # message and explicitly selected tools still apply, subject to the usual policy.
+    if WEB.search(OFFLINE.sub(" ", text)):
         selected.update({"web_fetch", "web_search"})
     # Explicit names narrow schema loading but cannot add anything to the candidate view.
     selected.update(names.intersection(re.findall(r"[\w-]+", text)))

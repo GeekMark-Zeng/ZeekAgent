@@ -150,6 +150,49 @@ async def test_index_query_alone_neither_exposes_a_schema_nor_loads_the_tool(exe
     assert "run_browser" not in names(calls[-1])
 
 
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_an_offline_delivery_does_not_preload_web_tools(execution, tmp_path, mode):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode=mode,
+        request=OBJECTIVE + " \u4ec5\u7528\u6807\u51c6\u5e93\uff0c\u65e0\u9700\u8054\u7f51\u3002",
+    )
+    assert not names(calls[0]).intersection({"web_fetch", "web_search"})
+    assert {"search_tools", "write_file", "run_validation"} <= names(calls[0])
+
+
+async def test_an_explicit_web_lookup_after_an_offline_description_still_loads_the_tools(
+    execution, tmp_path
+):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="standard",
+        request=OBJECTIVE
+        + " No web search for the implementation. Verify https://example.org/ separately.",
+    )
+    assert {"web_search", "web_fetch"} <= names(calls[0])
+
+
+async def test_a_new_specialist_does_not_need_reply_and_wait_schemas_before_it_starts(
+    execution, tmp_path
+):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="standard",
+        request=OBJECTIVE + " Delegate a review of the rounding examples.",
+    )
+    assert "start_agent_task" in names(calls[0])
+    assert not names(calls[0]).intersection(
+        {"wait_agent_tasks", "reply_agent_task", "cancel_agent_task", "send_agent_task_message"}
+    )
+
+
 async def test_revocation_between_discovery_and_dispatch_prevents_execution(execution, tmp_path):
     *_, config_path, _ = execution
     session = await workspace_session(execution, tmp_path / "project")
