@@ -146,11 +146,28 @@ class EvidenceIndex:
 
     def bind(self, candidate: Any) -> Any:
         """Fill indexes only. Never infer status, expected result, observation or oracle."""
-        if (
-            not self.references
-            or not isinstance(candidate, dict)
-            or not isinstance(candidate.get("acceptance_items"), list)
+        if not isinstance(candidate, dict) or not isinstance(
+            candidate.get("acceptance_items"), list
         ):
+            return candidate
+        # An inspection-only report has no managed processes to enumerate. The
+        # independent source-read gate still checks every claimed input. Do not
+        # coerce omitted execution receipts or an explicitly malformed index.
+        items = candidate["acceptance_items"]
+        if (
+            items
+            and "process_ids" not in candidate
+            and all(
+                isinstance(item, dict)
+                and item.get("evidence_kind") == "inspection"
+                and item.get("scenario") is None
+                and "assertions" not in item
+                and item.get("process_ids", []) == []
+                for item in items
+            )
+        ):
+            return {**candidate, "process_ids": []}
+        if not self.references:
             return candidate
         indexed = []
         claimed = []
@@ -247,7 +264,8 @@ def allow_assertion_ids(schema: dict[str, Any]) -> None:
     if "process_ids" in report.get("required", []):
         report["required"].remove("process_ids")
         report["properties"]["process_ids"]["description"] += (
-            " May be omitted only when all processes are identified by issued assertion IDs."
+            " May be omitted for inspection-only reports without processes or when all processes "
+            "are identified by issued assertion IDs."
         )
     definition = schema["$defs"]["BehaviorScenario"]["properties"]["assertions"]
     definition["items"] = {

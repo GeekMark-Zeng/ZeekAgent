@@ -214,3 +214,61 @@ def test_citation_codes_do_not_cross_observation_owners():
     right = EvidenceIndex.from_receipts({PID: {**command(), "invocation_id": "second"}}, SNAPSHOT)
     assert left.references.keys().isdisjoint(right.references)
     assert left.references == EvidenceIndex.from_metadata(left.metadata()).references
+
+
+async def test_scoped_inspection_without_any_process_does_not_require_an_empty_index_retry():
+    identity = "criterion:" + "a" * 64
+    original = {
+        "status": "passed",
+        "summary": "The two records match.",
+        "findings": [],
+        "affected_paths": [],
+        "dependency_paths": ["source.csv"],
+        "acceptance_items": [
+            {
+                "criterion_id": "criterion:1",
+                "status": "passed",
+                "evidence_kind": "inspection",
+                "evidence": "The file contains two rows with amount 34.",
+                "dependency_paths": ["source.csv"],
+            }
+        ],
+    }
+    calls = []
+
+    async def answer(actual):
+        calls.append(actual)
+        data = original if len(calls) == 1 else {**original, "process_ids": []}
+        call = {"id": f"check-{len(calls)}", "name": "VerificationReport", "args": deepcopy(data)}
+        return ModelResponse(
+            result=[AIMessage(content="", tool_calls=[call])], structured_response=deepcopy(data)
+        )
+
+    result = await VerificationOutputFormat(
+        evidence_index=EvidenceIndex(),
+        required_criteria={identity: "Compare both amounts"},
+        compact_criteria=True,
+        require_items=True,
+    ).awrap_model_call(request(), answer)
+    assert len(calls) == 1
+    assert result.structured_response["process_ids"] == []
+    item = result.structured_response["acceptance_items"][0]
+    assert item["criterion_id"] == identity and item["requirement"] == "Compare both amounts"
+    assert item["evidence_kind"] == "inspection" and "scenario" not in item
+    assert item["evidence"] == original["acceptance_items"][0]["evidence"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"evidence_kind": "execution"}, {"evidence_kind": "inspection", "process_ids": [PID]}],
+)
+def test_omitted_index_is_not_an_empty_inspection_when_execution_evidence_is_claimed(extra):
+    item = {
+        "status": "passed",
+        "evidence": "Result",
+        "requirement": "Save",
+        "dependency_paths": [PATH],
+    }
+    data = {**report(FULL), "acceptance_items": [{**item, **extra}]}
+    with pytest.raises(ValueError):
+        VerificationOutputFormat(evidence_index=EvidenceIndex()).validate_report(data)
