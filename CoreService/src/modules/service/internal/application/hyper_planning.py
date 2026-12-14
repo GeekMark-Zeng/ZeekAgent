@@ -34,7 +34,11 @@ from zeekagent.modules.contracts.api.provider_identity import activation_digest
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.job_models import StructuredJobModel
 from zeekagent.modules.execution.api.policy import ModelTargetPolicy
-from zeekagent.modules.hyperagent.api.local_acceptance import bind_local_checks, group_local_phases
+from zeekagent.modules.hyperagent.api.local_acceptance import (
+    bind_local_checks,
+    bind_single_order,
+    group_local_phases,
+)
 from zeekagent.modules.hyperagent.api.plans import (
     bind_addressed_audits,
     bind_sole_source_owners,
@@ -323,6 +327,8 @@ class CoordinatorWorker:
         if fresh_source and not original.file_rules:
             plan = document_review_plan(plan, original.text)
         validate_plan(plan)
+        if fresh_source and not original.file_rules:
+            plan = bind_single_order(plan, original.text)
         plan = await checked_participants(
             native,
             configuration,

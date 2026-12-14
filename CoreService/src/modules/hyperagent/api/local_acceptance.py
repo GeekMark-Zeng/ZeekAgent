@@ -15,6 +15,7 @@ from zeekagent.domain.hyper_planning import (
 )
 from zeekagent.domain.hyper_reference_data import outcome_passages
 from zeekagent.domain.hyper_source_text import (
+    addressed_ranges,
     locate_source_quote,
     prose_sentences,
     requests_independent_task,
@@ -29,6 +30,75 @@ _EXPLICIT_STAGING = re.compile(
     r"\u5206\u5f00|\u590d\u6838|\u4efb\u52a1|\u667a\u80fd\u4f53",
     re.I,
 )
+
+
+# Only an original order that explicitly sets a single recipient and ticket count
+# can override the model's suggested internal stages. No inference from task titles.
+_SINGLE_ORDER = re.compile(
+    r"^\s*(?:"
+    r"(?:\u8bf7)?(?:\u73b0\u5728)?(?:\u7ed9|\u5411)[ \t]*"
+    r"(?:\u5df2\u767b\u8bb0\u7684|\u5df2\u6ce8\u518c\u7684)?"
+    r"[ \t]*(?P<zh>[\w][\w.-]{0,127})[ \t]*\u5de5\u4f5c\u533a[ \t]*(?:\u6d3e\u53d1|\u4e0b\u53d1)"
+    r"[ \t]*(?:\u4e00|1)\u5f20(?:\u72ec\u7acb)?(?:\u5f00\u53d1)?\u5de5\u5355"
+    r"|(?:please[ \t]+)?(?:send|assign|dispatch)[ \t]+(?:one|a single)[ \t]+"
+    r"(?:independent[ \t]+)?(?:development[ \t]+)?(?:ticket|work order|work item)[ \t]+"
+    r"to[ \t]+(?:the[ \t]+)?(?P<en>[\w][\w.-]{0,127})[ \t]+workspace"
+    r")[ \t]*[,\uff0c:\uff1a][ \t]*",
+    re.I,
+)
+_OTHER_ORDER = re.compile(
+    r"\b(?:assign|dispatch|delegate|workspaces?|tickets?|handoffs?|work orders?|"
+    r"separate (?:tasks?|reviews?)|reviewers?)\b|"
+    r"\u5de5\u4f5c\u533a|\u5de5\u5355|\u6d3e\u53d1|\u5206\u6d3e|\u59d4\u6d3e|\u4ea4\u63a5|"
+    r"\u53e6\u5f00|\u5206\u5f00|\u72ec\u7acb(?:\u590d\u6838|\u9a8c\u6536)|\u4f1a\u8bdd",
+    re.I,
+)
+
+
+def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanningOutput:
+    """Reconstruct a complete initial order from its exact source, never its paraphrases."""
+    header = _SINGLE_ORDER.match(original)
+    claims = plan.source_assignments
+    if not header or not claims:
+        return plan
+    recipient = header["zh"] or header["en"]
+    body = original[header.end() :]
+    if (
+        not body.strip()
+        or any(p.workspace_reference != recipient for p in plan.proposals)
+        or _OTHER_ORDER.search(body)
+        or any(addressed_ranges(body))
+        or requests_independent_task(body)
+    ):
+        return plan
+    # Every proposed phase must own only its own passage. Locate all quotations in
+    # the single current original, even when the model numbered it incorrectly.
+    if {c.owner_index for c in claims} != set(range(len(plan.proposals))) or any(
+        c.participant_indices and c.participant_indices != [c.owner_index] for c in claims
+    ):
+        return plan
+    try:
+        spans = sorted(locate_source_quote(original, c.quote, c.occurrence) for c in claims)
+    except ValueError:
+        return plan
+    cursor = 0 if not original[: spans[0][0]].strip() else header.end()
+    for left, right in spans:
+        if left < cursor or original[cursor:left].strip():
+            return plan
+        cursor = right
+    if original[cursor:].strip():
+        return plan
+    return plan.model_copy(
+        update={
+            "proposals": [HyperProposal(outcome=original.strip(), workspace_reference=recipient)],
+            "dependencies": [],
+            "source_assignments": [
+                HyperSourceAssignment(
+                    input_revision=1, quote=original.strip(), owner_index=0, participant_indices=[0]
+                )
+            ],
+        }
+    )
 
 
 def _local_terminals(plan: HyperPlanningOutput) -> dict[str, int]:
