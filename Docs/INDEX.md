@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 双模式 Harness 与自主上下文架构改造方案](design/architecture/adaptive-harness.md) | planned | 2026-12-14 | e38a0d753022 |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-15 | d368f1d0448d |
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-12 | 7542e5d66ed0 |
 | [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-25 | d3fbb723d036 |
@@ -55,9 +55,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-12-15 | 2702bf51f671 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-11-22 | 26872e8f6754 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-12 | b30dbb80a27a |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-15 | 220f4653a504 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 0befe0eb0c88 |
-| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-15 | 19379ed93693 |
+| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-15 | ba09a5777a3f |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-10-31 | 5c0533fce78d |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-11-07 | 7971c923dd70 |
@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | bfb91c6f7034 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-12-15 | 5e5befbe594d |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-10-31 | bd0e88e6e40e |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-12 | 34d1c95ff27e |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-28 | 4eb2eb97e123 |
@@ -90,7 +90,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-12 | 751ef1241de1 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-12 | e12e61f99d96 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | ff0b664c72e9 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | 9e9b7e81ba15 |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-12-13 | 1912b16d9fd4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-12-12 | a88ff9a0cb77 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | b32109895a10 |

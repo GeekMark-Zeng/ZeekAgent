@@ -5,6 +5,14 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 按来源回读与实机派工
+
+上下文面板按需获取冻结的来源版本，防止错读其他会话或后续改写的内容。浏览器领取阶段的异常会上报服务端，确认开始后的页面动作保持原有隔离与防重复机制。参见[Windows 实机与压力测试记录](../../verification/shared/harness-2026-12-15.md)。
+
+## 2026-12-15 双模式实机回归
+
+任务累计用量和实时输出速率采用不同菜单图形。新增的满载采样仅在测试环境显式开启，记录 Electron 主进程的事件循环延迟、CPU 时间、峰值及结束时驻留内存，正常应用不启用该采样。
+
 ## 2026-12-15 任务用量与工作上下文明细
 
 Token 计数和上下文页按会话显示任务明细、实际模式及来源。输入构成将系统与项目、历史与工具结果拆开。费用、缓存和推理只展示可确认数据。复用预加载桥、聚焦和关闭逻辑。8 个客户端专项文件共 56 项通过，类型与本地化检查通过。
