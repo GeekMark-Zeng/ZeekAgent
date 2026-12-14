@@ -144,23 +144,34 @@ export function briefWorkspaceReport(value: string) {
     .replace(/^[ \t]*[-*+]\s+/gmu, "")
     .replace(/\*\*([^*\n]+)\*\*/gu, "$1"))
     .map(part => focusOnResult(part.trim())).filter(Boolean));
+  // "failed" in a passing test's name does not describe the status of the task.
+  const prose = sentences.map(part => part.replace(/\x60[^\x60\n]+\x60/gu, " "));
   const keep = new Set<number>();
   let remaining = summaryLimit;
   function include(index: number) {
-    const sentence = sentences[index];
-    if (!sentence || keep.has(index) || sentence.length + 3 > remaining) return;
+    let sentence = sentences[index];
+    if (!sentence || keep.has(index)) return;
+    if (sentence.length + 3 > remaining) {
+      // Drop a trailing example as a whole, never the measured outcome or any caveat.
+      const withoutExample = sentence.replace(
+        /((?:passed|\u901a\u8fc7)\s*\d+\/\d+)[,\uff0c]\s*(?:including|\u5305\u542b(?:\u547d\u540d)?\u6d4b\u8bd5)\s*\x60[^\x60\n]+\x60[.;\uff1b\u3002]?$/iu,
+        "$1",
+      );
+      if (withoutExample.length + 3 > remaining) return;
+      sentence = sentences[index] = withoutExample;
+    }
     keep.add(index);
     remaining -= sentence.length + 3;
   }
-  include(sentences.findIndex(part => blocker.test(part)));
-  include(sentences.findIndex(part => recheckScope.test(part)));
+  include(prose.findIndex(part => blocker.test(part)));
+  include(prose.findIndex(part => recheckScope.test(part)));
   const opening = sentences[0] ?? "";
   if (opening.length > summaryLimit / 2 && /^(?:\u4fee\u590d\u4e86|\u5df2\u4fee\u590d)/u.test(opening) &&
     !blocker.test(opening) && !limitation.test(opening)) {
     const detail = opening.slice(opening.indexOf("\uff1a") + 1);
     if (detail.length < opening.length && detail.length <= summaryLimit / 2) sentences[0] = detail;
   }
-  const entryIndex = sentences.findIndex(part => entry.test(part) && part.includes("\x60"));
+  const entryIndex = prose.findIndex((part, i) => entry.test(part) && sentences[i].includes("\x60"));
   if (entryIndex >= 0) {
     const line = sentences[entryIndex];
     const firstPath = line.match(/^([^\x60]{0,60})(\x60[^\x60\n]+\x60)/u);
@@ -174,7 +185,7 @@ export function briefWorkspaceReport(value: string) {
     }
   }
   for (let index = sentences.length - 1; index >= 0; index--) {
-    if (limitation.test(sentences[index])) {
+    if (limitation.test(prose[index])) {
       include(index);
       break;
     }

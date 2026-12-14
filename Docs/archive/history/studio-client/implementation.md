@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 短摘录优先保留复测范围
+
+用原来的 819 字看板汇报回读时，完整测试名里的 failed 会抢占阻塞提示的位置。现在只从代码外的叙述判断阻塞。空间不足时省去通过数字后的可选例名，保留修复内容、通过 6/6 的现有证据及尚未重跑两条完整流程的限制。实际摘录为 181 个字符。消息面板 54 项通过。
+
 ## 2026-12-15 保留阶段汇报里的完整测试名称
 
 有一条看板汇报在测试名中间被断开，留下了单侧反引号和不成句的结果。生成短摘录时跳过行内代码中的句末标点，保留完整名称与复测限制。工作区模型请求失败也使用已有的本地化提示。消息面板和联合复核共 62 项回归通过。

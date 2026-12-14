@@ -742,6 +742,20 @@ it("keeps the full test name when an inline code span contains its own sentence 
   expect(reply.textContent).toContain("full desktop replay not rerun");
 });
 
+it("does not let a long passing test name displace the limit on what was rerun", async () => {
+  const label = "Updated storage recovery and added assertions. "
+    + "Evidence: `node --test --test-reporter=spec tests/core.test.js tests/app.test.js` passed 6/6, "
+    + "including `failed localStorage write creates no phantom undo entry; next save and reload stay consistent`. "
+    + "The final full desktop and narrow workflows were not rerun after the repair.";
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { kind: "workspace_report", id: "report", report_kind: "result", workspace_id: "room", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/passed 6\/6/)).closest(".message.assistant")!;
+  expect(reply.textContent).toContain("not rerun after the repair");
+  expect(reply.textContent).not.toContain("phantom undo");
+});
+
 it("keeps the measurement when a standalone process reference follows the test command", async () => {
   const source = {
     kind: "workspace_report", report_kind: "result", id: "report", workspace_id: "room",
