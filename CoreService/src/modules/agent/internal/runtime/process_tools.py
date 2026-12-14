@@ -6,7 +6,9 @@ from collections.abc import Callable
 from pydantic import JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessStop
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.execution.api.processes import ProcessService
 
@@ -54,6 +56,37 @@ async def process_summary(
             result[name] = text
             result[name + "_truncated"] = truncated
     return result
+
+
+async def command_preview(
+    service: ProcessService,
+    process: Process,
+    operation: Operation,
+    *,
+    max_output_bytes: int,
+    logs: dict[str, str] | None = None,
+) -> dict[str, JsonValue]:
+    support: dict[str, JsonValue] = {}
+
+    def index_stderr(log: str) -> None:
+        if logs is not None:
+            # Use the complete service-owned receipt only in this transient preflight.
+            logs[process.id] = log
+        support.update(
+            command_assertion_support(
+                operation.normalized_action,
+                receipt={"id": process.id, "exit_code": process.exit_code, "stderr": log},
+            )
+        )
+
+    summary = await process_summary(
+        service,
+        process,
+        max_output_bytes=max_output_bytes,
+        index_stderr=index_stderr if process.exit_code == 0 else None,
+    )
+    summary["assertion_support"] = support or command_assertion_support(operation.normalized_action)
+    return summary
 
 
 async def process_tool(

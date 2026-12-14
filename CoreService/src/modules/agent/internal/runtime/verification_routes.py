@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.task_constraints import TaskConstraintState
 from zeekagent.domain.verification import VerificationCheck, VerificationSettings
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.regression_coverage import regression_obligations
@@ -46,6 +47,69 @@ SENSITIVE_FILES = frozenset(
 )
 PROSE_SUFFIXES = frozenset({".md", ".txt", ".rst"})
 VISUAL_SUFFIXES = frozenset({".html", ".htm", ".css", ".scss", ".sass", ".less", ".svg"})
+
+_WRITES = re.compile(
+    r"\b(?:limit|restrict|confine|keep|only|within)\b.{0,60}\b(?:file|files|writes?|edits?|directory|subdirectory)\b"
+    r"|\b(?:file operations?|writes?|edits?)\b.{0,40}"
+    r"\b(?:only|restricted|limited|confined|within)\b"
+    r"|(?:\u6587\u4ef6\u64cd\u4f5c|\u5199\u5165|\u4fee\u6539).{0,12}(?:\u9650\u4e8e|\u4ec5\u9650)"
+    r"|(?:\u53ea\u80fd|\u4ec5\u9650|\u53ea\u5728|\u4ec5\u5728).{0,60}(?:\u76ee\u5f55|\u6587\u4ef6\u5939)",
+    re.I,
+)
+_BOUNDARY = re.compile(
+    r"isolat|sandbox|privileg|access.control|authoriz|authenticat|permission|credential|"
+    r"securit|traversal|path.escape|symlink|junction|container|tenant|chroot|namespace|"
+    r"\u9694\u79bb|\u6c99\u7bb1|\u6743\u9650|\u6388\u6743|\u8ba4\u8bc1|\u5b89\u5168|"
+    r"\u8d8a\u6743|\u8d8a\u754c|\u9003\u9038|\u7a7f\u8d8a|\u7b26\u53f7\u94fe\u63a5|\u79df\u6237",
+    re.I,
+)
+
+
+def directory_restriction_only(
+    scope: TaskConstraintState | None,
+    run_id: str,
+    originals: list[str],
+    outcomes: list[str],
+    changed: list[str],
+    delta: list[str],
+    findings: Iterable[str],
+) -> bool:
+    """Disambiguate isolation only after review of all executable inputs, fail closed."""
+    if (
+        not scope
+        or scope.pending
+        or len(scope.inputs) != 1
+        or len(scope.restrictions) != 1
+        or not originals
+        or not outcomes
+        or not changed
+    ):
+        return False
+    source = scope.inputs[0]
+    rule = scope.restrictions[0]
+    if (
+        source.run_id != run_id
+        or rule.source_ids != [source.id]
+        or len(rule.write_scope.allow) != 1
+        or not _WRITES.search(rule.evidence)
+        or not any(rule.evidence in text for text in originals)
+    ):
+        return False
+    target = rule.write_scope.allow[0]
+    if (
+        target.kind != "subtree"
+        or target.path not in rule.evidence
+        or not all(scope.permits(path, "write") for path in changed)
+    ):
+        return False
+    if any(_BOUNDARY.search(text) for text in (*originals, *outcomes, *findings)):
+        return False
+    return all(
+        path in changed
+        and PurePosixPath(path).name.casefold() in {"readme.md", "readme.rst"}
+        and not sensitive_path(path)
+        for path in delta
+    )
 
 
 def independent_risks(risks: Iterable[str]) -> list[str]:

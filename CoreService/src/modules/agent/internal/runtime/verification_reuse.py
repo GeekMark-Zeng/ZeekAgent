@@ -4,7 +4,6 @@ import asyncio
 import json
 from typing import TYPE_CHECKING, Any, cast
 
-from pydantic import JsonValue
 from sqlalchemy import and_, or_, select, true
 
 from zeekagent.domain.errors import ServiceError
@@ -12,11 +11,10 @@ from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
     browser_assertion_references,
 )
-from zeekagent.modules.agent.internal.runtime.process_tools import process_summary
+from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
 from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
@@ -61,34 +59,12 @@ async def execution_observation_revision(parent: "FileToolMiddleware") -> str:
     return content_digest([list(row) for row in rows])
 
 
-async def _command_preview(
-    parent: "FileToolMiddleware", process: Process, operation: Operation
-) -> dict[str, JsonValue]:
-    support: dict[str, JsonValue] = {}
-
-    def index_stderr(log: str) -> None:
-        support.update(
-            command_assertion_support(
-                operation.normalized_action,
-                receipt={"id": process.id, "exit_code": process.exit_code, "stderr": log},
-            )
-        )
-
-    summary = await process_summary(
-        parent.processes,
-        process,
-        max_output_bytes=2048,
-        index_stderr=index_stderr if process.exit_code == 0 else None,
-    )
-    summary["assertion_support"] = support or command_assertion_support(operation.normalized_action)
-    return summary
-
-
 async def reusable_processes(
     parent: "FileToolMiddleware",
     snapshot: dict[str, Any],
     *,
     identifiers: frozenset[str] | None = None,
+    observations: tuple[dict[str, dict[str, Any]], dict[str, str]] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Require the exact unchanged tree, operation identity, and local invocation scope.
 
@@ -288,8 +264,16 @@ async def reusable_processes(
                     "playwright_mcp",
                     "playwright_sdk",
                 }
+                if observations is not None:
+                    observations[0][process.id] = operation.normalized_action
                 summary = (
-                    await _command_preview(parent, process, operation)
+                    await command_preview(
+                        parent.processes,
+                        process,
+                        operation,
+                        max_output_bytes=2048,
+                        logs=observations[1] if observations else None,
+                    )
                     if validation and not browser_backend
                     else await process_summary(parent.processes, process, max_output_bytes=2048)
                 )

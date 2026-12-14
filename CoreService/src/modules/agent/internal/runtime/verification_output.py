@@ -20,6 +20,10 @@ from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.evidence_index import (
+    EvidenceIndex,
+    allow_assertion_ids,
+)
 from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
     GoalCriterionGuard,
     GoalCriterionPatch,
@@ -122,6 +126,8 @@ def report_data(message: AIMessage, report_name: str = "VerificationReport") -> 
 class ReportOutputFormat(StructuredOutputFormat):
     managed_review_handoff: bool = False
     command_inputs: CommandInputs | None = None
+    evidence_index: EvidenceIndex | None = None
+    evidence_owner: str | None = None
 
     def __init__(
         self,
@@ -274,6 +280,11 @@ class ReportOutputFormat(StructuredOutputFormat):
         )
         assertions = ReportAssertionGuard() if self.report_model is VerificationReport else None
         scenarios = ObservationScenarioGuard() if self.report_model is VerificationReport else None
+        issued_index = (
+            self.evidence_index.with_results(request.messages, self.evidence_owner)
+            if self.evidence_index
+            else None
+        )
 
         async def admit(
             candidate: Any, patch_schema: type[BaseModel] | None, attempt: int
@@ -281,6 +292,8 @@ class ReportOutputFormat(StructuredOutputFormat):
             nonlocal anchors
             validated: BaseModel
             if patch_schema is None and self.report_model is VerificationReport:
+                if issued_index:
+                    candidate = issued_index.bind(candidate)
                 candidate = complete_verification_references(
                     criteria.normalize(candidate, allow_unbound=True)
                 )
@@ -556,6 +569,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             data = misrouted["args"] if misrouted else report_data(output, self.report_name)
             if self.report_model is VerificationReport:
+                if issued_index:
+                    data = issued_index.bind(data)
                 data = complete_verification_references(
                     criteria.normalize(data, allow_unbound=True)
                 )
@@ -762,6 +777,8 @@ class VerificationOutputFormat(ReportOutputFormat):
         return super().retained_outcome(validated, anchors, attempt)
 
     def validate_report(self, candidate: Any) -> VerificationReport:
+        if self.evidence_index:
+            candidate = self.evidence_index.bind(candidate)
         data = self.criterion_references.normalize(candidate)
         if (
             self.coverage_labels
@@ -803,6 +820,8 @@ class VerificationOutputFormat(ReportOutputFormat):
         assigned_criteria: frozenset[str] = frozenset(),
         compact_criteria: bool = False,
         managed_review_handoff: bool = False,
+        evidence_index: EvidenceIndex | None = None,
+        evidence_owner: str | None = None,
         report_name: str = "VerificationReport",
     ) -> None:
         self.require_items = require_items
@@ -822,6 +841,10 @@ class VerificationOutputFormat(ReportOutputFormat):
         self.report_name = report_name
         self.assigned_criteria = assigned_criteria
         self.managed_review_handoff = managed_review_handoff
+        self.evidence_index = evidence_index
+        self.evidence_owner = evidence_owner
+        if evidence_index is not None:
+            allow_assertion_ids(self.schema)
         self.schema["title"] = report_name
         self.criterion_references = GoalCriterionGuard(required_criteria or {})
         if require_items:

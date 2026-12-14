@@ -94,6 +94,17 @@ class PrimaryEvidenceCollector:
         changed = await snapshots.task_changes(changed)
         reusable = await reusable_processes(parent, snapshot)
         catalog = await receipt_catalog_context(parent, reusable)
+        index = None
+        policy = parent.configuration.harness
+        if policy and policy.enables("automatic_evidence_binding") and reusable:
+            from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
+
+            current = EvidenceIndex.from_receipts(reusable, snapshot["digest"])
+            if current.references:
+                aliases = canonical_json(current.metadata())
+                if len(aliases) <= 8192:
+                    index = current
+                    catalog += "\nissued_evidence (references only): " + aliases
         limit = parent.run.execution_limit
         outcome_context = ""
         if limit is not None and limit.source_passages_verified:
@@ -126,6 +137,7 @@ class PrimaryEvidenceCollector:
             receipt_lookup=receipts.known_ids,
             command_inputs=receipts.command_inputs,
             report_name="PrimaryVerificationReport",
+            evidence_index=index,
             require_items=True,
             required_criteria=closure_requirements(state["reports"], state["checks"]),
             coverage_labels=issued_coverage(

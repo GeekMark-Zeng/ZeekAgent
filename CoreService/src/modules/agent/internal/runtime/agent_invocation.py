@@ -403,12 +403,32 @@ class ObservedAgentInvocation:
                         )
                     )
                 if self.response_schema is not None:
+                    from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                        EvidenceIndex,
+                    )
+                    from zeekagent.modules.agent.internal.runtime.verification_delta import (
+                        parse_review_context,
+                    )
+
                     criteria = await retained_requirements(
                         self.task_record, self.parent.web.artifacts
                     )
+                    evidence = None
+                    if configuration.harness and configuration.harness.enables(
+                        "automatic_evidence_binding"
+                    ):
+                        evidence = EvidenceIndex.from_metadata(
+                            parse_review_context(self.task_record.contract.context).get(
+                                "issued_evidence"
+                            )
+                            if self.task_record and self.task_record.managed_by == "verification"
+                            else None
+                        )
                     receipts = ReportReceiptQueries(journal.database, run.id)
                     middleware.append(
                         VerificationOutputFormat(
+                            evidence_index=evidence,
+                            evidence_owner=invocation.id,
                             receipt_lookup=receipts.known_ids,
                             command_inputs=receipts.command_inputs,
                             require_items=bool(criteria.requirements)

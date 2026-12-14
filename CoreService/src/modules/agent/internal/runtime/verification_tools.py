@@ -84,6 +84,29 @@ def verification_ready(
     return ready
 
 
+def _primary_request(request: ModelRequest[Any], source: "FileToolMiddleware") -> ModelRequest[Any]:
+    from zeekagent.modules.agent.internal.runtime.evidence_index import (
+        EvidenceIndex,
+        allow_assertion_ids,
+    )
+
+    policy = source.configuration.harness
+    if not policy or not policy.enables("automatic_evidence_binding"):
+        return request
+    if not EvidenceIndex().with_results(request.messages, source.observer.invocation_id).references:
+        return request
+    schema = VerificationSubmission.model_json_schema()
+    allow_assertion_ids(schema)
+    return request.override(
+        tools=[
+            tool.model_copy(update={"args_schema": schema})
+            if isinstance(tool, BaseTool) and tool.name == "submit_verification"
+            else tool
+            for tool in request.tools
+        ]
+    )
+
+
 async def advertise_verification_tools(
     request: ModelRequest[Any], source: "FileToolMiddleware"
 ) -> ModelRequest[Any]:
@@ -116,7 +139,7 @@ async def advertise_verification_tools(
         )
         if ready and (not scoped or not limit or limit.permission_level != "workspace_readonly"):
             # The general report is already available. Only a read-only assignment can narrow it.
-            return request
+            return _primary_request(request, source)
         read_ready = (
             not ready
             and scoped
@@ -130,7 +153,7 @@ async def advertise_verification_tools(
                 or limit.permission_level != "workspace_readonly"
                 or not source_only(assignments)
             ):
-                return request
+                return _primary_request(request, source)
             description = (
                 "Submit grounded observations for the assigned source review. Cite exact text "
                 "from read_file for each finding. The service computes the lines and binds "

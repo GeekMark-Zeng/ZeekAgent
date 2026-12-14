@@ -263,6 +263,7 @@ async def primary_evidence(
     before, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
     reasons = independent_reasons(submission, intent, before, after, changed)
+    directory_boundary = False
     reviewed_outcome = any(has_reviewed_outcome(entry) for entry in (prior_reports or {}).values())
     if reviewed_snapshot is not None and prior_reports and reviewed_outcome:
         # An independent review has already inspected the new unit. Only non-sensitive
@@ -271,16 +272,45 @@ async def primary_evidence(
         # Ordinary data repairs can close after the required independent assessment.
         # Security boundaries and explicitly requested independent review remain mandatory;
         # the current behavior obligations and every prior requirement are still checked below.
-        if not independent_risks([*intent.verification_risks, *submission.risks]):
-            reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
         _, reviewed, current = await PipelineSnapshots(parent).difference(
             reviewed_snapshot, snapshot
         )
         delta = await PipelineSnapshots(parent).changed(reviewed_snapshot, snapshot)
         from zeekagent.modules.agent.internal.runtime.verification_routes import (
+            directory_restriction_only,
             required_independent_reasons,
         )
 
+        remaining_risks = independent_risks([*intent.verification_risks, *submission.risks])
+        if (
+            remaining_risks == ["isolation"]
+            and not intent.independent_verification
+            and submission_envelope is not None
+            and "isolation" in intent.verification_risks
+            and reviewed_snapshot.get("capture_config_digest")
+            and reviewed_snapshot["capture_config_digest"] == snapshot.get("capture_config_digest")
+            and parent.configuration.harness
+            and parent.configuration.harness.enables("automatic_evidence_binding")
+        ):
+            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+
+            # Only the collector copies the classifier's risks into a new envelope.
+            # Keep any risk raised by a separate explicit agent submission.
+            directory_boundary = directory_restriction_only(
+                await current_scope(parent),
+                parent.run.id,
+                [s.text for s in await assigned_sources(parent)],
+                [o.requirement for o in intent.acceptance_outcomes],
+                changed,
+                delta,
+                (
+                    finding
+                    for entry in prior_reports.values()
+                    for finding in entry.get("report", {}).get("findings", [])
+                ),
+            )
+        if not remaining_risks or directory_boundary:
+            reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
         incremental = required_independent_reasons(intent, reviewed, current, delta)
         from zeekagent.modules.agent.internal.runtime.verification_routes import sensitive_path
 
@@ -423,6 +453,7 @@ async def primary_evidence(
             "invocation_id": parent.observer.invocation_id,
             "receipts": receipts,
             "verification_executor": "main",
+            **({"reviewed_directory_scope": True} if directory_boundary else {}),
             **({"resolved_validation_probes": resolved} if resolved else {}),
         }
     )

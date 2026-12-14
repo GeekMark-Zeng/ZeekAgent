@@ -37,6 +37,30 @@ async def test_long_receipt_indexes_passing_methods_even_in_the_omitted_middle(
     assert {r["process_id"] for r in methods} == {receipt["id"]}
 
 
+@pytest.mark.parametrize("padding", [0, 465])
+async def test_agent_receives_the_same_scoped_assertion_ids_as_review(
+    execution, tmp_path, monkeypatch, padding
+):
+    import json
+
+    from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
+
+    log = b"setup diagnostics\n" * padding + LOG + b"cleanup diagnostics\n" * padding
+    parent, snapshot = await validation_run(
+        execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=log
+    )
+    candidates = await reusable_processes(parent, snapshot)
+    index = EvidenceIndex.from_receipts(candidates, snapshot["digest"])
+    assert len(index.references) == 3
+    requests = execution[3]
+    result = next(msg for msg in requests[-1]["messages"] if msg["role"] == "tool")
+    receipt = json.loads(result["content"])
+    assert receipt.get("assertion_ids") == {
+        key: {"test_path": "test_room.py", "test_name": ref["test_name"]}
+        for key, ref in index.references.items()
+    }
+
+
 async def checked_receipt(execution, tmp_path, monkeypatch, names):
     parent, snapshot = await validation_run(
         execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=LOG

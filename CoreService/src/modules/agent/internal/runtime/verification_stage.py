@@ -716,6 +716,16 @@ class VerificationStage:
             instructions += await self.publication_context(
                 publication, candidate, instructions, artifact_inputs
             )
+        policy_config = self.parent.configuration.harness
+        if (
+            saved is None
+            and reusable
+            and policy_config
+            and policy_config.enables("automatic_evidence_binding")
+        ):
+            from zeekagent.modules.agent.internal.runtime.evidence_index import offer_evidence
+
+            context = offer_evidence(context, reusable, state["snapshot"]["digest"])
         try:
             result = await self.delegation.execute_report(
                 call,
@@ -1221,43 +1231,18 @@ class VerificationStage:
                 "verification_performed": False,
                 "verification_policy_revision": policy.get("revision", 0),
             }
-        if (
-            not state.get("entry_readiness_checked")
-            and not state.get("verification_cursor")
-            and not state.get("zeek_replay_delivery")
-            and not self.parent.configuration.workflow_parent
-            and any(path.lower().split("/")[-1] in {"index.html", "index.htm"} for path in changed)
-        ):
-            import asyncio
+        from zeekagent.modules.agent.internal.runtime.evidence_readiness import check_readiness
 
-            from zeekagent.modules.agent.internal.runtime.entry_readiness import (
-                missing_entry_assets,
-            )
-
-            assert self.parent.mutations is not None
-            missing = await asyncio.to_thread(
-                missing_entry_assets, self.parent.mutations.writes.store, after, changed
-            )
-            if missing:
-                return {
-                    "entry_readiness_checked": True,
-                    "verification_status": "entry_incomplete",
-                    "execution_finished": False,
-                    "task_boundary_passed": False,
-                    "zeek_workflow_stage": "implementation",
-                    "messages": [
-                        *state["messages"],
-                        HumanMessage(
-                            content="A changed page references local assets "
-                            "not present in the fixed snapshot. Check the quoted paths within "
-                            "your permissions. Complete the entry or verify its generated "
-                            "resources before handing off again. Preserve file ownership. "
-                            "An unavailable resource is not passing evidence.\n"
-                            + canonical_json(cast(JsonValue, missing)),
-                            additional_kwargs={"zeek_runtime_context": "entry_readiness"},
-                        ),
-                    ],
-                }
+        readiness = await check_readiness(
+            self.parent,
+            state,
+            snapshot,
+            after,
+            changed,
+            self.settings.automatic and not self.settings.checks,
+        )
+        if readiness is not None:
+            return readiness
         self.verification_route = {
             "executor": "independent" if audits else "configured",
             "reasons": ["scoped_readonly_audit" if audits else "project_checks"],

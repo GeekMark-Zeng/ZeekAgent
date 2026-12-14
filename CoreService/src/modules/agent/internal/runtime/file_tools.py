@@ -863,12 +863,39 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
 
                 request = source_tool_request(request)
+                if self.configuration.harness and self.configuration.harness.enables(
+                    "automatic_evidence_binding"
+                ):
+                    from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                        EvidenceIndex,
+                    )
+
+                    args = call["args"]
+                    if isinstance(args.get("report"), dict):
+                        index = EvidenceIndex().with_results(
+                            request.state.get("messages", []), self.observer.invocation_id
+                        )
+                        bound = index.bind(args["report"])
+                        if bound != args["report"]:
+                            request = request.override(
+                                tool_call={**call, "args": {**args, "report": bound}}
+                            )
             value = await handler(request)
             if not isinstance(value, ToolMessage):
                 raise ServiceError(
                     ErrorCode.INTERNAL_ERROR, "A file tool must return a message.", 500
                 )
             result = value
+            if (
+                call["name"] in {"run_validation", "run_browser"}
+                and self.configuration.harness
+                and self.configuration.harness.enables("automatic_evidence_binding")
+            ):
+                from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                    record_observation,
+                )
+
+                record_observation(value, state.operation, self.observer.invocation_id)
             if self.configuration.harness and self.configuration.harness.enables("dynamic_tools"):
                 from zeekagent.modules.agent.internal.runtime.tool_selection import keep_selection
 
