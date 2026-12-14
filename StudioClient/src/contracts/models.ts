@@ -223,6 +223,7 @@ export interface Schemas {
   Attempt: import("./models/Attempt").Attempt;
   ModelOutputPerformance: import("./models/ModelOutputPerformance").ModelOutputPerformance;
   OutputRate: import("./models/OutputRate").OutputRate;
+  UsageSubtotal: import("./models/UsageSubtotal").UsageSubtotal;
   UsageBreakdown: import("./models/UsageBreakdown").UsageBreakdown;
   RunMetrics: import("./models/RunMetrics").RunMetrics;
   ModelActivity: import("./models/ModelActivity").ModelActivity;

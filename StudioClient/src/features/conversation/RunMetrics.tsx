@@ -47,6 +47,26 @@ function count(value: unknown) {
   return amount(value)?.toLocaleString() ?? "—";
 }
 
+function subtotal(row: RecordValue, key: string) {
+  const part = record(record(row.partial_usage)[key]);
+  const reported = amount(part.reported_requests);
+  const total = amount(row.requests);
+  const sum = amount(part.known_sum);
+  return reported !== null &&
+    total !== null &&
+    sum !== null &&
+    reported > 0 &&
+    reported < total
+    ? { sum, reported }
+    : null;
+}
+
+function usageCount(row: RecordValue, key: string, value = row[key]) {
+  if (amount(value) !== null) return count(value);
+  const part = subtotal(row, key);
+  return part ? "\u2265 " + count(part.sum) : count(null);
+}
+
 export function inputParts(input: RecordValue) {
   const system = amount(input.system_tokens);
   const project = amount(input.project_tokens);
@@ -208,8 +228,8 @@ function Partition({
             <tr key={key}>
               <th scope="row">{t(label)}</th>
               <td>{count(row.requests)}</td>
-              <td>{count(row.input_tokens)}</td>
-              <td>{count(row.output_tokens)}</td>
+              <td>{usageCount(row, "input_tokens")}</td>
+              <td>{usageCount(row, "output_tokens")}</td>
             </tr>
           ) : null;
         })}
@@ -233,6 +253,9 @@ export function UsageDetails({
   const source = sources[text(data.harness_mode_source)];
   const currency = text(usage.currency);
   const cost = amount(usage.cost_amount);
+  const partial =
+    amount(usage.total_tokens) === null ? subtotal(data, "total_tokens") : null;
+  const hasSubtotals = Object.keys(record(data.partial_usage)).length > 0;
   return (
     <div className="usage-details">
       <section
@@ -252,10 +275,21 @@ export function UsageDetails({
           )}
         </div>
         <div className="usage-primary">
-          <strong>{count(usage.total_tokens)}</strong>
+          <strong>
+            {usageCount(data, "total_tokens", usage.total_tokens)}
+          </strong>
           <span>{t("tokens")}</span>
           <span>
-            {count(data.requests)} {t("calls")}
+            {partial ? (
+              <>
+                {t("Calls with totals")} {count(partial.reported)} /{" "}
+                {count(data.requests)}
+              </>
+            ) : (
+              <>
+                {count(data.requests)} {t("calls")}
+              </>
+            )}
           </span>
         </div>
         <dl className="usage-legend">
@@ -268,10 +302,11 @@ export function UsageDetails({
           ].map(([label, key]) => (
             <div key={key}>
               <dt>{t(label)}</dt>
-              <dd>{count(usage[key])}</dd>
+              <dd>{usageCount(data, key, usage[key])}</dd>
             </div>
           ))}
-          {currency &&
+          {!partial &&
+            currency &&
             usage.estimated === false &&
             usage.source === "provider" &&
             cost !== null && (
@@ -285,9 +320,13 @@ export function UsageDetails({
             )}
         </dl>
         <p className="muted small">
-          {t(
-            "Cache and reasoning tokens are included in the totals. A dash means unreported.",
-          )}
+          {hasSubtotals
+            ? t(
+                "A lower bound counts only reported tokens. A dash means no data. Cache and reasoning are included.",
+              )
+            : t(
+                "Cache and reasoning tokens are included in the totals. A dash means unreported.",
+              )}
         </p>
         {!!data.requests && (
           <details>

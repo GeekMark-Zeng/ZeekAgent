@@ -5,7 +5,7 @@ reviewed: 2026-10-28
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.185; 545 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.186; 546 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -2971,6 +2971,15 @@ Additional properties: false. Conditional definitions: none.
 | sampled_at | yes | `string` | format: "date-time" |
 | model_activity | no | `(Schemas["ModelActivity"] \| null)` | Live model activity. Scheduled retries are separately retained in message history.; default: null |
 
+## UsageSubtotal
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| known_sum | yes | `number` | minimum: 0 |
+| reported_requests | yes | `number` | minimum: 1 |
+
 ## UsageBreakdown
 
 Additional properties: false. Conditional definitions: none.
@@ -2984,6 +2993,7 @@ Additional properties: false. Conditional definitions: none.
 | cache_read_tokens | yes | `(number \| null)` |  |
 | cache_creation_tokens | yes | `(number \| null)` |  |
 | reasoning_tokens | yes | `(number \| null)` |  |
+| partial_usage | no | `{ [key: string]: Schemas["UsageSubtotal"] }` |  |
 
 ## RunMetrics
 
@@ -2996,6 +3006,7 @@ Additional properties: false. Conditional definitions: none.
 | harness_mode_source | yes | `("draft" \| "workspace" \| "user" \| "default" \| null)` |  |
 | requests | yes | `number` | minimum: 0 |
 | usage | yes | `Schemas["Usage"]` |  |
+| partial_usage | no | `{ [key: string]: Schemas["UsageSubtotal"] }` |  |
 | actor | yes | `{ [key: string]: Schemas["UsageBreakdown"] }` |  |
 | activity | yes | `{ [key: string]: Schemas["UsageBreakdown"] }` |  |
 | input_estimates | yes | `{ [key: string]: (number \| null) }` |  |

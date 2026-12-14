@@ -1,3 +1,19 @@
+UsageSubtotal:
+  additionalProperties: false
+  properties:
+    known_sum:
+      minimum: 0
+      title: Known Sum
+      type: integer
+    reported_requests:
+      minimum: 1
+      title: Reported Requests
+      type: integer
+  required:
+  - known_sum
+  - reported_requests
+  title: UsageSubtotal
+  type: object
 UsageBreakdown:
   additionalProperties: false
   properties:
@@ -41,6 +57,11 @@ UsageBreakdown:
         type: integer
       - type: 'null'
       title: Reasoning Tokens
+    partial_usage:
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/UsageSubtotal
+      title: Partial Usage
+      type: object
   required:
   - requests
   - input_tokens
@@ -81,6 +102,11 @@ RunMetrics:
       type: integer
     usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
+    partial_usage:
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/UsageSubtotal
+      title: Partial Usage
+      type: object
     actor:
       additionalProperties:
         $ref: ../openapi.yaml#/components/schemas/UsageBreakdown

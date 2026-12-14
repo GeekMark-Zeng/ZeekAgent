@@ -53,6 +53,34 @@ async def test_actor_and_activity_do_not_double_count_provider_totals(app):
     assert data["latest_input"] == {}
 
 
+async def test_one_unreported_attempt_preserves_only_reported_subtotals(app):
+    run, main, _ = await measured(app)
+    journal = ExecutionJournal(app.state.connections.business)
+    attempt = await journal.begin_attempt(main.id, "missing-receipt", kind="model")
+    await journal.finish_attempt(attempt.id, "failed", usage=Usage())
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
+    ) as client:
+        response = await client.get(f"/api/v1/runs/{run.id}/metrics")
+        response.raise_for_status()
+        data = response.json()
+    assert data["requests"] == 4
+    assert data["usage"]["total_tokens"] is None
+    assert data["partial_usage"] == {
+        "input_tokens": {"known_sum": 35, "reported_requests": 3},
+        "output_tokens": {"known_sum": 6, "reported_requests": 3},
+        "total_tokens": {"known_sum": 41, "reported_requests": 3},
+    }
+    assert data["actor"]["main"]["input_tokens"] is None
+    assert data["actor"]["main"]["partial_usage"]["input_tokens"] == {
+        "known_sum": 28,
+        "reported_requests": 2,
+    }
+    assert not data["actor"]["child"].get("partial_usage")
+    assert data["activity"]["unknown"]["partial_usage"] == data["partial_usage"]
+    assert_design_schema("RunMetrics", data)
+
+
 async def test_feedback_reports_only_local_calls_to_a_child(app):
     run, main, child = await measured(app)
     reads = ContextHistoryQueries(app.state.connections.business)

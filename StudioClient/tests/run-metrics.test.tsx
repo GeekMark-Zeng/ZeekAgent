@@ -10,7 +10,10 @@ import { afterEach, expect, it } from "vitest";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
 import { ActionDialog } from "../src/features/shared/ActionDialog";
-import { inputParts } from "../src/features/conversation/RunMetrics";
+import {
+  inputParts,
+  UsageDetails,
+} from "../src/features/conversation/RunMetrics";
 import { ContextPanel } from "../src/features/conversation/ContextPanel";
 
 afterEach(() => {
@@ -176,6 +179,36 @@ it("opens the current task from the existing context action with separate usage 
   expect(within(tables[1]).getByText("7,200")).toBeTruthy();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(client.closeDialog).toHaveBeenCalledOnce();
+});
+
+it("shows a lower bound and the reporting fraction when a provider receipt is missing", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const partial = {
+    total_tokens: { known_sum: 8978932, reported_requests: 109 },
+    input_tokens: { known_sum: 8818932, reported_requests: 109 },
+    cache_read_tokens: { known_sum: 0, reported_requests: 98 },
+  };
+  render(
+    <PreferencesProvider>
+      <UsageDetails
+        data={{
+          requests: 110,
+          usage: { total_tokens: null },
+          partial_usage: partial,
+          actor: { main: { requests: 110, partial_usage: partial } },
+        }}
+      />
+    </PreferencesProvider>,
+  );
+  const card = screen.getByRole("region", { name: "Task totals" });
+  expect(within(card).getByText("\u2265 8,978,932")).toBeTruthy();
+  expect(within(card).getByText(/109 \/ 110/)).toBeTruthy();
+  expect(within(card).getByText("\u2265 0")).toBeTruthy();
+  fireEvent.click(within(card).getByText("Usage by agent and activity"));
+  expect(within(card).getAllByText("\u2265 8,818,932")).toHaveLength(2);
 });
 
 it("presents reversible working context within the session panel", () => {

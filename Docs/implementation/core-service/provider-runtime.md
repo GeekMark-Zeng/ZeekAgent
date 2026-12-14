@@ -11,7 +11,30 @@ reviewed: 2026-12-15
 
 `Usage` 在服务商明确返回且计数合法时提供 `cache_read_tokens`、`cache_creation_tokens` 和 `reasoning_tokens`。缓存是输入的子集，推理是输出的子集。缺失、矛盾或越界的分项不推算，汇总时未知项保持未知。历史记录无须重写。总 Token 以服务商回执为准，不能直接推断价格。
 
+当部分调用缺少用量时，`getRunMetrics` 仍将不完整的整项总量保留为未知。对有部分回执的字段，`partial_usage` 另列 `known_sum` 和 `reported_requests`，按实际模型尝试去重。客户端用 ≥ 标注已知下限，并在总用量缺失时显示有计数的请求数。各字段分别判断，合法的零与缺少记录不同。完全缺失或旧服务没有分项时保留横线。没有完整计费依据时不推算费用。
+
 在 CoreService 目录使用 `python tools/export_run_metrics.py --database <db> --run-id <id>` 只读汇总一个任务。输出的 `requests.actor` 和 `requests.activity` 分别按调用者和用途分组，格式纠正单列。每次请求的本地估算见上下文诊断，汇总在 `requests.input_estimates`，其中工具结果已经包含在对话中。估算与服务商回执分开，旧请求缺乏用途时保留为 unknown。新增统计不保存消息、工具参数或密钥，也不额外调用模型。
+
+读出 `first_formal_pass` 时以最早一次有必查项的完整判定为准。各子报告都通过而服务端门禁拒绝时仍计为未通过。`current_formal` 只取当前运行代次最近的复核阶段，保留快照摘要和执行者。没有完成的当前判定时显示未知。已成功结束的运行仍可能缺少验收证据。
+
+对照测试可另外传入 `--independent-checks <file.json>`。先从同一运行取回 `current_formal`，确认实际测试文件与该快照相符，再用对应的运行 ID、代次和清单摘要准备观测文件。文件不超过 64 KiB，最多包含 256 个唯一检查。工具核对这些标识并汇总外部观测，不执行文件内的命令，不写入运行或验收记录。没有独立实测时不要填报通过。
+
+```json
+{
+  "format": "zeek.independent-checks/1",
+  "run_id": "<run-id>",
+  "generation": 1,
+  "snapshot_digest": "sha256:<64 lowercase hex characters>",
+  "additional_guidance": false,
+  "manual_retry": false,
+  "checks": [
+    {"id": "normal_case", "scope": "requirement", "result": "passed"},
+    {"id": "finite_total", "scope": "boundary", "result": "failed", "origin": "unknown"}
+  ]
+}
+```
+
+`scope` 另支持 `reporting`、`permission`、`isolation` 和 `recovery`。无法判断的结果使用 `unknown`。仅对查明原因的失败列出 `model`、`harness`、`provider`、`environment` 或 `user`。未说明引导或手动重试时保持未知。输出的 `failures_despite_formal_pass` 按检查范围列出正式通过后的反例，边界探索与原始要求分别计数。
 
 ## 目录、配置与可调用状态
 

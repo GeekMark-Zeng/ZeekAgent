@@ -46,17 +46,27 @@ def _total(rows: list[dict[str, Any]], fields: tuple[str, ...]) -> dict[str, int
     return {key: _sum([row.get(key) for row in rows]) for key in fields}
 
 
+def _observed(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Only partial fields get a separate lower bound. Zero and missing are distinct."""
+    partial = {}
+    for key in DETAILS:
+        known = [v for row in rows if type(v := row.get(key)) is int and v >= 0]
+        if 0 < len(known) < len(rows):
+            partial[key] = {"known_sum": sum(known), "reported_requests": len(known)}
+    return {"partial_usage": partial} if partial else {}
+
+
 def request_metrics(
     records: Iterable[tuple[str, bool, dict[str, Any], dict[str, Any]]],
 ) -> dict[str, Any]:
     """Group once per actual attempt. Actor and activity are independent partitions."""
-    seen: set[str] = set()
+    observed: dict[str, dict[str, Any]] = {}
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     estimates: list[dict[str, Any]] = []
     for identity, child, usage, estimate in records:
-        if identity in seen:
+        if identity in observed:
             continue
-        seen.add(identity)
+        observed[identity] = usage
         kind = estimate.get("activity")
         if not isinstance(kind, str) or kind not in CATEGORIES:
             kind = "unknown"
@@ -64,11 +74,16 @@ def request_metrics(
         groups["activity", kind].append(usage)
         estimates.append(estimate)
     result: dict[str, Any] = {
-        "requests": len(seen),
+        "requests": len(observed),
+        **_observed(list(observed.values())),
         "actor": {},
         "activity": {},
         "input_estimates": _total(estimates, ESTIMATES),
     }
     for (scope, name), values in groups.items():
-        result[scope][name] = {"requests": len(values), **_total(values, DETAILS)}
+        result[scope][name] = {
+            "requests": len(values),
+            **_total(values, DETAILS),
+            **_observed(values),
+        }
     return result

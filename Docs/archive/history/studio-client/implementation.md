@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 任务用量回执不完整时保留已知下限
+
+最终包回读长任务时发现，110 次调用中最后一次服务请求没有提供计数，导致整张累计面板都显示横线。新增只读的部分用量字段后，任务总览、执行者和用途分别显示有回执的部分，缺失值没有填成零，也不会计算缺失费用。兼容旧服务。用量、权限可见性与契约专项 20 项，客户端 9 项，契约脚本 8 项通过。
+
 ## 2026-12-15 联合评审的结论与多工作区阶段成果
 
 联席评审的原始结论有 464 个字符和六条后续处置建议。旧气泡只显示前一小段，用户无法从该条消息看到完整结论。现在先显示决定与第一项建议，可以就地展开、收起全部内容。多个工作区同时交付时并列展示各自的简述和会话链接，使用有版本的通知摘要，无需预读多份历史。执行中断时不把修复前的验收意见当作最新原因。修复中文粗体标签挨着数字、百分号以及隐藏进程引用后遗留空标点的问题。用本轮实际通知和联席评审结论在 Electron 620 px 深色与 347 px 浅色窗口检查折叠、展开，发现并修正 160 字符通知截断时裸露半个记录编号的情况。相关客户端测试 127 项通过，截断与标点复查 9 项通过。[实机记录](../../verification/shared/harness-2026-12-15.md)
