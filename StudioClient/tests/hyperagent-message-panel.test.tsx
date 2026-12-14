@@ -239,6 +239,36 @@ it("shows a concise workspace update and opens its original conversation", async
   expect(log.queryByRole("button", { name: "Open workspace report" })).toBeNull();
 });
 
+it("keeps batched stage findings beside their corresponding workspace links without loading full transcripts", async () => {
+  const previews = ["Ledger", "Restore"].map(name => ({
+    kind: "message", id: name + "-result", workspace_id: name, session_id: "session-" + name,
+    workspace_name: name, version: 3, digest: "sha256:" + name,
+    label: name === "Ledger" ? "The invoice total changed." : "The last backup is incomplete.",
+  }));
+  const row = { id: "batch", objective_id: "release", purpose: "stage", state: "recorded",
+    source_count: 2, stage_previews: previews, published_at: "2026-12-05T02:00:00Z" };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [row] : [] }));
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} detail={{ id: "release" }} />);
+  const log = within(screen.getByRole("log"));
+  for (const item of previews) {
+    const button = await log.findByRole("button", { name: "Open workspace conversation · " + item.workspace_name });
+    expect(button.closest("section")?.textContent).toContain(item.label);
+  }
+  expect(bridge.request.mock.calls.some(([op]) => op === "getMessage")).toBe(false);
+});
+
+it("ends a clipped batched stage preview before a partial record ID", async () => {
+  const label = "The signed amounts differ.\n" + "**Ledger** ".repeat(11);
+  const source = { kind: "message", workspace_name: "Data", id: "one", session_id: "a", workspace_id: "wa",
+    label: label.slice(0, 155).padEnd(155) + "\n**H-" };
+  const row = { id: "notice", purpose: "stage", state: "recorded", source_count: 2, objective_id: "goal",
+    stage_previews: [source, { ...source, id: "two", session_id: "b", workspace_id: "wb", label: "No change." }] };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [row] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = await screen.findByText(/^The signed amounts differ/);
+  expect(bubble.textContent).toBe("The signed amounts differ.");
+});
+
 const delivered = {
   id: "delivered", objective_id: "rooms", state: "recorded", purpose: "final", source_count: 1,
   published_at: "2026-12-13T12:31:15Z", semantic_revision: 1,
@@ -754,6 +784,10 @@ it.each([
     "1 \u9879\u901a\u8fc7\uff0c\u7528\u65f6 0.207 \u79d2\u3002\u672a\u91cd\u8dd1\u5176\u4ed6\u6d4b\u8bd5\u3002"],
   ["a receipt label next to a failure", "2 failed, process_id: process_0916603b21084a6daca352d8811d1685. Not verified.",
     "2 failed. Not verified."],
+  ["a receipt before a result", "Run\uff0cprocess_id \x60process_0916603b21084a6daca352d8811d1685\x60\uff1a2 failed.",
+    "Run\uff1a2 failed."],
+  ["a parenthesized receipt", "2 failed\uff08process_id \x60process_0916603b21084a6daca352d8811d1685\x60\uff09.",
+    "2 failed."],
 ])("removes %s together with the internal process handle in an update", async (_, label, expected) => {
   const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
   const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };

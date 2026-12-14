@@ -18,8 +18,11 @@ import { Glyph } from "./ui";
 import { useTranslation } from "./i18n";
 import { openExternal, downloadFile } from "./bridge/channel-client";
 
-// CommonMark leaves a closing ** literal between punctuation and a Han character.
-const cjkLabel = /(?<!\*)\*\*(?!\s)([^*\r\n]+[\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f])\*\*(?=\p{Script=Han})/gu;
+// CommonMark leaves a closing ** literal after punctuation in compact CJK labels.
+const cjkLabel = new RegExp(
+  "(?<!\\*)\\*\\*(?!\\s)([^*\\r\\n]+(?:[\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f](?=\\*\\*[\\p{L}\\p{N}])" +
+  "|[%\uff05](?=\\*\\*\\p{Script=Han})))\\*\\*", "gu",
+);
 
 function strongLabels(node: Text, source: string): PhrasingContent[] {
   const { value, position } = node;

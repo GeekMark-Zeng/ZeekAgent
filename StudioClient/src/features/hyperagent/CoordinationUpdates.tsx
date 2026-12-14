@@ -6,7 +6,7 @@ import { number, record, records, text, type RecordValue } from "../../state/rec
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";
-import { briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
+import { briefWorkspaceReport, briefWorkspaceSummary, WorkspaceSessionLinks } from "./WorkspaceSummary";
 import { WorkspaceReplyContent, workspaceReplyProse } from "./WorkspaceReplyContent";
 import { ConfirmWorkspace } from "./ConfirmWorkspace";
 import { openNoticeWorkspace } from "./workspace-navigation";
@@ -160,6 +160,23 @@ function ExecutionUpdate({ row, open }: { row: RecordValue; open: boolean }) {
   </CoordinatorReply>;
 }
 
+function StageFindings({ sources }: { sources: RecordValue[] }) {
+  // Notification excerpts are revision-pinned. A batch should not have to open
+  // each workspace or load its full answer to show what actually changed.
+  return <div className="hyper-stage-findings">{sources.map(source => {
+    const body = briefWorkspaceReport(workspaceReplyProse(source.label))
+      .replace(/(?:\*\*|\x60)/gu, "").replace(/^\s*[-*+]\s+/gmu, "").trim();
+    // Historical notification labels stop at 160 Unicode characters without
+    // a marker. Preserve complete sentences even when removing markup shortens a clip.
+    const clipped = Array.from(text(source.label)).length === 160 && !/[.!?\u3002\uff01\uff1f\u2026]$/u.test(body);
+    const excerpt = briefWorkspaceSummary(clipped && body ? body + "\u2026" : body, 126);
+    return <section key={JSON.stringify([source.session_id, source.id, source.version])}>
+      <WorkspaceSessionLinks sources={[source]} />
+      {excerpt && <p className="hyper-reply-excerpt" data-no-i18n>{excerpt}</p>}
+    </section>;
+  })}</div>;
+}
+
 function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   const t = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -175,7 +192,7 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
     {row.source_count !== 1 && <strong>{t("Workspace results")}</strong>}
     {previews.length === 1 && <WorkspaceReplyContent source={previews[0]} brief
       fallback={text(previews[0].label)} />}
-    <WorkspaceSessionLinks sources={links} />
+    {previews.length > 1 ? <StageFindings sources={links} /> : <WorkspaceSessionLinks sources={links} />}
     {expanded && sources.hasOlder && <button type="button" className="text-button hyper-reply-link"
       disabled={sources.loadingOlder} onClick={() => void sources.loadOlder()}>
       {t(sources.loadingOlder ? "Loading…" : "Load more workspaces")}

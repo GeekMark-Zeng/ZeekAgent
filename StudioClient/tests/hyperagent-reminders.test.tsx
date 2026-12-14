@@ -67,6 +67,20 @@ it("summarizes a final blocker and links to the workspace inside the coordinator
   expect(bridge.request).not.toHaveBeenCalled();
 });
 
+it("does not present a past review as the cause of a later interrupted run", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <UnacceptedDelivery objective={{ id: "goal", synthesis: { workspace_assessments: [{
+      task_id: "work", workspace_name: "Harbor", status: "failed",
+      blocker: "Old verification result before the repair.",
+      result: { ...source, kind: "result", excerpt: "The repair is ready." },
+    }], status: "blocked", reason: "workspace_acceptance_incomplete" } }} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.queryByText(/Old verification result/)).toBeNull();
+  expect(screen.getByText("Execution stopped before verification could finish.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open workspace conversation · Harbor" })).toBeTruthy();
+});
+
 it.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
   "keeps the objective toolbar, progress and composer controls inside a compact desktop window",
   async () => {

@@ -11,12 +11,12 @@ const processLabel = new RegExp(
   String.raw`\bprocess_id(?:[ \t]*[:=\uff1a][ \t]*|[ \t]+)${processHandle}`, "giu",
 );
 const terminalLabel = new RegExp(
-  String.raw`[,\uff0c][ \t]*${processLabel.source}(?=[ \t]*(?:[\uff1b\u3002;.!?\n]|$))`, "giu",
+  String.raw`[,\uff0c][ \t]*${processLabel.source}(?=[ \t]*(?:[\uff1a\uff1b\u3002:;.!?\n]|$))`, "giu",
 );
 const executorClause = new RegExp(
   String.raw`(\u8fd0\u884c)[ \t]*\u7531[ \t]*${processHandle}[ \t]*\u6267\u884c(?=\s*[,\uff0c\u3002])`, "gu",
 );
-const commandContext = /[(\uff08]\s*(?:cwd\s*=\s*[^;\uff1b()\uff08\uff09\n]+[;\uff1b]\s*)?process_id\s*[:=\uff1a]\s*\x60?process_[a-f0-9]{32}\x60?\s*[)\uff09]/giu;
+const commandContext = /[(\uff08]\s*(?:cwd\s*=\s*[^;\uff1b()\uff08\uff09\n]+[;\uff1b]\s*)?process_id(?:\s*[:=\uff1a]\s*|[ \t]+)\x60?process_[a-f0-9]{32}\x60?\s*[)\uff09]/giu;
 const trailingReceipt = /[,\uff0c]\s*\x60?process_[a-f0-9]{32}\x60?(?=\s*[)\uff09])/giu;
 const processTail = new RegExp(
   "[,\\uff0c]\\s*(?:(?:final |verification )?(?:process|receipt)|" +
@@ -182,9 +182,8 @@ export function briefWorkspaceReport(value: string) {
   }).join("");
 }
 
-export function briefWorkspaceSummary(value: unknown) {
+export function briefWorkspaceSummary(value: unknown, limit = summaryLimit) {
   const summary = text(value).trim();
-  const limit = summaryLimit;
   const characters = Array.from(summary.slice(0, limit * 2));
   if (characters.length <= limit && !summary.endsWith("\u2026")) return summary;
   const excerpt = characters.slice(0, limit - 1).join("");

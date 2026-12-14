@@ -153,6 +153,12 @@ describe("Markdown and code rendering", () => {
     const html = renderToStaticMarkup(<MarkdownMessage text={phrase} streaming />);
     expect(html).toContain(`<strong>${label}</strong>${note}`);
   });
+  it("keeps compact audit labels and threshold values readable inside list items", () => {
+    const { container } = render(<MarkdownMessage
+      text={"- **\u9884\u671f\uff1a**3 \u884c\n- \u9519\u8bef\u7387**\u9ad8\u4e8e 1%**\u65f6\u56de\u9000"} />);
+    expect(Array.from(container.querySelectorAll("li strong"), node => node.textContent))
+      .toEqual(["\u9884\u671f\uff1a", "\u9ad8\u4e8e 1%"]);
+  });
   it("keeps escaped markers, code and links intact alongside a strong label", () => {
     const literal = phrase.replaceAll("*", "\\*");
     const text = [

@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 联合评审的结论与多工作区阶段成果
+
+联席评审的原始结论有 464 个字符和六条后续处置建议。旧气泡只显示前一小段，用户无法从该条消息看到完整结论。现在先显示决定与第一项建议，可以就地展开、收起全部内容。多个工作区同时交付时并列展示各自的简述和会话链接，使用有版本的通知摘要，无需预读多份历史。执行中断时不把修复前的验收意见当作最新原因。修复中文粗体标签挨着数字、百分号以及隐藏进程引用后遗留空标点的问题。用本轮实际通知和联席评审结论在 Electron 620 px 深色与 347 px 浅色窗口检查折叠、展开，发现并修正 160 字符通知截断时裸露半个记录编号的情况。相关客户端测试 127 项通过，截断与标点复查 9 项通过。[实机记录](../../verification/shared/harness-2026-12-15.md)
+
 ## 2026-12-15 批量工单的逐项确认
 
 多张工单同时等待选择工作区时，气泡按原目标、输入修订、待选项 ID 和版本匹配。单一候选可以在对应气泡直接确认，同时显示工单摘要和完整目录。没有批量授权入口。多候选、过期和接续请求保留原来的操作。会话定向回归 10 项通过，另以 347 和 620 像素宽度检查 Electron 的浅色和深色布局。

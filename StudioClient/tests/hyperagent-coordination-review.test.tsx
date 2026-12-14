@@ -210,6 +210,27 @@ it("presents a single compact delivery bubble without fetching the paged report"
   expect(bridge.request).not.toHaveBeenCalled();
 });
 
+it("keeps the rest of the decision and ordered handoff actions accessible in its bubble", () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const receipt = { id: "summary", synthesis: { status: "verified",
+    summary: "Hold the release. " + "A recorded finding. ".repeat(15) + "The last backup is invalid.",
+    next_steps: ["Keep the original backup.", "Verify recovery before deployment."],
+  } };
+  render(<PreferencesProvider><ClientTestContext value={clientContext()}>
+    <DeliveryReceipt current conversational receipt={receipt} />
+  </ClientTestContext></PreferencesProvider>);
+  expect(screen.getByText(/^Hold the release/).textContent!.length).toBeLessThanOrEqual(220);
+  expect(screen.queryByText(/last backup is invalid/)).toBeNull();
+  const show = screen.getByRole("button", { name: "Show full conclusion" });
+  expect(show.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(show);
+  expect(screen.getByText(/last backup is invalid/)).toBeTruthy();
+  expect(screen.getAllByRole("listitem").map(item => item.textContent)).toEqual(receipt.synthesis.next_steps);
+  fireEvent.click(screen.getByRole("button", { name: "Collapse conclusion" }));
+  expect(screen.queryByText(/last backup is invalid/)).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
 it("states the workspace count without referring to an attached report", () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const receipt = { id: "rollup", synthesis: { status: "verified",

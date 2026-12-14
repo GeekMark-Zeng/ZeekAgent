@@ -227,6 +227,26 @@
   text-align: start;
 }
 .hyper-reply-link svg { flex: none; }
+.hyper-stage-findings, .hyper-stage-findings section, .hyper-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.hyper-stage-findings section { gap: var(--space-1); }
+.hyper-stage-findings p { white-space: normal; }
+.hyper-next-action {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.hyper-next-action svg { margin-block-start: 0.28em; flex: none; color: var(--blue); }
+.hyper-decision ol { margin: 0; padding-inline-start: 1.6em; }
+.hyper-decision li + li { margin-block-start: var(--space-2); }
+.hyper-decision li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hyper-decision .markdown-body > :first-child { margin-block-start: 0; }
+.hyper-decision .markdown-body > :last-child { margin-block-end: 0; }
 .hyper-pending-choice { max-width: 100%; align-self: flex-start; }
 .hyper-pending-choice span {
   min-width: 0;

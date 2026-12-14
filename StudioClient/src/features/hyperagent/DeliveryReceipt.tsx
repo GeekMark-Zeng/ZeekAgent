@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
+import { MarkdownMessage } from "../../MarkdownMessage";
 import { number, record, records, text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
@@ -13,18 +14,33 @@ export function UnacceptedDelivery({ objective }: { objective: RecordValue }) {
   const t = useTranslation();
   const decision = record(objective.synthesis);
   const workspaces = records(decision.workspace_assessments);
-  const blocker = workspaces.find(workspace => text(workspace.blocker))?.blocker;
-  const summary = briefWorkspaceSummary(decision.summary || blocker);
+  const summary = briefWorkspaceSummary(decision.summary);
+  const gaps = new Map<string, RecordValue[]>();
+  for (const workspace of workspaces) {
+    if (workspace.status === "completed") continue;
+    // Failures may follow a repair. The last review can describe a previous copy.
+    const reason = workspace.status === "failed" || workspace.status === "cancelled"
+      ? t("Execution stopped before verification could finish.")
+      : workspace.blocker === "Some observations lack a complete verification scenario and matching assertions."
+        ? t("Some observations lack a complete verification scenario and matching assertions.")
+        : briefWorkspaceSummary(workspace.blocker);
+    if (reason) gaps.set(reason, [...(gaps.get(reason) ?? []), record(workspace.result)]);
+  }
   return (
     <CoordinatorReply id={`unaccepted-${text(objective.id)}`} sentAt={text(objective.updated_at)}>
       <header className="hyper-reply-status" data-tone="attention">
         <Glyph name="warning" size={15} /> <strong>{t("Delivery did not pass acceptance")}</strong>
       </header>
-      {summary ? <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>
-        : <p className="hyper-reply-excerpt">
-          {t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted.")}
-        </p>}
-      <WorkspaceSessionLinks sources={workspaces.map(workspace => record(workspace.result))} />
+      {!summary && gaps.size ? [...gaps].map(([reason, sources]) => <section key={reason}>
+        <p className="hyper-reply-excerpt" data-no-i18n>{reason}</p>
+        <WorkspaceSessionLinks sources={sources} />
+      </section>) : <>
+        {summary ? <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>
+          : <p className="hyper-reply-excerpt">
+            {t("Workspace execution has finished. Required evidence is incomplete, so this delivery is not accepted.")}
+          </p>}
+        <WorkspaceSessionLinks sources={workspaces.map(workspace => record(workspace.result))} />
+      </>}
     </CoordinatorReply>
   );
 }
@@ -50,6 +66,33 @@ function ReceiptWorkspaces({ id, epoch }: { id: string; epoch: string }) {
     {open && !page.error && page.hasOlder && <button type="button" className="text-button"
       disabled={page.loadingOlder} onClick={() => void page.loadOlder()}>
       {t(page.olderError ? "Retry" : page.loadingOlder ? "Loading…" : "Load more workspaces")}
+    </button>}
+  </>;
+}
+
+function Conclusion({ original, summary, next }: { original: string; summary: string; next: unknown }) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const steps = Array.isArray(next) ? next.map(step => text(step).trim()).filter(Boolean) : [];
+  const expandable = !!steps.length || original.trim() !== summary;
+  const lead = steps.length ? summary.match(/^.{12,}?(?:[\u3002\uff01\uff1f]|[.!?](?=\s|$))/u)?.[0] : "";
+  return <>
+    {open && expandable ? <div className="hyper-decision" data-no-i18n>
+      <MarkdownMessage text={original} />
+      {!!steps.length && <>
+        <strong>{t("Suggested next steps")}</strong>
+        <ol>{steps.map((step, i) => <li key={i}><MarkdownMessage text={step} /></li>)}</ol>
+      </>}
+    </div> : <>
+      <p className="hyper-reply-excerpt" data-no-i18n>{lead || summary}</p>
+      {!!steps.length && <p className="hyper-next-action" data-no-i18n>
+        <Glyph name="right" size={14} /> {briefWorkspaceSummary(steps[0], 132)}
+      </p>}
+    </>}
+    {expandable && <button type="button" className="text-button hyper-reply-link"
+      aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Glyph name={open ? "caret" : "chevron"} size={12} />
+      {t(open ? "Collapse conclusion" : "Show full conclusion")}
     </button>}
   </>;
 }
@@ -92,7 +135,8 @@ export function DeliveryReceipt({ receipt, current, completion, lookupEpoch, con
       {direct && !summary && !soleReply && <p className="hyper-reply-excerpt">
         {t("I've finished the work.")}
       </p>}
-      {summary && <p className="hyper-reply-excerpt" data-no-i18n>{summary}</p>}
+      {summary && <Conclusion key={text(receipt.id)} original={count ? summary : original}
+        summary={summary} next={decision.next_steps} />}
       {soleReply && <WorkspaceReplyContent source={soleReply} brief textOnly
         fallback={direct ? t("I've finished the work.") : undefined} />}
       {skipped > 0 && <small className="hyper-muted">
