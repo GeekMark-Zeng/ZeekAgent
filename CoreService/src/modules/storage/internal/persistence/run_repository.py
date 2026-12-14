@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Any, Literal, NamedTuple, Never
 
 from pydantic import JsonValue
-from sqlalchemy import bindparam, func, literal_column, or_, select, update
+from sqlalchemy import Integer, bindparam, func, literal_column, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -178,7 +178,7 @@ async def read_run_collection(
 ) -> list[dict[str, JsonValue]]:
     # SQLite serializes these inserts. At the same clock tick the random resource IDs
     # have no ordering semantics, and the admission events may have expired already.
-    insertion = literal_column("rowid")
+    insertion = literal_column("rowid", Integer)
     if collection == "inputs":
         values = (
             await transaction.connection.execute(

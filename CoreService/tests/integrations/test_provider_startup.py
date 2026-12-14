@@ -17,17 +17,18 @@ async def test_cold_chat_adapter_initialization_leaves_the_event_loop_responsive
 ):
     import langchain_openai as models
 
-    original = models.ChatOpenAI
+    original = models.ChatOpenAI.__init__
     started = threading.Event()
     release = threading.Event()
 
-    def slow_constructor(**kwargs):
+    def slow_constructor(self, *args, **kwargs):
         started.set()
         release.wait(0.8)
-        return original(**kwargs)
+        original(self, *args, **kwargs)
 
     if stage == "model":
-        monkeypatch.setattr(models, "ChatOpenAI", slow_constructor)
+        # The managed adapter subclasses ChatOpenAI and can already be imported.
+        monkeypatch.setattr(models.ChatOpenAI, "__init__", slow_constructor)
     else:
 
         class SlowClient(httpx2.AsyncClient):
@@ -49,7 +50,7 @@ async def test_cold_chat_adapter_initialization_leaves_the_event_loop_responsive
 
     task = asyncio.create_task(open_model())
     try:
-        await asyncio.to_thread(started.wait, 2)
+        assert await asyncio.to_thread(started.wait, 2), "The real constructor was not reached"
         assert not task.done(), "Model initialization blocked all concurrent HTTP handling"
     finally:
         release.set()

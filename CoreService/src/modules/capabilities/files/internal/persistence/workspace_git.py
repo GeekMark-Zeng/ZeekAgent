@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -52,6 +53,30 @@ def git(
     executable = shutil.which("git")
     if executable is None:
         raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is unavailable.", 503)
+    return _invoke(
+        executable,
+        root,
+        args,
+        control,
+        required=required,
+        max_bytes=max_bytes,
+        input_data=input_data,
+        extra_environment=extra_environment,
+    )
+
+
+def _invoke(
+    executable: str,
+    root: Path,
+    args: list[str],
+    control: CaptureControl,
+    *,
+    required: bool = True,
+    max_bytes: int = 32 * 1024 * 1024,
+    input_data: bytes | None = None,
+    extra_environment: dict[str, str] | None = None,
+) -> bytes:
+    control.check()
     environment = {
         key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")
     }
@@ -61,9 +86,9 @@ def git(
     with (
         tempfile.TemporaryFile() as output,
         tempfile.TemporaryFile() as errors,
-        tempfile.TemporaryFile() as input_file,
+        tempfile.TemporaryFile() if input_data is not None else nullcontext() as input_file,
     ):
-        if input_data is not None:
+        if input_data is not None and input_file is not None:
             input_file.write(input_data)
             input_file.seek(0)
         process = subprocess.Popen(
@@ -77,7 +102,7 @@ def git(
                 str(root),
                 *args,
             ],
-            stdin=input_file if input_data is not None else subprocess.DEVNULL,
+            stdin=input_file if input_file is not None else subprocess.DEVNULL,
             stdout=output,
             stderr=errors,
             env=environment,
@@ -93,7 +118,13 @@ def git(
                     raise ServiceError(
                         ErrorCode.CAPACITY_EXCEEDED, "Git output exceeded its limit.", 413
                     )
-                control.stop.wait(0.02)
+                if os.name == "nt":
+                    # A process handle wakes on exit. Keep the cancellation polling bound.
+                    with suppress(subprocess.TimeoutExpired):
+                        process.wait(timeout=0.02)
+                else:
+                    control.stop.wait(0.02)
+            control.check()
             output.seek(0)
             data = output.read(max_bytes + 1)
             if len(data) > max_bytes:
@@ -112,13 +143,15 @@ def git(
 
 
 def inspect_repository(root: Path, control: CaptureControl, *, expected_git: bool) -> Repository:
-    if shutil.which("git") is None:
+    executable = shutil.which("git")
+    if executable is None:
         if expected_git:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is unavailable.", 503)
         return Repository("snapshot")
     # Git emits the worktree flag, the relative path to its root (empty at the
     # root), and the commit if HEAD exists. No user-supplied path needs parsing.
-    location = git(
+    location = _invoke(
+        executable,
         root,
         ["rev-parse", "--is-inside-work-tree", "--show-cdup", "--revs-only", "HEAD"],
         control,
@@ -135,8 +168,10 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
         # ignored-directory rule must not silently turn this explicit workspace into an empty tree.
         parent_head = location[2].decode("ascii") if len(location) > 2 else None
         return Repository("snapshot", parent_head, "git_subdirectory_snapshot")
-    sparse = git(root, ["config", "--bool", "core.sparseCheckout"], control, required=False).strip()
-    entries = git(root, ["ls-files", "--stage", "-z"], control).split(b"\0")
+    sparse = _invoke(
+        executable, root, ["config", "--bool", "core.sparseCheckout"], control, required=False
+    ).strip()
+    entries = _invoke(executable, root, ["ls-files", "--stage", "-z"], control).split(b"\0")
     if sparse == b"true" or any(entry.startswith(b"160000 ") for entry in entries if entry):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
@@ -147,13 +182,17 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
         raise ServiceError(ErrorCode.MERGE_CONFLICT, "Resolve the Git index conflicts first.", 409)
     candidates = frozenset(
         os.fsdecode(path)
-        for path in git(
-            root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], control
+        for path in _invoke(
+            executable,
+            root,
+            ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            control,
         ).split(b"\0")
         if path
     )
     if candidates:
-        attributes = git(
+        attributes = _invoke(
+            executable,
             root,
             ["check-attr", "-z", "--stdin", "filter"],
             control,
@@ -163,7 +202,9 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "Git LFS is not supported in V1 copies.", 422
             )
-    head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
+    head = _invoke(
+        executable, root, ["rev-parse", "--verify", "HEAD"], control, required=False
+    ).strip()
     if not head:
         return Repository("snapshot", diagnostic="git_unborn_snapshot", candidates=candidates)
     return Repository("worktree", head.decode("ascii"), candidates=candidates)

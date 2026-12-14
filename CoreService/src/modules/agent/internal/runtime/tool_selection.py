@@ -11,6 +11,7 @@ from langchain_core.tools import BaseTool
 from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
 
 if TYPE_CHECKING:
+    from zeekagent.domain.runs import RunConfiguration
     from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 
 CORE = frozenset(
@@ -44,6 +45,23 @@ ASSIGNMENT = re.compile(
     r"|\u5b50\u4efb\u52a1|\u5b50\u667a\u80fd\u4f53|\u5b50\s*agent|\u59d4\u6d3e",
     re.I,
 )
+REMOVAL = re.compile(
+    r"\b(?:delet(?:e|ing|ion)|remov(?:e|ing|al)|rename)s?\b|\u5220\u9664|\u79fb\u9664", re.I
+)
+
+
+def removal_check(config: "RunConfiguration") -> bool:
+    """A configured review can specify the operation even when the turn says 'continue'."""
+    verification = config.pipeline.get("verification")
+    if not isinstance(verification, dict) or not verification.get("enabled", True):
+        return False
+    checks = verification.get("checks")
+    return isinstance(checks, list) and any(
+        isinstance(check, dict)
+        and check.get("enabled", True)
+        and REMOVAL.search(str(check.get("instructions") or ""))
+        for check in checks
+    )
 
 
 def recent_selection(messages: list[Any], invocation: str) -> set[str]:
@@ -133,7 +151,14 @@ async def select_tools(
     if (
         config.required_delegations
         or ASSIGNMENT.search(text)
-        or (not policy.sim and intent.get("complexity") == "complex")
+        or (
+            not policy.sim
+            and (
+                config.execution_limit
+                or intent.get("intent") == "research"
+                or intent.get("complexity") == "complex"
+            )
+        )
     ):
         selected.add("start_agent_task")
     if (
@@ -155,7 +180,7 @@ async def select_tools(
         selected.update({"get_process", "stop_process"})
     if request.state.get("zeek_loaded_skills") or (not policy.sim and config.skills):
         selected.add("use_skill")
-    if re.search(r"\b(delete|remove|rename)\b|\u5220\u9664", text, re.I):
+    if REMOVAL.search(text) or (not policy.sim and removal_check(config)):
         selected.add("delete_file")
     if re.search(r"\bweb (?:search|research)|https?://|\u8054\u7f51|\u7f51\u4e0a", text, re.I):
         selected.update({"web_fetch", "web_search"})
