@@ -98,8 +98,21 @@ async def claim(host_id: str, request: Request, host: PairedHost) -> dict[str, A
     try:
         if current != host_id or set(body) != {"execution_id"}:
             raise ValueError("Invalid browser claim.")
-        return host.claim(body["execution_id"], current)
+        return host.claim(
+            body["execution_id"], current, request.headers.get("x-zeek-browser-claim")
+        )
     except (ValueError, PermissionError) as error:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, str(error), 409) from error
+
+
+@router.post("/browser-executions/{execution_id}/claim-failure")
+async def claim_failure(execution_id: str, request: Request, host: PairedHost) -> Any:
+    current = epoch(request, host)
+    try:
+        return await host.claim_failure(
+            execution_id, current, request.headers.get("x-zeek-browser-claim", "")
+        )
+    except PermissionError as error:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, str(error), 409) from error
 
 

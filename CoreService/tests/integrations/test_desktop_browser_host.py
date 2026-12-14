@@ -303,6 +303,82 @@ async def test_committed_browser_receipt_replays_while_new_reports_wait_for_capa
         await asyncio.gather(*pending)
 
 
+@pytest.mark.parametrize("delivered", [False, True], ids=["request-lost", "reply-lost"])
+async def test_lost_claim_ends_before_browser_admission_without_replay(tmp_path, delivered):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from zeekagent.modules.service.internal.api.browser_hosts import router
+
+    host, epoch = paired()
+    app = FastAPI()
+    app.state.browser_host = host
+    app.include_router(router)
+    sink = AsyncMock()
+    running = asyncio.create_task(
+        DesktopBrowserExecutor(tmp_path, host, lambda: {}, None).run(
+            [json.dumps({"entry_path": "index.html", "input_paths": ["index.html"]})],
+            tmp_path,
+            sink,
+            timeout_seconds=3,
+            max_output_bytes=100000,
+        )
+    )
+    identifier = (await host.events.get())["execution_id"]
+    attempt = "b" * 32
+    try:
+        headers = {
+            "x-zeek-browser-key": "private",
+            "x-zeek-browser-epoch": epoch,
+            "x-zeek-browser-claim": attempt,
+        }
+        async with AsyncClient(
+            transport=ASGITransport(app), base_url="http://127.0.0.1/api/v1/", headers=headers
+        ) as client:
+            if delivered:
+                claim = await client.post(
+                    f"browser-hosts/{epoch}/claims", json={"execution_id": identifier}
+                )
+                assert claim.status_code == 200
+            stopped = await client.post(f"browser-executions/{identifier}/claim-failure", json={})
+            assert stopped.status_code == 200 and stopped.json() == {"continue": True}
+        result = await running
+        assert result.exit_code == 1
+        assert json.loads(result.stdout)["failure_phase"] == "preparation"
+        assert [
+            json.loads(call.args[1])["kind"]
+            for call in sink.await_args_list
+            if call.args[0] == "stderr"
+        ] == ["fatal"]
+        with pytest.raises(PermissionError):
+            host.claim(identifier, epoch, attempt)
+    finally:
+        running.cancel()
+        await asyncio.gather(running, return_exceptions=True)
+
+
+async def test_claim_failure_cannot_replace_another_attempt_or_an_admitted_report(tmp_path):
+    host, epoch = paired()
+    job = host.submit(tmp_path, {}, {})
+    attempt = "b" * 32
+    host.claim(job.id, epoch, attempt)
+    with pytest.raises(PermissionError):
+        await host.claim_failure(job.id, epoch, "c" * 32)
+    with pytest.raises(PermissionError):
+        await host.claim_failure(job.id, "stale", attempt)
+    ready = {"sequence": 1, "kind": "ready", "payload": {}}
+    sending = asyncio.create_task(host.report(job.id, epoch, ready))
+    try:
+        _, reply = await job.next_report()
+        with pytest.raises(PermissionError):
+            await host.claim_failure(job.id, epoch, attempt)
+        reply.set_result({"continue": True})
+        assert await sending == {"continue": True}
+    finally:
+        host.close(job)
+        await asyncio.gather(sending, return_exceptions=True)
+
+
 async def test_early_failure_acknowledges_once_without_starting_the_adopted_service(tmp_path):
     host, epoch = paired()
     application = Mock(open=AsyncMock(), close=AsyncMock())

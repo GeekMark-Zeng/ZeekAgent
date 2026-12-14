@@ -110,6 +110,17 @@ def task_text(source: "FileToolMiddleware", request: ModelRequest[Any]) -> str:
     )
 
 
+def browser_entry(request: ModelRequest[Any]) -> bool:
+    """Consider only the service's already authorized root listing, never file contents."""
+    system = request.system_message
+    briefs = system.additional_kwargs.get("zeek_project_brief", []) if system else []
+    return any(
+        entry.get("kind") == "file" and entry.get("path") in {"index.htm", "index.html"}
+        for brief in briefs
+        for entry in brief["snapshot"]["root_entries"]
+    )
+
+
 async def select_tools(
     source: "FileToolMiddleware", request: ModelRequest[Any]
 ) -> tuple[ModelRequest[Any], frozenset[str] | None]:

@@ -203,10 +203,18 @@ export class BrowserHost {
             const controller = new AbortController();
             const executionSignal = AbortSignal.any([signal, controller.signal]);
             const { claim, ...io } = browserExecutionChannel(pair, id, executionSignal);
+            let admitted = false;
             const done = claim()
-              .then(admission => this.native.run(id, admission, io, executionSignal, proxyRules))
-              .catch(() => {
-                if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable");
+              .then(admission => {
+                admitted = true;
+                return this.native.run(id, admission, io, executionSignal, proxyRules);
+              })
+              .catch(error => {
+                if (!controller.signal.aborted) this.diagnostics?.record("browser_execution_unavailable", {
+                  phase: admitted ? "execution" : "claim",
+                  category: error instanceof ServiceError ? error.detail.code : "unavailable",
+                  status: typeof error?.status === "number" ? error.status : 0,
+                });
               });
             this.tasks.set(id, { controller, done });
             void done.finally(() => this.tasks.delete(id));

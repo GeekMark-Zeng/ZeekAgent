@@ -16,7 +16,11 @@ from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_ca
 from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
 from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
-from zeekagent.modules.agent.internal.runtime.tool_selection import select_tools, task_text
+from zeekagent.modules.agent.internal.runtime.tool_selection import (
+    browser_entry,
+    select_tools,
+    task_text,
+)
 from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
 from zeekagent.modules.context.api.project_context import append_project_context
 from zeekagent.modules.execution.api.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
@@ -87,7 +91,30 @@ async def prepare_tool_request(
             ]
         )
         return request, frozenset(), frozenset()
+    candidates = request.tools
     request, discoverable = await select_tools(source, request)
+    inspected = False
+    if (
+        discoverable
+        and "run_browser" in discoverable
+        and source.read_view is None
+        and source.configuration.execution_limit
+        and source.configuration.harness
+        and not source.configuration.harness.sim
+    ):
+        # A delegated check can describe a business result without naming the browser.
+        # Reuse the authorized brief and keep the original tool order before native preflight.
+        request = await append_project_context(source, request)
+        inspected = True
+        if browser_entry(request):
+            discoverable = discoverable - {"run_browser"}
+            request = request.override(
+                tools=[
+                    tool
+                    for tool in candidates
+                    if not isinstance(tool, BaseTool) or tool.name not in discoverable
+                ]
+            )
     request = await source.execution_preflight.apply(source, request)
     if discoverable is not None:
         # A later grant cannot convert a guess into a call in a reduced tool view.
@@ -97,7 +124,9 @@ async def prepare_tool_request(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]
         )
     if source.read_view is None:
-        return await append_project_context(source, request), deferred, discoverable
+        if not inspected:
+            request = await append_project_context(source, request)
+        return request, deferred, discoverable
     blocks = (
         [dict(block) for block in request.system_message.content_blocks]
         if request.system_message

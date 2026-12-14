@@ -75,6 +75,45 @@ it("requires an explicit boolean acknowledgement before another browser action",
   await expect(channel.report("intent", { index: 0 })).rejects.toMatchObject({ status: 409 });
 });
 
+it("keeps a one-shot browser claim off a previously idle connection", async () => {
+  let idle: Socket | undefined;
+  let claim: Socket | undefined;
+  const client = await coreServer((req, res) => {
+    req.resume();
+    if (req.url?.endsWith("/register")) {
+      idle = req.socket;
+      json(res, { epoch: "a".repeat(48) });
+    } else {
+      claim = req.socket;
+      json(res, { execution_id: "b".repeat(48), owner: {}, scenario: {} });
+    }
+  });
+  const signal = new AbortController().signal;
+  const pair = await pairBrowser(client, "test-pair", {}, signal);
+  await browserExecutionChannel(pair, "b".repeat(48), signal).claim();
+  expect(claim).toBeDefined();
+  expect(claim).not.toBe(idle);
+});
+
+it("reports a lost claim reply with the same attempt identity without replaying the claim", async () => {
+  const calls: string[] = [];
+  const attempts: unknown[] = [];
+  const client = await coreServer((req, res) => {
+    const name = req.url?.split("/").pop() || "";
+    calls.push(name);
+    attempts.push(req.headers["x-zeek-browser-claim"]);
+    req.resume();
+    if (name === "claims") req.once("end", () => req.socket.destroy());
+    else json(res, { continue: true });
+  });
+  const pair = { client, epoch: "a".repeat(48), key: "test-pair" };
+  const channel = browserExecutionChannel(pair, "b".repeat(48), new AbortController().signal);
+  await expect(channel.claim()).rejects.toBeDefined();
+  expect(calls).toEqual(["claims", "claim-failure"]);
+  expect(attempts[0]).toMatch(/^[a-f0-9]{32}$/);
+  expect(attempts[1]).toBe(attempts[0]);
+});
+
 it("preserves the failure receipt without repeating an interrupted application write", async () => {
   const calls: string[] = [];
   let arrived!: () => void;

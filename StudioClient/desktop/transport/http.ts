@@ -13,29 +13,30 @@ import { requestLane, transportCapacity, type TransportLane } from "./capacity";
 
 export const maximumResponseBytes = 32 * 1024 * 1024;
 export type RequestBody = Buffer | AsyncIterable<Uint8Array>;
+type SocketLane = TransportLane | "browserClaim";
 export class CoreClient {
   readonly endpoint: URL;
-  private readonly pools = new Map<TransportLane, http.Agent>();
+  private readonly pools = new Map<SocketLane, http.Agent>();
   private closed = false;
   constructor(endpoint: string) {
     this.endpoint = validateEndpoint(endpoint);
   }
 
-  private pool(lane: TransportLane) {
+  private pool(lane: SocketLane) {
     if (this.closed)
       throw failure("connection_closed", "This service connection is closed.");
     let agent = this.pools.get(lane);
     if (!agent) {
       const Agent =
         this.endpoint.protocol === "https:" ? https.Agent : http.Agent;
+      // Claims are single-use and cannot safely be replayed on a stale keep-alive socket.
+      const capacity = transportCapacity[lane === "browserClaim" ? "control" : lane].active;
       agent = new Agent({
-        keepAlive: true,
+        keepAlive: lane !== "browserClaim",
         // One internal browser-host event stream does not consume a renderer subscription slot.
-        maxSockets:
-          transportCapacity[lane].active + (lane === "stream" ? 1 : 0),
-        maxTotalSockets:
-          transportCapacity[lane].active + (lane === "stream" ? 1 : 0),
-        maxFreeSockets: transportCapacity[lane].active,
+        maxSockets: capacity + (lane === "stream" ? 1 : 0),
+        maxTotalSockets: capacity + (lane === "stream" ? 1 : 0),
+        maxFreeSockets: capacity,
         scheduling: "lifo",
       });
       this.pools.set(lane, agent);
@@ -58,7 +59,7 @@ export class CoreClient {
       signal: AbortSignal;
       totalTimeout?: number;
       readTimeout?: number;
-      lane?: TransportLane;
+      lane?: SocketLane;
     },
   ): Promise<IncomingMessage> {
     if (url.origin !== this.endpoint.origin)

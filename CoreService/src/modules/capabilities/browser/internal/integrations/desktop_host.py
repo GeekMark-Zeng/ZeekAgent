@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import re
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,6 +34,8 @@ class HostExecution:
     admission: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     report_space: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     claimed: bool = False
+    claim_attempt: str | None = None
+    declined: bool = False
     closed: bool = False
     sequence: int = 0
     last_kind: str = ""
@@ -195,18 +198,45 @@ class DesktopBrowserHost:
     def get(self, identifier: str, epoch: str) -> HostExecution:
         self.check_epoch(epoch)
         job = self.jobs.get(identifier)
-        if job is None or job.closed or job.epoch != epoch:
+        if job is None or job.closed or job.declined or job.epoch != epoch:
             raise PermissionError("The browser execution lease is unavailable.")
         return job
 
-    def claim(self, identifier: str, epoch: str) -> dict[str, Any]:
+    def claim(self, identifier: str, epoch: str, attempt: str | None = None) -> dict[str, Any]:
         job = self.get(identifier, epoch)
+        if attempt is not None and not re.fullmatch("[a-f0-9]{32}", attempt):
+            raise ValueError("Invalid browser claim identity.")
         if job.claimed:
             raise ValueError(
                 "The browser execution was already claimed; query its status, do not replay it."
             )
         job.claimed = True
+        job.claim_attempt = attempt
         return {"scenario": job.scenario, "owner": job.owner, "execution_id": job.id}
+
+    async def claim_failure(self, identifier: str, epoch: str, attempt: str) -> Any:
+        """Revoke a lost, single-use claim before the desktop has started a page."""
+        job = self.get(identifier, epoch)
+        if (
+            not re.fullmatch("[a-f0-9]{32}", attempt)
+            or (job.claimed and job.claim_attempt != attempt)
+            or job.sequence
+            or job.replies
+        ):
+            raise PermissionError("Browser preparation can no longer be declined.")
+        # Revoke synchronously. A delayed claim cannot start after a negative acknowledgement.
+        # Only the broker manufactures this first, terminal failure. No action is admitted.
+        job.declined = True
+        report = {
+            "sequence": 1,
+            "kind": "fatal",
+            "payload": {
+                "phase": "preparation",
+                "error": "The desktop did not receive the browser assignment. No page started.",
+            },
+        }
+        reply = await job.admit_report(1, "claim-failure", report)
+        return await asyncio.shield(reply) if reply is not None else {"continue": False}
 
     async def resource(self, identifier: str, epoch: str, path: str) -> bytes:
         job = self.get(identifier, epoch)

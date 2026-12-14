@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { CoreClient } from "../transport/http";
 
@@ -36,12 +37,16 @@ function jsonBytes(value: unknown) {
   return Buffer.from(JSON.stringify(value));
 }
 
-async function browserBytes(pair: BrowserPairing, path: string, signal: AbortSignal, body?: Buffer): Promise<Buffer> {
+async function browserBytes(
+  pair: BrowserPairing, path: string, signal: AbortSignal, body?: Buffer, attempt?: string,
+): Promise<Buffer> {
   signal.throwIfAborted();
   const response = await pair.client.open(new URL("/api/v1" + path, pair.client.endpoint), {
     method: body === undefined ? "GET" : "POST",
     signal,
+    ...(attempt ? { lane: "browserClaim", totalTimeout: 5000 } : {}),
     headers: {
+      ...(attempt ? { "x-zeek-browser-claim": attempt } : {}),
       "x-zeek-browser-key": pair.key,
       "x-zeek-browser-epoch": pair.epoch,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -112,7 +117,24 @@ export function browserExecutionChannel(pair: BrowserPairing, id: string, signal
     }
   }
   return {
-    claim: () => post<ClaimedVerification>(`/browser-hosts/${pair.epoch}/claims`, jsonBytes({ execution_id: id })),
+    async claim(): Promise<ClaimedVerification> {
+      const attempt = randomBytes(16).toString("hex");
+      try {
+        const payload = await browserBytes(
+          pair, `/browser-hosts/${pair.epoch}/claims`, signal, jsonBytes({ execution_id: id }), attempt,
+        );
+        const admission = JSON.parse(payload.toString());
+        if (admission?.execution_id !== id || !admission.owner || !admission.scenario)
+          throw new Error("The browser claim returned an invalid assignment.");
+        return admission;
+      } catch (error) {
+        if (!signal.aborted) {
+          // Report only the failed handshake. A conflicting claim or a ready page is irrevocable.
+          await browserBytes(pair, base + "/claim-failure", signal, jsonBytes({}), attempt).catch(() => {});
+        }
+        throw error;
+      }
+    },
     // The page can disappear while its final checkpoint still needs the service connection.
     closePageAccess: () => page.abort(pageClosed),
     resource: (path: string) => browserBytes(pair, base + "/resources?path=" + encodeURIComponent(path), pageAccess),
