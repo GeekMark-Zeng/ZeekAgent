@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 批量工单的逐项确认
+
+多张工单同时等待选择工作区时，气泡按原目标、输入修订、待选项 ID 和版本匹配。单一候选可以在对应气泡直接确认，同时显示工单摘要和完整目录。没有批量授权入口。多候选、过期和接续请求保留原来的操作。会话定向回归 10 项通过，另以 347 和 620 像素宽度检查 Electron 的浅色和深色布局。
+
 ## 2026-12-15 工作区结果摘要
 
 会议室实测中，去掉进程编号会残留空的执行者和标签，入口标题会脱离下一行命令，旧套件结果会挤掉本轮未重跑的范围。现在按短句处理进程来源，保留复测范围，使启动入口和命令一同显示。复放三条真实阶段成果及最终答复，检查了 347 和 620 像素两种宽度。消息面板 46 项通过，补充失败命令保护后复验相关 5 项通过。

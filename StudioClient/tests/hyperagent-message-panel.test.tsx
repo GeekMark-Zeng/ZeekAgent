@@ -281,7 +281,7 @@ it("offers the only current workspace as a direct confirmation without echoing t
   const open = vi.fn();
   const view = (version: number, enabled: boolean) =>
     <ConversationMessages objective="rooms" epoch="db" sent={0} revision={2} openObjective={open}
-      workspaceChoice={{ ...choice, version }} canSelectOriginal={enabled} />;
+      workspaceChoices={[{ ...choice, version }]} canSelectOriginal={enabled} />;
   const renderAgain = mount(view(4, true));
   const log = within(screen.getByRole("log"));
   await log.findByText("Which workspace should I use?");
@@ -308,6 +308,36 @@ it("offers the only current workspace as a direct confirmation without echoing t
     body: { database_epoch: "db", text: "ws" },
   });
   expect(calls[1][1]).toEqual(calls[0][1]);
+  expect(bridge.request.mock.calls.some(([op]) => op.startsWith("submitHyper"))).toBe(false);
+});
+
+it("lets the user confirm one exact destination in a batch without answering the other rows", async () => {
+  const choices = ["Docs", "Ledger", "Archive"].map((name, i) => ({
+    id: "pick-" + i, objective_id: "release", version: i + 2, input_revision: 1, state: "needs_choice",
+    outcome: "Review " + name, candidates: [{ id: "ws-" + i, name, root_path: "/work/" + name }],
+  }));
+  const notices = choices.map((choice, i) => ({
+    id: "notice-" + i, objective_id: "release", purpose: "workspace_choice", state: "pending",
+    semantic_revision: i + 2,
+    source: { id: choice.id, version: choice.version, kind: "target", label: choice.outcome },
+  }));
+  choices[2].candidates.push({ id: "other", name: "Old archive", root_path: "/work/other" });
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? notices : [] }));
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} revision={1} openObjective={vi.fn()}
+    workspaceChoices={[...choices].reverse()} canSelectOriginal />);
+  const path = await screen.findByText("/work/Ledger");
+  const log = within(screen.getByRole("log"));
+  expect(log.getAllByRole("button", { name: "Confirm workspace" })).toHaveLength(2);
+  expect(log.getByText("Which workspace should I use?")).toBeTruthy();
+  const bubble = within(path.closest<HTMLElement>(".message.assistant")!);
+  expect(bubble.getByText("Review Ledger")).toBeTruthy();
+  fireEvent.click(bubble.getByRole("button", { name: "Confirm workspace" }));
+  const calls = bridge.request.mock.calls.filter(([op]) => op === "answerHyperTargetResolution");
+  expect(calls.map(([, args]) => args)).toEqual([{
+    path: { objective_id: "release", resolution_id: "pick-1" },
+    headers: { "If-Match": '"3"', "Idempotency-Key": expect.any(String) },
+    body: { database_epoch: "db", text: "ws-1" },
+  }]);
   expect(bridge.request.mock.calls.some(([op]) => op.startsWith("submitHyper"))).toBe(false);
 });
 

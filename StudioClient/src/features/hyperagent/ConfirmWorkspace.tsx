@@ -6,8 +6,9 @@ import { Button } from "../../ui";
 import type { OpenNoticeObjective } from "./coordination-notices";
 import { resolveWorkspaceChoice, workspaceReply } from "./WorkspaceTargets";
 
-export function ConfirmWorkspace({ choice, candidate, epoch, openObjective }: {
+export function ConfirmWorkspace({ choice, candidate, epoch, openObjective, batch }: {
   choice: RecordValue; candidate: RecordValue; epoch: string; openObjective: OpenNoticeObjective;
+  batch?: boolean;
 }) {
   const t = useTranslation();
   const { api, connected } = useClient();
@@ -33,6 +34,8 @@ export function ConfirmWorkspace({ choice, candidate, epoch, openObjective }: {
   }
   return <div className="hyper-target-request">
     <span>{t("Should I start in {workspace}?").replace("{workspace}", () => text(candidate.name))}</span>
+    {batch && !!choice.outcome && <span className="hyper-confirm-description" data-no-i18n
+      title={text(choice.outcome)}>{text(choice.outcome)}</span>}
     <span data-no-i18n>{text(candidate.root_path)}</span>
     <div className="hyper-confirm-actions">
       <Button type="button" icon="check" primary disabled={busy || !connected} onClick={() => void confirm()}>

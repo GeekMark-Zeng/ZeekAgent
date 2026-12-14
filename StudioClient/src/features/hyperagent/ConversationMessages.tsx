@@ -29,7 +29,7 @@ function ReadMessageGroup({ row, conversation, epoch, anchor }: {
 export const ConversationMessages = memo(function ConversationMessages({
   conversation = "", objective, epoch, unread = [], unreadJump, watchTurn, onDelegated,
   sent, pending, pendingQuote, onQuote, sourceInput, quoteJump, detail = {}, openObjective, live = false,
-  onFullConversation, workspaceChoice, revision = 0, canSelectOriginal = false }: {
+  onFullConversation, workspaceChoices = [], revision = 0, canSelectOriginal = false }: {
   revision?: number;
   canSelectOriginal?: boolean;
   conversation?: string;
@@ -47,7 +47,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   quoteJump?: MessageQuote;
   detail?: RecordValue;
   openObjective?: OpenNoticeObjective;
-  workspaceChoice?: RecordValue;
+  workspaceChoices?: RecordValue[];
   live?: boolean;
   onFullConversation?: () => void;
 }) {
@@ -124,6 +124,10 @@ export const ConversationMessages = memo(function ConversationMessages({
   const completed = useMemo(() => completedDeliveries(updates.rows), [updates.rows]);
   const interrupted = useMemo(() => interruptedSummaries(updates.rows), [updates.rows]);
   const deliveryLinks = new Map<string, RecordValue[]>();
+  // A typed answer still needs a unique pending question. A confirmation button
+  // already identifies one exact target and version, even in a batch.
+  const choices = new Map(workspaceChoices.filter(item => item.id && item.objective_id === objective &&
+    item.input_revision === revision).map(item => [text(item.id), item]));
   for (const row of updates.rows) {
     const goal = text(row.objective_id);
     if (!goal || !row.id || (!conversation && goal !== objective)) continue;
@@ -156,11 +160,11 @@ export const ConversationMessages = memo(function ConversationMessages({
       seen.add(key);
     }
     const id = "notice-" + text(row.id);
-    const choice = canSelectOriginal && goal === objective && workspaceChoice?.input_revision === revision
-      ? workspaceChoice : undefined;
+    const choice = canSelectOriginal && goal === objective && row.purpose === "workspace_choice"
+      ? choices.get(text(record(row.source).id)) : undefined;
     items.push({ id, goal, revision: number(row.semantic_revision), time: text(row.published_at),
       body: <CoordinationUpdate row={row} epoch={epoch} openObjective={openObjective}
-        choice={choice} {...execution(row, detail)} /> });
+        choice={choice} batch={workspaceChoices.length > 1} {...execution(row, detail)} /> });
   }
   for (const [id, receipt] of deliveries) {
     const goal = text(receipt.objective_id) || objective;
@@ -200,6 +204,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   }
   const errors = sources.filter(page => page.error);
   const loading = sources.some(page => page.loading) || focusedInput.loading;
+  const workspaceChoice = workspaceChoices.length === 1 ? workspaceChoices[0] : undefined;
   const candidates = records(workspaceChoice?.candidates);
   const choiceVisible = workspaceChoice && updates.rows.some(row => row.objective_id === objective &&
     row.state === "pending" && row.purpose === "workspace_choice" && record(row.source).id === workspaceChoice.id);

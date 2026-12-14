@@ -194,13 +194,14 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   </>;
 }
 
-export function CoordinationUpdate({ row, openObjective, epoch, settled, open, choice }: {
+export function CoordinationUpdate({ row, openObjective, epoch, settled, open, choice, batch }: {
   row: RecordValue;
   epoch: string;
   openObjective?: OpenNoticeObjective;
   settled: boolean;
   open: boolean;
   choice?: RecordValue;
+  batch?: boolean;
 }) {
   if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} open={open} />;
   if (row.purpose === "workspace_choice" && row.state === "pending" && openObjective && choice) {
@@ -212,7 +213,7 @@ export function CoordinationUpdate({ row, openObjective, epoch, settled, open, c
       candidates[0].id && candidates[0].name && candidates[0].root_path) {
       return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
         <ConfirmWorkspace key={JSON.stringify([epoch, choice.id, choice.version, candidates[0].id])}
-          choice={choice} candidate={candidates[0]} epoch={epoch} openObjective={openObjective} />
+          choice={choice} candidate={candidates[0]} epoch={epoch} openObjective={openObjective} batch={batch} />
       </CoordinatorReply>;
     }
   }
