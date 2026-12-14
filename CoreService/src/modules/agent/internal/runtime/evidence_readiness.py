@@ -10,6 +10,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import JsonValue
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
@@ -18,6 +19,7 @@ from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
     unittest_witness,
 )
 from zeekagent.modules.agent.internal.runtime.entry_readiness import missing_entry_assets
+from zeekagent.modules.agent.internal.runtime.outcome_coverage import missing_browser_shapes
 from zeekagent.modules.agent.internal.runtime.regression_coverage import is_test_source
 from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
@@ -124,17 +126,24 @@ def _browser(
     request: str,
     rows: dict[str, dict[str, Any]],
     actions: dict[str, dict[str, Any]],
+    intent: dict[str, Any],
 ) -> dict[str, str]:
-    checked = False
+    observed: dict[str, set[int]] = {}
     narrow = False
     protected = False
     for pid, receipt in rows.items():
         scenario = actions.get(pid, {}).get("browser_scenario") or {}
-        verified = {
-            item["reference"]["browser_step"]
-            for item in receipt.get("assertion_references", [])
-            if item.get("status") == "success" and item["reference"].get("process_id") == pid
-        }
+        verified: set[int] = set()
+        for item in receipt.get("assertion_references", []):
+            if not isinstance(item, dict) or item.get("status") != "success":
+                continue
+            ref = item.get("reference")
+            if (
+                isinstance(ref, dict)
+                and ref.get("process_id") == pid
+                and type(ref.get("browser_step")) is int
+            ):
+                verified.add(ref["browser_step"])
         width = None
         uploaded = False
         assertions = 0
@@ -145,15 +154,15 @@ def _browser(
             elif tool == "browser_upload":
                 uploaded = True
                 assertions = 0
-            elif i in verified and tool.startswith("browser_verify_"):
-                checked = True
+            elif i in verified and tool in ASSERTION_TOOLS:
+                observed.setdefault(pid, set()).add(i)
                 if type(width) is int and 0 < width <= 480:
                     narrow = True
                 if uploaded:
                     assertions += 1
                     protected |= assertions >= 2
-    result = {}
-    if not checked:
+    result = missing_browser_shapes(intent, actions, observed)
+    if not observed:
         result["browser"] = "No current successful native browser assertion was located."
     if NARROW.search(request) and not narrow:
         result["narrow"] = (
@@ -232,6 +241,8 @@ def readiness_gaps(
     receipts: dict[str, dict[str, Any]],
     actions: dict[str, dict[str, Any]],
     logs: dict[str, str],
+    *,
+    intent: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Find possible gaps in validated inputs. No success or failure opinion is generated."""
     rows = {
@@ -249,7 +260,7 @@ def readiness_gaps(
         ]
         gaps.update(_numbers(request, files, outputs))
     if BROWSER.search(request):
-        gaps.update(_browser(request, rows, actions))
+        gaps.update(_browser(request, rows, actions, intent or {}))
     if not any(check.search(request) for check in (RESTART, RACE, ATOMIC)):
         return gaps
     tests: dict[str, set[str]] = {}
@@ -370,7 +381,14 @@ async def check_readiness(
             receipts = await reusable_processes(parent, snapshot, observations=(actions, logs))
             files = await asyncio.to_thread(_frozen_text, store, after, changed)
             gaps = await asyncio.to_thread(
-                readiness_gaps, text, changed, files, receipts, actions, logs
+                readiness_gaps,
+                text,
+                changed,
+                files,
+                receipts,
+                actions,
+                logs,
+                intent=state.get("intent"),
             )
     if not missing and not gaps:
         return None

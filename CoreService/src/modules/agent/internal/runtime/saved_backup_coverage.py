@@ -89,9 +89,14 @@ def _witness(calls: list[dict[str, Any]], cited: set[int]) -> bool:
     return False
 
 
+def backup_steps(action: dict[str, Any], steps: set[int]) -> bool:
+    """Check a single native journey for both preflight and the cited coverage gate."""
+    return _witness(_calls(action), steps)
+
+
 def backup_witness(item: AcceptanceEvidence, actions: dict[str, dict[str, Any]]) -> bool:
     refs: dict[str, set[int]] = {}
     for ref in item.scenario.assertions if item.scenario else []:
         if ref.browser_step is not None:
             refs.setdefault(ref.process_id, set()).add(ref.browser_step)
-    return any(_witness(_calls(actions.get(pid, {})), steps) for pid, steps in refs.items())
+    return any(backup_steps(actions.get(pid, {}), steps) for pid, steps in refs.items())

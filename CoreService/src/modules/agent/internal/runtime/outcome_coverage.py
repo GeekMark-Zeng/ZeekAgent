@@ -232,6 +232,64 @@ def _browser_witness(
     return False
 
 
+def missing_browser_shapes(
+    intent: dict[str, Any],
+    actions: dict[str, dict[str, Any]],
+    observed: dict[str, set[int]],
+) -> dict[str, str]:
+    """Only reject impossible shapes early. A match still requires a cited business assertion."""
+    from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
+        RECOVERY,
+        backup_steps,
+    )
+
+    # Different business requirements may have the same mechanical prerequisites.
+    # Check the strongest requested form once per viewport, without pooling processes.
+    pending: dict[tuple[str, str], OutcomeRequirement] = {}
+    backup = False
+    for item in outcome_requirements(intent):
+        if item.kind == "backup_restore":
+            backup = True
+        if item.kind not in {"navigation", "editing", "transaction", "appearance"}:
+            continue
+        key = (item.viewport, item.kind)
+        if key not in pending or item.persistent:
+            pending[key] = item
+    for pid, steps in observed.items():
+        action = actions.get(pid, {})
+        calls = (action.get("browser_scenario") or {}).get("calls", [])
+        if not steps or not calls:
+            continue
+        if backup and backup_steps(action, steps):
+            backup = False
+        for key, item in list(pending.items()):
+            if _browser_witness(item, calls, steps):
+                del pending[key]
+    gaps = {}
+    for (viewport, kind), requirement in pending.items():
+        resize = {
+            "desktop": "Resize to at least 768 CSS px before interacting. ",
+            "narrow": "Resize to at most 480 CSS px before interacting. ",
+            "any": "",
+        }[viewport]
+        description = {
+            "navigation": "Use native navigation before the assertion.",
+            "appearance": "Locate a screenshot and an assertion in the same viewport.",
+            "editing": "Use browser_begin_form_edit, edit, commit and browser_verify_form_values.",
+            "transaction": "Commit through a real control and check the resulting state.",
+        }[kind]
+        if requirement.persistent and kind in {"editing", "transaction"}:
+            description += " Verify the committed result before and after reload."
+        gaps[viewport + "_" + kind] = resize + description
+    if backup:
+        gaps[RECOVERY] = (
+            "In one journey, download the populated backup, corrupt its stored JSON, reload "
+            "and verify protection. Upload the original and verify restoration immediately "
+            "and again after reload with browser_verify_saved_json."
+        )
+    return gaps
+
+
 def _launches(requirement: OutcomeRequirement) -> int:
     return 2 if requirement.persistent else 1
 
