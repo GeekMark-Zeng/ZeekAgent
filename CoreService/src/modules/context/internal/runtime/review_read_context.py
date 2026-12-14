@@ -48,6 +48,7 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
             or message.status != "success"
             or not isinstance(message.content, str)
             or "zeek_tool_preview" in message.additional_kwargs
+            or message.additional_kwargs.get("zeek_working_retained")
         ):
             continue
         try:

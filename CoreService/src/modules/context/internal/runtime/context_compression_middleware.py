@@ -1,6 +1,8 @@
 """Forecast pressure and replace only stable source-bound history segments."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from math import isfinite
 from typing import Any, NotRequired
 
@@ -35,6 +37,15 @@ from zeekagent.modules.context.internal.runtime.summary_capacity import summary_
 from zeekagent.modules.context.internal.runtime.summary_content import quoted_summary_message
 from zeekagent.modules.context.internal.runtime.summary_recovery import SummaryGenerationFailure
 from zeekagent.modules.context.internal.runtime.summary_runner import SummaryRunner
+from zeekagent.modules.context.internal.runtime.working_context import (
+    CONTROL,
+    ContextOwner,
+    WorkingContext,
+)
+from zeekagent.modules.context.internal.runtime.working_projection import (
+    WorkingProjection,
+    working_projection,
+)
 from zeekagent.modules.contracts.api.context_limits import (
     ContextInputLimit,
     estimate_input,
@@ -120,6 +131,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 "context_compaction_plan",
                 "context_compressed",
                 "context_compaction_no_gain",
+                "working_context",
             }
         ]
         messages, projection = stateless_reasoning_projection(list(request.messages), binding)
@@ -161,6 +173,27 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 input_limit=limit,
                 overhead_tokens=overhead,
             )
+        view = WorkingProjection()
+        harness = self.configuration.harness
+        tools = frozenset(getattr(tool, "name", "") for tool in request.tools)
+        if harness and harness.enables("working_context") and CONTROL in tools:
+            owner = ContextOwner.current(
+                self.run,
+                self.observer.invocation_id,
+                self.configuration.context_epoch,
+                scope_version,
+            )
+            allowed = tools | (self.observer.discovery.get() or frozenset())
+            aliases = dict(self.observer.source_aliases)
+
+            def working() -> WorkingProjection:
+                return working_projection(
+                    WorkingContext.read(messages, owner, records, aliases, allowed)
+                )
+
+            view = await asyncio.to_thread(working)
+            messages = view.project(messages)
+            self.observer.context_diagnostics.extend(view.diagnostics)
         saved_failed = request.state.get("zeek_context_failed_plans")
         failed = (
             [value for value in saved_failed if isinstance(value, str)]
@@ -205,6 +238,13 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                     self.observer.input_source_groups,
                     self.run.turn_id,
                 )
+                if view.protected_ids:
+                    identities = tuple(
+                        replace(item, protected=True)
+                        if any(msg.id in view.protected_ids for msg in group)
+                        else item
+                        for group, item in zip(groups, identities, strict=True)
+                    )
                 plan = partition_context(
                     identities,
                     current_turn_id=self.run.turn_id,
@@ -355,7 +395,8 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                     if key in revisions.values()
                 },
             }
-            return replace_model_context(response, messages, updates=updates)
+            # Projected history is input only. Keep native observations available in the graph.
+            return replace_model_context(response, view.checkpoint(messages), updates=updates)
 
         if self.settings.automatic_compression:
             await compact()

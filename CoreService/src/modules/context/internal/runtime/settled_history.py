@@ -15,7 +15,10 @@ from pydantic import JsonValue
 
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.context.internal.runtime.browser_image_history import index_browser_images
-from zeekagent.modules.context.internal.runtime.context_groups import native_groups
+from zeekagent.modules.context.internal.runtime.context_groups import (
+    native_groups,
+    unresolved_result,
+)
 from zeekagent.modules.storage.api.context_history import ContextHistoryQueries
 from zeekagent.modules.storage.api.context_records import (
     ContextRecord,
@@ -27,20 +30,6 @@ async def completed_history_inputs(
 ) -> tuple[dict[str, ContextRecord], set[str]]:
     records, states = await history.completed_inputs(session_id, context_epoch, current_turn_id)
     return records, {turn for turn, values in states.items() if values == {"succeeded"}}
-
-
-def unresolved_result(message: ToolMessage) -> bool:
-    try:
-        value = json.loads(message.content) if isinstance(message.content, str) else None
-    except ValueError:
-        return False
-    return isinstance(value, dict) and (
-        value.get("status")
-        in {"starting", "running", "stopping", "failed", "error", "recovery_required", "unknown"}
-        or "exit_code" in value
-        and value["exit_code"] != 0
-        or value.get("termination_reason") in {"cancelled", "timeout", "budget", "error", "unknown"}
-    )
 
 
 def _recorded_sources(

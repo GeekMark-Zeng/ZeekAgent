@@ -60,7 +60,10 @@ class ScopedSearchFilesInput(SearchFilesInput):
 
 
 async def register_capabilities(host: "FileToolMiddleware") -> None:
+    from zeekagent.modules.agent.internal.runtime.context_tools import register_context_tool
+
     host.feedback.register()
+    register_context_tool(host)
     if (
         host.run.execution_limit
         and not host.configuration.task_binding

@@ -5,6 +5,7 @@ from zeekagent.domain.agents import AgentDefinition, DelegationPolicy
 
 READ_TOOLS = [
     "search_tools",
+    "manage_context",
     "read_file",
     "list_directory",
     "search_files",

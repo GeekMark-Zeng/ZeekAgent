@@ -1,0 +1,372 @@
+"""Scoped, reversible edits of a model view. Never write to a user or execution record."""
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from pydantic import Field, JsonValue, ValidationError
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.context.internal.runtime.context_groups import (
+    native_groups,
+    unresolved_result,
+)
+from zeekagent.modules.contracts.api.context_limits import estimate_input
+from zeekagent.modules.storage.api.context_records import ContextRecord
+
+CONTROL = "manage_context"
+MARKER = "zeek_working_revision"
+RETAINED = "zeek_working_retained"
+READS = frozenset(
+    {
+        "read_file",
+        "list_directory",
+        "search_files",
+        "search_content",
+        "git_status",
+        "git_log",
+        "git_diff",
+        "read_artifact",
+    }
+)
+PROCESSES = frozenset({"run_validation", "run_browser", "get_process"})
+EDITABLE = READS | PROCESSES
+PAGE = 24
+
+
+class ContextAction(StrictModel):
+    action: Literal["inspect", "archive", "summarize", "pin", "unpin", "restore"]
+    groups: list[str] = Field(default_factory=list, max_length=16)
+    revision: str = Field(default="", max_length=96)
+    summary: str = Field(default="", max_length=1200)
+    offset: int = Field(default=0, ge=0, le=100000, strict=True)
+
+
+@dataclass(frozen=True)
+class ContextOwner:
+    session_id: str
+    run_id: str
+    turn_id: str
+    generation: int
+    invocation_id: str
+    context_epoch: int
+    scope_version: tuple[int, int] | None
+
+    @classmethod
+    def current(
+        cls, run: Run, invocation: str, epoch: int, scope: tuple[int, int] | None
+    ) -> "ContextOwner":
+        return cls(run.session_id, run.id, run.turn_id, run.generation, invocation, epoch, scope)
+
+    def fields(self) -> dict[str, Any]:
+        return {
+            "version": 1,
+            "session_id": self.session_id,
+            "run_id": self.run_id,
+            "generation": self.generation,
+            "turn_id": self.turn_id,
+            "invocation_id": self.invocation_id,
+            "context_epoch": self.context_epoch,
+            "scope_version": list(self.scope_version) if self.scope_version else None,
+        }
+
+    def observed(self, result: ToolMessage, name: str) -> bool:
+        marker = result.additional_kwargs.get("zeek_tool_observation")
+        return (
+            result.status == "success"
+            and isinstance(marker, dict)
+            and marker.get("tool") == name
+            and marker.get("run_id") == self.run_id
+            and marker.get("generation") == self.generation
+            and marker.get("invocation_id") == self.invocation_id
+        )
+
+
+def _refuse(reason: str) -> ServiceError:
+    return ServiceError(ErrorCode.INVALID_REQUEST, reason + " Inspect context again.", 422)
+
+
+@dataclass
+class HistoryUnit:
+    id: str
+    digest: str
+    names: tuple[str, ...]
+    results: list[ToolMessage]
+    calls: AIMessage
+    state: str = "active"
+    summary: str = ""
+    transaction: str = ""
+    automatic: str = ""
+
+    @property
+    def tokens(self) -> int:
+        return estimate_input([list(self.results)], {}).total
+
+    def inspection(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "tools": list(dict.fromkeys(self.names)),
+            "calls": [r.tool_call_id for r in self.results][:8],
+            "state": self.state,
+            "result_tokens_estimate": self.tokens,
+        }
+
+    def change(self, operation: ContextAction, revision: str) -> None:
+        self.state = {
+            "archive": "archived",
+            "summarize": "summarized",
+            "pin": "pinned",
+            "unpin": "active",
+            "restore": "restored",
+        }[operation.action]
+        self.summary = operation.summary
+        self.transaction = revision
+
+
+def _settled(name: str, result: ToolMessage) -> bool:
+    if not isinstance(result.content, str) or unresolved_result(result):
+        return False
+    if name not in PROCESSES:
+        return True
+    try:
+        receipt = json.loads(result.content)
+    except (ValueError, RecursionError):
+        return False
+    return (
+        isinstance(receipt, dict)
+        and receipt.get("status") == "exited"
+        and receipt.get("termination_reason") == "completed"
+        and receipt.get("exit_code") == 0
+        and bool(receipt.get("process_id") or receipt.get("id"))
+        and not receipt.get("error")
+        and isinstance(receipt.get("assertion_references", []), list)
+        and not any(
+            not isinstance(ref, dict) or ref.get("status") != "success"
+            for ref in receipt.get("assertion_references", [])
+        )
+    )
+
+
+def _source_key(
+    group: list[AnyMessage],
+    records: Mapping[str, ContextRecord],
+    aliases: Mapping[str, str],
+    owner: ContextOwner,
+) -> str | None:
+    sources: list[JsonValue] = []
+    for msg in group:
+        key = msg.id or ""
+        record = records.get(aliases.get(key, key))
+        if not key or not record or record.turn_id != owner.turn_id:
+            return None
+        sources.append([record.id, record.version, record.content_digest])
+    return content_digest({"owner": owner.fields(), "sources": sources})
+
+
+def _paired(
+    group: list[AnyMessage], owner: ContextOwner
+) -> tuple[AIMessage, list[ToolMessage]] | None:
+    first = group[0]
+    if not isinstance(first, AIMessage) or not first.tool_calls or first.invalid_tool_calls:
+        return None
+    calls = {item.get("id"): item["name"] for item in first.tool_calls}
+    results = [msg for msg in group[1:] if isinstance(msg, ToolMessage)]
+    if (
+        not all(calls)
+        or len(calls) != len(first.tool_calls)
+        or len(results) != len(calls)
+        or set(calls) != {msg.tool_call_id for msg in results}
+        or not all(owner.observed(msg, calls[msg.tool_call_id]) for msg in results)
+    ):
+        return None
+    return first, results
+
+
+def _revision(fields: dict[str, Any]) -> str:
+    return "W" + content_digest(fields)[7:31]
+
+
+@dataclass
+class WorkingContext:
+    owner: ContextOwner
+    head: str
+    units: dict[str, HistoryUnit] = field(default_factory=dict)
+    protected_ids: set[str] = field(default_factory=set)
+    protected_groups: int = 0
+    discarded: int = 0
+
+    @classmethod
+    def read(
+        cls,
+        messages: list[AnyMessage],
+        owner: ContextOwner,
+        records: Mapping[str, ContextRecord],
+        aliases: Mapping[str, str],
+        allowed: frozenset[str] = EDITABLE,
+    ) -> "WorkingContext":
+        """Rebuild from complete native groups only. Missing or corrupt edits reveal no new data."""
+        current = cls(owner, _revision(owner.fields()))
+        recent: dict[str, HistoryUnit] = {}
+        for group in native_groups(messages):
+            pair = _paired(group, owner)
+            if not pair:
+                current.protected_groups += 1
+                continue
+            first, results = pair
+            names = tuple(call["name"] for call in first.tool_calls)
+            source = _source_key(group, records, aliases, owner)
+            if names == (CONTROL,) and MARKER in results[0].additional_kwargs:
+                if source and current._replay(first, results[0]):
+                    current.protected_ids.update(msg.id for msg in group if msg.id)
+                else:
+                    current.discarded += 1
+                continue
+            if (
+                not source
+                or not set(names) <= (allowed & EDITABLE)
+                or not all(
+                    _settled(name, result)
+                    for name, result in zip(names, sorted_by_call(first, results), strict=True)
+                )
+            ):
+                current.protected_groups += 1
+                continue
+            key = "G" + source[7:27]
+            unit = HistoryUnit(key, source, names, sorted_by_call(first, results), first)
+            current.units[key] = unit
+            if len(names) == 1:
+                current._reduce_duplicate(unit, recent)
+        return current
+
+    def _reduce_duplicate(self, unit: HistoryUnit, recent: dict[str, HistoryUnit]) -> None:
+        name = unit.names[0]
+        result = unit.results[0]
+        if name in {"list_directory", "search_content", "search_files", "git_status", "git_log"}:
+            identity = content_digest([name, unit.calls.tool_calls[0]["args"], result.text])
+            reason = "duplicate_result"
+            minimum = 512
+        elif name in PROCESSES:
+            identity = "previous_process"
+            reason = "earlier_success"
+            minimum = 3072
+        else:
+            return
+        previous = recent.get(identity)
+        if previous and previous.state == "active" and len(previous.results[0].text) > minimum:
+            previous.state = "automatic"
+            previous.automatic = reason
+        recent[identity] = unit
+
+    def _targets(self, request: ContextAction) -> list[HistoryUnit]:
+        if request.revision != self.head:
+            raise _refuse("The working context revision has changed.")
+        if request.offset or not request.groups or len(set(request.groups)) != len(request.groups):
+            raise _refuse("Specify distinct complete groups from inspect.")
+        if bool(request.summary.strip()) != (request.action == "summarize"):
+            raise _refuse("Only summarize requires a nonempty summary.")
+        selected = [self.units.get(key) for key in request.groups]
+        valid = {
+            "pin": {"active", "restored"},
+            "unpin": {"pinned"},
+            "archive": {"active", "restored"},
+            "summarize": {"active", "restored"},
+            "restore": {"archived", "summarized", "automatic"},
+        }.get(request.action, set())
+        if any(not row or row.state not in valid for row in selected):
+            raise _refuse("Unknown, protected or unavailable group. Unpin before archiving.")
+        return [row for row in selected if row is not None]
+
+    def retained_pages(self) -> set[str]:
+        return {
+            result.id
+            for unit in self.units.values()
+            if unit.state in {"pinned", "restored"}
+            for result in unit.results
+            if result.id
+        }
+
+    def _record(
+        self,
+        request: ContextAction,
+        rows: Sequence[HistoryUnit],
+        call_id: str,
+        created: str,
+    ) -> dict[str, Any]:
+        fields = {
+            **self.owner.fields(),
+            "parent": self.head,
+            "call": call_id,
+            "created_at": created,
+            "action": request.action,
+            "sources": {unit.id: unit.digest for unit in rows},
+            "summary_digest": content_digest(request.summary),
+        }
+        return {**fields, "revision": _revision(fields)}
+
+    @staticmethod
+    def _acknowledge(request: ContextAction, record: dict[str, Any]) -> str:
+        return canonical_json(
+            {
+                "revision": record["revision"],
+                "action": request.action,
+                "groups": list(request.groups),
+                "applies": "next model request; no tool re-execution",
+            }
+        )
+
+    def _replay(self, first: AIMessage, result: ToolMessage) -> bool:
+        record = result.additional_kwargs.get(MARKER)
+        if not isinstance(record, dict) or not isinstance(record.get("created_at"), str):
+            return False
+        try:
+            request = ContextAction.model_validate(first.tool_calls[0]["args"])
+            rows = self._targets(request)
+            if self._record(request, rows, result.tool_call_id, record["created_at"]) != record:
+                return False
+            if result.content != self._acknowledge(request, record):
+                return False
+        except (ValidationError, ServiceError):
+            return False
+        self.head = record["revision"]
+        for unit in rows:
+            unit.change(request, self.head)
+        return True
+
+    def respond(self, request: ContextAction, call_id: str) -> ToolMessage:
+        if request.action == "inspect":
+            if request.summary or request.groups or request.revision not in ("", self.head):
+                raise _refuse("Inspect accepts only offset and the current revision.")
+            page = list(self.units.values())[::-1][request.offset : request.offset + PAGE]
+            more = request.offset + len(page)
+            return ToolMessage(
+                content=canonical_json(
+                    {
+                        "revision": self.head,
+                        "groups": [row.inspection() for row in page],
+                        "protected_groups": self.protected_groups,
+                        "next_offset": more if more < len(self.units) else None,
+                        "note": "References and summaries are not evidence.",
+                    }
+                ),
+                name=CONTROL,
+                tool_call_id=call_id,
+            )
+        rows = self._targets(request)
+        marker = self._record(request, rows, call_id, datetime.now(UTC).isoformat())
+        return ToolMessage(
+            content=self._acknowledge(request, marker),
+            name=CONTROL,
+            tool_call_id=call_id,
+            additional_kwargs={MARKER: marker},
+        )
+
+
+def sorted_by_call(first: AIMessage, results: list[ToolMessage]) -> list[ToolMessage]:
+    indexed = {result.tool_call_id: result for result in results}
+    return [indexed[call.get("id") or ""] for call in first.tool_calls]

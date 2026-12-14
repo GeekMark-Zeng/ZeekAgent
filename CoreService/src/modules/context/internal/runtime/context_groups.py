@@ -1,5 +1,6 @@
 """Keep protocol exchanges intact and prioritize current file evidence."""
 
+import json
 from collections.abc import Mapping
 from math import ceil
 
@@ -13,6 +14,80 @@ from zeekagent.modules.context.internal.runtime.context_partition import (
 )
 from zeekagent.modules.contracts.api.context_limits import estimate_input
 from zeekagent.modules.storage.api.context_records import ContextRecord
+
+
+def _result_state(message: ToolMessage) -> str:
+    # Native dispatch can succeed while the underlying check failed or is still in progress.
+    try:
+        value = json.loads(message.content) if isinstance(message.content, str) else None
+    except ValueError:
+        value = None
+    except RecursionError:
+        return "pending"
+    if isinstance(value, dict):
+        status = value.get("status")
+        reason = value.get("termination_reason")
+        if (
+            not isinstance(status, (str, type(None)))
+            or not isinstance(reason, (str, type(None)))
+            or status
+            in {
+                "starting",
+                "running",
+                "stopping",
+                "recovery_required",
+                "unknown",
+                "pending",
+                "pending_approval",
+                "awaiting_input",
+                "suspended",
+                "blocked",
+            }
+            or reason == "unknown"
+        ):
+            return "pending"
+        if (
+            status in {"failed", "error", "cancelled"}
+            or "exit_code" in value
+            and value["exit_code"] != 0
+            or reason in {"cancelled", "timeout", "budget", "error"}
+        ):
+            return "failed"
+    return "failed" if message.status == "error" else "settled"
+
+
+def unresolved_result(message: ToolMessage) -> bool:
+    return _result_state(message) != "settled"
+
+
+def _process_key(message: ToolMessage) -> str | None:
+    """Only the recorded invocation can supersede its successful dispatch of a live process."""
+    owner = message.additional_kwargs.get("zeek_tool_observation")
+    if (
+        not isinstance(owner, dict)
+        or owner.get("tool") not in ("run_shell", "get_process")
+        or not owner.get("invocation_id")
+        or not isinstance(message.content, str)
+        or message.status != "success"
+    ):
+        return None
+    try:
+        value = json.loads(message.content)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(value, dict) or value.get("status") not in (
+        "starting",
+        "running",
+        "stopping",
+        "exited",
+    ):
+        return None
+    pid = value.get("id")
+    if not isinstance(pid, str) or not pid:
+        return None
+    return canonical_json(
+        [owner.get("run_id"), owner.get("generation"), owner["invocation_id"], pid]
+    )
 
 
 def native_groups(messages: list[AnyMessage]) -> list[list[AnyMessage]]:
@@ -62,6 +137,8 @@ def identify_groups(
     groups = native_groups(messages)
     latest_paths: dict[str, int] = {}
     latest_outcomes: dict[str, tuple[int, bool]] = {}
+    pending: set[int] = set()
+    active: dict[str, set[int]] = {}
     paths: dict[int, set[str]] = {}
     for index, group in enumerate(groups):
         first = group[0]
@@ -76,8 +153,19 @@ def identify_groups(
             result = results.get(call.get("id") or "")
             if result is not None:
                 action = canonical_json({"name": call["name"], "args": call["args"]})
-                latest_outcomes[action] = (index, result.status == "error")
-    unresolved = {index for index, failed in latest_outcomes.values() if failed}
+                status = _result_state(result)
+                process = _process_key(result)
+                if process:
+                    if status == "pending":
+                        active.setdefault(process, set()).add(index)
+                        continue
+                    active.pop(process, None)
+                if status == "pending":
+                    pending.add(index)
+                latest_outcomes[action] = (index, status != "settled")
+    for outstanding in active.values():
+        pending.update(outstanding)
+    unresolved = pending | {index for index, failed in latest_outcomes.values() if failed}
     identities: list[ContextGroup] = []
     sources: dict[str, list[ContextSource]] = {}
     for index, group in enumerate(groups):

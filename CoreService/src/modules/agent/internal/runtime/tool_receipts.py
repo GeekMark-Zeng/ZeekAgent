@@ -59,6 +59,11 @@ def result_block(
     }
     if edited_from is not None:
         data["edited_from_approval_id"] = edited_from
+    if call["name"] == "manage_context":
+        from zeekagent.modules.context.api.working_context import MARKER
+
+        if MARKER in result.additional_kwargs:
+            data[MARKER] = result.additional_kwargs[MARKER]
     if (mcp or native_id) and artifact_id:
         data["native_tool_result" if native_id and native else "native_mcp_result"] = True
         preview = metadata.get("preview") if native_id else None
@@ -114,7 +119,10 @@ async def settle_tool(
         # Snapshot and serialization may perform expensive work. Never hold the journal writer.
         block = None
         if result is not None:
-            if result.status == "success" and call["name"] != "search_tools":
+            if result.status == "success" and call["name"] not in {
+                "search_tools",
+                "manage_context",
+            }:
                 await host.capture_boundary(lock_held=host.uses_file_lock(call["name"]))
             block = result_block(
                 call,

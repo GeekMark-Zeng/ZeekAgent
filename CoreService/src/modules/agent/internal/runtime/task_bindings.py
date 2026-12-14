@@ -190,6 +190,12 @@ async def prepare_binding(
             else []
         )
     tools = {"report_agent_blocked", "search_tools"} if capabilities else {"report_agent_blocked"}
+    if (
+        capabilities
+        and parent.configuration.harness
+        and parent.configuration.harness.enables("working_context")
+    ):
+        tools.add("manage_context")
     for capability in capabilities:
         tools.update(CAPABILITY_TOOLS[capability])
     tools &= set(current.allowed_tools or []) & set(root.definition.tools)

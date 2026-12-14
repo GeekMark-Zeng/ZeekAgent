@@ -1,5 +1,6 @@
 """Bound tool text before provider dispatch while retaining reversible source artifacts."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from copy import copy
 from typing import Any
@@ -17,6 +18,12 @@ from zeekagent.modules.context.internal.application.context_artifacts import (
 )
 from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
+from zeekagent.modules.context.internal.runtime.working_context import (
+    MARKER,
+    RETAINED,
+    ContextOwner,
+    WorkingContext,
+)
 from zeekagent.modules.contracts.api.context_limits import estimate_input
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.write_history import (
@@ -101,6 +108,52 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             estimate_parameters(request),
         )
         return limit - overhead.total
+
+    async def protect_retained(
+        self, messages: list[AnyMessage], request: ModelRequest[Any]
+    ) -> list[AnyMessage]:
+        # Explicit pin/restore takes precedence over older lossless duplicate-page indexes.
+        # Only recheck sources if such an edit exists. An old tag is never authoritative.
+        pinned: set[str] = set()
+        if (
+            self.configuration
+            and self.configuration.harness
+            and self.configuration.harness.enables("working_context")
+            and any(
+                isinstance(record := msg.additional_kwargs.get(MARKER), dict)
+                and record.get("action") in ("pin", "restore")
+                for msg in messages
+                if isinstance(msg, ToolMessage)
+            )
+        ):
+            records, scope = await self.artifacts.history.compression_inputs(
+                self.run, self.context_epoch
+            )
+            allowed = frozenset(getattr(tool, "name", "") for tool in request.tools)
+            owner = ContextOwner.current(
+                self.run, self.observer.invocation_id, self.context_epoch, scope
+            )
+            working = await asyncio.to_thread(
+                WorkingContext.read,
+                messages,
+                owner,
+                records,
+                dict(self.observer.source_aliases),
+                allowed | (self.observer.discovery.get() or frozenset()),
+            )
+            pinned = working.retained_pages()
+        result = []
+        for msg in messages:
+            if isinstance(msg, ToolMessage) and (
+                RETAINED in msg.additional_kwargs or msg.id in pinned
+            ):
+                fields = dict(msg.additional_kwargs)
+                fields.pop(RETAINED, None)
+                if msg.id in pinned:
+                    fields[RETAINED] = True
+                msg = msg.model_copy(update={"additional_kwargs": fields})
+            result.append(msg)
+        return result
 
     async def awrap_model_call(
         self,
@@ -196,6 +249,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 page_budget = self.file_page_budget(request)
             return estimate_input([list(candidate)], {}).total <= page_budget
 
+        messages = await self.protect_retained(messages, request)
         projected, previews = await project_tool_messages(
             messages,
             artifacts=self.artifacts,

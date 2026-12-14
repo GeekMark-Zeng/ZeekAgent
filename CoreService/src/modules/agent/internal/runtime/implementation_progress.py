@@ -18,6 +18,7 @@ from zeekagent.modules.execution.api.run_inputs import RunInputService
 OBSERVATION_TOOLS = frozenset(
     {
         "search_tools",
+        "manage_context",
         "read_file",
         "read_artifact",
         "list_directory",

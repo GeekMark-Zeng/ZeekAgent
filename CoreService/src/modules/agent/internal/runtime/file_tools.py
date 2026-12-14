@@ -880,7 +880,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             request = request.override(
                                 tool_call={**call, "args": {**args, "report": bound}}
                             )
-            value = await handler(request)
+            if call["name"] == "manage_context":
+                from zeekagent.modules.agent.internal.runtime.context_tools import active_history
+
+                history_token = active_history.set(list(request.state.get("messages", [])))
+                try:
+                    value = await handler(request)
+                finally:
+                    active_history.reset(history_token)
+            else:
+                value = await handler(request)
             if not isinstance(value, ToolMessage):
                 raise ServiceError(
                     ErrorCode.INTERNAL_ERROR, "A file tool must return a message.", 500
