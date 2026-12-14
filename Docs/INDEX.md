@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 自适应 Harness 架构改造方案](design/architecture/adaptive-harness.md) | planned | 2026-12-14 | 67ab69696769 |
+| [ZeekAgent 自适应 Harness 架构改造方案](design/architecture/adaptive-harness.md) | planned | 2026-12-14 | c951c67a24de |
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-11-07 | 0aa456ba19a1 |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-12 | 7542e5d66ed0 |
 | [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-11-25 | d3fbb723d036 |
