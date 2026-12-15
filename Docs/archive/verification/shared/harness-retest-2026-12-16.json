@@ -1,0 +1,641 @@
+[
+  {
+    "objective": "objective_6995ec4e",
+    "closure": "open",
+    "prompt_sha256": "8990db65c51fefdbe40f9ea4b226ed27e93aeb5131eaa4180b03a40e52f82350",
+    "observed_seconds": 839.576,
+    "coordinator": {
+      "hyper_conversation": 2102,
+      "hyper_coordination": 1111
+    },
+    "local_routing_no_model": false,
+    "synthesis": false,
+    "total_tokens": 1344897,
+    "items": [
+      {
+        "workspace": "ZeekTest",
+        "run": "run_c02dc7ce835d",
+        "permission": "workspace_full",
+        "harness": "standard",
+        "wall_seconds": 793.636,
+        "active_ms": 793234,
+        "net_ms": 404583,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 48
+        },
+        "tool": {
+          "succeeded": 43
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 5,
+          "passed": 4,
+          "not_passed": 1
+        },
+        "input": 1285389,
+        "output": 56295,
+        "checkpoints": "confirmed",
+        "independent_reviews": 2,
+        "last_executor": "main",
+        "formal": {
+          "acceptance": "blocked"
+        },
+        "development": "paused",
+        "files": {
+          "sundial-1216a/README.md": "sha256:7d899e3a3b0fe2c98fee0705f5466aea6fe0d47ed8f7ec7764070fc115fdf90e",
+          "sundial-1216a/sundial.py": "sha256:ef6d3845f4d9f894e3013684074faca7ab24e89a0c3660d5e80b9ade39093acf",
+          "sundial-1216a/test_sundial.py": "sha256:6004069897ebb7929d048f2f6a549206047391ef42a92d79bf9b76ed7b1fc0a1"
+        }
+      }
+    ]
+  },
+  {
+    "objective": "objective_6c31a4ee",
+    "closure": "open",
+    "prompt_sha256": "144af9546181597f654d3224dd93f23ae02a2c884f5c0364039b589f68e32846",
+    "observed_seconds": 563.655,
+    "coordinator": {
+      "hyper_conversation": 1975,
+      "hyper_coordination": 876
+    },
+    "local_routing_no_model": false,
+    "synthesis": false,
+    "total_tokens": 1019644,
+    "items": [
+      {
+        "workspace": "ZeekTest",
+        "run": "run_5c47a860ace7",
+        "permission": "workspace_full",
+        "harness": "sim",
+        "wall_seconds": 516.108,
+        "active_ms": 515719,
+        "net_ms": 286519,
+        "unmeasured": 1,
+        "models": {
+          "succeeded": 42
+        },
+        "tool": {
+          "succeeded": 35
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 5,
+          "passed": 4,
+          "not_passed": 1
+        },
+        "input": 956838,
+        "output": 59955,
+        "checkpoints": "confirmed",
+        "independent_reviews": 2,
+        "last_executor": "main",
+        "formal": {
+          "acceptance": "blocked"
+        },
+        "development": "paused",
+        "files": {
+          "sundial-1216b/README.md": "sha256:14e74959bc0e26ee84caf659d4df2b0b467a9cc9f1cf3fc1e7d581ebfc442cf1",
+          "sundial-1216b/rooms.py": "sha256:ecc1745abf8009f5e224b444babef501a7dc9f95d657d59522c72bbcc1f504b8",
+          "sundial-1216b/test_rooms.py": "sha256:1fdda08c2ca660825cdf20755f5beb4a4b3a80b74c768d9d48453b6ad55573a4"
+        }
+      }
+    ]
+  },
+  {
+    "objective": "objective_9dfb4283",
+    "closure": "completed",
+    "prompt_sha256": "9b6b4ee9e0938092681ddb5512d6a2b93f7af9515cc260738834d63728ec1552",
+    "observed_seconds": 185.094,
+    "coordinator": {
+      "hyper_conversation": null,
+      "hyper_coordination": 1939,
+      "hyper_review": 22042
+    },
+    "local_routing_no_model": true,
+    "synthesis": true,
+    "total_tokens": 547792,
+    "items": [
+      {
+        "workspace": "HA16A-Data",
+        "run": "run_cdce58735aa3",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 61.818,
+        "active_ms": 61687,
+        "net_ms": 13649,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 9
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 75309,
+        "output": 2660,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "83e5a5bebe995f2a0aa0e0f0d6445909bdeb684ce768dbe7b44d3add92fa6677",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16A-Export",
+        "run": "run_f15f5ff30e41",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 57.872,
+        "active_ms": 57734,
+        "net_ms": 18437,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 10
+        },
+        "tool": {
+          "succeeded": 10
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 83158,
+        "output": 3818,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "fbd7d8fb5f4d89d7584548db4e1bd93c5a01b0a70ebcead45266bdd9e120307c",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16A-Metrics",
+        "run": "run_05361f984d06",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 61.82,
+        "active_ms": 61703,
+        "net_ms": 12258,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 10
+        },
+        "tool": {
+          "succeeded": 10
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 81373,
+        "output": 2771,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "b441ecf869bcd697ab0b4e6c512ad04c81c4fa4c8b558b506a56b3d52154c2da",
+        "read_files": {
+          "owner": 2,
+          "reviewer": 2
+        }
+      },
+      {
+        "workspace": "HA16A-Migration",
+        "run": "run_96f914436ba6",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 61.249,
+        "active_ms": 61047,
+        "net_ms": 12223,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 9
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 75095,
+        "output": 2656,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "4b0c88cf0408f2ca40b98d9a924db29dcb745869acd84d96ac3ee640038fdac6",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16A-Ops",
+        "run": "run_de57b98bc29d",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 40.361,
+        "active_ms": 40219,
+        "net_ms": 11899,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 8
+        },
+        "tool": {
+          "succeeded": 7
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 53126,
+        "output": 2648,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "fe1b332ef4d0da599a64d9ad8aee36860f82f523b0b78403b86bac341449f0d9",
+        "read_files": {
+          "owner": 2,
+          "reviewer": 2
+        }
+      },
+      {
+        "workspace": "HA16A-Restore",
+        "run": "run_689bdae25edf",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 85.44,
+        "active_ms": 85312,
+        "net_ms": 15518,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 10
+        },
+        "tool": {
+          "succeeded": 10
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 81400,
+        "output": 3188,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "c754c11f32f49f66a3bc19d65640053a5d33c5f14eb904d99de605056fb123e2",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16A-Retention",
+        "run": "run_8a3d9e839351",
+        "permission": "workspace_readonly",
+        "harness": "standard",
+        "wall_seconds": 50.499,
+        "active_ms": 50218,
+        "net_ms": 12901,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 8
+        },
+        "tool": {
+          "succeeded": 8
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 53107,
+        "output": 3502,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "39117bdb7f6697c9440b3c100e2065001248e2c49e31708385cb8b0a68aea3f7",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      }
+    ]
+  },
+  {
+    "objective": "objective_2ee6342b",
+    "closure": "completed",
+    "prompt_sha256": "5bcbe03a2a5f5a20f6e421fa5c99b999a1dfef254b6e019196c97d8ae89e1d56",
+    "observed_seconds": 120.6,
+    "coordinator": {
+      "hyper_conversation": null,
+      "hyper_coordination": 1959,
+      "hyper_review": 10056
+    },
+    "local_routing_no_model": true,
+    "synthesis": true,
+    "total_tokens": 367306,
+    "items": [
+      {
+        "workspace": "HA16B-Data",
+        "run": "run_01b4e5c65e92",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 40.261,
+        "active_ms": 39844,
+        "net_ms": 12235,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 12
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 54737,
+        "output": 2896,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "83e5a5bebe995f2a0aa0e0f0d6445909bdeb684ce768dbe7b44d3add92fa6677",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16B-Export",
+        "run": "run_14c51f200efe",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 41.053,
+        "active_ms": 40969,
+        "net_ms": 18499,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 8
+        },
+        "tool": {
+          "succeeded": 9
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 43655,
+        "output": 3442,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "fbd7d8fb5f4d89d7584548db4e1bd93c5a01b0a70ebcead45266bdd9e120307c",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16B-Metrics",
+        "run": "run_87921b8cf9a0",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 29.69,
+        "active_ms": 29562,
+        "net_ms": 9007,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 7
+        },
+        "tool": {
+          "succeeded": 7
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 38109,
+        "output": 2500,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "b441ecf869bcd697ab0b4e6c512ad04c81c4fa4c8b558b506a56b3d52154c2da",
+        "read_files": {
+          "owner": 2,
+          "reviewer": 2
+        }
+      },
+      {
+        "workspace": "HA16B-Migration",
+        "run": "run_262c96b2da66",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 39.442,
+        "active_ms": 39265,
+        "net_ms": 15330,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 12
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 54526,
+        "output": 2585,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "4b0c88cf0408f2ca40b98d9a924db29dcb745869acd84d96ac3ee640038fdac6",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16B-Ops",
+        "run": "run_d821aec94a61",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 43.181,
+        "active_ms": 43078,
+        "net_ms": 14180,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 6
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 46231,
+        "output": 2525,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "fe1b332ef4d0da599a64d9ad8aee36860f82f523b0b78403b86bac341449f0d9",
+        "read_files": {
+          "owner": 2,
+          "reviewer": 2
+        }
+      },
+      {
+        "workspace": "HA16B-Restore",
+        "run": "run_40f6db02f771",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 41.616,
+        "active_ms": 40812,
+        "net_ms": 12583,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 9
+        },
+        "tool": {
+          "succeeded": 9,
+          "failed": 1
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 54315,
+        "output": 3892,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "c754c11f32f49f66a3bc19d65640053a5d33c5f14eb904d99de605056fb123e2",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      },
+      {
+        "workspace": "HA16B-Retention",
+        "run": "run_03b4e7778dc1",
+        "permission": "workspace_readonly",
+        "harness": "sim",
+        "wall_seconds": 40.261,
+        "active_ms": 40094,
+        "net_ms": 14461,
+        "unmeasured": 0,
+        "models": {
+          "succeeded": 8
+        },
+        "tool": {
+          "succeeded": 8
+        },
+        "rejections": 0,
+        "processes": {
+          "count": 0,
+          "passed": 0,
+          "not_passed": 0
+        },
+        "input": 42777,
+        "output": 3101,
+        "checkpoints": "confirmed",
+        "independent_reviews": 1,
+        "last_executor": "independent",
+        "formal": {
+          "acceptance": "passed"
+        },
+        "development": "completed",
+        "input_manifest": "39117bdb7f6697c9440b3c100e2065001248e2c49e31708385cb8b0a68aea3f7",
+        "read_files": {
+          "owner": 3,
+          "reviewer": 3
+        }
+      }
+    ]
+  }
+]
