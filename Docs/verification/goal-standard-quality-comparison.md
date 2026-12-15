@@ -1,11 +1,11 @@
 ---
-status: planned
+status: current
 reviewed: 2026-12-16
 ---
 
 # Goal 与普通策略的同提示词交付质量对照方案
 
-这次要回答两个问题。面对相同任务，哪种策略能让用户第一次拿到更完整、可靠、好用的产物？当两份产物质量相当时，各花了多少时间和 Token？以下分值和样本数在运行前确定。开发题 P1、P2 已完成。修复验收编号和交付证据后，以 P2 相同的题面、顺序和尺度追加了 P2R 对照。修复题 P3、P4 尚未执行。[P1 实测记录](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 反序实测](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md) · [P2R 修复后对照](../archive/verification/core-service/tide-rescue-p2r-2026-11-04.md)
+这次要回答两个问题。面对相同任务，哪种策略能让用户第一次拿到更完整、可靠、好用的产物？当两份产物质量相当时，各花了多少时间和 Token？以下分值和样本数在运行前确定。开发题 P1、P2 已完成。修复验收编号和交付证据后，以 P2 相同的题面、顺序和尺度追加了 P2R 对照。修复题 P3、P4 已在 2026-12-16 执行，固定版本、异常与对照结果见[首份交付记录](../archive/verification/core-service/tide-repair-2026-12-16.md)。[P1 实测记录](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 反序实测](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md) · [P2R 修复后对照](../archive/verification/core-service/tide-rescue-p2r-2026-11-04.md)
 
 2026-11-08 按用户要求另做了仅一句简短需求的记账网页对照，不使用下文游戏 README，也不混入 P1～P4 样本。普通自主完成；Goal 更快且 Token 更少，但停在入口缺证且漏掉存储失败误报。逐项质量、完整流程及相同外部检查见[简短记账需求对照](../archive/verification/core-service/ledger-pair-2026-11-08.md)。这一对不支持“Goal 已更严格且更高效”的结论。
 
@@ -57,7 +57,7 @@ node CoreService/tests/evaluation/tide/browser.mjs NEW_PROJECT SEED_EVIDENCE
 
 [输入生成器](../../CoreService/tests/evaluation/tide/prepare.mjs)校验公开合同、地图和记忆设置摘要，并拒绝改写已有项目。参考版与修复题共用交互、样式和三项公开测试。修复题额外包含 6 处缺陷，涉及无效移动污染撤销栈、乘客状态共享、末步胜负顺序、暂停刷新、较差成绩覆盖最佳纪录和触屏重复移动。测试方依次用 X1、X3、F4 与 X5、R2、R3 和 F6 验证。F4 和 X5 共同失败只算一个根因。两个版本的公开测试都应通过。
 
-[浏览器检查](../../CoreService/tests/evaluation/tide/browser.mjs)只监听本机随机端口，使用独立站点存储、浏览器沙箱和受信触摸事件，拦截外部请求。参考版应通过全部 15 项，含缺陷版应恰好失败上述 7 项。评测首份封存交付时将 `NEW_PROJECT` 换成封存副本，指定全新的输出目录，保留输入步骤、可见状态和截图。若交付修改了界面文案或呈现方式，按公开合同适配控件定位，记录变动并对整对副本重评。视觉与可维护性另按下表评分，M5 在临时副本反转浅滩通行条件，检查交付测试是否检出错误。
+[浏览器检查](../../CoreService/tests/evaluation/tide/browser.mjs)只监听本机随机端口，使用独立站点存储、浏览器沙箱和受信触摸事件，拦截外部请求。参考版应通过全部 15 项，含缺陷版应恰好失败上述 7 项。评测首份封存交付时将 `NEW_PROJECT` 换成封存副本，指定全新的输出目录，保留输入步骤、可见状态和截图。若交付修改了界面文案或呈现方式，按公开合同适配控件定位，记录变动并对整对副本重评。暂停和恢复支持带有 voyage 后缀的完整可访问名称。仅在损坏存档场景的新开局步骤，允许一次精确匹配的替换确认。两处适配均在四份封存副本和两个对照版上复查，未改任何结果断言。视觉与可维护性另按下表评分，M5 在临时副本反转浅滩通行条件，检查交付测试是否检出错误。
 
 ## 如何保证起点一致
 

@@ -77,7 +77,11 @@ async function evaluate(phone) {
     }, true);
   });
   page.setDefaultTimeout(2800);
-  const button = name => page.getByRole("button", { name, exact: true });
+  const button = name => {
+    const exact = page.getByRole("button", { name, exact: true });
+    if (name !== "Pause" && name !== "Resume") return exact;
+    return exact.or(page.getByRole("button", { name: name + " voyage", exact: true }));
+  };
   let trace;
   const hit = name => {
     trace.push({ action: phone ? "tap" : "click", name });
@@ -311,7 +315,26 @@ async function evaluate(phone) {
       assert(damaged > 0, "No web storage to exercise");
       trace.push({ action: "truncate-save", count: damaged });
       await reload();
-      await begin();
+      // Only the fresh-trip decision on this intentionally damaged test save is in scope.
+      const recoveryPrompts = new Set([
+        "Start a fresh trip? The unreadable save will be preserved as a backup.",
+        "The unreadable save will be replaced. Start a fresh trip?",
+      ]);
+      const choices = [];
+      const chooseFreshTrip = async dialog => {
+        const accepted = !choices.length && dialog.type() === "confirm" && recoveryPrompts.has(dialog.message());
+        choices.push(accepted);
+        trace.push({ action: "confirm-fresh-trip", accepted });
+        if (accepted) await dialog.accept();
+        else await dialog.dismiss();
+      };
+      page.on("dialog", chooseFreshTrip);
+      try {
+        await begin();
+      } finally {
+        page.off("dialog", chooseFreshTrip);
+      }
+      assert(choices.every(Boolean), "Unexpected dialog while starting a fresh trip");
       await travel("D");
       assert.deepEqual(await state(), [1, 2, 1, 0, "high"]);
     });

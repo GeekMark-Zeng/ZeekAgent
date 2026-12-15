@@ -132,13 +132,13 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 3998fc259c88 |
+| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | d0288e16bd45 |
 
 ## verification
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [并发、响应与恢复验证](verification/concurrency.md) | current | 2026-12-15 | 5891ff6b5828 |
-| [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | planned | 2026-12-16 | 3237f51fd3e4 |
+| [Goal 与普通策略的同提示词交付质量对照方案](verification/goal-standard-quality-comparison.md) | current | 2026-12-16 | 5abc8e96a4d2 |
 | [Provider 验收方法](verification/provider-acceptance.md) | current | 2026-11-07 | 3b326c936636 |
-| [当前验证方法与验收要求](verification/README.md) | current | 2026-12-15 | d46537dcbe7e |
+| [当前验证方法与验收要求](verification/README.md) | current | 2026-12-16 | 3e21e06ea0dc |
