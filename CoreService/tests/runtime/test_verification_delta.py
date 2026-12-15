@@ -15,6 +15,28 @@ def trees(tmp_path, before, after):
     )
 
 
+def test_starting_scope_needs_a_real_directory_without_captured_descendants(tmp_path):
+    from zeekagent.modules.agent.internal.runtime.verification_delta import empty_starting_trees
+
+    _, baseline, _ = trees(tmp_path, {"Lib/code.py": b"original"}, {})
+    manifest = FileManifest(
+        files=baseline.files,
+        directories=("lib", "docs", "docs/empty", "new", "untouched"),
+    )
+    changed = ["docs/a.txt", "absent/foo", "lib/doc", "new/guide.md", "top-level"]
+    assert empty_starting_trees(manifest, changed) == ["new"]
+
+
+@pytest.mark.parametrize("policy, kind", [("different", "subtree"), ("original", "file")])
+def test_starting_observation_requires_same_capture_policy_and_subtree_scope(policy, kind):
+    from zeekagent.modules.agent.internal.runtime.verification_delta import review_start
+
+    before = {"capture_config_digest": "original", "snapshot_id": "s0", "digest": "tree"}
+    current = {"capture_config_digest": policy, "snapshot_id": "s1", "digest": "fixed"}
+    read = [{"kind": kind, "path": "new"}]
+    assert review_start(before, current, ["new", "other"], read) is None
+
+
 def test_delta_uses_previous_review_version_and_keeps_additions_and_deletions(tmp_path):
     from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
 

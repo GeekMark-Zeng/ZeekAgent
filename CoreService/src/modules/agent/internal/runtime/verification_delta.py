@@ -94,6 +94,45 @@ def snapshot_identity(snapshot: dict[str, Any]) -> dict[str, Any]:
     return {key: snapshot[key] for key in ("snapshot_id", "digest", "capture_config_digest")}
 
 
+def empty_starting_trees(manifest: FileManifest, owned_changes: list[str]) -> list[str]:
+    """Check the full starting inventory, before any projection onto review inputs."""
+    candidates = {path.split("/", 1)[0] for path in owned_changes if "/" in path}
+    if not candidates:
+        return []
+    candidates.intersection_update(manifest.directories)
+    if not candidates:
+        return []
+    occupied = {item.path.partition("/")[0].casefold() for item in manifest.files}
+    occupied.update(
+        path.partition("/")[0].casefold() for path in manifest.directories if path not in candidates
+    )
+    return sorted(root for root in candidates if root.casefold() not in occupied)
+
+
+def review_start(
+    baseline: dict[str, Any],
+    current: dict[str, Any],
+    empty_trees: list[str],
+    read_paths: list[dict[str, str]],
+) -> dict[str, Any] | None:
+    """Only disclose an initial observation within the current worker's subtree grants."""
+    if not empty_trees or baseline["capture_config_digest"] != current["capture_config_digest"]:
+        return None
+    granted = {target["path"] for target in read_paths if target["kind"] == "subtree"}
+    roots = sorted(granted.intersection(empty_trees))
+    if not roots:
+        return None
+    return {
+        "snapshot": snapshot_identity(baseline),
+        "empty_captured_subtrees": roots,
+        "scope": (
+            "These directories existed with no captured files or subdirectories at task start. "
+            "This observation covers the captured tree only. It does not establish authorship, "
+            "excluded files, or a passing result."
+        ),
+    }
+
+
 def evidence_instructions(
     check: VerificationCheck, process_ids: list[str], *, retained_context: bool = False
 ) -> str:
@@ -214,6 +253,7 @@ async def review_context(
     same_requirements: bool = True,
     input_paths: list[str] | None = None,
     change_paths: list[str] | None = None,
+    task_start: dict[str, Any] | None = None,
     max_inline_chars: int = INLINE_CONTEXT_CHARS,
 ) -> str:
     snapshots = PipelineSnapshots(parent)
@@ -251,6 +291,7 @@ async def review_context(
         "review_mode": "follow_up" if previous_report is not None else "initial",
         "before": snapshot_identity(before),
         "after": snapshot_identity(after),
+        **({"task_start": task_start} if task_start else {}),
         "same_requirements": same_requirements,
         "same_capture_policy": same_policy,
         "previous_report": previous_report,
@@ -372,6 +413,9 @@ async def review_context(
     if "files" in preview["delta"] and not preview["delta"]["files"]:
         preview["delta"]["inventory_complete"] = False
     # The full focus list is already in the artifact if it alone exceeds the envelope.
+    if task_start and len(canonical_json(preview)) > max_inline_chars:
+        preview.pop("task_start", None)
+        preview["task_start_in_artifact"] = True
     if len(canonical_json(preview)) > max_inline_chars:
         preview.pop("regression_obligations", None)
         preview["regression_obligations_in_artifact"] = True

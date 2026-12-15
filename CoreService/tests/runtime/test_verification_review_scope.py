@@ -147,6 +147,58 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
     assert all(task.managed_by == "verification" for task in tasks)
 
 
+@pytest.mark.parametrize("occupied", [False, True])
+async def test_repair_review_knows_which_assigned_tree_started_empty(execution, tmp_path, occupied):
+    session = await configure(execution, tmp_path, max_repairs=1)
+    project = tmp_path / "project"
+    (project / "delivery").mkdir()
+    (project / "unassigned").mkdir()
+    if occupied:
+        (project / "delivery" / "existing.md").write_text("pre-existing")
+    path = "delivery/guide.md"
+    revisions = iter(
+        [
+            {"path": path, "content": "draft\n"},
+            {
+                "path": path,
+                "content": "corrected\n",
+                "expected_digest": content_digest(b"draft\n"),
+            },
+        ]
+    )
+    reviews = 0
+    submitted = set()
+
+    async def respond(payload):
+        nonlocal reviews
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(document_decision())
+        if schema_name(payload) == "VerificationReport":
+            reviews += 1
+            value = document_report("failed" if reviews == 1 else "passed", dependencies=[path])
+            if reviews == 1:
+                value["findings"] = ["Fix the draft."]
+            return json_stream(value)
+        if reviews in (0, 1) and reviews not in submitted:
+            submitted.add(reviews)
+            return tool_stream([("write_file", next(revisions))])
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    tasks = await AgentTaskRepository(execution[0].database, run.development_id).list()
+    contexts = {c["review_mode"]: c for c in (json.loads(t.contract.context) for t in tasks)}
+    initial, followup = contexts["initial"], contexts["follow_up"]
+    assert followup["before"] == initial["after"]
+    for context in (initial, followup):
+        assert "unassigned" not in json.dumps(context)
+        if occupied:
+            assert "task_start" not in context
+        else:
+            assert context["task_start"]["snapshot"] == initial["before"]
+            assert context["task_start"]["empty_captured_subtrees"] == ["delivery"]
+
+
 async def test_existing_formal_check_keeps_its_admitted_contract_after_upgrade(
     repository, monkeypatch
 ):

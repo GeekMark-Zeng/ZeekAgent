@@ -39,6 +39,7 @@ class VerificationState(TypedDict):
     baseline: dict[str, Any]
     snapshot: dict[str, Any]
     original_paths: list[str]
+    empty_starting_trees: NotRequired[list[str]]
     changed_paths: list[str]
     checks: list[dict[str, Any]]
     reports: dict[str, dict[str, Any]]

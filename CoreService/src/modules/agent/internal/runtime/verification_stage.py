@@ -39,10 +39,12 @@ from zeekagent.modules.agent.internal.runtime.verification_audits import (
 )
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
 from zeekagent.modules.agent.internal.runtime.verification_delta import (
+    empty_starting_trees,
     evidence_instructions,
     parse_review_context,
     review_context,
     review_evidence,
+    review_start,
 )
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     observed_dependencies,
@@ -586,6 +588,12 @@ class VerificationStage:
                 same_requirements=previous is None
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
                 input_paths=source_paths,
+                task_start=review_start(
+                    state["baseline"],
+                    state["snapshot"],
+                    state.get("empty_starting_trees", []),
+                    read_paths or [],
+                ),
                 change_paths=sorted(
                     set(state["changed_paths"])
                     | set((previous or {}).get("report", {}).get("dependency_paths", []))
@@ -1342,6 +1350,10 @@ class VerificationStage:
             )
         elif state.get("verification_status") == "continuing":
             initial["reports"] = state.get("verification_evidence", {}).get("checks", {})
+        # A resumed cursor cannot supply its own provenance. Reuse the verified inventory.
+        initial["empty_starting_trees"] = (
+            empty_starting_trees(before, changed) if initial["baseline"] == baseline else []
+        )
         if policy.get("strategy") == "goal" and self.settings.max_repairs == 3:
             self.max_repairs = initial["repairs"] + bool(self.settings.max_repairs)
         limit = verification_step_limit(len(checks), self.settings.max_repairs)
