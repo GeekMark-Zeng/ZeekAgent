@@ -77,7 +77,7 @@ SDK 资料从当前 `sdk_runtime_ref` 验证后的环境读取；仅旧连接无
 
 API 明确字段优先于 SDK，包括“不支持”；SDK 不能给 API 明确不支持推理的模型开启 effort。支持档位与默认档位分开存储，默认值不能越过已知档位列表。SDK 的 `max_input_tokens` 按其 ModelProfile 约定表示共享上下文容量，不能误当成独立输入；不支持文本输出的专用模型只补模态参考，不伪造聊天容量。UI 引用资料中的音频、视频、PDF 等模态不新增这些媒体的执行通道。
 
-`metadata_sources` 标明来源类型、包名、版本及应用字段。该参考与原发现结果使用既有缓存／Job 保存；客户端只将确认后的执行字段保存为 ModelProfile，用户修改、ETag、凭据与作用域校验继续适用。旧缓存可读取，重新发现后才有完整新资料；没有数据库格式变更，current-11 数据不清理。
+`metadata_sources` 标明来源类型、包名、版本及应用字段。该参考与原发现结果使用既有缓存／Job 保存；客户端只将确认后的执行字段保存为 ModelProfile，用户修改、ETag、凭据与作用域校验继续适用。旧缓存可读取，重新发现后才有完整新资料。
 
 字段依据：[OpenAI Models](https://developers.openai.com/api/reference/resources/models/methods/list)、[Anthropic Models](https://platform.claude.com/docs/en/api/models/list)、[Google Models](https://ai.google.dev/api/models)、[OpenRouter Models](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties)、[Groq API](https://console.groq.com/docs/api-reference)、[Mistral Models](https://docs.mistral.ai/api/endpoint/models)、[LangChain Model Profiles](https://docs.langchain.com/oss/python/langchain/models#model-profiles)。
 
@@ -94,8 +94,6 @@ HTTP 服务启动不导入 OpenAI、Anthropic 及其 LangChain 模型适配器�
 ## 工具清单与输入容量
 
 没有项目工作副本且没有既有模块计划时，服务不向模型注册配置、读取、发布、接收和修复项目模块的五个工具。新计划必须绑定项目文件快照，外部文件读写授权不能替代快照。普通问答仍可在授权范围内使用提问、附件、技能和纯文本委派。已有计划的后续处理仍走原权限检查。实际发送的工具、系统消息和响应格式都会占用输入窗口，输出预留不变。
-
-使用随包 DeepSeek、Google、Groq 和 Ollama SDK，隔离环境以本地模拟 HTTP 响应处理无工作区会话的 `Hello`。每项均沿用 16,384 Token 可用输入上限。修复前估算 17,652 Token，调用前即暂停。修复后估算 13,728 Token，其中消息 7,850、工具 5,878，四项均能完成。这里使用本地估算值，不能代替实际服务商账单。[工具可用性回归](../../../CoreService/tests/runtime/test_context_window.py) · [SDK 会话](../../../CoreService/tests/api/test_sdk_provider.py) · [原生协议和发现](../../../CoreService/tests/api/test_common_sdk_providers.py)
 
 ## 来源、冻结与激活
 
@@ -117,7 +115,7 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 `storage/api/configuration_batches.py` 在现有配置写入日志中一次预留所有文件路径，文件能力继续执行摘要 CAS 与原子替换。所有文件均达到目标摘要后，`storage/api/provider_scope.py` 才在单个数据库事务内发布新旧 Provider、凭据副本、会话引用、事件、幂等结果和日志完成状态。取消时等待已经开始的原生文件写入结束再释放租约；重试跳过已有目标摘要的文件。外部修改不被覆盖，未结算路径继续阻止模型读取半迁移配置。启动恢复冲突登记为诊断，相关配置仍被拦截，服务本身可以启动以便排查和续办。
 
-凭据复制使用现有系统钥匙环与加密封套，生成目标作用域的新凭据身份；日志只保存加密内容，原凭据不撤销、不扩大权限。提交时再次核对来源凭据版本和撤销状态；禁用或因外部配置变化失去激活授权的 Provider 不因迁移而启用。复用现有表，数据库版本仍为 `current-11`，不清理开发数据。
+凭据复制使用现有系统钥匙环与加密封套，生成目标作用域的新凭据身份；日志只保存加密内容，原凭据不撤销、不扩大权限。提交时再次核对来源凭据版本和撤销状态；禁用或因外部配置变化失去激活授权的 Provider 不因迁移而启用。
 
 ## 执行模型和发现候选
 
@@ -149,7 +147,7 @@ Run接受时解析并冻结具体主/子/辅助/备用模型、Provider目标、
 
 已安排的重试由 `ModelObserver.record_retry()` 通过 `storage/api/runtime_notices.py` 持久化：异步重试回调必须完成保存，再进入下一次请求；复用现有系统消息和同事务的 `message.completed` 事件，无新表或独立通知队列。内容只含 `model_retry` 类型、逻辑请求键、真实次数／上限及安全原因枚举；不保存异常原文、请求正文或凭据。通过现有会话消息索引限定查询范围，再按 Invocation＋请求键＋次数去重；不扫描所有会话的消息。同身份冲突拒绝，新增记录核对运行状态与 generation。已存记录可幂等读取，终态不能追加新记录。退避中取消保留已安排记录，但不宣称下一次请求已执行或成功。记录失败属于本地存储失败，不能借原模型异常触发外部请求重放。
 
-规范上下文组装排除这些系统通知，因此展示不增加模型调用或输入 Token。客户端按原消息顺序将重试加入工具／思考活动组，并在轨迹保留；普通等待仅更新同一标题。API 字段仍兼容 rc.96，数据库仍为 current-11，无需清理开发数据；旧版本未保存的次数不回填。
+规范上下文组装排除这些系统通知，因此展示不增加模型调用或输入 Token。客户端按原消息顺序将重试加入工具／思考活动组，并在轨迹保留；普通等待仅更新同一标题。旧版本未保存的次数不回填。
 
 ## 独立 SDK 与受控传输
 
@@ -234,7 +232,8 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 
 成功安装以原 manifest 和引用发布，再原子记录 `provider-runtimes/selected/<integration_id>.json` 作为未来安装的复用提示；该指针不是运行绑定，不被模型执行读取。手动升级失败不改变指针或旧环境；Provider 保存沿用 ETag、权限及配置事务，活动 Run／检查点继续保存原引用。新版本未知或内部适配不兼容时保留明确失败，不删除旧 SDK。
 
-客户端删除全部静态模型预设；目录可见不表示某个模型已获授权。已发现模型可使用 SDK 精确条目补全初始资料并标明参考来源，但 SDK 最新版本不等于完整、官方保证的全模型能力列表；缺失值继续由用户确认，不填猜测值。公开 API 契约 rc.102 解除 Azure／1claw 定义中旧的“SDK 引用必须为空”约束，目标和云身份校验不变；数据库仍 current-11。
-
+客户端删除全部静态模型预设；目录可见不表示某个模型已获授权。已发现模型可使用 SDK 精确条目补全初始资料并标明参考来源，但 SDK 最新版本不等于完整、官方保证的全模型能力列表；缺失值继续由用户确认，不填猜测值。Azure／1claw 可以引用 SDK，连接目标和云身份仍须校验。
 
 统一策略根据已声明协议组合选择结构化方式，真实执行仍接受本地校验、权限与恢复约束。升级使用新锁和新环境，不重绑定已有检查点。详见[能力组合及恢复边界](provider-capability-compatibility.md)，当前方法见[Provider 验收](../../verification/provider-acceptance.md)。
+
+本机打包与模拟环境中的阶段测量见[历史样本](../../archive/verification/core-service/coordination-samples-2026-12-15.md)。

@@ -68,7 +68,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
 | 工作区管理 | 注册、查询、改名、归档/恢复；删除工作区级联逻辑删除会话；单独会话删除后台清理私有数据并保留共享引用 | [工作区管理](../../../reference/api/operations.md#listworkspaces) |
-| 会话管理 | 创建、列表、查询、标题/归档状态及默认模型/模式更新；支持有工作区和无工作区会话 | [会话管理](../../reference/api/api-reference.md#createsession) |
+| 会话管理 | 创建、列表、查询、标题/归档状态及默认模型/模式更新；支持有工作区和无工作区会话 | [会话管理](capability-evolution.md#63-会话分叉与检查点8-个操作) |
 | 配置生效边界 | 模型、模式、思考强度、窗口及上下文 epoch 在接受时冻结；活动/排队/重启续跑不受之后默认值修改影响，权限收紧与目标撤销仍即时复核 | [配置恢复验收](features/configuration-continuation.md) |
 | 会话树 | 保存父子分叉关系，返回可供客户端展示的树 | [会话树](../../../reference/api/operations.md#getsessiontree) |
 | 完整历史 | 保存消息版本、角色、主/子调用关联、工具记录及用量；按会话分页、按 ID 读取、中英文搜索 | [历史消息](../../../reference/api/operations.md#listmessages)、[搜索](../../../reference/api/operations.md#searchmessages) |
@@ -119,7 +119,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 上下文读回 | 最近一次实际模型输入的来源、版本、摘要、记忆检索及 token 估算分项；主/子调用可分别查看；无捕获记录返回 404 | [会话 Context](../../../reference/api/operations.md#getsessioncontext)、[调用 Context](../../../reference/api/operations.md#getinvocationcontext) |
 | 自动摘要 | 原生摘要中间件、独立可选摘要模型、有界分段/合并、大历史处理、摘要产物与来源验证、兼容缓存复用 | [自动摘要](context-execution-evolution.md) |
 | 手动压缩 | 先生成精确预览，再按版本/摘要/有效期应用；应用不再调模型，不删除原历史；适用活动对话在后续调用边界采用 | [手动压缩](../../../reference/api/operations.md#compresscontext) |
-| 固定和清空 | pin 保护消息及完整工具组；clear 清除有效上下文/激活状态而保留历史；原始来源和过去调用审计保留 | [固定](../../reference/api/api-reference.md#setcontextpins)、[清空](../../../reference/api/operations.md#clearcontext) |
+| 固定和清空 | pin 保护消息及完整工具组；clear 清除有效上下文/激活状态而保留历史；原始来源和过去调用审计保留 | [固定](capability-evolution.md#622-上下文6-个操作)、[清空](../../../reference/api/operations.md#clearcontext) |
 | 长工具结果 | 模型看有界预览，完整输出存产物，按页继续读取；固定内容和工具调用/结果配对受保护 | [工具输出预览](context-execution-evolution.md) |
 
 上传成功不等于附件自动成为模型输入：图片需显式引用，文本文件可通过文件/产物工具读取。不提供音频、视频或 PDF 等格式的通用解析管线，也不把文件签名检查描述为完整图片解码或恶意内容检测。
@@ -148,7 +148,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 文件写入 | 写入、精确编辑、删除普通文件及工作区子目录；摘要前置条件、前后快照、空目录/执行位、文本编码和 Base64 二进制 | [写入](workspace-tool-evolution.md)、[编码](workspace-tool-evolution.md) |
 | 外部文件 | 无工作区或工作区外普通文件可受控读取/修改；精确授权、撤销、参数编辑、跨会话协调与未知结果核对 | [外部文件](features/external-files.md) |
 | 变更提案 | 异步冻结新增、修改、删除、唯一内容重命名、二进制及结构依赖；每文件 diff/前后产物可查 | [生成提案](../../../reference/api/operations.md#createchangeset)、[文件变化](../../../reference/api/operations.md#listchangefiles) |
-| 接受/拒绝与合入 | 仅用于历史任务文件恢复；原目录预检、冲突暂停、成功项结算、显式中断放弃。直接工作区禁止重复应用 | [审核](../../reference/api/api-reference.md#decidechanges)、[应用](../../reference/api/api-reference.md#applychanges)、[放弃](../../reference/api/api-reference.md#abandonchangeapply) |
+| 接受/拒绝与合入 | 仅用于历史任务文件恢复；原目录预检、冲突暂停、成功项结算、显式中断放弃。直接工作区禁止重复应用 | [审核](capability-evolution.md#612-工作副本变更与-git9-个操作)、[应用](capability-evolution.md#612-工作副本变更与-git9-个操作)、[放弃](capability-evolution.md#612-工作副本变更与-git9-个操作) |
 | 文件效果核对 | 不可变前后证据；无法证明时保留未知，明确快照缺口；确认收据后恢复避免重复写入 | [操作核对](../../../reference/api/operations.md#resolveoperation) |
 
 ### 2.8 Git、Shell、容器与网络工具
@@ -644,10 +644,10 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | POST | `/api/v1/working-copies/{copy_id}/changesets` | 冻结可供审核的变更提案 | [createChangeSet](../../../reference/api/operations.md#createchangeset) |
 | GET | `/api/v1/changesets/{changeset_id}` | 读取变更提案 | [getChangeSet](../../../reference/api/operations.md#getchangeset) |
 | GET | `/api/v1/changesets/{changeset_id}/files` | 列出逐文件变更 | [listChangeFiles](../../../reference/api/operations.md#listchangefiles) |
-| POST | `/api/v1/changesets/{changeset_id}/decisions` | 接受或拒绝所选变更 | [decideChanges](../../reference/api/api-reference.md#decidechanges) |
-| POST | `/api/v1/changesets/{changeset_id}/apply` | 恢复已审核的历史任务文件至原目录 | [applyChanges](../../reference/api/api-reference.md#applychanges) |
+| POST | `/api/v1/changesets/{changeset_id}/decisions` | 接受或拒绝所选变更 | [decideChanges](capability-evolution.md#612-工作副本变更与-git9-个操作) |
+| POST | `/api/v1/changesets/{changeset_id}/apply` | 恢复已审核的历史任务文件至原目录 | [applyChanges](capability-evolution.md#612-工作副本变更与-git9-个操作) |
 | POST | `/api/v1/workspaces/{workspace_id}/git-operations` | 执行明确的 Git 写操作 | [createGitOperation](../../../reference/api/operations.md#creategitoperation) |
-| POST | `/api/v1/changesets/{changeset_id}/abandon` | 放弃已核对的中断合入 | [abandonChangeApply](../../reference/api/api-reference.md#abandonchangeapply) |
+| POST | `/api/v1/changesets/{changeset_id}/abandon` | 放弃已核对的中断合入 | [abandonChangeApply](capability-evolution.md#612-工作副本变更与-git9-个操作) |
 
 ### 6.13 Agent 定义（5 个操作）
 

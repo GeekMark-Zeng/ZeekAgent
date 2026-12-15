@@ -63,7 +63,7 @@ I07m2a 阶段：83 项内置目录、11 个条目的受控协议选择、类型�
 
 I07m3a 阶段：已实现独立环境哈希锁安装及首个 ChatDeepSeek worker，保持逐请求授权、凭据留在核心、原生消息和错误分类，并经完整 HTTP 对话验证。当前为 12 项 available / 71 项 pending。整体发布剩余暂估 **18%–30%、9–17 开发人日**（环境齐备）；旧依赖、其他平台锁、其余特殊 SDK 和原有整体验收仍保留，不能把首个桥接成功算作全目录完成。后续 API 兼容性变化单独更新[破坏性变更记录](../../../reference/api/breaking-changes.md)。
 
-I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK；现为 19 available / 64 pending，八份 Windows SDK 锁实际安装和构建核验完成。177 个不同定向场景分批通过，rc.52 协议枚举影响已记录。整体发布剩余暂估 **16%–28%、8–16 开发人日**（环境齐备）；其余 SDK/云认证、平台锁、记忆即时写入 I16i、目录一致性 I26g4e、I26g4d 及真实环境终验继续。每次能力/API 改动都在[当前能力文档末尾](../../../overview/current-capabilities.md#10-能力与-api-变更记录持续追加)追加记录。
+I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK；现为 19 available / 64 pending，八份 Windows SDK 锁实际安装和构建核验完成。177 个不同定向场景分批通过，rc.52 协议枚举影响已记录。整体发布剩余暂估 **16%–28%、8–16 开发人日**（环境齐备）；其余 SDK/云认证、平台锁、记忆即时写入 I16i、目录一致性 I26g4e、I26g4d 及真实环境终验继续。每次能力/API 改动都在[当前能力文档末尾](../capability-evolution.md#10-能力与-api-变更记录持续追加)追加记录。
 
 2026-09-14 I26g4e 阶段：Agent 目录补齐三个 Git 写工具和 run_workflow，修正误报并保留未知工具诊断及执行权限边界；任务完成并追加能力/API 变更记录。整体发布剩余维持 **16%–28%、8–16 开发人日**，不以这项小范围修正下调估算；I16i、I26g4d、其余 SDK 与外部环境终验仍待完成。
 

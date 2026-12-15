@@ -213,6 +213,58 @@ test("links accept existing files, directories and references while ignoring fen
   await assert.rejects(runDocumentationIndex(root), /guide\.md.*absent\.md/);
 });
 
+test("a retired heading in a different indexed article fails before updating catalogs", async (t) => {
+  const root = await fixture(t);
+  await document(
+    root,
+    "entry.md",
+    "Guide",
+    "current",
+    "[Policy](archive/plan.md#boundaries)",
+  );
+  const page = await document(
+    root,
+    "archive/plan.md",
+    "Plan",
+    "expired",
+    "## Boundaries",
+  );
+  await runDocumentationIndex(root);
+  const index = join(root, "Docs/archive/INDEX.md");
+  const before = await readFile(index, "utf8");
+  await writeFile(
+    page,
+    (await readFile(page, "utf8")).replace(
+      "## Boundaries",
+      "~~~md\n## Boundaries\n~~~",
+    ),
+  );
+  await assert.rejects(
+    runDocumentationIndex(root),
+    /entry\.md.*plan\.md#boundaries.*section/,
+  );
+  assert.equal(await readFile(index, "utf8"), before);
+});
+
+test("indexed section links resolve encoded headings, duplicates and declared IDs", async (t) => {
+  const root = await fixture(t);
+  await document(
+    root,
+    "entry.md",
+    "Guide",
+    "current",
+    "[copy](topic.md#1-%E6%A0%87%E9%A2%98-1)\n[reference]: topic.md#operation-id",
+  );
+  await document(
+    root,
+    "topic.md",
+    "Topic",
+    "current",
+    '## 1. \u6807\u9898\n## 1. \u6807\u9898\n\n| <a id="operation-id"></a>Operation |',
+  );
+  assert.equal((await runDocumentationIndex(root)).count, 2);
+});
+
 test("repository traversal in a relative link is rejected", async (t) => {
   const root = await fixture(t);
   await document(

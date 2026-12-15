@@ -37,7 +37,7 @@ reviewed: 2026-10-18
 | ChatCohere | chatcohere | cohere_chat | 待填写 | 待执行 |
 | ChatXAI | chatxai | openai_chat | 待填写 | 待执行 |
 | ChatNVIDIA | chatnvidia | openai_chat | 待填写 | 待执行 |
-| ChatDeepSeek | chatdeepseek | openai_chat | 2026-10-18，Windows x64，api.deepseek.com，deepseek-v4-flash；SDK 1.1.1，默认／high 强度；[完整范围与 SDK 引用](../../implementation/core-service/provider-capability-compatibility.md#真实服务与启动验收) | 部分通过：文本、工具续轮、JSON 与本地 Schema；其他验收项待执行 |
+| ChatDeepSeek | chatdeepseek | openai_chat | 2026-10-18，Windows x64，api.deepseek.com，deepseek-v4-flash；SDK 1.1.1，默认／high 强度；[完整范围与 SDK 引用](../maintenance/retired-current-sections-2026-10-28.md#真实服务与启动验收) | 部分通过：文本、工具续轮、JSON 与本地 Schema；其他验收项待执行 |
 | ChatWatsonx | chatwatsonx | watsonx_chat | 待填写 | 待执行 |
 | ChatPerplexity | chatperplexity | openai_chat, openai_responses | 待填写 | 待执行 |
 | ChatCerebras | chatcerebras | openai_chat | 待填写 | 待执行 |

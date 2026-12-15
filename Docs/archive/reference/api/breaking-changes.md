@@ -138,7 +138,7 @@ SessionFromMessage、Session 和 SessionPatch 新增可选 `reasoning_effort`。
 
 没有业务数据库迁移或旧配置批量回写。启用新类型后不能直接降级至 rc.51 并期待其解析新配置/冻结运行：应先结束相关活动任务，恢复旧版本可读的配置、默认引用及依赖工作流；旧版本无法承诺恢复由新协议创建的执行。Sdk 环境锁是独立、不可变的，降级不应原地覆盖它们。
 
-操作数量仍为 151/113，设计 Schema 数仍为 302。测试和真实环境范围见[本次能力变更记录](../../overview/current-capabilities.md#10-能力与-api-变更记录持续追加)及[实施记录](../../history/core-service/implementation.md)。
+操作数量仍为 151/113，设计 Schema 数仍为 302。测试和真实环境范围见[本次能力变更记录](../../history/core-service/capability-evolution.md#10-能力与-api-变更记录持续追加)及[实施记录](../../history/core-service/implementation.md)。
 
 ## 2026-09-14：Agent 工具目录修正（rc.52）
 

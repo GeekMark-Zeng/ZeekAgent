@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-15
 ---
 
 # 当前系统架构
@@ -34,6 +34,8 @@ flowchart LR
 ```
 
 ## 一次执行由谁负责
+
+[HyperAgent](hyperagent.md)维护会话和目标并分派工单。[工作区主 Agent](agent-execution.md)获得经服务确认的任务合同。直接提交与协调派发共用[同一套执行辅助和上下文机制](adaptive-harness.md)，进入模型请求前按本次可用能力组装。模型只能提出动作，最终权限、来源版本、文件归属和未知效果由服务核验。
 
 同一个服务进程内，HTTP 路由与后台执行共享一套工作区授权、事务和恢复记录。执行器可以脱离 HTTP 独立启动验证。这样工具准入、状态变更与回执仍可使用本机事务完成，模型、浏览器与工作区进程继续各自隔离。测量范围与限制见[并发回放](../../verification/concurrency.md)和[工具合同](../../implementation/core-service/tool-contracts.md)。
 

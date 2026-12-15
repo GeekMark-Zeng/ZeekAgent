@@ -127,7 +127,7 @@ flowchart TB
 
 ## 四、核心改造一：用户选择标准或极简模式
 
-**优先级 P0。** 将[原始蓝图中的 Sim 计划](../../design/requirements/pre-design.md#L1856)提前到本轮。保留小工具集、低开销和快速切换的目标，沿用[现有统一执行内核](../../../design/architecture/agent-execution.md)。两种模式只提供不同的运行配置，不新增主 Agent、执行图或独立的恢复流程。
+**优先级 P0。** 将[原始蓝图中的 Sim 计划](../../design/requirements/pre-design.md#v2-计划)提前到本轮。保留小工具集、低开销和快速切换的目标，沿用[现有统一执行内核](../../../design/architecture/agent-execution.md)。两种模式只提供不同的运行配置，不新增主 Agent、执行图或独立的恢复流程。
 
 ### 4.1 两种模式的差异
 

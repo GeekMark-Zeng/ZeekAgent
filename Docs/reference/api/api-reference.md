@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-23
+reviewed: 2026-12-15
 ---
 
 # CoreService API 使用约定
@@ -16,7 +16,7 @@ reviewed: 2026-11-23
 
 ## 会话与运行
 
-创建会话可携带首条输入并接收 Run 和后台标题任务身份；后续轮次、运行内引导及排队使用各自公开接口。只有一个自适应执行体系，没有模式切换入口。
+创建会话可携带首条输入并接收 Run 和后台标题任务身份；后续轮次、运行内引导及排队使用各自公开接口。[执行选项](single-execution.md)说明新任务的 `harness_mode`、权限及恢复关系。
 
 运行、任务、Invocation、操作和检查点是不同身份。读取运行快照取得一致状态，通过[SSE](api-events.md)接收增量；不要仅从最后一条消息或动画推断结束。子 Agent 监督接口见[异步任务](async-agent-tasks.md)。
 

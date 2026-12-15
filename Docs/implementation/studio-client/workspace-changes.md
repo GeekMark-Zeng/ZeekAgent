@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-15
 ---
 
 # Git 工作区与最近任务变更
@@ -64,7 +64,7 @@ Git 来源包含其他工具或手动编辑产生的未提交变更；最近任�
 
 React 使用 `ChangesPanel`、`ChangedFileTree`、`use-change-overview`、`use-workspace-file-events` 和 `FileChangeDetails`，复用现有 CoreApi、受限 preload 桥接及可信 TypeScript 宿主。文件记录补充弹窗复用 `DeliveredFilePreview`。移除该面板旧的手动捕获 ChangeSet 入口，其他正式使用 ChangeSet 的功能及 API 保留。
 
-变更面板使用以下只读 CoreService 接口，当前设计契约为 `1.0.0-rc.104`。
+变更面板使用以下只读 CoreService 接口。请求和返回字段见[机器契约](../../reference/api/openapi/openapi.json)。
 
 | GET 接口 | 用途 |
 |---|---|

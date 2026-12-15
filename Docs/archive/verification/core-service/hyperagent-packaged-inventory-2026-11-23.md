@@ -104,7 +104,7 @@ $env:ZEEK_HYPER_COMPARE_STUDIO = 'C:\path\to\win-unpacked\zeekagent-studio.exe'
 | 普通会话 · Goal | 157 / 156 | 15.032 / 15.765 | 13.948 / 14.663 | 11 | 5 / 6 | 1 |
 | HyperAgent · Goal | 62 / 31 | 16.781 / 17.296 | 14.361 / 14.502 | 11 | 5 / 6 | 1 |
 
-共核对 20 份真实 Chromium 回执。每份样本的一次工具失败都对应修复前预定复现的导入故障。四份 Goal 各多一次独立复核。76 次模型请求均发往本机回放，最大输出均为 128,000 Token。普通样本各有 6 次、Goal 各有 8 次用量缺报，完整 Token 总数未知。此次 ASAR 的 SHA-256 为 `0d777f7115755fd204bf7ea922b123a64d4571f8639695f6dc31d01c5a013dd6`，服务源码指纹与上一节一致。本机汇总为 `.dev/core-service/reports/hyperagent-mixed-final-20261124/comparison.json`。[混合负载下的实际请求与延迟](../../../verification/concurrency.md#二十项工单与长会话及大型-diff-同时打开)
+共核对 20 份真实 Chromium 回执。每份样本的一次工具失败都对应修复前预定复现的导入故障。四份 Goal 各多一次独立复核。76 次模型请求均发往本机回放，最大输出均为 128,000 Token。普通样本各有 6 次、Goal 各有 8 次用量缺报，完整 Token 总数未知。此次 ASAR 的 SHA-256 为 `0d777f7115755fd204bf7ea922b123a64d4571f8639695f6dc31d01c5a013dd6`，服务源码指纹与上一节一致。本机汇总为 `.dev/core-service/reports/hyperagent-mixed-final-20261124/comparison.json`。[混合负载下的实际请求与延迟](../shared/concurrency-2026-12-15.md#二十项工单与长会话及大型-diff-同时打开)
 
 ## 交付清单修复后的最终包
 
@@ -134,7 +134,7 @@ $env:ZEEK_HYPER_COMPARE_STUDIO = 'C:\path\to\win-unpacked\zeekagent-studio.exe'
 
 按内容摘要和长度读回的 20 份 Chromium 回执呈现了同一过程。八份样本均在修复前复现导入丢失原库存，修复后通过导入和刷新检查，四份 Goal 各增加一次独立复核。76 次请求由本机固定模型响应，每次请求的输出上限均为 128,000 Token。普通每份有 6 次用量缺报，Goal 每份有 8 次，完整用量未知。
 
-桌面 ASAR 的 SHA-256 为 `b0fd8ad913e3529e36a66cc4399502b9a078321184f07daaf7dfa5a8996167e5`，1,488 个服务源码文件的合计 SHA-256 为 `26a0df0c6494f2d5ffe006a47c221f30682168849706ba7537cac83160f19020`。本机汇总位于 `.dev/core-service/reports/hyperagent-amendment-final-20261124/comparison.json`。[同一构建上的历史要求替换和重启验收](../../../verification/concurrency.md#用户替换旧要求后的正式结案)
+桌面 ASAR 的 SHA-256 为 `b0fd8ad913e3529e36a66cc4399502b9a078321184f07daaf7dfa5a8996167e5`，1,488 个服务源码文件的合计 SHA-256 为 `26a0df0c6494f2d5ffe006a47c221f30682168849706ba7537cac83160f19020`。本机汇总位于 `.dev/core-service/reports/hyperagent-amendment-final-20261124/comparison.json`。[同一构建上的历史要求替换和重启验收](../shared/concurrency-2026-12-15.md#用户替换旧要求后的正式结案)
 
 ## SDK 恢复、目录验收和待办修复后的 Windows 包
 
@@ -149,4 +149,4 @@ $env:ZEEK_HYPER_COMPARE_STUDIO = 'C:\path\to\win-unpacked\zeekagent-studio.exe'
 
 每份工具记录中均有一次在修复前复现缺陷的失败。正序的首个普通会话比同入口的 Goal 慢 8.485 秒。它的第四次工具调用用了 4.05 秒，同轮其他三组对应步骤用了 1.49–1.63 秒；其间也观察到从执行阶段变更至下一次尝试开始有 2.58 秒间隔。调换顺序后，该普通样本完成用时降至 12.859 秒，同入口 Goal 为 15.734 秒。两轮间没有改变代码，普通样本两次的模型和工具调用数量相同。现有分段计时只解释首轮差值的一部分。76 次本机模型请求的输出上限都是 128,000 Token；本机回放没有可计费的服务商用量。[八份真实 OpenAI 任务的质量与用量](hyperagent-live-inventory-2026-11-24.md)
 
-包内 1,492 个服务端 Python 文件逐文件与源码一致，合计 SHA-256 为 `e45f64e107f31712a94af7d5f83867c06f466a1e8a5a0336116a02bff4b50b94`。桌面 ASAR 的 SHA-256 为 `9c2eeebf718509906d67385d7f0222ad5c0295442a1373f0c669cf69e9e5e8d2`。逐组回执位于本机 `.dev/studio-client/tmp/ha-notice-inventory-20261125/` 和 `.dev/studio-client/tmp/ha-notice-inventory-reverse-20261125/`。[同题回放程序](../../../../CoreService/tests/runtime/test_hyperagent_strategy_replay.py) · [同一桌面资源的双审批测量](../../../verification/concurrency.md#普通事件积压时显示两笔审批)
+包内 1,492 个服务端 Python 文件逐文件与源码一致，合计 SHA-256 为 `e45f64e107f31712a94af7d5f83867c06f466a1e8a5a0336116a02bff4b50b94`。桌面 ASAR 的 SHA-256 为 `9c2eeebf718509906d67385d7f0222ad5c0295442a1373f0c669cf69e9e5e8d2`。逐组回执位于本机 `.dev/studio-client/tmp/ha-notice-inventory-20261125/` 和 `.dev/studio-client/tmp/ha-notice-inventory-reverse-20261125/`。[同题回放程序](../../../../CoreService/tests/runtime/test_hyperagent_strategy_replay.py) · [同一桌面资源的双审批测量](../shared/concurrency-2026-12-15.md#普通事件积压时显示两笔审批)

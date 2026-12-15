@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-31
+reviewed: 2026-12-15
 ---
 
 # 运行内补充要求：理解、回应与目标修订
 
-本实现针对普通会话运行中的 `steer`，衔接[唯一执行体系](single-execution.md)和[任务交付展示](../studio-client/execution-delivery.md)。
+本实现针对普通会话运行中的 `steer`，衔接[工作区执行内核](single-execution.md)和[任务交付展示](../studio-client/execution-delivery.md)。
 
 ## 用户可见行为
 

@@ -185,7 +185,7 @@ I07m3c 已实际安装七个新增环境，并对全部新增接入验证图片/
 
 结构化输出继续使用原生参数：OpenRouter 的 reasoning.effort、Google 的 thinking 配置与 responseJsonSchema、Ollama 的 think/format/num_ctx/num_predict。Groq 原生 JSON Schema 模式不流式返回，桥接在收到完整 AIMessage 后转换为单个结果块，保留用量和内容，不伪造逐 token 输出。
 
-这些结果不等于真实云账号或本机 Ollama 推理服务联调，不证明 LangChain 0.3 或其他 64 项接入已经兼容，也不表示 macOS/Linux 已验收。自动依赖解析、更多平台锁、其他特殊工厂及完整发布验收继续由 I07m2b–m4 承接。精确验证数量和提交见[能力文档末尾记录](../../overview/current-capabilities.md#10-能力与-api-变更记录持续追加)。
+这些结果不等于真实云账号或本机 Ollama 推理服务联调，不证明 LangChain 0.3 或其他 64 项接入已经兼容，也不表示 macOS/Linux 已验收。自动依赖解析、更多平台锁、其他特殊工厂及完整发布验收继续由 I07m2b–m4 承接。精确验证数量和提交见[能力文档末尾记录](../core-service/capability-evolution.md#10-能力与-api-变更记录持续追加)。
 
 框架依据通过 LangChain MCP 查询：[ChatGroq](https://reference.langchain.com/python/langchain-groq/langchain_groq/chat_models/ChatGroq)、[ChatGoogleGenerativeAI](https://reference.langchain.com/python/langchain-google-genai/langchain_google_genai/chat_models/ChatGoogleGenerativeAI)、[ChatOllama](https://reference.langchain.com/python/langchain-ollama/langchain_ollama/chat_models/ChatOllama)。同时检查锁内实际 wheel 源码并执行原生客户端，不根据类名猜测 HTTP 路径或 JSON 参数。
 

@@ -68,7 +68,7 @@ reviewed: 2026-10-13
 
 ## 核查中发现的现存实现差异
 
-当前 `subagent.event` 的任务生命周期/消息送达载荷与 OpenAPI 的单一调用载荷模型不完全一致，已在[SSE 参考](../../reference/api/api-events.md#已知契约差异subagentevent)注明源码证据和消费者边界。它是本次审查发现的现存契约问题；本轮未修改业务事件或 Schema，不将其写为已修复。
+当前 `subagent.event` 的任务生命周期/消息送达载荷与 OpenAPI 的单一调用载荷模型不完全一致，已在[SSE 参考](../../reference/api/api-events.md#子任务事件的三个分支)注明源码证据和消费者边界。它是本次审查发现的现存契约问题；本轮未修改业务事件或 Schema，不将其写为已修复。
 
 ## 原路径追踪
 

@@ -3,9 +3,9 @@ status: current
 reviewed: 2026-12-15
 ---
 
-# ZeekAgent 唯一执行体系：代码实现
+# 工作区执行内核与策略冻结
 
-本说明对应[唯一执行设计](../../design/architecture/agent-execution.md)。所有任务共用自适应执行、质量门禁与恢复规则。
+本说明对应[工作区执行设计](../../design/architecture/agent-execution.md)。任务共享权限、质量门禁与恢复规则。[执行辅助策略](../../design/architecture/adaptive-harness.md)逐任务冻结。
 
 同一会话中的不同任务按 Development 关联的执行段投影主对话。返回旧任务先本地检索目标及原始用户证据，复用已有关系判断；原始需求和可追溯的设计讨论能够在上下文压缩后恢复。当前实现、安全边界及性能取舍见[任务历史检索与原文恢复](task-history-recall.md)。
 
@@ -23,8 +23,8 @@ reviewed: 2026-12-15
 | 执行提示 | [prompt_composer.py](../../../CoreService/src/modules/agent/internal/runtime/prompt_composer.py) | 按冻结策略精简内置执行指导，保留用户编写的 Agent 指令和项目规则。无策略的旧任务继续使用原提示词 |
 | 共享职责指导 | `CoreService/src/builtin/coding_prompts.py` | 主 Agent、通用任务和验证提示词按职责组织 |
 | 解析当前主 Agent | `CoreService/src/modules/execution/internal/configuration/runtime.py` | 会话固定解析 `zeekagent`，保留同名声明解析和来源身份冻结 |
-| 冻结运行输入 | `CoreService/src/domain/runs.py` | `RunConfiguration` 保留模型绑定、权限、工具、任务身份和快照，不再保存模式或模式交接上下文 |
-| 新会话和运行接收 | [service/application/session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[agent/application/runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py) | 在事务内接收输入并建立任务身份；不读取默认模式 |
+| 冻结运行输入 | [RunConfiguration](../../../CoreService/src/domain/runs.py) | 保留模型绑定、权限、工具、任务身份、快照及可选的 `harness`。历史配置缺省时按原语义恢复 |
+| 新会话和运行接收 | [session_starts.py](../../../CoreService/src/modules/service/internal/application/session_starts.py)、[runs.py](../../../CoreService/src/modules/agent/internal/application/runs.py) | 按新任务或跟进关系解析策略，在事务内接收输入和确认任务身份 |
 
 内部现有的 `task_scope_required` 表示当前执行是否需要任务身份及归属边界，它不是可选择模式。普通会话启用此边界。独立工作流先通过 `conversation=False` 解析节点权限，再由 `WorkflowRunService` 根据节点是否声明任务协调工具接入任务服务。会话调用的工作流继续继承父级约束。
 
@@ -233,10 +233,10 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 最终答复还接收当前验收已经校验的精简进程事实：状态、退出码及 `execution_origin`（本次验收执行或既有回执复用）。这些来自既有回执检查，不是模型自行声明，防止主 Agent 在交接时说「未运行」而验收随后执行命令后，最终仍引用过时说法。不重放命令、不增加模型调用，也不把旧回执当作本次新执行；未知来源不能据此猜测。纯文字静态验收优先检查文字和直接源码依据，明确命令要求及行为变化仍按原质量规则执行。
 
-客户端不提交产品模式，工作流默认主 Agent 引用为 `builtin:zeekagent`。会话固定面板、智能体列表和检查器见[会话呈现](../studio-client/panels-and-trace.md)。
+客户端可为下一项新任务提交 `harness_mode`，工作流默认主 Agent 引用为 `builtin:zeekagent`。会话与检查器见[会话呈现](../studio-client/panels-and-trace.md)。
 
 公开字段与操作由[机器契约](../../reference/api/openapi/openapi.json)和生成参考维护，不把旧阶段数量当作当前接口全集。
 
 ## 数据和验证边界
 
-当前数据库为 `current-26`。旧格式需在停服后离线升级。维护、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)。
+数据格式、离线升级、备份和项目边界见[存储与恢复](storage-and-recovery.md)。验证要求见[当前方法](../../verification/README.md)，阶段测试和性能记录见[历史目录](../../archive/INDEX.md)。

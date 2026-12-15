@@ -160,9 +160,34 @@ function linkTargets(source) {
   return [...new Set(targets.filter(Boolean))];
 }
 
-async function validateLinks(root, document, source, generatedIndexes) {
+// The catalog uses ATX headings and explicit operation IDs in generated tables.
+function sectionIds(source) {
+  const text = withoutExamples(source, false);
+  const ids = new Set();
+  for (const match of text.matchAll(/^ {0,3}#{1,6}[ \t]+(.+)$/gm)) {
+    const base = match[1]
+      .trim()
+      .replace(/\s+#+$/, "")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/<\/?[A-Za-z][^>]*>/g, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "")
+      .replaceAll(" ", "-");
+    let id = base;
+    for (let n = 1; ids.has(id); n++) id = base + "-" + n;
+    ids.add(id);
+  }
+  for (const match of withoutExamples(source).matchAll(
+    /<a\s+(?:id|name)=["']([^"']+)["']/gi,
+  )) {
+    ids.add(match[1]);
+  }
+  return ids;
+}
+
+async function validateLinks(root, document, articles, generatedIndexes) {
   const errors = [];
-  for (const original of linkTargets(source)) {
+  for (const original of articles.get(document).links) {
     const value = original.replace(/\\([\\`*{}\[\]()#+\-.!_> ])/g, "$1");
     if (
       value.startsWith("#") ||
@@ -173,9 +198,11 @@ async function validateLinks(root, document, source, generatedIndexes) {
     const pathPart = value.split(/[?#]/, 1)[0];
     if (!pathPart) continue;
     const label = `${portable(relative(root, document))}: ${original}`;
-    let target;
+    let target, section;
     try {
       target = resolve(dirname(document), decodeURIComponent(pathPart));
+      if (articles.has(target) && value.includes("#"))
+        section = decodeURIComponent(value.slice(value.indexOf("#") + 1));
     } catch {
       errors.push(`${label}: invalid URL encoding.`);
       continue;
@@ -188,6 +215,8 @@ async function validateLinks(root, document, source, generatedIndexes) {
     try {
       if (!inside(root, await realpath(target)))
         errors.push(`${label}: target is outside repository.`);
+      else if (section && !articles.get(target).sections.has(section))
+        errors.push(`${label}: linked section does not exist.`);
     } catch (error) {
       if (error.code === "ENOENT" || error.code === "ENOTDIR")
         errors.push(`${label}: linked file or directory does not exist.`);
@@ -282,9 +311,14 @@ export async function runDocumentationIndex(
       );
   }
   const documents = [];
+  const articles = new Map();
   const errors = [];
   for (const path of await inventory(root, docs)) {
     const source = normalize(await readFile(path, "utf8"));
+    articles.set(path, {
+      links: linkTargets(source),
+      sections: sectionIds(source),
+    });
     try {
       const entry = metadata(source, portable(relative(root, path)));
       const relativePath = portable(relative(docs, path));
@@ -304,8 +338,10 @@ export async function runDocumentationIndex(
     } catch (error) {
       errors.push(error.message);
     }
+  }
+  for (const path of articles.keys()) {
     errors.push(
-      ...(await validateLinks(root, path, source, check ? null : indexes)),
+      ...(await validateLinks(root, path, articles, check ? null : indexes)),
     );
   }
   if (errors.length)

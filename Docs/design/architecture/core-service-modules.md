@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-15
 ---
 
 # CoreService 模块职责与通信标准
@@ -389,9 +389,9 @@ flowchart TD
 
 能力子模块使用明确的单向公开接口依赖：`models → files / processes`，`browser → files / processes`，`mcp → processes / web`，`files → processes`，`processes → web`，`web` 不依赖其他能力。命令输出捕获和包准备位于 `files`；协议无关的 stdio 位于 `processes/api/native_stdio.py`，浏览器和 MCP 分别使用。`module-boundaries.toml` 的 `capabilities` 表单独声明这些依赖；边界检查同时核对顶层和能力子模块的运行时环。调用方仍使用公开接口，不能把模块边界当作运行时授权。
 
-当前仍登记 198 个 SQL／原生 Store／事务适配文件，精确访问项列在 [storage-adapters.json](../../../CoreService/storage-adapters.json)。这些文件属于各模块内部的存量适配实现；表定义、连接和提交基础设施已经归到 `storage`，但不能据此宣称所有 SQL 已从业务文件抽离。
+业务模块内保留尚未收归存储层的事务适配。允许的文件和每项导入以 [storage-adapters.json](../../../CoreService/storage-adapters.json) 为准。一个文件可同时引用多张表，另一些文件只引用事务类型。表定义、连接和提交基础设施归 `storage` 所有。
 
-当前清单按模块分别为 `agent` 83、`execution` 66、`service` 36、`context` 10、`memory` 3 个文件。该数量是源码导入适配项，不是表数、数据库连接数或独立仓储数；应随清单和代码变化重新统计，不作为允许新增直接 SQL 的额度。部分文件仅保留构造阶段的 `Database` 类型；实际导入 SQLAlchemy 的业务文件为 172 个、直接表引用为 159 个，业务模块不再导入具体 `AsyncSqliteStore`。后续仍按完整业务链缩减，不以批量改名或隐藏 SQL 代替解耦。
+新增消费者通过具名仓储操作读写。调整旧适配时，按同一项业务操作迁移读取、条件检查、效果登记和事件提交。避免为缩短清单把同一事务拆成多个提交。当前情况和待选的迁移范围见[待决清单](../../roadmap/decisions.md)。
 
 保留这些访问是为了不把既有原子操作、锁顺序、Store 对账或回执前提拆散。后续修改这些适配时按完整业务操作提取仓储接口，并同步缩减清单；新增模块或新增直接存储导入会被边界检查拒绝。新增业务间通信仍使用窄类型接口，不能把清单当成任意传递数据库或扩大权限的依据。这是原方案“全部通过窄仓储访问”目标仍需逐链路完成的部分。
 

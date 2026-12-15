@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-11-03
+reviewed: 2026-12-15
 ---
 
 # ZeekAgent 文档中心
 
-当前产品由 Electron / TypeScript 客户端和独立 Python CoreService 组成，使用唯一的自适应 Agent 执行体系。本文档集只说明当前源码已经实现的行为；尚未实现的计划必须单独标为 `planned`。
+ZeekAgent 由 Electron / TypeScript 客户端和独立 Python CoreService 组成。工作区主 Agent 与 HyperAgent 工单共用[标准与极简执行内核](design/architecture/adaptive-harness.md)。[待决清单](roadmap/decisions.md)单独记录没有排期的选择。
 
 - 从[阅读入口](START_HERE.md)按使用、开发、接口或安全边界查找说明。
 - [CoreService 架构](design/architecture/core-service-modules.md)集中说明模块职责、源码位置、实际依赖、接口调用、后台调度和恢复通信。
