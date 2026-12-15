@@ -1,6 +1,7 @@
 """Keep generic per-workspace verification bound to the work it actually checks."""
 
 import re
+from itertools import pairwise
 
 from zeekagent.domain.hyper_independent_checks import (
     IndependentCheck,
@@ -8,6 +9,7 @@ from zeekagent.domain.hyper_independent_checks import (
     generic_local_check,
     require_named_receivers,
 )
+from zeekagent.domain.hyper_plan_graph import invalid_plan
 from zeekagent.domain.hyper_planning import (
     HyperPlanningOutput,
     HyperProposal,
@@ -55,35 +57,92 @@ _OTHER_ORDER = re.compile(
 )
 
 
-def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanningOutput:
-    """Reconstruct a complete initial order from its exact source, never its paraphrases."""
+def _single_order_header(plan: HyperPlanningOutput, original: str) -> tuple[str, int] | None:
     header = _SINGLE_ORDER.match(original)
-    claims = plan.source_assignments
-    if not header or not claims:
-        return plan
+    if not header:
+        return None
     recipient = header["zh"] or header["en"]
     body = original[header.end() :]
     if (
         not body.strip()
         or any(p.workspace_reference != recipient for p in plan.proposals)
         or _OTHER_ORDER.search(body)
-        or any(addressed_ranges(body))
         or requests_independent_task(body)
     ):
-        return plan
-    # Every proposed phase must own only its own passage. Locate all quotations in
-    # the single current original, even when the model numbered it incorrectly.
-    if {c.owner_index for c in claims} != set(range(len(plan.proposals))) or any(
-        c.participant_indices and c.participant_indices != [c.owner_index] for c in claims
+        return None
+    return recipient, header.end()
+
+
+def _local_chain(plan: HyperPlanningOutput, claims: list[HyperSourceAssignment]) -> bool:
+    """Joint evidence may refer to earlier stages of the same linear handoff only."""
+    owners = [claim.owner_index for claim in claims]
+    if len(owners) != len(plan.proposals) or set(owners) != set(range(len(owners))):
+        return False
+    if {(e.upstream_index, e.downstream_index) for e in plan.dependencies} != set(pairwise(owners)):
+        return False
+    seen: set[int] = set()
+    for claim in claims:
+        if claim.owner_index is None:
+            return False
+        seen.add(claim.owner_index)
+        members = set(claim.participant_indices)
+        if members and (
+            claim.owner_index not in members
+            or len(members) != len(claim.participant_indices)
+            or not members <= seen
+        ):
+            return False
+    return True
+
+
+def _continues_list(original: str, cursor: int, left: int) -> bool:
+    """An enumeration may finish its anchored sentence, never add another instruction."""
+    gap = original[cursor:left].strip()
+    if not gap.startswith((",", "\uff0c", "\u3001")):
+        return False
+    return any(
+        start < cursor < end <= left and not original[end:left].strip()
+        for start, _, end in prose_sentences(original)
+    )
+
+
+def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanningOutput:
+    """Reconstruct a complete initial order from its exact source, never its paraphrases."""
+    header = _single_order_header(plan, original)
+    claims = plan.source_assignments
+    if (
+        not header
+        or not claims
+        or {c.owner_index for c in claims} != set(range(len(plan.proposals)))
     ):
         return plan
+    recipient, body_start = header
+    # A separately addressed clause prevents rebinding, but it cannot grant more
+    # tickets to the initial recipient when all the proposals still name it.
+    if any(addressed_ranges(original[body_start:])):
+        return plan
     try:
-        spans = sorted(locate_source_quote(original, c.quote, c.occurrence) for c in claims)
+        located = sorted(
+            ((locate_source_quote(original, c.quote, c.occurrence), c) for c in claims),
+            key=lambda item: item[0],
+        )
     except ValueError:
         return plan
-    cursor = 0 if not original[: spans[0][0]].strip() else header.end()
-    for left, right in spans:
-        if left < cursor or original[cursor:left].strip():
+    chain = _local_chain(plan, [claim for _, claim in located])
+    (first, _), _claim = located[0]
+    cursor = 0 if not original[:first].strip() else body_start
+    for (left, right), claim in located:
+        if (
+            not chain
+            and claim.participant_indices
+            and claim.participant_indices != [claim.owner_index]
+        ):
+            return plan
+        if left < cursor:
+            return plan
+        if original[cursor:left].strip() and not (
+            chain and cursor > body_start and _continues_list(original, cursor, left)
+        ):
             return plan
         cursor = right
     if original[cursor:].strip():
@@ -99,6 +158,12 @@ def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanning
             ],
         }
     )
+
+
+def require_single_order(plan: HyperPlanningOutput, original: str) -> None:
+    """Never publish extra work items when the explicit order could not be safely bound."""
+    if len(plan.proposals) > 1 and _single_order_header(plan, original):
+        raise invalid_plan("source_acceptance_owner_missing")
 
 
 def _local_terminals(plan: HyperPlanningOutput) -> dict[str, int]:

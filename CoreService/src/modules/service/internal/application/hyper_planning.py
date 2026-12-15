@@ -38,6 +38,7 @@ from zeekagent.modules.hyperagent.api.local_acceptance import (
     bind_local_checks,
     bind_single_order,
     group_local_phases,
+    require_single_order,
 )
 from zeekagent.modules.hyperagent.api.plans import (
     bind_addressed_audits,
@@ -348,6 +349,8 @@ class CoordinatorWorker:
             result,
             reused_proposal=reused_proposal,
         )
+        if fresh_source and not original.file_rules:
+            require_single_order(plan, original.text)
         plan = bind_sole_source_owners(plan)
         if len(sources) == 1 and original.revision == 1 and not original.file_rules:
             plan = bind_addressed_audits(plan, original.work)

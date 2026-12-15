@@ -103,3 +103,65 @@ async def test_single_order_cannot_rebind_uncertain_or_foreign_sources(
     plan, tasks, _ = await one_plan(tmp_path, text, quotes=quotes, targets=targets)
     assert plan["reason"] == "source_input_missing"
     assert not tasks
+
+
+async def phased_order(tmp_path, *, middle, participants):
+    parts = ["Build the CLI under ledger/ only", "Test a restart.", "Report the results."]
+    original = HEADER + parts[0] + middle + parts[1] + " " + parts[2]
+    proposals = [{"workspace_reference": "Harbor", "outcome": step} for step in parts]
+    claims = [
+        {
+            "input_revision": 1,
+            "quote": step,
+            "owner_index": index,
+            "participant_indices": members,
+        }
+        for index, (step, members) in enumerate(zip(parts, participants, strict=True))
+    ]
+    async with dispatch_service(
+        tmp_path,
+        proposals,
+        dependencies=[link(0, 1, "Runnable CLI"), link(1, 2, "Test results")],
+        source_assignments=claims,
+    ) as (_, client, *_):
+        await profile(client, tmp_path / "project", aliases=["Harbor"])
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(client, epoch, original, "local-phases")
+        detail = await wait_plan(client, goal, ("proposed", "blocked"))
+        return original, detail["planning"], await task_rows(client, goal)
+
+
+@pytest.mark.parametrize(
+    "middle", [", README and tests. ", "\u3001README \u548c\u6d4b\u8bd5\u3002"]
+)
+async def test_single_ticket_preserves_the_entire_deliverable_list_for_joint_local_phases(
+    tmp_path, middle
+):
+    original, plan, tasks = await phased_order(
+        tmp_path, middle=middle, participants=[[0], [0, 1], [0, 1, 2]]
+    )
+    assert plan["status"] == "proposed"
+    assert len(tasks) == 1
+    (proposal,) = plan["plan"]["proposals"]
+    assert proposal["outcome"] == original
+    (claim,) = plan["plan"]["source_assignments"]
+    assert claim["quote"] == original
+    assert claim["participant_indices"] == [claim["owner_index"]] == [0]
+    assert not plan["plan"]["dependencies"]
+
+
+@pytest.mark.parametrize(
+    ("middle", "participants"),
+    [
+        (", README. Ask Finance to approve. ", [[0], [0, 1], [0, 1, 2]]),
+        (", README. Archive the export. ", [[0], [0, 1], [0, 1, 2]]),
+        (", README and tests. ", [[0, 1], [0, 1], [0, 1, 2]]),
+    ],
+)
+async def test_single_ticket_cannot_absorb_an_uncovered_sentence_or_future_participant(
+    tmp_path, middle, participants
+):
+    _, plan, tasks = await phased_order(tmp_path, middle=middle, participants=participants)
+    assert plan["status"] == "blocked"
+    assert plan["reason"] == "source_acceptance_owner_missing"
+    assert not tasks
