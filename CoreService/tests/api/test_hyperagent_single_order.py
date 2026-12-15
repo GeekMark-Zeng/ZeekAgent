@@ -132,7 +132,14 @@ async def phased_order(tmp_path, *, middle, participants):
 
 
 @pytest.mark.parametrize(
-    "middle", [", README and tests. ", "\u3001README \u548c\u6d4b\u8bd5\u3002"]
+    "middle",
+    [
+        ", README and tests. ",
+        ", documentation, and reproducible automated tests. ",
+        "\u3001README \u548c\u6d4b\u8bd5\u3002",
+        "\u3001\u4e2d\u6587 README \u548c\u53ef\u91cd\u590d\u7684"
+        "\u81ea\u52a8\u5316\u6d4b\u8bd5\u3002",
+    ],
 )
 async def test_single_ticket_preserves_the_entire_deliverable_list_for_joint_local_phases(
     tmp_path, middle
@@ -155,6 +162,9 @@ async def test_single_ticket_preserves_the_entire_deliverable_list_for_joint_loc
     [
         (", README. Ask Finance to approve. ", [[0], [0, 1], [0, 1, 2]]),
         (", README. Archive the export. ", [[0], [0, 1], [0, 1, 2]]),
+        (", then send a copy to Finance. ", [[0], [0, 1], [0, 1, 2]]),
+        (", README and send a copy to Finance. ", [[0], [0, 1], [0, 1, 2]]),
+        ("\uff0c\u7136\u540e\u5220\u9664\u5907\u4efd\u3002", [[0], [0, 1], [0, 1, 2]]),
         (", README and tests. ", [[0, 1], [0, 1], [0, 1, 2]]),
     ],
 )

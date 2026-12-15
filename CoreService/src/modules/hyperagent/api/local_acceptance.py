@@ -108,6 +108,19 @@ _CARDINALITY = re.compile(
 )
 
 
+# A comma can introduce a second instruction just as easily as a deliverable.
+# Only recover self-contained documentation and testing nouns between stages.
+_SUPPORTING_ITEM = re.compile(
+    r"(?:(?:English|Chinese|\u4e2d\u6587|\u82f1\u6587)[ \t]*)?"
+    r"(?:README(?:\.md)?|docs?|documentation|\u6587\u6863|\u4f7f\u7528\u8bf4\u660e)|"
+    r"(?:(?:repeatable|reproducible|automated|unit|integration)[ \t]+){0,3}tests?(?: suite)?|"
+    r"(?:(?:\u53ef\u91cd\u590d|\u53ef\u590d\u73b0)\u7684?)?"
+    r"(?:\u81ea\u52a8\u5316)?(?:\u5355\u5143|\u96c6\u6210)?\u6d4b\u8bd5(?:\u7528\u4f8b)?",
+    re.I,
+)
+_ITEM_SEPARATOR = re.compile(r"[,\uff0c\u3001](?:[ \t]+and\b)?|\band\b|[\u548c\u4e0e\u53ca]", re.I)
+
+
 def _local_continuation(original: str, cursor: int, left: int) -> bool:
     """Restore constraints and enumerations verbatim, never a new command."""
     gap = original[cursor:left].strip()
@@ -117,7 +130,10 @@ def _local_continuation(original: str, cursor: int, left: int) -> bool:
             for start, _, end in prose_sentences(original)
             if cursor <= start < end <= left
         )
-    if not gap.startswith((",", "\uff0c", "\u3001")):
+    if len(gap) > 256 or not gap.startswith((",", "\uff0c", "\u3001")):
+        return False
+    items = _ITEM_SEPARATOR.split(gap[1:].removesuffix(".").removesuffix("\u3002"))
+    if not all(_SUPPORTING_ITEM.fullmatch(item.strip()) for item in items):
         return False
     return any(
         start < cursor < end <= left and not original[end:left].strip()
