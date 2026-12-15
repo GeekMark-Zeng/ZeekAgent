@@ -122,6 +122,17 @@ def _numbers(request: str, files: dict[str, str], outputs: list[str]) -> dict[st
     return gaps
 
 
+def _requires_browser(request: str, intent: dict[str, Any] | None) -> bool:
+    """Admit explicit browser contracts even when the user only describes a UI journey."""
+    if BROWSER.search(request):
+        return True
+    return any(
+        outcome["kind"] in {"appearance", "navigation", "backup_restore"}
+        or (outcome["kind"] != "documentation" and bool(outcome.get("viewports")))
+        for outcome in (intent or {}).get("acceptance_outcomes", [])
+    )
+
+
 def _browser(
     request: str,
     rows: dict[str, dict[str, Any]],
@@ -259,7 +270,7 @@ def readiness_gaps(
             str(r.get("stdout", "")) + "\n" + str(r.get("stderr", "")) for r in rows.values()
         ]
         gaps.update(_numbers(request, files, outputs))
-    if BROWSER.search(request):
+    if _requires_browser(request, intent):
         gaps.update(_browser(request, rows, actions, intent or {}))
     if not any(check.search(request) for check in (RESTART, RACE, ATOMIC)):
         return gaps
@@ -371,7 +382,8 @@ async def check_readiness(
             and msg.additional_kwargs.get("zeek_turn_id") == parent.run.turn_id
             and not msg.additional_kwargs.get("zeek_runtime_context")
         )
-        if any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE, BROWSER)):
+        needs_sources = any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE))
+        if needs_sources or _requires_browser(text, state.get("intent")):
             from zeekagent.modules.agent.internal.runtime.verification_reuse import (
                 reusable_processes,
             )
@@ -379,7 +391,11 @@ async def check_readiness(
             actions: dict[str, dict[str, Any]] = {}
             logs: dict[str, str] = {}
             receipts = await reusable_processes(parent, snapshot, observations=(actions, logs))
-            files = await asyncio.to_thread(_frozen_text, store, after, changed)
+            files = (
+                await asyncio.to_thread(_frozen_text, store, after, changed)
+                if needs_sources
+                else {}
+            )
             gaps = await asyncio.to_thread(
                 readiness_gaps,
                 text,

@@ -1,11 +1,18 @@
 """Surface missing requested user journeys while the original developer still holds the task."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.evidence_readiness import readiness_gaps
+from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.modules.agent.internal.runtime import evidence_readiness, verification_reuse
+from zeekagent.modules.agent.internal.runtime.evidence_readiness import (
+    check_readiness,
+    readiness_gaps,
+)
 
 
-def evidence(*groups, kind="editing", viewports=("desktop", "narrow"), persistent=True):
+def recorded(*groups):
     receipts, actions = {}, {}
     for index, group in enumerate(groups):
         pid = f"browser-{index}"
@@ -26,6 +33,11 @@ def evidence(*groups, kind="editing", viewports=("desktop", "narrow"), persisten
                 "calls": [{"tool": "browser_" + tool, "arguments": args} for tool, args in group]
             },
         }
+    return receipts, actions
+
+
+def evidence(*groups, kind="editing", viewports=("desktop", "narrow"), persistent=True):
+    receipts, actions = recorded(*groups)
     request = "Verify the requested changes in a browser."
     return readiness_gaps(
         request,
@@ -45,6 +57,70 @@ def evidence(*groups, kind="editing", viewports=("desktop", "narrow"), persisten
             ]
         },
     )
+
+
+@pytest.mark.parametrize("kind", ["navigation", "behavior", "data_semantics"])
+async def test_explicit_viewport_contract_checks_missing_resize_without_browser_keyword(
+    monkeypatch, kind
+):
+    message = "Complete the offline game and verify the full experience."
+    group = [("click", {}), ("press_keys", {}), ("verify_expression", {})]
+    receipts, actions = recorded(group, [("resize", {"width": 390}), *group])
+
+    async def assigned(parent):
+        return [SimpleNamespace(text=message, local_text=None)]
+
+    async def reusable(parent, snapshot, *, observations):
+        observations[0].update(actions)
+        return receipts
+
+    monkeypatch.setattr(evidence_readiness, "assigned_sources", assigned)
+    monkeypatch.setattr(verification_reuse, "reusable_processes", reusable)
+    config = SimpleNamespace(
+        workflow_parent=None, harness=SimpleNamespace(enables=lambda key: True)
+    )
+    parent = SimpleNamespace(
+        configuration=config, mutations=SimpleNamespace(writes=SimpleNamespace(store=None))
+    )
+    outcome = {
+        "kind": kind,
+        "viewports": ["desktop", "narrow"],
+        "persistent": False,
+        "requirement": message,
+    }
+    state = {"messages": [], "intent": {"acceptance_outcomes": [outcome]}}
+    feedback = await check_readiness(parent, state, {}, FileManifest(), ["bridge.mjs"], True)
+    assert feedback is not None
+    assert feedback["verification_status"] == "entry_incomplete"
+    text = feedback["messages"][-1].text
+    assert "desktop_" + kind in text and "768" in text
+    assert "narrow_" not in text
+
+
+@pytest.mark.parametrize("kind", ["behavior", "transaction", "documentation"])
+def test_non_visual_outcomes_do_not_add_browser_work_to_cli(kind):
+    request = "Validate the CLI."
+    outcome = {"kind": kind, "viewports": [], "persistent": True, "requirement": request}
+    assert (
+        readiness_gaps(
+            request, ["inventory.py"], {}, {}, {}, {}, intent={"acceptance_outcomes": [outcome]}
+        )
+        == {}
+    )
+
+
+def test_backup_contract_requires_the_restore_journey_even_without_a_browser_keyword():
+    request = "Restore saved records."
+    outcome = {
+        "kind": "backup_restore",
+        "viewports": [],
+        "persistent": True,
+        "requirement": request,
+    }
+    gaps = readiness_gaps(
+        request, ["app.js"], {}, {}, {}, {}, intent={"acceptance_outcomes": [outcome]}
+    )
+    assert "saved_backup_recovery" in gaps
 
 
 def edit(width):

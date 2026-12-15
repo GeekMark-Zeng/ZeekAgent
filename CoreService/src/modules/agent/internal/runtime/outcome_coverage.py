@@ -250,7 +250,13 @@ def missing_browser_shapes(
     for item in outcome_requirements(intent):
         if item.kind == "backup_restore":
             backup = True
-        if item.kind not in {"navigation", "editing", "transaction", "appearance"}:
+        scoped_behavior = item.viewport != "any" and item.kind in {"behavior", "data_semantics"}
+        if not scoped_behavior and item.kind not in {
+            "navigation",
+            "editing",
+            "transaction",
+            "appearance",
+        }:
             continue
         key = (item.viewport, item.kind)
         if key not in pending or item.persistent:
@@ -268,8 +274,8 @@ def missing_browser_shapes(
     gaps = {}
     for (viewport, kind), requirement in pending.items():
         resize = {
-            "desktop": "Resize to at least 768 CSS px before interacting. ",
-            "narrow": "Resize to at most 480 CSS px before interacting. ",
+            "desktop": "Use browser_resize to at least 768 CSS px before interacting. ",
+            "narrow": "Use browser_resize to at most 480 CSS px before interacting. ",
             "any": "",
         }[viewport]
         description = {
@@ -277,6 +283,8 @@ def missing_browser_shapes(
             "appearance": "Locate a screenshot and an assertion in the same viewport.",
             "editing": "Use browser_begin_form_edit, edit, commit and browser_verify_form_values.",
             "transaction": "Commit through a real control and check the resulting state.",
+            "behavior": "Locate a passing assertion for the requested behavior in that viewport.",
+            "data_semantics": "Check the requested values in that viewport.",
         }[kind]
         if requirement.persistent and kind in {"editing", "transaction"}:
             description += " Verify the committed result before and after reload."
