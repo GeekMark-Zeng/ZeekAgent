@@ -57,17 +57,11 @@ class SDKInstaller:
         require_plain_ancestors(pointer)
         if not pointer.exists():
             return None
-        from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
-            SDKRuntimePlan,
-        )
-
         with pointer.open("rb") as stream:
             raw = stream.read(1024)
         reference = json.loads(raw)["sdk_runtime_ref"]
-        self.environments.resolve(reference, integration_id)
-        manifest = self.environments.directory(reference) / "manifest.json"
-        with manifest.open("rb") as stream:
-            return SDKRuntimePlan.model_validate_json(stream.read(1024 * 1024 + 1))
+        _, plan = self.environments.resolve_runtime(reference, integration_id)
+        return plan
 
     async def install(
         self,

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.integrations.sdk_fixtures import host_runtime
 from tests.integrations.test_models import binding
 from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.modules.capabilities.models.api.model_metadata import enrich_model_metadata
@@ -120,7 +121,12 @@ async def test_selected_runtime_is_used_instead_of_the_host_sdk(reference, tmp_p
     )
     requested = []
     monkeypatch.setattr(SDKEnvironments, "directory", lambda *args: root)
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: requested.append(args[1:]))
+
+    def selected_runtime(*args):
+        requested.append(args[1:])
+        return host_runtime(*args)
+
+    monkeypatch.setattr(SDKEnvironments, "resolve_runtime", selected_runtime)
     monkeypatch.setattr(model_metadata.metadata, "distributions", lambda **kwargs: [distribution])
     monkeypatch.setattr(
         model_metadata.metadata, "distribution", lambda name: pytest.fail("Host SDK used")

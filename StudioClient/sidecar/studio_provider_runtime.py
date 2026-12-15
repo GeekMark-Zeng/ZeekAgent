@@ -12,6 +12,7 @@ from pathlib import Path
 def execute(
     integration_id: str, action: str, data_dir: Path, proxy_env: str | None
 ) -> dict:
+    from packaging.utils import canonicalize_name
     from zeekagent.modules.capabilities.models.api.sdk_installation import SDKInstaller
     from zeekagent.sdk_catalog import SDK_ADAPTERS
 
@@ -49,7 +50,7 @@ def execute(
             (
                 p.version
                 for p in plan.requirements.packages
-                if p.name == SDK_ADAPTERS[integration_id][0]
+                if canonicalize_name(p.name) == plan.adapter[0]
             ),
             None,
         )

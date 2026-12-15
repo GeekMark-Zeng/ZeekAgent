@@ -2,13 +2,12 @@
 
 import gzip
 import json
-import sys
-from pathlib import Path
 
 import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 
+from tests.integrations.sdk_fixtures import host_runtime
 from tests.integrations.test_models import binding, responses_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.providers import ProviderDefinition
@@ -20,7 +19,7 @@ from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnviro
 async def test_native_response_preserves_completion_without_wire_recording(
     credentials, tmp_path, monkeypatch, compressed, incomplete
 ):
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
+    monkeypatch.setattr(SDKEnvironments, "resolve_runtime", host_runtime)
     selected = binding("openai_responses")
     selected.profile.context_window_tokens = 1050000
     selected.profile.max_output_tokens = 128000

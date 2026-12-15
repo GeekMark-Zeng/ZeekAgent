@@ -10,11 +10,12 @@ from typing import Any
 
 # Workers run as isolated scripts; this module must not import the core package dependencies.
 if __package__:
-    from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS, SDK_ADAPTERS
+    from zeekagent import sdk_catalog
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
-    SDK_ADAPTERS = importlib.import_module("sdk_catalog").SDK_ADAPTERS
-    CORE_SDK_ADAPTERS = importlib.import_module("sdk_catalog").CORE_SDK_ADAPTERS
+    sdk_catalog = importlib.import_module("sdk_catalog")
+
+CORE_SDK_ADAPTERS = sdk_catalog.CORE_SDK_ADAPTERS
 
 content_adapters = importlib.import_module(
     "zeekagent.modules.capabilities.models.internal.integrations.sdk_worker_content"
@@ -63,7 +64,8 @@ def native_class(integration_id: str) -> Any:
             else "sdk_worker_imports"
         )
         return imports.modelscope_chat_class()
-    module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
+    root = os.environ.get("ZEEK_SDK_ROOT", sdk_catalog.SDK_ADAPTERS[integration_id][0])
+    module, name = sdk_catalog.locked_adapter(integration_id, (root,))[1].rsplit(".", 1)
     model = getattr(importlib.import_module(module), name)
     if integration_id == "chatdeepseek":
         adapter = importlib.import_module(
@@ -595,6 +597,10 @@ async def native_model(
                 )
                 if integration_id == "chatsambanova":
                     extra["stream_options"] = {"include_usage": True}
+                elif integration_id in {"chatqwen", "chatqwq"}:
+                    if os.environ.get("ZEEK_SDK_ROOT") == "langchain-openai":
+                        model_class = content_adapters.dashscope_chat(model_class)
+                        extra["stream_usage"] = True
                 elif integration_id in {
                     "chatcerebras",
                     "chatupstage",

@@ -3,9 +3,7 @@
 import asyncio
 import base64
 import inspect
-import sys
 from contextlib import asynccontextmanager
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx2
@@ -13,6 +11,7 @@ import pytest
 from langchain_core.exceptions import ModelConnectionError, ModelTimeoutError
 from langchain_core.messages import AIMessageChunk, message_to_dict
 
+from tests.integrations.sdk_fixtures import host_runtime
 from tests.integrations.test_models import binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
@@ -102,7 +101,7 @@ def sdk_session(monkeypatch):
             transport=httpx2.MockTransport(respond or unexpected_request)
         ) as http:
             session = SDKSession(
-                SimpleNamespace(resolve=lambda *args: Path(sys.executable)),
+                SimpleNamespace(resolve_runtime=lambda *args: host_runtime(None, *args)),
                 selected,
                 http,
                 inactivity_interval,
@@ -217,7 +216,8 @@ async def test_environment_setup_failure_leaves_no_sdk_listener(sdk_session, mon
         listeners.append(server)
         return server
 
-    def unavailable(directory):
+    def unavailable(directory, plan):
+        assert plan.adapter[0] == "langchain-deepseek"
         raise OSError("Test environment unavailable")
 
     async def unexpected_request(channel, stop):

@@ -46,11 +46,11 @@ def sdk_runtime(tmp_path, monkeypatch):
 
 def isolate_sdk_storage(monkeypatch, installed_directory):
     """Reuse immutable installed interpreters while each API test owns separate business state."""
-    original = SDKEnvironments.resolve
+    original = SDKEnvironments.resolve_runtime
     installed = SDKEnvironments(installed_directory)
     monkeypatch.setattr(
         SDKEnvironments,
-        "resolve",
+        "resolve_runtime",
         lambda self, reference, identifier: original(installed, reference, identifier),
     )
 

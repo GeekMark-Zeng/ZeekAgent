@@ -68,21 +68,22 @@ def _sdk_catalog(provider: ProviderDefinition, data_dir: Path) -> tuple[dict[str
     adapter = SDK_ADAPTERS.get(identifier)
     if adapter is None:
         return {}, "", ""
-    package, module = adapter[0], adapter[1].split(".")[0]
     if provider.sdk_runtime_ref:
         environments = SDKEnvironments(data_dir)
-        environments.resolve(provider.sdk_runtime_ref, identifier)
+        _, plan = environments.resolve_runtime(provider.sdk_runtime_ref, identifier)
+        adapter = plan.adapter
         root = environments.directory(provider.sdk_runtime_ref) / "environment"
         libraries = [root / "Lib" / "site-packages", *root.glob("lib/python*/site-packages")]
         for library in libraries:
             require_plain_ancestors(library)
         distribution = next(
-            iter(metadata.distributions(name=package, path=[str(p) for p in libraries])), None
+            iter(metadata.distributions(name=adapter[0], path=[str(p) for p in libraries])), None
         )
         if distribution is None:
             return {}, "", ""
     else:
-        distribution = metadata.distribution(package)
+        distribution = metadata.distribution(adapter[0])
+    package, module = adapter[0], adapter[1].split(".")[0]
     path = Path(str(distribution.locate_file(f"{module}/data/_profiles.py")))
     require_plain_ancestors(path)
     stat = path.stat()

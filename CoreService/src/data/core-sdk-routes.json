@@ -1,0 +1,15 @@
+{
+  "chatopenai": "openai",
+  "azurechatopenai": "azure",
+  "chatanthropic": "anthropic",
+  "chatanthropictools": "anthropic",
+  "vllm": "openai",
+  "1claw": "openai",
+  "auxen": "openai",
+  "daoxe": "openai",
+  "futurmix": "openai",
+  "snowflake-cortex-rest-api": "openai",
+  "synthorai": "openai",
+  "tokenmix": "openai",
+  "tuning-engines": "openai"
+}

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 # Provider、模型与 SDK
@@ -129,6 +129,8 @@ sequenceDiagram
 桌面入口只接受登记的 integration ID、`inspect/install/upgrade` 和代理环境变量名。renderer 不能指定包名、版本、索引 URL、Python、脚本、数据目录或凭据。安装器使用 pip 的[公开解析报告](https://pip.pypa.io/en/stable/reference/installation-report/)，仅接受 PyPI 的 HTTPS 制品、完整 SHA-256、实际宿主平台和 Python 3.12；拒绝直接 URL、撤回版本、预发行包和任意源码构建。已有 Watsonx 的显式源码例外继续保持原版本及构建工具哈希锁，不扩大源码执行范围。
 
 Windows 客户端随包提供 15 项常见接入的 SDK：OpenAI、Azure OpenAI、Anthropic、DeepSeek、Google Gemini、Groq、OpenRouter、Qwen、QwQ、Moonshot、Ollama、Mistral、Together、Fireworks 和 xAI。首次连接从本地哈希锁定的 wheel 资源初始化独立环境，无需访问 PyPI；相同依赖在安装包中仅保存一份。它们仍需用户配置相应凭据、服务地址或本地模型服务，SDK 不是模型权重，也不保证账号权限。
+
+Qwen 与 QwQ 走 DashScope 的 Chat Completions 兼容接口。新装时仍使用各自的独立 SDK，配置对应地域或业务空间的地址和凭据，不能选择 OpenAI 的环境代替。已有连接保持原版本，更新客户端不会修改配置。旧环境的依赖风险及升级边界见[服务商兼容说明](../implementation/core-service/provider-capability-compatibility.md#qwen-与-qwq-的独立环境)。
 
 其他接入首次连接下载当前兼容 SDK，再保存凭据和 Provider；安装失败或取消不创建连接。同一接入已有安装优先复用，不在应用启动或打开设置时联网升级，也不会预先展开全部 15 个环境。全部 83 项接入覆盖安装机制，其中 Apple 仍受 macOS／设备条件限制；Windows 客户端不将平台不支持伪装成可安装。
 

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-13
+reviewed: 2026-12-16
 ---
 
 # Provider 能力组合、SDK 升级与验证
@@ -89,7 +89,13 @@ Apple SDK 锁按 macOS 26 ARM64 解析；Windows 仍明确拒绝调用，不伪�
 
 按[上游迁移说明](https://docs.langchain.com/oss/python/migrate/event-streaming)切换到 `astream(version="v2")`。只取根图的最终值与中断信息。原生模型回调以 `run_id` 关联已登记请求，分段写入正文、公开推理摘要和工具参数。工具参数只消费 `tool_call_chunks` 一份。最终输出仍受工作流交付阶段约束。连接失败沿原异常路径进入回执核对，不能伪装成远端工具已执行的结果。
 
-Windows 随包的 15 份锁按具体轮包重新核对，每个包只保留该平台选定发行物的 SHA-256。原先冻结的环境继续按原引用恢复。CoreService 和 13 份随包环境不再使用 `orjson`。Qwen 和 QwQ 当前使用的 [langchain-qwq 0.4.0](https://pypi.org/pypi/langchain-qwq/0.4.0/json) 仍强制依赖 `orjson` 及 `json-repair<0.54`，两者保留在各自独立的 SDK 环境内。不要将这两个环境用于处理不可信的第三方模式。后续需随上游解除限制后重新核验，[orjson 风险说明](https://osv.dev/vulnerability/PYSEC-2026-4404)。
+## Qwen 与 QwQ 的独立环境
+
+新安装的 `chatqwen` 和 `chatqwq` 使用[阿里云 OpenAI 兼容接口](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope)。两份 Windows 锁复用受审的 `langchain-openai` 轮包，分别绑定自己的接入标识、地址与环境引用。运行时只允许 Chat Completions，通过宿主代理 HTTP，保留 DashScope 的输出参数、流式工具调用、用量与公开摘要。旧模型对两种[长度参数](https://help.aliyun.com/zh/model-studio/api-compatibility-upgrade-notice)的解释可能不同，切换 SDK 不改变原来的 `max_tokens` 语义。
+
+[宿主接入表](../../../CoreService/src/data/core-sdk-routes.json)由服务和 Studio 合同生成器共同读取。只有表内的接入允许不指定独立环境。两个接入使用同一个 Python 包不能据此推断环境可互换。安装探针、执行、元数据读取和重建都从已核对标识、平台与摘要的计划选择适配器。清单不能提供任意模块路径。
+
+本次 Windows 随包的 15 份锁均不含 `orjson` 或 `json-repair`。已有 [langchain-qwq 0.4.0](https://pypi.org/pypi/langchain-qwq/0.4.0/json) 冻结环境包含两代适配所用的包，优先识别原根包，继续使用原类和原引用。它们仍受 [orjson 公告](https://osv.dev/vulnerability/PYSEC-2026-4404)影响。旧环境缺失时须提供匹配的锁和轮包，不能把新环境冒充旧环境。详见[隔离安装和回归记录](../../archive/verification/shared/sdk-routes-2026-12-16.md)。
 
 ## 实现与验证入口
 

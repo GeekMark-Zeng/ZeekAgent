@@ -12,7 +12,29 @@ import { validateBody } from "../src/contracts/schema-tools";
 import { ProviderConnection } from "../src/features/providers/ProviderConnection";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
-import { providerDefinitionIssues } from "../src/features/providers/provider-definition";
+import {
+  providerDefinitionIssues,
+  runtimeInstalls,
+} from "../src/features/providers/provider-definition";
+
+it.each(["chatqwen", "chatqwq"])(
+  "requires the isolated %s runtime even when it uses the same SDK as OpenAI",
+  (integration_id) => {
+    const value = {
+      ...definition,
+      integration_id,
+      protocol: "openai_chat",
+      base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      sdk_runtime_ref: null,
+    };
+    expect(runtimeInstalls(value, true, false)).toEqual([
+      { id: integration_id, target: "provider" },
+    ]);
+    expect(providerDefinitionIssues(value)).toContain(
+      "Install or select the SDK runtime before saving this integration.",
+    );
+  },
+);
 
 it("rejects a native protocol paired with a custom integration before sending", () => {
   expect(

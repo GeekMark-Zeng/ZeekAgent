@@ -44,7 +44,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-15 | 915237338f21 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-12-15 | 2a8b98dfe5bb |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-12-16 | 7ff07c7cabed |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-12-15 | c2fa134becc5 |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-13 | 5023d09fe18c |
 
@@ -65,7 +65,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-15 | c2e81e4e0750 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
-| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-12-13 | 61b6405da09e |
+| [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-12-16 | fb6a2b233966 |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-12-15 | cd6f7ce23d9a |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
@@ -132,7 +132,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 015355d0a7a8 |
+| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 539bb956cd52 |
 
 ## verification
 

@@ -81,6 +81,7 @@ zeekagent = [
     "data/provider_integrations.json",
     "data/workspace-choice-syntax.json",
     "data/bundled-provider-sdks.json",
+    "data/core-sdk-routes.json",
     "data/sdk-recovery-versions.json",
     "data/sdk-runtime-locks/*.json",
 ]

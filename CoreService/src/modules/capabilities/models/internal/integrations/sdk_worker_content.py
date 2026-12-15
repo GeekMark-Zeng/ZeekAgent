@@ -141,6 +141,24 @@ def openai_delta_reasoning(model_class: Any) -> Any:
     return NativeWithReasoning
 
 
+def dashscope_chat(model_class: Any) -> Any:
+    """Keep the DashScope chat contract across the OpenAI client's parameter rewrites."""
+
+    class DashScopeChat(model_class):  # type: ignore[misc]
+        def _get_request_payload(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            payload: dict[str, Any] = super()._get_request_payload(*args, **kwargs)
+            # Older DashScope models count reasoning differently for the two output fields.
+            if "max_completion_tokens" in payload:
+                payload["max_tokens"] = payload.pop("max_completion_tokens")
+            if payload.get("tools"):
+                if payload.get("tool_choice") in ("required", "any"):
+                    payload["tool_choice"] = "auto"
+                payload.setdefault("parallel_tool_calls", True)
+            return payload
+
+    return openai_delta_reasoning(DashScopeChat)
+
+
 def openai_message_blocks(messages: list[Any], *, responses: bool = False) -> list[Any]:
     """Use LangChain's image conversion before applying the selected API's block labels."""
     convert = importlib.import_module("langchain_core.messages.utils").convert_to_openai_messages

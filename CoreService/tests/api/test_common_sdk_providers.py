@@ -27,6 +27,8 @@ from zeekagent.config import AppSettings
 from zeekagent.modules.service.bootstrap import create_app
 
 PUBLIC_REASONING_SDKS = {
+    "chatqwen",
+    "chatqwq",
     "chatcerebras",
     "chatnebius",
     "chatsambanova",
@@ -223,6 +225,8 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatpredictionguard", "openai_chat"),
         ("chatxinference", "openai_chat"),
         ("chatdiffbot", "openai_chat"),
+        ("chatqwen", "openai_chat"),
+        ("chatqwq", "openai_chat"),
         ("chatseekrflow", "openai_chat"),
         ("azureaichatcompletionsmodel", "openai_chat"),
         ("chatdatabricks", "openai_chat"),

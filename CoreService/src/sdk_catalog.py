@@ -1,40 +1,30 @@
 """Audited worker adapters shared with isolated environments without importing their SDKs."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 
-# Existing providers may keep the bundled client; new connections use installed runtimes.
-CORE_SDK_ADAPTERS = {
-    "chatopenai": ("langchain-openai", "langchain_openai.ChatOpenAI", "openai_chat"),
-    "azurechatopenai": ("langchain-openai", "langchain_openai.AzureChatOpenAI", "openai_chat"),
-    "chatanthropic": (
+_HOST_ADAPTERS = {
+    "openai": ("langchain-openai", "langchain_openai.ChatOpenAI", "openai_chat"),
+    "azure": ("langchain-openai", "langchain_openai.AzureChatOpenAI", "openai_chat"),
+    "anthropic": (
         "langchain-anthropic",
         "langchain_anthropic.ChatAnthropic",
         "anthropic_messages",
     ),
-    "chatanthropictools": (
-        "langchain-anthropic",
-        "langchain_anthropic.ChatAnthropic",
-        "anthropic_messages",
-    ),
-    **{
-        name: ("langchain-openai", "langchain_openai.ChatOpenAI", "openai_chat")
-        for name in (
-            "vllm",
-            "1claw",
-            "auxen",
-            "daoxe",
-            "futurmix",
-            "snowflake-cortex-rest-api",
-            "synthorai",
-            "tokenmix",
-            "tuning-engines",
-        )
-    },
 }
+
+# Only explicitly listed integrations may use the host instead of an isolated runtime.
+CORE_SDK_ADAPTERS = MappingProxyType(
+    {
+        name: _HOST_ADAPTERS[route]
+        for name, route in json.loads(
+            (Path(__file__).parent / "data/core-sdk-routes.json").read_text(encoding="utf-8")
+        ).items()
+    }
+)
 
 # Package, public import path, and default wire protocol. This is not the full UI catalog.
 SDK_ADAPTERS = MappingProxyType(
@@ -84,8 +74,8 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_openrouter.ChatOpenRouter",
             "openai_chat",
         ),
-        "chatqwen": ("langchain-qwq", "langchain_qwq.ChatQwen", "openai_chat"),
-        "chatqwq": ("langchain-qwq", "langchain_qwq.ChatQwQ", "openai_chat"),
+        "chatqwen": _HOST_ADAPTERS["openai"],
+        "chatqwq": _HOST_ADAPTERS["openai"],
         "chatmoonshot": ("langchain-moonshot", "langchain_moonshot.ChatMoonshot", "openai_chat"),
         "chatgooglegenerativeai": (
             "langchain-google-genai",
@@ -240,6 +230,24 @@ SDK_ADAPTERS = MappingProxyType(
         ),
     }
 )
+
+
+# These locks contain langchain-openai too. Their original root takes precedence.
+_RECOVERY_ADAPTERS = {
+    "chatqwen": ("langchain-qwq", "langchain_qwq.ChatQwen", "openai_chat"),
+    "chatqwq": ("langchain-qwq", "langchain_qwq.ChatQwQ", "openai_chat"),
+}
+
+
+def locked_adapter(identifier: str, packages: Collection[str]) -> tuple[str, str, str]:
+    """Select only catalogued imports, never an import path supplied by a manifest."""
+    previous = _RECOVERY_ADAPTERS.get(identifier)
+    if previous is not None and previous[0] in packages:
+        return previous
+    current = SDK_ADAPTERS.get(identifier)
+    if current is None or current[0] not in packages:
+        raise ValueError("SDK plans require unique packages and the selected integration package.")
+    return current
 
 
 @cache

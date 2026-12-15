@@ -11,6 +11,9 @@ const bundled = new Set(
     await readFile(resolve(core, "bundled-provider-sdks.json"), "utf8"),
   ),
 );
+const hostRoutes = JSON.parse(
+  await readFile(resolve(core, "core-sdk-routes.json"), "utf8"),
+);
 const support = Object.fromEntries(
   catalog.items.map((item) => [
     item.id,
@@ -18,12 +21,10 @@ const support = Object.fromEntries(
       protocols: item.supported_protocols,
       sdkPlatforms:
         item.implementation_status === "available" &&
-        ["langchain-openai", "langchain-anthropic"].includes(item.package)
+        Object.hasOwn(hostRoutes, item.id)
           ? ["win32-amd64"]
           : [],
-      runtimeOptional: ["langchain-openai", "langchain-anthropic"].includes(
-        item.package,
-      ),
+      runtimeOptional: Object.hasOwn(hostRoutes, item.id),
       sourceBuilds: [],
       bundled: bundled.has(item.id),
     },

@@ -1,5 +1,7 @@
 """Immutable, explicitly installed SDK environments with complete wheel hash locks."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import os
@@ -11,6 +13,7 @@ from pathlib import Path
 from typing import Literal, Self
 
 from filelock import FileLock
+from packaging.utils import canonicalize_name
 from pydantic import Field, model_validator
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -29,11 +32,13 @@ from zeekagent.modules.capabilities.processes.api.native_process import (
     StreamName,
     process_environment,
 )
-from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_VERSIONS, reviewed_version_sets
+from zeekagent.sdk_catalog import SDK_PINNED_VERSIONS, locked_adapter, reviewed_version_sets
 
 
-def worker_environment(home: Path) -> dict[str, str]:
+def worker_environment(home: Path, plan: SDKRuntimePlan | None = None) -> dict[str, str]:
     environment = process_environment()
+    if plan is not None:
+        environment["ZEEK_SDK_ROOT"] = plan.adapter[0]
     for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEPATH", "HF_HOME"):
         environment[name] = str(home)
     environment.update(
@@ -59,13 +64,13 @@ class SDKRuntimePlan(StrictModel):
 
     @model_validator(mode="after")
     def root_and_unique_packages(self) -> Self:
-        names = [re.sub(r"[-_.]+", "-", item.name).lower() for item in self.requirements.packages]
-        adapter = SDK_ADAPTERS.get(self.integration_id)
-        if adapter is None or len(names) != len(set(names)) or adapter[0] not in names:
+        names = [canonicalize_name(item.name) for item in self.requirements.packages]
+        locked_adapter(self.integration_id, names)
+        if len(names) != len(set(names)):
             raise ValueError(
                 "SDK plans require unique packages and the selected integration package."
             )
-        versions = dict(
+        versions: dict[str, str] = dict(
             zip(names, (item.version for item in self.requirements.packages), strict=True)
         )
         if bool(self.source_builds) != (self.build_requirements is not None):
@@ -76,7 +81,7 @@ class SDKRuntimePlan(StrictModel):
             raise ValueError("Source build names must be canonical, unique, sorted, and locked.")
         if self.build_requirements is not None:
             for build_package in self.build_requirements.packages:
-                canonical = re.sub(r"[-_.]+", "-", build_package.name).lower()
+                canonical = canonicalize_name(build_package.name)
                 if canonical in versions and versions[canonical] != build_package.version:
                     raise ValueError("Build and runtime dependency versions must agree.")
         reviewed = reviewed_version_sets(self.integration_id)
@@ -89,6 +94,12 @@ class SDKRuntimePlan(StrictModel):
                 "and its reviewed dependencies, or an unchanged reviewed recovery environment."
             )
         return self
+
+    @property
+    def adapter(self) -> tuple[str, str, str]:
+        return locked_adapter(
+            self.integration_id, {canonicalize_name(p.name) for p in self.requirements.packages}
+        )
 
     @property
     def reference(self) -> str:
@@ -109,6 +120,9 @@ class SDKEnvironments:
         return target
 
     def resolve(self, reference: str, integration_id: str) -> Path:
+        return self.resolve_runtime(reference, integration_id)[0]
+
+    def resolve_runtime(self, reference: str, integration_id: str) -> tuple[Path, SDKRuntimePlan]:
         if integration_id == "chatapplefoundationmodels" and (
             sys.platform != "darwin" or platform.machine().lower() not in {"arm64", "aarch64"}
         ):
@@ -159,7 +173,7 @@ class SDKEnvironments:
         require_plain_ancestors(executable.parent)
         if not executable.is_file():
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK Python is unavailable.", 503)
-        return executable
+        return executable, plan
 
     async def install(
         self,
@@ -248,7 +262,7 @@ class SDKEnvironments:
                 discard,
                 timeout_seconds=30,
                 max_output_bytes=256 * 1024,
-                env=worker_environment(probe_home),
+                env=worker_environment(probe_home, plan),
             )
             if probe.exit_code != 0 or probe.reason != "completed":
                 raise ServiceError(

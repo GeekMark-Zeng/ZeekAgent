@@ -2,7 +2,6 @@
 
 import json
 import os
-import sys
 from pathlib import Path
 
 import httpx2
@@ -12,6 +11,7 @@ from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
+from tests.integrations.sdk_fixtures import host_runtime
 from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.providers import ProviderDefinition
@@ -34,7 +34,6 @@ async def test_installed_core_adapter_streams_through_owner_transport(
     credentials, tmp_path, monkeypatch, identifier, protocol
 ):
     # Use the test environment's real installed SDKs; the worker and HTTP relay are unmocked.
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
     selected = binding(protocol)
     definition = selected.provider.model_dump(mode="json")
     definition.update(integration_id=identifier, sdk_runtime_ref="sdk_" + "a" * 64)
@@ -50,15 +49,10 @@ async def test_installed_core_adapter_streams_through_owner_transport(
         plan = installer.inspect(identifier)
         definition["sdk_runtime_ref"] = plan.reference
         monkeypatch.setattr(
-            SDKEnvironments,
-            "resolve",
-            lambda self, reference, integration: (
-                SDKInstaller(Path(current)).environments.directory(reference)
-                / "environment"
-                / "Scripts"
-                / "python.exe"
-            ),
+            SDKEnvironments, "resolve_runtime", installer.environments.resolve_runtime
         )
+    else:
+        monkeypatch.setattr(SDKEnvironments, "resolve_runtime", host_runtime)
     selected.provider = ProviderDefinition.model_validate(definition)
     requests = []
     authorizations = []
@@ -93,7 +87,7 @@ async def test_installed_core_adapter_streams_through_owner_transport(
 async def test_core_worker_preserves_native_structured_output(
     credentials, tmp_path, monkeypatch, protocol
 ):
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
+    monkeypatch.setattr(SDKEnvironments, "resolve_runtime", host_runtime)
     selected = binding(protocol)
     definition = selected.provider.model_dump(mode="json")
     definition.update(
@@ -144,7 +138,7 @@ async def test_core_worker_preserves_tool_results_across_agent_calls(
 ):
     from tests.runtime.test_file_tools import tool_stream
 
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
+    monkeypatch.setattr(SDKEnvironments, "resolve_runtime", host_runtime)
     selected = binding("openai_chat")
     definition = selected.provider.model_dump(mode="json")
     definition.update(integration_id="chatopenai", sdk_runtime_ref="sdk_" + "a" * 64)

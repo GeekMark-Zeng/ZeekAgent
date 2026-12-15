@@ -1,13 +1,12 @@
 """Check explicit opt-out at the actual native Responses HTTP boundary."""
 
 import json
-import sys
-from pathlib import Path
 
 import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 
+from tests.integrations.sdk_fixtures import host_runtime
 from tests.integrations.test_models import binding, chat_stream, responses_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.encoded_files import EncodedWriteFileInput
@@ -28,7 +27,7 @@ from zeekagent.modules.capabilities.models.api.sdk_environments import SDKEnviro
 async def test_disabled_structured_output_opts_out_of_implicit_responses_tool_strictness(
     credentials, tmp_path, monkeypatch, protocol, structured, expected, isolated
 ):
-    monkeypatch.setattr(SDKEnvironments, "resolve", lambda *args: Path(sys.executable))
+    monkeypatch.setattr(SDKEnvironments, "resolve_runtime", host_runtime)
     selected = binding(protocol)
     selected.profile.structured_output = structured
     selected.profile.context_window_tokens = 1050000

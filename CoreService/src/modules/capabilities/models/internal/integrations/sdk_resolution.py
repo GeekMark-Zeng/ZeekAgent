@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 import platform
-import re
 import shutil
 import sys
 import tempfile
@@ -14,6 +13,7 @@ from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from anyio import CancelScope
+from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -37,10 +37,6 @@ from zeekagent.modules.capabilities.processes.api.native_process import (
     StreamName,
 )
 from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_DEPENDENCIES
-
-
-def canonical_name(value: str) -> str:
-    return re.sub(r"[-_.]+", "-", value).lower()
 
 
 def reviewed_sources(identifier: str) -> SDKRuntimePlan | None:
@@ -75,10 +71,10 @@ def plan_from_report(seed: SDKRuntimePlan | str, report: Any) -> SDKRuntimePlan:
         identifier = seed if isinstance(seed, str) else seed.integration_id
         source_plan = reviewed_sources(seed) if isinstance(seed, str) else seed
         sources = source_plan.source_builds if source_plan else []
-        pinned = (
+        pinned: dict[str, str] = (
             {}
             if isinstance(seed, str)
-            else {canonical_name(p.name): p.version for p in seed.requirements.packages}
+            else {canonicalize_name(p.name): p.version for p in seed.requirements.packages}
         )
         if current and source_plan:
             pinned.update(
@@ -89,7 +85,7 @@ def plan_from_report(seed: SDKRuntimePlan | str, report: Any) -> SDKRuntimePlan:
             url = urlsplit(info["url"])
             filename = unquote(url.path.rsplit("/", 1)[-1])
             package = PackageRequirement(
-                name=canonical_name(metadata["name"]),
+                name=canonicalize_name(metadata["name"]),
                 version=metadata["version"],
                 sha256=[info["archive_info"]["hashes"]["sha256"]],
             )
@@ -123,7 +119,7 @@ def plan_from_report(seed: SDKRuntimePlan | str, report: Any) -> SDKRuntimePlan:
             ):
                 raise ValueError("The report contains an unapproved artifact or version.")
             packages.append(package)
-        return SDKRuntimePlan(
+        plan = SDKRuntimePlan(
             integration_id=identifier,
             system=sys.platform,  # type: ignore[arg-type]
             machine=platform.machine(),
@@ -131,6 +127,10 @@ def plan_from_report(seed: SDKRuntimePlan | str, report: Any) -> SDKRuntimePlan:
             source_builds=sources,
             build_requirements=source_plan.build_requirements if source_plan else None,
         )
+        expected = SDK_ADAPTERS[identifier] if isinstance(seed, str) else seed.adapter
+        if plan.adapter != expected:
+            raise ValueError("Resolution changed the selected SDK adapter.")
+        return plan
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -232,12 +232,14 @@ class SDKResolver:
                 encoding="utf-8",
             )
             report = stage / "report.json"
-            root = SDK_ADAPTERS[identifier][0]
+            root = (SDK_ADAPTERS[identifier] if isinstance(seed, str) else seed.adapter)[0]
             version = (
                 None
                 if isinstance(seed, str)
                 else next(
-                    p.version for p in seed.requirements.packages if canonical_name(p.name) == root
+                    p.version
+                    for p in seed.requirements.packages
+                    if canonicalize_name(p.name) == root
                 )
             )
             await run(

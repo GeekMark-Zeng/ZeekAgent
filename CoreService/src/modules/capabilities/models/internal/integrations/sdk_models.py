@@ -100,8 +100,8 @@ class SDKSession:
         await self.authorize()
         definition = self.provider
         assert definition.sdk_runtime_ref is not None and definition.integration_id is not None
-        executable = await asyncio.to_thread(
-            self.environments.resolve, definition.sdk_runtime_ref, definition.integration_id
+        executable, plan = await asyncio.to_thread(
+            self.environments.resolve_runtime, definition.sdk_runtime_ref, definition.integration_id
         )
         token = secrets.token_hex(32)
         connected: asyncio.Future[Channel] = asyncio.get_running_loop().create_future()
@@ -146,7 +146,7 @@ class SDKSession:
             else None
         )
         with tempfile.TemporaryDirectory(prefix="zeek-sdk-") as directory:
-            environment = worker_environment(Path(directory))
+            environment = worker_environment(Path(directory), plan)
             server = await asyncio.start_server(accept, "127.0.0.1", 0)
             self.servers.add(server)
             try:

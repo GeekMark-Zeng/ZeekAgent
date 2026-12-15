@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-16 Qwen 与 QwQ 独立接入
+
+客户端和 CoreService 共享按接入标识列出的宿主许可表，修复共用同一个 SDK 时错误跳过隔离安装的情况。随包程序按冻结计划显示实际版本。两项复现和相关的 40 项客户端检查见[安装验证](../../verification/shared/sdk-routes-2026-12-16.md)。
 
 ## 2026-12-15 文档章节校验
 

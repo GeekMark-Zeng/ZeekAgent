@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
 from tests.integrations.cohere_responses import cohere_response
+from tests.integrations.sdk_fixtures import bundled
 from tests.integrations.test_models import (
     binding,
     chat_stream,
@@ -35,7 +36,6 @@ from zeekagent.modules.capabilities.models.internal.integrations.sdk_discovery i
 )
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (
     SDKEnvironments,
-    SDKRuntimePlan,
 )
 from zeekagent.sdk_catalog import CORE_SDK_ADAPTERS, SDK_ADAPTERS
 
@@ -83,13 +83,7 @@ def common_sdk(request):
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to explicitly installed native SDK test environments.")
     identifier = request.param
-    plan = SDKRuntimePlan.model_validate_json(
-        (
-            Path(__file__).parents[2]
-            / "src/data/sdk-runtime-locks"
-            / f"{identifier}-win32-amd64.json"
-        ).read_bytes()
-    )
+    plan = bundled(identifier)
     SDKEnvironments(Path(directory)).resolve(plan.reference, identifier)
     return Path(directory), identifier, plan.reference
 
@@ -787,6 +781,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
     assert answer.text == "Hello"
     assert "Public reasoning" in json.dumps(answer.model_dump())
     if identifier in {
+        "chatqwen",
+        "chatqwq",
         "chatfireworks",
         "chattogether",
         "chatperplexity",
