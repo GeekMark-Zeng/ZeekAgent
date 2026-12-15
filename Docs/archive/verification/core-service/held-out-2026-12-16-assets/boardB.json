@@ -1,0 +1,14 @@
+{
+  "run": "run_f6190a9e930",
+  "status": "failed",
+  "development": "paused",
+  "files": {
+    "index.html": "sha256:ea0153c02906a61c3a793a483e6296916ca47d5ed0d0f0d9a1d4346c7b2547e6",
+    "core.js": "sha256:5ee82dc12042b9577b8cf2bcf8010e138c6a439823f50b430a85a581b4674049",
+    "app.js": "sha256:02952990eb6feb759066da8a27eface0fd540f198547ac773e0d9040447d85a7",
+    "styles.css": "sha256:af9fbb65c7b74d2fef2ea3337aa09530b7229a521a19ea3f5370877b6c9fd06c",
+    "tests/core.test.js": "sha256:f624aa741e4b110ec341c1ffc133f3e42832935c99c5245cb68be2c43bb48355",
+    "README.md": "sha256:35eecf9c33fee0cd19801b2e201fb4cb608d592db13dc6be8a3192d4a38e5dda",
+    "tests/app.test.js": "sha256:cc48bec445af5cb09ab91972ac97aed1592920980d48d9c06a88ff667a8bf292"
+  }
+}

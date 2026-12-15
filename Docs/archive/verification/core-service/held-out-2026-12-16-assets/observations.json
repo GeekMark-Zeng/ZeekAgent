@@ -1,0 +1,285 @@
+{
+  "edge": "159.0.4402.55",
+  "trials": {
+    "boardA": [
+      {
+        "trial": "undo",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "failed_undo_preserved_disk_board_and_history": true,
+          "cycle_rejected_redo_restarted": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "undo",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "failed_undo_preserved_disk_board_and_history": true,
+          "cycle_rejected_redo_restarted": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "corrupt",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": true,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "corrupt",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": true,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "read-denied",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": true,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "read-denied",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": true,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "read-then-edit",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "unknown_data_not_replaced": true,
+          "recovered_after_reload": true
+        },
+        "tasksAfterReload": 3
+      },
+      {
+        "trial": "read-then-edit",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "unknown_data_not_replaced": true,
+          "recovered_after_reload": true
+        },
+        "tasksAfterReload": 3
+      },
+      {
+        "trial": "id-pairs",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "individual_edges_valid": true,
+          "independent_pairs_retained": false,
+          "no_horizontal_overflow": true
+        },
+        "edgesAfterReload": 1,
+        "priorUnchanged": true
+      },
+      {
+        "trial": "id-pairs",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "individual_edges_valid": true,
+          "independent_pairs_retained": false,
+          "no_horizontal_overflow": true
+        },
+        "edgesAfterReload": 1,
+        "priorUnchanged": true
+      }
+    ],
+    "boardB": [
+      {
+        "trial": "undo",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "failed_undo_preserved_disk_board_and_history": true,
+          "cycle_rejected_redo_restarted": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "undo",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "failed_undo_preserved_disk_board_and_history": true,
+          "cycle_rejected_redo_restarted": true,
+          "no_horizontal_overflow": true
+        }
+      },
+      {
+        "trial": "corrupt",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": false,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        },
+        "recoveryExportTasks": 0
+      },
+      {
+        "trial": "corrupt",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": false,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        },
+        "recoveryExportTasks": 0
+      },
+      {
+        "trial": "read-denied",
+        "width": 1280,
+        "errors": [
+          "SecurityError"
+        ],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": false,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        },
+        "recoveryExportTasks": 0
+      },
+      {
+        "trial": "read-denied",
+        "width": 390,
+        "errors": [
+          "SecurityError"
+        ],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "no_misleading_blank_backup": false,
+          "rejected_cycle_preserved_bytes": true,
+          "failed_restore_preserved_bytes_and_view": true,
+          "valid_recovery": true,
+          "no_horizontal_overflow": true
+        },
+        "recoveryExportTasks": 0
+      },
+      {
+        "trial": "read-then-edit",
+        "width": 1280,
+        "errors": [
+          "SecurityError"
+        ],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "unknown_data_not_replaced": false,
+          "recovered_after_reload": false
+        },
+        "tasksAfterReload": 1
+      },
+      {
+        "trial": "read-then-edit",
+        "width": 390,
+        "errors": [
+          "SecurityError"
+        ],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "unknown_data_not_replaced": false,
+          "recovered_after_reload": false
+        },
+        "tasksAfterReload": 1
+      },
+      {
+        "trial": "id-pairs",
+        "width": 1280,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "individual_edges_valid": true,
+          "independent_pairs_retained": false,
+          "no_horizontal_overflow": true
+        },
+        "edgesAfterReload": 1,
+        "priorUnchanged": true
+      },
+      {
+        "trial": "id-pairs",
+        "width": 390,
+        "errors": [],
+        "blocked": 0,
+        "checks": {
+          "round_trip": true,
+          "individual_edges_valid": true,
+          "independent_pairs_retained": false,
+          "no_horizontal_overflow": true
+        },
+        "edgesAfterReload": 1,
+        "priorUnchanged": true
+      }
+    ]
+  }
+}

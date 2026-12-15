@@ -17,7 +17,7 @@ reviewed: 2026-12-16
 | A07 | Electron 打包链旧依赖 | 已实施。[本地打包验证](../archive/verification/shared/windows-packaging-2026-12-16.md)核对 ASAR、解包版和 NSIS 内容。预发布工具仅用于构建，签名和发行仍延后。 | [升级风险记录 打包依赖](../archive/verification/shared/2026-12-13-dependency-upgrade.md) |
 | V01 | 修复后重跑双模式真实任务 | 同一构建复验会议室和七工作区，标准、极简各一次，比较派工、交付、工具、用量与时间。 | [双模式实测 目标判断](../archive/verification/shared/harness-2026-12-15.md) |
 | V03 | 普通与 Goal 修复题 P3、P4 | P3、P4 使用有固定缺陷的同源副本，普通与 Goal 交替先后，首份产物独立评分。 | [对比方案 修复题](../verification/goal-standard-quality-comparison.md) |
-| V04 | 留出业务场景回归 | 对首次交付执行模型未见的业务链，核对实际行为、错误宣告和未覆盖部分。 | [留出题历史 后续验证](../archive/verification/core-service/stock-pair-2026-11-09.md) |
+| V04 | 留出业务场景回归 | 已执行。[留出题结果](../archive/verification/core-service/held-out-2026-12-16.md)记录六次库存回归、二十次浏览器检查及两类存储风险。 | [留出题历史 后续验证](../archive/verification/core-service/stock-pair-2026-11-09.md) |
 
 ## 继续延后
 

@@ -1,0 +1,11 @@
+{
+  "run": "run_2595d3b9923",
+  "status": "failed",
+  "development": "paused",
+  "files": {
+    "index.html": "sha256:bbd7cf2511361bf27746d1e9f2c8e891c6c4445d2a2852e62133af8e4a8b0452",
+    "app.js": "sha256:3af01aa1510fbf31b143a13308eed019ec4d8c1c94a7e72f15060e03ed774670",
+    "tests/core.test.js": "sha256:590d09efa7358dee76aff38d566f12338f6bb216d47f38ecbc34000c60ace95c",
+    "README.md": "sha256:8933c5bd45d961cf273ba58dc0960de8ae8ce2e4a310c6dc3b1813343f02fa75"
+  }
+}

@@ -132,7 +132,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 357ec5f0750c |
+| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 0b5c4b22c967 |
 
 ## verification
 
