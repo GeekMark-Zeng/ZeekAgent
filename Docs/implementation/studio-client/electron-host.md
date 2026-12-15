@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-12
+reviewed: 2026-12-16
 ---
 
 # Electron 桌面宿主的实现与边界
@@ -126,6 +126,6 @@ SDK 仅接受内置目录中的集成标识、inspect/install/upgrade 和代理�
 
 Dockview 持久化尺寸扣除了间隙，但恢复接口使用分配尺寸。`layout-serialization.ts` 在恢复时还原间隙份额，避免重复打开逐次漂移；不修改间距、主题或组件布局。启动失败的脱敏原因先落盘，再显示阻塞的原生错误框，避免退出时丢失诊断。
 
-构建使用锁定的 Electron、esbuild 和 electron-builder NSIS。图标沿用原始二进制。随包 Python 在 `desktop-resources/core-runtime`，生成物在 `.dev/studio-client`。装配前检查活动运行时进程，完整复制到同级暂存目录后换名，失败回滚；不再先递归删除正在使用的运行时。安全 fuses 关闭 RunAsNode、NODE_OPTIONS 和命令行 inspect，仅从 ASAR 加载应用并启用完整性校验。
+构建使用锁定的 Electron、esbuild 和 electron-builder NSIS。图标沿用原始二进制。随包 Python 在 `desktop-resources/core-runtime`，生成物在 `.dev/studio-client`。装配前检查活动运行时进程，完整复制到同级暂存目录后换名，失败回滚；不再先递归删除正在使用的运行时。`electron-builder.yml` 直接声明六项安全开关。关闭 RunAsNode、NODE_OPTIONS 和命令行 inspect，启用 Cookie 加密、仅从 ASAR 加载和完整性校验。使用本地 Electron 发行目录时，在计算归档校验值前仅从生成目录移除自带的示例程序。构建后从实际可执行文件读回开关和归档头摘要。
 
 使用方法见[开发指南](../../guides/studio-development.md)，完整 IPC 约束见[桌面协议](../../reference/studio-ipc.md)。

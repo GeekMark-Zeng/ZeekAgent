@@ -15,6 +15,35 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { replaceGeneratedDirectory } from "../scripts/generated-directory.mjs";
+import prepareElectronDist from "../scripts/prepare-electron-dist.mjs";
+
+test("the Electron extraction hook rejects a redirected resource directory", async () => {
+  const root = mkdtempSync(join(tmpdir(), "studio-archive-"));
+  try {
+    const appOutDir = join(root, "win-unpacked");
+    const outside = join(root, "unrelated");
+    mkdirSync(appOutDir);
+    mkdirSync(outside);
+    const archive = join(outside, "default_app.asar");
+    writeFileSync(archive, "original");
+    symlinkSync(
+      outside,
+      join(appOutDir, "resources"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    await assert.rejects(
+      prepareElectronDist({
+        outDir: root,
+        appOutDir,
+        electronPlatformName: "win32",
+      }),
+      /outside the Windows build/,
+    );
+    assert.equal(readFileSync(archive, "utf8"), "original");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test(
   "a running generated runtime is rejected before any installed file is removed",

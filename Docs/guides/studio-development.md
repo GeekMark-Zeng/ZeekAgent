@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-13
+reviewed: 2026-12-16
 ---
 
 # Studio 桌面开发与分发
@@ -33,7 +33,8 @@ npm.cmd run desktop:dev
 | `npm run build` | 类型检查、生产 React、主进程与 preload |
 | `npm run desktop:run` | 运行已构建的开发客户端，使用原 core-dev 数据 |
 | `npm run desktop:pack` | 准备运行时并生成 Windows 发行目录 |
-| `npm run desktop:build` | 准备运行时并生成 NSIS 安装包 |
+| `npm run desktop:build` | 准备运行时、生成 NSIS 安装包并核对解包版 |
+| `npm run test:windows-package` | 读取已生成的归档和可执行文件，校验打包入口、SHA-256 绑定及安全开关 |
 | `npm run prepare:sidecar` | 按源码指纹装配完整 Python 运行时 |
 | `npm run icons` | 从品牌源生成图标，仅在品牌变更时执行 |
 
@@ -97,7 +98,9 @@ npm run check:docs
 
 `test:desktop-live` 使用临时 profile 和本机协议模型，检查真实服务/工作流/恢复；同时验证实际开发入口在 CSP 下能够渲染，确保渲染进程仍处于 OS 沙箱且页面不能访问 Node。仅运行该项可用 `npm run test:desktop-live -- tests/desktop-development-live.test.ts`。已有的本项目 Vite 服务会复用，测试只关闭自己启动的服务，不等于外部 Provider 质量验收。实际 Provider、SDK 联网安装、原生对话框、像素与安装升级需要单独记录。`test:windows-icon` 需要先生成发行目录。
 
-Windows 安装器通过 `build-resources/installer.nsh` 声明长路径支持，避免随包浏览器资源超过 260 字符时覆盖升级失败；不修改 Windows 系统策略。自定义很长的安装目录仍需所在系统已允许 Win32 长路径，否则选用较短目录。该行为与 NSIS 的 [ManifestLongPathAware](https://nsis.sourceforge.io/Docs/Chapter4.html) 和 Windows 的[长路径条件](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation)一致。设置 `ELECTRON_BUILDER_NSIS_DIR` 为官方 NSIS bundle 根目录后，可运行 `npm run test:installer` 验证含中文的长路径重命名；未配置编译器时该用例显式跳过。
+Windows 构建固定 `electron-builder 27.0.0-alpha.17`。这是开发期预发布工具，不改变 Electron 运行时。`npm ci` 按仓库锁安装，不要单独替换 `glob` 或把回调式旧调用指向 Promise 接口。打包器按[上游 v27 配置](https://www.electron.build/docs/migration/v27-config-changes/)管理文件、原生模块和安全开关。首次构建需要下载配套工具集。离线时可将官方 `7zip@1.1.0/7zip-win-x64.tar.gz` 和 `nsis@2.0.4/nsis-bundle-3.13.tar.gz` 按相对路径保存在 `ELECTRON_BUILDER_CACHE` 指向的缓存中，由工具按内置校验值核对。不要向 v27 配置旧的 `ELECTRON_BUILDER_NSIS_DIR`。两种生产构建命令都会检查归档内容和 EXE。工具升级后按[本地验证记录](../archive/verification/shared/windows-packaging-2026-12-16.md)重新核对，签名与分发另行决定。
+
+Windows 安装器通过 `build-resources/installer.nsh` 声明长路径支持，避免随包浏览器资源超过 260 字符时覆盖升级失败；不修改 Windows 系统策略。自定义很长的安装目录仍需所在系统已允许 Win32 长路径，否则选用较短目录。该行为与 NSIS 的 [ManifestLongPathAware](https://nsis.sourceforge.io/Docs/Chapter4.html) 和 Windows 的[长路径条件](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation)一致。仅为独立测试设置 `STUDIO_TEST_NSIS_DIR` 为已校验的官方 NSIS bundle 根目录后，可运行 `npm run test:installer` 验证含中文的长路径重命名；未配置编译器时该用例显式跳过。
 
 开发时运行受影响测试；共享模块整批交付可运行一次完整前端套件，修复后仅重跑失败项。CoreService 未修改时不重复执行整个服务测试套件。
 

@@ -46,7 +46,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-12-16 | 7ff07c7cabed |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-12-15 | c2fa134becc5 |
-| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-13 | 5023d09fe18c |
+| [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-16 | 366a8d9a9cec |
 
 ## implementation/core-service
 
@@ -87,7 +87,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-12-15 | 6a8e763f47cb |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-12-12 | 824c1c30193f |
-| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-12 | 751ef1241de1 |
+| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-16 | d302435eaea0 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-15 | 953799a229d8 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
 | [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | eef7838b633d |
@@ -132,7 +132,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 539bb956cd52 |
+| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 357ec5f0750c |
 
 ## verification
 

@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
+const toolset = process.env.STUDIO_TEST_NSIS_DIR ?? process.env.ELECTRON_BUILDER_NSIS_DIR;
+
 test("the installer can rename an installed Unicode file longer than MAX_PATH", {
-  skip: process.platform !== "win32" || !process.env.ELECTRON_BUILDER_NSIS_DIR,
+  skip: process.platform !== "win32" || !toolset,
 }, () => {
   const root = mkdtempSync(join(tmpdir(), "studio-nsis-"));
   try {
@@ -30,8 +32,13 @@ Section
     Quit
 SectionEnd
 `, "utf8");
-    const compiler = join(process.env.ELECTRON_BUILDER_NSIS_DIR, "windows", "makensis.exe");
-    const built = spawnSync(compiler, ["/V2", script], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+    const nsis = resolve(toolset, "windows");
+    const built = spawnSync(join(nsis, "makensis.exe"), ["/V2", script], {
+      env: { ...process.env, NSISDIR: nsis },
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 30000,
+    });
     assert.equal(built.status, 0, built.stderr || built.stdout);
     const result = spawnSync(executable, ["/S"], { encoding: "utf8", windowsHide: true, timeout: 10000 });
     assert.equal(result.status, 0, "NSIS failed to rename the long installed path");
