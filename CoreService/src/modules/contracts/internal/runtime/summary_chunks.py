@@ -25,6 +25,16 @@ def combine_sources(groups: list[list[ContextSource]]) -> list[ContextSource]:
     )
 
 
+def _last_fit(low: int, high: int, fits: Callable[[int], bool]) -> int:
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
 def _fitting_parts(text: str, fits: Callable[[str], bool]) -> Iterator[str]:
     """Search from the cursor so very large inputs don't rescan the unread tail per slice."""
     start, step = 0, len(text)
@@ -37,17 +47,46 @@ def _fitting_parts(text: str, fits: Callable[[str], bool]) -> Iterator[str]:
                 yield text[start:stop]
                 return
             stop = min(len(text), start + (stop - start) * 2)
-        high = stop - 1
-        while low < high:
-            middle = (low + high + 1) // 2
-            if fits(text[start:middle]):
-                low = middle
-            else:
-                high = middle - 1
+
+        def prefix_fits(end: int, offset: int = start) -> bool:
+            return fits(text[offset:end])
+
+        low = _last_fit(low, stop - 1, prefix_fits)
         if low == start:
             raise ValueError("Source metadata and one character must fit a model request.")
         yield text[start:low]
         step, start = low - start, low
+
+
+def _extend(
+    first: SummaryChunk,
+    groups: list[SummaryChunk],
+    offset: int,
+    fits: Callable[[SummaryChunk], bool],
+) -> tuple[SummaryChunk, int]:
+    """Grow by the size of the accepted prefix, then find the exact last complete record."""
+
+    def merged(end: int) -> SummaryChunk:
+        batch = groups[offset:end]
+        return SummaryChunk(
+            "\n".join([first.text, *(item.text for item in batch)]),
+            combine_sources([first.sources, *(item.sources for item in batch)]),
+        )
+
+    chunk, start = first, offset
+    while start < len(groups):
+        stop = start + 1
+        added = len(groups[start].text) + 1
+        while stop < len(groups) and added + len(groups[stop].text) < len(chunk.text):
+            added += len(groups[stop].text) + 1
+            stop += 1
+
+        candidate = merged(stop)
+        if not fits(candidate):
+            end = _last_fit(start, stop - 1, lambda i: fits(merged(i)))
+            return (chunk if end == start else merged(end)), end
+        chunk, start = candidate, stop
+    return chunk, start
 
 
 def summary_chunks(
@@ -55,28 +94,18 @@ def summary_chunks(
 ) -> list[SummaryChunk]:
     """Pack intact records when possible, accounting for source IDs and serialized quoting."""
     chunks: list[SummaryChunk] = []
-    pending: SummaryChunk | None = None
-    for group in groups:
-        if pending:
-            merged = SummaryChunk(
-                pending.text + "\n" + group.text,
-                combine_sources([pending.sources, group.sources]),
-            )
-            if fits(merged):
-                pending = merged
-                continue
-            chunks.append(pending)
-            pending = None
+    start = 0
+    while start < len(groups):
+        group = groups[start]
+        start += 1
 
         def part_fits(text: str, sources: list[ContextSource] = group.sources) -> bool:
             return fits(SummaryChunk(text, sources))
 
-        for part in _fitting_parts(group.text, part_fits):
-            if pending:
-                chunks.append(pending)
-            pending = SummaryChunk(part, group.sources)
-    if pending:
-        chunks.append(pending)
+        if group.text:
+            for part in _fitting_parts(group.text, part_fits):
+                chunks.append(SummaryChunk(part, group.sources))
+            chunks[-1], start = _extend(chunks[-1], groups, start, fits)
     return chunks
 
 
