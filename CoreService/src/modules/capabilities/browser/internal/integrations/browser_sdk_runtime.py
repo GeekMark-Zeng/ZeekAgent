@@ -6,6 +6,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from pydantic import JsonValue
+
 from zeekagent.domain.browser_tools import ALLOWED_TOOLS, BrowserScenario
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS as ASSERTION_TOOLS
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -124,6 +126,20 @@ def browser_arguments(scenario_json: str) -> list[str]:
             schema, call.arguments, path=f"calls[{index}].arguments"
         )
         if problem:
+            details: dict[str, JsonValue] = {
+                "step": index,
+                "tool": call.tool,
+                "argument_schema": schema,
+            }
+            if (
+                "requirement" in call.arguments
+                and schema.get("additionalProperties") is False
+                and "requirement" not in schema.get("properties", {})
+            ):
+                source = f"calls[{index}].arguments.requirement"
+                target = f"calls[{index}].requirement"
+                details.update(misplaced_field=source, declared_field=target)
+                problem += f" Remove {source}. Declare the requirement once at {target}."
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
                 problem
@@ -134,7 +150,7 @@ def browser_arguments(scenario_json: str) -> list[str]:
                 + json.dumps(schema, separators=(",", ":"))
                 + "\nCorrect this action and reissue the scenario; no values were inferred.",
                 422,
-                details={"step": index, "tool": call.tool, "argument_schema": schema},
+                details=details,
             )
     runtime_fingerprint(scenario.engine)
     return [str(node_executable()), str(runtime_directory() / "launch.cjs"), scenario_json]

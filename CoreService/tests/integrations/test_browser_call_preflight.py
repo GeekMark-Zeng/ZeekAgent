@@ -111,6 +111,36 @@ def test_rejected_action_supplies_its_exact_local_contract_without_echoing_input
     assert prepared == []
 
 
+@pytest.mark.parametrize("outer", [None, "different-private-claim"])
+def test_nested_requirement_identifies_the_call_field_without_rewriting_or_echoing_it(
+    monkeypatch, outer
+):
+    prepared = []
+    monkeypatch.setattr(browser_sdk_runtime, "runtime_fingerprint", prepared.append)
+    call = {
+        "tool": "browser_verify_expression",
+        "arguments": {
+            "function": "() => true",
+            "expected": True,
+            "requirement": "private-check",
+        },
+    }
+    if outer:
+        call["requirement"] = outer
+    scenario = {
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [{"tool": "browser_snapshot", "arguments": {}}, call],
+    }
+    with pytest.raises(ServiceError) as failure:
+        browser_arguments(json.dumps(scenario))
+    assert failure.value.details["misplaced_field"] == "calls[1].arguments.requirement"
+    assert failure.value.details["declared_field"] == "calls[1].requirement"
+    assert "calls[1].requirement" in failure.value.message
+    assert "private" not in failure.value.message + json.dumps(failure.value.details)
+    assert not prepared
+
+
 @pytest.mark.parametrize("hold_ms", [0, 350, 5000])
 def test_native_key_hold_preserves_the_requested_duration(monkeypatch, hold_ms):
     prepared = []
