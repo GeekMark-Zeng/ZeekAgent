@@ -5,6 +5,7 @@ from copy import deepcopy
 import pytest
 
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
+    browser_assertion_receipt,
     browser_assertion_references,
 )
 
@@ -70,3 +71,44 @@ def test_misaligned_or_unconfirmed_browser_results_do_not_supply_citation_indice
     else:
         report["steps"][2]["status"] = "error"
     assert browser_assertion_references("owned-process", scenario(), report) == []
+
+
+def test_resize_applies_only_to_later_assertions_in_its_own_viewport():
+    source = scenario()
+    check = source["calls"][1]
+
+    def resize(width):
+        return {"tool": "browser_resize", "arguments": {"width": width, "height": 844}}
+
+    source["calls"] = [check, resize(390), check, check, resize(1280), check, resize(390), check]
+    report = {
+        "steps": [
+            {"tool": "browser_navigate", "status": "success"},
+            *({"tool": c["tool"], "status": "success"} for c in source["calls"]),
+        ]
+    }
+    receipt = browser_assertion_receipt("owned", source, report, completed=True)
+    assert receipt["assertion_viewports"] == {
+        "no_browser_resize": [0],
+        "390px": [2, 3, 7],
+        "1280px": [5],
+    }
+
+
+@pytest.mark.parametrize("fault", ["interrupted", "partial", "last_failed", "mismatch"])
+def test_incomplete_processes_do_not_offer_viewport_groups(fault):
+    source = scenario()
+    report = {
+        "steps": [
+            {"tool": "browser_navigate", "status": "success"},
+            *({"tool": c["tool"], "status": "success"} for c in source["calls"]),
+        ]
+    }
+    if fault == "partial":
+        report["steps"].pop()
+    elif fault == "last_failed":
+        report["steps"][-1]["status"] = "error"
+    elif fault == "mismatch":
+        report["steps"][1]["tool"] = "browser_resize"
+    receipt = browser_assertion_receipt("owned", source, report, completed=fault != "interrupted")
+    assert "assertion_viewports" not in receipt

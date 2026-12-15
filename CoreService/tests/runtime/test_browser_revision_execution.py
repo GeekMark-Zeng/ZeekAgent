@@ -135,9 +135,7 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
             )
         result = json.loads(
             next(
-                item["content"]
-                for item in reversed(payload["messages"])
-                if item["role"] == "tool"
+                item["content"] for item in reversed(payload["messages"]) if item["role"] == "tool"
             )
         )
         receipts.append(result)
@@ -169,7 +167,9 @@ async def test_browser_revision_runs_all_steps_once_and_keeps_the_failed_receipt
     snapshot = await PipelineSnapshots(parent).capture()
     offered = await reusable_processes(parent, snapshot)
     assert set(offered) == {receipts[-1]["process_id"]}
-    assert offered[receipts[-1]["process_id"]]["assertion_references"] == (
-        receipts[-1]["assertion_references"]
-    )
+    reused = offered[receipts[-1]["process_id"]]
+    assert reused["assertion_references"] == receipts[-1]["assertion_references"]
+    assert "assertion_viewports" not in receipts[0]
+    assert receipts[-1]["assertion_viewports"] == {"no_browser_resize": [1]}
+    assert reused["assertion_viewports"] == receipts[-1]["assertion_viewports"]
     assert len(executed) == 2

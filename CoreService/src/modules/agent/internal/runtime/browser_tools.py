@@ -18,7 +18,7 @@ from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
-    browser_assertion_references,
+    browser_assertion_receipt,
 )
 from zeekagent.modules.agent.internal.runtime.validation_tools import (
     ValidationInput,
@@ -70,7 +70,9 @@ BROWSER_DESCRIPTION = (
     "browser_press_key {key:'Space',hold_ms:350} "
     "holds/releases (0..5000 ms); browser_press_keys {keys:['ArrowRight','z']} taps/releases "
     "sequentially, each counting toward 128. browser_resize {width:390,height:844} reports CSS "
-    "geometry. After rendering the required state use browser_check_viewport "
+    "geometry. For viewport outcomes resize before interaction. Receipt assertion_viewports "
+    "groups browser_step by requested width. no_browser_resize proves neither desktop nor narrow. "
+    "After rendering the required state use browser_check_viewport "
     "{width:390,height:844,no_horizontal_overflow:true}. Scrollbars can reduce the document's "
     "client width; document scroll width must fit that area. Pair this layout precondition "
     "with native behavior assertions. "
@@ -346,8 +348,14 @@ class BrowserValidation(ValidationTools):
                     "error": "The browser SDK output is incomplete; inspect the process receipt."
                 }
             result["browser"] = project_browser_report(report)
-            result["assertion_references"] = browser_assertion_references(
-                str(result["process_id"]), scenario.model_dump(mode="json"), report
+            result.update(
+                browser_assertion_receipt(
+                    str(result["process_id"]),
+                    scenario.model_dump(mode="json"),
+                    report,
+                    completed=result.get("exit_code") == 0
+                    and result.get("termination_reason") == "completed",
+                )
             )
             steps = report.get("steps", [])
             if (
@@ -451,8 +459,10 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                         "scenario_reference",
                         "scenario_call_count",
                         "assertion_references",
+                        "assertion_viewports",
                         "failed_call_index",
                     )
+                    if key in result or key != "assertion_viewports"
                 },
                 **({"browser_error": browser_error} if not passed and browser_error else {}),
             }

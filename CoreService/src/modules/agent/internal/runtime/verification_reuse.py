@@ -12,7 +12,7 @@ from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
-    browser_assertion_references,
+    browser_assertion_receipt,
 )
 from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
@@ -291,8 +291,13 @@ async def reusable_processes(
                         summary["browser"] = project_browser_report(
                             browser, review=True, include_latest_snapshot=True
                         )
-                        summary["assertion_references"] = browser_assertion_references(
-                            process.id, operation.normalized_action.get("browser_scenario"), browser
+                        summary.update(
+                            browser_assertion_receipt(
+                                process.id,
+                                operation.normalized_action.get("browser_scenario"),
+                                browser,
+                                completed=process.exit_code == 0,
+                            )
                         )
                 candidate = {
                     **summary,

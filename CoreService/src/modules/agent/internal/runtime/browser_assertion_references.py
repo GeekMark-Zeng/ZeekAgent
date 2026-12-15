@@ -44,3 +44,29 @@ def browser_assertion_references(
                 }
             )
     return references
+
+
+def browser_assertion_receipt(
+    process_id: str, scenario_value: Any, report: Any, *, completed: bool
+) -> dict[str, JsonValue]:
+    """Group observed assertion indices by explicit resize without changing citation identity."""
+    references = browser_assertion_references(process_id, scenario_value, report)
+    result: dict[str, JsonValue] = {"assertion_references": references}
+    if not completed or not references or not isinstance(scenario_value, dict):
+        return result
+    # Both producers pass the stored JSON action. The index already checked the tool
+    # sequence, including the implicit navigation. Partial reports are diagnostic only.
+    calls = scenario_value["calls"]
+    steps = report["steps"]
+    if len(steps) != len(calls) + 1 or steps[-1]["status"] != "success":
+        return result
+    groups: dict[str, list[JsonValue]] = {}
+    viewport = "no_browser_resize"
+    for index, call in enumerate(calls):
+        if call["tool"] == "browser_resize":
+            width = call.get("arguments", {}).get("width")
+            viewport = f"{width}px" if type(width) is int and width > 0 else "unknown_width"
+        elif call["tool"] in ASSERTION_TOOLS:
+            groups.setdefault(viewport, []).append(index)
+    result["assertion_viewports"] = {key: value for key, value in groups.items()}
+    return result

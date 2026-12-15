@@ -181,6 +181,8 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
 
 `browser_select_option` 支持按当前页面的精确标签选择，例如 `{"target":"#dependent-select","labels":["Build"]}`。SDK 在执行时查找该选项，使用观察到的标签、内部值和索引交给原生选择动作。同名、缺失、禁用或带 `hidden` 标记的选项返回错误。成功回执返回 `selected_values`。失败回执保留原错误，并附有限的真实标签、值和禁用状态。旧 `values` 参数继续交给原有 SDK 匹配，仍支持空字符串选项。标签和 `values` 两种参数须选其一。[动态选项回归](../../../CoreService/tests/integrations/test_browser_control_observations.py)
 
+浏览器即时回执和复核复用回执在完整执行成功且有断言时提供 `assertion_viewports`。它将提交动作的零基下标按此前最近一次成功设置的宽度分组。`390px`、`1280px` 是明确指定的 CSS 宽度，`no_browser_resize` 仅说明未显式调整，不能证明桌面或窄屏。不同宽度的步骤不能互借。该索引用于定位，既不修改 `assertion_references` 中的引用，也不能替代正式验收对快照、归属、动作次序和业务结果的核对。
+
 `browser_resize` 返回 CSS 像素下的视口、文档可用区和滚动范围。页面呈现到待验状态后，`browser_check_viewport` 按 `width` 和 `height` 核对视口尺寸。启用 `no_horizontal_overflow` 时，比较文档滚动宽度与文档可用宽度，纵向滚动条会占用可用宽度。几何检查失败会停止场景。计算表达式失败时也附上当时的几何数据，并保留原断言与错误。尺寸与溢出是布局条件，页面操作仍须引用实际业务断言。[真实 Chromium 几何回归](../../../CoreService/tests/integrations/test_browser_control_observations.py)
 
 显式使用空 `calls` 时仍检查实际存在的入口，返回初始观察及全部已实现动作的 schema，包含原生鼠标移动、按下／抬起、坐标拖动、表单及选择动作；这是真实页面检查，不是无输入的能力发现。已执行场景不重复返回通过预校验的 schema，包括普通断言失败；动作、失败原因、页面证据和隔离证明照常保留。能力发现不是每次请求自动注入的额外模型调用。
