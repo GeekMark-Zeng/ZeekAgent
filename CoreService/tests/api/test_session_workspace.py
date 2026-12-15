@@ -7,6 +7,7 @@ from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_events import seed_run
 from tests.api.test_forks import record
+from tests.persistence.test_workspace_capture import init_git
 from tests.session_seeds import seed_session
 from zeekagent.domain.runs import RunCancel
 from zeekagent.modules.storage.internal.persistence.run_tables import config_snapshots
@@ -23,6 +24,18 @@ async def workspace(client, tmp_path, name="project"):
     )
     assert result.status_code == 201, result.text
     return result.json()
+
+
+async def test_workspace_registration_uses_the_project_not_an_inherited_git_directory(
+    client, tmp_path, monkeypatch
+):
+    foreign = tmp_path / "other-repository"
+    foreign.mkdir()
+    init_git(foreign)
+    monkeypatch.setenv("GIT_DIR", str(foreign / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "project"))
+    registered = await workspace(client, tmp_path)
+    assert registered["vcs_kind"] == "none"
 
 
 async def attach(client, session, workspace_id):

@@ -66,7 +66,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-12-13 | 61b6405da09e |
-| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-12-15 | 77084e686ffa |
+| [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-12-15 | cd6f7ce23d9a |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
@@ -78,7 +78,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-12-15 | c19b09764a08 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-12-15 | d6b20b4ffa8d |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-12-15 | 8187aeea99aa |
-| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-12-15 | 86a3e19003f2 |
+| [工作区、工具与隔离执行](implementation/core-service/workspace-and-tools.md) | current | 2026-12-15 | 36f0041a3332 |
 | [工作区目录状态与重新关联](implementation/core-service/workspace-availability.md) | current | 2026-10-31 | 68bad6dc56fc |
 
 ## implementation/studio-client

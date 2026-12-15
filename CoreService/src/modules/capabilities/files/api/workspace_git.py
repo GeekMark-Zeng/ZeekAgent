@@ -9,3 +9,6 @@ from zeekagent.modules.capabilities.files.internal.persistence.workspace_git imp
 from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import (
     git as git,
 )
+from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import (
+    is_worktree as is_worktree,
+)

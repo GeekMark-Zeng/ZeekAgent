@@ -1,6 +1,7 @@
 """Discovery preserves unknown capabilities and never rewrites execution profiles."""
 
 import asyncio
+import importlib
 import json
 from types import SimpleNamespace
 
@@ -174,6 +175,51 @@ async def test_name_only_discovery_preserves_unknowns_and_requires_execution_con
         )
     ).json()
     assert (await create_turn(client, session["id"], "unconfigured")).status_code == 404
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("discovery_service", ["anthropic_messages"], indirect=True)
+async def test_listing_anthropic_models_does_not_require_loading_the_inference_client(
+    discovery_service, monkeypatch
+):
+    _, client, provider, responses, requests = discovery_service
+    load = importlib.import_module
+
+    def without_inference(name, *args, **kwargs):
+        if name == "anthropic":
+            raise ImportError("The inference client is unavailable.")
+        return load(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", without_inference)
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "X-External: unexpected")
+    responses.append(httpx2.Response(200, json={"data": [{"id": "a"}], "has_more": False}))
+    job = await wait_job(client, (await discover(client, provider))["job_id"])
+    assert job["status"] == "succeeded", job
+    assert [value["name"] for value in job["result"]["models"]] == ["a"]
+    (request,) = requests
+    assert (request.method, request.url.path) == ("GET", "/v1/models")
+    assert request.headers["anthropic-version"] and "x-external" not in request.headers
+
+
+@pytest.mark.parametrize("discovery_service", ["anthropic_messages"], indirect=True)
+async def test_catalog_http_errors_keep_safe_authentication_diagnostics(discovery_service):
+    _, client, provider, responses, _ = discovery_service
+    responses.append(httpx2.Response(401, json={"error": "private test response"}))
+    job = await wait_job(client, (await discover(client, provider))["job_id"])
+    assert job["status"] == "failed"
+    assert job["diagnostics"][0]["code"] == "model_authentication_failed"
+    assert "private test response" not in json.dumps(job)
+
+
+@pytest.mark.parametrize("discovery_service", ["anthropic_messages"], indirect=True)
+async def test_a_partial_catalog_cannot_be_published_without_a_continuation_cursor(
+    discovery_service,
+):
+    _, client, provider, responses, requests = discovery_service
+    responses.append(httpx2.Response(200, json={"data": [{"id": "a"}], "has_more": True}))
+    job = await wait_job(client, (await discover(client, provider))["job_id"])
+    assert job["status"] == "failed"
+    assert job["diagnostics"][0]["code"] == "dependency_unavailable"
     assert len(requests) == 1
 
 

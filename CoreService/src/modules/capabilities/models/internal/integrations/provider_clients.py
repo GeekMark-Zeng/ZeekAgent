@@ -465,7 +465,9 @@ async def provider_clients(
             "chatxinference",
         }:
             arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
-        if definition.sdk_runtime_ref is not None and not discovery:
+        if (definition.sdk_runtime_ref is not None and not discovery) or (
+            discovery and definition.protocol == "anthropic_messages"
+        ):
             yield SDKClients(None, None, async_http)
         elif azure is not None:
             openai = await joined_thread(importlib.import_module, "openai")

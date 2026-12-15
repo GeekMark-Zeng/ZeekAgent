@@ -13,7 +13,10 @@ from zeekagent.domain.jobs import JobResult, ModelDiscoveryJobResult
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.providers import DiscoveredModel, ModelDiscover, Provider
 from zeekagent.modules.capabilities.models.api.cloudflare_models import discover_cloudflare_models
-from zeekagent.modules.capabilities.models.api.model_metadata import enrich_model_metadata
+from zeekagent.modules.capabilities.models.api.model_metadata import (
+    anthropic_catalog,
+    enrich_model_metadata,
+)
 from zeekagent.modules.capabilities.models.api.provider_clients import provider_clients
 from zeekagent.modules.capabilities.models.api.sdk_discovery import discover_sdk_models
 from zeekagent.modules.contracts.api.provider_identity import activation_digest
@@ -75,7 +78,7 @@ def _provider_metadata(value: Any, integration_id: str | None) -> dict[str, Any]
 
 
 def observed_model(value: Any, protocol: str, integration_id: str | None = None) -> DiscoveredModel:
-    name = getattr(value, "id", None)
+    name = _field(value, "id")
     if not isinstance(name, str) or not name:
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -87,9 +90,9 @@ def observed_model(value: Any, protocol: str, integration_id: str | None = None)
         "name": name,
         **_provider_metadata(value, integration_id),
     }
-    created = getattr(value, "created_at", None)
+    created = _field(value, "created_at")
     if created is None:
-        created = getattr(value, "created", None)
+        created = _field(value, "created")
     if created is not None and not isinstance(created, bool):
         try:
             fields["created_at"] = _creation_time.validate_python(created)
@@ -97,29 +100,29 @@ def observed_model(value: Any, protocol: str, integration_id: str | None = None)
             # Optional catalog metadata must not invalidate an otherwise usable model ID.
             pass
     if protocol == "anthropic_messages":
-        fields["display_name"] = getattr(value, "display_name", None)
+        fields["display_name"] = _field(value, "display_name")
         for target, source in [
             ("max_input_tokens", "max_input_tokens"),
             ("max_output_tokens", "max_tokens"),
         ]:
-            number = getattr(value, source, None)
+            number = _field(value, source)
             if isinstance(number, int) and not isinstance(number, bool) and number > 0:
                 fields[target] = number
-        capabilities = getattr(value, "capabilities", None)
+        capabilities = _field(value, "capabilities")
         for target, source in [
             ("vision", "image_input"),
             ("structured_output", "structured_outputs"),
             ("reasoning", "thinking"),
         ]:
-            supported = getattr(getattr(capabilities, source, None), "supported", None)
+            supported = _field(_field(capabilities, source), "supported")
             if isinstance(supported, bool):
                 fields[target] = supported
-        effort = getattr(capabilities, "effort", None)
-        if getattr(effort, "supported", None) is True:
+        effort = _field(capabilities, "effort")
+        if _field(effort, "supported") is True:
             fields["reasoning_effort_levels"] = [
                 level
                 for level in ("low", "medium", "high", "xhigh", "max")
-                if getattr(getattr(effort, level, None), "supported", None) is True
+                if _field(_field(effort, level), "supported") is True
             ]
     return DiscoveredModel.model_validate(fields)
 
@@ -245,10 +248,17 @@ class ModelDiscovery:
             discovery=True,
             data_dir=self.settings.data_dir,
         ) as clients:
+            page = None
             if provider.definition.cloudflare is not None:
                 assert clients.http is not None
                 models = await discover_cloudflare_models(provider.definition, clients.http)
-                page = None
+            elif provider.definition.protocol == "anthropic_messages":
+                assert clients.http is not None
+                async for entry in anthropic_catalog(provider.definition, clients.http):
+                    observed = observed_model(
+                        entry, "anthropic_messages", provider.definition.integration_id
+                    )
+                    models[observed.name] = observed
             elif provider.definition.protocol in {
                 "google_genai",
                 "ollama_chat",
@@ -264,7 +274,6 @@ class ModelDiscovery:
                     authorize,
                     self.settings.limits.tool_timeout_seconds,
                 )
-                page = None
             else:
                 page = await clients.async_.models.list()
             while page is not None:

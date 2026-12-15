@@ -62,6 +62,8 @@ reviewed: 2026-12-15
 
 ## 模型发现的初始能力资料
 
+Anthropic 的[只读目录](../../../CoreService/src/modules/capabilities/models/internal/integrations/anthropic_catalog.py)使用原有受控 HTTP 传输请求 `GET /v1/models`。服务检查实际端点并在每一页发送前再次确认授权、凭据及响应大小限制。登录信息和自定义头不从 SDK 环境继承。目录按服务返回的 `last_id` 继续，缺失必要游标、循环或无效响应不能发布半份结果。目录操作无需加载推理 SDK，推理与工具调用仍由原生 SDK 执行。升级锁定版本时一并核对目录的 API 版本和字段。
+
 执行模块的 `internal/application/model_discovery.py` 先保留原生模型列表返回，再通过 `models/api/model_metadata.py` 调用模型能力模块。实现位于 `models/internal/integrations/model_metadata.py`：只为已发现的模型补齐缺失资料，输出 `DiscoveredModel` 的可选容量、推理等级、模态与字段级 `metadata_sources`，不会扩充账号可见模型清单或改变执行授权。
 
 | 来源 | 当前提取内容 | 语义 |

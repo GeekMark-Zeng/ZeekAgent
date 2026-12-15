@@ -1,8 +1,6 @@
 """Workspace and session management with versioned, idempotent persistence."""
 
 import asyncio
-import shutil
-import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
@@ -21,7 +19,7 @@ from zeekagent.domain.resources import (
     WorkspacePatch,
 )
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.modules.capabilities.processes.api.process_flags import creation_flags
+from zeekagent.modules.capabilities.files.api.workspace_git import is_worktree
 from zeekagent.modules.execution.internal.application.session_workspace import (
     admit_workspace_binding,
 )
@@ -47,21 +45,7 @@ def inspect_workspace(root: str) -> tuple[Path, Literal["git", "none"], dict[str
         raise ServiceError(
             ErrorCode.INVALID_REQUEST, "The workspace directory is not accessible.", 422
         ) from exc
-    vcs: Literal["git", "none"] = "none"
-    git = shutil.which("git")
-    if git is not None:
-        try:
-            result = subprocess.run(
-                [git, "-C", str(path), "rev-parse", "--is-inside-work-tree"],
-                capture_output=True,
-                timeout=5,
-                check=False,
-                creationflags=creation_flags(),
-            )
-            if result.returncode == 0 and result.stdout.strip() == b"true":
-                vcs = "git"
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+    vcs: Literal["git", "none"] = "git" if is_worktree(path) else "none"
     return path, vcs, {"device": stat.st_dev, "inode": stat.st_ino}
 
 

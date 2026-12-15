@@ -143,7 +143,40 @@ def _invoke(
             process.wait()
 
 
+def _may_have_repository(root: Path) -> bool:
+    """Only skip discovery for a definitely plain path. Never cache absence across captures."""
+    try:
+        resolved = root.resolve(strict=True)
+        for directory in (resolved, *resolved.parents):
+            for marker in (".git", "HEAD"):
+                try:
+                    (directory / marker).lstat()
+                except FileNotFoundError:
+                    continue
+                # Includes worktree pointer files, links and bare repositories.
+                return True
+    except (OSError, RuntimeError):
+        return True
+    return False
+
+
+def is_worktree(root: Path) -> bool:
+    """Registration is a hint. Actual capture verifies repository state again."""
+    if not _may_have_repository(root):
+        return False
+    try:
+        result = git(
+            root, ["rev-parse", "--is-inside-work-tree"], CaptureControl(5), required=False
+        )
+    except (OSError, ServiceError):
+        return False
+    return result.strip() == b"true"
+
+
 def inspect_repository(root: Path, control: CaptureControl, *, expected_git: bool) -> Repository:
+    control.check()
+    if not expected_git and not _may_have_repository(root):
+        return Repository("snapshot")
     executable = shutil.which("git")
     if executable is None:
         if expected_git:

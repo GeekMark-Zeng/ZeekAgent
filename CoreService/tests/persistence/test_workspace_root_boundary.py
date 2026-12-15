@@ -3,6 +3,22 @@
 from tests.persistence.test_workspace_capture import capture, init_git, setup
 
 
+def test_repeated_plain_captures_skip_git_and_notice_a_new_ancestor_repository(
+    tmp_path, monkeypatch
+):
+    root, _, engine = setup(tmp_path)
+
+    def unexpected_process(*args, **kwargs):
+        raise AssertionError("A plain directory should not spawn a Git process")
+
+    with monkeypatch.context() as guard:
+        guard.setattr("subprocess.Popen", unexpected_process)
+        for _ in range(2):
+            assert capture(root, engine).repository.kind == "snapshot"
+    init_git(tmp_path)
+    assert capture(root, engine).repository.diagnostic == "git_subdirectory_snapshot"
+
+
 def test_explicit_workspace_ignores_no_files_due_to_an_ancestor_repository(tmp_path):
     parent = tmp_path / "parent"
     parent.mkdir()
