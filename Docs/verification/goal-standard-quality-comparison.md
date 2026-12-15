@@ -1,6 +1,6 @@
 ---
 status: planned
-reviewed: 2026-11-08
+reviewed: 2026-12-16
 ---
 
 # Goal 与普通策略的同提示词交付质量对照方案
@@ -42,6 +42,22 @@ reviewed: 2026-11-08
 | P4 · 修复复测 | P3 的同一份原始基线 | 普通 → Goal |
 
 P3 的种子项目由评测方独立准备，不取自 P1/P2 的交付。记录预置缺陷总数、对应的公开承诺和能复现它的外部用例。缺陷数、位置、答案与检查脚本保存在评测方。功能质量始终由同一套公共合同决定。
+
+### P3 和 P4 的固定输入与裁判
+
+在仓库根目录执行以下命令。只将 `NEW_PROJECT` 生成的文件交给模型。参考版、裁判和结果目录均须留在被测工作区外。每个目标使用独立的新目录；不要复制已有交付或浏览器存储。先准备仓库内浏览器 SDK 的锁定依赖和本机 Edge。
+
+```powershell
+node CoreService/tests/evaluation/tide/prepare.mjs NEW_PROJECT
+node --test NEW_PROJECT/smoke.test.mjs
+node CoreService/tests/evaluation/tide/prepare.mjs NEW_REFERENCE --reference
+node CoreService/tests/evaluation/tide/browser.mjs NEW_REFERENCE REF_EVIDENCE
+node CoreService/tests/evaluation/tide/browser.mjs NEW_PROJECT SEED_EVIDENCE
+```
+
+[输入生成器](../../CoreService/tests/evaluation/tide/prepare.mjs)校验公开合同、地图和记忆设置摘要，并拒绝改写已有项目。参考版与修复题共用交互、样式和三项公开测试。修复题额外包含 6 处缺陷，涉及无效移动污染撤销栈、乘客状态共享、末步胜负顺序、暂停刷新、较差成绩覆盖最佳纪录和触屏重复移动。测试方依次用 X1、X3、F4 与 X5、R2、R3 和 F6 验证。F4 和 X5 共同失败只算一个根因。两个版本的公开测试都应通过。
+
+[浏览器检查](../../CoreService/tests/evaluation/tide/browser.mjs)只监听本机随机端口，使用独立站点存储、浏览器沙箱和受信触摸事件，拦截外部请求。参考版应通过全部 15 项，含缺陷版应恰好失败上述 7 项。评测首份封存交付时将 `NEW_PROJECT` 换成封存副本，指定全新的输出目录，保留输入步骤、可见状态和截图。若交付修改了界面文案或呈现方式，按公开合同适配控件定位，记录变动并对整对副本重评。视觉与可维护性另按下表评分，M5 在临时副本反转浅滩通行条件，检查交付测试是否检出错误。
 
 ## 如何保证起点一致
 

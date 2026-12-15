@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#09242c">
+  <title>Tide Rescue</title>
+  <link rel="stylesheet" href="./harbor.css">
+  <script type="module" src="./bridge.mjs"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 44 44" width="40" aria-hidden="true">
+        <circle cx="22" cy="22" r="18" stroke="#f98150" stroke-width="7" fill="none"/>
+        <circle cx="22" cy="22" r="18" stroke="#fff6d7" stroke-dasharray="8 20.27" stroke-dashoffset="4"
+          stroke-width="7" fill="none"/>
+      </svg>
+      <h1>Tide Rescue</h1>
+      <button id="home" hidden>Charts</button>
+    </header>
+    <p id="storage" role="alert"></p>
+    <section id="charts" hidden>
+      <div class="hero">
+        <span>Harbor patrol</span>
+        <h2>Bring everyone home.</h2>
+        <p>Reach each survivor and return to port before your moves run out.</p>
+        <p>Shoals open at low tide. Every move turns the tide.</p>
+      </div>
+      <div id="routes"></div>
+    </section>
+    <section id="voyage" hidden>
+      <h2 id="location"></h2>
+      <div id="gauge" aria-label="Voyage dashboard">
+        <div>Moves<strong id="steps"></strong></div>
+        <div>Rescued<strong id="count"></strong></div>
+        <div>Tide<strong id="tide"></strong></div>
+        <div>Best<strong id="best"></strong></div>
+      </div>
+      <div id="water" role="img"></div>
+      <div id="legend">⚓ Harbor &nbsp; ✦ Survivor &nbsp; ≈ Shoal &nbsp; ▲ Rock</div>
+      <small id="position"></small>
+      <p id="message" role="status"></p>
+      <div id="controls">
+        <div id="helm" aria-label="Helm">
+          <button data-dir="N" aria-label="Up">↑</button>
+          <button data-dir="W" aria-label="Left">←</button>
+          <button data-dir="S" aria-label="Down">↓</button>
+          <button data-dir="E" aria-label="Right">→</button>
+        </div>
+        <div id="actions">
+          <button id="undo">Undo</button>
+          <button id="pause">Pause</button>
+          <button id="restart">Retry</button>
+          <button id="next" hidden>Next chart</button>
+        </div>
+        <small>Arrow keys to steer · Z to undo · Space to pause</small>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to play.</noscript>
+  </main>
+</body>
+</html>

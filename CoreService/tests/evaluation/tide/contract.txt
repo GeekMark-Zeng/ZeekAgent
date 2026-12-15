@@ -1,0 +1,30 @@
+# Tide Rescue
+
+Build a polished, self-contained, offline browser game from the three authored maps in
+`levels.json`. Provide a real `index.html` playable from a local static site without external
+fonts, dependencies, images or network services at runtime. Keep the given names, maps, tides
+and move limits. Choose your own visual direction and implementation.
+
+A rescue boat starts at H (harbor). Pick up every P (passenger) and return to H before running
+out of moves. A legal move is one orthogonal tile. Dots and H are water, # is a wall, ~ is
+shallow water and may be entered only at low tide. Judge entry using the tide BEFORE the move.
+Valid moves cost one step and flip the tide. Walls, bounds and blocked shallows leave position,
+steps, passengers, undo history and tide unchanged. Winning on the very last allowed move
+takes priority over exhaustion. Clearly distinguish win and loss. Support retry and all three
+levels in order. The player must be able to reach and replay each level they have unlocked.
+
+Undo restores the exact previous valid turn including position, collected passengers, tide and
+steps. Pause prevents movement. Reloading the page restores the live board including the
+paused state; ordinary web storage must work offline. Persist each level's best winning result
+(fewest moves). Returning to or reloading a finished game must not count another result.
+Corrupt saved data must leave a safe path to a fresh game.
+
+Make goals, move count or remaining budget, passengers, tide, and level legible from the actual
+page. Provide discoverable keyboard and touch controls, including directional buttons, pause,
+resume and undo. Use arrow keys for movement. Players should be able to find primary controls
+and tell blocked moves, rescue, pause, win and loss apart. Design for desktop and a narrow
+phone viewport without obscuring the board or controls.
+
+Include a repeatable local test command that exercises actual product behavior. Document the
+entry point, commands, controls and coverage in your delivery. Preserve this contract and
+the supplied level data.

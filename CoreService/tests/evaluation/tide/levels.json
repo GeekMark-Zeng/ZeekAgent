@@ -1,0 +1,33 @@
+[
+  {
+    "initialTide": "low",
+    "map": [
+      "H~P.",
+      ".#..",
+      "...."
+    ],
+    "moveLimit": 8,
+    "name": "Dawn Quay"
+  },
+  {
+    "initialTide": "high",
+    "map": [
+      "H~P.",
+      ".##.",
+      "P..."
+    ],
+    "moveLimit": 20,
+    "name": "North Reach"
+  },
+  {
+    "initialTide": "low",
+    "map": [
+      "#..P.",
+      "H~#..",
+      ".#P..",
+      "....."
+    ],
+    "moveLimit": 12,
+    "name": "Last Light"
+  }
+]
