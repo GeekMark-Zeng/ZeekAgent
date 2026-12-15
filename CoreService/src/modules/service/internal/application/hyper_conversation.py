@@ -21,8 +21,9 @@ from zeekagent.domain.hyper_conversation import (
     requested_option_number,
     requests_two_discussion_options,
 )
+from zeekagent.domain.hyper_drafts import CurrentPlan
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
-from zeekagent.domain.hyper_planning import HyperPlanningOutput, HyperProposal
+from zeekagent.domain.hyper_planning import HyperProposal
 from zeekagent.domain.hyper_source_text import original_title
 from zeekagent.domain.jobs import HyperConversationJobResult
 from zeekagent.domain.providers import ModelBinding
@@ -66,8 +67,8 @@ INSTRUCTIONS = (
     "authorization. Provide a short task title in summary and concrete deliverables in "
     "proposals. Resolve references to discussed options. Only name a workspace supported by "
     "the user. Use zero-based dependency and participant indexes. Assign every substantive "
-    "requested outcome to an acceptance owner using verbatim user text. For a new objective "
-    "use input_revision 1. Choose destination new when the user starts an independent goal. "
+    "requested outcome to an acceptance owner using verbatim user text. "
+    "Choose destination new when the user starts an independent goal. "
     "Use current for amendments of the selected goal. If the referred option or evidence is "
     "missing, ask rather than infer it. Do not invent requirements."
 )
@@ -169,7 +170,7 @@ async def interpret_turn(
             async with journal.database.engine.connect() as conn:
                 await current_turn(conn, lease)
 
-        async def delegate(destination: str | None, plan: HyperPlanningOutput | None) -> None:
+        async def delegate(destination: str | None, plan: CurrentPlan | None) -> None:
             delegated_body = body
             if destination is None and request.new_task_settings is not None:
                 delegated_body = body.model_copy(
@@ -289,7 +290,7 @@ async def interpret_turn(
                     kind="delegate",
                     destination="current" if row.scope_goal else "new",
                     authorization=body.text,
-                    plan=HyperPlanningOutput(
+                    plan=CurrentPlan(
                         summary=original_title(option.replace("**", "")),
                         proposals=[HyperProposal(outcome=option, workspace_reference=None)],
                         dependencies=[],
@@ -301,7 +302,7 @@ async def interpret_turn(
             and (order := explicit_batch_order(body.text))
         ):
             plan = await generate(
-                HyperPlanningOutput,
+                CurrentPlan,
                 "Plan the current user's explicitly issued workspace work orders. Return one "
                 "proposal per addressed workspace using its exact name. Bind each deliverable "
                 "to its original source and owner. Describe dependencies only when requested. "

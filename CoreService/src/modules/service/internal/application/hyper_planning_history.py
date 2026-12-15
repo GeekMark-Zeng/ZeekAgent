@@ -4,8 +4,10 @@ from dataclasses import dataclass, replace
 from typing import Annotated
 
 from pydantic import Field, JsonValue
+from pydantic.json_schema import SkipJsonSchema
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.hyper_drafts import draft_schema
 from zeekagent.domain.hyper_planning import (
     HyperPlanningOutput,
     HyperPlanningRange,
@@ -31,9 +33,9 @@ class _Quote(StrictModel):
 
 
 class _Selection(StrictModel):
-    input_revision: PositiveInt
-    start: Annotated[int, Field(strict=True, ge=0)]
     quotes: list[_Quote]
+    input_revision: SkipJsonSchema[PositiveInt | None] = None
+    start: SkipJsonSchema[Annotated[int, Field(strict=True, ge=0)] | None] = None
 
 
 class _Reading(StrictModel):
@@ -119,23 +121,28 @@ def _excerpts(source: PlanningInput, record: HyperPlanningWindowSource) -> list[
 def _record_read(
     pages: list[_Page], reading: _Reading, records: dict[int, HyperPlanningWindowSource]
 ) -> None:
-    selections = {(s.input_revision, s.start): s.quotes for s in reading.selections}
-    if len(selections) != len(reading.selections) or selections.keys() != {
-        (p.input_revision, p.start) for p in pages
-    }:
+    if len(reading.selections) != len(pages):
         raise _invalid_excerpt()
-    for page in pages:
-        record = records[page.input_revision]
-        record.read_ranges.append(
-            HyperPlanningRange(start=page.start, end=page.start + len(page.text))
-        )
+    validated = []
+    for page, selection in zip(pages, reading.selections, strict=True):
+        if (selection.input_revision, selection.start) not in (
+            (None, None),
+            (page.input_revision, page.start),
+        ):
+            raise _invalid_excerpt()
         spans = []
-        for quote in selections[page.input_revision, page.start]:
+        for quote in selection.quotes:
             try:
                 begin, end = locate_source_quote(page.text, quote.quote, quote.occurrence)
             except ValueError as error:
                 raise _invalid_excerpt() from error
             spans.append(HyperPlanningRange(start=page.start + begin, end=page.start + end))
+        validated.append((page, spans))
+    for page, spans in validated:
+        record = records[page.input_revision]
+        record.read_ranges.append(
+            HyperPlanningRange(start=page.start, end=page.start + len(page.text))
+        )
         record.selected_ranges.extend(spans)
 
 
@@ -202,7 +209,7 @@ async def plan_from_history(
                 "Select verbatim passages for planning the current objective. Preserve independent "
                 "requirements, corrections, constraints, recipients and shared dependencies. "
                 "The latest excerpts identify references to look up in earlier pages. Return one "
-                "selection for every supplied page, using its input_revision and start. Quote "
+                "selection per supplied page in the same order. Quote "
                 "exact text from its page. Mark quotes that refer to earlier text. For repeats "
                 "give the one-based occurrence in that page. "
                 "Use an empty quotes array for background material with no bearing on this plan.\n"
@@ -222,9 +229,9 @@ async def plan_from_history(
             if pending:
                 # The end of an input can correct or name material near the beginning.
                 most_recent = not lookup_hints
-                for selection in selected.selections:
+                for source_page, selection in zip(group, selected.selections, strict=True):
                     for quote in selection.quotes:
-                        key = (selection.input_revision, quote.quote)
+                        key = (source_page.input_revision, quote.quote)
                         if key not in seen_hints and (most_recent or quote.refers_to_earlier_text):
                             seen_hints.add(key)
                             lookup_hints.append({"input_revision": key[0], "quote": key[1]})
@@ -253,10 +260,13 @@ async def plan_from_history(
     )
 
     async def propose(messages: list[JsonValue], *, latest_in_full: bool) -> HyperPlanningOutput:
-        plan, used = await native.generate(
-            HyperPlanningOutput, configuration, instructions + guidance + canonical_json(messages)
+        draft, used = await native.generate(
+            draft_schema(len(sources)),
+            configuration,
+            instructions + guidance + canonical_json(messages),
         )
         account(used)
+        plan = draft.bind({source.revision: source.work for source in sources})
         window.latest_sent_in_full = latest_in_full
         _verify_visible(plan, sources, window)
         return plan

@@ -10,9 +10,9 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_batch_bindings import bind_batch_sources
 from zeekagent.domain.hyper_context import HyperContextSource
+from zeekagent.domain.hyper_drafts import draft_schema
 from zeekagent.domain.hyper_inquiries import HyperDecisionReview, HyperReviewAdvice
 from zeekagent.domain.hyper_plan_graph import invalid_plan
-from zeekagent.domain.hyper_planning import HyperPlanningOutput
 from zeekagent.domain.jobs import HyperCoordinationJobResult, HyperReviewJobResult
 from zeekagent.domain.models import MemorySettings
 from zeekagent.domain.providers import ModelBinding
@@ -240,7 +240,7 @@ class CoordinatorWorker:
             "Name the result the consumer needs from its producer. Use an empty dependencies "
             "array for independent work. Include shared integration outcomes when requested. "
             "In source_assignments quote each independent original outcome verbatim, "
-            "with its one-based input revision and zero-based proposal indices. Include all "
+            "with zero-based proposal indices. Include all "
             "participants in a shared result and identify its acceptance owner. Use null for "
             "an unassigned owner. Quote only user text. For repeated text specify its "
             "one-based occurrence.\n"
@@ -261,12 +261,20 @@ class CoordinatorWorker:
                 else ""
             )
         )
+        originals = {source.revision: source.work for source in sources}
+        if len(originals) > 1:
+            instructions += (
+                "If the same exact words occur in multiple inputs, include the printed "
+                "input_revision identifying the intended source.\n"
+            )
         prompt = (
             instructions
             + "User messages:\n"
             + canonical_json(
                 [
                     {"input_revision": source.revision, "text": text}
+                    if len(originals) > 1
+                    else {"text": text}
                     for source, text in zip(sources, context.fragments, strict=True)
                 ]
             )
@@ -302,9 +310,10 @@ class CoordinatorWorker:
                         "\nProposed work from this conversation (context only):\n"
                         + proposal.model_dump_json()
                     )
-                plan, result.usage = await native.generate(
-                    HyperPlanningOutput, configuration, prompt
+                draft, result.usage = await native.generate(
+                    draft_schema(len(originals)), configuration, prompt
                 )
+                plan = draft.bind(originals)
         except Exception as error:
             if not is_context_overflow(error):
                 raise
@@ -335,7 +344,7 @@ class CoordinatorWorker:
             native,
             configuration,
             plan,
-            {source.revision: source.work for source in sources},
+            originals,
             result,
             reused_proposal=reused_proposal,
         )

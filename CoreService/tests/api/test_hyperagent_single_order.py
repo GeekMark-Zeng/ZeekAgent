@@ -34,7 +34,7 @@ async def one_plan(
     ]
     claims = [
         {
-            "input_revision": revision,
+            **({"input_revision": revision} if revision is not None else {}),
             "quote": quote,
             "owner_index": i,
             "participant_indices": [i] if participants else [],
@@ -60,6 +60,7 @@ async def one_plan(
     ("prefix", "revision", "participants"),
     [
         (HEADER, 2, False),
+        (HEADER, None, True),
         ("Send one independent development ticket to Harbor workspace: ", 1, True),
     ],
 )

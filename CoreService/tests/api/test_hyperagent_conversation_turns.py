@@ -200,6 +200,7 @@ async def test_tool_capable_responses_model_repairs_a_decision_without_execution
         requests.append(payload)
         tools = payload.get("tools", [])
         if [t["name"] for t in tools] == ["ConversationDecision"]:
+            assert "input_revision" not in json.dumps(tools)
             assert tools[0].get("strict") is not True
             assert payload.get("text", {}).get("format", {}).get("type") != "json_schema"
             assert payload["tool_choice"] == "auto"
@@ -210,6 +211,9 @@ async def test_tool_capable_responses_model_repairs_a_decision_without_execution
                     "summary": "Review the ledger",
                     "proposals": [{"outcome": "Review ledger.md", "workspace_reference": None}],
                     "dependencies": [],
+                    "source_assignments": [
+                        {"quote": instruction, "owner_index": 0, "participant_indices": [0]}
+                    ],
                 }
             frames = tool_frames(
                 "openai_responses",
@@ -230,6 +234,9 @@ async def test_tool_capable_responses_model_repairs_a_decision_without_execution
         accepted = await send(http, epoch, instruction, "review-ledger")
         turn = await settled(http, accepted)
         assert turn["status"] == "delegated", turn
+        detail = await wait_plan(http, turn["objective_id"], "proposed")
+        (source,) = detail["planning"]["plan"]["source_assignments"]
+        assert (source["quote"], source["input_revision"]) == (instruction, 1)
         assert len(requests) == 2
         assert len((await http.get(ROOT + "/objectives")).json()["items"]) == 1
 

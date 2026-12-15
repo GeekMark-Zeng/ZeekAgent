@@ -18,6 +18,7 @@ from zeekagent.domain.hyper_conversation import (
     HyperConversationTurn,
     HyperConversationTurnPage,
 )
+from zeekagent.domain.hyper_drafts import CurrentPlan
 from zeekagent.domain.hyper_inquiries import READ_ONLY_STATES, HyperInquiryReceipt
 from zeekagent.domain.hyper_objectives import HyperInputSubmit
 from zeekagent.domain.hyper_planning import HyperPlanningOutput
@@ -154,7 +155,7 @@ async def check_goal(conn: AsyncConnection, row: RowMapping, *, delegation: bool
 class DelegatedTurn:
     lease: JobLease
     route: FrozenModelRoute
-    plan: HyperPlanningOutput | None
+    plan: CurrentPlan | None
     follow_current: bool = False
 
     def bind(self, accept: Mutation, lookup: Callable[[], ModelLookup | None]) -> Mutation:
@@ -190,7 +191,9 @@ class DelegatedTurn:
                     proposal=(
                         {
                             "binding_digest": self.route.binding_digest,
-                            "plan": self.plan.model_dump(mode="json"),
+                            "plan": self.plan.bind(
+                                {int(str(result.body["input_revision"])): row.body["text"]}
+                            ).model_dump(mode="json"),
                         }
                         if self.plan is not None
                         else None

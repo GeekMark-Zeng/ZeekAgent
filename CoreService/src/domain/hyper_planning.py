@@ -22,19 +22,24 @@ class HyperPlanDependency(StrictModel):
     required_result: NonemptyString
 
 
-class HyperSourceAssignment(StrictModel):
-    """Bind an exact passage of a user input to responsibility in this plan."""
-
-    input_revision: PositiveInt
+class SourceAssignment[Revision](StrictModel):
+    input_revision: Revision
     quote: NonemptyString
     occurrence: PositiveInt | None = None
     owner_index: Annotated[int, Field(strict=True, ge=0)] | None
     participant_indices: list[Annotated[int, Field(strict=True, ge=0)]]
 
 
-class HyperPlan(StrictModel):
+class HyperSourceAssignment(SourceAssignment[PositiveInt]):
+    """Bind an exact passage of a user input to responsibility in this plan."""
+
+
+class ProposedWork(StrictModel):
     summary: NonemptyString
     proposals: list[HyperProposal] = Field(min_length=1)
+
+
+class HyperPlan(ProposedWork):
     dependencies: list[HyperPlanDependency] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )

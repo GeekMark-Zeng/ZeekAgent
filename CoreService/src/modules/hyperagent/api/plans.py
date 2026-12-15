@@ -1,6 +1,7 @@
 """Validate the complete responsibility graph before recording any part of a decision."""
 
 from zeekagent.domain.hyper_document_review import document_review
+from zeekagent.domain.hyper_drafts import CurrentPlan
 from zeekagent.domain.hyper_independent_checks import IndependentCheck, require_named_receivers
 from zeekagent.domain.hyper_optional import optional_ranges
 from zeekagent.domain.hyper_plan_graph import invalid_plan as invalid_plan
@@ -21,7 +22,7 @@ from zeekagent.domain.workspace_profile import label_key
 from zeekagent.modules.hyperagent.api.targets import WorkspaceTargetSelection
 
 
-def validate_plan(plan: HyperPlanningOutput) -> None:
+def validate_plan(plan: HyperPlanningOutput | CurrentPlan) -> None:
     if not plan.summary.strip() or any(not proposal.outcome.strip() for proposal in plan.proposals):
         raise invalid_plan("invalid_planning_response")
     validate_dependencies(len(plan.proposals), plan.dependencies)

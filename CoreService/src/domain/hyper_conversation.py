@@ -7,9 +7,10 @@ from typing import Literal
 
 from pydantic import Field
 
+from zeekagent.domain.hyper_drafts import CurrentPlan
 from zeekagent.domain.hyper_inquiries import HyperInquiryReceipt
 from zeekagent.domain.hyper_message_quote import HyperMessageQuote
-from zeekagent.domain.hyper_planning import HyperPlanningOutput, HyperPlanningReceipt
+from zeekagent.domain.hyper_planning import HyperPlanningReceipt
 from zeekagent.domain.hyper_source_text import (
     mask_quoted_examples,
     prose_sentences,
@@ -42,7 +43,7 @@ class ConversationDelegation(StrictModel):
     kind: Literal["delegate"]
     authorization: NonemptyString
     destination: Literal["current", "new"] | None = None
-    plan: HyperPlanningOutput
+    plan: CurrentPlan
 
 
 class ConversationDecision(StrictModel):

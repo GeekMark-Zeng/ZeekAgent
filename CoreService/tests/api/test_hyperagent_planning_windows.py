@@ -33,7 +33,14 @@ def history(tag, *clauses):
 
 @asynccontextmanager
 async def window_service(
-    root, *, defect=None, hold=False, read_all=False, second_copy=False, failover=False
+    root,
+    *,
+    defect=None,
+    hold=False,
+    read_all=False,
+    second_copy=False,
+    failover=False,
+    quotes_only=False,
 ):
     config = inventory_configuration()
     config["providers"]["first"]["definition"]["model_profiles"][0].update(
@@ -88,10 +95,19 @@ async def window_service(
                         ],
                     }
                 )
+            if quotes_only:
+                selections = [{"quotes": row["quotes"]} for row in selections]
+            if defect == "missing_page":
+                selections.pop()
+            if defect == "wrong_offset":
+                selections[0]["start"] += 1
             result = {"selections": selections}
         else:
             messages = json.loads(prompt.split("User messages:\n")[1])
-            visible = {m["input_revision"]: json.dumps(m) for m in messages}
+            if len(messages) == 1 and "input_revision" not in messages[0]:
+                visible = {1: json.dumps(messages[0])}
+            else:
+                visible = {m["input_revision"]: json.dumps(m) for m in messages}
             required = [(1, PRODUCER, 0), (1, OLD, 1)]
             if any(CHANGE in value for value in visible.values()):
                 rev = next(rev for rev, value in visible.items() if CHANGE in value)
@@ -105,6 +121,9 @@ async def window_service(
                 for rev, q, i in required
                 if q in visible[rev] or defect == "unseen"
             ]
+            if quotes_only:
+                for claim in claims:
+                    claim.pop("input_revision")
             if second_copy:
                 for claim in claims:
                     if claim["quote"] == PRODUCER:
@@ -158,8 +177,11 @@ async def append_correction(client):
     return identity, path, epoch, originals
 
 
-async def test_long_history_preserves_latest_correction_and_original_dependency(tmp_path):
-    async with window_service(tmp_path) as (client, calls, _, _):
+@pytest.mark.parametrize("quotes_only", [False, True])
+async def test_long_history_preserves_latest_correction_and_original_dependency(
+    tmp_path, quotes_only
+):
+    async with window_service(tmp_path, quotes_only=quotes_only) as (client, calls, _, _):
         identity, path, epoch, originals = await append_correction(client)
         detail = await wait_plan(client, identity, ("proposed", "blocked"))
         assert detail["planning"]["status"] == "proposed", detail["planning"]
@@ -307,7 +329,7 @@ async def test_history_reads_keep_final_report_notes_out_of_planning_requests(tm
         assert any(r["text"] == original for r in inputs)
 
 
-@pytest.mark.parametrize("defect", ["invented", "unseen"])
+@pytest.mark.parametrize("defect", ["invented", "unseen", "missing_page", "wrong_offset"])
 async def test_segmented_plan_rejects_invented_and_unseen_citations(tmp_path, defect):
     async with window_service(tmp_path, defect=defect) as (client, _, _, _):
         identity, _, _, _ = await append_correction(client)
