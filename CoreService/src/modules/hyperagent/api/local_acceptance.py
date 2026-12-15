@@ -95,9 +95,28 @@ def _local_chain(plan: HyperPlanningOutput, claims: list[HyperSourceAssignment])
     return True
 
 
-def _continues_list(original: str, cursor: int, left: int) -> bool:
-    """An enumeration may finish its anchored sentence, never add another instruction."""
+# Only a plain, standalone cardinality limit can sit between two anchored phases.
+# Do not consume quoted examples, paths, compound directives or other sentences.
+_CARDINALITY = re.compile(
+    r"(?:(?!.*\b(?:then|and|or)\b)(?:at most|only|no more than) (?:one|\d+) (?:[\w-]+ ){1,8}"
+    r"(?:can|may|must|shall) [\w-]+[.]|"
+    r"[\w ]{1,64}?(?:\u53ea\u80fd|\u81f3\u591a|\u6700\u591a|\u4e0d\u8d85\u8fc7)"
+    r"(?!.*(?:\u5e76|\u518d|\u53e6|\u7136\u540e|\u540c\u65f6|\u4e14|\u6216))"
+    r"[\u4e00\u4e24\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\d]{1,12}"
+    r"[\w ]{1,24}\u3002)",
+    re.I,
+)
+
+
+def _local_continuation(original: str, cursor: int, left: int) -> bool:
+    """Restore constraints and enumerations verbatim, never a new command."""
     gap = original[cursor:left].strip()
+    if _CARDINALITY.fullmatch(gap):
+        return any(
+            original[start:end].strip() == gap and not original[cursor:start].strip()
+            for start, _, end in prose_sentences(original)
+            if cursor <= start < end <= left
+        )
     if not gap.startswith((",", "\uff0c", "\u3001")):
         return False
     return any(
@@ -141,7 +160,7 @@ def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanning
         if left < cursor:
             return plan
         if original[cursor:left].strip() and not (
-            chain and cursor > body_start and _continues_list(original, cursor, left)
+            chain and cursor > body_start and _local_continuation(original, cursor, left)
         ):
             return plan
         cursor = right

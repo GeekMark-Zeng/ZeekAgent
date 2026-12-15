@@ -165,3 +165,42 @@ async def test_single_ticket_cannot_absorb_an_uncovered_sentence_or_future_parti
     assert plan["status"] == "blocked"
     assert plan["reason"] == "source_acceptance_owner_missing"
     assert not tasks
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "At most one reservation can succeed. ",
+        "\u540c\u4e00\u5e93\u5b58\u53ea\u80fd\u4e00\u4eba\u6210\u529f\u3002",
+    ],
+)
+async def test_a_limit_between_local_execution_and_verification_stays_in_the_order(tmp_path, limit):
+    text = HEADER + FIRST + limit + SECOND
+    plan, tasks, requirements = await one_plan(tmp_path, text, revision=1, participants=True)
+    assert plan["status"] == "proposed"
+    (item,) = tasks
+    (requirement,) = requirements
+    assert requirement["owner_task_id"] == item["id"]
+    assert requirement["text"] == text
+    assert plan["plan"]["proposals"][0]["outcome"] == text
+
+
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "At most one reservation can succeed. Send a copy to Finance. ",
+        "At most one reservation can succeed, then send a copy to Finance. ",
+        "\u53ea\u80fd\u4e00\u4eba\u6210\u529f\u5e76\u5220\u9664\u5907\u4efd\u3002",
+        pytest.param(
+            "\u540c\u6279\u53ea\u80fd\u4e00\u4eba\u6210\u529f\u5e76\u5220\u9664\u5907\u4efd\u3002",
+            id="quantity-followed-by-an-action",
+        ),
+        "> At most one reservation can succeed.\n",
+    ],
+)
+async def test_an_unclaimed_instruction_or_example_cannot_become_a_limit(tmp_path, gap):
+    plan, tasks, _ = await one_plan(
+        tmp_path, HEADER + FIRST + gap + SECOND, revision=1, participants=True
+    )
+    assert plan["status"] == "blocked"
+    assert not tasks
