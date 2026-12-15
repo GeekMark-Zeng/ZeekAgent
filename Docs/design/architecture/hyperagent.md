@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 # HyperAgent 会话、派工与交付
@@ -66,4 +66,4 @@ flowchart TD
 
 服务将目标、当前修订、工单归属和可回放事件写入本机存储。幂等键核对原意图和归属。长时间的模型、进程和浏览器调用在写事务外执行，发布结果时复查授权、修订与执行身份。断线后先读取已提交事实再继续订阅，原生运行的恢复沿用[检查点与未知结果核对](../../implementation/core-service/storage-and-recovery.md)。备份还原需另行核对，不能推断磁盘副作用同步回滚。
 
-[接口和恢复条件](../../implementation/core-service/hyperagent.md)列出具体操作。[并发验证](../../verification/concurrency.md)定义负载、时限和观测方式。[历史设计](../../archive/design/architecture/hyperagent-2026-12-15.md)仅供追溯原型与方案取舍，尚未采纳的外部集成见[待决清单](../../roadmap/decisions.md)。
+[接口和恢复条件](../../implementation/core-service/hyperagent.md)列出具体操作。[并发验证](../../verification/concurrency.md)定义负载、时限和观测方式。[历史设计](../../archive/design/architecture/hyperagent-2026-12-15.md)仅供追溯原型与方案取舍，继续延后的外部集成见[路线决策](../../roadmap/decisions.md)。

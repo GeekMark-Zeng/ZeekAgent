@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 # Current Documentation Catalog
@@ -15,9 +15,9 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent 文档中心](README.md) | current | 2026-12-15 | 137e5acb69ba |
-| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-12-15 | 651a6bdd0149 |
-| [文档目录与维护规则](STRUCTURE.md) | current | 2026-12-15 | 3792eca93775 |
+| [ZeekAgent 文档中心](README.md) | current | 2026-12-16 | 52dc603a5f80 |
+| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-12-16 | 6a81b82046c9 |
+| [文档目录与维护规则](STRUCTURE.md) | current | 2026-12-16 | 6b27e35309e6 |
 
 ## design/architecture
 
@@ -25,8 +25,8 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-15 | e8a2a761009d |
 | [工作区 Agent 执行与安全边界](design/architecture/agent-execution.md) | current | 2026-12-15 | 174c559665b7 |
-| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-15 | 0ded99393b43 |
-| [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-15 | 8e15edbda91e |
+| [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-16 | 3b175307dc92 |
+| [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-16 | ecd1848ab47c |
 | [当前客户端架构](design/architecture/studio-client.md) | current | 2026-12-12 | d9da878eb0ca |
 | [当前系统架构](design/architecture/system.md) | current | 2026-12-15 | 885289824a13 |
 | [当前技术栈与版本来源](design/architecture/technical-stack.md) | current | 2026-11-02 | 6854d349d635 |
@@ -132,7 +132,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [待决清单](roadmap/decisions.md) | current | 2026-12-15 | f7527720bb19 |
+| [路线决策](roadmap/decisions.md) | current | 2026-12-16 | 015355d0a7a8 |
 
 ## verification
 

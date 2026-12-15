@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 # 文档目录与维护规则
@@ -19,7 +19,7 @@ Docs/
 ├── implementation/             当前源码机制，按服务和客户端分类
 ├── reference/                  API、IPC、第三方依赖及机器契约
 ├── verification/               当前验收方法与要求，不存放阶段结果
-├── roadmap/                    当前待决事项与来源，未经确认不视为排期
+├── roadmap/                    现行路线决策、范围与来源
 └── archive/
     ├── INDEX.md                独立的历史与过期文档目录
     ├── legacy-documentation-home.md

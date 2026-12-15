@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-16
 ---
 
 # ZeekAgent 文档中心
 
-ZeekAgent 由 Electron / TypeScript 客户端和独立 Python CoreService 组成。工作区主 Agent 与 HyperAgent 工单共用[标准与极简执行内核](design/architecture/adaptive-harness.md)。[待决清单](roadmap/decisions.md)单独记录没有排期的选择。
+ZeekAgent 由 Electron / TypeScript 客户端和独立 Python CoreService 组成。工作区主 Agent 与 HyperAgent 工单共用[标准与极简执行内核](design/architecture/adaptive-harness.md)。[路线决策](roadmap/decisions.md)分别列出本轮实施、延后和丢弃的事项。
 
 - 从[阅读入口](START_HERE.md)按使用、开发、接口或安全边界查找说明。
 - [CoreService 架构](design/architecture/core-service-modules.md)集中说明模块职责、源码位置、实际依赖、接口调用、后台调度和恢复通信。
