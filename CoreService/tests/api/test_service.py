@@ -72,7 +72,22 @@ def test_disabled_executor_does_not_advertise_a_command_backend(settings):
         assert client.get("/api/v1/capabilities").json()["workflow_node_types"] == []
 
 
-@pytest.mark.parametrize("field", ["token_budget", "cost_budget"])
+def test_service_limits_accept_only_execution_and_retention_controls():
+    schema = AppSettings.model_json_schema(mode="validation")
+    limits = schema["$defs"]["Limits"]
+    assert limits["additionalProperties"] is False
+    assert set(limits["properties"]) == {
+        "concurrent_runs",
+        "subagents_per_run",
+        "concurrent_model_requests",
+        "tool_timeout_seconds",
+        "event_retention_days",
+        "checkpoints_per_thread",
+        "database_backups",
+    }
+
+
+@pytest.mark.parametrize("field", ["unknown", "concurrent_run"])
 def test_configuration_rejects_unsupported_limits(field):
     with pytest.raises(ValidationError) as error:
         AppSettings(limits={field: 100})
