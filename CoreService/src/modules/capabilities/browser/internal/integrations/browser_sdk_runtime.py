@@ -131,15 +131,22 @@ def browser_arguments(scenario_json: str) -> list[str]:
                 "tool": call.tool,
                 "argument_schema": schema,
             }
-            if (
-                "requirement" in call.arguments
-                and schema.get("additionalProperties") is False
-                and "requirement" not in schema.get("properties", {})
-            ):
+            undeclared = (
+                call.arguments.keys() - schema.get("properties", {}).keys()
+                if schema.get("additionalProperties") is False
+                else set()
+            )
+            if "requirement" in undeclared:
                 source = f"calls[{index}].arguments.requirement"
                 target = f"calls[{index}].requirement"
                 details.update(misplaced_field=source, declared_field=target)
                 problem += f" Remove {source}. Declare the requirement once at {target}."
+            if call.tool == "browser_evaluate" and "expected" in undeclared:
+                problem += (
+                    f" Remove calls[{index}].arguments.expected for observation only."
+                    " To assert the result, use browser_verify_expression"
+                    " with function and expected."
+                )
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
                 problem

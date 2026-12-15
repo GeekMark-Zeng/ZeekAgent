@@ -56,6 +56,28 @@ def test_invalid_later_action_reports_its_path_before_runtime_preparation(
     assert prepared == []
 
 
+def test_observation_with_expected_points_to_assertion_without_running(monkeypatch):
+    prepared = []
+    monkeypatch.setattr(browser_sdk_runtime, "runtime_fingerprint", prepared.append)
+    scenario = {
+        "entry_path": "index.html",
+        "input_paths": ["index.html"],
+        "calls": [
+            {
+                "tool": "browser_evaluate",
+                "arguments": {"function": "() => document.title", "expected": "private-title"},
+            }
+        ],
+    }
+    with pytest.raises(ServiceError) as failure:
+        browser_arguments(json.dumps(scenario))
+    assert failure.value.code == ErrorCode.INVALID_REQUEST
+    assert "calls[0].arguments.expected" in failure.value.message
+    assert "browser_verify_expression" in failure.value.message
+    assert "private-title" not in failure.value.message + json.dumps(failure.value.details)
+    assert not prepared
+
+
 def test_valid_explicit_expected_value_is_forwarded_without_rewriting_the_scenario(monkeypatch):
     prepared = []
     monkeypatch.setattr(browser_sdk_runtime, "runtime_fingerprint", prepared.append)
