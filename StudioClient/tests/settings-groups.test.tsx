@@ -277,7 +277,7 @@ it("shows session permission guidance without obsolete global defaults", () => {
   expect(screen.queryByText("Service defaults. Save changes to apply these settings.")).toBeNull();
 });
 
-it("keeps execution settings without removed token quota controls", () => {
+it("shows only supported execution controls", () => {
   show({ context: { automatic_compression: true } });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   fireEvent.click(screen.getByText("Advanced context settings"));

@@ -15,7 +15,6 @@ from langchain_core.language_models import BaseChatModel
 from pydantic import SecretStr
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.provider_integrations import validate_integration_protocol
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.modules.capabilities.models.internal.integrations.model_capabilities import (
@@ -157,7 +156,7 @@ class ModelFactory:
                 "base_url": binding.provider.base_url,
                 "max_retries": 0,
                 "timeout": timeout_seconds,
-                "max_tokens": OutputBudgetPolicy().tokens(binding.profile),
+                "max_tokens": binding.profile.max_output_tokens,
                 "streaming": True,
                 "callbacks": callbacks,
                 "metadata": {"zeek_model_ref": binding.model_ref},
@@ -209,14 +208,14 @@ class ModelFactory:
                     clients.http,
                     timeout_seconds,
                     authorize,
-                    delegate=lambda target, messages, options, budget: delegated_call(
+                    delegate=lambda target, messages, options, capacity: delegated_call(
                         self,
                         binding,
                         target,
                         messages,
                         options,
                         timeout_seconds,
-                        output_budget_tokens=budget,
+                        request_output_tokens=capacity,
                     ),
                 )
                 try:

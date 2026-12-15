@@ -15,7 +15,7 @@ from zeekagent.domain.context_calibration import ImageCalibration, input_calibra
 from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import requested_input_capacity
+from zeekagent.domain.model_capacity import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest, utc_now

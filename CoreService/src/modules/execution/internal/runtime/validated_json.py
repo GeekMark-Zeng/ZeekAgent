@@ -19,6 +19,28 @@ from zeekagent.modules.execution.internal.runtime.model_contract_diagnostics imp
 )
 
 
+def result_instruction(name: str) -> str:
+    return (
+        f"Call {name} once with only the fields requested, based on the recorded evidence. "
+        "No execution tools are available."
+    )
+
+
+def result_tool_spec(name: str, schema: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": "Return the requested structured result. No action is executed.",
+            "parameters": schema,
+        },
+    }
+
+
+def local_instruction(schema: dict[str, Any]) -> str:
+    return LOCAL_JSON_INSTRUCTION + json.dumps(schema, ensure_ascii=True, separators=(",", ":"))
+
+
 async def validated_json(
     request: ModelRequest[Any],
     handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
@@ -34,8 +56,7 @@ async def validated_json(
     name = str(schema.get("title", "response_format"))
     directive = HumanMessage(
         content=(
-            f"Call {name} once with only the fields requested, based on the recorded evidence. "
-            "No execution tools are available."
+            result_instruction(name)
             if result_tool and not request.tools
             else f"Use the available execution tools only when needed. When the assigned work is "
             f"concluded, call {name} once with the complete observed report. It returns data "
@@ -43,8 +64,7 @@ async def validated_json(
             "finding, limitation and actual receipt. Do not repeat source code or tool logs "
             "in the report; cite the relevant evidence and explain its coverage."
             if result_tool
-            else LOCAL_JSON_INSTRUCTION
-            + json.dumps(schema, ensure_ascii=True, separators=(",", ":"))
+            else local_instruction(schema)
         )
     )
     settings = dict(request.model_settings)
@@ -55,16 +75,7 @@ async def validated_json(
         settings.pop("response_format", None)
     tools = list(request.tools)
     if result_tool:
-        tools.append(
-            {
-                "type": "function",
-                "function": {
-                    "name": name,
-                    "description": "Return the requested structured result. No action is executed.",
-                    "parameters": schema,
-                },
-            }
-        )
+        tools.append(result_tool_spec(name, schema))
     if json_mode:
         settings["response_format"] = {"type": "json_object"}
     prepared = request.override(

@@ -194,7 +194,7 @@ async def test_manifest_changes_have_new_source_digests_and_oversized_manifests_
     assert not third["manifests"] and third["omissions"]
 
 
-async def test_optional_brief_obeys_token_budget_without_modifying_observed_facts(tmp_path):
+async def test_optional_brief_fits_available_space_without_modifying_observed_facts(tmp_path):
     async def authorize(name, arguments):
         pass
 
@@ -204,7 +204,7 @@ async def test_optional_brief_obeys_token_budget_without_modifying_observed_fact
     original = json.dumps(facts, sort_keys=True)
     result = bounded_brief(facts, 500)
     assert result is not None
-    assert result[1]["budget_truncated"] is True
+    assert result[1]["overview_shortened"] is True
     assert len(result[1]["root_entries"]) < 32
     assert json.dumps(facts, sort_keys=True) == original
     assert bounded_brief(facts, 10) is None
@@ -242,6 +242,9 @@ async def test_actual_model_context_records_the_exact_project_brief(execution, t
     (Path(copy.root_path) / "pyproject.toml").write_text(
         '[project]\nname = "observed-project"\n[tool.pytest.ini_options]\ntestpaths = ["tests"]'
     )
+    entries = ["module_" + str(idx) + "_" + "x" * 85 for idx in range(24)]
+    for entry in entries:
+        (Path(copy.root_path) / entry).touch()
     accepted = await runs.create_turn(
         session,
         TurnCreate(
@@ -256,6 +259,7 @@ async def test_actual_model_context_records_the_exact_project_brief(execution, t
     context = await ContextService(runs.database).get(session_id=session)
     brief = next(d.details for d in context.diagnostics if d.code == "project_brief")
     assert brief["snapshot"]["manifests"][0]["declared_name"] == "observed-project"
+    assert set(entries) <= {item["path"] for item in brief["snapshot"]["root_entries"]}
     assert brief["block_digest"].startswith("sha256:")
 
 

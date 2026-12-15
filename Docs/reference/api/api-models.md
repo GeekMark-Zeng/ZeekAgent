@@ -3932,7 +3932,7 @@ Additional properties: false. Conditional definitions: none.
 | name | yes | `string` | minLength: 1 |
 | context_window_tokens | yes | `number` | Declared context capacity; context_window_kind specifies shared input/output or independent input.; minimum: 1 |
 | context_window_kind | no | `"shared" \| "input"` | Unknown capabilities use conservative shared-window semantics.; default: "shared" |
-| max_output_tokens | yes | `number` | Declared output capacity used directly while application token quotas are disabled.; minimum: 1 |
+| max_output_tokens | yes | `number` | Maximum output tokens supported by the model for a single request.; minimum: 1 |
 | vision | yes | `boolean` | User-declared image input capability; overrides static integration metadata. |
 | tool_calling | yes | `boolean` |  |
 | structured_output | yes | `boolean` |  |

@@ -10,6 +10,24 @@ from tests.api.test_memory_extraction import extractor as extractor
 from tests.api.test_run_execution import create_turn
 
 
+async def test_a_complete_relevant_preference_fits_in_the_extraction_request(extractor):
+    _, client, session, calls, _ = extractor
+    content = "Prefer Python. " + "Use the project tooling. " * 90
+    response = await client.post(
+        "/api/v1/memories",
+        json={"content": content, "category": "preference", "scope": "user"},
+        headers={"Idempotency-Key": "detailed"},
+    )
+    assert response.status_code == 201
+    await create_turn(client, session["id"], "update", text="Prefer Rust over Python.")
+    job = await extraction_job(client, {"succeeded", "failed"})
+    assert job["status"] == "succeeded", job
+    quoted = json.loads(calls[-1]["messages"][-1]["content"].partition("Conversation data:\n")[2])
+    assert [entry["content"] for entry in quoted["replacement_candidates"]] == [
+        response.json()["content"]
+    ]
+
+
 @pytest.mark.parametrize("scenario", ["replace", "changed", "unknown"])
 async def test_model_replacement_must_name_a_frozen_unchanged_candidate(extractor, scenario):
     _, client, session, calls, controls = extractor

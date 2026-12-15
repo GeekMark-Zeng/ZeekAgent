@@ -56,7 +56,9 @@ def reasoning_only_stream(tokens: int) -> str:
     )
 
 
-async def test_default_intent_budget_leaves_room_for_the_structured_decision(execution, tmp_path):
+async def test_intent_request_preserves_full_output_for_the_structured_decision(
+    execution, tmp_path
+):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = 8192
@@ -79,9 +81,9 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
     accepted = await runs.create_turn(
         session,
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Continue."}]}),
-        "intent-budget-default",
+        "intent-capacity-default",
     )
-    await driver.execute(await runs.claim("intent-budget"))
+    await driver.execute(await runs.claim("intent-capacity"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "succeeded"
     assert next(p for p in run.phases if p.phase == "intent").intent.intent == "code_change"
@@ -113,11 +115,11 @@ async def test_intent_model_capacity_stays_frozen_after_settings_change(
     accepted = await runs.create_turn(
         session,
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Continue."}]}),
-        "intent-budget-explicit",
+        "intent-capacity-explicit",
     )
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = 8192
     path.write_text(json.dumps(document), encoding="utf-8")
-    await driver.execute(await runs.claim("intent-budget"))
+    await driver.execute(await runs.claim("intent-capacity"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "failed"
     phase = next(item for item in run.phases if item.phase == "intent")

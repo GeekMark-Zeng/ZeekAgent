@@ -10,9 +10,8 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_budget import reasoning_only_stream
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
-from zeekagent.modules.execution.internal.runtime.output_budget import OutputBudgetMiddleware
+from tests.runtime.test_intent_capacity import reasoning_only_stream
+from zeekagent.modules.execution.internal.runtime.response_completion import ResponseCompletion
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 
 
@@ -41,9 +40,7 @@ async def test_missing_answer_recovers_without_replaying_completed_operations(in
         observed.append(current)
         return ModelResponse(result=[incomplete if len(observed) == 1 else next_step])
 
-    response = await OutputBudgetMiddleware([selected], OutputBudgetPolicy()).awrap_model_call(
-        request, handler
-    )
+    response = await ResponseCompletion([selected]).awrap_model_call(request, handler)
     assert response.result == [next_step]
     assert len(observed) == 2
     assert observed[1].messages[0] == saved
@@ -114,7 +111,7 @@ async def test_usable_output_is_returned_without_an_extra_model_call(message):
         observed.append(request)
         return ModelResponse(result=[message])
 
-    response = await OutputBudgetMiddleware([selected], OutputBudgetPolicy()).awrap_model_call(
+    response = await ResponseCompletion([selected]).awrap_model_call(
         ModelRequest(model=model, messages=[]), handler
     )
     assert response.result == [message]

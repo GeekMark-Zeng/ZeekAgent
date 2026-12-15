@@ -9,7 +9,6 @@ from sqlalchemy import or_
 
 from zeekagent.domain.developments import TASK_RELATION_CHOICE_THRESHOLD, DevelopmentRouting
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.resources import Message, Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.serialization import canonical_json, content_digest
@@ -161,7 +160,7 @@ async def route_development(
                         DevelopmentRouting,
                         prepared,
                         prompt,
-                        output_policy=OutputBudgetPolicy("intent"),
+                        purpose="intent",
                     )
             except ServiceError:
                 raise

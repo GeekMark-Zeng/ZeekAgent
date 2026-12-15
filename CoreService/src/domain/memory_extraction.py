@@ -33,6 +33,7 @@ class MemoryExtractionPayload(StrictModel):
     messages: list[Message]
     configuration: RunConfiguration
     prepared_result: list[ExtractedMemories] = Field(default_factory=list)
+    segment_digest: str | None = None
     preparation_complete: bool = False
     replacement_enabled: bool = False
     replacement_candidates: dict[str, Memory] = Field(default_factory=dict)

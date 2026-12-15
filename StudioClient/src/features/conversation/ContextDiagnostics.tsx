@@ -133,7 +133,7 @@ function ProjectBrief({ details }: { details: RecordValue }) {
           {snapshot.shell_availability_probed === false && (
             <p className="muted small">Shell availability was not probed.</p>
           )}
-          {(snapshot.budget_truncated === true ||
+          {(snapshot.overview_shortened === true ||
             snapshot.directory_truncated === true ||
             records(snapshot.omissions).length > 0) && (
             <p className="inline-notice">
@@ -199,8 +199,8 @@ export function ContextDiagnostics({
                 </p>
                 <dl className="context-facts">
                   <div>
-                    <dt>Brief token budget</dt>
-                    <dd>{count(details.budget_tokens)}</dd>
+                    <dt>Available input space (tokens)</dt>
+                    <dd>{count(details.available_input_tokens)}</dd>
                   </div>
                 </dl>
               </section>

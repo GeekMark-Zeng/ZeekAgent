@@ -61,7 +61,6 @@ def context_pressure(
 ) -> ContextPressure:
     if min(input_tokens, *recent_growth, 0) < 0 or input_limit < 1:
         raise ValueError("Context measurements must be nonnegative with positive capacity.")
-    # Bootstrap uncertainty is not a model output or task token quota.
     ratio = max(0.01, estimate_error_ratio) if estimate_error_ratio is not None else 0.03
     margin = ceil(input_tokens * ratio)
     samples = sorted(value for value in recent_growth[-8:] if value > 0)

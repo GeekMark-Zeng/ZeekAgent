@@ -9,7 +9,6 @@ from langchain_core.output_parsers import PydanticOutputParser
 
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.contexts import ContextSource
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import Run, RunConfiguration
@@ -101,10 +100,8 @@ class SummaryRunner:
                 self.environment.factory_builder(authorize),
                 configuration,
                 [observer],
-                output_policy=OutputBudgetPolicy(
-                    "summary",
-                    recover_truncation=False,
-                ),
+                purpose="summary",
+                retry_incomplete=False,
             ) as (model, fallback):
                 agent = create_agent(
                     model,
@@ -155,7 +152,7 @@ class SummaryRunner:
                             code="summary_format_retry",
                             severity="warning",
                             message="Retrying only the summary format with original source input "
-                            "and a capability-bounded output budget; no execution tools "
+                            "and the model's full output capacity. No execution tools "
                             "are available.",
                             details={"attempt_number": 2, "reason": summary_failure_reason(error)},
                         )

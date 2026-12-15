@@ -9,7 +9,7 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, ModelReques
 from langchain_core.messages import AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
-from zeekagent.domain.model_budgets import requested_input_capacity
+from zeekagent.domain.model_capacity import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest

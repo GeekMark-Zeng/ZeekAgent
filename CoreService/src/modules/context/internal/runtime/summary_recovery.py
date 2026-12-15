@@ -21,7 +21,7 @@ from zeekagent.modules.execution.api.failure_diagnostics import (
     execution_failure_diagnostic,
 )
 from zeekagent.modules.execution.api.model_contract_diagnostics import observe_output_contract
-from zeekagent.modules.execution.api.output_budget import OutputBudgetExceeded
+from zeekagent.modules.execution.api.response_completion import TruncatedResponse
 from zeekagent.modules.execution.api.structured_output import StructuredOutputFormat
 from zeekagent.modules.execution.api.validated_json import validated_json
 
@@ -32,7 +32,7 @@ class InvalidSummary(ValueError):
 
 def summary_format_errors() -> tuple[type[BaseException], ...]:
     return (
-        OutputBudgetExceeded,
+        TruncatedResponse,
         StructuredOutputError,
         *truncated_response_errors(),
         OutputParserException,

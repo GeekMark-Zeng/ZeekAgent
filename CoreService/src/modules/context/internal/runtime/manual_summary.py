@@ -7,7 +7,6 @@ from langchain_core.messages import BaseMessage, HumanMessage
 from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.manual_compression import CompressionCapture
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import Usage
 from zeekagent.modules.context.internal.application.large_compression_capture import (
     selected_fragments,
@@ -37,7 +36,6 @@ async def generate_summary(
         else frozen.configuration.fallback_bindings
     )
     bindings = [primary, *fallback]
-    policy = OutputBudgetPolicy("summary")
     configuration = frozen.configuration.model_copy(
         update={"model_binding": bindings[0], "fallback_bindings": bindings[1:]}
     )
@@ -57,7 +55,7 @@ async def generate_summary(
             ConversationSummary,
             configuration,
             SUMMARY_INSTRUCTIONS + "\n" + "\n".join(item.text for item in messages),
-            output_policy=policy,
+            purpose="summary",
         )
         for name, total in counts.items():
             value = getattr(usage, name)

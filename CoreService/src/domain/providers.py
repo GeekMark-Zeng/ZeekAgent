@@ -57,8 +57,7 @@ class ModelProfile(StrictModel):
         "shares this window or the value is an independent input limit.",
     )
     max_output_tokens: PositiveInt = Field(
-        description="Declared output capacity used directly while application token quotas "
-        "are disabled."
+        description="Maximum output tokens supported by the model for a single request."
     )
     vision: StrictBool = Field(
         description="User-declared image input capability; overrides static integration metadata."

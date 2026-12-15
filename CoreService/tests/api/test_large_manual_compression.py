@@ -50,7 +50,7 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
     config_path.write_text(json.dumps(config))
     prompts = []
 
-    async def summarize(self, schema, configuration, prompt, *, output_policy=None):
+    async def summarize(self, schema, configuration, prompt, *, purpose="job"):
         assert schema is ConversationSummary
         from langchain_core.messages import HumanMessage
 
@@ -114,7 +114,7 @@ async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
     original = StructuredJobModel.generate
     changed = False
 
-    async def summarize(self, schema, configuration, prompt, *, output_policy=None):
+    async def summarize(self, schema, configuration, prompt, *, purpose="job"):
         nonlocal changed
         if not changed:
             changed = True

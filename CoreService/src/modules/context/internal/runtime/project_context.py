@@ -15,7 +15,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.messages.utils import count_tokens_approximately
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.model_budgets import requested_input_capacity
+from zeekagent.domain.model_capacity import requested_input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.working_copies import WorkingCopy
@@ -156,14 +156,14 @@ async def collect_brief(
     return result
 
 
-def bounded_brief(facts: dict[str, Any], budget: int) -> tuple[str, dict[str, Any]] | None:
+def bounded_brief(facts: dict[str, Any], available: int) -> tuple[str, dict[str, Any]] | None:
     value = json.loads(json.dumps(facts))
-    value["budget_truncated"] = False
+    value["overview_shortened"] = False
     while True:
         text = HEADER + canonical_json(value)
-        if count_tokens_approximately([SystemMessage(content=text)]) <= budget:
+        if count_tokens_approximately([SystemMessage(content=text)]) <= available:
             return text, value
-        value["budget_truncated"] = True
+        value["overview_shortened"] = True
         if value["root_entries"]:
             value["root_entries"].pop()
         elif "git_status" in value:
@@ -209,17 +209,17 @@ async def append_project_context(
         [[*([request.system_message] if request.system_message else []), *request.messages]],
         estimate_parameters(request),
     ).total
-    budget = min(768, limit // 8, max(0, limit - overhead - 128))
+    available = max(0, limit - overhead)
     source.observer.context_diagnostics = [
         item for item in source.observer.context_diagnostics if item.code != "project_brief_omitted"
     ]
     try:
         facts = (
             await collect_brief(copy, source.configuration.execution_mode, tools, source.authorize)
-            if budget >= 128
+            if available >= count_tokens_approximately([SystemMessage(content=HEADER)])
             else None
         )
-        selected = bounded_brief(facts, budget) if facts is not None else None
+        selected = bounded_brief(facts, available) if facts is not None else None
     except (OSError, ValueError, TimeoutError, ServiceError) as error:
         if isinstance(error, ServiceError) and error.status_code not in {403, 404, 413, 503}:
             raise
@@ -231,7 +231,7 @@ async def append_project_context(
                 severity="info",
                 message="Optional project facts were omitted due to permissions, "
                 "limits or availability.",
-                details={"budget_tokens": budget},
+                details={"available_input_tokens": available},
             )
         )
         return request

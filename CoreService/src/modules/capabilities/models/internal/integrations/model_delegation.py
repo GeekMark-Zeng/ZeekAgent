@@ -6,7 +6,7 @@ from typing import Any
 from langchain_core.messages import AIMessageChunk, BaseMessage
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import output_parameter, requested_output_tokens
+from zeekagent.domain.model_capacity import output_parameter, requested_output_tokens
 from zeekagent.domain.providers import ModelBinding, ModelProfile
 
 
@@ -18,7 +18,7 @@ async def delegated_call(
     options: dict[str, Any],
     timeout_seconds: float,
     *,
-    output_budget_tokens: int,
+    request_output_tokens: int,
 ) -> AsyncIterator[AIMessageChunk]:
     child = binding.dependencies.get(target)
     if child is None:
@@ -38,9 +38,9 @@ async def delegated_call(
             ErrorCode.INVALID_REQUEST, "Wrapper options cannot change model configuration.", 422
         )
     options = dict(options)
-    budget = requested_output_tokens(binding.profile, {"max_tokens": output_budget_tokens})
-    requested_output_tokens(child.profile, {"max_tokens": budget})
-    options[output_parameter(child)] = budget
+    capacity = requested_output_tokens(binding.profile, {"max_tokens": request_output_tokens})
+    requested_output_tokens(child.profile, {"max_tokens": capacity})
+    options[output_parameter(child)] = capacity
     async with factory.open(child, callbacks=[], timeout_seconds=timeout_seconds) as model:
         if "tools" in options:
             model = model.bind_tools(options.pop("tools"), **options)

@@ -27,7 +27,7 @@ reviewed: 2026-10-23
 | 输入容量 | 655,360 | 总窗口减去最大单次输出，尚包含系统指令、工具定义等输入 |
 | 输出预留占比 | 37.5% | 因此并非完整 1M 都可放入会话内容 |
 
-源码依据是 [`ModelProfile.input_token_limit`](../../../../CoreService/src/domain/providers.py)、[`OutputBudgetPolicy`](../../../../CoreService/src/domain/model_budgets.py) 和[压缩中间件](../../../../CoreService/src/modules/context/internal/runtime/context_compression_middleware.py)。中间件会考虑请求实际传入的输出参数；默认策略使用模型最大输出容量，并非根据本次实际生成长度预留。
+源码依据是 [`ModelProfile.input_token_limit`](../../../../CoreService/src/domain/providers.py)、[`OutputBudgetPolicy`](../../../../CoreService/src/domain/model_capacity.py) 和[压缩中间件](../../../../CoreService/src/modules/context/internal/runtime/context_compression_middleware.py)。中间件会考虑请求实际传入的输出参数；默认策略使用模型最大输出容量，并非根据本次实际生成长度预留。
 
 DeepSeek 官方将 `context_window` 定义为输入与输出的共享总容量，并提供当前模型的对应字段。因此，不能保留完整最大输出能力，同时声称完整 1M 都是可用输入。[官方模型能力接口](https://api-docs.deepseek.com/api/list-models/)
 
@@ -247,7 +247,7 @@ flowchart TD
 
 | 位置 | 拟改造内容 |
 |---|---|
-| [`domain/providers.py`](../../../../CoreService/src/domain/providers.py)、[`domain/model_budgets.py`](../../../../CoreService/src/domain/model_budgets.py) | 区分物理容量语义与实际请求参数，统一计算入口；首期保持完整输出策略，删除各处手算输入减输出的重复逻辑 |
+| [`domain/providers.py`](../../../../CoreService/src/domain/providers.py)、[`domain/model_capacity.py`](../../../../CoreService/src/domain/model_capacity.py) | 区分物理容量语义与实际请求参数，统一计算入口；首期保持完整输出策略，删除各处手算输入减输出的重复逻辑 |
 | [`configuration/model_selection.py`](../../../../CoreService/src/modules/execution/internal/configuration/model_selection.py)、[`integrations/models.py`](../../../../CoreService/src/modules/capabilities/models/internal/integrations/models.py)、[`integrations/sdk_worker_models.py`](../../../../CoreService/src/modules/capabilities/models/internal/integrations/sdk_worker_models.py) | 核对所有能力传播、fallback 和 SDK worker 使用同一语义，不能只改 UI 或单一 Provider |
 | [`domain/context_compression.py`](../../../../CoreService/src/domain/context_compression.py)、拟新增 `runtime/context_plan.py` | 定义规划输入/输出及段元数据；替换按用户轮数划界的核心规则，避免引入另一套执行状态 |
 | [`runtime/context_partition.py`](../../../../CoreService/src/modules/context/internal/runtime/context_partition.py) | 删除 20/50 轮分层逻辑和按摘要最大输出挤占保留内容的规划，保留完整组与未完成消息保护 |

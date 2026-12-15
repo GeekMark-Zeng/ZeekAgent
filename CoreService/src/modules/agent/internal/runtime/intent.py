@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.hyper_batch_orders import workspace_message_text
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision, PipelineSettings
 from zeekagent.domain.resources import Message
@@ -441,7 +440,7 @@ class IntentStage:
                 self.factory,
                 prepared,
                 [observer],
-                output_policy=OutputBudgetPolicy("intent"),
+                purpose="intent",
             ) as (model, fallback):
                 graph = create_agent(
                     model,
@@ -520,17 +519,17 @@ class IntentStage:
             if failure.code == "model_structured_output_invalid":
                 reason = failure.details.get("reason", "invalid_response")
                 message = "Intent analysis failed. " + failure.message
-                # A gateway can report a normal stop after consuming the entire budget.
+                # A gateway can report a normal stop after consuming the full response capacity.
                 # Compare against every candidate cap rather than guessing which fallback ran.
                 largest_cap = max(
-                    (call.output_budget_tokens or 0 for call in observer.calls.values()),
+                    (call.request_output_tokens or 0 for call in observer.calls.values()),
                     default=0,
                 )
                 if any(
                     call.output is not None
-                    and call.output_budget_tokens is not None
+                    and call.request_output_tokens is not None
                     and (reported_usage(call.output).output_tokens or 0)
-                    >= call.output_budget_tokens
+                    >= call.request_output_tokens
                     for call in observer.calls.values()
                 ):
                     reason = "output_capacity_exhausted"

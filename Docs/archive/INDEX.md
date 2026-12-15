@@ -24,7 +24,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [ZeekAgent 双模式 Harness 与自主上下文架构改造方案](design/architecture/adaptive-harness-2026-12-14.md) | historical | 2026-12-14 | a9616e5beb2c |
 | [Build 与 UltraBuild 当前设计](design/architecture/build-modes.md) | expired | 2026-10-17 | 2ed53d9976b1 |
 | [Chromium 隔离兼容：诊断结论与浏览器后端方案](design/architecture/chromium-isolation-backend.md) | expired | 2026-10-24 | f841938959ee |
-| [上下文重设计：统一容量计算、可恢复工作集与增量压缩](design/architecture/context-compression-redesign.md) | historical | 2026-10-23 | 6a4b9a1a6001 |
+| [上下文重设计：统一容量计算、可恢复工作集与增量压缩](design/architecture/context-compression-redesign.md) | historical | 2026-10-23 | a99dcadd7c14 |
 | [CoreService 模块边界与通信约定原计划（2026-10-29）](design/architecture/core-service-modules-plan-2026-10-29.md) | historical | 2026-10-29 | 25767f805d3d |
 | [可复用 ZeekAgent 与动态多 Agent 架构设计及实施方案](design/architecture/create-zeek-agent.md) | historical | 2026-10-21 | 4b555fdd9c52 |
 | [ZeekAgent 执行核心与 Deep Agents 能力复用改造方案](design/architecture/deepagents-harness-migration.md) | expired | 2026-10-20 | e710d547ffd3 |
@@ -224,7 +224,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-15 | 69eeda567cfa |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-15 | 544698b783f0 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service
@@ -234,12 +234,12 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | e3dff011c1f0 |
 | [固定快照浏览器验证：官方 Playwright MCP](implementation/core-service/browser-mcp.md) | expired | 2026-10-24 | 8d83ed681421 |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 6260459eea47 |
-| [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | de6e1005a157 |
+| [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | 6361a217e085 |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | expired | 2026-10-18 | d0bf3f81a7b9 |
 | [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | expired | 2026-10-18 | 91198cbe6175 |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | historical | 2026-10-13 | 3ee097b4444b |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 2b7ba7c0a639 |
-| [可用性验证阶段：移除应用层 Token 预算](implementation/core-service/token-budget-removal.md) | expired | 2026-10-18 | cfa8d51b453a |
+| [可用性验证阶段：移除应用层 Token 预算](implementation/core-service/token-budget-removal.md) | expired | 2026-10-18 | 93d45cefd44a |
 | [工作区、文件工具与执行隔离：当前实现](implementation/core-service/workspace-and-tools.md) | expired | 2026-10-13 | b277bd104394 |
 
 ## maintenance
@@ -352,7 +352,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 22c711ed6bcf |
 | [能力与存储边界解耦验证（2026-10-31）](verification/core-service/module-decoupling-2026-10-31.md) | historical | 2026-10-31 | 01754c83326c |
 | [模块解耦后的真实应用验收（2026-10-31）](verification/core-service/module-decoupling-real-tasks-2026-10-31.md) | historical | 2026-10-31 | 57582d58afdc |
-| [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | 06e51fd1275e |
+| [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | 1e0157a87394 |
 | [CoreService 功能模块迁移验证记录（2026-10-29）](verification/core-service/modules-2026-10-29.md) | historical | 2026-10-29 | 3345415c1850 |
 | [多 Agent 边界与真实协作验收](verification/core-service/multi-agent-boundaries-2026-10-27.md) | historical | 2026-10-27 | a2390c2aa663 |
 | [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | historical | 2026-10-20 | 67d1c00986f9 |

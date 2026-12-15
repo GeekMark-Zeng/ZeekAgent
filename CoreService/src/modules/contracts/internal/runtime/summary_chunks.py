@@ -1,6 +1,6 @@
 """Bound quoted summary inputs while retaining the exact sources of each segment."""
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
 
 from langchain_core.messages import HumanMessage
@@ -25,22 +25,58 @@ def combine_sources(groups: list[list[ContextSource]]) -> list[ContextSource]:
     )
 
 
-def summary_chunks(groups: list[SummaryChunk], max_chars: int) -> list[SummaryChunk]:
-    if max_chars < 1:
-        raise ValueError("Summary chunks require a positive character limit.")
+def _fitting_parts(text: str, fits: Callable[[str], bool]) -> Iterator[str]:
+    """Search from the cursor so very large inputs don't rescan the unread tail per slice."""
+    start, step = 0, len(text)
+    while start < len(text):
+        stop = min(len(text), start + step)
+        low = start
+        while fits(text[start:stop]):
+            low = stop
+            if stop == len(text):
+                yield text[start:stop]
+                return
+            stop = min(len(text), start + (stop - start) * 2)
+        high = stop - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if fits(text[start:middle]):
+                low = middle
+            else:
+                high = middle - 1
+        if low == start:
+            raise ValueError("Source metadata and one character must fit a model request.")
+        yield text[start:low]
+        step, start = low - start, low
+
+
+def summary_chunks(
+    groups: list[SummaryChunk], fits: Callable[[SummaryChunk], bool]
+) -> list[SummaryChunk]:
+    """Pack intact records when possible, accounting for source IDs and serialized quoting."""
     chunks: list[SummaryChunk] = []
-    text = ""
-    sources: list[ContextSource] = []
+    pending: SummaryChunk | None = None
     for group in groups:
-        for offset in range(0, len(group.text), max_chars):
-            part = group.text[offset : offset + max_chars]
-            if text and len(text) + len(part) + 1 > max_chars:
-                chunks.append(SummaryChunk(text, sources))
-                text, sources = "", []
-            text += ("\n" if text else "") + part
-            sources = combine_sources([sources, group.sources])
-    if text:
-        chunks.append(SummaryChunk(text, sources))
+        if pending:
+            merged = SummaryChunk(
+                pending.text + "\n" + group.text,
+                combine_sources([pending.sources, group.sources]),
+            )
+            if fits(merged):
+                pending = merged
+                continue
+            chunks.append(pending)
+            pending = None
+
+        def part_fits(text: str, sources: list[ContextSource] = group.sources) -> bool:
+            return fits(SummaryChunk(text, sources))
+
+        for part in _fitting_parts(group.text, part_fits):
+            if pending:
+                chunks.append(pending)
+            pending = SummaryChunk(part, group.sources)
+    if pending:
+        chunks.append(pending)
     return chunks
 
 
@@ -48,19 +84,9 @@ def token_fragments(text: str, max_tokens: int) -> Iterator[str]:
     """Split only when the real local input estimate requires another request."""
     if max_tokens <= estimate_input([[HumanMessage(content="")]], {}).total:
         raise ValueError("The summary input cannot accommodate its message envelope.")
-    while text:
-        if estimate_input([[HumanMessage(content=text)]], {}).total <= max_tokens:
-            yield text
-            return
-        low, high = 1, len(text)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if estimate_input([[HumanMessage(content=text[:middle])]], {}).total <= max_tokens:
-                low = middle
-            else:
-                high = middle - 1
-        yield text[:low]
-        text = text[low:]
+    yield from _fitting_parts(
+        text, lambda part: estimate_input([[HumanMessage(content=part)]], {}).total <= max_tokens
+    )
 
 
 async def pack_summary_fragments(

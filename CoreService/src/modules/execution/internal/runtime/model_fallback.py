@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -18,7 +18,6 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.capabilities.files.api.image_content import image_media_type
 from zeekagent.modules.capabilities.models.api.models import (
@@ -27,7 +26,7 @@ from zeekagent.modules.capabilities.models.api.models import (
     transient_model_error,
 )
 from zeekagent.modules.contracts.api.context_limits import is_context_overflow
-from zeekagent.modules.execution.internal.runtime.output_budget import OutputBudgetMiddleware
+from zeekagent.modules.execution.internal.runtime.response_completion import ResponseCompletion
 
 
 class FallbackInputUnsupported(ServiceError):
@@ -202,10 +201,10 @@ async def open_run_models(
     configuration: RunConfiguration,
     callbacks: list[BaseCallbackHandler],
     *,
-    output_policy: OutputBudgetPolicy | None = None,
+    purpose: Literal["agent", "intent", "summary", "job"] = "agent",
+    retry_incomplete: bool = True,
 ) -> AsyncIterator[tuple[BaseChatModel, list[AgentMiddleware[Any, Any, Any]]]]:
     assert configuration.model_binding is not None
-    output_policy = output_policy or OutputBudgetPolicy()
     bindings = [configuration.model_binding, *configuration.fallback_bindings]
     async with AsyncExitStack() as stack:
         models: dict[int, BaseChatModel] = {}
@@ -220,7 +219,7 @@ async def open_run_models(
                     )
                     model.metadata = {
                         **(model.metadata or {}),
-                        "zeek_output_purpose": output_policy.purpose,
+                        "zeek_model_purpose": purpose,
                         **({"zeek_invocation_id": owner} if isinstance(owner, str) else {}),
                     }
                     models[index] = model
@@ -237,5 +236,5 @@ async def open_run_models(
                     recheck_selection=lambda: factory.authorize(bindings[0]),
                 )
             )
-        middleware.append(OutputBudgetMiddleware(bindings, output_policy))
+        middleware.append(ResponseCompletion(bindings, retry_incomplete=retry_incomplete))
         yield primary, middleware

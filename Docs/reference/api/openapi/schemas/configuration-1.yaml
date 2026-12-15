@@ -149,7 +149,7 @@ ModelProfile:
     max_output_tokens:
       type: integer
       minimum: 1
-      description: Declared output capacity used directly while application token quotas are disabled.
+      description: Maximum output tokens supported by the model for a single request.
     vision:
       type: boolean
       description: User-declared image input capability; overrides static integration metadata.

@@ -15,7 +15,7 @@ from zeekagent.domain.browser_revisions import BrowserScenarioInput
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.execution.api.task_errors import TaskModelFailure
-from zeekagent.modules.execution.internal.runtime.output_budget import output_truncated
+from zeekagent.modules.execution.internal.runtime.response_completion import output_truncated
 
 
 def tool_name(value: Any) -> str | None:

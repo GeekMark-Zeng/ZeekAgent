@@ -58,7 +58,7 @@ from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.contracts.api.observations import report_correction
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
 from zeekagent.modules.execution.api.model_contract_diagnostics import observe_output_contract
-from zeekagent.modules.execution.api.output_budget import output_truncated
+from zeekagent.modules.execution.api.response_completion import output_truncated
 from zeekagent.modules.execution.api.structured_output import (
     StructuredOutputFormat,
     report_only_response,
@@ -502,7 +502,7 @@ class ReportOutputFormat(StructuredOutputFormat):
             except StructuredOutputError as error:
                 output = error.ai_message
                 if output_truncated(output):
-                    # Let the request-budget owner recover once before format repair.
+                    # Let the response middleware recover once before format repair.
                     raise
                 if attempt == 0 and any(
                     call.get("name") != self.report_name for call in output.invalid_tool_calls

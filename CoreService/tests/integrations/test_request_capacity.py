@@ -1,4 +1,4 @@
-"""SDK bridges and wrapper targets receive the core-owned request output budget."""
+"""SDK bridges and wrapper targets preserve the native output parameter."""
 
 import json
 from importlib.resources import files
@@ -51,7 +51,9 @@ async def test_sdk_request_uses_full_declared_output_capacity(credentials, monke
     assert selected.profile.max_output_tokens == 384000
 
 
-async def test_wrapper_delegation_preserves_both_profiles_and_forwards_request_budget(credentials):
+async def test_wrapper_delegation_preserves_both_profiles_and_forwards_request_capacity(
+    credentials,
+):
     parent = binding("openai_chat")
     parent.profile.context_window_tokens = 1000000
     parent.profile.max_output_tokens = 384000
@@ -79,7 +81,7 @@ async def test_wrapper_delegation_preserves_both_profiles_and_forwards_request_b
             [HumanMessage(content="Hello")],
             {},
             120,
-            output_budget_tokens=384000,
+            request_output_tokens=384000,
         )
     ]
     assert "Hello" in "".join(chunk.text for chunk in chunks)

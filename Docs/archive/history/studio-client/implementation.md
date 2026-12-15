@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 上下文与模型容量
+
+模型配置和导出的契约使用单次请求的声明容量。项目概览未包含时，客户端显示实际可用的输入空间，缺失字段保持未知。中英文文案与服务端诊断同步，重新生成 243 个操作、546 个模型与 95 个验证器。设置和上下文诊断两组共 22 项通过。
+
 ## 2026-12-15 短摘录优先保留复测范围
 
 用原来的 819 字看板汇报回读时，完整测试名里的 failed 会抢占阻塞提示的位置。现在只从代码外的叙述判断阻塞。空间不足时省去通过数字后的可选例名，保留修复内容、通过 6/6 的现有证据及尚未重跑两条完整流程的限制。实际摘录为 181 个字符。消息面板 54 项通过。

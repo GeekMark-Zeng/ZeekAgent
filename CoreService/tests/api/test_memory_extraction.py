@@ -181,6 +181,22 @@ async def test_successful_task_extracts_source_bound_memory_without_chat_message
     assert job["result"]["usage"]["source"] == "provider"
 
 
+async def test_a_fitting_conversation_uses_one_extraction_even_with_long_source_text(extractor):
+    _, client, session, calls, _ = extractor
+    text = "I prefer Python. " + "repeatable experiment. " * 900
+    await create_turn(client, session["id"], "long", text=text)
+    job = await extraction_job(client, {"succeeded", "failed"})
+    assert job["status"] == "succeeded", job
+    prompts = [
+        json.loads(message["content"].partition("Conversation data:\n")[2])
+        for call in calls
+        for message in call["messages"]
+        if isinstance(message.get("content"), str) and "Conversation data:\n" in message["content"]
+    ]
+    assert len(prompts) == 1
+    assert text in prompts[0]["segment"]
+
+
 async def test_three_extraction_failures_notify_without_changing_successful_run(extractor):
     app, client, session, calls, controls = extractor
     controls["fail"] = True

@@ -1,4 +1,4 @@
-"""Request budgets reserve actual output without consuming the model's full capability."""
+"""Requests preserve native output capacity and recover from incomplete model responses."""
 
 import json
 
@@ -9,7 +9,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_budget import reasoning_only_stream
+from tests.runtime.test_intent_capacity import reasoning_only_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.modules.storage.internal.application.contexts import ContextService
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
@@ -43,7 +43,7 @@ async def test_early_provider_truncation_does_not_claim_the_configured_capacity_
     )
     error = next(item["error"] for item in attempts.items if item["kind"] == "graph")
     assert "reached its declared output capacity" not in error["message"]
-    assert error["details"]["output_budget_tokens"] == 128000
+    assert error["details"]["max_output_tokens"] == 128000
     assert error["details"]["reported_output_tokens"] == reported_tokens
     assert error["details"]["progress_retained"] is True
     recovery = requests[1]["messages"][-1]["content"]
@@ -71,7 +71,7 @@ async def test_request_and_context_use_declared_model_capacity(
 
     transport(execution, respond)
     accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("request-budget"))
+    await driver.execute(await runs.claim("request-capacity"))
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert len(requests) == 1
     assert (
@@ -85,6 +85,7 @@ async def test_request_and_context_use_declared_model_capacity(
     context = await ContextService(runs.database).get(session_id=session)
     assert context.max_output_tokens == expected
     assert context.max_input_tokens == 1000000 - expected
+    assert not any("differs from model capability" in item.message for item in context.diagnostics)
     frozen = await runs.configuration(accepted.id)
     assert frozen.model_binding.profile.max_output_tokens == 384000
 
@@ -114,7 +115,7 @@ async def test_truncated_response_retries_once_at_native_capacity(execution, pro
 
     transport(execution, respond)
     accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("request-budget-retry"))
+    await driver.execute(await runs.claim("request-capacity-retry"))
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert len(requests) == 2
     limits = [
@@ -164,7 +165,7 @@ async def test_recovery_preserves_completed_tools_and_never_executes_truncated_c
 
     transport(execution, respond)
     accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("request-budget-tools"))
+    await driver.execute(await runs.claim("request-capacity-tools"))
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert len(requests) == 4
     assert (root / "completed.txt").read_text() == "saved"
@@ -196,12 +197,12 @@ async def test_recovery_is_bounded_and_rechecks_the_shared_window(
 
     transport(execution, respond)
     accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("request-budget-boundary"))
+    await driver.execute(await runs.claim("request-capacity-boundary"))
     assert (await runs.get(accepted.id)).status == status
     assert len(requests) == expected_requests
 
 
-async def test_structured_budget_exhaustion_recovers_when_gateway_reports_normal_stop(execution):
+async def test_structured_output_truncation_recovers_when_gateway_reports_normal_stop(execution):
     runs, driver, session, requests, path, document = execution
     profile = document["providers"]["test"]["definition"]["model_profiles"][0]
     profile.update(context_window_tokens=1000000, max_output_tokens=384000)
@@ -219,6 +220,6 @@ async def test_structured_budget_exhaustion_recovers_when_gateway_reports_normal
 
     transport(execution, respond)
     accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("request-budget-normal-stop"))
+    await driver.execute(await runs.claim("request-capacity-normal-stop"))
     assert (await runs.get(accepted.id)).status == "succeeded"
     assert [request["max_completion_tokens"] for request in requests] == [384000, 384000, 384000]

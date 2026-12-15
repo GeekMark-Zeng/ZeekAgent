@@ -73,7 +73,7 @@ def test_disabled_executor_does_not_advertise_a_command_backend(settings):
 
 
 @pytest.mark.parametrize("field", ["token_budget", "cost_budget"])
-def test_v1_configuration_rejects_hard_budgets_reserved_for_v2(field):
+def test_configuration_rejects_unsupported_limits(field):
     with pytest.raises(ValidationError) as error:
         AppSettings(limits={field: 100})
     assert error.value.errors()[0]["type"] == "extra_forbidden"

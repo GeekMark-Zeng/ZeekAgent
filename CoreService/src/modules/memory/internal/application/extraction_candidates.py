@@ -1,12 +1,11 @@
 """Freeze bounded, source-older facts before asking a model to identify replacements."""
 
-from langchain_core.messages import HumanMessage
-from langchain_core.messages.utils import count_tokens_approximately
+from collections.abc import Callable
+
 from pydantic import JsonValue
 
 from zeekagent.domain.memories import Memory
 from zeekagent.domain.memory_extraction import MemoryExtractionPayload
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.memory.internal.application.memories import MemoryService
 
 
@@ -21,7 +20,10 @@ def describe(memory: Memory) -> dict[str, JsonValue]:
 
 
 async def candidates(
-    service: MemoryService, payload: MemoryExtractionPayload, source_ids: set[str], budget: int
+    service: MemoryService,
+    payload: MemoryExtractionPayload,
+    source_ids: set[str],
+    fits: Callable[[list[Memory]], bool],
 ) -> list[Memory]:
     records = [item for item in payload.messages if item.id in source_ids]
     query = " ".join(
@@ -41,7 +43,6 @@ async def candidates(
     for item in found:
         if item.updated_at >= newest_source or item.status != "active":
             continue
-        serialized = canonical_json([describe(memory) for memory in [*selected, item]])
-        if count_tokens_approximately([HumanMessage(content=serialized)]) <= budget:
+        if fits([*selected, item]):
             selected.append(item)
     return selected

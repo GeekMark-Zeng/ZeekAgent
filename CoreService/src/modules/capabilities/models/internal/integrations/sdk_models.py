@@ -29,7 +29,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import Field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import requested_output_tokens
+from zeekagent.domain.model_capacity import requested_output_tokens
 from zeekagent.domain.providers import ModelBinding, ProviderDefinition
 from zeekagent.modules.capabilities.models.internal.integrations.runpod_jobs import RunPodAttempt
 from zeekagent.modules.capabilities.models.internal.integrations.sdk_environments import (

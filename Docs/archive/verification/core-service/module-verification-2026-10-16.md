@@ -21,7 +21,7 @@ reviewed: 2026-10-16
 | UltraBuild 安全切换为 Build 后继续发布、只读检查、接受和完成；不开放公开 developer 派发，沿用同一开发目标 | Build 续检测试（旧引用 `../../../CoreService/tests/runtime/test_module_pipeline_handoff.py`，本次已移除） |
 | Build 调度只接纳服务管理且无可写路径的验证任务；撤销派发权、关闭和交接阻止后续启动 | [协调器测试](../../../../CoreService/tests/runtime/test_agent_task_coordinator.py)、[调度边界测试](../../../../CoreService/tests/runtime/test_async_scheduler_edges.py) |
 | 就绪检查可以提前运行，连续被超越三次的开发任务仍获得名额 | [就绪队列测试](../../../../CoreService/tests/runtime/test_agent_task_coordinator.py) |
-| 工具目录、禁止子 Agent 协调、双向模式交接的只读权限上限与协调输出预算 | [角色定义](../../../../CoreService/tests/configuration/test_agent_definitions.py)、协作权限（旧引用 `../../../CoreService/tests/configuration/test_collaboration_modes.py`，本次已移除）、模式交接（旧引用 `../../../CoreService/tests/runtime/test_mode_handoffs.py`，本次已移除）、[输出预算](../../../../CoreService/tests/runtime/test_step_output_budget.py) |
+| 工具目录、禁止子 Agent 协调、双向模式交接的只读权限上限与协调输出预算 | [角色定义](../../../../CoreService/tests/configuration/test_agent_definitions.py)、协作权限（旧引用 `../../../CoreService/tests/configuration/test_collaboration_modes.py`，本次已移除）、模式交接（旧引用 `../../../CoreService/tests/runtime/test_mode_handoffs.py`，本次已移除）、[输出预算](../../../../CoreService/tests/runtime/test_tool_output_capacity.py) |
 
 图执行使用确定性模型替身，但运行真实 LangGraph、持久子任务调度、原生工具入口、快照及报告校验。交错场景通过执行事件确认审查与后续开发重叠，不以提示词中的承诺作为通过证据。没有用这些测试续跑、停止或删除用户现有的真实任务。
 

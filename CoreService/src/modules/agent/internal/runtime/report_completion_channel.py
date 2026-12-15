@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.modules.execution.api.output_budget import output_truncated, usable_response
+from zeekagent.modules.execution.api.response_completion import output_truncated, usable_response
 
 
 def inspection_verdict_request(

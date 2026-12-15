@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-22
+reviewed: 2026-12-15
 ---
 
 # 任务历史检索与压缩后的原文恢复
@@ -40,7 +40,7 @@ flowchart TD
 
 ## 1. 先检索，再沿用原有关系判断
 
-[agent/application/development_candidates.py](../../../CoreService/src/modules/agent/internal/application/development_candidates.py) 使用已有 Unicode 规范化及中英文全文索引，检索同会话、当前上下文 epoch 中完成的用户正文，再结合完整目标说明进行本地排序。较早的任务名称、路径、在后续用户消息中确定的别名都可成为证据。返回最多 12 个候选和少量带消息 ID／版本／指纹的相关段落；这些是关系导航材料的范围，不是 Agent Token 预算。
+[agent/application/development_candidates.py](../../../CoreService/src/modules/agent/internal/application/development_candidates.py) 使用已有 Unicode 规范化及中英文全文索引，检索同会话、当前上下文 epoch 中完成的用户正文，再结合完整目标说明进行本地排序。较早的任务名称、路径、在后续用户消息中确定的别名都可成为证据。返回最多 12 个候选和少量带消息 ID／版本／指纹的相关段落；这些限制仅用于历史导航预览。
 
 仍只使用原有一次关系模型调用，不额外调用检索模型或复核模型。低于 0.20 才使用已有确认界面。低置信度指向的旧目标不会因最近列表截断而消失。检索是词项匹配，不保证所有改写、同义指代都能命中；证据不足时应确认，不能把缺少旧任务材料当成新任务的充分理由。
 
@@ -56,7 +56,7 @@ flowchart TD
 
 [context/runtime/task_history_context.py](../../../CoreService/src/modules/context/internal/runtime/task_history_context.py) 在返回目标的主 Agent 中提供历史导航，位于实际模型窗口压缩之前，因此导航占用也计入模型容量检查。第一次读取已有目标的可见用户及主 Agent 文本，生成不可变 `task_history` 文本产物，固定消息 ID、版本、指纹及原文读取位置。它不包含子 Agent 私有消息、隐藏推理或工具原始数据。
 
-导航包含最初需求、近期结论和与当前问题匹配的少量原文片段。已经完整出现在当前输入中的消息不再重复附带片段，仅保留读取位置。需要准确核对时，用现有 `read_artifact` 的 `artifact_id`、`offset`、`max_chars` 读取原文；长消息按现有每页 16,384 字符上限分页，并提供消息完整长度。分页是读取粒度，不是模型输出预算。
+导航包含最初需求、近期结论和与当前问题匹配的少量原文片段。已经完整出现在当前输入中的消息不再重复附带片段，仅保留读取位置。需要准确核对时，用现有 `read_artifact` 的 `artifact_id`、`offset`、`max_chars` 读取原文；长消息按现有每页 16,384 字符上限分页，并提供消息完整长度。分页只决定一次读取的范围。
 
 完全重复的词组在导航预览中用词组和重复次数表示，完整原文及指纹不变。这种展示缩减只作用于导航，不截断当前输入、不限制模型生成，也不替代精确原文读取。
 

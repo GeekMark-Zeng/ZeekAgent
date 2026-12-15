@@ -115,7 +115,7 @@ it("shows the captured execution environment, truncation and provenance for a ch
             shell_availability_probed: false,
             shell_working_directory: "/workspace",
             file_tool_root: "C:/copies/run",
-            budget_truncated: true,
+            overview_shortened: true,
             root_entries: [{ path: "src", kind: "directory" }],
             manifests: [{ path: "package.json", digest: "sha256:manifest" }],
           },
@@ -139,7 +139,7 @@ it("shows the captured execution environment, truncation and provenance for a ch
   expect(brief.textContent).toContain("sha256:manifest");
 });
 it("shows an omitted brief without inventing project facts or an included status", () => {
-  show([{ code: "project_brief_omitted", details: { budget_tokens: 32 } }]);
+  show([{ code: "project_brief_omitted", details: { available_input_tokens: 32 } }]);
   expect(screen.getByText("Project brief omitted")).toBeTruthy();
   expect(screen.getByText("32", { selector: "dd" })).toBeTruthy();
   expect(screen.queryByText("Included in model input")).toBeNull();

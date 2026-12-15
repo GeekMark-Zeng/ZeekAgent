@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-11-25
+reviewed: 2026-12-15
 ---
 
 # Provider、模型与 SDK
@@ -48,7 +48,7 @@ reviewed: 2026-11-25
 | `name` | 发送给目标服务的模型、部署或路由 ID，具体含义依接入而定。 |
 | `context_window_tokens` | 正整数；默认表示共享输入与输出的总窗口，必须大于输出上限。显式独立输入类型时表示提供方声明的输入容量。 |
 | `context_window_kind` | `shared`（默认）或 `input`（独立输入）。仅按提供方明确能力选择，不从模型名称猜测或擅自增加容量。 |
-| `max_output_tokens` | 模型最大输出能力。当前可用性验证阶段直接作为单次请求上限和输出预留，计入输出的思考也占该容量；没有额外的阶段 Token 额度。 |
+| `max_output_tokens` | 模型最大输出能力。请求使用本路线的声明值，计入输出的推理也占用该容量。 |
 | `vision` / `image_media_types` | 用户声明的图片能力和适用类型，不从模型名称猜测。 |
 | `tool_calling` | 实际支持工具调用。 |
 | `structured_output` | 实际支持该接入所要求的结构化输出；仅支持 JSON Object 不自动等于严格 JSON Schema。 |
@@ -57,7 +57,7 @@ reviewed: 2026-11-25
 | `reasoning_effort_levels` | 用户声明支持的档位，空列表表示未知。有声明时强度必须属于列表，档位不可重复。 |
 | `capability_source` | 区分 declared/discovered/tested 来源；客户端手工修改模型保存为 declared。 |
 
-当前可用性验证阶段已删除应用层 Token 额度。请求直接使用模型声明的最大输出能力；例如共享总窗口 1,000,000、最大输出 384,000，本阶段输入容量为 616,000。阶段、思考强度和摘要不再分配单独额度。完整列表及保留的容量校验见[历史 Token 预算移除记录](../archive/implementation/core-service/token-budget-removal.md)。明确独立输入／输出的模型使用 `context_window_kind=input`，不要直接拼成共享窗口；既有模型默认共享，不自动改变配置。
+例如共享窗口 1,000,000、最大输出 384,000，可用输入为 616,000。明确独立输入／输出的模型使用 `context_window_kind=input`，不要直接拼成共享窗口；既有模型默认共享，不自动改变配置。
 
 思考强度采用小写字母开头、长度 1–32 的字母/数字/下划线/连字符。配置强度或档位需要开启思考能力；关闭能力同时清除强度设置。SDK 与厂商实际支持的档位仍需单独确认，UI 的常用选项不是在线探测结果。
 
@@ -168,7 +168,7 @@ SDK 下载代理与模型请求代理是两条路径：安装入口的代理环�
 | Watsonx | API 版本、项目或空间、基础模型/部署及 IAM/Bearer 认证。 |
 | OCI | compartment、方言、认证模式、profile 路径及服务目标。 |
 | Kalibr | goal、tenant、已配置 Provider/模型的路由映射。 |
-| SpendGuard | `local://spendguard`、底层模型引用、预算和外部 Sidecar。 |
+| SpendGuard | `local://spendguard`、底层模型引用和外部 Sidecar 授权配置。 |
 | Apple | `local://apple-foundation-models`、system 模型和兼容 Mac 环境。 |
 
 | 身份来源 | 凭据/前置条件 |

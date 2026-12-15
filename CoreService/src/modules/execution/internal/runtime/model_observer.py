@@ -15,7 +15,7 @@ from pydantic import JsonValue
 from zeekagent.domain.context_calibration import ImageCalibration, ImageInputs
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.model_budgets import requested_input_capacity, requested_output_tokens
+from zeekagent.domain.model_capacity import requested_input_capacity, requested_output_tokens
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.output_rates import ModelRetryNotice, RetryReason
 from zeekagent.domain.providers import ModelProfile
@@ -152,7 +152,7 @@ class ObservedModelCall:
     image_inputs: ImageInputs = field(default_factory=dict)
     image_adjustment: int = 0
     calibration_revision: str | None = None
-    output_budget_tokens: int | None = None
+    request_output_tokens: int | None = None
     structured_output: bool = False
     message_id: str | None = None
     output: AIMessage | None = None
@@ -303,7 +303,7 @@ class ModelObserver(AsyncCallbackHandler):
         )
         contract = output_contract_diagnostic(parameters, messages)
         profile = self.model_profiles.get(model_ref) if isinstance(model_ref, str) else None
-        output_budget = (
+        requested_output = (
             requested_output_tokens(profile, parameters) if profile is not None else None
         )
         limit = requested_input_capacity(profile, parameters) if profile else None
@@ -369,7 +369,7 @@ class ModelObserver(AsyncCallbackHandler):
             measured.details["discoverable_tools"] = (
                 sorted(discovery) if "search_tools" in estimate.tool_names else []
             )
-        purpose = (kwargs.get("metadata") or {}).get("zeek_output_purpose", "agent")
+        purpose = (kwargs.get("metadata") or {}).get("zeek_model_purpose", "agent")
         stage = current_model_stage.get()
         measured.details["activity"] = (
             purpose
@@ -387,26 +387,6 @@ class ModelObserver(AsyncCallbackHandler):
         diagnostics = [
             *(injection.diagnostics if injection is not None else []),
             measured,
-            *(
-                [
-                    Diagnostic(
-                        code="model_output_budget",
-                        severity="info",
-                        message="The request output allowance differs from model capability; "
-                        "input capacity reserves the actual allowance, including reasoning.",
-                        details={
-                            "model_max_output_tokens": profile.max_output_tokens,
-                            "request_output_tokens": output_budget,
-                            "max_input_tokens": limit,
-                            "purpose": (kwargs.get("metadata") or {}).get(
-                                "zeek_output_purpose", "agent"
-                            ),
-                        },
-                    )
-                ]
-                if profile is not None
-                else []
-            ),
             *([contract] if contract is not None else []),
             *[
                 Diagnostic(
@@ -431,7 +411,7 @@ class ModelObserver(AsyncCallbackHandler):
             initial = self.first_request() if self.first_request is not None else None
             await self.contexts.capture(
                 registration,
-                output_budget_tokens=output_budget,
+                request_output_tokens=requested_output,
                 model_profile=profile,
                 model_ref=model_ref,
                 message_sources=message_sources,
@@ -466,7 +446,7 @@ class ModelObserver(AsyncCallbackHandler):
                     image_inputs=estimate.image_inputs,
                     image_adjustment=estimate.image_adjustment,
                     calibration_revision=revision,
-                    output_budget_tokens=output_budget,
+                    request_output_tokens=requested_output,
                     structured_output=contract is not None,
                     message_id=receipt.message_id,
                     tool_names=estimate.tool_names,

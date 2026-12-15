@@ -6,7 +6,6 @@ from sqlalchemy import insert, select, update
 
 from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError, SteeringBoundary
-from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.model_capacity import input_capacity
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
@@ -73,7 +72,7 @@ class ContextService:
         estimated_tokens: int,
         diagnostics: list[Diagnostic],
         model_profile: ModelProfile | None = None,
-        output_budget_tokens: int | None = None,
+        request_output_tokens: int | None = None,
         checkpoint_sources: list[CheckpointRef] | None = None,
         skill_names: list[str] | None = None,
         skill_sources: list[ContextSource] | None = None,
@@ -153,10 +152,8 @@ class ContextService:
                 None,
             )
             now = utc_now()
-            output_budget = (
-                output_budget_tokens or OutputBudgetPolicy().tokens(profile)
-                if profile is not None
-                else None
+            output_capacity = (
+                request_output_tokens or profile.max_output_tokens if profile is not None else None
             )
             context = Context(
                 id=new_id("context"),
@@ -185,14 +182,14 @@ class ContextService:
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,
                 max_input_tokens=input_capacity(
-                    profile.context_window_tokens, output_budget, profile.context_window_kind
+                    profile.context_window_tokens, output_capacity, profile.context_window_kind
                 )
-                if profile is not None and output_budget is not None
+                if profile is not None and output_capacity is not None
                 else None,
                 context_window_tokens=profile.context_window_tokens
                 if profile is not None
                 else None,
-                max_output_tokens=output_budget,
+                max_output_tokens=output_capacity,
                 reasoning_effort=profile.reasoning_effort if profile is not None else None,
                 diagnostics=diagnostics,
             )

@@ -59,12 +59,12 @@ def replies(payload):
     ]
 
 
-async def test_first_request_estimates_drop_without_changing_the_task_or_output_budget(
+async def test_first_request_estimates_drop_without_changing_the_task_or_output_capacity(
     execution, tmp_path
 ):
     runs, driver, *_ = execution
     measurements = {}
-    budgets = set()
+    capacities = set()
     for label, mode, disabled in (
         (
             "baseline",
@@ -97,7 +97,7 @@ async def test_first_request_estimates_drop_without_changing_the_task_or_output_
         calls = await execute(execution, session, mode=mode, token=label)
         assert len(calls) == 1
         assert OBJECTIVE in str(calls[0]["messages"])
-        budgets.add(calls[0].get("max_completion_tokens", calls[0].get("max_tokens")))
+        capacities.add(calls[0].get("max_completion_tokens", calls[0].get("max_tokens")))
         context = await ContextService(runs.database).get(session_id=session)
         estimate = next(
             d.details for d in context.diagnostics if d.code == "context_token_estimate"
@@ -108,7 +108,7 @@ async def test_first_request_estimates_drop_without_changing_the_task_or_output_
             len(names(calls[0])),
         )
         print(label, measurements[label], sorted(names(calls[0])))
-    assert len(budgets) == 1
+    assert len(capacities) == 1
     for label in ("standard", "sim"):
         assert measurements[label][0] < measurements["baseline"][0] * 0.50
         assert measurements[label][1] < measurements["baseline"][1] * 0.40

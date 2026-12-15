@@ -172,7 +172,7 @@ Studio 的「停止并删除」先调用 `GET /sessions/{id}/activity` 展示关
 |---|---|
 | [context.py](../../../../CoreService/src/modules/context/internal/runtime/context.py) | 历史/摘要的输入投影 |
 | [continuation.py](../../../../CoreService/src/modules/agent/internal/runtime/continuation.py) | 检查点与工具归属恢复、无效工具历史处理 |
-| [model_budgets.py](../../../../CoreService/src/domain/model_budgets.py) / [output_budget.py](../../../../CoreService/src/modules/execution/internal/runtime/output_budget.py) | 请求预算、用量反馈、截断恢复 |
+| [model_capacity.py](../../../../CoreService/src/domain/model_capacity.py) / [response_completion.py](../../../../CoreService/src/modules/execution/internal/runtime/response_completion.py) | 请求预算、用量反馈、截断恢复 |
 | [model_observer.py](../../../../CoreService/src/modules/execution/internal/runtime/model_observer.py) | 实际请求与来源捕获 |
 | [skill_context.py](../../../../CoreService/src/modules/agent/internal/runtime/skill_context.py) | 渐进/显式技能正文 |
 | [message_versions.py](../../../../CoreService/src/modules/storage/internal/persistence/message_versions.py) | 流式头与冻结版本 |

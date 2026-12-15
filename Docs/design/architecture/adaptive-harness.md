@@ -21,7 +21,7 @@ reviewed: 2026-12-15
 - [简单路径](../../../CoreService/src/modules/agent/internal/runtime/direct_intent.py)只处理确定的单一请求。两种模式均可直接解释上一条答复、只读分析一个明确文本文件。极简还能处理特定自我介绍问题和受限的字面替换。文件问题只提供读取与上下文工具。页面文案变更仍生成渲染要求。附加条件、敏感操作、Goal、委托任务和强制意图分析继续走对应检查。
 - [工具选择](../../../CoreService/src/modules/agent/internal/runtime/tool_selection.py)从已经通过策略和权限过滤的候选中选择。标准按任务预载常用能力，极简压缩启动集合，省去默认长期记忆、技能目录及自主委派。已明确要求的技能、必要委派与独立验收仍可执行。专用执行器按各自契约工作。
 - 模型通过 `search_tools` 查找能力。明确加载后在下一次请求提供仍可用的声明。同一批中猜测出的工具调用没有执行资格。检查点保留原调用所属的工具视图。重新取得工具时再检查当前授权、工作区、输入版本和执行代次。
-- [资源反馈](../../../CoreService/src/modules/context/internal/runtime/resource_feedback.py)在合适的调用位置提供简短观测。工具失败按具体原因返回处理线索。两者都不自动改用另一种模式，不缩减用户配置的资源预算。
+- [资源反馈](../../../CoreService/src/modules/context/internal/runtime/resource_feedback.py)在合适的调用位置提供简短观测。工具失败按具体原因返回处理线索。两者都沿用任务创建时选定的模式和模型能力。
 
 ## 长任务的工作视图
 
