@@ -25,4 +25,20 @@ reviewed: 2026-12-16
 | `zeekagent-studio.exe` | `340fee1e6e82d02f553b0f3e7feee57b3f255bf08b0662f08e44df763bb84b24` |
 | `resources/app.asar` | `6798957826c4196f8c33393c31c8cb0eeddb585d362f3c4e010bede47b8406cb` |
 
-随包服务 `sourceHash` 为 `8e1b5c18b4bc7419a743a7ac9f47ce00babba0bde75256c47485d97361f4270c`。本页只描述这次打包的字节。
+随包服务 `sourceHash` 为 `8e1b5c18b4bc7419a743a7ac9f47ce00babba0bde75256c47485d97361f4270c`。上表对应八份实模使用的版本。
+
+## 后续修复构建
+
+实测对照结束后，以 `87ce19a` 的生产源码重建随包服务和客户端，在独立的 `.dev/studio-client/releases/final-1216` 输出 Windows x64 解包版及 NSIS。沿用同一套配置，仅重定向输出目录。四项归档与安全开关检查再次通过。单独启用 `STUDIO_INSTALL_SDK=1`，在全新临时目录安装随包 OpenAI SDK，复查时返回相同的运行环境引用。整个过程没有发送额外的模型请求。
+
+内嵌 7z 的完整性测试通过，20,417 个文件共 981,503,712 字节，逐项核对解包目录的路径、长度和 CRC 均一致。主 EXE、ASAR 和运行时标识逐个与安装包内文件核对 SHA-256。与实测构建相比，少的 386 个条目均为 `.pyc` 缓存。除缓存外仅 12 个改动过的服务源码和 3 个生成的清单或标识内容有变化。未移除运行依赖。实测使用的是上表基线，未用新构建重开付费任务。
+
+在最终解包版内使用随包 Python 的 `-I -B` 导入实际 Core、HyperAgent 和 SDK 路由，核对两套冻结适配身份。以只读连接回放修复题的 105 个浏览器进程和 13 条预检拒绝，435 条断言均归入预期的宽度组，10 个失败进程和 5 个无断言进程均未生成视口分组。
+
+| 文件或标识 | SHA-256 |
+|---|---|
+| `ZeekAgent-Studio-0.1.0-x64-setup.exe` | `cfc61ffa938325bdb015b87993e7f8161960c388a4270bffb0a353c300f9bcfd` |
+| `zeekagent-studio.exe` | `340fee1e6e82d02f553b0f3e7feee57b3f255bf08b0662f08e44df763bb84b24` |
+| `resources/app.asar` | `6798957826c4196f8c33393c31c8cb0eeddb585d362f3c4e010bede47b8406cb` |
+| `resources/core-runtime/studio-runtime.json` | `8ff948f50a499db90c108fa3912170f221879a9b66515db3690229b7ef1c3921` |
+| 随包服务 `sourceHash` | `20458a65fcaaed47a91bf27550693569694b5b6803f537897dc07ec4a9be66de` |

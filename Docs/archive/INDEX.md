@@ -443,7 +443,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 | [双模式与主动上下文改造验证记录](verification/shared/harness-2026-12-15.md) | historical | 2026-12-15 | ddeca513f669 |
 | [标准与极简实机复验 · 会议室、七工作区](verification/shared/harness-retest-2026-12-16.md) | historical | 2026-12-16 | 41885ccfb161 |
 | [Qwen 与 QwQ 依赖和恢复验证](verification/shared/sdk-routes-2026-12-16.md) | historical | 2026-12-16 | a1145268cb1a |
-| [Windows 打包链与产物核对](verification/shared/windows-packaging-2026-12-16.md) | historical | 2026-12-16 | 7af099f6afc8 |
+| [Windows 打包链与产物核对](verification/shared/windows-packaging-2026-12-16.md) | historical | 2026-12-16 | 842c2ab62b01 |
 
 ## verification/studio-client
 
