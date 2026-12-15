@@ -35,6 +35,9 @@ READS = frozenset(
         "read_artifact",
     }
 )
+NAVIGATION = frozenset(
+    {"list_directory", "search_content", "search_files", "git_status", "git_log"}
+)
 PROCESSES = frozenset({"run_validation", "run_browser", "get_process"})
 EDITABLE = READS | PROCESSES
 PAGE = 24
@@ -97,8 +100,9 @@ class HistoryUnit:
     id: str
     digest: str
     names: tuple[str, ...]
-    results: list[ToolMessage]
+    results: Sequence[ToolMessage | AIMessage]
     calls: AIMessage
+    category: str
     state: str = "active"
     summary: str = ""
     transaction: str = ""
@@ -111,8 +115,9 @@ class HistoryUnit:
     def inspection(self) -> dict[str, Any]:
         return {
             "id": self.id,
+            "category": self.category,
             "tools": list(dict.fromkeys(self.names)),
-            "calls": [r.tool_call_id for r in self.results][:8],
+            "calls": [r.tool_call_id for r in self.results if isinstance(r, ToolMessage)][:8],
             "state": self.state,
             "result_tokens_estimate": self.tokens,
         }
@@ -142,7 +147,8 @@ def _settled(name: str, result: ToolMessage) -> bool:
         isinstance(receipt, dict)
         and receipt.get("status") == "exited"
         and receipt.get("termination_reason") == "completed"
-        and receipt.get("exit_code") == 0
+        and type(receipt.get("exit_code")) is int
+        and receipt["exit_code"] == 0
         and bool(receipt.get("process_id") or receipt.get("id"))
         and not receipt.get("error")
         and isinstance(receipt.get("assertion_references", []), list)
@@ -158,12 +164,14 @@ def _source_key(
     records: Mapping[str, ContextRecord],
     aliases: Mapping[str, str],
     owner: ContextOwner,
+    *,
+    turn_id: str | None = None,
 ) -> str | None:
     sources: list[JsonValue] = []
     for msg in group:
         key = msg.id or ""
         record = records.get(aliases.get(key, key))
-        if not key or not record or record.turn_id != owner.turn_id:
+        if not key or not record or record.turn_id != (turn_id or owner.turn_id):
             return None
         sources.append([record.id, record.version, record.content_digest])
     return content_digest({"owner": owner.fields(), "sources": sources})
@@ -192,6 +200,72 @@ def _revision(fields: dict[str, Any]) -> str:
     return "W" + content_digest(fields)[7:31]
 
 
+def _public_text(message: AIMessage, source: ContextRecord) -> bool:
+    """Only already-visible assistant prose. Never alter native reasoning or tool state."""
+    return (
+        source.role == "assistant"
+        and not source.artifact_ids
+        and not message.tool_calls
+        and not message.invalid_tool_calls
+        and not message.response_metadata
+        and not message.name
+        and not (message.additional_kwargs.keys() - {"zeek_workflow_stage"})
+        and bool(message.text.strip())
+        and all(block.get("type") == "text" for block in message.content_blocks)
+    )
+
+
+def _note(
+    message: AnyMessage,
+    records: Mapping[str, ContextRecord],
+    owner: ContextOwner,
+    settled_turns: frozenset[str],
+    latest_turn: str | None,
+) -> HistoryUnit | None:
+    if not isinstance(message, AIMessage) or message.tool_calls or not message.id:
+        return None
+    record = records.get(message.id)
+    if (
+        not record
+        or not record.turn_id
+        or record.id != message.id
+        or not _public_text(message, record)
+    ):
+        return None
+    if record.turn_id in settled_turns and record.turn_id not in (owner.turn_id, latest_turn):
+        category = "discussion"
+    elif (
+        record.turn_id == owner.turn_id
+        and record.invocation_id == owner.invocation_id
+        and message.additional_kwargs.get("zeek_workflow_stage") in ("implementation", "repair")
+    ):
+        category = "phase_notes"
+    else:
+        return None
+    source = _source_key([message], records, {}, owner, turn_id=record.turn_id)
+    assert source is not None
+    return HistoryUnit("G" + source[7:27], source, (), [message], message, category)
+
+
+def _category(names: tuple[str, ...]) -> str:
+    if all(name in NAVIGATION for name in names):
+        return "exploration"
+    if "run_browser" in names:
+        return "browser"
+    if PROCESSES.intersection(names):
+        return "validation"
+    return "sources"
+
+
+def _verified(name: str, result: ToolMessage) -> bool:
+    """A validation exit or explicit browser assertions, never a model-written phase label."""
+    if name not in {"run_validation", "run_browser"}:
+        return False
+    # _settled already checked the envelope, exit and actual assertion outcomes.
+    receipt = json.loads(result.text)
+    return name == "run_validation" or bool(receipt.get("assertion_references"))
+
+
 @dataclass
 class WorkingContext:
     owner: ContextOwner
@@ -202,6 +276,7 @@ class WorkingContext:
     protected_groups: int = 0
     discarded: int = 0
     last_action: str = ""
+    checked_boundary: bool = False
 
     @classmethod
     def read(
@@ -211,11 +286,32 @@ class WorkingContext:
         records: Mapping[str, ContextRecord],
         aliases: Mapping[str, str],
         allowed: frozenset[str] = EDITABLE,
+        settled_turns: frozenset[str] = frozenset(),
     ) -> "WorkingContext":
         """Rebuild from complete native groups only. Missing or corrupt edits reveal no new data."""
         current = cls(owner, _revision(owner.fields()))
         recent: dict[str, HistoryUnit] = {}
+        exploration: list[HistoryUnit] = []
+        observations: list[HistoryUnit] = []
+        latest_turn = next(
+            (
+                record.turn_id
+                for msg in reversed(messages)
+                if isinstance(msg, AIMessage)
+                and not msg.tool_calls
+                and (record := records.get(msg.id or ""))
+                and record.turn_id in settled_turns
+            ),
+            None,
+        )
         for group in native_groups(messages):
+            entry = _note(group[0], records, owner, settled_turns, latest_turn)
+            if entry is not None:
+                if entry.category == "discussion":
+                    current.units[entry.id] = entry
+                else:
+                    observations.append(entry)
+                continue
             pair = _paired(group, owner)
             if not pair:
                 current.protected_groups += 1
@@ -238,12 +334,12 @@ class WorkingContext:
                 else:
                     current.discarded += 1
                 continue
+            ordered = sorted_by_call(first, results)
             if (
                 not source
                 or not set(names) <= (allowed & EDITABLE)
                 or not all(
-                    _settled(name, result)
-                    for name, result in zip(names, sorted_by_call(first, results), strict=True)
+                    _settled(name, result) for name, result in zip(names, ordered, strict=True)
                 )
             ):
                 current.protected_groups += 1
@@ -253,16 +349,32 @@ class WorkingContext:
                             current.protected_sources[result.id] = "protected_result"
                 continue
             key = "G" + source[7:27]
-            unit = HistoryUnit(key, source, names, sorted_by_call(first, results), first)
+            category = _category(names)
+            unit = HistoryUnit(key, source, names, ordered, first, category)
+            if category == "exploration":
+                exploration.append(unit)
+            elif len(names) == 1 and _verified(names[0], results[0]):
+                if messages[-1] is results[0] and (observations or exploration):
+                    current.checked_boundary = True
+                for previous_entry in exploration:
+                    if previous_entry.state == "active" and any(
+                        len(result.text) > 512 for result in previous_entry.results
+                    ):
+                        previous_entry.state = "automatic"
+                        previous_entry.automatic = "checked_phase"
+                exploration.clear()
+                current.units.update((entry.id, entry) for entry in observations)
+                observations.clear()
             current.units[key] = unit
             if len(names) == 1:
                 current._reduce_duplicate(unit, recent)
+        current.protected_groups += len(observations)
         return current
 
     def _reduce_duplicate(self, unit: HistoryUnit, recent: dict[str, HistoryUnit]) -> None:
         name = unit.names[0]
         result = unit.results[0]
-        if name in {"list_directory", "search_content", "search_files", "git_status", "git_log"}:
+        if name in NAVIGATION:
             identity = content_digest([name, unit.calls.tool_calls[0]["args"], result.text])
             reason = "duplicate_result"
             minimum = 512

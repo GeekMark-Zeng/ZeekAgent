@@ -21,6 +21,8 @@ class ContextRecord:
     content_digest: str
     turn_id: str | None
     artifact_ids: list[str]
+    role: str | None = None
+    invocation_id: str | None = None
 
 
 async def context_records(
@@ -44,15 +46,20 @@ async def context_records(
             snapshot["content_digest"].as_string(),
             history.messages.c.turn_id,
             references,
+            history.messages.c.role,
+            history.messages.c.invocation_id,
         )
         .where(
             history.session_messages.c.context_epoch == epoch,
             snapshot["status"].as_string() == "completed",
         )
     )
+    rows = await connection.execute(query)
     return {
-        identifier: ContextRecord(identifier, version, digest, turn, json.loads(artifacts))
-        for identifier, version, digest, turn, artifacts in await connection.execute(query)
+        identifier: ContextRecord(
+            identifier, version, digest, turn, json.loads(artifacts), role, invocation
+        )
+        for identifier, version, digest, turn, artifacts, role, invocation in rows
     }
 
 

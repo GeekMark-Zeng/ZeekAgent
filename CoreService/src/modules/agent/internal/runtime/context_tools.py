@@ -13,6 +13,7 @@ from zeekagent.modules.context.api.working_context import (
     ContextAction,
     ContextOwner,
     WorkingContext,
+    includes_conversation,
 )
 from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 
@@ -50,14 +51,19 @@ def register_context_tool(host: "FileToolMiddleware") -> None:
         if CONTROL not in allowed:
             raise ServiceError(ErrorCode.PERMISSION_DENIED, "Context access was revoked.", 403)
         epoch = host.configuration.context_epoch
-        records, scope = await host.web.artifacts.history.compression_inputs(host.run, epoch)
+        history = await host.web.artifacts.history.input_history(
+            host.run, epoch, prior_turns=includes_conversation(host.configuration)
+        )
         view = await asyncio.to_thread(
             WorkingContext.read,
             messages,
-            ContextOwner.current(host.run, host.observer.invocation_id, epoch, scope),
-            records,
+            ContextOwner.current(
+                host.run, host.observer.invocation_id, epoch, history.scope_version
+            ),
+            history.records,
             dict(host.observer.source_aliases),
             allowed,
+            history.settled_turns,
         )
         result = await asyncio.to_thread(view.respond, action, call.tool_call_id)
         await host.check_generation()
@@ -67,9 +73,9 @@ def register_context_tool(host: "FileToolMiddleware") -> None:
         name=CONTROL,
         handler=manage,
         args_schema=ContextAction,
-        description="Edit only your working view, one call alone. Inspect for group IDs, cost and "
-        "revision. Pass that revision and groups to archive completed results, summarize them "
-        "with a short factual summary, pin, unpin or restore the originals. No re-execution. "
-        "Never cite summaries as proof. User input, active work and errors are protected.",
+        description="Edit only your working view, one call alone. Use the revision and group IDs "
+        "from runtime data or inspect. Archive or summarize completed results and older replies, "
+        "pin, unpin or restore originals without re-execution. Never cite summaries as evidence. "
+        "User input, active work and errors are protected.",
         examples=[{"action": "inspect"}],
     )

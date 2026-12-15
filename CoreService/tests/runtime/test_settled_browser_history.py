@@ -89,15 +89,17 @@ async def test_projection_keeps_pixels_that_the_frozen_reader_cannot_decode(monk
     primary = primary.model_copy(
         update={"profile": primary.profile.model_copy(update={"image_media_types": ["image/jpeg"]})}
     )
+    from zeekagent.modules.storage.api.context_history import InputHistory
+
     service = SimpleNamespace(
         history=SimpleNamespace(
-            completed_inputs=AsyncMock(return_value=(records, {"old": {"succeeded"}}))
+            input_history=AsyncMock(return_value=InputHistory(records, None, frozenset({"old"})))
         )
     )
     observer = SimpleNamespace(context_diagnostics=[], source_aliases={}, invocation_id="owner")
     middleware = ContextToolMiddleware(
         service,
-        SimpleNamespace(session_id="session", turn_id="current"),
+        SimpleNamespace(id="run", generation=1, session_id="session", turn_id="current"),
         observer,
         0,
         100000,
@@ -105,6 +107,7 @@ async def test_projection_keeps_pixels_that_the_frozen_reader_cannot_decode(monk
             model_binding=primary,
             fallback_bindings=[],
             parent_agent_binding=None,
+            task_binding=None,
             workflow_parent=None,
             execution_scope_id=None,
         ),

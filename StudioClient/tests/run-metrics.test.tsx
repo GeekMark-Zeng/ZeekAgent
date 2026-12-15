@@ -60,6 +60,9 @@ const usage = {
     archived: 3,
     protected_groups: 7,
     reclaimable_tokens_estimate: 700,
+    reclaimable_sources: 480,
+    reclaimable_exploration: 220,
+    reclaimable_discussion: 0,
     saved_tokens_estimate: 300,
     last_action: "summarize",
   },
@@ -216,6 +219,19 @@ it("presents reversible working context within the session panel", () => {
   const card = screen.getByRole("region", { name: "Working context" });
   expect(within(card).getByText("Summarized by the agent")).toBeTruthy();
   expect(within(card).getByText("300")).toBeTruthy();
+});
+
+it("orders the recoverable source categories without displaying empty groups", () => {
+  mount({ panel: true });
+  const card = screen.getByRole("region", { name: "Working context" });
+  fireEvent.click(within(card).getByText("What can be archived?"));
+  const group = within(card).getByLabelText("Estimated reclaimable tokens");
+  expect([...group.querySelectorAll("dt")].map((item) => item.textContent)).toEqual([
+    "File and artifact reads", "Directory and search results",
+  ]);
+  expect(within(group).getByText("~480")).toBeTruthy();
+  expect(within(group).getByText("~220")).toBeTruthy();
+  expect(within(group).queryByText("Earlier replies")).toBeNull();
 });
 
 it("opens archived originals only on demand from the exact observed input", () => {

@@ -156,3 +156,126 @@ async def test_archiving_and_restoring_an_observation_keeps_the_real_execution(
         assert assistant_calls == [
             item["tool_call_id"] for item in request["messages"] if item["role"] == "tool"
         ]
+
+
+async def test_resource_directory_is_actionable_without_inspection_and_disappears_after_use(
+    execution, tmp_path
+):
+    import re
+
+    runs, driver, *_ = execution
+    driver.settings.working_copies.include = ["file.txt", "notes.txt"]
+    session = await workspace_session(execution, tmp_path / "project")
+    requests = []
+    source = "Long document describing the contract.\\n" * 95
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        requests.append(payload)
+        index = len(requests)
+        if index == 1:
+            action = ("write_file", {"path": "notes.txt", "content": source})
+        elif index == 2:
+            action = ("read_file", {"path": "notes.txt"})
+        elif index <= 8:
+            action = ("list_directory", {"path": ".", "limit": index})
+        elif index == 9:
+            directory = str(payload["messages"][-1]["content"])
+            selected = re.search(r"(G[0-9a-f]+) sources", directory)
+            revision = re.search(r"revision (W[0-9a-f]+)", directory)
+            if not selected or not revision:
+                return chat_stream()
+            action = (
+                "manage_context",
+                {
+                    "action": "archive",
+                    "revision": revision[1],
+                    "groups": [selected[1]],
+                },
+            )
+        else:
+            return chat_stream()
+        return tool_stream([action]).replace('"call_0"', f'"sample_{index}"')
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": OBJECTIVE}]},
+            harness_mode="sim",
+            development_action="new",
+        ),
+        "directory",
+    )
+    await driver.execute(await runs.claim("directory"))
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded", run.reason
+    assert len(requests) == 10
+    assert "largest active groups" in str(requests[8]["messages"][-1])
+    assert "Long document" not in str(requests[8]["messages"][-1])
+    assert "largest active groups" not in str(requests[-1]["messages"])
+    assert json.loads(tool_contents(requests[-1])[1])["kind"] == "archived"
+
+
+async def test_a_finished_older_reply_can_be_restored_without_touching_the_saved_conversation(
+    execution, tmp_path
+):
+    from tests.runtime.test_driver import accept
+    from tests.runtime.test_file_tools import messages
+
+    runs, driver, _, _, path, config = execution
+    config["settings"]["pipeline"] = {"intent": "off"}
+    path.write_text(json.dumps(config))
+    session = await workspace_session(execution, tmp_path / "project")
+    requests = []
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        requests.append(payload)
+        idx = len(requests)
+        if idx < 3:
+            return chat_stream().replace(
+                "Hello", "Unrelated details" if idx == 1 else "Latest reply"
+            )
+        if idx == 3:
+            args = {"action": "inspect"}
+        elif idx in {4, 5}:
+            result = json.loads(tool_contents(payload)[-1])
+            if not result.get("groups"):
+                return chat_stream()
+            args = {
+                "action": "archive" if idx == 4 else "restore",
+                "revision": result["revision"],
+                "groups": [result["groups"][0]["id"]] if idx == 4 else result["groups"],
+            }
+        else:
+            return chat_stream()
+        return tool_stream([("manage_context", args)]).replace('"call_0"', f'"sample_{idx}"')
+
+    transport(execution, respond)
+    for key in ("one", "two"):
+        accepted = await accept(runs, session, key)
+        await driver.execute(await runs.claim(key))
+        assert (await runs.get(accepted.id)).status == "succeeded"
+    saved = await messages(runs, session)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": OBJECTIVE}]},
+            harness_mode="sim",
+            development_action="continue",
+            development_id=accepted.development_id,
+        ),
+        "three",
+    )
+    await driver.execute(await runs.claim("three"))
+    result = await runs.get(accepted.body["run_id"])
+    assert result.status == "succeeded", result.reason
+    assert len(requests) == 6, [str(tool_contents(item))[:160] for item in requests]
+    assert "Unrelated details" in str(requests[2]["messages"])
+    assert "Unrelated details" not in str(requests[4]["messages"])
+    assert "Unrelated details" in str(requests[5]["messages"])
+    assert all("Latest reply" in str(req["messages"]) for req in requests[2:])
+    assert (await messages(runs, session))[: len(saved)] == saved

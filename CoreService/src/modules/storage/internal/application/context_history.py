@@ -1,8 +1,10 @@
 """Scoped history observations without exposing SQL tables or connections to consumers."""
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.context_summaries import ContextSummaryRecord
 from zeekagent.domain.resources import Message
@@ -17,6 +19,25 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 from zeekagent.modules.storage.internal.persistence.summary_tables import context_summaries
 from zeekagent.modules.storage.internal.persistence.task_constraints import read_scope, scope_id
 from zeekagent.modules.storage.internal.persistence.transactions import Database
+
+
+@dataclass(frozen=True)
+class InputHistory:
+    records: dict[str, ContextRecord]
+    scope_version: tuple[int, int] | None
+    settled_turns: frozenset[str]
+
+
+async def _settled_turns(
+    connection: AsyncConnection, session_id: str, current_turn_id: str
+) -> frozenset[str]:
+    query = (
+        select(runs.c.turn_id)
+        .where(runs.c.session_id == session_id, runs.c.turn_id != current_turn_id)
+        .group_by(runs.c.turn_id)
+        .having(func.min(runs.c.status) == "succeeded", func.max(runs.c.status) == "succeeded")
+    )
+    return frozenset((await connection.scalars(query)).all())
 
 
 class ContextHistoryQueries:
@@ -34,17 +55,11 @@ class ContextHistoryQueries:
 
     async def completed_inputs(
         self, session_id: str, epoch: int, current_turn_id: str
-    ) -> tuple[dict[str, ContextRecord], dict[str, set[str]]]:
+    ) -> tuple[dict[str, ContextRecord], frozenset[str]]:
         async with self._database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             records = await context_records(connection, session_id, epoch)
-            states: dict[str, set[str]] = {}
-            for turn, status in await connection.execute(
-                select(runs.c.turn_id, runs.c.status).where(
-                    runs.c.session_id == session_id, runs.c.turn_id != current_turn_id
-                )
-            ):
-                states.setdefault(turn, set()).add(status)
-        return records, states
+            return records, await _settled_turns(connection, session_id, current_turn_id)
 
     async def summary_inputs(
         self, artifact_id: str, session_id: str, epoch: int
@@ -143,10 +158,16 @@ class ContextHistoryQueries:
             row = (await connection.execute(query)).one_or_none()
         return (Usage.model_validate(row[0] or {}), row[1], row[2]) if row else None
 
-    async def compression_inputs(
-        self, run: Run, epoch: int
-    ) -> tuple[dict[str, ContextRecord], tuple[int, int] | None]:
+    async def input_history(
+        self, run: Run, epoch: int, *, prior_turns: bool = False
+    ) -> InputHistory:
         async with self._database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
             records = await context_records(connection, run.session_id, epoch)
             scope = await read_scope(connection, scope_id(run))
-        return records, (scope.sequence, scope.revision) if scope else None
+            settled = (
+                await _settled_turns(connection, run.session_id, run.turn_id)
+                if prior_turns
+                else frozenset()
+            )
+        return InputHistory(records, (scope.sequence, scope.revision) if scope else None, settled)

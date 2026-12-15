@@ -113,5 +113,11 @@ async def test_actual_main_input_is_separate_from_usage_and_never_exposes_payloa
     assert metrics.latest_input["project_tokens"] > 0
     assert metrics.latest_input["tool_tokens"] > 0
     assert metrics.working_context["groups"] == 1
+    assert metrics.working_context["reclaimable_sources"] > 0
+    assert (
+        metrics.working_context["reclaimable_sources"]
+        == metrics.working_context["reclaimable_tokens_estimate"]
+    )
+    assert "reclaimable_discussion" not in metrics.working_context
     encoded = json.dumps(metrics.model_dump(mode="json"))
     assert not any(v in encoded for v in ("copy content", "restricted", "file.txt", "read_file"))

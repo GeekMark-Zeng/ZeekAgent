@@ -216,6 +216,7 @@ function SourceGroup({
 const reasons = new Map([
   ["duplicate_result", "Repeated result"],
   ["earlier_success", "Earlier successful command"],
+  ["checked_phase", "Exploration before a successful check"],
   ["archived", "Archived by the agent"],
   ["summarized", "Summarized by the agent"],
   ["instruction", "Current user instruction"],
@@ -228,6 +229,7 @@ const archived = new Set([
   "summarized",
   "duplicate_result",
   "earlier_success",
+  "checked_phase",
 ]);
 
 export function WorkingSources({ context }: { context: RecordValue }) {

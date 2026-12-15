@@ -149,6 +149,46 @@ export function InputComposition({ input }: { input: RecordValue }) {
   );
 }
 
+const workingCategories = {
+  sources: "File and artifact reads",
+  exploration: "Directory and search results",
+  validation: "Validation output",
+  browser: "Browser observations",
+  discussion: "Earlier replies",
+  phase_notes: "Completed phase notes",
+};
+
+function WorkingBreakdown({ details }: { details: RecordValue }) {
+  const t = useTranslation();
+  const rows = Object.entries(workingCategories)
+    .map(([key, label]) => ({
+      label,
+      value: amount(details["reclaimable_" + key]) ?? 0,
+    }))
+    .filter(({ value }) => value > 0)
+    .sort((left, right) => right.value - left.value);
+  if (!rows.length) return null;
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  return (
+    <details className="working-categories">
+      <summary>{t("What can be archived?")}</summary>
+      <dl aria-label={t("Estimated reclaimable tokens")}>
+        {rows.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{t(label)}</dt>
+            <dd>
+              <span aria-hidden="true">
+                <i style={{ width: (value / total) * 100 + "%" }} />
+              </span>
+              <b>~{count(value)}</b>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 export function WorkingFacts({ details }: { details: RecordValue }) {
   const t = useTranslation();
   const action = actions[text(details.last_action)];
@@ -182,6 +222,7 @@ export function WorkingFacts({ details }: { details: RecordValue }) {
           <dd>{count(details.reclaimable_tokens_estimate)}</dd>
         </div>
       </dl>
+      <WorkingBreakdown details={details} />
       {savings !== null && savings > 0 && (
         <p className="usage-saving">
           {t("Estimated tokens saved by projection")} <b>{count(savings)}</b>

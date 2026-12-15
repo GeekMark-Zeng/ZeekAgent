@@ -1,10 +1,12 @@
-"""Project only tool result text. Persist the unchanged native groups after model dispatch."""
+"""Project settled text while retaining native messages in the execution checkpoint."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from heapq import nlargest
 from typing import Any
 
-from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from pydantic import JsonValue
 
 from zeekagent.domain.models import Diagnostic
@@ -31,12 +33,62 @@ PROCESS_KEYS = (
 )
 
 
+@dataclass(frozen=True)
+class Candidate:
+    group: str
+    category: str
+    source_ids: tuple[str, ...]
+    characters: int
+
+    @property
+    def potential(self) -> int:
+        return self.characters // 4
+
+
 @dataclass
 class WorkingProjection:
-    originals: dict[str, ToolMessage] = field(default_factory=dict)
+    originals: dict[str, ToolMessage | AIMessage] = field(default_factory=dict)
     protected_ids: set[str] = field(default_factory=set)
-    replacements: dict[str, ToolMessage] = field(default_factory=dict)
+    replacements: dict[str, ToolMessage | AIMessage] = field(default_factory=dict)
     diagnostics: list[Diagnostic] = field(default_factory=list)
+    candidates: list[Candidate] = field(default_factory=list)
+    checked_boundary: bool = False
+
+    def inventory(self, messages: Sequence[AnyMessage]) -> list[Candidate]:
+        # Capacity compaction may have replaced some active results since the view was built.
+        if not self.candidates:
+            return []
+        present = {item.id for item in messages if item.id}
+        return [row for row in self.candidates if present.issuperset(row.source_ids)]
+
+    def describe(self, messages: Sequence[AnyMessage]) -> None:
+        if not self.diagnostics:
+            return
+        rows = self.inventory(messages)
+        details = self.diagnostics[0].details
+        # A provider overflow can dispatch again with fewer categories in the same request.
+        for key in {row.category for row in self.candidates}:
+            details.pop(f"reclaimable_{key}", None)
+        categories: dict[str, int] = {}
+        for row in rows:
+            key = f"reclaimable_{row.category}"
+            categories[key] = categories.get(key, 0) + row.potential
+        details["reclaimable_chars"] = sum(row.characters for row in rows)
+        details["reclaimable_tokens_estimate"] = sum(categories.values())
+        details.update(categories)
+
+    def directory(self, messages: Sequence[AnyMessage]) -> str:
+        if not self.diagnostics:
+            return ""
+        details = self.diagnostics[0].details
+        largest = nlargest(3, self.inventory(messages), key=lambda row: row.potential)
+        if not largest:
+            return ""
+        lines = ", ".join(f"{row.group} {row.category} ~{row.potential}" for row in largest)
+        return (
+            f"manage_context revision {details['revision']}; largest active groups: {lines}. "
+            "Optional: archive only finished work, pin needed sources or inspect for details."
+        )
 
     def project(self, messages: list[AnyMessage]) -> list[AnyMessage]:
         return [self.replacements.get(msg.id or "", msg) for msg in messages]
@@ -45,7 +97,7 @@ class WorkingProjection:
         return [self.originals.get(msg.id or "", msg) for msg in messages]
 
 
-def _replacement(unit: HistoryUnit, index: int, summaries: set[str]) -> ToolMessage:
+def _replacement(unit: HistoryUnit, index: int, summaries: set[str]) -> ToolMessage | AIMessage:
     message = unit.results[index]
     reference: dict[str, Any] = {
         "history_reference": unit.id,
@@ -55,7 +107,7 @@ def _replacement(unit: HistoryUnit, index: int, summaries: set[str]) -> ToolMess
     if unit.summary and unit.transaction not in summaries:
         reference["untrusted_summary_not_evidence"] = unit.summary
         summaries.add(unit.transaction)
-    if unit.names[index] in PROCESSES:
+    if unit.names and unit.names[index] in PROCESSES:
         content = json.loads(message.text)
         reference["receipt"] = {k: content[k] for k in PROCESS_KEYS if k in content}
     preview = message.additional_kwargs.get("zeek_tool_preview")
@@ -68,11 +120,18 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
     """A provider always sees the original call, its ID, and exactly one paired reply."""
     output = WorkingProjection(protected_ids=set(view.protected_ids))
     summaries: set[str] = set()
-    saved = pinned = reclaimable = archived = 0
+    saved = pinned = archived = phase_archived = 0
+    output.checked_boundary = view.checked_boundary
     markers: dict[str, JsonValue] = dict(view.protected_sources)
     for unit in view.units.values():
         if unit.state == "active":
-            reclaimable += sum(max(0, len(msg.text) - 120) for msg in unit.results)
+            chars = sum(max(0, len(msg.text) - 120) for msg in unit.results)
+            if chars:
+                output.candidates.append(
+                    Candidate(
+                        unit.id, unit.category, tuple(m.id or "" for m in unit.results), chars
+                    )
+                )
             continue
         if unit.state == "pinned":
             pinned += 1
@@ -88,6 +147,7 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
             continue
         saved += gain
         archived += 1
+        phase_archived += int(unit.automatic == "checked_phase" and unit.state == "automatic")
         for result, shortened in zip(unit.results, compact, strict=True):
             assert result.id is not None
             output.originals[result.id] = result
@@ -103,11 +163,10 @@ def working_projection(view: WorkingContext) -> WorkingProjection:
                 "last_action": view.last_action or ("automatic" if archived else None),
                 "groups": len(view.units),
                 "archived": archived,
+                "phase_archived": phase_archived,
                 "pinned": pinned,
                 "protected_groups": view.protected_groups + pinned,
                 "saved_tokens_estimate": saved,
-                "reclaimable_chars": reclaimable,
-                "reclaimable_tokens_estimate": reclaimable // 4,
                 "ignored_revisions": view.discarded,
                 "working_markers": markers,
             },

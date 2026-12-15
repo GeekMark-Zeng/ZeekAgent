@@ -1,7 +1,7 @@
 """Index settled evidence without changing requirements, live effects or latest observations."""
 
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Set
 from typing import cast
 
 from langchain_core.messages import (
@@ -19,17 +19,10 @@ from zeekagent.modules.context.internal.runtime.context_groups import (
     native_groups,
     unresolved_result,
 )
-from zeekagent.modules.storage.api.context_history import ContextHistoryQueries
+from zeekagent.modules.context.internal.runtime.working_context import RETAINED
 from zeekagent.modules.storage.api.context_records import (
     ContextRecord,
 )
-
-
-async def completed_history_inputs(
-    history: ContextHistoryQueries, session_id: str, context_epoch: int, current_turn_id: str
-) -> tuple[dict[str, ContextRecord], set[str]]:
-    records, states = await history.completed_inputs(session_id, context_epoch, current_turn_id)
-    return records, {turn for turn, values in states.items() if values == {"succeeded"}}
 
 
 def _recorded_sources(
@@ -57,7 +50,7 @@ async def project_settled_history(
     current_turn_id: str,
     publish: Callable[[str], Awaitable[str]],
     *,
-    settled_turns: set[str],
+    settled_turns: Set[str],
     image_readback: bool = False,
     readable_image_types: frozenset[str] | None = None,
     settled_source_ids: frozenset[str] = frozenset(),
@@ -106,6 +99,7 @@ async def project_settled_history(
         results = [item for item in group if isinstance(item, ToolMessage)]
         if (
             not settled
+            or any(item.additional_kwargs.get(RETAINED) is True for item in results)
             or any(item.status != "success" for item in results)
             or any(unresolved_result(item) for item in results)
             or any(not isinstance(item.content, str) for item in results)

@@ -5,6 +5,10 @@ reviewed: 2026-12-15
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-15 工作上下文分类
+
+任务用量与上下文页共用默认收起的分类明细。对成功检查前归档的探索结果给出明确原因。原文仍按会话和历史版本按需读取。10 项界面测试通过。Electron 组件实测发现全局双列样式在窄面板挤压标签，已改成单列，窄屏将占比条移至文字下方。使用固定统计样例在 260、380、600 像素宽度组合中英文和深浅主题复查 12 组，未发现横向溢出或跨列错位。
+
 ## 2026-12-15 上下文与模型容量
 
 模型配置和导出的契约使用单次请求的声明容量。项目概览未包含时，客户端显示实际可用的输入空间，缺失字段保持未知。中英文文案与服务端诊断同步，重新生成 243 个操作、546 个模型与 95 个验证器。设置和上下文诊断两组共 22 项通过。

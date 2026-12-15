@@ -17,7 +17,6 @@ from zeekagent.modules.context.internal.runtime.context_plan import context_pres
 from zeekagent.modules.context.internal.runtime.context_summary_index import project_summary_index
 from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
 from zeekagent.modules.context.internal.runtime.settled_history import (
-    completed_history_inputs,
     project_settled_history,
 )
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
@@ -147,8 +146,8 @@ class SessionContextWindowService:
                     and not configuration.workflow_parent
                     and configuration.execution_scope_id is None
                 ):
-                    records, settled = await completed_history_inputs(
-                        self.artifacts.history, session_id, epoch, row.turn_id
+                    records, settled = await self.artifacts.history.completed_inputs(
+                        session_id, epoch, row.turn_id
                     )
                     messages, _ = await project_settled_history(
                         messages,

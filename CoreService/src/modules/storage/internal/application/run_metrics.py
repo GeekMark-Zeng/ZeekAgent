@@ -26,6 +26,13 @@ _WORKING = (
     "protected_groups",
     "saved_tokens_estimate",
     "reclaimable_tokens_estimate",
+    "reclaimable_sources",
+    "reclaimable_discussion",
+    "reclaimable_exploration",
+    "reclaimable_validation",
+    "reclaimable_browser",
+    "reclaimable_phase_notes",
+    "phase_archived",
     "ignored_revisions",
 )
 _ACTIONS = {"automatic", "archive", "summarize", "pin", "unpin", "restore"}

@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-15 | 8347e921031e |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-15 | 959c78b587f7 |
 | [ZeekAgent 唯一执行体系：设计与安全边界](design/architecture/agent-execution.md) | current | 2026-12-15 | 27c0511bc8de |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-12 | 7542e5d66ed0 |
 | [HyperAgent 核心服务设计与实施方案](design/architecture/hyperagent.md) | planned | 2026-12-15 | 028f9d31f3d0 |
@@ -57,7 +57,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-11-07 | d9f972070651 |
 | [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-15 | b951d21bdb68 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 0befe0eb0c88 |
-| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-15 | 41faf00d5887 |
+| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-15 | a09266ca11fe |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-12-15 | 72a3229de61b |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-12-15 | 5dc455acf511 |
@@ -90,7 +90,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-12 | 751ef1241de1 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-15 | c42816680e4d |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | 9e9b7e81ba15 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | eef7838b633d |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-12-13 | 1912b16d9fd4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-12-12 | a88ff9a0cb77 |
 | [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-12 | b32109895a10 |

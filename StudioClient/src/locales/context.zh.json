@@ -1,4 +1,13 @@
 {
+  "Exploration before a successful check": "\u9a8c\u8bc1\u901a\u8fc7\u524d\u7684\u76ee\u5f55\u548c\u641c\u7d22\u7ed3\u679c",
+  "File and artifact reads": "\u6587\u4ef6\u4e0e\u4ea7\u7269\u8bfb\u53d6",
+  "Directory and search results": "\u76ee\u5f55\u4e0e\u641c\u7d22\u7ed3\u679c",
+  "Validation output": "\u9a8c\u8bc1\u8f93\u51fa",
+  "Browser observations": "\u6d4f\u89c8\u5668\u8bb0\u5f55",
+  "Earlier replies": "\u8f83\u65e9\u7684\u56de\u590d",
+  "Completed phase notes": "\u5df2\u5b8c\u6210\u9636\u6bb5\u7684\u8bf4\u660e",
+  "What can be archived?": "\u54ea\u4e9b\u5185\u5bb9\u53ef\u4ee5\u5f52\u6863\uff1f",
+  "Estimated reclaimable tokens": "\u53ef\u6536\u56de\u7684 Token \u4f30\u7b97",
   "View original text": "\u67e5\u770b\u539f\u6587",
   "Repeated result": "\u4e0e\u540e\u7eed\u7ed3\u679c\u91cd\u590d",
   "Earlier successful command": "\u5df2\u5b8c\u6210\u7684\u65e9\u671f\u547d\u4ee4",

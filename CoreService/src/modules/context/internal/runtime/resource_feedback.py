@@ -19,14 +19,16 @@ class ResourceReading:
     started_at: datetime
 
 
-def due(messages: list[AnyMessage], calls: int, used: int, limit: int) -> bool:
+def due(
+    messages: list[AnyMessage], calls: int, used: int, limit: int, *, checked_boundary: bool = False
+) -> bool:
     """Prefer the tail after completed tool exchanges; preserve cached request prefixes."""
     return bool(
         calls
         and messages
         and isinstance(messages[-1], ToolMessage)
         and limit - used > 512
-        and (calls % 8 == 0 or (used >= limit * 0.72 and calls % 3 == 0))
+        and (checked_boundary or calls % 8 == 0 or (used >= limit * 0.72 and calls % 3 == 0))
     )
 
 
@@ -36,6 +38,8 @@ def resource_note(
     used: int,
     limit: int,
     working: list[Diagnostic],
+    *,
+    directory: str = "",
 ) -> HumanMessage | None:
     if limit - used <= 512:
         return None
@@ -56,14 +60,23 @@ def resource_note(
             parts.append(f"{name} {value}")
     if usage.cost_amount is not None and not usage.estimated and usage.currency:
         parts.append(f"cost {usage.cost_amount:g} {usage.currency}")
+    reclaimable = 0
     for entry in working:
         estimate = entry.details.get("reclaimable_tokens_estimate")
-        if entry.code == "working_context" and type(estimate) is int and estimate >= 1024:
+        if entry.code == "working_context" and type(estimate) is int and estimate > 0:
+            reclaimable = estimate
             parts.append(f"reclaimable ~{estimate}")
-    note = HumanMessage(
-        content="[Runtime data only: " + " | ".join(parts) + "]",
-        additional_kwargs={"zeek_runtime_context": "resource_feedback"},
-    )
-    if estimate_input([[note]], {}).total > min(128, limit - used):
-        return None
-    return note
+
+    def make_note(lines: list[str]) -> HumanMessage:
+        return HumanMessage(
+            content="[Runtime data only: " + " | ".join(lines) + "]",
+            additional_kwargs={"zeek_runtime_context": "resource_feedback"},
+        )
+
+    note = make_note(parts)
+    if directory:
+        expanded = make_note([*parts, directory])
+        size = estimate_input([[expanded]], {}).total
+        if size <= limit - used and reclaimable > size:
+            return expanded
+    return note if estimate_input([[note]], {}).total <= limit - used else None

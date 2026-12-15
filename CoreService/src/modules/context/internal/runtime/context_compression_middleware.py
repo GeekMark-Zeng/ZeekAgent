@@ -33,6 +33,7 @@ from zeekagent.modules.context.internal.runtime.context_summary_projection impor
 from zeekagent.modules.context.internal.runtime.live_compression import adopt_manual_summary
 from zeekagent.modules.context.internal.runtime.native_history import restore_native_history
 from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
+from zeekagent.modules.context.internal.runtime.request_history import RequestHistory
 from zeekagent.modules.context.internal.runtime.resource_feedback import (
     ResourceReading,
     due,
@@ -146,9 +147,14 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             [[request.system_message] if request.system_message is not None else []],
             estimate_parameters(request),
         ).total
-        records, scope_version = await self.artifacts.history.compression_inputs(
-            self.run, self.configuration.context_epoch
+        frame = await RequestHistory.load(
+            self.artifacts.history,
+            self.run,
+            self.observer.invocation_id,
+            self.configuration.context_epoch,
+            self.configuration,
         )
+        records, scope_version = frame.inputs.records, frame.inputs.scope_version
         messages = await restore_summary_sources(
             list(messages),
             artifacts=self.artifacts,
@@ -193,7 +199,9 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
 
             def working() -> WorkingProjection:
                 return working_projection(
-                    WorkingContext.read(messages, owner, records, aliases, allowed)
+                    WorkingContext.read(
+                        messages, owner, records, aliases, allowed, frame.inputs.settled_turns
+                    )
                 )
 
             view = await asyncio.to_thread(working)
@@ -214,10 +222,11 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
         )
 
         async def verify_sources(sources: list[ContextSource]) -> None:
-            current, live_scope_version = await self.artifacts.history.compression_inputs(
+            latest = await self.artifacts.history.input_history(
                 self.run, self.configuration.context_epoch
             )
-            if live_scope_version != scope_version:
+            current = latest.records
+            if latest.scope_version != scope_version:
                 raise SteeringBoundary()
             if any(
                 source.id not in current
@@ -390,11 +399,18 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             if measured > limit:
                 raise ContextInputLimit(binding.model_ref, measured, limit)
             outgoing = messages
+            view.describe(messages)
             if (
                 harness
                 and harness.enables("resource_feedback")
                 and request.tools
-                and due(messages, len(self.observer.calls), measured, limit)
+                and due(
+                    messages,
+                    len(self.observer.calls),
+                    measured,
+                    limit,
+                    checked_boundary=view.checked_boundary,
+                )
             ):
                 usage = await self.artifacts.history.resource_usage(
                     self.run, self.observer.invocation_id
@@ -413,6 +429,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                         measured,
                         limit,
                         view.diagnostics,
+                        directory=view.directory(messages),
                     )
                     if note is not None:
                         outgoing = [*messages, note]

@@ -17,6 +17,11 @@ from zeekagent.modules.context.internal.application.context_artifacts import (
     publish_context_artifact,
 )
 from zeekagent.modules.context.internal.runtime.request_estimate import estimate_parameters
+from zeekagent.modules.context.internal.runtime.request_history import (
+    RequestHistory,
+    current_history,
+    includes_conversation,
+)
 from zeekagent.modules.context.internal.runtime.tool_context_projection import project_tool_messages
 from zeekagent.modules.context.internal.runtime.working_context import (
     MARKER,
@@ -31,6 +36,7 @@ from zeekagent.modules.execution.api.write_history import (
     project_write_history,
 )
 from zeekagent.modules.storage.api.artifacts import ArtifactService
+from zeekagent.modules.storage.api.context_history import InputHistory
 
 
 class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
@@ -110,7 +116,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return limit - overhead.total
 
     async def protect_retained(
-        self, messages: list[AnyMessage], request: ModelRequest[Any]
+        self, messages: list[AnyMessage], request: ModelRequest[Any], history: InputHistory
     ) -> list[AnyMessage]:
         # Explicit pin/restore takes precedence over older lossless duplicate-page indexes.
         # Only recheck sources if such an edit exists. An old tag is never authoritative.
@@ -126,20 +132,18 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if isinstance(msg, ToolMessage)
             )
         ):
-            records, scope = await self.artifacts.history.compression_inputs(
-                self.run, self.context_epoch
-            )
             allowed = frozenset(getattr(tool, "name", "") for tool in request.tools)
             owner = ContextOwner.current(
-                self.run, self.observer.invocation_id, self.context_epoch, scope
+                self.run, self.observer.invocation_id, self.context_epoch, history.scope_version
             )
             working = await asyncio.to_thread(
                 WorkingContext.read,
                 messages,
                 owner,
-                records,
+                history.records,
                 dict(self.observer.source_aliases),
                 allowed | (self.observer.discovery.get() or frozenset()),
+                history.settled_turns,
             )
             pinned = working.retained_pages()
         result = []
@@ -160,25 +164,34 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        messages = list(request.messages)
+        frame = await RequestHistory.load(
+            self.artifacts.history,
+            self.run,
+            self.observer.invocation_id,
+            self.context_epoch,
+            self.configuration,
+        )
+        token = current_history.set(frame)
+        try:
+            return await self._project(request, handler, frame.inputs)
+        finally:
+            current_history.reset(token)
+
+    async def _project(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+        history: InputHistory,
+    ) -> ModelResponse[Any]:
+        messages = await self.protect_retained(list(request.messages), request, history)
         self.observer.context_diagnostics = [
             item
             for item in self.observer.context_diagnostics
             if item.code != "settled_history_index"
         ]
-        if (
-            self.configuration is not None
-            and self.configuration.parent_agent_binding is None
-            and not self.configuration.workflow_parent
-            and self.configuration.execution_scope_id is None
-        ):
+        if includes_conversation(self.configuration):
             from zeekagent.modules.context.internal.runtime.settled_history import (
-                completed_history_inputs,
                 project_settled_history,
-            )
-
-            records, settled = await completed_history_inputs(
-                self.artifacts.history, self.run.session_id, self.context_epoch, self.run.turn_id
             )
 
             async def archive(text: str) -> str:
@@ -194,11 +207,11 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
             messages, saved = await project_settled_history(
                 messages,
-                records,
+                history.records,
                 self.observer.source_aliases,
                 self.run.turn_id,
                 archive,
-                settled_turns=settled,
+                settled_turns=history.settled_turns,
                 image_readback=self.image_readback_available(request),
                 readable_image_types=self.readable_image_types(),
                 settled_source_ids=self.settled_source_ids,
@@ -249,7 +262,6 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 page_budget = self.file_page_budget(request)
             return estimate_input([list(candidate)], {}).total <= page_budget
 
-        messages = await self.protect_retained(messages, request)
         projected, previews = await project_tool_messages(
             messages,
             artifacts=self.artifacts,

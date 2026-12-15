@@ -1,5 +1,8 @@
 """Native evidence-backed working history actions for the agent runtime."""
 
+from zeekagent.modules.context.internal.runtime.request_history import (
+    includes_conversation as includes_conversation,
+)
 from zeekagent.modules.context.internal.runtime.working_context import (
     CONTROL as CONTROL,
 )
