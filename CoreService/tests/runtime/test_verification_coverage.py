@@ -58,12 +58,13 @@ def test_command_catalog_indexes_only_unambiguous_successful_named_unittest_obse
     ]
 
 
-def test_verbose_unittest_docstring_keeps_the_named_benchmark_in_the_candidate_index():
+@pytest.mark.parametrize("flags", [[], ["-B"]])
+def test_verbose_unittest_docstring_keeps_the_named_benchmark_in_the_candidate_index(flags):
     support = command_assertion_support(
         {
             "tool": "run_validation",
             "execution_scope": "readonly_snapshot",
-            "argv": ["python", "-m", "unittest", "-v"],
+            "argv": ["python", *flags, "-m", "unittest", "-v"],
             "closed_input_paths": ["room/test_load.py"],
         },
         receipt={

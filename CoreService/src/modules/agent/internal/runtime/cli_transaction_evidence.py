@@ -74,20 +74,34 @@ def assigned_cli_entry(
     return None
 
 
+def _unittest_args(action: Mapping[str, Any]) -> list[str] | None:
+    """Recognize the runner once for discovery, full method binding and CLI evidence."""
+    argv = action.get("argv")
+    if (
+        action.get("tool") != "run_validation"
+        or action.get("execution_scope") != "readonly_snapshot"
+        or not isinstance(argv, list)
+        or len(argv) < 3
+        or not all(isinstance(arg, str) for arg in argv)
+        or not re.fullmatch(
+            r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I
+        )
+    ):
+        return None
+    # -B only suppresses bytecode writes. Do not skip arbitrary interpreter options.
+    start = 2 if argv[1] == "-B" else 1
+    if argv[start : start + 2] != ["-m", "unittest"]:
+        return None
+    return argv[start + 2 :]
+
+
 def observed_unittests(
     action: Mapping[str, Any], receipt: Mapping[str, Any], tests: list[str]
 ) -> list[dict[str, str]]:
     """Offer copyable candidates, never infer coverage from a test name or output."""
-    argv = action.get("argv") or []
     pid, log = receipt.get("id"), receipt.get("stderr")
     if (
-        len(argv) < 3
-        or argv[1:3] != ["-m", "unittest"]
-        or not re.fullmatch(
-            r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I
-        )
-        or action.get("tool") != "run_validation"
-        or action.get("execution_scope") != "readonly_snapshot"
+        _unittest_args(action) is None
         or receipt.get("exit_code") != 0
         or receipt.get("stderr_truncated")
         or not isinstance(pid, str)
@@ -290,22 +304,19 @@ def _command_prefixes(
     return {expr: prefixes[name.id].elts for name, expr in uses.items() if name.id in prefixes}
 
 
+def _script_argument(
+    args: list[ast.expr], variables: dict[str, PurePosixPath]
+) -> PurePosixPath | None:
+    # Only a literal -B is safe to skip. An unknown expression may switch the entry.
+    index = 2 if isinstance(args[1], ast.Constant) and args[1].value == "-B" else 1
+    return _path(args[index], variables) if len(args) > index else None
+
+
 def unittest_witness(
     entry: str, path: str, name: str, source: str, output: str, action: Mapping[str, Any]
 ) -> tuple[str, int] | None:
-    argv = action.get("argv") or []
     closed = action.get("closed_input_paths") or []
-    if (
-        len(argv) < 3
-        or not re.fullmatch(
-            r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I
-        )
-        or argv[1:3] != ["-m", "unittest"]
-        or action.get("tool") != "run_validation"
-        or action.get("execution_scope") != "readonly_snapshot"
-        or entry not in closed
-        or path not in closed
-    ):
+    if _unittest_args(action) is None or entry not in closed or path not in closed:
         return None
     stem = PurePosixPath(path).stem
     short = name.rsplit(".", 1)[-1]
@@ -418,7 +429,7 @@ def unittest_witness(
                     )
                     > 1
                     and _interpreter(args[0], interpreters)
-                    and _path(args[1], variables)
+                    and _script_argument(args, variables)
                     in {PurePosixPath(entry), PurePosixPath("/") / entry}
                     and not any(k.arg in {None, "shell", "executable"} for k in call.keywords)
                 ):
@@ -442,16 +453,8 @@ def unittest_witness(
 
 
 def _verbose_unittest(action: Mapping[str, Any]) -> bool:
-    argv = action.get("argv") or []
-    return (
-        action.get("tool") == "run_validation"
-        and action.get("execution_scope") == "readonly_snapshot"
-        and argv[1:3] == ["-m", "unittest"]
-        and bool(
-            re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", PureWindowsPath(argv[0]).name, re.I)
-        )
-        and any(arg == "--verbose" or re.fullmatch("-v+", arg) for arg in argv[3:])
-    )
+    args = _unittest_args(action)
+    return args is not None and any(arg == "--verbose" or re.fullmatch("-v+", arg) for arg in args)
 
 
 def _method_index(paths: Sequence[str], log: str) -> dict[tuple[str, str], str | None]:

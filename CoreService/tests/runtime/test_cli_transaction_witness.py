@@ -149,6 +149,50 @@ class Checks(unittest.TestCase):
 
 
 @pytest.mark.parametrize(
+    ("runner", "child", "expected"),
+    [
+        (["-B"], "", 2),
+        ([], "'-B', ", 2),
+        (["-B"], "'-B', ", 2),
+        (["-B", "-c", "print('x')"], "", 0),
+        (["-O"], "", 0),
+        ([], "'-B', '-m', ", 0),
+        ([], "'-B', 'other.py', ", 0),
+        ([], "option, ", 0),
+    ],
+)
+def test_bytecode_suppression_preserves_only_the_actual_unittest_and_cli_entry(
+    runner, child, expected
+):
+    source = f"""import subprocess, sys, unittest
+from pathlib import Path
+ENTRY = Path(__file__).with_name("rooms.py")
+class Checks(unittest.TestCase):
+    def cli(self, *args):
+        return subprocess.run([sys.executable, {child}str(ENTRY), *args], capture_output=True)
+    def test_commit(self):
+        self.assertEqual(self.cli("reserve").returncode, 0)
+        self.assertIn(b"saved", self.cli("day").stdout)
+"""
+    entry = "room/rooms.py"
+    test = "room/test_rooms.py"
+    result = unittest_witness(
+        entry,
+        test,
+        "test_rooms.Checks.test_commit",
+        source,
+        "test_commit (test_rooms.Checks.test_commit)\nReopen the schedule. ... ok\n",
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", *runner, "-m", "unittest", "-v"],
+            "closed_input_paths": [entry, test],
+        },
+    )
+    assert result == ((entry, expected) if expected else None)
+
+
+@pytest.mark.parametrize(
     "variant",
     ["native", "shadowed", "redirected", "substitute", "decorated", "overwritten", "no_launch"],
 )
