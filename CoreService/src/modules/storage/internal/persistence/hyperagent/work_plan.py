@@ -402,16 +402,19 @@ async def bind_dependencies(
         await handoff_publication.attach_publications(connection, objective, revision)
 
 
-def readiness_values(now: str | ColumnElement[str]) -> dict[str, ColumnElement[Any]]:
-    prerequisite = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
+def readiness_values(
+    now: str | ColumnElement[str], *, blocked: ColumnElement[bool] | None = None
+) -> dict[str, ColumnElement[Any]]:
+    if blocked is None:
+        blocked = unmet_prerequisite(plan_outcomes, plan_edges, work_items)
     return {
-        "dispatch_state": case((prerequisite, "waiting_dependency"), else_="ready"),
-        "ready_since": case((prerequisite, None), else_=now),
+        "dispatch_state": case((blocked, "waiting_dependency"), else_="ready"),
+        "ready_since": case((blocked, None), else_=now),
     }
 
 
 @lru_cache(maxsize=2)
-def readiness_update(single_item: bool) -> Update:
+def readiness_update(subset: bool) -> Update:
     node = (
         (plan_outcomes.c.objective_id == work_items.c.objective_id)
         & (plan_outcomes.c.input_revision == work_items.c.input_revision)
@@ -419,15 +422,26 @@ def readiness_update(single_item: bool) -> Update:
     )
     known = select(literal(1)).select_from(plan_outcomes).where(node).exists()
     now = bindparam("ready_at", type_=String)
-    values = readiness_values(now)
-    change = (
+    # Evaluate the full grant chain once for every eligible item in this statement.
+    # The filter, next state and ready timestamp all use that same observation.
+    checks = select(
+        work_items.c.id,
+        unmet_prerequisite(plan_outcomes, plan_edges, work_items).label("blocked"),
+    ).where(
+        work_items.c.objective_id == bindparam("ready_goal"),
+        work_items.c.input_revision == bindparam("ready_revision"),
+        work_items.c.dispatch_state.in_(QUEUE_STATES),
+        work_items.c.session_id.is_(None),
+        known,
+    )
+    if subset:
+        checks = checks.where(work_items.c.id.in_(bindparam("ready_items", expanding=True)))
+    checked = checks.cte("queue_eligibility").prefix_with("MATERIALIZED")
+    values = readiness_values(now, blocked=checked.c.blocked)
+    return (
         update(work_items)
         .where(
-            work_items.c.objective_id == bindparam("ready_goal"),
-            work_items.c.input_revision == bindparam("ready_revision"),
-            work_items.c.dispatch_state.in_(QUEUE_STATES),
-            work_items.c.session_id.is_(None),
-            known,
+            work_items.c.id == checked.c.id,
             work_items.c.dispatch_state != values["dispatch_state"],
         )
         .values(
@@ -436,18 +450,19 @@ def readiness_update(single_item: bool) -> Update:
             version=work_items.c.version + 1,
         )
     )
-    return change.where(work_items.c.id == bindparam("ready_item")) if single_item else change
 
 
 async def refresh_readiness(
-    connection: AsyncConnection, objective: str, revision: int, *, item: str | None = None
+    connection: AsyncConnection, objective: str, revision: int, *, items: list[str] | None = None
 ) -> None:
     params: dict[str, object] = dict(
         ready_goal=objective, ready_revision=revision, ready_at=utc_now().isoformat()
     )
-    if item is not None:
-        params["ready_item"] = item
-    await connection.execute(readiness_update(item is not None), params)
+    if items is not None:
+        if not items:
+            return
+        params["ready_items"] = items
+    await connection.execute(readiness_update(items is not None), params)
 
 
 async def publish_edges(
@@ -530,19 +545,10 @@ async def publish_edges(
                 updated_at=utc_now().isoformat(),
             )
         )
-    if pending_items is None or len(pending_items) >= PLACEMENT_BATCH:
-        await refresh_readiness(connection, objective, revision)
-    elif pending_items:
-        # A first plan inserts new roots ready. Check only its materialized dependents against
-        # the actual grants after every edge has been bound in this same transaction.
-        now = utc_now().isoformat()
-        await connection.execute(
-            readiness_update(True),
-            [
-                dict(ready_goal=objective, ready_revision=revision, ready_at=now, ready_item=item)
-                for item in pending_items
-            ],
-        )
+    # New roots were inserted ready. Check their dependents together, after binding all edges.
+    if pending_items is not None and len(pending_items) >= PLACEMENT_BATCH:
+        pending_items = None
+    await refresh_readiness(connection, objective, revision, items=pending_items)
     current_edges = {
         (
             requirement_ids[e.upstream_index],

@@ -136,6 +136,23 @@ def answer_workspace_choice(
     return live
 
 
+_IDENTITY_CHAR = r"[\w./\\:\-]"
+_BEFORE_IDENTITY = re.compile(rf"(?<!{_IDENTITY_CHAR})")
+_AFTER_IDENTITY = re.compile(rf"(?=$|[.,:](?:\s|$)|(?!{_IDENTITY_CHAR}))")
+
+
+def _contains_identity(reference: str, message: str) -> bool:
+    # Check literal occurrences without compiling and retaining a regex per workspace path.
+    start = message.find(reference)
+    while start >= 0:
+        if _BEFORE_IDENTITY.match(message, start) and _AFTER_IDENTITY.match(
+            message, start + len(reference)
+        ):
+            return True
+        start = message.find(reference, start + 1)
+    return False
+
+
 class WorkspaceTargetSelection:
     """Model-suggested references are hints. Only host identities can register work."""
 
@@ -160,10 +177,7 @@ class WorkspaceTargetSelection:
             if re.search(directed + r"\s*" + re.escape(reference) + r"\s*" + action, message):
                 return True
         # A path or identity prefix inside a longer token does not name that workspace.
-        boundary = r"[\w./\\:\-]"
-        if re.search(
-            rf"(?<!{boundary}){re.escape(reference)}(?=$|[.,:](?:\s|$)|(?!{boundary}))", message
-        ):
+        if _contains_identity(reference, message):
             return True
         # An explicit address can end an ID or path even without a space before the instruction.
         return any(

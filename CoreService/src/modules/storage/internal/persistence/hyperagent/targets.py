@@ -626,7 +626,7 @@ class TargetJournal:
                 ],
             )
             if row.work_item_id:
-                await refresh_readiness(conn, objective, plan, item=row.work_item_id)
+                await refresh_readiness(conn, objective, plan, items=[row.work_item_id])
         await bind_receiver_settings(conn, source_id, plan)
 
     async def place_native(

@@ -73,4 +73,4 @@ try {
 
 覆盖限流、断线、审批、停止、服务重启和迟到结果。要求已确认的原操作不重做，未知操作先核对，停服恢复后权限与文件归属仍生效。按相同时间点导出误差、失败、跳过与环境限制。
 
-[历史测量与场景索引](../archive/verification/shared/concurrency-2026-12-15.md)保留分段读写、桌面输入、浏览器、内存和故障回放的原始条件。[双模式历史对照](../archive/verification/shared/harness-2026-12-15.md)记录当时测得的效果。跨构建结果仅用于定位异常，不替代当前验证。
+[历史测量与场景索引](../archive/verification/shared/concurrency-2026-12-15.md)保留分段读写、桌面输入、浏览器、内存和故障回放的原始条件。[双模式历史对照](../archive/verification/shared/harness-2026-12-15.md)记录当时测得的效果。[工作上下文与队列回归记录](../archive/verification/shared/architecture-2026-12-15.md)包含原六进程的失败、重复复验、24 并发和交接测试。跨构建结果仅用于定位异常，不替代当前验证。

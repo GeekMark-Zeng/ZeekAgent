@@ -41,4 +41,4 @@ reviewed: 2026-12-15
 
 数据库沿用 `current-26`。旧配置没有模式时保持原来的序列化与运行语义。不能识别的策略版本拒绝恢复。通过 `ZEEK_HARNESS_DISABLED` 按逗号分隔停用 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding` 和 `simplified_execution`。新任务按服务能力决定入口，明确选择暂不可用的极简时告知用户。既有任务从已保存的策略继续，恢复不得重做已完成的操作。
 
-[原始设计方案](../../archive/design/architecture/adaptive-harness-2026-12-14.md)记录取舍和量化目标。[阶段验证记录](../../archive/verification/shared/harness-2026-12-15.md)记录实测条件、结果和未达到的指标。
+[原始设计方案](../../archive/design/architecture/adaptive-harness-2026-12-14.md)记录取舍和量化目标。[阶段验证记录](../../archive/verification/shared/harness-2026-12-15.md)记录实测条件、结果和未达到的指标。近期整理、模型请求、证据归属和并发复查见[架构验证记录](../../archive/verification/shared/architecture-2026-12-15.md)。
