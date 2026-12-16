@@ -12,6 +12,7 @@ exports.runScenario = async function runScenario({
   entryUrl,
   download,
   upload,
+  tap,
 }) {
   const observations = observe(page, output);
   const dialogs = controlDialogs(page);
@@ -55,6 +56,7 @@ exports.runScenario = async function runScenario({
           download,
           upload,
           fileSelection,
+          tap,
         );
         await dialogs.settle(index === calls.length - 1);
         if (observations.error) throw new Error(observations.error);

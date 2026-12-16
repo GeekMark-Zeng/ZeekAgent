@@ -3469,9 +3469,9 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | requirement | yes | `string` | One independently verifiable result promised to the user, derived from the request before inspecting implementation tests. Separate required screens and operations.; minLength: 1; maxLength: 1024 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` | navigation: reach a required view from the actual entry; editing: update existing record fields and reopen them; transaction: commit a business action such as a sale or refund and check resulting balances or records, not transient input fields. Separate record editing from transactions; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; backup_restore: restore persisted records from the promised browser JSON backup after local corruption; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
+| kind | yes | `"behavior" \| "touch" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` | touch: a requested touchscreen action and its visible result, separate from keyboard and mouse controls; navigation: reach a required view from the actual entry; editing: update existing record fields and reopen them; transaction: commit a business action such as a sale or refund and check resulting balances or records, not transient input fields. Separate record editing from transactions; data_semantics: reject invalid values of the correct primitive type and accept valid boundaries; backup_restore: restore persisted records from the promised browser JSON backup after local corruption; appearance: rendered layout; documentation: inspected prose only; behavior: other executed functionality. |
 | viewports | yes | `Array<"desktop" \| "narrow">` | Use desktop and narrow for UI outcomes requested on computers and phones. Each becomes a separate obligation. Leave empty for outcomes independent of layout.; maxItems: 2 |
-| persistent | yes | `boolean` | Whether edited fields or a committed transaction result must survive reload. |
+| persistent | yes | `boolean` | Whether saved progress, edited fields or a committed result must survive reload. |
 
 ## OutcomeRequirement
 
@@ -3481,7 +3481,7 @@ Additional properties: false. Conditional definitions: none.
 |---|---|---|---|
 | id | yes | `string` | pattern: "^criterion:[a-f0-9]{64}$" |
 | requirement | yes | `string` | minLength: 1; maxLength: 2048 |
-| kind | yes | `"behavior" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` |  |
+| kind | yes | `"behavior" \| "touch" \| "navigation" \| "editing" \| "transaction" \| "data_semantics" \| "backup_restore" \| "appearance" \| "documentation"` |  |
 | viewport | no | `"any" \| "desktop" \| "narrow"` | default: "any" |
 | persistent | no | `boolean` | default: false |
 

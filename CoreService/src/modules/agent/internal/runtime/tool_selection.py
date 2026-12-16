@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
+from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
 
 if TYPE_CHECKING:
     from zeekagent.domain.runs import RunConfiguration
@@ -159,9 +160,10 @@ async def select_tools(
     text = task_text(source, request)
     if not policy.sim or intent.get("needs_verification") or config.execution_limit:
         selected.add("run_validation")
-    if BROWSER.search(text) or (
-        not policy.sim
-        and any(item.get("viewports") for item in intent.get("acceptance_outcomes", []))
+    if BROWSER.search(text) or touch_request("behavior", text) or any(
+        touch_request(item.get("kind", ""), item.get("requirement", ""))
+        or (not policy.sim and item.get("viewports"))
+        for item in intent.get("acceptance_outcomes", [])
     ):
         selected.add("run_browser")
     if re.search(r"\bgit\b", text, re.I):

@@ -1,6 +1,7 @@
 // Upload evidence must exercise an operable input or its real user-facing trigger.
 const gestures = new Set([
   "browser_click",
+  "browser_tap",
   "browser_press_key",
   "browser_press_keys",
   "browser_mouse_click_xy",

@@ -343,3 +343,12 @@ async def test_sim_preserves_the_project_rules_and_excludes_unrequested_catalogs
     assert "Electron Chromium" not in content
     assert "browser_begin_form_edit" not in str(calls[0]["messages"])
     assert "start_agent_task" not in names(calls[0])
+
+
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_explicit_touch_request_exposes_the_authorized_browser(execution, tmp_path, mode):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution, session, mode=mode, request="Implement a game and verify touchscreen controls."
+    )
+    assert "run_browser" in names(calls[0])

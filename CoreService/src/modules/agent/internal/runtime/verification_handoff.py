@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.browser_assertion_references import ASSERTION_INDICES
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     accepted_child_invocations,
 )
@@ -86,7 +87,11 @@ async def receipt_catalog_context(
                 "read_artifact": {"artifact_id": artifact.id},
                 "total_chars": len(content),
                 **(
-                    {"engine": browser.get("engine"), "assertions": browser.get("assertions")}
+                    {
+                        "engine": browser.get("engine"),
+                        "assertions": browser.get("assertions"),
+                        **{key: candidate[key] for key in ASSERTION_INDICES if key in candidate},
+                    }
                     if isinstance(browser, dict)
                     else {}
                 ),

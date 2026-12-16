@@ -23,6 +23,7 @@ from zeekagent.domain.verification import (
     enforce_check_requirement,
 )
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.runtime.browser_touch_evidence import bind_touch_receipts
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import command_evidence
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
 from zeekagent.modules.agent.internal.runtime.verification_audits import (
@@ -548,6 +549,17 @@ async def validate_receipts(
         and record.exit_code == 0
         and record.termination_reason == "completed"
     }
+    queries = ReportReceiptQueries(database, run_id)
+    rejected = await bind_touch_receipts(queries, snapshot_store, records, actions)
+    if rejected and report.status == "passed":
+        report = report.model_copy(
+            update={
+                "status": "blocked",
+                "user_answer": None,
+                "summary": "Missing or invalid native touch receipt. Use a complete paired "
+                "Chromium run on the current snapshot and cite the observed result.",
+            }
+        )
     if report.status == "passed" and browser_audits:
         for audit in browser_audits:
             entry = audit.browser_entry
@@ -568,7 +580,7 @@ async def validate_receipts(
                 )
                 break
     report, witnesses = await command_evidence(
-        ReportReceiptQueries(database, run_id),
+        queries,
         snapshot_store,
         command_entry,
         report,
@@ -592,7 +604,7 @@ async def validate_receipts(
             "stderr_artifact_id": record.stderr_artifact_id,
         }
         for record in records
-        if valid
+        if valid and record.id not in rejected
     ]
 
 

@@ -141,6 +141,21 @@
     "required": ["target"],
     "additionalProperties": false
   },
+  "browser_tap": {
+    "type": "object",
+    "description": "One native, single-contact tap on the paired Chromium page. Resize first for viewport evidence, then assert the resulting page state. A tap is not an assertion.",
+    "properties": {
+      "target": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "\\S",
+        "description": "Unique visible CSS selector in the top document, e.g. button#start. No coordinates or frame selectors."
+      }
+    },
+    "required": ["target"],
+    "additionalProperties": false
+  },
   "browser_hover": {
     "type": "object",
     "properties": {

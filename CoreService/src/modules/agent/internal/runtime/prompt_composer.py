@@ -147,11 +147,16 @@ def _browser_outcome(item: dict[str, Any]) -> bool:
     """Use the already selected witness shape for both sides of the handoff."""
     from zeekagent.modules.agent.internal.runtime.tool_selection import BROWSER
 
-    return item.get("viewport") in {"desktop", "narrow"} or (
-        "native_cli" not in item
-        and (
-            item["kind"] in {"appearance", "navigation", "editing", "transaction", "backup_restore"}
-            or BROWSER.search(item["requirement"]) is not None
+    return (
+        item.get("input_action") == "browser_tap"
+        or item.get("viewport") in {"desktop", "narrow"}
+        or (
+            "native_cli" not in item
+            and (
+                item["kind"]
+                in {"appearance", "navigation", "editing", "transaction", "backup_restore", "touch"}
+                or BROWSER.search(item["requirement"]) is not None
+            )
         )
     )
 
@@ -175,7 +180,7 @@ def review_outcome_prompt(
         semantics = any(item.kind == "data_semantics" for item in outcomes)
     else:
         cli = command_entry is not None and all(
-            item.viewport == "any" and item.kind not in {"navigation", "appearance"}
+            item.viewport == "any" and item.kind not in {"navigation", "appearance", "touch"}
             for item in outcomes
         )
         browser = not cli

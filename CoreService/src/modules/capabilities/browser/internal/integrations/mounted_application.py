@@ -185,7 +185,13 @@ class MountedApplication:
             i
             for i, call in enumerate(calls, start=1)
             if call.tool
-            in {"browser_click", "browser_press_key", "browser_type", "browser_fill_form"}
+            in {
+                "browser_click",
+                "browser_tap",
+                "browser_press_key",
+                "browser_type",
+                "browser_fill_form",
+            }
         ]
         for exchange in sorted(self.exchanges, key=lambda e: e["sequence"]):
             if exchange["method"] in {"POST", "PUT", "PATCH"} and any(

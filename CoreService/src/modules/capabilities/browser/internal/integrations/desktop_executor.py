@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS, BrowserScenario
+from zeekagent.domain.browser_touch import observed_tap
 from zeekagent.modules.capabilities.browser.internal.integrations.desktop_host import (
     DesktopBrowserHost,
 )
@@ -209,11 +210,24 @@ class DesktopBrowserExecutor:
                                     }
                                 )
                         step.update(artifacts=refs, snapshots=snapshots)
+                        if (
+                            expected_tool == "browser_tap"
+                            and step["status"] == "success"
+                            and not observed_tap(
+                                scenario.calls, expected_index - 1, step.get("touch")
+                            )
+                        ):
+                            assertion_error = (
+                                "Missing or mismatched native touch evidence for the requested "
+                                "target, step and viewport."
+                            )
+                            step.update(status="error", text=assertion_error)
                         steps.append(step)
                         if self.application:
-                            assertion_error = self.application.observe_step(
+                            application_error = self.application.observe_step(
                                 scenario, expected_index, step["status"]
                             )
+                            assertion_error = assertion_error or application_error
                             if assertion_error:
                                 step.update(status="error", text=assertion_error)
                         expected_index += 1

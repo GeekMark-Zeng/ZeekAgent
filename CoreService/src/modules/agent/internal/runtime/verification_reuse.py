@@ -14,6 +14,10 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
     browser_assertion_receipt,
 )
+from zeekagent.modules.agent.internal.runtime.browser_touch_evidence import (
+    has_tap,
+    owned_browser_stdout,
+)
 from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
 from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
@@ -264,8 +268,6 @@ async def reusable_processes(
                     "playwright_mcp",
                     "playwright_sdk",
                 }
-                if observations is not None:
-                    observations[0][process.id] = operation.normalized_action
                 summary = (
                     await command_preview(
                         parent.processes,
@@ -277,8 +279,14 @@ async def reusable_processes(
                     if validation and not browser_backend
                     else await process_summary(parent.processes, process, max_output_bytes=2048)
                 )
+                scenario = operation.normalized_action.get("browser_scenario")
+                touch = browser_backend and isinstance(scenario, dict) and has_tap(scenario)
                 if browser_backend and process.stdout_artifact_id is not None:
-                    _, data = await parent.processes.artifacts.content(process.stdout_artifact_id)
+                    artifact, data = await parent.processes.artifacts.content(
+                        process.stdout_artifact_id
+                    )
+                    if touch and not owned_browser_stdout(process, artifact):
+                        continue
                     try:
                         browser = json.loads(data)
                     except ValueError:
@@ -294,11 +302,15 @@ async def reusable_processes(
                         summary.update(
                             browser_assertion_receipt(
                                 process.id,
-                                operation.normalized_action.get("browser_scenario"),
+                                scenario,
                                 browser,
                                 completed=process.exit_code == 0,
                             )
                         )
+                if touch and not summary.get("touch_steps"):
+                    continue
+                if observations is not None:
+                    observations[0][process.id] = operation.normalized_action
                 candidate = {
                     **summary,
                     "arguments": operation.normalized_action["arguments"],

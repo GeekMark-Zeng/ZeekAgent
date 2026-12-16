@@ -48,6 +48,7 @@ class AssignedOutcome:
 
 OutcomeKind = Literal[
     "behavior",
+    "touch",
     "navigation",
     "editing",
     "transaction",
@@ -69,7 +70,9 @@ class UserOutcome(StrictModel):
         "request before inspecting implementation tests. Separate required screens and operations."
     )
     kind: OutcomeKind = Field(
-        description="navigation: reach a required view from the actual entry; editing: update "
+        description="touch: a requested touchscreen action and its visible result, separate from "
+        "keyboard and mouse controls; navigation: reach a required view from the actual entry; "
+        "editing: update "
         "existing record fields and reopen them; transaction: commit a business action such as "
         "a sale or refund and check resulting balances or records, not transient input fields. "
         "Separate record editing from transactions; data_semantics: reject invalid values "
@@ -83,7 +86,8 @@ class UserOutcome(StrictModel):
         "Each becomes a separate obligation. Leave empty for outcomes independent of layout."
     )
     persistent: StrictBool = Field(
-        description="Whether edited fields or a committed transaction result must survive reload."
+        description="Whether saved progress, edited fields or a committed result must "
+        "survive reload."
     )
 
 

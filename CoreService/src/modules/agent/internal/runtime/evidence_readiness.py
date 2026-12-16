@@ -13,6 +13,7 @@ from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
     _method_index,
     assigned_cli_entry,
@@ -128,6 +129,7 @@ def _requires_browser(request: str, intent: dict[str, Any] | None) -> bool:
         return True
     return any(
         outcome["kind"] in {"appearance", "navigation", "backup_restore"}
+        or touch_request(outcome["kind"], outcome["requirement"])
         or (outcome["kind"] != "documentation" and bool(outcome.get("viewports")))
         for outcome in (intent or {}).get("acceptance_outcomes", [])
     )
@@ -140,10 +142,16 @@ def _browser(
     intent: dict[str, Any],
 ) -> dict[str, str]:
     observed: dict[str, set[int]] = {}
+    taps: dict[str, frozenset[int]] = {}
     narrow = False
     protected = False
     for pid, receipt in rows.items():
         scenario = actions.get(pid, {}).get("browser_scenario") or {}
+        # Only the verified output projection supplies tap indices. Never infer
+        # delivery from the requested actions, even for a successful process.
+        indices = receipt.get("touch_steps")
+        if isinstance(indices, list):
+            taps[pid] = frozenset(i for i in indices if type(i) is int and i >= 0)
         verified: set[int] = set()
         for item in receipt.get("assertion_references", []):
             if not isinstance(item, dict) or item.get("status") != "success":
@@ -172,7 +180,7 @@ def _browser(
                 if uploaded:
                     assertions += 1
                     protected |= assertions >= 2
-    result = missing_browser_shapes(intent, actions, observed)
+    result = missing_browser_shapes(intent, actions, observed, taps)
     if not observed:
         result["browser"] = "No current successful native browser assertion was located."
     if NARROW.search(request) and not narrow:

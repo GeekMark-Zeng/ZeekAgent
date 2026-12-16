@@ -12,6 +12,7 @@ export interface ClaimedVerification {
   owner: { session_id: string; run_id: string; generation: number; operation_id?: string };
   scenario: {
     entry_path: string;
+    calls?: readonly { tool: string }[];
     entry_mode?: "preview" | "file" | "http";
     service?: { mount: string };
   };

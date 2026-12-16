@@ -24,6 +24,7 @@ SHARED_ASSETS = (
     "preview.cjs",
     "scenario-runner.cjs",
     "electron.cjs",
+    "electron-touch.cjs",
     "electron-dialogs.cjs",
     "dialogs.cjs",
     "file-selection.cjs",

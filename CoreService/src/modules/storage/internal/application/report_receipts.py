@@ -75,6 +75,34 @@ class ReportReceiptQueries:
         async with self._database.engine.connect() as connection:
             return {pid: (manifest, log) for pid, manifest, log in await connection.execute(query)}
 
+    async def browser_outputs(self, identifiers: frozenset[str]) -> dict[str, dict[str, Any]]:
+        """Find owned Chromium stdout only, never a report-supplied artifact reference."""
+        owned = await self.known_ids(identifiers, passing=True)
+        if not owned:
+            return {}
+        action = operations.c.snapshot_json["normalized_action"]
+        query = (
+            select(processes.c.id, artifacts.c.snapshot_json)
+            .join_from(processes, operations, processes.c.operation_id == operations.c.id)
+            .join(
+                artifacts,
+                artifacts.c.id == processes.c.snapshot_json["stdout_artifact_id"].as_string(),
+            )
+            .where(
+                processes.c.id.in_(owned),
+                operations.c.status == "succeeded",
+                action["tool"].as_string() == "run_validation",
+                action["validation_backend"].as_string() == "playwright_sdk",
+                action["browser_engine"].as_string() == "chromium",
+                operations.c.snapshot_json["result"]["stdout_artifact_id"].as_string()
+                == artifacts.c.id,
+                action["execution_scope"].as_string() == "readonly_snapshot",
+                action["before_snapshot_id"].as_string() == action["after_snapshot_id"].as_string(),
+            )
+        )
+        async with self._database.engine.connect() as connection:
+            return {pid: log for pid, log in await connection.execute(query)}
+
     async def known_ids(self, identifiers: frozenset[str], passing: bool = False) -> frozenset[str]:
         if not identifiers:
             return frozenset()

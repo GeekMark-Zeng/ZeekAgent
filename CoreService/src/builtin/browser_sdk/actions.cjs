@@ -159,6 +159,7 @@ exports.perform = async function perform(
   download,
   upload,
   fileSelection,
+  tap,
 ) {
   const locator = (target) => page.locator(target);
   const button = args.button || "left";
@@ -208,6 +209,11 @@ exports.perform = async function perform(
       break;
     case "browser_snapshot":
       break;
+    case "browser_tap": {
+      if (!tap) throw new Error("Native touch requires the paired Chromium page.");
+      const touch = await tap(args.target, index - 1);
+      return { text: "Confirmed native touch on the requested control.", files, touch };
+    }
     case "browser_click":
       await locator(args.target)[args.doubleClick ? "dblclick" : "click"]({
         button,

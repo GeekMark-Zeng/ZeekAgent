@@ -52,16 +52,16 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-12-16 | d5992af74897 |
+| [按证据与风险选择验证执行者](implementation/core-service/adaptive-verification.md) | current | 2026-12-16 | 572402b140f0 |
 | [完整交付效率：证据、上下文和引导边界](implementation/core-service/agent-efficiency.md) | current | 2026-12-15 | 421fed8fbf86 |
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-12-15 | d6f03e671e46 |
-| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-16 | 1736d7f05e4e |
+| [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-16 | 3a8b3daff248 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 0befe0eb0c88 |
 | [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-15 | 3ddee2e68c48 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-12-15 | 72a3229de61b |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-12-15 | 5dc455acf511 |
-| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-15 | 4e55dfab8fdc |
+| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-16 | d745cc4a3604 |
 | [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-16 | 20a5129d297a |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
@@ -85,7 +85,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-12-15 | 6a8e763f47cb |
+| [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-12-16 | da3187856b2c |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-12-12 | 824c1c30193f |
 | [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-16 | d302435eaea0 |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-15 | 953799a229d8 |
@@ -116,7 +116,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-12-12 | e061bf5a80db |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 70df87b15f8e |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-28 | 4ce41decb530 |
 | [CoreService API 使用约定](reference/api/api-reference.md) | current | 2026-12-15 | 7a866c5326d6 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-28 | 2245ee65526e |
 | [CoreService HTTP operation inventory](reference/api/operations.md) | current | 2026-10-28 | 6bbccfb70c40 |

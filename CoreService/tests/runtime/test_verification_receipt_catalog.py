@@ -190,3 +190,35 @@ async def test_many_receipts_use_a_complete_readable_catalog_without_overflowing
         assert entry["evidence_artifact_id"] in inputs
         _, full = await parent.processes.artifacts.content(entry["evidence_artifact_id"])
         assert json.loads(full) == candidates[entry["id"]]
+
+
+async def test_compact_catalog_keeps_viewport_and_reload_locators_with_their_own_process(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        receipt_catalog_context,
+    )
+
+    parent, _ = await validation_run(execution, tmp_path, monkeypatch, command="check")
+    candidates = {
+        "desktop": {
+            "browser": {"engine": "chromium", "assertions": 3, "details": "x" * 13000},
+            "exit_code": 0,
+            "assertion_viewports": {"1280px": [2, 3, 5]},
+            "touch_assertions": [2],
+            "reload_pairs": [[3, 5]],
+        },
+        "default": {
+            "browser": {"engine": "chromium", "assertions": 1},
+            "exit_code": 0,
+            "assertion_viewports": {"no_browser_resize": [1]},
+        },
+    }
+    context = await receipt_catalog_context(parent, candidates)
+    assert len(context) < 12000
+    entries = {entry["id"]: entry for entry in json.loads(context)["receipts"]}
+    assert entries["desktop"]["assertion_viewports"] == {"1280px": [2, 3, 5]}
+    assert entries["desktop"]["touch_assertions"] == [2]
+    assert entries["desktop"]["reload_pairs"] == [[3, 5]]
+    assert entries["default"]["assertion_viewports"] == {"no_browser_resize": [1]}
+    assert "reload_pairs" not in entries["default"] and "touch_assertions" not in entries["default"]

@@ -158,7 +158,13 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
 
 这两个动作沿用公开 SDK、当前固定快照路由和原生步骤确认。初始化脚本只有页面世界权限，不接受 `path`、Node 对象或宿主文件；刷新不能传入任意 URL。整批参数在导航前拒绝非法字段。设置与刷新均不增加断言数，不能以成功设置测试环境替代产品行为验证。SDK 脚本和 Schema 原本已计入环境指纹，能力更新会正常使不匹配的旧浏览器证据失效，完成操作的恢复仍返回原回执，不重复执行。
 
-示例可在一次调用中完成状态变化、存储重开、断言和截图：
+### 原生单指点按和恢复验证
+
+`browser_tap` 只接受一个 `target`，使用当前配对 Chromium 页主文档中的唯一 CSS 选择器。控件须可见、启用并能实际命中。完全透明、被遮挡、禁用或不唯一的控件不能作为触摸目标。一次点按只发送一组按下和抬起，失败后停止场景，不补发鼠标点击。WebKit 在执行前拒绝此动作。缩窄页面仍然只改变布局。
+
+[配对宿主](../../../CoreService/src/builtin/browser_sdk/electron-touch.cjs)通过当前页面的 [Chromium 触摸仿真](https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setTouchEmulationEnabled)和[触点输入](https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchTouchEvent)发出点按。隔离世界核对目标、单一触点、受信事件、主触摸指针和视口。确认顺序为 `pointerdown → touchstart → pointerup → touchend`。场景页和 Studio 渲染进程均拿不到调试句柄。这里验证的是 Chromium 的触摸事件链，不覆盖实体设备、滑动、长按或多指手势。
+
+下例假设游戏会保存当前状态。先设置窄屏，再点按、核对结果并在同一页刷新。`calls` 下标从 0 开始，自动打开入口的步骤不计入。点按为第 1 步，引用触摸结果用第 2 步，引用刷新恢复用第 2 和第 4 步。正式检查还要根据实际产品核对保存的业务数据。
 
 ```json
 {
@@ -166,14 +172,18 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
   "input_paths": ["game"],
   "engine": "chromium",
   "calls": [
-    {"tool": "browser_click", "arguments": {"target": "button#start"}},
-    {"tool": "browser_verify_text_visible", "arguments": {"text": "Playing"}, "requirement": "The game starts"},
     {"tool": "browser_resize", "arguments": {"width": 390, "height": 844}},
+    {"tool": "browser_tap", "arguments": {"target": "button#start"}},
+    {"tool": "browser_verify_text_visible", "arguments": {"text": "Playing"}, "requirement": "The game starts"},
+    {"tool": "browser_reload", "arguments": {}},
+    {"tool": "browser_verify_text_visible", "arguments": {"text": "Playing"}, "requirement": "The game resumes"},
     {"tool": "browser_check_viewport", "arguments": {"width": 390, "height": 844, "no_horizontal_overflow": true}},
     {"tool": "browser_take_screenshot", "arguments": {"type": "png", "filename": "narrow.png"}}
   ]
 }
 ```
+
+### 参数与证据索引
 
 动作名称继续使用 `browser_*`，属于 ZeekAgent 场景合同，不代表 MCP 调用。精确参数在 `builtin/browser_sdk/schemas.json` 中维护；整批在启动浏览器之前校验。使用观察到的唯一 CSS 或 role selector，不接受其他工具产生的临时 ref。参数错误给出具体 `calls[n].arguments` 字段与涉及的 schema；启动前未能执行步骤时仍保留相应定义。纠错阶段已有 `search_tools` 时，可用 `query: "run_browser.browser_press_key", include_schema: true` 查询单个动作的参数，复用当前父工具准入过滤，不启动页面、快照或进程。不要仅为查询参数，对尚不存在的入口运行空场景。
 
@@ -181,7 +191,7 @@ Windows 上的浏览器快照服务通过标准输入输出连接原生隔离进
 
 `browser_select_option` 支持按当前页面的精确标签选择，例如 `{"target":"#dependent-select","labels":["Build"]}`。SDK 在执行时查找该选项，使用观察到的标签、内部值和索引交给原生选择动作。同名、缺失、禁用或带 `hidden` 标记的选项返回错误。成功回执返回 `selected_values`。失败回执保留原错误，并附有限的真实标签、值和禁用状态。旧 `values` 参数继续交给原有 SDK 匹配，仍支持空字符串选项。标签和 `values` 两种参数须选其一。[动态选项回归](../../../CoreService/tests/integrations/test_browser_control_observations.py)
 
-浏览器即时回执和复核复用回执在完整执行成功且有断言时提供 `assertion_viewports`。它将提交动作的零基下标按此前最近一次成功设置的宽度分组。`390px`、`1280px` 是明确指定的 CSS 宽度，`no_browser_resize` 仅说明未显式调整，不能证明桌面或窄屏。不同宽度的步骤不能互借。该索引用于定位，既不修改 `assertion_references` 中的引用，也不能替代正式验收对快照、归属、动作次序和业务结果的核对。
+浏览器即时回执和复核复用回执在完整执行成功且有断言时提供 `assertion_viewports`。它将提交动作的零基下标按此前最近一次成功设置的宽度分组。`390px`、`1280px` 是明确指定的 CSS 宽度，`no_browser_resize` 仅说明未显式调整，不能证明桌面或窄屏。不同宽度的步骤不能互借。`touch_steps` 标识已确认的点按，`touch_assertions` 标识其后可引用的原生结果断言，`reload_pairs` 在显式视口内列出刷新前后工具、参数相同的断言对。压缩后的复核目录也保留视口与两类结果下标。该索引用于定位，既不修改 `assertion_references` 中的引用，也不能替代正式验收对快照、归属、动作次序和业务结果的核对。
 
 `browser_resize` 返回 CSS 像素下的视口、文档可用区和滚动范围。页面呈现到待验状态后，`browser_check_viewport` 按 `width` 和 `height` 核对视口尺寸。启用 `no_horizontal_overflow` 时，比较文档滚动宽度与文档可用宽度，纵向滚动条会占用可用宽度。几何检查失败会停止场景。计算表达式失败时也附上当时的几何数据，并保留原断言与错误。尺寸与溢出是布局条件，页面操作仍须引用实际业务断言。[真实 Chromium 几何回归](../../../CoreService/tests/integrations/test_browser_control_observations.py)
 
@@ -244,7 +254,9 @@ Chromium 每步先记录意图并等待许可，完整结果和产物持久确�
 | 同目录 `browser_sdk_runtime.py`、`browser_sdk_capability.py` | 固定版本、环境指纹与真实点击／断言预检缓存 |
 | 同目录 `browser_sdk_process.py` | 保留的显式 WebKit 原生隔离执行器 |
 | `CoreService/src/builtin/browser_sdk/scenario-runner.cjs`、`actions.cjs`、`observations.cjs`、`preview.cjs` | 两宿主共用的动作、观察、快照与资源响应 |
+| 同目录 `electron-touch.cjs` | 限于所属主页面的单触点输入、事件见证与资源释放 |
 | 同目录 `electron.cjs`／`launch.cjs` | 所属 Electron 页面的公开 CDP transport／薄 WebKit CLI |
+| `CoreService/src/domain/browser_touch.py` 与 `CoreService/src/modules/agent/internal/runtime/browser_touch_evidence.py` | 逐步确认并从归属进程的完整原始输出复核 |
 | `StudioClient/desktop/browser/` | Native View、Session、输入独占、前后台与接管生命周期、网络拒绝 |
 | `StudioClient/src/features/browser/` | 检查器状态、布局、滚动与受管截图；不执行浏览器引擎 |
 | `StudioClient/scripts/prepare-browser-sdk.mjs` | 构建时准备锁定 SDK、Node、WebKit 与许可 |

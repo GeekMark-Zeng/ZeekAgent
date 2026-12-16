@@ -5,6 +5,10 @@ reviewed: 2026-12-16
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-16 配对浏览器的单指触摸
+
+Studio 只给声明 `browser_tap` 的验证页启用原生单点输入。回执绑定当前执行和控件，未开放新的网页 IPC。实测双视口触摸、遮挡与透明控件拒绝、跨页面存储隔离和后续鼠标输入。客户端合同、类型、浏览器边界、构建及 Windows 包检查通过。随包 CoreService 和宿主共用的 12 个浏览器资源与实测版本一致。当前行为见[内嵌浏览器](../../../implementation/studio-client/browser-tabs.md#权限边界)。
+
 ## 2026-12-16 Windows 构建依赖与归档检查
 
 切换到精确锁定的 v27 预发布打包工具。ASAR、Windows EXE 安全开关和长路径测试均用实际产物验证。两种生产构建新增文件范围及完整性检查，详见[本地验证](../../verification/shared/windows-packaging-2026-12-16.md)。

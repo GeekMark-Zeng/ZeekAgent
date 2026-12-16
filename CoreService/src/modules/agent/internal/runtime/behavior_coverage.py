@@ -243,6 +243,7 @@ def _assertion_error(
             call.get("tool")
             in {
                 "browser_click",
+                "browser_tap",
                 "browser_press_key",
                 "browser_press_keys",
                 "browser_fill_form",

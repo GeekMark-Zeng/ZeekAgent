@@ -57,7 +57,7 @@ _PATH = re.compile(
     r"(?<![\w./\\-])(?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11}"
     r"(?![\w/\\-])"
 )
-_ACTIVATION = frozenset(("browser_click", "browser_press_key", "browser_press_keys"))
+_ACTIVATION = frozenset(("browser_click", "browser_tap", "browser_press_key", "browser_press_keys"))
 _PAGE_CHANGES = _ACTIVATION | {
     "browser_navigate",
     "browser_fill_form",

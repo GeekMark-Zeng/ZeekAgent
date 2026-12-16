@@ -232,6 +232,7 @@ export class NativeBrowserExecutions {
       connection = await require("./electron.cjs").connect({
         chromium: require("playwright-core").chromium,
         contents: view.webContents,
+        touch: claimed.scenario.calls?.some((call) => call.tool === "browser_tap"),
         onStage: (stage: string) => {
           execution.step = stage;
           this.notify();
@@ -259,6 +260,7 @@ export class NativeBrowserExecutions {
         .routeWebSocket("**/*", (socket: { close(): void }) => socket.close());
       await require("./scenario-runner.cjs").runScenario({
         page: connection.page,
+        tap: connection.tap,
         scenario: claimed.scenario,
         output,
         entryUrl: site.entryUrl,

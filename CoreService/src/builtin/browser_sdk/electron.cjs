@@ -1,8 +1,10 @@
 // Bind the public SDK transport to one owned Electron page, never the application's browser endpoint.
 const { bindDialogs } = require("./electron-dialogs.cjs");
+const { enableTouch } = require("./electron-touch.cjs");
 exports.connect = async function connect({
   chromium,
   contents,
+  touch = false,
   onStage = () => {},
 }) {
   onStage("Opening browser page");
@@ -151,6 +153,7 @@ exports.connect = async function connect({
     return {
       browser,
       page,
+      tap: touch ? await enableTouch(contents.debugger, page) : undefined,
       close: async () => {
         dialogs.cancel();
         try {

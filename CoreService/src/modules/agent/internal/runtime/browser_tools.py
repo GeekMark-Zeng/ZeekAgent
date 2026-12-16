@@ -18,6 +18,7 @@ from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
+    ASSERTION_INDICES,
     browser_assertion_receipt,
 )
 from zeekagent.modules.agent.internal.runtime.validation_tools import (
@@ -67,11 +68,15 @@ BROWSER_DESCRIPTION = (
     "{target:'#dependent-select',labels:['Build']} selects the unique exact page label even when "
     "its value is generated in this scenario. Alternatively supply values:['known-dom-value'] "
     "when observed; choose exactly one mode. Failures report live label/value pairs. "
+    "browser_tap {target:'button#start'} sends a native touch in paired Chromium. Use one "
+    "visible main-document CSS target. Resize first, tap, then assert the user-visible result. "
+    "A mouse click does not verify touch. "
     "browser_press_key {key:'Space',hold_ms:350} "
     "holds/releases (0..5000 ms); browser_press_keys {keys:['ArrowRight','z']} taps/releases "
     "sequentially, each counting toward 128. browser_resize {width:390,height:844} reports CSS "
     "geometry. For viewport outcomes resize before interaction. Receipt assertion_viewports "
     "groups browser_step by requested width. no_browser_resize proves neither desktop nor narrow. "
+    "touch_assertions and reload_pairs point to candidate result steps, not verdicts. "
     "After rendering the required state use browser_check_viewport "
     "{width:390,height:844,no_horizontal_overflow:true}. Scrollbars can reduce the document's "
     "client width; document scroll width must fit that area. Pair this layout precondition "
@@ -459,10 +464,13 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                         "scenario_reference",
                         "scenario_call_count",
                         "assertion_references",
-                        "assertion_viewports",
                         "failed_call_index",
                     )
-                    if key in result or key != "assertion_viewports"
+                },
+                **{
+                    key: result[key]
+                    for key in (*ASSERTION_INDICES, "touch_steps")
+                    if key in result
                 },
                 **({"browser_error": browser_error} if not passed and browser_error else {}),
             }

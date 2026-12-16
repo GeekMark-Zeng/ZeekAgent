@@ -36,6 +36,7 @@ def corrected_selector(before: Any, after: Any, index: Any) -> bool:
         return False
     if left[index].get("tool") not in {
         "browser_click",
+        "browser_tap",
         "browser_fill_form",
         "browser_select_option",
         "browser_hover",

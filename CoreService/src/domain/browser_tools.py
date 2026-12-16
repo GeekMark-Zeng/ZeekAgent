@@ -28,6 +28,7 @@ ALLOWED_TOOLS = ASSERTION_TOOLS | frozenset(
     {
         "browser_snapshot",
         "browser_click",
+        "browser_tap",
         "browser_hover",
         "browser_drag",
         "browser_fill_form",
@@ -281,6 +282,10 @@ class BrowserScenario(_BrowserScenario):
                 raise ValueError("The page entry must be outside the service URL mount.")
         if self.engine != "chromium" and self.entry_mode != "preview":
             raise ValueError("File and HTTP snapshot entries require paired Chromium.")
+        if self.engine != "chromium" and any(c.tool == "browser_tap" for c in self.calls):
+            raise ValueError(
+                "Native touch requires paired Chromium. No mouse fallback is available."
+            )
         if self.engine != "chromium" and any(
             call.tool
             in {

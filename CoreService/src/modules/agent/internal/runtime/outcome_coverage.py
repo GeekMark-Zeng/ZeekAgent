@@ -9,16 +9,20 @@ from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX, OutcomeRequire
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
+from zeekagent.modules.agent.internal.runtime.browser_interactions import (
+    ENTRY,
+    NATIVE_COMMIT,
+    NATIVE_INPUT,
+    RELOAD_HINT,
+    TOUCH_HINT,
+    needs_reload_pair,
+    needs_touch,
+    reload_pairs,
+    touch_outcomes,
+    viewport_hint,
+)
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import Witnesses
 
-NATIVE_INPUT = {"browser_type", "browser_fill_form", "browser_select_option"}
-NATIVE_COMMIT = {
-    "browser_click",
-    "browser_press_key",
-    "browser_press_keys",
-    "browser_mouse_click_xy",
-}
-ENTRY = {"browser_reload", "browser_navigate"}
 _RESTART = re.compile(
     r"\u91cd\u542f\u540e|\u8de8\u8fdb\u7a0b\u91cd\u542f"
     r"|\b(?:after|across|survives?)\s+(?:an? |the )?(?:(?:process|CLI|application) )?restarts?\b",
@@ -29,6 +33,7 @@ _RESTART = re.compile(
 def _restart_required(item: OutcomeRequirement) -> bool:
     return (
         item.kind == "behavior"
+        and not needs_touch(item)
         and item.viewport == "any"
         and item.persistent
         and _RESTART.search(item.requirement) is not None
@@ -77,7 +82,7 @@ def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
 def _minimum_assertions(item: OutcomeRequirement) -> int:
     if item.kind == "documentation":
         return 0
-    return 2 if item.kind == "data_semantics" else 1
+    return 2 if item.kind == "data_semantics" or needs_reload_pair(item) else 1
 
 
 def evidence_plan(
@@ -92,7 +97,17 @@ def evidence_plan(
         row = item.model_dump(mode="json", exclude={"id"})
         minimum = _minimum_assertions(item)
         row["minimum_distinct_assertions"] = minimum
-        if minimum and item.viewport == "any" and item.kind not in {"appearance", "navigation"}:
+        if needs_touch(item):
+            row["input_action"] = "browser_tap"
+            row["touch_witness"] = TOUCH_HINT
+        if needs_reload_pair(item):
+            row["reload_witness"] = RELOAD_HINT
+        if (
+            minimum
+            and item.viewport == "any"
+            and item.kind not in {"appearance", "navigation"}
+            and not needs_touch(item)
+        ):
             row["command_reference"] = ["process_id", "test_path", "test_name"]
             if (command_entry or planning_cli) and (
                 item.kind in {"editing", "transaction"} or _restart_required(item)
@@ -140,8 +155,19 @@ def paired_viewport_outcomes(check: VerificationCheck, items: list[AcceptanceEvi
 
 
 def _browser_witness(
-    requirement: OutcomeRequirement, calls: list[dict[str, Any]], steps: set[int]
+    requirement: OutcomeRequirement,
+    calls: list[dict[str, Any]],
+    steps: set[int],
+    taps: frozenset[int],
 ) -> bool:
+    if needs_touch(requirement):
+        touched = touch_outcomes(calls, steps, taps)
+        if needs_reload_pair(requirement):
+            steps = {after for before, after in reload_pairs(calls, steps) if before in touched}
+        else:
+            steps = touched
+    elif needs_reload_pair(requirement):
+        steps = {after for _, after in reload_pairs(calls, steps)}
     for step in sorted(steps):
         prefix = calls[:step]
         resized = [i for i, call in enumerate(prefix) if call.get("tool") == "browser_resize"]
@@ -236,6 +262,7 @@ def missing_browser_shapes(
     intent: dict[str, Any],
     actions: dict[str, dict[str, Any]],
     observed: dict[str, set[int]],
+    taps: dict[str, frozenset[int]],
 ) -> dict[str, str]:
     """Only reject impossible shapes early. A match still requires a cited business assertion."""
     from zeekagent.modules.agent.internal.runtime.saved_backup_coverage import (
@@ -251,14 +278,19 @@ def missing_browser_shapes(
         if item.kind == "backup_restore":
             backup = True
         scoped_behavior = item.viewport != "any" and item.kind in {"behavior", "data_semantics"}
-        if not scoped_behavior and item.kind not in {
-            "navigation",
-            "editing",
-            "transaction",
-            "appearance",
-        }:
+        if (
+            not scoped_behavior
+            and not needs_touch(item)
+            and item.kind
+            not in {
+                "navigation",
+                "editing",
+                "transaction",
+                "appearance",
+            }
+        ):
             continue
-        key = (item.viewport, item.kind)
+        key = (item.viewport, "touch" if needs_touch(item) else item.kind)
         if key not in pending or item.persistent:
             pending[key] = item
     for pid, steps in observed.items():
@@ -269,16 +301,13 @@ def missing_browser_shapes(
         if backup and backup_steps(action, steps):
             backup = False
         for shape, item in list(pending.items()):
-            if _browser_witness(item, calls, steps):
+            if _browser_witness(item, calls, steps, taps.get(pid, frozenset())):
                 del pending[shape]
     gaps = {}
     for (viewport, kind), requirement in pending.items():
-        resize = {
-            "desktop": "Use browser_resize to at least 768 CSS px before interacting. ",
-            "narrow": "Use browser_resize to at most 480 CSS px before interacting. ",
-            "any": "",
-        }[viewport]
+        resize = viewport_hint(viewport)
         description = {
+            "touch": TOUCH_HINT,
             "navigation": "Use native navigation before the assertion.",
             "appearance": "Locate a screenshot and an assertion in the same viewport.",
             "editing": "Use browser_begin_form_edit, edit, commit and browser_verify_form_values.",
@@ -288,6 +317,8 @@ def missing_browser_shapes(
         }[kind]
         if requirement.persistent and kind in {"editing", "transaction"}:
             description += " Verify the committed result before and after reload."
+        if needs_reload_pair(requirement):
+            description += " " + RELOAD_HINT
         gaps[viewport + "_" + kind] = resize + description
     if backup:
         gaps[RECOVERY] = (
@@ -318,12 +349,17 @@ def _evidence_error(
         return None if item.dependency_paths else "Cite the inspected documentation dependencies."
     if item.evidence_kind != "execution" or item.scenario is None:
         return "This user outcome needs an executed scenario and concrete assertion references."
-    browser_required = requirement.viewport != "any" or requirement.kind in {
-        "navigation",
-        "editing",
-        "transaction",
-        "appearance",
-    }
+    browser_required = (
+        needs_touch(requirement)
+        or requirement.viewport != "any"
+        or requirement.kind
+        in {
+            "navigation",
+            "editing",
+            "transaction",
+            "appearance",
+        }
+    )
     browser_steps: dict[str, set[int]] = {}
     distinct = set()
     for reference in item.scenario.assertions:
@@ -337,6 +373,8 @@ def _evidence_error(
         if reference.browser_step is not None:
             browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
     if len(distinct) < _minimum_assertions(requirement):
+        if needs_reload_pair(requirement):
+            return viewport_hint(requirement.viewport) + RELOAD_HINT
         return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
     restart = command_entry is not None and _restart_required(requirement)
     if browser_required or restart:
@@ -364,8 +402,16 @@ def _evidence_error(
         for identifier, steps in browser_steps.items():
             calls = actions[identifier].get("browser_scenario", {}).get("calls", [])
             if all(0 <= i < len(calls) and calls[i].get("tool") in ASSERTION_TOOLS for i in steps):
-                if _browser_witness(requirement, calls, steps):
+                taps = actions[identifier].get("verified_taps", frozenset())
+                if _browser_witness(requirement, calls, steps, taps):
                     return None
+        if needs_touch(requirement) or needs_reload_pair(requirement):
+            instructions = [viewport_hint(requirement.viewport)]
+            if needs_touch(requirement):
+                instructions.append(TOUCH_HINT)
+            if needs_reload_pair(requirement):
+                instructions.append(RELOAD_HINT)
+            return " ".join(x.strip() for x in instructions if x)
         if (
             requirement.viewport == "any"
             and requirement.kind in {"transaction", "editing"}

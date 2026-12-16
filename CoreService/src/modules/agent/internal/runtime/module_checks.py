@@ -203,6 +203,7 @@ async def _validate_check_receipts(
             reusable_process_snapshots=await process_input_digests(
                 tools, record.snapshot, identifiers
             ),
+            snapshot_store=tools.mutations.writes.store if tools.mutations else None,
         )
         if validated.status == "blocked" and report.status != "blocked":
             return validated, []

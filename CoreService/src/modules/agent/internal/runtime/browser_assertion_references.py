@@ -5,6 +5,14 @@ from typing import Any
 from pydantic import JsonValue
 
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS, RecordedBrowserScenario
+from zeekagent.domain.browser_touch import confirmed_taps
+from zeekagent.modules.agent.internal.runtime.browser_interactions import (
+    reload_pairs,
+    touch_outcomes,
+)
+
+# The compact verifier catalog and live preview must point to the same result indices.
+ASSERTION_INDICES = ("assertion_viewports", "touch_assertions", "reload_pairs")
 
 
 def browser_assertion_references(
@@ -61,12 +69,34 @@ def browser_assertion_receipt(
     if len(steps) != len(calls) + 1 or steps[-1]["status"] != "success":
         return result
     groups: dict[str, list[JsonValue]] = {}
+    observed: set[int] = set()
+    has_touch = False
+    has_reload = False
     viewport = "no_browser_resize"
     for index, call in enumerate(calls):
         if call["tool"] == "browser_resize":
             width = call.get("arguments", {}).get("width")
             viewport = f"{width}px" if type(width) is int and width > 0 else "unknown_width"
+        elif call["tool"] == "browser_tap":
+            has_touch = True
+        elif call["tool"] == "browser_reload":
+            has_reload = True
         elif call["tool"] in ASSERTION_TOOLS:
             groups.setdefault(viewport, []).append(index)
+            observed.add(index)
     result["assertion_viewports"] = {key: value for key, value in groups.items()}
+    if has_touch:
+        taps = confirmed_taps(scenario_value, report)
+        if not taps:
+            return {"assertion_references": []}
+        result["touch_steps"] = [i for i in sorted(taps)]
+        result["touch_assertions"] = [i for i in sorted(touch_outcomes(calls, observed, taps))]
+    if has_reload:
+        # Never offer an unscoped pair as evidence of a requested viewport.
+        scoped = observed.difference(
+            groups.get("no_browser_resize", []), groups.get("unknown_width", [])
+        )
+        pairs = reload_pairs(calls, scoped)
+        if pairs:
+            result["reload_pairs"] = [[before, after] for before, after in pairs]
     return result
