@@ -7,6 +7,8 @@ reviewed: 2026-12-16
 
 这次要回答两个问题。面对相同任务，哪种策略能让用户第一次拿到更完整、可靠、好用的产物？当两份产物质量相当时，各花了多少时间和 Token？以下分值和样本数在运行前确定。开发题 P1、P2 已完成。修复验收编号和交付证据后，以 P2 相同的题面、顺序和尺度追加了 P2R 对照。修复题 P3、P4 已在 2026-12-16 执行，固定版本、异常与对照结果见[首份交付记录](../archive/verification/core-service/tide-repair-2026-12-16.md)。[P1 实测记录](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 反序实测](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md) · [P2R 修复后对照](../archive/verification/core-service/tide-rescue-p2r-2026-11-04.md)
 
+新增原生单指触摸后，另用两份 P4 封存产物在内置浏览器复验。各视口独立运行，核对实际触点、可见结果和同进程重载前后的状态。原始要求、故障对照与回执见[历史记录 · 双视口触摸和恢复](../archive/verification/core-service/tide-touch-2026-12-16.md)。后续检查不计入首次评分和自主交付率。
+
 2026-11-08 按用户要求另做了仅一句简短需求的记账网页对照，不使用下文游戏 README，也不混入 P1～P4 样本。普通自主完成；Goal 更快且 Token 更少，但停在入口缺证且漏掉存储失败误报。逐项质量、完整流程及相同外部检查见[简短记账需求对照](../archive/verification/core-service/ledger-pair-2026-11-08.md)。这一对不支持“Goal 已更严格且更高效”的结论。
 
 ## 上一轮暴露的差距

@@ -7,7 +7,7 @@ reviewed: 2026-12-16
 
 ## 2026-12-16 配对浏览器的单指触摸
 
-Studio 只给声明 `browser_tap` 的验证页启用原生单点输入。回执绑定当前执行和控件，未开放新的网页 IPC。实测双视口触摸、遮挡与透明控件拒绝、跨页面存储隔离和后续鼠标输入。客户端合同、类型、浏览器边界、构建及 Windows 包检查通过。随包 CoreService 和宿主共用的 12 个浏览器资源与实测版本一致。当前行为见[内嵌浏览器](../../../implementation/studio-client/browser-tabs.md#权限边界)。
+Studio 只给声明 `browser_tap` 的验证页启用原生单点输入。回执绑定当前执行和控件，未开放新的网页 IPC。实测双视口触摸、遮挡与透明控件拒绝、跨页面存储隔离和后续鼠标输入。客户端合同、类型、浏览器边界、构建及 Windows 包检查通过。随包 CoreService 和宿主共用的 12 个浏览器资源与实测版本一致。详见[P4 双视口复验](../../verification/core-service/tide-touch-2026-12-16.md)。当前行为见[内嵌浏览器](../../../implementation/studio-client/browser-tabs.md#权限边界)。
 
 ## 2026-12-16 Windows 构建依赖与归档检查
 

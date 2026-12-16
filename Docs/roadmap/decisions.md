@@ -16,7 +16,7 @@ reviewed: 2026-12-16
 | A06 | Qwen 与 QwQ 独立依赖 | 已实施。[隔离与恢复验证](../archive/verification/shared/sdk-routes-2026-12-16.md)覆盖 15 份随包环境，只有两条锁改变。 | [升级风险记录 SDK 依赖](../archive/verification/shared/2026-12-13-dependency-upgrade.md) |
 | A07 | Electron 打包链旧依赖 | 已实施。[本地打包验证](../archive/verification/shared/windows-packaging-2026-12-16.md)核对 ASAR、解包版和 NSIS 内容。预发布工具仅用于构建，签名和发行仍延后。 | [升级风险记录 打包依赖](../archive/verification/shared/2026-12-13-dependency-upgrade.md) |
 | V01 | 修复后重跑双模式真实任务 | 已执行。[四目标对照](../archive/verification/shared/harness-retest-2026-12-16.md)中七工作区两组自动结案，会议室两组尚未结案。后续修复以原始记录回放验证。 | [双模式实测 目标判断](../archive/verification/shared/harness-2026-12-15.md) |
-| V03 | 普通与 Goal 修复题 P3、P4 | 已执行。[四份修复题](../archive/verification/core-service/tide-repair-2026-12-16.md)均修复 6 个种子故障，普通 2/2、Goal 1/2 通过外部门槛，自主正式交付 0/4。 | [对比方案 修复题](../verification/goal-standard-quality-comparison.md) |
+| V03 | 普通与 Goal 修复题 P3、P4 | 已执行。[四份修复题](../archive/verification/core-service/tide-repair-2026-12-16.md)均修复 6 个种子故障，普通 2/2、Goal 1/2 通过外部门槛，自主正式交付 0/4。[P4 后续封存复验](../archive/verification/core-service/tide-touch-2026-12-16.md)触摸与恢复 8/8，覆盖原先缺证的 5 项，首次结果保持不变。 | [对比方案 修复题](../verification/goal-standard-quality-comparison.md) |
 | V04 | 留出业务场景回归 | 已执行。[留出题结果](../archive/verification/core-service/held-out-2026-12-16.md)记录六次库存回归、二十次浏览器检查及两类存储风险。 | [留出题历史 后续验证](../archive/verification/core-service/stock-pair-2026-11-09.md) |
 
 ## 继续延后
