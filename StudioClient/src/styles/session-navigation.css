@@ -9,21 +9,10 @@
   font-weight: 500;
   font-size: var(--detail-size);
 }
-.session-list > .session-directory-more {
-  flex: none;
-  align-self: stretch;
-  gap: 6px;
-  margin-block: var(--space-1) var(--space-3);
-  padding: 6px var(--space-2);
-  font-size: var(--detail-size);
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  white-space: normal;
-}
-.session-directory-more:hover:not(:disabled) {
-  color: var(--text);
+.session-directory-end {
+  flex: 0 0 1px;
+  margin-top: -4px;
+  pointer-events: none;
 }
 .session-item {
   position: relative;

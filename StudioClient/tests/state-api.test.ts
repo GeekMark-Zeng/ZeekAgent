@@ -20,6 +20,46 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it("restores the visible depth atomically when an older directory cursor expires", async () => {
+    const api = new CoreApi();
+    const items = Array.from({ length: 250 }, (_, n) => ({ id: "s" + n }));
+    const initial = { items, snapshot_cursor: "old", next_cursor: "old-end" };
+    api.set("listSessions", {}, initial);
+    const key = api.key("listSessions");
+    const sizes: number[] = [];
+    const unwatch = api.subscribeQuery(key, () => {
+      sizes.push((api.snapshot(key).data as typeof initial).items.length);
+    });
+    transport.request.mockRejectedValueOnce(new ServiceError({
+      code: "snapshot_expired", status: 410, message: "Expired", retryable: true,
+    }));
+    for (let start = 0; start < items.length; start += 50)
+      transport.request.mockResolvedValueOnce(response({
+        items: items.slice(start, start + 50), snapshot_cursor: "current", next_cursor: String(start + 50),
+      }));
+    transport.request.mockResolvedValueOnce(response({
+      items: [{ id: "new" }], snapshot_cursor: "current", next_cursor: null,
+    }));
+    await api.appendDirectoryPage("listSessions");
+    unwatch();
+    expect(sizes).toEqual([251]);
+    expect(transport.request).toHaveBeenLastCalledWith("listSessions", {
+      query: { cursor: "250", snapshot_cursor: "current" },
+    });
+  });
+
+  it("shares a pending directory page across subscribers and rejects overlapping items", async () => {
+    const api = new CoreApi();
+    const initial = { items: [{ id: "w1" }], snapshot_cursor: "same", next_cursor: "2" };
+    api.set("listWorkspaces", {}, initial);
+    transport.request.mockResolvedValueOnce(response({ ...initial, next_cursor: "3" }));
+    const a = api.appendDirectoryPage("listWorkspaces");
+    const b = api.appendDirectoryPage("listWorkspaces");
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect((await Promise.allSettled([a, b])).map(r => r.status)).toEqual(["rejected", "rejected"]);
+    expect(api.snapshot(api.key("listWorkspaces")).data).toBe(initial);
+  });
+
   it.each([
     ["covered", "first", 42, 1],
     ["ahead", "first", 43, 2],

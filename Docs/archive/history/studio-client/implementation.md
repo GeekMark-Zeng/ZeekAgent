@@ -5,6 +5,12 @@ reviewed: 2026-12-16
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-17 会话侧栏自动翻页
+
+移除会话侧栏的「加载更多」，按底部可见性补页。新增[真实 Electron 滚动回归](../../../../StudioClient/tests/desktop-session-directory-live.test.ts)，在上方分组插入会话，分别测量停在底部和等候中回滚 295 像素的情况。两次可见行的纵向偏移均为 0 像素。首次离屏窗口宽度为 560 像素，按响应式规则隐藏侧栏。改用 980 像素窗口后复现首屏补齐与快速触底同帧时漏加载，已修复并复验。
+
+另用 1,000 条合成会话、两个工作区连续加载 20 页。每页请求一次，1,000 条记录无重复，19 次追加的可见行偏移均为 0 像素。该检查使用本地模拟传输，不包含真实服务耗时。分页过期、在途去重、旧响应拒绝、部分失败恢复和目录检查均有专项覆盖。客户端生产构建及文档检查通过。现行说明见[会话侧栏](../../../implementation/studio-client/electron-host.md)。
+
 ## 2026-12-17 变更来源、会话翻页与活动分界
 
 变更来源改成等宽分段切换，会话侧栏底部合并工作区和会话的翻页入口，活动面板的拖动分隔线常显。Electron 离屏渲染核对深色中文和浅色英文，宽窄两组分别为 397 + 397 和 96 + 96 像素。默认分界为 1 像素，悬停变蓝，方向键实测调整 24 像素。客户端专项回归、类型检查与生产构建通过。使用方式见[变更来源](../../../implementation/studio-client/workspace-changes.md)、[会话侧栏](../../../implementation/studio-client/electron-host.md)及[活动面板](../../../implementation/studio-client/panels-and-trace.md)。

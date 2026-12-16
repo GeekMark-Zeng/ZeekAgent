@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { request } from "../../bridge/channel-client";
 import { Localized } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { useQuery, useQuerySnapshot } from "../../state/queries";
+import { useQuery } from "../../state/queries";
 import {
   nameOf,
   record,
@@ -12,6 +12,7 @@ import {
 } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { LoadMore } from "../shared/LoadMore";
+import { DirectoryEnd, SessionList } from "./SessionDirectory";
 import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 import { SessionActivityIndicator } from "./SessionActivityIndicator";
 import { useSessionWorkspaces } from "./use-session-workspaces";
@@ -72,7 +73,15 @@ export function SessionNavigation({
     )
       groups.set(id, []);
   }
-  const visibleWorkspaces = Array.from(groups.keys(), (id) => projects.get(id) ?? { id });
+  // Keep already visible folders in place when their first session arrives on a later page.
+  const previous = useRef<{ key: string; ids: string[] }>(undefined);
+  const orderKey = JSON.stringify([scope, archived, workspaceFilter, sessions.row.snapshot_cursor]);
+  const order = new Set(previous.current?.key === orderKey && sessions.row.snapshot_cursor
+    ? previous.current.ids.filter(id => groups.has(id)) : []);
+  for (const id of groups.keys()) order.add(id);
+  const ids = Array.from(order);
+  useLayoutEffect(() => { previous.current = { key: orderKey, ids }; });
+  const visibleWorkspaces = ids.map(id => projects.get(id) ?? { id });
   const hints = workspacePathHints(visibleWorkspaces);
   const { availability } = useWorkspaceAvailability(visibleWorkspaces);
   const changeArchive = async (row: RecordValue) => {
@@ -122,8 +131,8 @@ export function SessionNavigation({
           <OpenWorkspaceButton compact />
         </div>
       )}
-      <div className="session-list" aria-label="Sessions">
-        {[...groups].map(([id, group]) => (
+      <SessionList count={sessions.rows.length + workspaces.length}>
+        {ids.map(id => (
           <WorkspaceSessionGroup
             key={JSON.stringify([scope, id])}
             preferenceKey={`zeek-studio-workspace-collapsed:${encodeURIComponent(scope)}:${id}`}
@@ -132,7 +141,7 @@ export function SessionNavigation({
             pathHint={hints.get(id)}
             status={availability[id]}
           >
-            {group.map((row) => (
+            {groups.get(id)!.map((row) => (
               <div
                 key={text(row.id)}
                 role="group"
@@ -206,44 +215,9 @@ export function SessionNavigation({
         {archived || workspaceFilter ? (
           <LoadMore operation="listSessions" options={options} data={sessions.data} />
         ) : (
-          <DirectoryMore key={scope} />
+          <DirectoryEnd key={scope} />
         )}
-      </div>
+      </SessionList>
     </Localized>
-  );
-}
-
-function DirectoryMore() {
-  const { api, connected, notice } = useClient();
-  const workspaces = useQuerySnapshot(api, api.key("listWorkspaces"));
-  const sessions = useQuerySnapshot(api, api.key("listSessions"));
-  const [busy, setBusy] = useState(false);
-  const folders = !!record(workspaces.data).next_cursor;
-  const chats = !!record(sessions.data).next_cursor;
-  if (!folders && !chats) return null;
-
-  const load = async () => {
-    setBusy(true);
-    const results = await Promise.allSettled([
-      folders && api.appendDirectoryPage("listWorkspaces"),
-      chats && api.appendDirectoryPage("listSessions"),
-    ]);
-    setBusy(false);
-    const failure = results.find(result => result.status === "rejected");
-    if (failure) notice(failure.reason.message);
-  };
-  const label = folders && chats ? "More workspaces & sessions"
-    : folders ? "Load more workspaces" : "Load more sessions";
-  return (
-    <Button
-      className="session-directory-more"
-      icon="down"
-      iconOnly={false}
-      disabled={!connected || busy || workspaces.loading || sessions.loading}
-      aria-busy={busy}
-      onClick={() => void load()}
-    >
-      {busy ? "Loading\u2026" : label}
-    </Button>
   );
 }

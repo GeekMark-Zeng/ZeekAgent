@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
 import type { CoreApi } from "../../state/api";
 import { useClient } from "../../state/client-context";
@@ -59,6 +59,7 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
   const { api, connected } = client;
   const [checking, setChecking] = useState(false);
   const [revision, setRevision] = useState(0);
+  const inspected = useRef(new Map<string, DirectoryStatus>());
   const [result, setResult] = useState<{
     key: string;
     states: Record<string, DirectoryStatus>;
@@ -73,19 +74,33 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
       }))
       .sort((a, b) => a.workspace_id.localeCompare(b.workspace_id)),
   );
-  const key = JSON.stringify([
-    serviceScope(client),
-    client.endpoint,
-    api.connectionGeneration,
-    directories,
-  ]);
+  const scope = JSON.stringify([serviceScope(client), client.endpoint, api.connectionGeneration]);
+  const key = JSON.stringify([scope, directories]);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  // Reuse checks only within the same refresh cycle and connection.
   useEffect(() => {
-    if (!connected || directories === "[]") return;
+    inspected.current.clear();
+  }, [api, connected, scope, revision]);
+  useEffect(() => {
+    if (!connected || directories === "[]") {
+      inspected.current.clear();
+      return;
+    }
     const controller = new AbortController();
-    const directoriesToCheck: { workspace_id: string; version?: number }[] =
-      JSON.parse(directories);
-    setChecking(true);
+    const visible: { workspace_id: string; root_path: string; version?: number }[] = JSON.parse(directories);
+    const retained = new Map<string, DirectoryStatus>();
+    const known: Record<string, DirectoryStatus> = {};
+    const directoriesToCheck = visible.filter(directory => {
+      const identity = JSON.stringify(directory);
+      const status = inspected.current.get(identity);
+      if (!status) return true;
+      retained.set(identity, status);
+      known[directory.workspace_id] = status;
+      return false;
+    });
+    inspected.current = retained;
+    if (retained.size) setResult({ key, states: known });
+    setChecking(directoriesToCheck.length > 0);
     let next = 0;
     let changed: Record<string, DirectoryStatus> = {};
     let timer: number | undefined;
@@ -104,9 +119,11 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
     };
     const inspect = async () => {
       while (!controller.signal.aborted && next < directoriesToCheck.length) {
-        const { workspace_id, version } = directoriesToCheck[next++];
+        const directory = directoriesToCheck[next++];
+        const { workspace_id, version } = directory;
         const status = await inspectDirectory(api, workspace_id, version, controller.signal);
         if (controller.signal.aborted) return;
+        retained.set(JSON.stringify(directory), status);
         changed[workspace_id] = status;
         timer ??= window.setTimeout(publish, 16);
       }

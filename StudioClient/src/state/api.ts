@@ -1,3 +1,4 @@
+import { nextDirectoryPage, type DirectoryOperation } from "./directory-page";
 import { request, type RequestOptions } from "../bridge/channel-client";
 import { ServiceError, type ServiceResponse, type ServiceEvent } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
@@ -610,31 +611,29 @@ export class CoreApi {
     else this.refresh();
     return response;
   }
-  async appendDirectoryPage(operation: "listWorkspaces" | "listSessions") {
+  private directoryPages = new WeakMap<QueryState, Promise<boolean>>();
+  appendDirectoryPage(operation: DirectoryOperation) {
     const key = this.key(operation);
     const initial = this.snapshot(key);
-    const { next_cursor: cursor, snapshot_cursor } = record(initial.data);
-    if (!cursor || initial.loading) return;
+    const data = record(initial.data);
+    if (!data.next_cursor || initial.loading) return Promise.resolve(false);
+    const pending = this.directoryPages.get(initial);
+    if (pending) return pending;
+
     const epoch = this.epoch;
     const revision = this.inventoryRevision;
     const current = () => epoch === this.epoch && revision === this.inventoryRevision &&
       this.snapshot(key) === initial;
-    try {
-      const { data } = await request(operation, { query: { cursor, snapshot_cursor } });
-      if (!current()) return;
-      const page = record(data);
-      if (page.snapshot_cursor !== snapshot_cursor || page.next_cursor === cursor)
-        throw new Error("The resource list changed. Refresh and try again.");
-      this.observeActivity(operation, page);
-      this.set(operation, {}, {
-        ...page,
-        items: [...records(record(initial.data).items), ...records(page.items)],
-      });
-    } catch (error) {
-      if (!current()) return;
-      if (!snapshotExpired(error)) throw error;
-      await this.read(operation, {}, true);
-    }
+    const page = nextDirectoryPage(operation, data, current)
+      .then(result => {
+        if (!result || !current()) return false;
+        this.observeActivity(operation, result.newRows);
+        this.set(operation, {}, result.data);
+        return true;
+      })
+      .finally(() => this.directoryPages.delete(initial));
+    this.directoryPages.set(initial, page);
+    return page;
   }
   async list(operation: OperationId, options: RequestOptions = {}) {
     const epoch = this.epoch,
