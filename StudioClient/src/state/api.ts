@@ -610,6 +610,32 @@ export class CoreApi {
     else this.refresh();
     return response;
   }
+  async appendDirectoryPage(operation: "listWorkspaces" | "listSessions") {
+    const key = this.key(operation);
+    const initial = this.snapshot(key);
+    const { next_cursor: cursor, snapshot_cursor } = record(initial.data);
+    if (!cursor || initial.loading) return;
+    const epoch = this.epoch;
+    const revision = this.inventoryRevision;
+    const current = () => epoch === this.epoch && revision === this.inventoryRevision &&
+      this.snapshot(key) === initial;
+    try {
+      const { data } = await request(operation, { query: { cursor, snapshot_cursor } });
+      if (!current()) return;
+      const page = record(data);
+      if (page.snapshot_cursor !== snapshot_cursor || page.next_cursor === cursor)
+        throw new Error("The resource list changed. Refresh and try again.");
+      this.observeActivity(operation, page);
+      this.set(operation, {}, {
+        ...page,
+        items: [...records(record(initial.data).items), ...records(page.items)],
+      });
+    } catch (error) {
+      if (!current()) return;
+      if (!snapshotExpired(error)) throw error;
+      await this.read(operation, {}, true);
+    }
+  }
   async list(operation: OperationId, options: RequestOptions = {}) {
     const epoch = this.epoch,
       revision = this.inventoryRevision;

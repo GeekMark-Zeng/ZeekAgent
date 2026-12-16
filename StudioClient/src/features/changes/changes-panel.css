@@ -8,26 +8,51 @@
 }
 .change-source-tabs {
   container: change-sources / inline-size;
-  display: flex;
-  padding-block: 3px;
-  box-shadow: inset 0 1px var(--line-soft);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  flex: none;
+  margin: var(--space-1) var(--space-3) var(--space-2);
+  padding: var(--space-1);
+  background: color-mix(in srgb, var(--muted) 12%, var(--inspector));
+  border-radius: calc(var(--ui-radius) + 2px);
 }
 .change-source-tabs > button {
   display: flex;
-  flex: 0 1 max(var(--studio-tab-width), 8.75em);
   align-items: center;
-  min-height: 32px;
-  padding: 0 8px 0 10px;
+  justify-content: center;
+  min-height: max(28px, 2.1em);
+  padding: 3px 6px;
   gap: 6px;
+  min-width: 0;
+  border: 0;
+  border-radius: calc(var(--ui-radius) - 2px);
+  font-size: var(--detail-size);
+  overflow-wrap: anywhere;
   background: transparent;
   color: var(--muted);
-  text-align: start;
+  transition: background-color 120ms, color 120ms;
 }
-@container change-sources (max-width: 15rem) {
+.change-source-tabs > button:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.change-source-tabs > button[aria-selected="true"] {
+  color: var(--text);
+  background: var(--base);
+  box-shadow: var(--tab-shadow);
+  font-weight: 600;
+}
+.change-source-tabs > button[aria-selected="true"] > svg {
+  color: var(--blue);
+}
+.change-source-tabs > button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+@container change-sources (max-width: 17rem) {
   .change-source-tabs > button {
-    justify-content: center;
     padding-inline: 2px;
-    text-align: center;
   }
   .change-source-tabs > button > svg {
     display: none;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "../../bridge/channel-client";
 import { Localized } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { useQuery } from "../../state/queries";
+import { useQuery, useQuerySnapshot } from "../../state/queries";
 import {
   nameOf,
   record,
@@ -203,12 +203,47 @@ export function SessionNavigation({
         {!sessions.loaded && !sessions.error && (
           <p role="status">Loading sessions…</p>
         )}
-        <LoadMore
-          operation="listSessions"
-          options={options}
-          data={sessions.data}
-        />
+        {archived || workspaceFilter ? (
+          <LoadMore operation="listSessions" options={options} data={sessions.data} />
+        ) : (
+          <DirectoryMore key={scope} />
+        )}
       </div>
     </Localized>
+  );
+}
+
+function DirectoryMore() {
+  const { api, connected, notice } = useClient();
+  const workspaces = useQuerySnapshot(api, api.key("listWorkspaces"));
+  const sessions = useQuerySnapshot(api, api.key("listSessions"));
+  const [busy, setBusy] = useState(false);
+  const folders = !!record(workspaces.data).next_cursor;
+  const chats = !!record(sessions.data).next_cursor;
+  if (!folders && !chats) return null;
+
+  const load = async () => {
+    setBusy(true);
+    const results = await Promise.allSettled([
+      folders && api.appendDirectoryPage("listWorkspaces"),
+      chats && api.appendDirectoryPage("listSessions"),
+    ]);
+    setBusy(false);
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) notice(failure.reason.message);
+  };
+  const label = folders && chats ? "More workspaces & sessions"
+    : folders ? "Load more workspaces" : "Load more sessions";
+  return (
+    <Button
+      className="session-directory-more"
+      icon="down"
+      iconOnly={false}
+      disabled={!connected || busy || workspaces.loading || sessions.loading}
+      aria-busy={busy}
+      onClick={() => void load()}
+    >
+      {busy ? "Loading\u2026" : label}
+    </Button>
   );
 }

@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 ---
 
 # Current Documentation Catalog
@@ -87,13 +87,13 @@ Only current documentation and explicitly planned work are listed here. Supersed
 |---|---|---|---|
 | [内嵌浏览器标签页](implementation/studio-client/browser-tabs.md) | current | 2026-12-16 | da3187856b2c |
 | [会话搜索与整体界面字号](implementation/studio-client/conversation-search-and-typography.md) | current | 2026-12-12 | 824c1c30193f |
-| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-16 | d302435eaea0 |
+| [Electron 桌面宿主的实现与边界](implementation/studio-client/electron-host.md) | current | 2026-12-17 | 26c6f49818fe |
 | [任务结束后的交付展示](implementation/studio-client/execution-delivery.md) | current | 2026-12-15 | 953799a229d8 |
 | [Toast 队列与反馈](implementation/studio-client/notifications-and-feedback.md) | current | 2026-10-27 | 4aa76a5a1f9f |
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-15 | eef7838b633d |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-12-17 | 0123e6ba5d1c |
 | [菜单定位与桌面弹出层](implementation/studio-client/screen-space-menus.md) | current | 2026-12-13 | 1912b16d9fd4 |
 | [设置导航、搜索与外观](implementation/studio-client/settings-navigation.md) | current | 2026-12-12 | a88ff9a0cb77 |
-| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-15 | 823129220253 |
+| [Git 工作区与最近任务变更](implementation/studio-client/workspace-changes.md) | current | 2026-12-17 | af308895a93f |
 | [输入前选择工作区](implementation/studio-client/workspace-composer-entry.md) | current | 2026-11-08 | 1ad46ba650b4 |
 
 ## overview

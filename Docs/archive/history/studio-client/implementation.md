@@ -5,6 +5,10 @@ reviewed: 2026-12-16
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-17 变更来源、会话翻页与活动分界
+
+变更来源改成等宽分段切换，会话侧栏底部合并工作区和会话的翻页入口，活动面板的拖动分隔线常显。Electron 离屏渲染核对深色中文和浅色英文，宽窄两组分别为 397 + 397 和 96 + 96 像素。默认分界为 1 像素，悬停变蓝，方向键实测调整 24 像素。客户端专项回归、类型检查与生产构建通过。使用方式见[变更来源](../../../implementation/studio-client/workspace-changes.md)、[会话侧栏](../../../implementation/studio-client/electron-host.md)及[活动面板](../../../implementation/studio-client/panels-and-trace.md)。
+
 ## 2026-12-16 配对浏览器的单指触摸
 
 Studio 只给声明 `browser_tap` 的验证页启用原生单点输入。回执绑定当前执行和控件，未开放新的网页 IPC。实测双视口触摸、遮挡与透明控件拒绝、跨页面存储隔离和后续鼠标输入。客户端合同、类型、浏览器边界、构建及 Windows 包检查通过。随包 CoreService 和宿主共用的 12 个浏览器资源与实测版本一致。详见[P4 双视口复验](../../verification/core-service/tide-touch-2026-12-16.md)。当前行为见[内嵌浏览器](../../../implementation/studio-client/browser-tabs.md#权限边界)。

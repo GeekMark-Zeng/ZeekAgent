@@ -23,7 +23,6 @@ import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { useRecentWorkspace } from "./features/workspaces/use-recent-workspace";
 import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
-import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
 import { resourceUnavailable } from "./state/resource-errors";
@@ -282,7 +281,6 @@ export default function App() {
                       }
                     />
                   </div>
-                  <LoadMore operation="listWorkspaces" data={workspaces.data} />
                   <Button
                     icon="newSession"
                     iconOnly={false}
