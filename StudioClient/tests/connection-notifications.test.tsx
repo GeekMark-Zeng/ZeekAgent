@@ -13,7 +13,7 @@ import { SessionNavigation } from "../src/features/conversation/SessionNavigatio
 import { useClient } from "../src/state/client-context";
 import { useQuery } from "../src/state/queries";
 import { PreferencesProvider } from "../src/preferences";
-import type { BridgeEvent } from "../src/bridge/protocol";
+import { ServiceError, type BridgeEvent } from "../src/bridge/protocol";
 
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),
@@ -290,6 +290,42 @@ it("settles a pending connection and ignores its stream after another reconnect"
     "connected",
   );
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it.each([
+  ["upgrade", "The local database needs an offline upgrade."],
+  ["compaction", "The local database needs offline compaction."],
+])("explains offline %s and where to find the command", async (action, reason) => {
+  const message = "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.";
+  bridge.configureConnection.mockRejectedValue(
+    new ServiceError({
+      code: `sidecar_database_${action}_required`,
+      message,
+      retryable: false,
+      details: { maintenance_command: "private command" },
+    }),
+  );
+  show();
+  expect((await screen.findByRole("status")).textContent).toBe(
+    reason + " See Settings → General → Manage connection for the command.",
+  );
+  expect(screen.getByLabelText("Connection error").textContent).toBe(message);
+});
+
+it("localizes the upgrade notice and settings path in Chinese", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "zh-CN" }));
+  bridge.configureConnection.mockRejectedValue(
+    new ServiceError({
+      code: "sidecar_database_upgrade_required",
+      message: "Close Studio before maintenance.",
+      retryable: false,
+      details: { maintenance_command: "private command" },
+    }),
+  );
+  show();
+  const notice = (await screen.findByRole("status")).textContent;
+  expect(notice).toContain("\u79bb\u7ebf\u5347\u7ea7");
+  expect(notice).toContain("\u8bbe\u7f6e → \u5e38\u89c4 → \u7ba1\u7406\u8fde\u63a5");
 });
 
 it.each(["configuration", "health"])(

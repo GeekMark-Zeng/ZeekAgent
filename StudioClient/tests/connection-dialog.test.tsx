@@ -78,7 +78,7 @@ it("shows the offline maintenance command for a supported database without start
   const context = setup(
     new ServiceError({
       code: "sidecar_database_upgrade_required",
-      message: "This database requires an offline upgrade.",
+      message: "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.",
       retryable: false,
       details: {
         data_dir: "C:/Studio/User's data",
@@ -86,6 +86,25 @@ it("shows the offline maintenance command for a supported database without start
       },
     }),
   );
+  expect(screen.getByRole("alert").textContent).toContain("The local database needs an offline upgrade.");
   expect(screen.getByText(command).tagName).toBe("CODE");
   expect(context.connect).not.toHaveBeenCalled();
+});
+
+it("copies the host command verbatim only in built-in mode", () => {
+  const command = "& 'C:/Studio/python.exe' -I -m zeekagent database --data-dir 'C:/User''s data' compact";
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  setup(new ServiceError({
+    code: "sidecar_database_compaction_required",
+    message: "Close Studio before maintenance.",
+    retryable: false,
+    details: { maintenance_command: command },
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy maintenance command" }));
+  expect(writeText).toHaveBeenCalledWith(command);
+  fireEvent.click(screen.getByRole("button", { name: "Service mode" }));
+  fireEvent.click(screen.getByRole("option", { name: "External service" }));
+  expect(screen.queryByText(command)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Copy maintenance command" })).toBeNull();
 });

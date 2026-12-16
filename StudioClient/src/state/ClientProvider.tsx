@@ -13,6 +13,7 @@ import {
 } from "../bridge/channel-client";
 import { CoreApi } from "./api";
 import { serviceScope } from "./service-scope";
+import { connectionMaintenance } from "./connection-maintenance";
 import { EventRefresh } from "./event-refresh";
 import {
   Context,
@@ -191,8 +192,11 @@ export function ClientProvider({ children }: { children: ReactNode }) {
           error instanceof Error ? error : new Error(String(error)),
         );
         setConnected(false);
+        const maintenance = mode !== "external" && connectionMaintenance(error);
         notifyConnectionFailure(
-          "Unable to connect to the service. Check the connection in Settings.",
+          maintenance
+            ? `${maintenance.reason} See Settings → General → Manage connection for the command.`
+            : "Unable to connect to the service. Check the connection in Settings.",
         );
       } finally {
         if (activeConnection.current === attempt) setConnecting(false);

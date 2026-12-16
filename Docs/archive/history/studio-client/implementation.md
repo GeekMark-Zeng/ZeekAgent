@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-17 开发库离线升级与连接失败提示
+
+开发库使用 `current-25`，内置服务要求 `current-26`。宿主已返回升级错误和命令，客户端却把首次连接失败统一提示为检查连接。现在按宿主错误码区分离线升级和压缩，提示管理连接的入口，允许在内置服务模式复制原命令。保留原始诊断和单次故障去重。现行说明见[桌面宿主](../../../implementation/studio-client/electron-host.md)。
+
+使用内置运行时离线升级，保留原库，校验 54,198 份检查点数据。升级前后工作区、会话、消息、运行、检查点及写入记录等清单摘要一致，外键检查无异常。通过 `npm run desktop:dev` 启动并在两个工作区打开四条旧会话，核对历史回复、检查点详情和已记录的文件差异，未执行恢复。连接通知与对话框专项测试、类型检查和中文文案检查通过。
 
 ## 2026-12-17 会话侧栏自动翻页
 

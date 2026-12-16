@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
+import { connectionMaintenance } from "../../state/connection-maintenance";
+import { CopyTextButton } from "./CopyTextButton";
 import { desktopAvailable } from "../../bridge/channel-client";
 import { Button, DialogTitle, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
@@ -39,19 +41,7 @@ export function ConnectionDialog() {
     typeof errorDetails.data_dir === "string"
       ? errorDetails.data_dir
       : null;
-  const maintenanceCommand =
-    mode === "managed" &&
-    connectionError instanceof ServiceError &&
-    [
-      "sidecar_database_upgrade_required",
-      "sidecar_database_compaction_required",
-    ].includes(connectionError.detail.code) &&
-    errorDetails &&
-    typeof errorDetails === "object" &&
-    "maintenance_command" in errorDetails &&
-    typeof errorDetails.maintenance_command === "string"
-      ? errorDetails.maintenance_command
-      : null;
+  const maintenance = mode === "managed" && connectionMaintenance(connectionError);
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => setShowConnection(false));
   return (
@@ -112,15 +102,20 @@ export function ConnectionDialog() {
             )}
             {connectionError && (
               <p className="error-panel" role="alert">
+                {maintenance && <strong>{maintenance.reason} </strong>}
                 {connectionError.message}
               </p>
             )}
-            {maintenanceCommand && (
-              <Field label="Offline maintenance command">
+            {maintenance && (
+              <div className="field">
+                <div className="maintenance-heading">
+                  <span>Offline maintenance command</span>
+                  <CopyTextButton content={maintenance.command} label="Copy maintenance command" />
+                </div>
                 <code className="maintenance-command" data-no-i18n>
-                  {maintenanceCommand}
+                  {maintenance.command}
                 </code>
-              </Field>
+              </div>
             )}
             {mode === "managed" &&
               (errorDataDir || serviceConnection?.data_dir) && (
