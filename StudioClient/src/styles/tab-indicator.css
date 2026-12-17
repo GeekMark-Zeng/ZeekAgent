@@ -17,9 +17,13 @@
   background: var(--track-fill, var(--tab-background));
   box-shadow: var(--track-shadow, var(--tab-shadow));
 }
-@media (prefers-reduced-motion: no-preference) {
+[data-tab-track="slide"]::after {
+  transition: transform 260ms ease-in-out, width 260ms ease-in-out, height 260ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep selection feedback brief without enabling unrelated effects. */
   [data-tab-track="slide"]::after {
-    transition: transform 210ms var(--ease-out), width 210ms var(--ease-out), height 210ms var(--ease-out);
+    transition: transform 190ms ease-in-out, width 190ms ease-in-out, height 190ms ease-in-out !important;
   }
 }
 /* The active control keeps its semantic state, color and keyboard outline. */

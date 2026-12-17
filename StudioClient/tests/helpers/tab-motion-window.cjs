@@ -81,7 +81,15 @@ module.exports = async (web, step) => {
     const strip = document.querySelector(".provider-intro .tabs");
     strip.children[1].click();
     await new Promise(requestAnimationFrame);
-    return getComputedStyle(strip, "::after").transitionDuration;
+    const duration = parseFloat(getComputedStyle(strip, "::after").transitionDuration);
+    const button = document.querySelector(".model-probe-action");
+    button.click();
+    while (!button.querySelector(".probe-spinner")) await new Promise(requestAnimationFrame);
+    const spinner = button.querySelector(".probe-spinner");
+    const angle = () => getComputedStyle(spinner).transform;
+    const first = angle();
+    await new Promise(resolve => setTimeout(resolve, 135));
+    return { duration, spinning: first !== angle() };
   })()`);
   web.debugger.detach();
   return result;

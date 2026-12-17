@@ -11,8 +11,12 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("inspector overflow in a
     expect(result.closeOnRight).toBe(true);
   });
 
+  it("preserves the leading icon on narrow inspector tabs", () => {
+    expect(result.iconWidth).toBeGreaterThan(0);
+  });
+
   it("moves the indicator inside the dock strip on keyboard selection", () => {
-    expect(result.motion).toBe(true);
+    expect(result.motion).toMatchObject({ moved: true });
   });
 
   it("settles and releases the popup after selecting an inspector tab", () => {

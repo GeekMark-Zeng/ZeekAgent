@@ -5,6 +5,12 @@ reviewed: 2026-12-18
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-18 Windows 减少动态效果下的进度环与标签
+
+本机 Electron 返回 `prefers-reduced-motion: reduce`，旧样式同时关闭了测试进度环和选中框过渡。原回归检查允许选中框直接跳到终点，漏检了滑动缺失。现在仅为这两种反馈保留动画，减少动态效果时进度环每圈 1.2 秒，选中框滑动 190 毫秒。宽度不超过 108 像素的标签保留 14 像素图标和右侧关闭操作。
+
+修复前四项回归检查均失败，修复后两组 Electron 专项测试共 10 项通过。Computer Use 在运行中的 Studio 双向切换「变更」与「检查点」，观察到中间位置和终点。隔离窗口使用实际模型设置组件和离线任务状态，连续三帧可见进度环旋转，未请求外部模型。
+
 ## 2026-12-18 模型测试反馈与标签切换
 
 模型卡片用原按钮呈现测试进度和结果，移除卡片里的任务详情、诊断和返回内容。缺少 SDK 时保留设置入口，状态读取失败时优先刷新同一任务。模型测试与活动页共用任务状态订阅和轮询，测试请求与服务端校验逻辑保持不变。

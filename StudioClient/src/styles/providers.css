@@ -303,9 +303,11 @@
   border-radius: 50%;
   border: 2px solid color-mix(in srgb, currentColor 24%, transparent);
   border-top-color: currentColor;
+  animation: probe-spin 780ms linear infinite;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .probe-spinner { animation: probe-spin 780ms linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  /* Keep progress visible even when decorative animations are disabled. */
+  .probe-spinner { animation: probe-spin 1.2s linear infinite !important; }
 }
 @keyframes probe-spin {
   to { transform: rotate(1turn); }

@@ -15,7 +15,11 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("native tab and model co
   it("tracks the latest selection after a rapid switch and a resize", () => {
     expect(result.retargeted).toBe(true);
   });
-  it("respects reduced motion", () => {
-    expect(result.reduced).toBe("0s");
+  it("keeps the model progress ring turning with reduced motion", () => {
+    expect(result.reduced.spinning).toBe(true);
+  });
+  it("uses a shorter selection slide with reduced motion", () => {
+    expect(result.reduced.duration).toBeGreaterThan(0);
+    expect(result.reduced.duration).toBeLessThanOrEqual(.2);
   });
 });

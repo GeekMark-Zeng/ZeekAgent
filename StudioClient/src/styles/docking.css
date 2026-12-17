@@ -240,10 +240,12 @@
 /* Keep the trailing action reachable without squeezing short titles. */
 @container studio-tab (max-width: 108px) {
   .studio-dock-tab:has(.icon-button) {
-    padding-inline: 8px 4px;
+    gap: 4px;
+    padding-inline: 6px 4px;
   }
   .studio-dock-tab:has(.icon-button) .studio-dock-tab-icon {
-    display: none;
+    width: 14px;
+    height: 14px;
   }
   .studio-dock-tab .icon-button {
     inset-inline-end: 4px;

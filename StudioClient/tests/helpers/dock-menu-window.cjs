@@ -74,33 +74,35 @@ module.exports = async (web, step) => {
     const start = position();
     target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await new Promise(requestAnimationFrame);
-    const animations = strip.getAnimations({subtree:true}).filter(a => a.effect.pseudoElement === "::after");
-    for (const animation of animations) { animation.pause(); animation.currentTime = 70; }
-    const middle = position();
-    animations.forEach(a => a.finish());
-    const end = position();
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    return start < end && (reduced ? middle === end : start < middle && middle < end);
+    const samples = [];
+    const until = performance.now() + 380;
+    do {
+      samples.push(position());
+      await new Promise(requestAnimationFrame);
+    } while (performance.now() < until);
+    return { reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      moved: samples.some(x => start < x && x < position()) };
   })()`);
   const overflowErrors = await choose(".dv-tabs-overflow-dropdown-default", '[data-dock-tab="checkpoints"]');
   const selected = await web.executeJavaScript(
     `document.querySelector('.dv-active-tab [data-dock-tab="checkpoints"]')?.clientWidth > 0`,
   );
-  const closeOnRight = await web.executeJavaScript(`(() => {
+  const narrow = await web.executeJavaScript(`(() => {
     const tab = document.querySelector('.dv-active-tab [data-dock-tab="checkpoints"]');
     tab.closest(".dv-tab").style.maxWidth = "100px";
     const close = tab.querySelector("button");
     close.focus();
     const gap = tab.getBoundingClientRect().right - close.getBoundingClientRect().right;
+    const icon = tab.querySelector(".studio-dock-tab-icon").getBoundingClientRect();
     tab.closest(".dv-tab").style.removeProperty("max-width");
-    return gap >= 0 && gap < 10;
+    return { closeOnRight: gap >= 0 && gap < 10, iconWidth: icon.width };
   })()`);
   // Only the temporary fixture is inspected. Retain no snapshot or reference to the menu.
   web.debugger.attach();
   try {
     await web.debugger.sendCommand("HeapProfiler.collectGarbage");
     const released = await web.executeJavaScript("window.menuItem.deref() === undefined");
-    return { panelErrors, overflowErrors, selected, released, before, after: await visibleTabs(), closeOnRight, motion };
+    return { panelErrors, overflowErrors, selected, released, before, after: await visibleTabs(), ...narrow, motion };
   } finally {
     web.debugger.detach();
   }
