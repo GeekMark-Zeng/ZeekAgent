@@ -293,14 +293,13 @@ it("settles a pending connection and ignores its stream after another reconnect"
 });
 
 it.each([
-  ["upgrade_required", "The local database needs an offline upgrade."],
-  ["upgrade_failed", "Automatic database upgrade failed."],
-  ["compaction_required", "The local database needs offline compaction."],
+  ["upgrade", "The local database needs an offline upgrade."],
+  ["compaction", "The local database needs offline compaction."],
 ])("explains offline %s and where to find the command", async (action, reason) => {
   const message = "Close Studio and run the offline maintenance command in PowerShell, then reopen Studio.";
   bridge.configureConnection.mockRejectedValue(
     new ServiceError({
-      code: `sidecar_database_${action}`,
+      code: `sidecar_database_${action}_required`,
       message,
       retryable: false,
       details: { maintenance_command: "private command" },

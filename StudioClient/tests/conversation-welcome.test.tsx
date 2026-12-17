@@ -86,13 +86,6 @@ it.each([false, true])(
   },
 );
 
-it("explains the wait during an offline database upgrade", () => {
-  const { update } = setup({ connected: false, connecting: true, upgradingDatabase: true });
-  expect(screen.getByRole("status").textContent).toContain("Upgrading the local database");
-  update({ upgradingDatabase: false });
-  expect(screen.getByRole("status").textContent).toContain("Connecting");
-});
-
 it("opens connection settings when disconnected", () => {
   const { context } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));

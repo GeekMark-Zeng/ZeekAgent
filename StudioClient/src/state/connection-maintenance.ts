@@ -13,8 +13,6 @@ export function connectionMaintenance(error: unknown) {
 
   const command = details.maintenance_command;
   switch (error.code) {
-    case "sidecar_database_upgrade_failed":
-      return { command, reason: "Automatic database upgrade failed." };
     case "sidecar_database_upgrade_required":
       return { command, reason: "The local database needs an offline upgrade." };
     case "sidecar_database_compaction_required":

@@ -5,7 +5,13 @@ reviewed: 2026-12-17
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
-## 2026-12-17 内置数据库自动升级
+## 2026-12-17 开发库升级纳入版本变更
+
+撤回客户端启动时自动迁移的实现，保留原有连接诊断和离线维护命令。开发库的升级、重开验证和旧副本清理已写入[仓库工作约定](../../../../AGENTS.md)和[开发手册](../../../guides/studio-development.md#开发库随版本升级)。源码、随包运行时和开发库均为 `current-26`，本次未再次迁移。核对完整性、外键、历史数据和恢复状态后，清理了已无用途的三份旧库副本。
+
+用原启动回归复现 `current-25` 被客户端自动改写的问题。撤回后，隔离旧库在显式维护前保持原样，执行维护后可以连接。11 项真实运行时测试、41 项连接及界面相关测试、生产构建与中文文案检查通过。
+
+## 2026-12-17 内置数据库自动升级（已撤回）
 
 [启动回归](../../../../StudioClient/tests/desktop-service-live.test.ts)使用隔离目录和真实内置运行时，先复现旧库启动停在手动命令，再验证 `current-11` 至 `current-15` 和 `current-25` 会自动升级并重连。预热与并发连接使用相同端点，每份测试库只生成一个回退目录，保留的数据库与原文件逐字节一致。`current-10` 仍需显式压缩。异常检查点表结构会阻止升级，原文件不变。
 

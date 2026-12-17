@@ -66,7 +66,6 @@ export interface ClientContext {
   serviceConnection: ConnectionInfo | null;
   connected: boolean;
   connecting: boolean;
-  upgradingDatabase: boolean;
   connectionError: Error | null;
   connect: (endpoint?: string, mode?: ConnectionMode) => Promise<void>;
   dialog: ActionDialog | null;

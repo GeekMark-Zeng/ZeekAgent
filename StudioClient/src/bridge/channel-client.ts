@@ -41,7 +41,6 @@ export function nativeRequest(
     requestId?: string;
     signal?: AbortSignal;
     onProgress?: (bytes: number, total: number | null) => void;
-    onUpgrade?: (active: boolean) => void;
   } = {},
 ): Promise<SuccessEvent> {
   let bridge: DesktopBridge;
@@ -100,7 +99,6 @@ export function nativeRequest(
           id,
           args.endpoint as string | null,
           args.mode as ConnectionMode | null,
-          options.onUpgrade,
         );
         break;
       case "provider_runtime":
@@ -180,12 +178,11 @@ export async function request<K extends OperationId>(
 export async function configureConnection(
   endpoint?: string,
   mode?: ConnectionMode,
-  onUpgrade?: (active: boolean) => void,
 ) {
   const event = await nativeRequest("connection", {
     endpoint: endpoint ?? null,
     mode: mode ?? null,
-  }, { onUpgrade });
+  });
   if (event.type !== "connection")
     throw new Error("Unexpected connection response.");
   return event;

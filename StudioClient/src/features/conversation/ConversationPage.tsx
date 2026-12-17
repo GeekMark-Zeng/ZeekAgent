@@ -152,7 +152,6 @@ function SessionConversation({
     conversationSource,
     connected,
     connecting,
-    upgradingDatabase,
     setShowConnection,
     notice,
     workspaceId,
@@ -496,9 +495,7 @@ function SessionConversation({
                                   >
                                     <Glyph name="plug" size={16} />
                                     <span className="activity-loading">
-                                      {upgradingDatabase
-                                        ? "Upgrading the local database. This may take a few minutes."
-                                        : "Connecting…"}
+                                      Connecting…
                                     </span>
                                   </div>
                                 ) : (

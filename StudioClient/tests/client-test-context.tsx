@@ -19,7 +19,6 @@ export function clientContext(
     serviceConnection: null,
     connected: true,
     connecting: false,
-    upgradingDatabase: false,
     connectionError: null,
     connect: vi.fn(async () => {}),
     dialog: null,

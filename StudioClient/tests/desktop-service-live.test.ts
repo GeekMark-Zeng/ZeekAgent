@@ -3,7 +3,6 @@ import {
   mkdtemp,
   mkdir,
   readFile,
-  readdir,
   rm,
   stat,
   writeFile,
@@ -158,36 +157,45 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
       expect(await readFile(database)).toEqual(original);
     }, 30000);
 
-    it("keeps the original when the upgrade detects an unexpected checkpoint schema", async () => {
-      const { manager, paths, log } = await fixture();
-      await manager.connect();
-      await manager.shutdown();
-      const database = join(paths.dataDir, "zeek.db");
-      await promisify(execFile)(
-        join(paths.runtime, "python.exe"),
-        ["-I", "-c", [
-          "import sqlite3, sys",
-          "with sqlite3.connect(sys.argv[1]) as c:",
-          "    c.execute('ALTER TABLE writes ADD COLUMN unexpected TEXT')",
-          "    c.execute(\"UPDATE zeek_schema_version SET version_num='current-25'\")",
-        ].join("\n"), database],
-        { windowsHide: true },
-      );
-      const original = await readFile(database);
-      const next = new ServiceManager(paths, log);
-      managers.push(next);
-      await expect(next.connect()).rejects.toMatchObject({
-        detail: {
-          code: "sidecar_database_upgrade_failed",
-          details: { log_path: paths.logPath, maintenance_command: expect.stringMatching(/ upgrade$/) },
-        },
-      });
-      expect(await readFile(database)).toEqual(original);
-    }, 30000);
-
-    it.each(["current-25", "current-15", "current-14", "current-13", "current-12", "current-11", "current-10"])(
-      "opens %s automatically when upgrade is supported and leaves compaction manual",
-      async (revision) => {
+    it.each([
+      {
+        revision: "current-25",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-15",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-14",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-13",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-12",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-11",
+        action: "upgrade",
+        code: "sidecar_database_upgrade_required",
+      },
+      {
+        revision: "current-10",
+        action: "compact",
+        code: "sidecar_database_compaction_required",
+      },
+    ])(
+      "opens $revision after its recommended offline $action",
+      async ({ revision, action, code }) => {
         const { manager, paths, log } = await fixture();
         paths.dataDir = join(paths.dataDir, "Operator's profile");
         const python = join(paths.runtime, "python.exe");
@@ -243,34 +251,39 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
         const original = await readFile(database);
         const next = new ServiceManager(paths, log);
         managers.push(next);
-        if (revision === "current-10") {
-          await expect(next.connect()).rejects.toMatchObject({
-            detail: {
-              code: "sidecar_database_compaction_required",
-              details: {
-                data_dir: paths.dataDir,
-                maintenance_command: expect.stringContaining("Operator''s profile' compact"),
-              },
+        await expect(next.connect()).rejects.toMatchObject({
+          detail: {
+            code,
+            details: {
+              data_dir: paths.dataDir,
+              maintenance_command: expect.stringContaining(
+                "Operator''s profile' " + action,
+              ),
             },
-          });
-          expect(await readFile(database)).toEqual(original);
-          const result = await promisify(execFile)(
-            python,
-            ["-I", "-m", "zeekagent", "database", "--data-dir", paths.dataDir, "compact"],
-            { windowsHide: true },
-          );
-          expect(JSON.parse(result.stdout)).toMatchObject({
-            source_revision: revision,
-            target_revision: "current-26",
-            verified_payloads: expect.any(Number),
-          });
-        }
-        next.preconnect();
-        const [reopened, concurrent] = await Promise.all([next.connect(), next.connect()]);
-        expect(concurrent.endpoint).toBe(reopened.endpoint);
-        const backups = (await readdir(paths.dataDir)).filter((name) => name.startsWith("rescue_"));
-        expect(backups).toHaveLength(1);
-        expect(await readFile(join(paths.dataDir, backups[0], "zeek.db"))).toEqual(original);
+          },
+        });
+        expect(await readFile(database)).toEqual(original);
+        const result = await promisify(execFile)(
+          python,
+          [
+            "-I",
+            "-m",
+            "zeekagent",
+            "database",
+            "--data-dir",
+            paths.dataDir,
+            action,
+          ],
+          { windowsHide: true },
+        );
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          source_revision: revision,
+          target_revision: "current-26",
+          ...(action === "upgrade"
+            ? { changed: true }
+            : { verified_payloads: expect.any(Number) }),
+        });
+        const reopened = await next.connect();
         const state = await new CoreClient(reopened.endpoint).request(
           {
             request_id: randomUUID(),

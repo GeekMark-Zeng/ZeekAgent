@@ -176,20 +176,11 @@ const bridge: DesktopBridge = {
   handshake: () => call("handshake", crypto.randomUUID(), {}),
   serviceRequest: (request) =>
     terminal("service", request.request_id, { request }),
-  configure: async (id, endpoint, mode, onUpgrade) => {
-    const progress = (_event: unknown, active: unknown) => {
-      if (typeof active === "boolean") onUpgrade?.(active);
-    };
-    ipcRenderer.on("studio:database-upgrade", progress);
-    try {
-      return await terminal("connection", id, {
-        endpoint: endpoint ?? null,
-        mode: mode ?? null,
-      });
-    } finally {
-      ipcRenderer.off("studio:database-upgrade", progress);
-    }
-  },
+  configure: (id, endpoint, mode) =>
+    terminal("connection", id, {
+      endpoint: endpoint ?? null,
+      mode: mode ?? null,
+    }),
   providerRuntime: (id, request) => terminal("sdk", id, { request }),
   chooseDirectory: (id) => terminal("directory", id, {}),
   uploadFile: (id, purpose, sessionId, callback) =>
