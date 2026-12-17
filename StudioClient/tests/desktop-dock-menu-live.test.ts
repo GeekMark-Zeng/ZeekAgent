@@ -7,6 +7,14 @@ describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")("inspector overflow in a
     result = await measureDesktopLayout("dock-menu");
   }, 30000);
 
+  it("keeps the close action at the trailing edge of a narrow tab", () => {
+    expect(result.closeOnRight).toBe(true);
+  });
+
+  it("moves the indicator inside the dock strip on keyboard selection", () => {
+    expect(result.motion).toBe(true);
+  });
+
   it("settles and releases the popup after selecting an inspector tab", () => {
     expect(result.selected).toBe(true);
     expect(result.panelErrors).toBe(0);

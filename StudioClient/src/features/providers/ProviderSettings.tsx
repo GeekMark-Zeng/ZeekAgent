@@ -21,7 +21,7 @@ import {
   type ModelProfile,
 } from "./model-profiles";
 import { ProviderConnection } from "./ProviderConnection";
-import { JobMonitor } from "../shared/JobMonitor";
+import { ModelTestButton, type ModelProbe } from "./ModelTestButton";
 import { BuiltinProviders } from "./BuiltinProviders";
 import { DataView } from "../shared/DataView";
 import { ModelDiscovery } from "./ModelDiscovery";
@@ -62,7 +62,8 @@ export function ProviderSettings({
     [editor, busy, connectionDirty, onDirtyChange],
   );
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-  const [modelJobs, setModelJobs] = useState<Record<string, string>>({});
+  const [modelJobs, setModelJobs] = useState<Record<string, ModelProbe>>({});
+  const probeKey = (model: string) => JSON.stringify([workspaceId, id, provider.version, model]);
   const previousList = useRef(providers.data);
   useEffect(() => {
     if (previousList.current === providers.data) return;
@@ -115,21 +116,18 @@ export function ProviderSettings({
     }
   };
   const testModel = async (model: string) => {
-    const modelKey = `${id}/${model}`;
-    setBusy(true);
+    const key = probeKey(model);
+    const update = (value: ModelProbe) => setModelJobs(current => ({ ...current, [key]: value }));
+    update("sending");
     try {
       const response = await api.mutate("testProvider", {
         path: { provider_id: id },
-        body: { test_kind: "chat", model_ref: modelKey },
+        body: { test_kind: "chat", model_ref: `${id}/${model}` },
       });
-      setModelJobs((current) => ({
-        ...current,
-        [modelKey]: text(record(response.data).job_id),
-      }));
-    } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
+      const jobId = text(record(response.data).job_id);
+      update(jobId ? { jobId } : "failed");
+    } catch {
+      update("failed");
     }
   };
   return (
@@ -490,19 +488,12 @@ export function ProviderSettings({
                                     <Badge key={key}>{label}</Badge>
                                   ))}
                               </div>
-                              <Button
+                              <ModelTestButton
                                 disabled={busy}
-                                onClick={() => void testModel(text(model.name))}
-                              >
-                                Test this model
-                              </Button>
-                              {modelJobs[`${id}/${text(model.name)}`] && (
-                                <JobMonitor
-                                  key={modelJobs[`${id}/${text(model.name)}`]}
-                                  id={modelJobs[`${id}/${text(model.name)}`]}
-                                  onOpenSdkSettings={inherited ? undefined : () => setTab("Provider SDK")}
-                                />
-                              )}
+                                probe={modelJobs[probeKey(text(model.name))]}
+                                onTest={() => void testModel(text(model.name))}
+                                onOpenSdk={inherited ? undefined : () => setTab("Provider SDK")}
+                              />
                             </article>
                           ))}
                         </>

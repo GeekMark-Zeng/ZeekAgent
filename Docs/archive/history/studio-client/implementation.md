@@ -1,9 +1,15 @@
 ---
 status: historical
-reviewed: 2026-12-17
+reviewed: 2026-12-18
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-18 模型测试反馈与标签切换
+
+模型卡片用原按钮呈现测试进度和结果，移除卡片里的任务详情、诊断和返回内容。缺少 SDK 时保留设置入口，状态读取失败时优先刷新同一任务。模型测试与活动页共用任务状态订阅和轮询，测试请求与服务端校验逻辑保持不变。
+
+检查器的窄标签保留右侧关闭操作。标签栏共用一个跟随选中项移动的背景，兼容横向、纵向、分段选择和 Dockview。首次展示、调整尺寸和系统要求减少动画时直接对齐。用隔离的 Electron 窗口检查深浅主题、模型卡片高度、窄标签、键盘切换、连续切换及调整尺寸后的定位。详见[客户端指南](../../../guides/studio-client.md)和[服务商与模型](../../../guides/providers-and-models.md)。
 
 ## 2026-12-17 极简模式单 Agent 开发
 

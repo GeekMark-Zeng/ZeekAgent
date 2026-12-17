@@ -13,22 +13,19 @@ import { jobLabel } from "./job-label";
 import { DataView } from "./DataView";
 import { ApprovalById, OperationResolution } from "./ResourceDecisions";
 import { Localized, useTranslation } from "../../i18n";
+import { useJobStatus } from "./use-job-status";
 export function JobMonitor({
   id,
   onComplete,
-  onOpenSdkSettings,
   compact = false,
 }: {
   id: string;
   onComplete?: (result: RecordValue) => void;
-  onOpenSdkSettings?: () => void;
   compact?: boolean;
 }) {
-  const { api, openAction, workspaceId, connected } = useClient();
+  const { api, openAction, workspaceId } = useClient();
   const t = useTranslation();
-  const job = useQuery("getJob", { path: { job_id: id } }, !!id);
-  const status = text(job.row.status);
-  const internal = job.row.kind === "session_delete";
+  const { job, status, internal } = useJobStatus(id);
   const operations = useQuery(
     "listJobOperations",
     { path: { job_id: id } },
@@ -48,19 +45,6 @@ export function JobMonitor({
     probe && status === "succeeded" && typeof result.valid === "boolean"
       ? result.valid
       : undefined;
-  useEffect(() => {
-    if (
-      !id ||
-      internal ||
-      !connected ||
-      ["succeeded", "failed", "cancelled", "recovery_required"].includes(status)
-    )
-      return;
-    const timer = setInterval(() => {
-      void api.read("getJob", { path: { job_id: id } }, true).catch(() => {});
-    }, 1200);
-    return () => clearInterval(timer);
-  }, [api, id, status, connected, internal]);
   useEffect(() => {
     if (status === "succeeded") onComplete?.(result);
   }, [id, status]);
@@ -102,14 +86,6 @@ export function JobMonitor({
               </p>
             );
           })}
-        {outcome === false && onOpenSdkSettings && records(result.diagnostics).some(
-          (item) => item.code === "dependency_unavailable" && (
-            record(item.details).reason === "sdk_runtime_not_installed" ||
-            item.message === "Install the locked SDK runtime before use."
-          ),
-        ) && (
-          <Button icon="settings" onClick={onOpenSdkSettings}>Open SDK settings</Button>
-        )}
         {job.error && <p className="error-panel">{job.error.message}</p>}
         {records(job.row.diagnostics).map((diagnostic, index) => (
           <p className="error-panel" key={`${diagnostic.code}:${index}`}>

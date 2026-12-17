@@ -204,8 +204,7 @@
   margin-bottom: var(--space-3);
 }
 .configured-model-main,
-.model-limits,
-.configured-model .job-monitor {
+.model-limits {
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -264,9 +263,52 @@
   padding-block: 4px;
   white-space: normal;
 }
-.configured-model > .button {
+.model-probe {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.model-probe-action {
   color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 10em;
+  gap: 7px;
+  padding: 0 12px;
+  min-height: var(--control-height);
+  border: 0;
+  border-radius: var(--ui-radius);
+  font-size: var(--detail-size);
+  font-weight: 550;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  transition: color 160ms, background-color 160ms, box-shadow 160ms;
+}
+.model-probe-action[data-state="passed"] { color: var(--green); }
+.model-probe-action[data-state="failed"] { color: var(--red); }
+.model-probe-action[data-state="cancelled"] { color: var(--muted); }
+.model-probe-action:hover:enabled {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: var(--tab-shadow);
+}
+.model-probe-action[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+.probe-spinner {
+  width: 14px;
+  height: 14px;
+  margin-inline: 1px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-top-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .probe-spinner { animation: probe-spin 780ms linear infinite; }
+}
+@keyframes probe-spin {
+  to { transform: rotate(1turn); }
 }
 @container providers (max-width: 50rem) {
   .provider-layout {
@@ -313,7 +355,7 @@
   .configured-model-main > div:first-of-type {
     flex-basis: min(100%, 12rem);
   }
-  .configured-model > .button {
+  .model-probe {
     justify-self: start;
   }
   .model-capabilities:empty {

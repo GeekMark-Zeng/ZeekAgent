@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "../../i18n";
+import { bindTabIndicator } from "../../tab-indicator";
 
 /** An existing overflow button must not keep the last tab clipped after a resize. */
 export function useTabStripCapacity(groupId: string, active: boolean) {
@@ -57,7 +58,9 @@ export function useTabStripCapacity(groupId: string, active: boolean) {
       const children = new MutationObserver(measure);
       children.observe(strip, { childList: true });
       measure();
+      const releaseIndicator = bindTabIndicator(strip);
       release = () => {
+        releaseIndicator?.();
         resize.disconnect();
         children.disconnect();
         header.removeAttribute("data-tabs-fit");

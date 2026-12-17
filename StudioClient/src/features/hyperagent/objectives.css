@@ -32,7 +32,7 @@
 }
 .hyper-views {
   min-inline-size: 0;
-  gap: var(--space-5);
+  gap: var(--space-1);
 }
 .hyper-toolbar-actions { flex: none; }
 .hyper-views button {
@@ -41,19 +41,15 @@
   gap: 7px;
   min-inline-size: 0;
   min-height: 42px;
-  padding: 0 2px;
+  padding: 0 var(--space-2);
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: var(--ui-radius);
   background: transparent;
   color: var(--muted);
 }
 .hyper-views button svg { flex: none; }
 .hyper-views button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hyper-views button[aria-pressed="true"] {
-  border-bottom-color: var(--blue);
-  color: var(--text);
-}
+.hyper-views button[aria-pressed="true"],
 .hyper-views button:hover {
   color: var(--blue);
 }

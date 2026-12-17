@@ -237,22 +237,16 @@
     transparent calc(100% - 22px)
   );
 }
-/* Reuse the icon slot on tight tabs so the title never shifts under the pointer. */
+/* Keep the trailing action reachable without squeezing short titles. */
 @container studio-tab (max-width: 108px) {
+  .studio-dock-tab:has(.icon-button) {
+    padding-inline: 8px 4px;
+  }
+  .studio-dock-tab:has(.icon-button) .studio-dock-tab-icon {
+    display: none;
+  }
   .studio-dock-tab .icon-button {
-    inset-inline: 6px auto;
-  }
-  .dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
-    .studio-dock-tab:has(.icon-button)
-    .studio-dock-tab-icon {
-    visibility: hidden;
-  }
-  .dv-tabs-container
-    .dv-tab:is(:hover, :focus-visible, :has(:focus-visible))
-    .studio-dock-tab:has(.icon-button)
-    > span {
-    mask-image: none;
-    text-overflow: ellipsis;
+    inset-inline-end: 4px;
   }
 }
 .studio-dock-tab .icon-button svg {

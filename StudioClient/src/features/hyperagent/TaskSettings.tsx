@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { permissionOptions } from "../shared/permission-options";
@@ -43,7 +44,7 @@ export function TaskSettings({ permission, goal, mode, sim, disabled, onPermissi
     footer={<div className="hyper-task-preferences">
       <div className="hyper-task-mode" role="group" aria-label={t("Workspace task mode")}>
         <span>{t("Workspace task mode")}</span>
-        <div className="hyper-harness-options">
+        <div className="hyper-harness-options" ref={bindTabIndicator}>
           <button type="button" aria-pressed={!mode} onClick={() => onMode()} disabled={disabled}>
             {t("Use workspace defaults")}
           </button>

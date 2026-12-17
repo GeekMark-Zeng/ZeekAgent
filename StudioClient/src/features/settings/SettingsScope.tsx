@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useEffect } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
@@ -63,6 +64,7 @@ export function SettingsScope({
       >
         <div
           className="settings-scope-tabs"
+          ref={bindTabIndicator}
           role="group"
           aria-label="Settings scope"
         >

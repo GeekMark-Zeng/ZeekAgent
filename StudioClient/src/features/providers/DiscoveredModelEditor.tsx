@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useState } from "react";
 import { modelProfileIssues } from "../../contracts/model-rules";
 import { Button } from "../../ui";
@@ -51,7 +52,7 @@ export function DiscoveredModelEditor({
           saving.
         </p>
         <div className="model-discovery-editor">
-          <nav aria-label="Selected models">
+          <nav aria-label="Selected models" ref={bindTabIndicator}>
             {models.map((model, index) => (
               <button
                 type="button"

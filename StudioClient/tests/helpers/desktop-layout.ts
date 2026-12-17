@@ -13,7 +13,7 @@ import { build } from "esbuild";
 
 export async function measureDesktopLayout(
   name: "draft-reading" | "workflow-viewport" | "resource-drawer" | "dock-menu" | "diff-review" | "resource-form"
-    | "session-directory",
+    | "session-directory" | "tab-motion",
 ) {
   const temporary = resolve("../.dev/studio-client/tmp", name);
   await mkdir(temporary, { recursive: true });

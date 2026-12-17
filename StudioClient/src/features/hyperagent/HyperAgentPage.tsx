@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
@@ -463,6 +464,7 @@ function Coordination({
         <div className="hyper-toolbar">
           <div
             className="hyper-views"
+            ref={bindTabIndicator}
             role="group"
             aria-label={t("HyperAgent")}
           >

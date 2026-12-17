@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "./tab-indicator";
 import { Localized } from "./i18n";
 import { BrandMark } from "./brand/BrandMark";
 import { HyperAgentMark } from "./brand/HyperAgentMark";
@@ -440,7 +441,7 @@ export function Tabs({
 }) {
   return (
     <Localized>
-      <div className="tabs" role="tablist">
+      <div className="tabs" role="tablist" ref={bindTabIndicator}>
         {items.map((item, index) => (
           <button
             key={item}

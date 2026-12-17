@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useMemo, type KeyboardEvent } from "react";
 import { Glyph, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
@@ -101,6 +102,7 @@ export function SettingsNavigation({
         </div>
         <nav
           className="settings-category-list"
+          ref={bindTabIndicator}
           role="tablist"
           aria-label="Settings categories"
           aria-orientation="vertical"

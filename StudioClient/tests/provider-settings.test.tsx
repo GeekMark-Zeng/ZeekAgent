@@ -137,6 +137,56 @@ it("keeps each model test result inside the model card that started it", async (
     expect(within(second).getByText(t("Unavailable"))).toBeTruthy(),
   );
   expect(within(first).getByText(t("Available"))).toBeTruthy();
+  for (const card of [first, second]) {
+    expect(card.querySelector(".job-monitor, .error-panel")).toBeNull();
+    expect(within(card).queryByText(t("Job details"))).toBeNull();
+  }
+});
+
+it("keeps the test button in place and prevents duplicate probes until it settles", async () => {
+  const context = showConfiguredProvider();
+  const path = { path: { job_id: "busy" } };
+  context.api.set("getJob", path, { kind: "provider_test", status: "running" });
+  bridge.request.mockImplementation(async (op, options) => ({
+    status: op === "testProvider" ? 202 : 200, headers: {},
+    data: op === "testProvider" ? { job_id: "busy" }
+      : context.api.snapshot(context.api.key(op, options)).data ?? { items: [] },
+  }));
+  const card = screen.getByText("first").closest("article")!;
+  const button = within(card).getByRole("button", { name: t("Test this model") }) as HTMLButtonElement;
+  fireEvent.click(button);
+  await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"));
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  act(() => context.api.set("getJob", path, {
+    kind: "provider_test", status: "succeeded",
+    result: { valid: false, diagnostics: [{ message: "Do not show raw output" }] },
+  }));
+  expect((await within(card).findByText(t("Unavailable"))).closest("button")).toBe(button);
+  expect(button.disabled).toBe(false);
+  expect(card.textContent).not.toContain("Do not show raw output");
+  expect(bridge.request.mock.calls.filter(([op]) => op === "testProvider")).toHaveLength(1);
+});
+
+it("refreshes an unreadable result without submitting a second model test", async () => {
+  const context = showConfiguredProvider();
+  let readable = false;
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation === "testProvider") return { status: 202, headers: {}, data: { job_id: "pending" } };
+    if (operation === "getJob") {
+      if (!readable) throw new Error("Status temporarily unavailable");
+      return { status: 200, headers: {}, data: { status: "succeeded", result: { valid: true } } };
+    }
+    const saved = context.api.snapshot(context.api.key(operation, options));
+    return { status: 200, headers: {}, data: saved.data ?? { items: [] } };
+  });
+  const card = within(screen.getByText("first").closest("article")!);
+  fireEvent.click(card.getByRole("button", { name: t("Test this model") }));
+  const refresh = await card.findByRole("button", { name: t("Refresh") });
+  readable = true;
+  fireEvent.click(refresh);
+  expect(await card.findByText(t("Available"))).toBeTruthy();
+  expect(bridge.request.mock.calls.filter(([op]) => op === "testProvider")).toHaveLength(1);
 });
 
 it("opens this provider's SDK controls directly from a missing-runtime test result", async () => {

@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useId } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
@@ -39,9 +40,10 @@ export function TaskChangeScope({
         role="radiogroup"
         aria-label={t("Change range")}
         className="change-range-options"
+        ref={bindTabIndicator}
       >
         {ranges.map((range) => (
-          <label key={range.value}>
+          <label key={range.value} data-tab-selected={range.value === selected ? "" : undefined}>
             <input
               type="radio"
               name={group}

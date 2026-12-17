@@ -1,0 +1,53 @@
+/* Travel in the strip's own coordinates, behind its real controls and focus rings. */
+[data-tab-track] {
+  position: relative;
+  isolation: isolate;
+}
+[data-tab-track]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: 0;
+  top: var(--track-inset, 0px);
+  width: var(--tab-width);
+  height: calc(var(--tab-height) - 2 * var(--track-inset, 0px));
+  transform: translate(var(--tab-x), var(--tab-y));
+  border-radius: var(--track-radius, var(--ui-radius));
+  background: var(--track-fill, var(--tab-background));
+  box-shadow: var(--track-shadow, var(--tab-shadow));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tab-track="slide"]::after {
+    transition: transform 210ms var(--ease-out), width 210ms var(--ease-out), height 210ms var(--ease-out);
+  }
+}
+/* The active control keeps its semantic state, color and keyboard outline. */
+[data-tab-track] > :is([aria-selected="true"], [aria-pressed="true"], .dv-active-tab),
+[data-tab-track] > [data-tab-selected] > span {
+  background: transparent !important;
+  box-shadow: none !important;
+  transition-property: color;
+}
+.tabs[data-tab-track],
+.hyper-views[data-tab-track] {
+  --track-inset: 5px;
+  --track-fill: color-mix(in srgb, var(--blue) 12%, transparent);
+  --track-shadow: none;
+}
+.settings-category-list,
+.model-discovery-editor nav {
+  --track-fill: var(--blue-soft);
+  --track-shadow: none;
+}
+.change-source-tabs {
+  --track-fill: var(--base);
+  --track-radius: calc(var(--ui-radius) - 2px);
+}
+.change-range-options {
+  --track-radius: var(--radius-small);
+}
+.hyper-harness-options {
+  --track-fill: var(--surface);
+  --track-radius: calc(var(--ui-radius) - 2px);
+}

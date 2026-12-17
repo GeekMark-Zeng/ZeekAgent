@@ -1,3 +1,4 @@
+import { bindTabIndicator } from "../../tab-indicator";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
@@ -203,6 +204,7 @@ export function ChangesPanel({
     <section className="changes-panel">
       <div
         className="change-source-tabs"
+        ref={bindTabIndicator}
         role="tablist"
         aria-label={t("Change source")}
       >
