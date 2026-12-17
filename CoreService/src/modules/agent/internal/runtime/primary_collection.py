@@ -13,6 +13,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
+from zeekagent.domain.acceptance_outcomes import OutcomeRequirement
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
@@ -21,6 +22,7 @@ from zeekagent.domain.verification_coverage import CoverageRequirement
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.coverage_identity import issued_coverage
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.runtime.outcome_coverage import execution_minimums
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
@@ -140,6 +142,12 @@ class PrimaryEvidenceCollector:
             evidence_index=index,
             require_items=True,
             required_criteria=closure_requirements(state["reports"], state["checks"]),
+            execution_minimums=execution_minimums(
+                OutcomeRequirement.model_validate(item)
+                for check in state["checks"]
+                if check.get("required", True)
+                for item in check.get("outcome_requirements", [])
+            ),
             coverage_labels=issued_coverage(
                 CoverageRequirement.model_validate(item)
                 for check in state["checks"]

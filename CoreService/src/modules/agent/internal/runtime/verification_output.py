@@ -150,6 +150,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.receipt_lookup = receipt_lookup
         self.required_criteria: dict[str, str] = {}
         self.required_coverage: dict[str, str] = {}
+        self.execution_minimums: dict[str, int] = {}
         self.coverage_labels: dict[str, str] = {}
         self.assigned_criteria: frozenset[str] = frozenset()
         example = REPORT_EXAMPLES.get(self.report_name)
@@ -358,6 +359,17 @@ class ReportOutputFormat(StructuredOutputFormat):
                     if reason := await references.check(restored):
                         raise InvalidVerificationReport(reason)
                     validated = restored
+                if (
+                    scenarios is not None
+                    and issued_index
+                    and self.execution_minimums
+                    and scenarios.capture_missing(
+                        validated, self.required_criteria, self.execution_minimums, issued_index
+                    )
+                ):
+                    raise InvalidVerificationReport(
+                        "Required execution scenarios are missing. Bind only observed assertions."
+                    )
                 return criteria.check(validated)
             return validated
 
@@ -652,6 +664,13 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "No tools execute during this formatting step."
                     )
                     patch_context = scenarios.context()
+                    if scenarios.choices:
+                        instruction += (
+                            " Where allowed_assertion_ids are listed, select the applicable "
+                            "distinct IDs in each binding's assertion_ids. Meet the stated "
+                            "minimum or use null scenario_index with no IDs. Never treat a "
+                            "process exit or a test name in prose as proof on its own."
+                        )
                 elif assertions is not None and assertions.pending:
                     schema = AssertionCitationPatch
                     instruction = (
@@ -680,12 +699,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     instruction = (
                         "Return only GoalCriterionPatch. For each original criterion, identify "
                         "its short reference from required (e.g. criterion:1) and "
-                        "one observed item that proves the entire requirement. To share an item, "
+                        "use item_index if one observation proves it in full. To share an item, "
                         "prefer its observation_ref as evidence_ref to retain its complete exact "
-                        "evidence; an exact evidence_quote also remains valid. Use null when no "
-                        "single "
-                        "item proves it; its outcome stays unverified. Similar "
-                        "wording alone is insufficient. No tools execute or repeat verification."
+                        "evidence; an exact evidence_quote also remains valid. Similar wording "
+                        "alone is insufficient. No tools execute or repeat verification."
                     )
                     patch_context = criteria.context()
                     if criteria.assigned:
@@ -696,6 +713,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                             "retain its exact evidence. Quote an excerpt only when necessary. "
                             "Leave evidence gaps unverified."
                         )
+                    instruction += (
+                        " Use null item_index without parts only for unsupported outcomes."
+                    )
                 else:
                     assert references is not None
                     schema = ReceiptCitationPatch
@@ -820,6 +840,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         require_items: bool = False,
         required_criteria: dict[str, str] | None = None,
         required_coverage: dict[str, str] | None = None,
+        execution_minimums: dict[str, int] | None = None,
         coverage_labels: dict[str, str] | None = None,
         assigned_criteria: frozenset[str] = frozenset(),
         compact_criteria: bool = False,
@@ -856,6 +877,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         if require_items:
             self.required_criteria = required_criteria or {}
             self.required_coverage = required_coverage or {}
+            self.execution_minimums = execution_minimums or {}
             self.schema.setdefault("allOf", []).append(
                 {
                     "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},

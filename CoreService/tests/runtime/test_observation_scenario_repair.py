@@ -11,8 +11,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from tests.runtime.test_goal_report_identity import follow_up
 from tests.runtime.test_report_auto_tools import AutomaticModel
-from tests.runtime.test_report_receipt_correction import available, request
+from tests.runtime.test_report_receipt_correction import available, request, result_report
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.goal_criterion_references import presented_criterion
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
@@ -135,6 +136,74 @@ def story():
         "then": "Both edited values must remain after reload.",
         "oracle": "The user's persistence requirement applies to both values.",
     }
+
+
+async def missing_scenario(ids, minimum=1):
+    original = result_report()
+    item = original["acceptance_items"][0]
+    item.update(process_ids=["process-tests"], dependency_paths=["test_store.py"])
+    item["evidence"] = "test_store.test_reload confirmed the saved fields after reloading."
+    key = criterion_key("acceptance", item["requirement"])
+    known = {
+        "process_id": "process-tests",
+        "browser_step": None,
+        "test_name": "test_store.test_reload",
+        "test_path": "test_store.py",
+    }
+    refs = {
+        "E111111111111": known,
+        "E222222222222": {**known, "process_id": "process-browser"},
+        "E333333333333": {**known, "test_path": "other.py"},
+        "E444444444444": {**known, "test_name": "test_store.test_invalid"},
+    }
+    fmt = VerificationOutputFormat(
+        require_items=True,
+        required_criteria={key: item["requirement"]},
+        receipt_lookup=available,
+        evidence_index=EvidenceIndex.from_metadata(refs),
+        execution_minimums={key: minimum},
+    )
+    calls = []
+
+    async def handle(actual):
+        calls.append(actual)
+        value = (
+            original
+            if len(calls) == 1
+            else {
+                "scenarios": [story()],
+                "bindings": [{"item_index": 0, "scenario_index": 0, "assertion_ids": ids}],
+            }
+        )
+        return ModelResponse(
+            result=[AIMessage(content=json.dumps(value))], structured_response=value
+        )
+
+    result = await fmt.awrap_model_call(request(), handle)
+    return result.structured_response, calls, item, known
+
+
+async def test_missing_execution_scenario_is_repaired_only_from_issued_item_receipts():
+    value, calls, item, known = await missing_scenario(["E111111111111"])
+    assert len(calls) == 2
+    assert [tool["function"]["name"] for tool in calls[1].tools] == ["ObservationScenarioPatch"]
+    context = next(m.text for m in calls[1].messages if "allowed_assertion_ids" in m.text)
+    assert "E111111111111" in context and "E222222222222" not in context
+    assert "E333333333333" not in context
+    (row,) = value["acceptance_items"]
+    assert row["scenario"] == {**story(), "observed": item["evidence"], "assertions": [known]}
+    assert row["process_ids"] == item["process_ids"]
+
+
+@pytest.mark.parametrize(
+    "ids,minimum",
+    [(["E222222222222"], 1), (["E333333333333"], 1), (["E111111111111"] * 2, 2), ([], 1)],
+)
+async def test_unproven_scenario_stays_blocked_after_bounded_corrections(ids, minimum):
+    value, calls, _, _ = await missing_scenario(ids, minimum)
+    assert len(calls) == 3
+    assert value["status"] == "blocked"
+    assert value["acceptance_items"][0]["status"] == "blocked"
 
 
 async def submit(original, criteria, correction):

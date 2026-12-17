@@ -62,7 +62,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-12-15 | 72a3229de61b |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-12-15 | 5dc455acf511 |
 | [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-16 | d745cc4a3604 |
-| [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-16 | 20a5129d297a |
+| [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-18 | 0618317adda2 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-12-16 | fb6a2b233966 |

@@ -709,6 +709,17 @@ class VerificationStage:
             from zeekagent.modules.agent.internal.runtime.evidence_index import offer_evidence
 
             context = offer_evidence(context, reusable, state["snapshot"]["digest"])
+        if saved is None and check.outcome_requirements:
+            from zeekagent.modules.agent.internal.runtime.outcome_coverage import execution_minimums
+
+            minimums = execution_minimums(check.outcome_requirements)
+            metadata = parse_review_context(context)
+            if minimums and metadata:
+                tagged = canonical_json(
+                    cast(JsonValue, {**metadata, "execution_minimums": minimums})
+                )
+                if len(tagged) <= 32768:
+                    context = tagged
         try:
             result = await self.delegation.execute_report(
                 call,

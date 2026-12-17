@@ -149,6 +149,55 @@ class Checks(unittest.TestCase):
 
 
 @pytest.mark.parametrize(
+    "variant",
+    ["native", "other", "mutated", "aliased", "escaped", "shadowed", "skipped", "conditional"],
+)
+def test_temporary_database_helper_must_keep_the_entry_and_both_launches(variant):
+    source = """import subprocess, sys, tempfile, unittest
+from pathlib import Path
+CLI = str(Path(__file__).with_name('rooms.py').resolve())
+class Checks(unittest.TestCase):
+    def test_calendar(self):
+        with tempfile.TemporaryDirectory() as root:
+            def run(command, data=None):
+                args = [sys.executable, CLI, '--db', root, command]
+                if data is not None:
+                    args += ['--data', data]
+                return subprocess.run(args, capture_output=True)
+            self.assertEqual(run('add', 'book').returncode, 0)
+            self.assertIn(b'book', run('day').stdout)
+"""
+    if variant == "other":
+        source = source.replace("rooms.py", "other.py")
+    if variant in {"mutated", "aliased", "escaped"}:
+        edit = {
+            "mutated": "args[1] = 'other.py'",
+            "aliased": "alias = args",
+            "escaped": "alter(args)",
+        }[variant]
+        source = source.replace("return subprocess", edit + "\n                return subprocess")
+    if variant == "shadowed":
+        source = source.replace("from pathlib", "import fake as tempfile\nfrom pathlib")
+    if variant == "conditional":
+        source = source.replace("with tempfile.TemporaryDirectory() as root:", "if enabled:")
+    result = unittest_witness(
+        "app/rooms.py",
+        "app/test_cli.py",
+        "test_cli.Checks.test_calendar",
+        source,
+        "test_calendar (test_cli.Checks.test_calendar) ... "
+        + ("skipped" if variant == "skipped" else "ok"),
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-B", "-m", "unittest", "-v", "test_cli"],
+            "closed_input_paths": ["app/rooms.py", "app/test_cli.py"],
+        },
+    )
+    assert result == (("app/rooms.py", 2) if variant == "native" else None)
+
+
+@pytest.mark.parametrize(
     ("runner", "child", "expected"),
     [
         (["-B"], "", 2),

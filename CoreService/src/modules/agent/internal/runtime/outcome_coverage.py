@@ -1,6 +1,7 @@
 """Admit user outcomes against exact receipts and the actual native interaction sequence."""
 
 import re
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import JsonValue
@@ -83,6 +84,10 @@ def _minimum_assertions(item: OutcomeRequirement) -> int:
     if item.kind == "documentation":
         return 0
     return 2 if item.kind == "data_semantics" or needs_reload_pair(item) else 1
+
+
+def execution_minimums(outcomes: Iterable[OutcomeRequirement]) -> dict[str, int]:
+    return {item.id: minimum for item in outcomes if (minimum := _minimum_assertions(item))}
 
 
 def evidence_plan(

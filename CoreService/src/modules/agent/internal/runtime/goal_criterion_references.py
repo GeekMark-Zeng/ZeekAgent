@@ -28,11 +28,12 @@ class RetainedCriteria:
     coverage: dict[str, str] = field(default_factory=dict)
     assigned: frozenset[str] = frozenset()
     coverage_labels: dict[str, str] = field(default_factory=dict)
+    execution_minimums: dict[str, int] = field(default_factory=dict)
 
 
 def presented_review_context(context: str, *, formal: bool) -> str:
     """Keep composition metadata in the contract, outside the model's local slot table."""
-    metadata = ("assigned_original_ids", "issued_coverage")
+    metadata = ("assigned_original_ids", "issued_coverage", "execution_minimums")
     if not formal or not any(key in context for key in metadata):
         return context
     value = parse_review_context(context)
@@ -78,7 +79,19 @@ async def retained_requirements(
         if isinstance(issued, dict)
         else {}
     )
-    initial = RetainedCriteria(declared, assigned=assigned, coverage_labels=labels)
+    limits = context.get("execution_minimums")
+    minimums = (
+        {
+            key: count
+            for key, count in limits.items()
+            if key in declared and type(count) is int and 1 <= count <= 32
+        }
+        if isinstance(limits, dict)
+        else {}
+    )
+    initial = RetainedCriteria(
+        declared, assigned=assigned, coverage_labels=labels, execution_minimums=minimums
+    )
     if task.verification_strategy != "goal":
         return initial
     review = context.get("review", context)
@@ -117,6 +130,7 @@ async def retained_requirements(
         {key: value for key, value in coverage.items() if value in required},
         assigned,
         labels,
+        minimums,
     )
 
 

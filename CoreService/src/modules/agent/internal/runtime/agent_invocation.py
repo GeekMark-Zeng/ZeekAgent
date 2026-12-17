@@ -438,6 +438,7 @@ class ObservedAgentInvocation:
                             ),
                             required_criteria=criteria.requirements,
                             required_coverage=criteria.coverage,
+                            execution_minimums=criteria.execution_minimums,
                             coverage_labels=criteria.coverage_labels,
                             assigned_criteria=criteria.assigned,
                             compact_criteria=bool(criteria.requirements),

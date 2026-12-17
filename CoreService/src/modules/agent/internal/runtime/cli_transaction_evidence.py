@@ -246,6 +246,22 @@ def _interpreter(expr: ast.expr, aliases: set[str]) -> bool:
 
 def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
     """Resolve only Path(__file__).with_name(<literal sibling>), without executing code."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "str"
+        and len(node.args) == 1
+        and not node.keywords
+    ):
+        node = node.args[0]
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "resolve"
+        and not node.args
+        and not node.keywords
+    ):
+        node = node.func.value
     if not (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -275,7 +291,15 @@ def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
 def _command_prefixes(
     method: ast.FunctionDef, bindings: Counter[str]
 ) -> dict[ast.expr, list[ast.expr]]:
-    """Index non-escaping local lists used solely as prefix + literal arguments."""
+    """Index local command lists with a fixed prefix and append-only literal tails."""
+    appends = Counter(
+        node.target.id
+        for node in ast.walk(method)
+        if isinstance(node, ast.AugAssign)
+        and isinstance(node.op, ast.Add)
+        and isinstance(node.target, ast.Name)
+        and isinstance(node.value, ast.List)
+    )
     prefixes = {
         target.id: stmt.value
         for stmt in method.body
@@ -284,11 +308,11 @@ def _command_prefixes(
         and len(stmt.value.elts) >= 2
         and len(stmt.targets) == 1
         and isinstance(target := stmt.targets[0], ast.Name)
-        and bindings[target.id] == 1
+        and bindings[target.id] == 1 + appends[target.id]
     }
     if not prefixes:
         return {}
-    uses = {
+    uses: dict[ast.Name, ast.expr] = {
         node.left: node
         for node in ast.walk(method)
         if isinstance(node, ast.BinOp)
@@ -298,9 +322,25 @@ def _command_prefixes(
         and node.lineno > prefixes[node.left.id].lineno
         and isinstance(node.right, ast.List)
     }
+    uses.update(
+        {
+            arg: arg
+            for node in ast.walk(method)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "subprocess"
+            and node.func.attr in {"run", "Popen", "check_call", "check_output"}
+            and node.args
+            and isinstance(arg := node.args[0], ast.Name)
+            and arg.id in prefixes
+            and node.lineno > prefixes[arg.id].lineno
+        }
+    )
     for node in ast.walk(method):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node not in uses:
             prefixes.pop(node.id, None)
+    # Do not allow a list to be passed to another helper, indexed, or rebound.
     return {expr: prefixes[name.id].elts for name, expr in uses.items() if name.id in prefixes}
 
 
@@ -310,6 +350,22 @@ def _script_argument(
     # Only a literal -B is safe to skip. An unknown expression may switch the entry.
     index = 2 if isinstance(args[1], ast.Constant) and args[1].value == "-B" else 1
     return _path(args[index], variables) if len(args) > index else None
+
+
+def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]:
+    """Follow a single unconditional stdlib scratch-directory scope, never arbitrary contexts."""
+    if native_tempfile and len(method.body) == 1 and isinstance(scope := method.body[0], ast.With):
+        if len(scope.items) == 1:
+            manager = scope.items[0].context_expr
+            if (
+                isinstance(manager, ast.Call)
+                and isinstance(manager.func, ast.Attribute)
+                and manager.func.attr == "TemporaryDirectory"
+                and isinstance(manager.func.value, ast.Name)
+                and manager.func.value.id == "tempfile"
+            ):
+                return scope.body
+    return method.body
 
 
 def unittest_witness(
@@ -382,6 +438,20 @@ def unittest_witness(
         return None
     counts: dict[ast.FunctionDef, int] = {}
     protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
+    native_tempfile = (
+        defined["tempfile"] == 1
+        and any(
+            isinstance(stmt, ast.Import)
+            and any(a.name == "tempfile" and not a.asname for a in stmt.names)
+            for stmt in tree.body
+        )
+        and not any(
+            isinstance(node, ast.Attribute)
+            and node.attr == "TemporaryDirectory"
+            and not isinstance(node.ctx, ast.Load)
+            for node in ast.walk(tree)
+        )
+    )
 
     def launches(method: ast.FunctionDef, visiting: set[ast.FunctionDef]) -> int:
         if method in counts:
@@ -394,7 +464,7 @@ def unittest_witness(
         local: dict[str, ast.FunctionDef] = {}
         prefixes = _command_prefixes(method, bindings)
         total = 0
-        for stmt in method.body:
+        for stmt in _test_body(method, native_tempfile):
             if isinstance(stmt, ast.FunctionDef):
                 # A declaration, callback, or rebound name proves no process launch.
                 if bindings[stmt.name] == 1:
@@ -445,7 +515,7 @@ def unittest_witness(
         and isinstance(stmt.value, ast.Call)
         and isinstance(stmt.value.func, ast.Attribute)
         and stmt.value.func.attr.startswith("assert")
-        for stmt in methods[short].body
+        for stmt in _test_body(methods[short], native_tempfile)
     ):
         return None
     count = launches(methods[short], set())
