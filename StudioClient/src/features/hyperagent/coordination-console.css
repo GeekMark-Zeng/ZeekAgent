@@ -183,7 +183,6 @@
 .hyper-priority-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .hyper-priority-button[aria-pressed="true"] { color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); }
 .hyper-priority-mark { color: var(--amber); flex: 0 0 auto; align-self: center; }
-.hyper-spinning { animation: hyper-rotation 1.3s linear infinite; }
 .hyper-directory-receipt {
   --directory-ink: var(--blue);
   display: grid;
@@ -201,10 +200,6 @@
 .hyper-directory-receipt-body .text-button { padding-inline: 0; min-height: 24px; }
 .hyper-message .hyper-directory-receipt-body p { margin: 0; overflow-wrap: anywhere; }
 .hyper-directory-receipt + .hyper-directory-receipt { border-block-start: 1px solid var(--line); }
-@keyframes hyper-rotation { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .hyper-spinning { animation: none; }
-}
 .hyper-targets { container: hyper-targets / inline-size; }
 .hyper-targets .hyper-assignment { margin: 0; }
 .hyper-assignment {

@@ -1,0 +1,54 @@
+/* Only live status signals opt out of the reduced-motion reset. */
+.probe-spinner { --turn-period: 780ms; --reduced-turn-period: 1.2s; }
+.conversation-search-loading { --turn-period: 800ms; }
+.agent-menu-spinner { --turn-period: 900ms; }
+.change-refresh-loading svg { --turn-period: 1s; }
+.hyper-spinning { --turn-period: 1.3s; --reduced-turn-period: 2s; }
+.session-running,
+.hyper-running { --reduced-turn-period: 2s; }
+
+.session-running,
+.agent-menu-spinner,
+.hyper-running,
+.hyper-spinning,
+.conversation-search-loading,
+.change-refresh-loading svg,
+.probe-spinner {
+  animation: status-turn var(--turn-period, 850ms) linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: status-turn var(--reduced-turn-period, 1.5s) linear infinite !important;
+  }
+}
+@keyframes status-turn {
+  to { transform: rotate(1turn); }
+}
+
+.stream-caret {
+  --status-dim: 0.3;
+  animation: status-fade 1s infinite;
+}
+.conversation-loading-preview i {
+  --status-dim: 0.4;
+  animation: status-fade 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Pulse in place rather than moving across the page. */
+  .browser-loading-line,
+  .conversation-loading-preview i,
+  .stream-caret {
+    animation: status-fade 2.4s ease-in-out infinite !important;
+  }
+  .browser-loading-line[role="progressbar"] {
+    background: var(--blue);
+    --status-dim: 0.45;
+  }
+  .conversation-loading-preview i {
+    --status-dim: 0.65;
+  }
+  .stream-caret {
+    --status-dim: 0.4;
+  }
+}
+@keyframes status-fade {
+  50% { opacity: var(--status-dim); }
+}

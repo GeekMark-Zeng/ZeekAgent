@@ -256,18 +256,10 @@
 .change-branch span {
   color: var(--faint);
 }
-.change-refresh-loading svg {
-  animation: change-refresh-spin 1s linear infinite;
-}
-@keyframes change-refresh-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .change-refresh-loading svg {
-    animation: none;
-  }
+.change-refresh-loading:disabled {
+  color: var(--blue);
+  opacity: 1;
+  cursor: progress;
 }
 .change-review-layout {
   display: flex;

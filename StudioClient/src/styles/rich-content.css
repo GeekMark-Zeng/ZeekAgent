@@ -292,7 +292,6 @@
   vertical-align: middle;
   background: var(--blue);
   border-radius: var(--ui-radius);
-  animation: pulse 1s infinite;
 }
 .chat-pane {
   position: relative;

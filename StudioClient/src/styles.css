@@ -26,6 +26,7 @@
 @import "./styles/adaptive-layout.css";
 @import "./styles/scrollable-lists.css";
 @import "./styles/menu-surface.css";
+@import "./styles/status-motion.css";
 @import "./styles/activity-text.css";
 @import "./styles/schema-fields.css";
 @import "./styles/tab-indicator.css";

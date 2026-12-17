@@ -443,12 +443,6 @@
   width: 16px;
   height: 16px;
   color: var(--blue);
-  animation: agent-menu-spin 900ms linear infinite !important;
-}
-@keyframes agent-menu-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .dock-changes-panel {
   overflow: auto;

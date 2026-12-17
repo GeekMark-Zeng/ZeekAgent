@@ -200,9 +200,3 @@
     background-position: -200% 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .browser-loading-line {
-    animation: none;
-    background: var(--blue);
-  }
-}

@@ -5,6 +5,12 @@ reviewed: 2026-12-18
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-18 全客户端加载与运行反馈
+
+检查客户端样式、组件和脚本后，在 Windows Electron 中对比普通与减少动态效果两种偏好。修复前，HyperAgent 目录运行图标、工单与交接操作、会话搜索、变更刷新、浏览器加载条、流式光标、会话加载占位共七处停止变化。另发现刷新时禁用按钮会把图标不透明度降到 42%。现在各处共用状态旋转与明暗变化规则，刷新时只禁用交互，保留蓝色图标。未改动 Windows 设置、服务请求、任务状态或通知计时。
+
+专项验证包括两种偏好下的连续帧、任务结束、刷新禁用状态和模型测试进度，共 14 项通过。Computer Use 在运行中的客户端查询本地会话，检查加载环的显示与收起，并通过禁网的 Electron 测试窗口对照连续画面和结束状态。未调用模型或派发真实工单。
+
 ## 2026-12-18 Windows 减少动态效果下的进度环与标签
 
 本机 Electron 返回 `prefers-reduced-motion: reduce`，旧样式同时关闭了测试进度环和选中框过渡。原回归检查允许选中框直接跳到终点，漏检了滑动缺失。现在仅为这两种反馈保留动画，减少动态效果时进度环每圈 1.2 秒，选中框滑动 190 毫秒。宽度不超过 108 像素的标签保留 14 像素图标和右侧关闭操作。

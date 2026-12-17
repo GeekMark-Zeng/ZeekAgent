@@ -242,21 +242,10 @@
 .session-open > .session-running {
   display: block;
   color: var(--blue);
-  animation: session-running-spin 850ms linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .session-open > .session-running {
-    animation: session-running-spin 2s linear infinite !important;
-  }
 }
 .session-unread {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: var(--blue);
-}
-@keyframes session-running-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

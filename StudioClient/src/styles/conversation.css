@@ -510,18 +510,6 @@ dd {
   margin-left: auto;
   font-size: calc(10rem / 14);
 }
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  background: var(--blue);
-  border-radius: 50%;
-  animation: pulse 1.3s infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-  }
-}
 .inspector {
   min-width: 0;
   min-height: 0;
@@ -944,7 +932,6 @@ details p {
   height: 9px;
   border-radius: var(--ui-radius);
   background: var(--line);
-  animation: conversation-loading-pulse 1.8s ease-in-out infinite;
 }
 .conversation-loading-preview .conversation-loading-user {
   align-self: flex-end;
@@ -955,14 +942,4 @@ details p {
 }
 .conversation-loading-preview i:last-child {
   width: 56%;
-}
-@keyframes conversation-loading-pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .conversation-loading-preview i {
-    animation: none;
-  }
 }

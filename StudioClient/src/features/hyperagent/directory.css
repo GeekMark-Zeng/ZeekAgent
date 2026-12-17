@@ -134,7 +134,6 @@
 }
 .hyper-running {
   color: var(--blue);
-  animation: session-running-spin 850ms linear infinite;
 }
 @container (max-width: 620px) {
   .hyper-directory {
