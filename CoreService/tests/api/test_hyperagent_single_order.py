@@ -19,6 +19,48 @@ SECOND = "Test a restart and a two-process race. Report the observed throughput.
 ORIGINAL_QUOTES = (FIRST.strip(), SECOND)
 
 
+async def test_fully_quoted_single_order_can_share_constraints_with_later_local_stages(tmp_path):
+    parts = [
+        HEADER + "Build a booking CLI.",
+        "Only modify the selected directory.",
+        "Allocate the smallest available room.",
+        "Test a restart.",
+        "Summarize the results.",
+    ]
+    original = " ".join(parts)
+    claims = [
+        {
+            "input_revision": 1,
+            "quote": part,
+            "owner_index": owner,
+            "participant_indices": participants,
+        }
+        for part, owner, participants in zip(
+            parts, [0, 0, 0, 1, 2], [[0, 1, 2], [0, 1], [0], [1], [2]], strict=True
+        )
+    ]
+    async with dispatch_service(
+        tmp_path,
+        [
+            {"workspace_reference": "Harbor", "outcome": step}
+            for step in ("Build", "Test", "Report")
+        ],
+        dependencies=[link(0, 1, "CLI"), link(1, 2, "Test results")],
+        source_assignments=claims,
+    ) as (_, client, *_):
+        await profile(client, tmp_path / "project", aliases=["Harbor"])
+        epoch = (await client.get(ROOT)).json()["database_epoch"]
+        goal = await accepted(client, epoch, original, "single-quoted")
+        detail = await wait_plan(client, goal, ("proposed", "blocked"))
+        assert detail["planning"]["status"] == "proposed"
+        (task,) = await task_rows(client, goal)
+        (requirement,) = (await client.get(f"{ROOT}/objectives/{goal}/requirements")).json()[
+            "items"
+        ]
+        assert requirement["owner_task_id"] == task["id"]
+        assert requirement["text"] == original
+
+
 async def one_plan(
     tmp_path,
     text,

@@ -1,7 +1,7 @@
 """Keep generic per-workspace verification bound to the work it actually checks."""
 
 import re
-from itertools import pairwise
+from itertools import groupby, pairwise
 
 from zeekagent.domain.hyper_independent_checks import (
     IndependentCheck,
@@ -73,10 +73,15 @@ def _single_order_header(plan: HyperPlanningOutput, original: str) -> tuple[str,
     return recipient, header.end()
 
 
-def _local_chain(plan: HyperPlanningOutput, claims: list[HyperSourceAssignment]) -> bool:
-    """Joint evidence may refer to earlier stages of the same linear handoff only."""
+def _local_chain(
+    plan: HyperPlanningOutput, claims: list[HyperSourceAssignment], *, fully_quoted: bool
+) -> bool:
+    """Several adjacent clauses may belong to a single local stage."""
     owners = [claim.owner_index for claim in claims]
-    if len(owners) != len(plan.proposals) or set(owners) != set(range(len(owners))):
+    if fully_quoted:
+        owners = [owner for owner, _ in groupby(owners)]
+    stages = set(range(len(plan.proposals)))
+    if len(owners) != len(stages) or set(owners) != stages:
         return False
     if {(e.upstream_index, e.downstream_index) for e in plan.dependencies} != set(pairwise(owners)):
         return False
@@ -89,7 +94,9 @@ def _local_chain(plan: HyperPlanningOutput, claims: list[HyperSourceAssignment])
         if members and (
             claim.owner_index not in members
             or len(members) != len(claim.participant_indices)
-            or not members <= seen
+            # Later local stages may share a fully quoted constraint. Never
+            # use these shared claims to infer ownership of a gap in the text.
+            or not members <= (stages if fully_quoted else seen)
         ):
             return False
     return True
@@ -158,15 +165,22 @@ def bind_single_order(plan: HyperPlanningOutput, original: str) -> HyperPlanning
         return plan
     try:
         located = sorted(
-            ((locate_source_quote(original, c.quote, c.occurrence), c) for c in claims),
-            key=lambda item: item[0],
+            ((*locate_source_quote(original, c.quote, c.occurrence), c) for c in claims),
+            key=lambda item: item[:2],
         )
     except ValueError:
         return plan
-    chain = _local_chain(plan, [claim for _, claim in located])
-    (first, _), _claim = located[0]
+    first, _, _ = located[0]
+    _, last, _ = located[-1]
+    fully_quoted = (
+        all(claim.input_revision == 1 for claim in claims)
+        and not original[:first].strip()
+        and not original[last:].strip()
+        and all(not original[end:start].strip() for (_, end, _), (start, _, _) in pairwise(located))
+    )
+    chain = _local_chain(plan, [claim for _, _, claim in located], fully_quoted=fully_quoted)
     cursor = 0 if not original[:first].strip() else body_start
-    for (left, right), claim in located:
+    for left, right, claim in located:
         if (
             not chain
             and claim.participant_indices
