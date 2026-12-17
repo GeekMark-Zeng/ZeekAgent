@@ -47,6 +47,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
     useState<ConnectionInfo | null>(null);
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [upgradingDatabase, setUpgradingDatabase] = useState(false);
   const [connectionError, setConnectionError] = useState<Error | null>(null);
   const [dialog, openAction] = useState<ActionDialog | null>(null);
   const [showConnection, setShowConnection] = useState(false);
@@ -76,9 +77,12 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       api.clear();
       setConnected(false);
       setConnecting(true);
+      setUpgradingDatabase(false);
       setConnectionError(null);
       try {
-        const configured = await configureConnection(endpoint, mode);
+        const configured = await configureConnection(endpoint, mode, (active) => {
+          if (!signal.aborted) setUpgradingDatabase(active);
+        });
         if (signal.aborted) return;
         setServiceConnection(configured);
         setConversationSource(undefined);
@@ -199,7 +203,10 @@ export function ClientProvider({ children }: { children: ReactNode }) {
             : "Unable to connect to the service. Check the connection in Settings.",
         );
       } finally {
-        if (activeConnection.current === attempt) setConnecting(false);
+        if (activeConnection.current === attempt) {
+          setUpgradingDatabase(false);
+          setConnecting(false);
+        }
       }
     },
     [api, notice],
@@ -252,6 +259,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         serviceConnection,
         connected,
         connecting,
+        upgradingDatabase,
         connectionError,
         connect,
         dialog,

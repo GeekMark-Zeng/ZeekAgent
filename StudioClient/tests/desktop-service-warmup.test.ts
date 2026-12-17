@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ServiceManager } from "../desktop/service/manager";
 import { OwnedService } from "../desktop/service/process";
 import { DiagnosticLog } from "../desktop/main/diagnostics";
+import { failure } from "../desktop/transport/errors";
+import * as maintenance from "../desktop/service/upgrade";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -66,6 +68,49 @@ it("returns preparation failures to the renderer instead of reporting a false co
   manager.preconnect();
   await expect(manager.connect()).rejects.toThrow("Service failed to start");
   await manager.shutdown();
+});
+
+it("does not repeat a failed database replacement on queued connections", async () => {
+  const { manager } = await fixture();
+  const details = { maintenance_command: "display only" };
+  vi.spyOn(OwnedService, "start").mockRejectedValue(
+    failure("sidecar_database_upgrade_required", "Upgrade required", { details }),
+  );
+  const upgrade = vi.spyOn(maintenance, "upgradeDatabase").mockRejectedValue(new Error("Disk full"));
+  manager.preconnect();
+  const results = await Promise.allSettled([manager.connect(), manager.connect()]);
+  for (const result of results)
+    expect(result).toMatchObject({
+      status: "rejected",
+      reason: { detail: { code: "sidecar_database_upgrade_failed", details } },
+    });
+  expect(upgrade).toHaveBeenCalledTimes(1);
+  await manager.shutdown();
+});
+
+it("finishes an active upgrade on exit without starting a new service", async () => {
+  const { manager } = await fixture();
+  const start = vi.spyOn(OwnedService, "start").mockRejectedValue(
+    failure("sidecar_database_upgrade_required", "Upgrade required"),
+  );
+  let started!: () => void;
+  let finish!: () => void;
+  const entered = new Promise<void>((resolve) => { started = resolve; });
+  const release = new Promise<void>((resolve) => { finish = resolve; });
+  vi.spyOn(maintenance, "upgradeDatabase").mockImplementation(async () => {
+    started();
+    await release;
+  });
+  manager.preconnect();
+  await entered;
+  const states: boolean[] = [];
+  const attempt = manager.connect(undefined, undefined, (active) => states.push(active));
+  const closing = manager.shutdown();
+  finish();
+  await expect(attempt).rejects.toMatchObject({ code: "studio_exiting" });
+  await closing;
+  expect(states).toEqual([true, false]);
+  expect(start).toHaveBeenCalledTimes(1);
 });
 
 it("cancels owned startup when the window closes before renderer connection", async () => {

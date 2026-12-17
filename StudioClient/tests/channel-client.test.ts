@@ -35,7 +35,8 @@ it("waits for the managed connection result and preserves its identity", async (
     data_dir: "C:/studio/core",
     log_path: "C:/studio/core.log",
   }));
-  expect(await configureConnection(undefined, "managed")).toMatchObject({
+  const onUpgrade = vi.fn();
+  expect(await configureConnection(undefined, "managed", onUpgrade)).toMatchObject({
     endpoint: "http://127.0.0.1:43210/",
     mode: "managed",
     data_dir: "C:/studio/core",
@@ -44,6 +45,7 @@ it("waits for the managed connection result and preserves its identity", async (
     expect.any(String),
     null,
     "managed",
+    onUpgrade,
   );
 });
 it("waits for the business response and keeps response metadata", async () => {

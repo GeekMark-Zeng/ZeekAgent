@@ -5,6 +5,12 @@ reviewed: 2026-12-17
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-17 内置数据库自动升级
+
+[启动回归](../../../../StudioClient/tests/desktop-service-live.test.ts)使用隔离目录和真实内置运行时，先复现旧库启动停在手动命令，再验证 `current-11` 至 `current-15` 和 `current-25` 会自动升级并重连。预热与并发连接使用相同端点，每份测试库只生成一个回退目录，保留的数据库与原文件逐字节一致。`current-10` 仍需显式压缩。异常检查点表结构会阻止升级，原文件不变。
+
+另验证外部服务、目录占用、未知格式、启动超时、退出时等待升级、失败不重复升级、状态提示及错误处理。上述回归使用临时测试库，未降级用户数据。现行流程见[桌面宿主](../../../implementation/studio-client/electron-host.md)。
+
 ## 2026-12-17 开发库离线升级与连接失败提示
 
 开发库使用 `current-25`，内置服务要求 `current-26`。宿主已返回升级错误和命令，客户端却把首次连接失败统一提示为检查连接。现在按宿主错误码区分离线升级和压缩，提示管理连接的入口，允许在内置服务模式复制原命令。保留原始诊断和单次故障去重。现行说明见[桌面宿主](../../../implementation/studio-client/electron-host.md)。

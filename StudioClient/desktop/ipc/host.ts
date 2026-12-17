@@ -242,6 +242,11 @@ export class DesktopHost {
             const info = await this.manager.connect(
               args.endpoint as string | null,
               args.mode as ConnectionMode | null,
+              (active) => {
+                const contents = this.window.studioContents;
+                if (!contents.isDestroyed() && !contents.isCrashed())
+                  contents.send("studio:database-upgrade", active);
+              },
             );
             this.client = new CoreClient(info.endpoint);
             this.transport = this.transportFactory(this.client);

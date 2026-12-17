@@ -61,6 +61,7 @@ export interface DesktopBridge {
     id: string,
     endpoint?: string | null,
     mode?: ConnectionMode | null,
+    onUpgrade?: (active: boolean) => void,
   ): Promise<TerminalEvent>;
   providerRuntime(id: string, request: RuntimeRequest): Promise<TerminalEvent>;
   chooseDirectory(id: string): Promise<TerminalEvent>;

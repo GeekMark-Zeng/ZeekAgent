@@ -1,11 +1,12 @@
 import { readFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { ConnectionInfo, ConnectionMode } from "../../src/bridge/protocol";
+import { ServiceError, type ConnectionInfo, type ConnectionMode } from "../../src/bridge/protocol";
 import { validateEndpoint } from "../transport/contract";
 import { failure } from "../transport/errors";
 import type { ServicePaths } from "./paths";
 import { OwnedService } from "./process";
+import { upgradeDatabase } from "./upgrade";
 import type { DiagnosticLog } from "../main/diagnostics";
 
 interface ConnectionConfig {
@@ -18,6 +19,9 @@ export class ServiceManager {
   private stop = new AbortController();
   private config?: ConnectionConfig;
   private prepared?: Promise<ConnectionInfo>;
+  private upgradeAttempted = false;
+  private upgrading = false;
+  private upgradeListeners = new Set<(active: boolean) => void>();
   constructor(
     readonly paths: ServicePaths,
     private diagnostic: DiagnosticLog,
@@ -34,6 +38,17 @@ export class ServiceManager {
   }
 
   connect(
+    endpoint?: string | null,
+    mode?: ConnectionMode | null,
+    onUpgrade?: (active: boolean) => void,
+  ): Promise<ConnectionInfo> {
+    const result = this.queueConnection(endpoint, mode);
+    if (!onUpgrade) return result;
+    this.upgradeListeners.add(onUpgrade);
+    if (this.upgrading) onUpgrade(true);
+    return result.finally(() => this.upgradeListeners.delete(onUpgrade));
+  }
+  private queueConnection(
     endpoint?: string | null,
     mode?: ConnectionMode | null,
   ): Promise<ConnectionInfo> {
@@ -95,13 +110,7 @@ export class ServiceManager {
       };
     if (!this.process?.running) {
       await this.process?.shutdown();
-      this.process = await OwnedService.start(
-        this.paths,
-        this.stop.signal,
-        this.diagnostic,
-        this.startupTimeout,
-        this.debugpy,
-      );
+      this.process = await this.startManaged();
     }
     return {
       mode: "managed",
@@ -110,6 +119,41 @@ export class ServiceManager {
       log_path: this.paths.logPath,
       diagnostic_log_path: this.paths.diagnosticPath,
     };
+  }
+  private async startManaged(): Promise<OwnedService> {
+    const start = () => OwnedService.start(
+      this.paths, this.stop.signal, this.diagnostic, this.startupTimeout, this.debugpy,
+    );
+    try {
+      return await start();
+    } catch (error) {
+      if (!(error instanceof ServiceError) || error.code !== "sidecar_database_upgrade_required" ||
+          this.stop.signal.aborted) throw error;
+      const failed = failure(
+        "sidecar_database_upgrade_failed",
+        "Check the service log and recovery status before retrying offline with Studio closed.",
+        { details: error.detail.details },
+      );
+      if (this.upgradeAttempted) throw failed;
+      this.upgradeAttempted = true;
+      // OwnedService has already stopped the failed launch. Keep the manager's
+      // serial slot until the CLI exits, including during application shutdown.
+      this.upgrading = true;
+      for (const notify of this.upgradeListeners) notify(true);
+      this.diagnostic.record("database_upgrade_started");
+      try {
+        await upgradeDatabase(this.paths);
+        this.diagnostic.record("database_upgrade_completed");
+      } catch {
+        this.diagnostic.record("database_upgrade_failed");
+        throw failed;
+      } finally {
+        this.upgrading = false;
+        for (const notify of this.upgradeListeners) notify(false);
+      }
+      if (this.stop.signal.aborted) throw failure("studio_exiting", "Studio is shutting down.");
+      return start();
+    }
   }
   runtimePaths(endpoint: string) {
     if (

@@ -14,6 +14,7 @@ export function ConnectionDialog() {
     serviceConnection,
     connect,
     connecting,
+    upgradingDatabase,
     connected,
     connectionError,
     setShowConnection,
@@ -144,7 +145,7 @@ export function ConnectionDialog() {
                 void connect(mode === "external" ? value : undefined, mode)
               }
             >
-              {connecting ? "Connecting…" : "Connect"}
+              {upgradingDatabase ? "Upgrading database…" : connecting ? "Connecting…" : "Connect"}
             </Button>
           </footer>
         </section>
