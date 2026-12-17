@@ -339,7 +339,7 @@ def prepare_agent_execution(
         )
 
         task_middleware.append(ScopeResolutionMiddleware(intent_stage))
-    if task_coordinator is not None:
+    if task_coordinator is not None and not configuration.single_agent:
         from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
 
         task_middleware.append(
@@ -396,6 +396,12 @@ def prepare_agent_execution(
             await require_current_input()
             if state.get("zeek_finish_input_id"):
                 return {"task_boundary_passed": True}
+            if (
+                configuration.single_agent
+                and (await task_coordinator.completion_status())["complete"]
+            ):
+                await task_coordinator.barrier()
+                return {"task_boundary_passed": True, "module_verification_limit": None}
             # Read the cursor before status. A result arriving between these reads
             # remains either actionable here or visible to the durable wake service.
             cursor = state.get("task_event_cursor", 0)

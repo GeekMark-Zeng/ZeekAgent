@@ -28,6 +28,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("keeps email and code samples as plain text in a Sim request", async () => {
+  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
+  const context = clientContext();
+  const sendRequest = vi.spyOn(context.api, "mutate").mockRejectedValueOnce(
+    new ServiceError({ status: 422, code: "invalid_request", retryable: false, message: "Rejected" }),
+  );
+  render(<PreferencesProvider><ClientTestContext value={context}>
+    <Composer session={{workspace_id:"ws"}} draftKey={crypto.randomUUID()} run={{}} onRun={vi.fn()} />
+  </ClientTestContext></PreferencesProvider>);
+  const text = "Explain `@reviewer` and user@example.com";
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "/sim " + text } });
+  const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+  await screen.findByRole("alert");
+  expect(sendRequest.mock.calls[0][1]?.body).toMatchObject({
+    harness_mode: "sim", input: { content_blocks: [{type: "text", text}], mentioned_agents: [] },
+  });
+});
+
 it("retains the selected mode after rejection and consumes it only on the new task receipt", async () => {
   localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
   const context = clientContext();

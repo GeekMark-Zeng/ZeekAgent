@@ -20,12 +20,14 @@ interface SkillOptions {
 
 export function useComposerCompletions({
   draft,
+  allowMentions,
   sessionId,
   workspaceId,
   onSelect,
   onSkillSelect,
 }: {
   draft: string;
+  allowMentions: boolean;
   sessionId: string;
   workspaceId: string;
   onSelect: (value: string) => void;
@@ -36,7 +38,7 @@ export function useComposerCompletions({
   const [dismissed, setDismissed] = useState(false);
   const [activeKey, setActiveKey] = useState("");
   const token = completionToken(draft);
-  const open = token !== null && !dismissed;
+  const open = token !== null && !dismissed && (allowMentions || token.kind !== "mention");
   const scope = `${endpoint}:${sessionId}:${workspaceId}`;
   const catalog = useQuery(
     "getCatalog",

@@ -193,6 +193,38 @@ async def test_unknown_explicit_mention_is_rejected_before_creating_a_run(execut
     assert requests == []
 
 
+@pytest.mark.parametrize("steer", [False, True])
+async def test_sim_rejects_template_dispatch_in_the_original_or_steering_input(execution, steer):
+    await task_templates(execution)
+    runs, _, session, requests, *_ = execution
+    selection = {"content_blocks": [{"type": "text", "text": "@domain-analysis Check the facts"}]}
+    if steer:
+        admitted = await runs.create_turn(
+            session,
+            TurnCreate(
+                input={"content_blocks": [{"type": "text", "text": "Check the facts."}]},
+                harness_mode="sim",
+            ),
+            "original",
+        )
+        run = await runs.claim("sim")
+        assert run.id == admitted.body["run_id"]
+    with pytest.raises(ServiceError, match="Standard") as error:
+        if steer:
+            await RunInputService(runs.database).submit(
+                run.id,
+                RunInputCreate(kind="steer", expected_generation=run.generation, input=selection),
+                run.version,
+                "guide",
+            )
+        else:
+            await runs.create_turn(
+                session, TurnCreate(input=selection, harness_mode="sim"), "first"
+            )
+    assert error.value.details["reason"] == "sim_single_agent"
+    assert not requests
+
+
 async def test_steering_mention_keeps_the_existing_execution_identity(execution):
     await task_templates(execution)
     runs, driver, session, requests, *_ = execution

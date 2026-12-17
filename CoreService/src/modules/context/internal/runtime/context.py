@@ -244,11 +244,13 @@ class ContextAssembler:
                                 content=content,
                                 id=message.id,
                                 additional_kwargs={
-                                    "zeek_selected_skill_ids": selected_skills,
                                     "zeek_turn_id": message.turn_id,
-                                }
-                                if selected_skills
-                                else {},
+                                    **(
+                                        {"zeek_selected_skill_ids": selected_skills}
+                                        if selected_skills
+                                        else {}
+                                    ),
+                                },
                             )
                         ],
                         [message.id],

@@ -281,6 +281,10 @@ class RunConfiguration(StrictModel):
     )
 
     @property
+    def single_agent(self) -> bool:
+        return self.harness is not None and self.harness.single_agent
+
+    @property
     def tracks_workflow_guidance(self) -> bool:
         return bool(self.workflow_tools)
 

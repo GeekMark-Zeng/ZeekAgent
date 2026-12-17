@@ -25,7 +25,16 @@ def test_pre_policy_configuration_retains_its_original_serialized_shape():
     assert content_digest(recovered.model_dump(mode="json")) == content_digest(snapshot)
 
 
-@pytest.mark.parametrize("version", [0, 2, True, "1"])
+def test_only_fresh_sim_developments_use_the_single_agent_policy():
+    stored = {"mode": "sim", "source": "user", "version": 1}
+    recovered = HarnessPolicy.model_validate(stored)
+    assert recovered.model_dump(mode="json") == stored
+    assert not recovered.single_agent
+    assert HarnessPolicy.select(None, {}, {"harness_mode": "sim"}, ()).single_agent
+    assert not HarnessPolicy.select("standard", {}, {}, ()).single_agent
+
+
+@pytest.mark.parametrize("version", [0, 3, True, "1", 2.0])
 def test_unknown_execution_policy_is_not_guessed(version):
     with pytest.raises(ValidationError, match="version"):
         RunConfiguration.model_validate(

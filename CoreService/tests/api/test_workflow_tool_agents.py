@@ -8,10 +8,8 @@ from tests.api.test_workflow_conversion import document as document
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 
 
-@pytest.mark.parametrize("guided", [False, True])
-async def test_workflow_tool_agent_receives_only_its_input_and_applied_guidance(
-    workflow_tool_api, guided
-):
+@pytest.fixture
+async def agent_workflow(workflow_tool_api):
     _, client, session, selected, requests = workflow_tool_api
     inputs = {"type": "object", "properties": {"topic": {"type": "string"}}, "required": ["topic"]}
     outputs = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
@@ -50,6 +48,31 @@ async def test_workflow_tool_agent_receives_only_its_input_and_applied_guidance(
     )
     assert created.status_code == 201, created.text
     selected.update(created.json())
+    return workflow_tool_api
+
+
+async def test_sim_cannot_start_an_agent_through_a_frozen_workflow(agent_workflow):
+    _, client, session, selected, requests = agent_workflow
+    accepted = (
+        await create_turn(
+            client, session["id"], "sim-agent", "Use run_workflow", harness_mode="sim"
+        )
+    ).json()
+    run = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "waiting_input"})
+    assert run["status"] == "succeeded"
+    assert not any(item.get("response_format") for item in requests)
+    tools = [item["function"] for item in requests[0]["tools"]]
+    workflow = next(item for item in tools if item["name"] == "run_workflow")
+    assert selected["id"] not in workflow["description"]
+    assert "ACTUAL AGENT OUTPUT" not in str(requests[-1]["messages"])
+    assert "Standard" in str(requests[-1]["messages"])
+
+
+@pytest.mark.parametrize("guided", [False, True])
+async def test_workflow_tool_agent_receives_only_its_input_and_applied_guidance(
+    agent_workflow, guided
+):
+    _, client, session, selected, requests = agent_workflow
 
     async def guide():
         current_session = (await client.get(f"/api/v1/sessions/{session['id']}")).json()

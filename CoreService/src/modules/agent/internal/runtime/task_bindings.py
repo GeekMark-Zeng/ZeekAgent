@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from zeekagent.builtin.coding_prompts import task_prompt
+from zeekagent.builtin.coding_prompts import SIM_REVIEW, task_prompt
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
@@ -232,6 +232,14 @@ async def prepare_binding(
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The task has no permitted source editing capability.", 403
         )
+    policy = configuration.harness
+    guidance = (
+        SIM_REVIEW
+        if policy and policy.compact_sim and service_verification
+        else task_prompt(verification=contract.purpose == "verification")
+    )
+    if template:
+        guidance += "\n\nProfessional task guidance:\n" + template.definition.system_prompt
     return TaskExecutionBinding.seal(
         {
             "task_id": "pending",
@@ -271,12 +279,7 @@ async def prepare_binding(
                 }
             ),
             **({"service_verification": True} if verification_admission else {}),
-            "system_prompt": task_prompt(verification=contract.purpose == "verification")
-            + (
-                "\n\nProfessional task guidance:\n" + template.definition.system_prompt
-                if template
-                else ""
-            ),
+            "system_prompt": guidance,
             "tools": sorted(tools),
             "permission": permission,
             "model": model.model_dump(mode="json"),

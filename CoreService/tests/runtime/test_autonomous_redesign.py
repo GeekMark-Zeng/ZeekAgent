@@ -3,6 +3,8 @@
 import hashlib
 import json
 
+import pytest
+
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
@@ -13,8 +15,9 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
 from tests.runtime.test_workflow_delivery import reply, text_history, workflow_view
 
 
+@pytest.mark.parametrize("mode", ["standard", "sim"])
 async def test_main_redesigns_and_new_source_is_verified_before_one_final_delivery(
-    execution, tmp_path
+    execution, tmp_path, mode
 ):
     session = await configure(
         execution,
@@ -35,6 +38,9 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
         ],
         max_repairs=1,
     )
+    document = json.loads(execution[4].read_text())
+    document["settings"]["harness_mode"] = mode
+    execution[4].write_text(json.dumps(document))
     phases = []
     reads = []
     stages = {"implementation": 0, "repair": 0, "delivery": 0}
@@ -101,7 +107,11 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
             return reply("The initial design is ready for assessment.")
         if stage == "repair":
             prompt = system_text(payload)
-            assert "Evidence of a design flaw can justify redesign" in prompt
+            if mode == "standard":
+                assert "Evidence of a design flaw can justify redesign" in prompt
+            else:
+                assert "justified redesign" in str(payload["messages"])
+                assert all(t["function"]["name"] != "start_agent_task" for t in payload["tools"])
             assert "Only the primary agent or admitted developer" not in prompt
             if stages[stage] == 1:
                 return tool_stream(
@@ -130,6 +140,7 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
     transport(execution, respond)
     # This scenario needs three independent module checks, so select Goal explicitly.
     run = await start(execution, session, verification_strategy="goal")
+    assert run.harness_mode == mode
     assert run.status == "succeeded", (run.reason, stages, phases)
     assert stages == {"implementation": 2, "repair": 2, "delivery": 1}
     assert len(phases) == 11

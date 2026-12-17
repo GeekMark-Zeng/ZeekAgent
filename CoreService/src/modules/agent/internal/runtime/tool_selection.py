@@ -160,52 +160,57 @@ async def select_tools(
     text = task_text(source, request)
     if not policy.sim or intent.get("needs_verification") or config.execution_limit:
         selected.add("run_validation")
-    if BROWSER.search(text) or touch_request("behavior", text) or any(
-        touch_request(item.get("kind", ""), item.get("requirement", ""))
-        or (not policy.sim and item.get("viewports"))
-        for item in intent.get("acceptance_outcomes", [])
+    if (
+        BROWSER.search(text)
+        or touch_request("behavior", text)
+        or any(
+            touch_request(item.get("kind", ""), item.get("requirement", ""))
+            or (not policy.sim and item.get("viewports"))
+            for item in intent.get("acceptance_outcomes", [])
+        )
     ):
         selected.add("run_browser")
     if re.search(r"\bgit\b", text, re.I):
         selected.update({"git_status", "git_log", "git_diff"})
-    if (
-        config.required_delegations
-        or ASSIGNMENT.search(text)
-        or (
-            not policy.sim
-            and (
-                config.execution_limit
-                or intent.get("intent") == "research"
-                or intent.get("complexity") == "complex"
-            )
-        )
-    ):
-        selected.add("start_agent_task")
-    # Starting a specialist is independent of controlling an existing one.
-    # Mail, recovery or an observed task immediately restores the continuation view.
-    if (
-        recent.intersection(COORDINATION_TOOLS)
-        or config.required_delegations
-        or (config.development_epoch or 0) > 1
-        or any(
-            (
-                isinstance(item, ToolMessage)
-                and item.name == "start_agent_task"
-                and item.status == "success"
-            )
+    if not policy.single_agent:
+        if (
+            config.required_delegations
+            or ASSIGNMENT.search(text)
             or (
-                isinstance(item, HumanMessage)
-                and item.additional_kwargs.get("zeek_runtime_context")
-                in ("task_mail", "task_event")
+                not policy.sim
+                and (
+                    config.execution_limit
+                    or intent.get("intent") == "research"
+                    or intent.get("complexity") == "complex"
+                )
             )
-            for item in request.messages
-        )
-    ):
-        selected.update(CONTROL)
-    elif "start_agent_task" in selected:
-        selected.add("get_agent_tasks")
-    if source.has_module_pipeline or "configure_module_pipeline" in recent:
-        selected.update(MODULE_PIPELINE_CONTINUATION_TOOLS)
+        ):
+            selected.add("start_agent_task")
+        # Starting a specialist is independent of controlling an existing one.
+        # Mail, recovery or an observed task immediately restores the continuation view.
+        if (
+            recent.intersection(COORDINATION_TOOLS)
+            or config.required_delegations
+            or (config.development_epoch or 0) > 1
+            or any(
+                (
+                    isinstance(item, ToolMessage)
+                    and item.name == "start_agent_task"
+                    and item.status == "success"
+                )
+                or (
+                    isinstance(item, HumanMessage)
+                    and item.additional_kwargs.get("zeek_runtime_context")
+                    in ("task_mail", "task_event")
+                )
+                for item in request.messages
+            )
+        ):
+            selected.update(CONTROL)
+        elif "start_agent_task" in selected:
+            selected.add("get_agent_tasks")
+        if source.has_module_pipeline or "configure_module_pipeline" in recent:
+            selected.update(MODULE_PIPELINE_CONTINUATION_TOOLS)
     if recent.intersection({"run_shell", "get_process", "stop_process"}):
         selected.update({"get_process", "stop_process"})
     if request.state.get("zeek_loaded_skills") or (not policy.sim and config.skills):

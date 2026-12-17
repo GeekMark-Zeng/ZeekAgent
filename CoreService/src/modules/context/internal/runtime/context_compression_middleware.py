@@ -38,6 +38,7 @@ from zeekagent.modules.context.internal.runtime.resource_feedback import (
     ResourceReading,
     due,
     resource_note,
+    runtime_note,
 )
 from zeekagent.modules.context.internal.runtime.summary_capacity import summary_input_capacity
 from zeekagent.modules.context.internal.runtime.summary_content import quoted_summary_message
@@ -200,7 +201,13 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             def working() -> WorkingProjection:
                 return working_projection(
                     WorkingContext.read(
-                        messages, owner, records, aliases, allowed, frame.inputs.settled_turns
+                        messages,
+                        owner,
+                        records,
+                        aliases,
+                        allowed,
+                        frame.inputs.settled_turns,
+                        model_managed=harness.single_agent,
                     )
                 )
 
@@ -400,17 +407,13 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 raise ContextInputLimit(binding.model_ref, measured, limit)
             outgoing = messages
             view.describe(messages)
-            if (
-                harness
-                and harness.enables("resource_feedback")
-                and request.tools
-                and due(
-                    messages,
-                    len(self.observer.calls),
-                    measured,
-                    limit,
-                    checked_boundary=view.checked_boundary,
-                )
+            feedback = bool(harness and harness.enables("resource_feedback") and request.tools)
+            if feedback and due(
+                messages,
+                len(self.observer.calls),
+                measured,
+                limit,
+                checked_boundary=view.checked_boundary,
             ):
                 usage = await self.artifacts.history.resource_usage(
                     self.run, self.observer.invocation_id
@@ -433,6 +436,17 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                     )
                     if note is not None:
                         outgoing = [*messages, note]
+            elif (
+                feedback
+                and harness
+                and harness.single_agent
+                and limit - measured > 512
+                and (group := view.latest_group(messages))
+            ):
+                # No history write, usage query, separate inspection call or model invocation.
+                hint = runtime_note([group])
+                if estimate_input([[hint]], {}).total <= limit - measured:
+                    outgoing = [*messages, hint]
             response = await handler(request.override(messages=outgoing))
             updates = {
                 "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],

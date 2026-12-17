@@ -504,6 +504,9 @@ class RunService:
                         "verification_policy": target.verification_policy.model_dump(mode="json")
                     }
                 )
+        # Validate against the routed development, not a draft override on a follow-up.
+        if configuration.required_delegations and configuration.harness:
+            configuration.harness.require_delegation()
         previous = admission.retry_of_run_id if admission else None
         if (
             self.database.may_have_managed_work

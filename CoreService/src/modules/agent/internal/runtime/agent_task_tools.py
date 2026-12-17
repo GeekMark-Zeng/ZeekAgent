@@ -421,6 +421,9 @@ class AgentTaskTools:
         await AgentTaskMailbox(self.repository).requeue_if_pending(connection, task)
 
     def register(self, target: FileToolMiddleware | None = None, handlers: Any = None) -> None:
+        if self.parent.configuration.single_agent:
+            # The service still owns verification and its recovery, never the model.
+            return
         from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
             register_module_tools,
         )
@@ -624,6 +627,8 @@ class AgentTaskTools:
         execution_parent: FileToolMiddleware | None = None,
         defer_image_validation: bool = False,
     ) -> dict[str, Any]:
+        if managed_by != "verification" and self.parent.configuration.harness:
+            self.parent.configuration.harness.require_delegation()
         request = AgentTaskContract.model_validate(arguments)
         if managed_by == "verification" and request.purpose != "verification":
             raise ServiceError(
@@ -1328,6 +1333,10 @@ class AgentTaskTools:
         from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
 
         pending = await self.coordinator.pending()
+        if self.parent.configuration.single_agent and not pending:
+            # No module plans or mutable worker contracts exist in this policy. The
+            # caller still checks the barrier before any verification or delivery.
+            return {"complete": True, "tasks": [], "verification_limit": None}
         scope = await current_scope(self.parent)
         pending_ids = {task.id for task in pending}
         pending.extend(

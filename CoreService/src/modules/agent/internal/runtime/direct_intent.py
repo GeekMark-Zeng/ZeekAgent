@@ -19,6 +19,11 @@ _PREVIOUS = re.compile(
     r"(?:\u7684)?(?:\u7b54\u590d|\u7ed3\u679c|\u56de\u590d|\u65b9\u6848|\u56de\u7b54)"
 )
 _FILE = r"(?:[\w-]{1,64}/){0,5}[\w-]{1,90}\.(?:md|txt|rst|js|ts|tsx|jsx|py|css|html|htm)"
+_COMPARE = re.compile(
+    rf"(?:(?:please )?compare +|(?:\u8bf7)?(?:\u6bd4\u8f83|\u5bf9\u6bd4) *)"
+    rf"(?P<left>{_FILE})(?: +(?:and|with) +| *[\u548c\u4e0e] *)(?P<right>{_FILE})",
+    re.I,
+)
 _INSPECTION = re.compile(
     r"(?:(?:please )?(?:read and (?:summarize|explain)|summarize|explain|read) "
     r"|(?:\u8bf7)?(?:\u9605\u8bfb|\u8bfb\u53d6|\u603b\u7ed3|\u89e3\u91ca)(?:\u4e00\u4e0b)? *)"
@@ -81,11 +86,14 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
     ):
         return None
     read = _INSPECTION.fullmatch(request)
-    if read and not sensitive_path(read["path"]):
+    paths = [read["path"]] if read else []
+    if not read and policy.single_agent and (pair := _COMPARE.fullmatch(request)):
+        paths = [pair["left"], pair["right"]]
+    if paths and not any(sensitive_path(path) for path in paths):
         return IntentDecision(
             intent="question",
             complexity="simple",
-            estimated_files=1,
+            estimated_files=len(paths),
             needs_verification=False,
             reason=READ,
         )

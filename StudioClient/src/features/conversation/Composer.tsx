@@ -132,6 +132,17 @@ export function Composer({
   };
   const [attachments, setAttachments] = useState<RecordValue[]>([]);
   const [busyAction, setBusyAction] = useState("steer");
+  const busy = [
+    "queued",
+    "running",
+    "waiting_approval",
+    "waiting_input",
+    "paused",
+    "cancelling",
+    "recovery_required",
+  ].includes(text(run.status));
+  const steering = busy && busyAction === "steer";
+  const singleAgent = (steering ? run.harness_mode : selectedMode ?? harness.inherited) === "sim";
   const messageInput = useMemo(
     () => ({
       ...(selectedSkills.length
@@ -144,11 +155,12 @@ export function Composer({
           .map((a) => ({ type: "image", artifact_id: a.id, detail: "auto" })),
       ],
       attachments: attachments.map((a) => text(a.id)),
-      mentioned_agents: [
+      // In Sim let the service distinguish real template names from mail, quotes and code.
+      mentioned_agents: singleAgent ? [] : [
         ...new Set([...messageText.matchAll(/@([a-zA-Z0-9_-]+)/g)].map((m) => m[1])),
       ],
     }),
-    [messageText, selectedSkills, attachments],
+    [messageText, selectedSkills, attachments, singleAgent],
   );
   const inputKey = useMemo(
     () => stableKey({ scope: storageKey, input: messageInput }),
@@ -179,16 +191,6 @@ export function Composer({
   }, [storageKey, session.model_ref]);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
-  const busy = [
-    "queued",
-    "running",
-    "waiting_approval",
-    "waiting_input",
-    "paused",
-    "cancelling",
-    "recovery_required",
-  ].includes(text(run.status));
-  const steering = busy && busyAction === "steer";
   const workspaceRequired = !session.workspace_id && !steering;
   const previousWorkspaceRequired = useRef(workspaceRequired);
   useEffect(() => {
@@ -231,6 +233,7 @@ export function Composer({
     (!draft.trim() && !attachments.length);
   const completion = useComposerCompletions({
     draft: composerText,
+    allowMentions: !singleAgent,
     sessionId,
     workspaceId: text(session.workspace_id),
     onSkillSelect: (skill) => {
@@ -721,7 +724,8 @@ export function Composer({
         <div className="composer-footer">
           <div className="composer-help">
             <span>
-              <kbd>/</kbd> Commands and skills <kbd>@</kbd> Agents
+              <kbd>/</kbd> Commands and skills
+              {!singleAgent && <> <kbd>@</kbd> Agents</>}
             </span>
             {busy &&
               run.status !== "paused" &&

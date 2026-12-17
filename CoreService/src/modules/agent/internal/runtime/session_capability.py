@@ -85,11 +85,16 @@ async def apply_session_capability(
     blocks.append(
         {
             "type": "text",
-            "text": f"Current session permissions: {level}. This is the user's live choice. "
-            "Each tool dispatch rechecks it, including delegated tasks. "
-            "It may change during this run. Follow the current tool list and permission results "
-            "instead of earlier permission notices. "
-            "Agent tool and scope restrictions still apply.",
+            "text": f"Current session permissions: {level}. "
+            + (
+                "Rechecked at each call. Current tools and scope restrictions apply."
+                if source.configuration.single_agent
+                else "This is the user's live choice. "
+                "Each tool dispatch rechecks it, including delegated tasks. "
+                "It may change during this run. Follow the current tool list and permission "
+                "results instead of earlier permission notices. "
+                "Agent tool and scope restrictions still apply."
+            ),
         }
     )
     updated = request.override(

@@ -8,19 +8,20 @@ import pytest
 from tests.runtime.test_agent_task_coordinator import repository as repository
 from tests.runtime.test_agent_task_coordinator import verification_contract
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
 from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
-def admission(repository):
+def admission(repository, *, harness=None):
     return SimpleNamespace(
         repository=repository,
         coordinator=SimpleNamespace(scheduling_enabled=True, start=AsyncMock()),
         parent=SimpleNamespace(
             run=SimpleNamespace(id="run-1"),
             files=None,
-            configuration=SimpleNamespace(task_binding=None),
+            configuration=SimpleNamespace(task_binding=None, harness=harness),
         ),
         delegation=SimpleNamespace(
             select=lambda reference: SimpleNamespace(
@@ -28,6 +29,19 @@ def admission(repository):
             )
         ),
     )
+
+
+async def test_a_verification_role_does_not_authorize_user_dispatch_in_sim(repository):
+    tools = admission(repository, harness=HarnessPolicy.select("sim", {}, {}, ()))
+    with pytest.raises(ServiceError) as error:
+        await AgentTaskTools.start(
+            tools,
+            FileMutationCall("unmanaged-review"),
+            verification_contract("Inspect through a helper").model_dump(mode="json"),
+        )
+    assert error.value.details["reason"] == "sim_single_agent"
+    assert await repository.list() == []
+    tools.coordinator.start.assert_not_awaited()
 
 
 async def test_start_rejects_new_repair_consultation_before_capture_or_dispatch(repository):

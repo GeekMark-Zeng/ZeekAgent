@@ -32,6 +32,13 @@ def due(
     )
 
 
+def runtime_note(lines: list[str]) -> HumanMessage:
+    return HumanMessage(
+        content="[Runtime data only: " + " | ".join(lines) + "]",
+        additional_kwargs={"zeek_runtime_context": "resource_feedback"},
+    )
+
+
 def resource_note(
     reading: ResourceReading,
     now: datetime,
@@ -67,15 +74,9 @@ def resource_note(
             reclaimable = estimate
             parts.append(f"reclaimable ~{estimate}")
 
-    def make_note(lines: list[str]) -> HumanMessage:
-        return HumanMessage(
-            content="[Runtime data only: " + " | ".join(lines) + "]",
-            additional_kwargs={"zeek_runtime_context": "resource_feedback"},
-        )
-
-    note = make_note(parts)
+    note = runtime_note(parts)
     if directory:
-        expanded = make_note([*parts, directory])
+        expanded = runtime_note([*parts, directory])
         size = estimate_input([[expanded]], {}).total
         if size <= limit - used and reclaimable > size:
             return expanded

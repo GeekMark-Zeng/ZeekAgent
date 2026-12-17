@@ -287,6 +287,8 @@ class WorkingContext:
         aliases: Mapping[str, str],
         allowed: frozenset[str] = EDITABLE,
         settled_turns: frozenset[str] = frozenset(),
+        *,
+        model_managed: bool = False,
     ) -> "WorkingContext":
         """Rebuild from complete native groups only. Missing or corrupt edits reveal no new data."""
         current = cls(owner, _revision(owner.fields()))
@@ -357,8 +359,10 @@ class WorkingContext:
                 if messages[-1] is results[0] and (observations or exploration):
                     current.checked_boundary = True
                 for previous_entry in exploration:
-                    if previous_entry.state == "active" and any(
-                        len(result.text) > 512 for result in previous_entry.results
+                    if (
+                        not model_managed
+                        and previous_entry.state == "active"
+                        and any(len(result.text) > 512 for result in previous_entry.results)
                     ):
                         previous_entry.state = "automatic"
                         previous_entry.automatic = "checked_phase"
@@ -366,7 +370,9 @@ class WorkingContext:
                 current.units.update((entry.id, entry) for entry in observations)
                 observations.clear()
             current.units[key] = unit
-            if len(names) == 1:
+            # Distinct success receipts can prove different obligations. Sim retains
+            # them for the model to curate, deduplicating only identical navigation.
+            if len(names) == 1 and (not model_managed or names[0] in NAVIGATION):
                 current._reduce_duplicate(unit, recent)
         current.protected_groups += len(observations)
         return current

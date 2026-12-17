@@ -7,6 +7,20 @@ from zeekagent.modules.contracts.api.protection import (
     MAX_STRATEGY_RECOVERIES as MAX_STRATEGY_RECOVERIES,
 )
 
+SIM_RECOVERY = (
+    "The failed reviewer did not establish a product defect. Inspect prior errors, assertions "
+    "and receipts before changing the approach. Never edit sources just to format a report. "
+    "Distinguish failed probes from product failures. Leave independent review to the service. "
+)
+
+SIM_REPAIR = (
+    "Resolve the demonstrated gaps yourself within the existing contract. Complete missing "
+    "behavior. Choose a focused fix or justified redesign. Preserve scope, ownership, user "
+    "changes and every required assertion. Test affected behavior, reuse current receipts and "
+    "reconcile unknown effects before acting. Use normal scoped tools. Never bypass a denial "
+    "or isolation. Report remaining blockers and evidence rather than repeating failed actions. "
+)
+
 RECOVERY_INSTRUCTIONS = (
     "Recover a failed verification specialist as the MAIN agent. The child exhausted its "
     "local recovery or could not complete its model response; this does not establish a code "
@@ -67,6 +81,49 @@ HARNESS_INSTRUCTIONS = (
     "corrected evidence for independent assessment; the old failure is not a passing receipt. "
     "If the method still cannot establish the requirement, keep its specific blocker. "
 )
+
+
+REPAIR_INSTRUCTIONS = (
+    "Resolve the verification gaps for the existing task. Assess whether they "
+    "need a local fix or expose a design flaw; choose the effective approach. "
+    "Prefer the least complex complete correction that preserves required behavior. "
+    "Optional cleanup is not a failed requirement; do not expand product semantics "
+    "or add machinery merely to address it. "
+    "A justified redesign may change modules and dependencies within authorized "
+    "scope. Implement necessary tests and execute affected checks, including newly "
+    "affected behavior. Keep the original acceptance requirements. "
+    "If a required page, entry point or feature has not been implemented yet, "
+    "complete that remaining work before returning. An unfinished implementation "
+    "is not an unavailable environment or a reason to hand off the same partial unit. "
+    "If the immutable helper snapshot lacks required dependencies or permits no "
+    "project-local test output, run the missing checks through the main agent's "
+    "normal scoped commands after writers settle. Request exact-command approval "
+    "only for a real external dependency; do not retry an unchanged denial. "
+    "Preserve the user's changes and keep the original requirements and permissions. "
+    "Do not repeat unaffected checks. If the remaining blocker is only an "
+    "unavailable environment or denied capability, return that blocker without "
+    "more file edits or repeated commands. Do not build a custom browser/DevTools "
+    "client or another framework to work around a sandbox limitation or rejected "
+    "execution request. Delegated files retain their original owner: "
+    "resume that task for repairs, or explicitly take over settled work before "
+    "editing it. Never give those files to a different child. "
+    "Source writes retain their existing task scope and file ownership. Formal "
+    "acceptance checks belong to the verification pipeline. Specific analysis or "
+    "implementation collaboration is allowed when useful; do not duplicate the "
+    "pipeline's same fixed-input check. Return the result, relevant evidence and "
+    "remaining blockers when ready. "
+)
+
+
+def repair_instructions(state: dict[str, Any], *, single_agent: bool) -> str:
+    guidance = SIM_REPAIR if single_agent else REPAIR_INSTRUCTIONS
+    if harness_only_failures(state):
+        return HARNESS_INSTRUCTIONS + guidance
+    if state.get("status") != "blocked":
+        return guidance
+    if failure_keys(state):
+        return (SIM_RECOVERY if single_agent else RECOVERY_INSTRUCTIONS) + guidance
+    return ENVIRONMENT_INSTRUCTIONS + guidance
 
 
 def harness_failure(report: dict[str, Any]) -> bool:

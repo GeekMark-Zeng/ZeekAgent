@@ -1,6 +1,7 @@
 """Exercise the real dispatch/checkpoint graph with a deterministic model transport."""
 
 import json
+import re
 
 import pytest
 
@@ -16,6 +17,63 @@ from zeekagent.modules.storage.internal.application.contexts import ContextServi
 
 def tool_contents(payload):
     return [r["content"] for r in payload["messages"] if r["role"] == "tool"]
+
+
+async def test_sim_can_archive_a_large_result_immediately_then_restore_without_rereading(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    source = "Private payroll notes for an example.\n" * 180
+    (tmp_path / "project/file.txt").write_text(source)
+    requests = []
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        requests.append(payload)
+        if len(requests) == 1:
+            return tool_stream([("read_file", {"path": "file.txt"})])
+        if len(requests) == 2:
+            tail = payload["messages"][-1]
+            if tail["role"] != "user":
+                return chat_stream()
+            directory = str(tail["content"])
+            group = re.search(r"(G[0-9a-f]+) sources", directory)
+            revision = re.search(r"revision (W[0-9a-f]+)", directory)
+            assert group and revision and "payroll" not in directory
+            args = {"action": "archive", "revision": revision[1], "groups": [group[1]]}
+        elif len(requests) == 3:
+            receipt = json.loads(tool_contents(payload)[-1])
+            args = {
+                "action": "restore",
+                "revision": receipt["revision"],
+                "groups": receipt["groups"],
+            }
+        else:
+            return chat_stream()
+        return tool_stream([("manage_context", args)]).replace(
+            '"call_0"', f'"edit_{len(requests)}"'
+        )
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": OBJECTIVE}]},
+            harness_mode="sim",
+            development_action="new",
+        ),
+        "early-context",
+    )
+    await driver.execute(await runs.claim("early-context"))
+    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
+    assert len(requests) == 4
+    original = tool_contents(requests[1])[0]
+    assert "Private payroll" in original
+    assert json.loads(tool_contents(requests[2])[0])["kind"] == "archived"
+    assert tool_contents(requests[3])[0] == original
+    assert "manage_context revision" not in str(requests[3]["messages"])
 
 
 async def test_pinning_the_first_page_wins_over_later_duplicate_file_projection(
@@ -161,8 +219,6 @@ async def test_archiving_and_restoring_an_observation_keeps_the_real_execution(
 async def test_resource_directory_is_actionable_without_inspection_and_disappears_after_use(
     execution, tmp_path
 ):
-    import re
-
     runs, driver, *_ = execution
     driver.settings.working_copies.include = ["file.txt", "notes.txt"]
     session = await workspace_session(execution, tmp_path / "project")

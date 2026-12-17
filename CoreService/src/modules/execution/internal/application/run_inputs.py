@@ -60,6 +60,8 @@ def validate_steer(configuration: RunConfiguration, value: UserInput) -> None:
         if configuration.agent_binding
         else [],
     )
+    if targets and configuration.harness:
+        configuration.harness.require_delegation()
     if targets and (
         configuration.tool_permissions is None
         or any(

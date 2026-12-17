@@ -13,6 +13,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 from pydantic import Field
 
+from zeekagent.domain.harness import HarnessPolicy
+from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
@@ -36,14 +38,17 @@ def tool_call(name, identifier):
     return AIMessage(content="", tool_calls=[{"name": name, "args": {}, "id": identifier}])
 
 
-def runner_graph(model, coordinator, tools):
+def runner_graph(model, coordinator, tools, *, harness=None):
     middleware = AgentMiddleware()
     middleware.tools = tools
     parent = SimpleNamespace(
-        configuration=SimpleNamespace(
-            task_scope_required=True,
-            execution_scope_id=None,
-            development_id=None,
+        configuration=RunConfiguration(
+            model_ref=None,
+            execution_mode="isolated",
+            workspace_id="workspace",
+            context_epoch=1,
+            limits={},
+            harness=harness,
         ),
         journal=SimpleNamespace(database=None),
         run=SimpleNamespace(id="repair-run", generation=1),
@@ -85,6 +90,19 @@ def task_coordinator():
             events=AsyncMock(return_value={"cursor": 0, "events": []}), development_id="development"
         ),
     )
+
+
+async def test_sim_repair_keeps_the_barrier_without_fetching_developer_mail():
+    task, coordinator = task_coordinator()
+    task["status"] = "accepted"
+    model = ObservedModel(responses=[AIMessage(content="Fixed and retested.")])
+    graph = runner_graph(model, coordinator, [], harness=HarnessPolicy.select("sim", {}, {}, ()))
+    await graph.ainvoke(
+        {"messages": [HumanMessage(content="Repair the implementation.")], "reports": {}},
+        {"configurable": {"thread_id": "single-agent-repair"}},
+    )
+    coordinator.repository.events.assert_not_awaited()
+    coordinator.barrier.assert_awaited_once()
 
 
 async def test_async_repair_wait_parks_without_polling_and_acceptance_resumes_checkpoint(questions):

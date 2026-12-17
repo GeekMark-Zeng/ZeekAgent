@@ -21,11 +21,20 @@ async def submit(execution, tmp_path, text, *, mode="sim", strategy="standard", 
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
             return json_stream(decision("question"))
         calls.append(payload)
+        if read == "pair" and len(calls) == 1:
+            return tool_stream(
+                [
+                    ("read_file", {"path": "file.txt"}),
+                    ("read_file", {"path": "other.md"}),
+                ]
+            )
         if read and len(calls) == 1:
             return tool_stream([("read_file", {"path": "file.txt"})])
         return chat_stream()
 
     transport(execution, respond)
+    if read == "pair":
+        (tmp_path / "project/other.md").write_text("second source")
     accepted = await runs.create_turn(
         session,
         TurnCreate(
@@ -53,6 +62,36 @@ async def test_an_exact_request_for_the_previous_answer_uses_one_tool_free_call(
     assert not calls[0].get("tools")
 
 
+async def test_sim_explaining_the_last_answer_does_not_reload_tools_from_the_previous_turn(
+    execution, tmp_path
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
+        return chat_stream()
+
+    transport(execution, respond)
+    options = {"development_action": "new", "harness_mode": "sim"}
+    for key, text in (
+        ("first", "Explain this HTML page."),
+        ("follow", "Summarize your last reply."),
+    ):
+        accepted = await runs.create_turn(
+            session,
+            TurnCreate(input={"content_blocks": [{"type": "text", "text": text}]}, **options),
+            key,
+        )
+        await driver.execute(await runs.claim(key))
+        run = await runs.get(accepted.body["run_id"])
+        assert run.status == "succeeded", run.reason
+        options = {"development_action": "continue", "development_id": run.development_id}
+    assert "Explain this HTML page." in str(requests[-1]["messages"])
+    assert not requests[-1].get("tools")
+
+
 @pytest.mark.parametrize("mode", ["standard", "sim"])
 async def test_a_simple_file_question_goes_directly_to_controlled_reading(
     execution, tmp_path, mode
@@ -66,6 +105,30 @@ async def test_a_simple_file_question_goes_directly_to_controlled_reading(
     tools = {tool["function"]["name"] for tool in calls[0]["tools"]}
     assert "read_file" in tools
     assert not tools & {"run_shell", "write_file", "edit_file", "start_agent_task", "search_tools"}
+
+
+@pytest.mark.parametrize(
+    "text", ["Compare file.txt and other.md.", "\u5bf9\u6bd4 file.txt \u548c other.md"]
+)
+async def test_sim_compares_two_explicit_sources_directly_without_write_or_process_tools(
+    execution, tmp_path, text
+):
+    execution[1].settings.working_copies.include = ["file.txt", "other.md"]
+    phase, calls = await submit(execution, tmp_path, text, read="pair")
+    assert phase.status == "skipped" and phase.intent.estimated_files == 2
+    assert len(execution[3]) == len(calls) == 2
+    for payload in calls:
+        tools = {tool["function"]["name"] for tool in payload["tools"]}
+        assert "read_file" in tools
+        assert tools <= {
+            "read_file",
+            "list_directory",
+            "search_files",
+            "search_content",
+            "manage_context",
+        }
+        assert "Use run_shell" not in str(payload["messages"])
+    assert all(value in str(calls[-1]["messages"]) for value in ("copy content", "second source"))
 
 
 @pytest.mark.parametrize(
@@ -95,6 +158,9 @@ async def test_explicit_button_replacement_freezes_a_rendered_acceptance_require
         ('In auth.html, change the label "Submit" to "Save".', "standard"),
         ('In home.html, change "Yes" to "No" and test in a browser.', "standard"),
         ("Only change the named file. Continue.", "standard"),
+        ("Compare file.txt and other.md, then fix other.md.", "standard"),
+        ("Compare file.txt and credentials.txt.", "standard"),
+        ("Compare file.txt and other.md.", "goal"),
     ],
 )
 async def test_ambiguous_or_constrained_work_keeps_the_admission_path(

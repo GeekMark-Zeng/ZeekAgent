@@ -2,7 +2,7 @@ HarnessPolicy:
   type: object
   additionalProperties: false
   properties:
-    version: {type: integer, const: 1, default: 1}
+    version: {type: integer, enum: [1, 2], default: 1}
     mode: {type: string, enum: [standard, sim]}
     source: {type: string, enum: [draft, workspace, user, default]}
     disabled:

@@ -72,6 +72,18 @@ it("shows the slash command and its localized purpose without changing the inser
   ).toBe(false);
 });
 
+it("does not offer or query worker completions in a Sim draft", async () => {
+  const input = setup("agents", "reviewer", "Build");
+  fireEvent.change(input, { target: { value: "/sim Ask @" } });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.querySelector(".composer-help")?.textContent).not.toContain("@");
+  expect(bridge.request.mock.calls.some(([operation, options]) =>
+    operation === "getCatalog" && options?.path?.kind === "agents"
+  )).toBe(false);
+  fireEvent.change(input, { target: { value: "/standard Ask @" } });
+  expect(await screen.findByRole("option", { name: /@reviewer/ })).toBeTruthy();
+});
+
 it("shows agent names and descriptions verbatim and inserts the selected mention", async () => {
   const input = setup("agents", "reviewer", "Build");
   fireEvent.change(input, { target: { value: "Ask @" } });

@@ -90,6 +90,23 @@ class WorkingProjection:
             "Optional: archive only finished work, pin needed sources or inspect for details."
         )
 
+    def latest_group(self, messages: Sequence[AnyMessage]) -> str:
+        """Offer a handle once, while the model can identify a large result by position."""
+        if not (messages and self.candidates and self.diagnostics):
+            return ""
+        last = messages[-1]
+        row = self.candidates[-1]
+        if not isinstance(last, ToolMessage) or last.id not in row.source_ids:
+            return ""
+        if row.potential < 1024 or not set(row.source_ids).issubset(m.id for m in messages):
+            return ""
+        revision = self.diagnostics[0].details["revision"]
+        return (
+            f"manage_context revision {revision}; latest group: "
+            f"{row.group} {row.category} ~{row.potential}. "
+            "Keep by default; optionally pin, summarize or archive after use."
+        )
+
     def project(self, messages: list[AnyMessage]) -> list[AnyMessage]:
         return [self.replacements.get(msg.id or "", msg) for msg in messages]
 

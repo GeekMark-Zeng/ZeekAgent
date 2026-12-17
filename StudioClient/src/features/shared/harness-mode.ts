@@ -18,5 +18,5 @@ export function harnessLabel(mode: HarnessMode) {
 }
 
 export const simUnavailable = "Sim is unavailable on this service. Select Standard for a new task.";
-export const standardHint = "Start with common tools and guidance.";
-export const simHint = "Use a shorter prompt and discover tools as needed.";
+export const standardHint = "Start with common tools and allow parallel agents.";
+export const simHint = "One developer per workspace. Discover tools as needed.";

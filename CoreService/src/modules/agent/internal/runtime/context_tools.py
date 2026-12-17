@@ -64,6 +64,7 @@ def register_context_tool(host: "FileToolMiddleware") -> None:
             dict(host.observer.source_aliases),
             allowed,
             history.settled_turns,
+            model_managed=policy.single_agent,
         )
         result = await asyncio.to_thread(view.respond, action, call.tool_call_id)
         await host.check_generation()

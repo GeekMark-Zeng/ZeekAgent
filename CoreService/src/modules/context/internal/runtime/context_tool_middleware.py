@@ -144,6 +144,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 dict(self.observer.source_aliases),
                 allowed | (self.observer.discovery.get() or frozenset()),
                 history.settled_turns,
+                model_managed=harness.single_agent,
             )
             pinned = working.retained_pages()
         result = []

@@ -166,11 +166,16 @@ async def apply_scope_capability(
                 if state.steering is not None and state.steering.run_id == tools.run.id
                 else ""
             )
-            + "\nSession permissions and exact file ownership also apply. "
-            "Main and children share these restrictions. Preserve completed work. "
-            "Do not retry denied actions, cancel paused developers, release ownership or "
-            "take over to bypass scope. Ask only when blocked effects are necessary. "
-            "Scoped commands require isolated write_paths; [] means no publication.",
+            + (
+                "\nPreserve existing work, permissions and file ownership. Do not bypass a "
+                "denial. Scoped commands need isolated write_paths ([] publishes nothing)."
+                if tools.configuration.single_agent
+                else "\nSession permissions and exact file ownership also apply. "
+                "Main and children share these restrictions. Preserve completed work. "
+                "Do not retry denied actions, cancel paused developers, release ownership or "
+                "take over to bypass scope. Ask only when blocked effects are necessary. "
+                "Scoped commands require isolated write_paths; [] means no publication."
+            ),
         }
     )
     return request.override(

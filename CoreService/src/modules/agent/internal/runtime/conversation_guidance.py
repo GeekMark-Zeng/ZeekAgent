@@ -54,9 +54,16 @@ REPLY_CONTRACT = (
 class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
     """Keep the reply contract after dynamic project, tool and service context."""
 
-    def __init__(self, *, pending_verification: bool = False, concise: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        pending_verification: bool = False,
+        concise: bool = False,
+        repair_assignment: str = "",
+    ) -> None:
         self.pending_verification = pending_verification
         self.concise = concise
+        self.repair_assignment = repair_assignment
 
     async def awrap_model_call(
         self,
@@ -65,19 +72,20 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
     ) -> ModelResponse[Any]:
         system = request.system_message
         blocks: list[Any] = list(system.content_blocks) if system else []
-        repair_context = [
-            message
+        # Older checkpoints stored the assignment as a runtime message.
+        repair = self.repair_assignment or "\n".join(
+            message.text
             for message in request.messages
             if isinstance(message, HumanMessage)
             and message.additional_kwargs.get("zeek_runtime_context") == "verification_repair"
-        ]
-        blocks.extend(
-            {
-                "type": "text",
-                "text": "Runtime repair assignment and quoted evidence:\n" + message.text,
-            }
-            for message in repair_context
         )
+        if repair:
+            blocks.append(
+                {
+                    "type": "text",
+                    "text": "Runtime repair assignment and quoted evidence:\n" + repair,
+                }
+            )
         guidance = REPLY_CONTRACT + (STAGE_HANDOFF_GUIDANCE if self.pending_verification else "")
         if self.concise:
             guidance = (
@@ -120,6 +128,7 @@ def user_reply_middleware(
     *,
     concise: bool = False,
     pending_verification: bool = False,
+    repair_assignment: str = "",
     stage: AgentMiddleware[Any, Any, Any] | None = None,
 ) -> list[AgentMiddleware[Any, Any, Any]]:
     """Measure the appended contract in the existing context-capacity check."""
@@ -138,6 +147,10 @@ def user_reply_middleware(
     return [
         *middleware[:position],
         *([stage] if stage is not None else []),
-        ConversationGuidanceMiddleware(pending_verification=pending_verification, concise=concise),
+        ConversationGuidanceMiddleware(
+            pending_verification=pending_verification,
+            concise=concise,
+            repair_assignment=repair_assignment,
+        ),
         *middleware[position:],
     ]

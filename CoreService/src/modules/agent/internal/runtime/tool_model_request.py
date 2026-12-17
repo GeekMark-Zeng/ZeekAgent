@@ -14,6 +14,7 @@ from zeekagent.modules.agent.internal.runtime.direct_intent import (
 )
 from zeekagent.modules.agent.internal.runtime.session_capability import apply_session_capability
 from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_capability
+from zeekagent.modules.agent.internal.runtime.sim_tools import concise_tools
 from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
 from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
@@ -60,7 +61,16 @@ async def prepare_tool_request(
             ]
         )
     request = await apply_scope_capability(source, request)
-    request = await apply_shell_capability(source, request, limit)
+    intent = request.state.get("intent")
+    reason = intent.get("reason") if isinstance(intent, dict) else None
+    direct = (
+        reason in (CONVERSATION, READ)
+        and (decision := direct_decision(task_text(source, request), source.configuration))
+        and decision.reason == reason
+    )
+    policy = source.configuration.harness
+    if not (direct and policy and policy.single_agent):
+        request = await apply_shell_capability(source, request, limit)
     if source.configuration.task_scope_required:
         request = request.override(
             tools=[
@@ -71,17 +81,10 @@ async def prepare_tool_request(
             ]
         )
     request, deferred = await apply_session_capability(source, request)
-    request = await advertise_verification_tools(request, source)
-    intent = request.state.get("intent")
-    if (
-        isinstance(intent, dict)
-        and intent.get("reason") in (CONVERSATION, READ)
-        and (direct := direct_decision(task_text(source, request), source.configuration))
-        and direct.reason == intent["reason"]
-    ):
+    if direct:
         allowed = (
             {"read_file", "list_directory", "search_files", "search_content", "manage_context"}
-            if intent["reason"] == READ
+            if reason == READ
             else set()
         )
         request = request.override(
@@ -91,7 +94,8 @@ async def prepare_tool_request(
                 if isinstance(tool, BaseTool) and tool.name in allowed
             ]
         )
-        return request, frozenset(), frozenset()
+        return concise_tools(source, request), frozenset(), frozenset()
+    request = await advertise_verification_tools(request, source)
     candidates = request.tools
     request, discoverable = await select_tools(source, request)
     inspected = False
@@ -127,10 +131,13 @@ async def prepare_tool_request(
     if discoverable is not None:
         # A later grant cannot convert a guess into a call in a reduced tool view.
         deferred = frozenset()
-    elif not needs_tool_lookup(list(request.messages)):
+    elif not (
+        source.configuration.task_binding and policy and policy.compact_sim
+    ) and not needs_tool_lookup(list(request.messages)):
         request = request.override(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) != "search_tools"]
         )
+    request = concise_tools(source, request)
     if source.read_view is None:
         if not inspected:
             request = await append_project_context(source, request)

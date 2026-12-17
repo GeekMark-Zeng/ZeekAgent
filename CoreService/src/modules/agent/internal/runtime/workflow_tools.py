@@ -9,7 +9,12 @@ from pydantic import JsonValue
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import canonical_json, new_id
-from zeekagent.domain.workflow_resources import WorkflowCallInput, WorkflowRunBinding
+from zeekagent.domain.workflow_resources import (
+    WorkflowCallInput,
+    WorkflowDependencies,
+    WorkflowRunBinding,
+    WorkflowVersion,
+)
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
@@ -34,6 +39,22 @@ from zeekagent.modules.execution.api.workflow_schemas import validate_value
 
 
 class WorkflowTools(TaskExecutor):
+    async def _check_closure(
+        self, version: WorkflowVersion, dependencies: WorkflowDependencies
+    ) -> bool:
+        versions = self.driver.workflow_versions
+        assert versions is not None
+        uses_agents = await validate_workflow_capabilities(
+            version.document,
+            dependencies,
+            versions.repository,
+            max_depth=versions.factory.max_depth,
+            max_items=versions.factory.max_items,
+        )
+        if uses_agents and self.configuration.harness:
+            self.configuration.harness.require_delegation()
+        return uses_agents
+
     async def register(self) -> None:
         if (
             (self.configuration.parent_agent_binding is not None)
@@ -52,6 +73,15 @@ class WorkflowTools(TaskExecutor):
         catalog: list[JsonValue] = []
         examples: list[dict[str, Any]] = []
         for item in self.configuration.workflow_tools:
+            if self.configuration.single_agent:
+                try:
+                    version, dependencies = await self.driver.workflow_versions.repository.get(
+                        item.workflow_id, item.version_id
+                    )
+                    await self._check_closure(version, dependencies)
+                except ServiceError:
+                    # An unavailable or unsupported closure cannot become a model tool.
+                    continue
             entry = item.model_dump(mode="json")
             valid_inputs = schema_examples(item.input_schema)
             entry["input_schema"] = advertised_schema(item.input_schema)
@@ -59,6 +89,8 @@ class WorkflowTools(TaskExecutor):
             examples.extend(
                 {"workflow_id": item.workflow_id, "input": value} for value in valid_inputs
             )
+        if not catalog:
+            return
         description += canonical_json(catalog)
         if len(description.encode("utf-8")) > self.parent.settings.max_request_bytes:
             raise ServiceError(
@@ -93,14 +125,8 @@ class WorkflowTools(TaskExecutor):
             selected.workflow_id, selected.version_id
         )
         baseline = self.configuration.baseline_snapshot_id
-        if self.configuration.task_scope_required:
-            uses_agents = await validate_workflow_capabilities(
-                version.document,
-                dependencies,
-                versions.repository,
-                max_depth=versions.factory.max_depth,
-                max_items=versions.factory.max_items,
-            )
+        if self.configuration.task_scope_required or self.configuration.single_agent:
+            uses_agents = await self._check_closure(version, dependencies)
             if uses_agents and self.parent.files is not None:
                 from zeekagent.modules.agent.internal.runtime.task_file_policy import (
                     helper_baseline,

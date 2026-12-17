@@ -27,7 +27,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         path: "harness_mode",
         label: "Default task mode",
         choices: [["standard", "Standard mode"], ["sim", "Sim"]],
-        hint: "Standard starts with common tools. Sim discovers tools as needed.",
+        hint: "Standard supports parallel agents. Sim uses one developer per workspace. Both keep required reviews.",
       }],
     },
     {

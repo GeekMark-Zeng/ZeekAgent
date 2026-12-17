@@ -120,12 +120,18 @@ def formal_report(paths, evidence):
     reason="Requires the installed Electron host and native Windows validation",
 )
 @pytest.mark.parametrize(
-    ("wrong_record", "initial_owner"),
-    [(False, "page"), (True, "page"), (True, "unassigned"), (True, "service")],
-    ids=["missing-record", "same-name", "assign-missing-owner", "transfer-from-service"],
+    ("wrong_record", "initial_owner", "mode"),
+    [
+        (False, "page", None),
+        (True, "page", None),
+        (True, "unassigned", None),
+        (True, "service", None),
+        (True, "page", "sim"),
+    ],
+    ids=["missing-record", "same-name", "assign-missing-owner", "transfer-from-service", "sim"],
 )
 async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combination(
-    tmp_path, browser_listener, wrong_record, initial_owner
+    tmp_path, browser_listener, wrong_record, initial_owner, mode
 ):
     needs_decision = initial_owner != "page"
     source, web = tmp_path / "producer" / "api", tmp_path / "recipient" / "web"
@@ -349,7 +355,10 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             json={
                 "database_epoch": epoch,
                 "text": "\n".join([local_api, local_web, JOINT]),
-                "execution_settings": {"permission_level": "workspace_full"},
+                "execution_settings": {
+                    "permission_level": "workspace_full",
+                    **({"harness_mode": mode} if mode else {}),
+                },
                 "file_handoffs": [
                     {
                         "producer_workspace_id": first["id"],
@@ -455,6 +464,8 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
                 for row in rows:
                     if row["activity"] == "execution_finished":
                         detail = (await client.get(ROOT + "/tasks/" + row["id"])).json()
+                        if mode:
+                            assert detail["execution"]["harness_mode"] == mode
                         assert (
                             detail["execution"]["delivery"]["verification_status"] == "completed"
                         ), detail["execution"]

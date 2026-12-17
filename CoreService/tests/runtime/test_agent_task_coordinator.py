@@ -225,6 +225,7 @@ async def test_service_verification_admission_accepts_readonly_contracts_and_den
 ):
     configuration = SimpleNamespace(
         development_id=repository.development_id,
+        harness=None,
         limits={},
         task_scope_required=True,
         workflow_parent=False,
@@ -318,6 +319,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
     saved = await repository.change(saved.id, saved.revision, status="accepted")
     configuration = SimpleNamespace(
         development_id=repository.development_id,
+        harness=None,
         limits={},
         task_scope_required=True,
         workflow_parent=False,

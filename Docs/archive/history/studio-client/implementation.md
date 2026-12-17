@@ -5,6 +5,12 @@ reviewed: 2026-12-17
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-17 极简模式单 Agent 开发
+
+工作区与 HyperAgent 的模式选择说明区分直接开发与并行委派。新极简草稿隐藏智能体补全与快捷键提示，邮箱、引用和代码中的 `@` 保留原文。显式任务模板和运行中追加指令仍由服务端按任务的冻结策略处理。客户端契约接收执行策略版本 1 和 2。复核、交接和旧任务恢复见[单 Agent 开发与上下文对照](../../verification/shared/sim-single-agent-2026-12-17.md)。
+
+客户端 64 项、契约 8 项及构建与资源 7 项通过。生产构建和内置运行时重建成功，TypeScript、语言资源及契约生成检查通过。
+
 ## 2026-12-17 开发库升级纳入版本变更
 
 撤回客户端启动时自动迁移的实现，保留原有连接诊断和离线维护命令。开发库的升级、重开验证和旧副本清理已写入[仓库工作约定](../../../../AGENTS.md)和[开发手册](../../../guides/studio-development.md#开发库随版本升级)。源码、随包运行时和开发库均为 `current-26`，本次未再次迁移。核对完整性、外键、历史数据和恢复状态后，清理了已无用途的三份旧库副本。

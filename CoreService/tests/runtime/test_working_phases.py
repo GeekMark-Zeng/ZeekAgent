@@ -6,7 +6,15 @@ from dataclasses import replace
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from tests.runtime.test_context_operations import OWNER, command, group, sources, view
+from tests.runtime.test_context_operations import (
+    OWNER,
+    assistant,
+    command,
+    group,
+    result,
+    sources,
+    view,
+)
 from zeekagent.modules.context.api.working_context import ContextAction, WorkingContext
 from zeekagent.modules.context.internal.runtime.working_projection import working_projection
 
@@ -20,6 +28,38 @@ def validation(**changes):
         **changes,
     }
     return group("check", "run_validation", json.dumps(receipt))
+
+
+def test_model_managed_context_keeps_distinct_observations_until_the_model_releases_them():
+    scan = group("scan", "search_content")
+    first = validation(stdout="first check\n" * 500)
+    next_check = group(
+        "other",
+        "run_validation",
+        json.dumps(
+            {
+                "id": "check-2",
+                "status": "exited",
+                "termination_reason": "completed",
+                "exit_code": 0,
+            }
+        ),
+    )
+    messages = [*scan, *first, *next_check]
+    state = WorkingContext.read(messages, OWNER, sources(messages), {}, model_managed=True)
+    assert working_projection(state).project(messages) == messages
+    assert len(state.units) == 3
+    edit = ContextAction(action="archive", groups=[list(state.units)[1]], revision=state.head)
+    receipt = state.respond(edit, "edit")
+    edited = [
+        *messages,
+        assistant("edit", "manage_context", edit.model_dump()),
+        result(receipt, "manage_context", "edit"),
+    ]
+    state = WorkingContext.read(edited, OWNER, sources(edited), {}, model_managed=True)
+    projection = working_projection(state)
+    assert set(projection.replacements) == {first[-1].id}
+    assert projection.checkpoint(projection.project(edited)) == edited
 
 
 def test_a_verified_step_compacts_navigation_but_preserves_current_file_evidence_and_pairing():

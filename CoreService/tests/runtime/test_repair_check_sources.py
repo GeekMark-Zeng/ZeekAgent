@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from tests.runtime.test_repair_coordination import ObservedModel
 from zeekagent.config import AppSettings
+from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.agent.internal.runtime import verification_reuse as verification_reuse
 from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 
@@ -19,10 +20,13 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, 
     monkeypatch.setattr(verification_reuse, "reusable_processes", available)
     model = ObservedModel(responses=[AIMessage(content="Focused repair is ready.")])
     parent = SimpleNamespace(
-        configuration=SimpleNamespace(
+        configuration=RunConfiguration(
+            model_ref=None,
+            execution_mode="isolated",
+            workspace_id="workspace",
+            context_epoch=1,
+            limits={},
             context={"tool_preview_chars": preview_chars},
-            execution_scope_id=None,
-            development_id=None,
         ),
         settings=AppSettings(data_dir=tmp_path),
         journal=SimpleNamespace(database=None),

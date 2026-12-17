@@ -59,6 +59,75 @@ def replies(payload):
     ]
 
 
+async def test_sim_sends_short_help_but_the_same_native_parameters(execution, tmp_path):
+    contracts = {}
+    for mode in ("standard", "sim"):
+        session = await workspace_session(execution, tmp_path / mode, key_suffix=mode)
+        calls = await execute(
+            execution,
+            session,
+            mode=mode,
+            request="Build an HTML page, delegate a review, and check controls in the browser.",
+            token=mode,
+        )
+        contracts[mode] = {item["function"]["name"]: item["function"] for item in calls[0]["tools"]}
+    shared = contracts["standard"].keys() & contracts["sim"].keys()
+    assert {"run_browser", "read_file", "run_validation", "edit_file"} <= shared
+    for name in shared:
+        assert contracts["sim"][name]["parameters"] == contracts["standard"][name]["parameters"]
+    lengths = [
+        sum(len(entries[name]["description"]) for name in shared) for entries in contracts.values()
+    ]
+    assert lengths[1] < lengths[0] / 2
+
+
+@pytest.mark.parametrize(
+    "disabled", [(), ("dynamic_tools", "simplified_execution", "compact_prompts")]
+)
+async def test_sim_does_not_advertise_or_load_task_dispatch_even_when_requested(
+    execution, tmp_path, disabled
+):
+    from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_TOOLS
+
+    session = await workspace_session(execution, tmp_path / "project")
+    execution[1].settings.harness_disabled = disabled
+    excluded = set(COORDINATION_TOOLS + MODULE_PIPELINE_TOOLS)
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        request="Delegate to parallel workers using " + ", ".join(sorted(excluded)),
+        actions=[[("search_tools", {"query": "start_agent_task", "load": True})]],
+    )
+    assert all(names(payload).isdisjoint(excluded) for payload in calls)
+    result = replies(calls[1])[0]
+    if "search_tools" in names(calls[0]):
+        assert result["matches"] == []
+    else:
+        assert result["executed"] is False
+
+
+async def test_sim_full_tool_help_is_available_on_request_without_changing_the_view(
+    execution, tmp_path
+):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[[("search_tools", {"query": "read_file", "include_schema": True})]],
+    )
+    descriptions = [
+        next(t["function"] for t in call["tools"] if t["function"]["name"] == "read_file")
+        for call in calls
+    ]
+    match = replies(calls[-1])[0]["matches"][0]
+    assert "Format examples only" in match["description"]
+    assert "Format examples only" not in descriptions[0]["description"]
+    assert match["parameters"] == descriptions[0]["parameters"]
+    assert descriptions[0] == descriptions[1]
+
+
 async def test_first_request_estimates_drop_without_changing_the_task_or_output_capacity(
     execution, tmp_path
 ):

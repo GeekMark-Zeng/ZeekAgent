@@ -25,7 +25,8 @@ class HarnessPolicy(StrictModel):
     """A missing policy on an older execution means legacy behavior, not new defaults."""
 
     model_config = ConfigDict(frozen=True)
-    version: Literal[1] = 1
+    # Version 1 is part of existing development and checkpoint digests.
+    version: Literal[1, 2] = 1
     mode: HarnessMode
     source: HarnessSource
     disabled: tuple[HarnessFeature, ...] = Field(default=(), exclude_if=lambda value: not value)
@@ -33,7 +34,7 @@ class HarnessPolicy(StrictModel):
     @field_validator("version", mode="before")
     @classmethod
     def supported_version(cls, value: object) -> object:
-        if type(value) is not int or value != 1:
+        if type(value) is not int or value not in (1, 2):
             raise ValueError("This harness policy version cannot be resumed.")
         return value
 
@@ -43,6 +44,23 @@ class HarnessPolicy(StrictModel):
     @property
     def sim(self) -> bool:
         return self.mode == "sim"
+
+    @property
+    def single_agent(self) -> bool:
+        return self.sim and self.version == 2
+
+    @property
+    def compact_sim(self) -> bool:
+        return self.single_agent and self.enables("compact_prompts")
+
+    def require_delegation(self) -> None:
+        if self.single_agent:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Sim uses one development agent. Start a new task in Standard mode to delegate.",
+                403,
+                details={"reason": "sim_single_agent"},
+            )
 
     @classmethod
     def select(
@@ -66,7 +84,10 @@ class HarnessPolicy(StrictModel):
             if mode == "sim" and "sim_harness" in disabled and source != "draft":
                 return cls(mode="standard", source="default", disabled=disabled)
             return cls(
-                mode="sim" if mode == "sim" else "standard", source=source, disabled=disabled
+                version=2 if mode == "sim" else 1,
+                mode="sim" if mode == "sim" else "standard",
+                source=source,
+                disabled=disabled,
             )
         raise AssertionError("Missing product default.")
 

@@ -57,8 +57,9 @@ async def test_repair_indexes_completed_implementation_reads_without_an_extra_mo
             return tool_stream(
                 [("write_file", {"path": "guide.md", "content": "Discard records."})]
             )
-        if main_calls == 4:
+        if main_calls in (4, 5):
             repair_requests.append(payload)
+        if main_calls == 4:
             return tool_stream(
                 [
                     (
@@ -77,12 +78,14 @@ async def test_repair_indexes_completed_implementation_reads_without_an_extra_mo
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded", run.reason
-    assert len(repair_requests) == 1 and main_calls == 6 and review_calls == 4
+    assert len(repair_requests) == 2 and main_calls == 6 and review_calls == 4
     content = json.dumps(repair_requests[0]["messages"])
     assert "Preserve all records; original source fact." not in content
     assert "Settled prior-task tool evidence" in content
     assert "Complete the change." in content
-    assert "must preserve all records" in content
+    for request in repair_requests:
+        systems = [item for item in request["messages"] if item["role"] == "system"]
+        assert json.dumps(systems).count("must preserve all records") == 1
     assert (tmp_path / "project" / "guide.md").read_text() == "Preserve all records."
     assert (tmp_path / "project" / "file.txt").read_text() == source
     history = await messages(execution[0], session)

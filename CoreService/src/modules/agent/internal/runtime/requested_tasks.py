@@ -34,6 +34,9 @@ class RequestedInput(TypedDict):
 async def requested_task_set(
     database: Database, run: Run, configuration: RunConfiguration
 ) -> RequestedTaskSet | None:
+    if configuration.single_agent:
+        # Mentions were checked at both input boundaries. There is no fan-out to rebuild.
+        return None
     async with database.engine.connect() as connection:
         original = UserInput.model_validate(
             await connection.scalar(select(turns.c.input_json).where(turns.c.id == run.turn_id))
