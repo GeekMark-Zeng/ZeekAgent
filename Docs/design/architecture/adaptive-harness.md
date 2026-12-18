@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-17
+reviewed: 2026-12-18
 ---
 
 # 双模式执行与工作上下文
@@ -31,10 +31,22 @@ reviewed: 2026-12-17
 ## 一次模型请求
 
 - [提示装配](../../../CoreService/src/modules/agent/internal/runtime/prompt_composer.py)保留用户要求、工作区规则、权限及交付边界。只有审核过的内置指令可以映射到精简模板。自定义内容与其他版本的冻结指令原样保留。
-- [简单路径](../../../CoreService/src/modules/agent/internal/runtime/direct_intent.py)只处理确定的单一请求。两种模式均可直接解释上一条答复、只读分析一个明确文本文件。极简还能处理特定自我介绍问题、两个明确文本文件的只读比较和受限的字面替换。文件问题只提供读取与上下文工具。页面文案变更仍生成渲染要求。附加条件、敏感操作、Goal、委托任务和强制意图分析继续走对应检查。
+- [简单路径](../../../CoreService/src/modules/agent/internal/runtime/direct_intent.py)只处理确定的单一请求。两种模式均可直接解释上一条答复、只读分析一个明确文本文件。极简还能处理特定自我介绍问题、两个明确文本文件的只读比较、受限的字面替换和明确指定短文本的新建文档。文件解读只提供读取与上下文工具。文档写入保留原文验收，页面文案变更仍生成渲染要求。附加条件、敏感操作、Goal、委托任务和强制意图分析继续走对应检查。
 - [工具选择](../../../CoreService/src/modules/agent/internal/runtime/tool_selection.py)从通过策略和权限过滤的候选中选择。普通用户消息保留所属轮次，历史内容可供参考，预载依据限于当前轮。极简省去默认长期记忆与技能目录，已明确要求的技能仍可使用。[内置工具短说明](../../../CoreService/src/modules/agent/internal/runtime/sim_tools.py)只替换模型请求中的说明，保留参数、作用域约束和完整目录。用 `search_tools` 加 `include_schema=true` 按需取得完整说明与示例。
 - 模型通过 `search_tools` 查找能力。明确加载后在下一次请求提供仍可用的声明。同一批中猜测出的工具调用没有执行资格。检查点保留原调用所属的工具视图。重新取得工具时再检查当前授权、工作区、输入版本和执行代次。
 - [资源反馈](../../../CoreService/src/modules/context/internal/runtime/resource_feedback.py)在合适的调用位置提供简短观测。工具失败按具体原因返回处理线索。两者都沿用任务创建时选定的模式和模型能力。
+
+### 极简模式的工具视图
+
+以可写的本地 CLI 任务为例，启用动态加载、支持快照验证并要求测试时，内置主 Agent 通常先收到九个工具。实际清单还要经过模型、会话、工作区、当前角色和运行环境的检查。
+
+| 使用时机 | 工具或行为 |
+|---|---|
+| 工作区内直接开发 | `search_tools`、`manage_context`、`read_file`、`list_directory`、`search_content`、`write_file`、`edit_file`、`ask_user`、`run_validation` |
+| 命令与产物 | 明确需要终端、构建命令或没有可替代的验证能力时保留 `run_shell`。命令、浏览器、网络等产生结果后，长输出需要预览时或进入修复时提供 `read_artifact`。完整参数和执行校验保持不变 |
+| 页面与工具扩展 | 按当前要求预载 `run_browser`、Git、网页检索等能力。允许的其他工具可通过 `search_tools` 加载。只复核明确列出的文档或部分非网页源码时，浏览器也可按需取得。涉及目录、混合输入或自定义复核模板时保留原视图 |
+| 受管工单 | 可以汇报进展，在有授权交接时列出或读取交接产物。工单内仍由同一个开发 Agent 工作 |
+| 独立复核与交付 | 复核只在获准的只读快照内进行。格式补全仅能提交对应的结构化结果。独立生成最终回复时没有执行工具 |
 
 ## 长任务的工作视图
 
@@ -46,6 +58,10 @@ reviewed: 2026-12-17
 
 ## 验收与计量
 
+极简复核缩短报告字段的帮助文字。只有当前获准、已经观察到的事实可以关联到正式要求。唯一可逐句完整对应的执行证据可由服务直接关联。涉及改写、含糊对应或覆盖不全时仍需复核者明确判断。可以在补场景的同一次请求中提交逐段原文归属。只需修正归属时，模型得到冻结观察和未归属原文，不再重发整批工具输出。失败、受阻和过期的证据继续按原条件处理。
+
+修复阶段直接显示缺陷、受阻项及受影响的文件。较长的已通过记录按项列出来源，原始证据可由当前主任务按需读取。缺少读取能力时保留完整输入。详见[执行与修复](../../implementation/core-service/single-execution.md#缩短明确请求的路径)。
+
 [证据索引](../../../CoreService/src/modules/agent/internal/runtime/evidence_index.py)仅缩短有唯一对应关系的引用。验证器仍核对当前输入、进程结果、测试名称、执行主体、浏览器步骤和业务断言。缺失、过期、跨域和矛盾证据不能自动补成通过。提交独立复核前的[证据检查](../../../CoreService/src/modules/agent/internal/runtime/evidence_readiness.py)对明显缺口给出一次有范围的反馈。它不能证明任意业务语义或替代独立测试。详见[验收策略](../../implementation/core-service/goal-verification.md)。
 
 点击 Token 区域查看任务累计用量、主子任务和调用目的分项、最近一次执行输入和工作上下文。执行主体与用途是同一批请求的两种分组。按真实尝试去重，失败和中止保留，缺失的服务商分项显示未知。缓存和推理属于输入输出的子项。费用只使用可靠的服务商记录。当前窗口、单次请求估算和累计消耗三者分开。可用[只读统计工具](../../../CoreService/tools/export_run_metrics.py)按运行 ID 复核。
@@ -55,6 +71,8 @@ reviewed: 2026-12-17
 新极简任务写入 `HarnessPolicy.version=2`，新标准任务继续使用版本 1。旧极简开发及其后续跟进按版本 1 恢复，保留原来的委派、写入租约、提示词绑定和待处理事项。需要采用单 Agent 的旧会话可直接发起新的极简任务。单独关闭短提示或工具预载优化不会重新授予极简任务的开发委派能力。
 
 [单 Agent 开发对照](../../archive/verification/shared/sim-single-agent-2026-12-17.md)记录七个场景的五组配对、同名错单拦截、独立复核和版本 1 写入后的真实恢复。
+
+[极简模式请求与证据对照](../../archive/verification/shared/sim-request-evidence-2026-12-18.md)记录工具选择、重复输入提醒、修复和验收引用的实测效果，区分离线开销与真实模型表现。
 
 数据库沿用 `current-26`。旧配置没有模式时保持原来的序列化与运行语义。不能识别的策略版本拒绝恢复。通过 `ZEEK_HARNESS_DISABLED` 按逗号分隔停用 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding` 和 `simplified_execution`。新任务按服务能力决定入口，明确选择暂不可用的极简时告知用户。既有任务从已保存的策略继续，恢复不得重做已完成的操作。
 

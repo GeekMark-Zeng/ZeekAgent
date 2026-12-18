@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-17 | b6bd906768ae |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-18 | 2a4b9d218a41 |
 | [工作区 Agent 执行与安全边界](design/architecture/agent-execution.md) | current | 2026-12-17 | 68246b6b5a4c |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-16 | 3b175307dc92 |
 | [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-16 | ecd1848ab47c |
@@ -57,11 +57,11 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-12-15 | d6f03e671e46 |
 | [固定快照浏览器验证：Electron Chromium 与 Playwright SDK](implementation/core-service/browser-sdk.md) | current | 2026-12-16 | 3a8b3daff248 |
 | [检查点存储与无损压实](implementation/core-service/checkpoint-storage.md) | current | 2026-12-12 | 0befe0eb0c88 |
-| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-17 | b93067ebdd10 |
+| [上下文窗口与增量压缩](implementation/core-service/context-compression.md) | current | 2026-12-18 | ec7d0a8a3136 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-12-15 | 72a3229de61b |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-12-15 | 5dc455acf511 |
-| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-16 | d745cc4a3604 |
+| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-18 | 9712ccd85fcd |
 | [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-18 | 0618317adda2 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [工作区执行内核与策略冻结](implementation/core-service/single-execution.md) | current | 2026-12-17 | b8c489d1d5bc |
+| [工作区执行内核与策略冻结](implementation/core-service/single-execution.md) | current | 2026-12-18 | 8a66891237b2 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-12-15 | 922109a3558b |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-15 | 6e3142a0c975 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-12-15 | 07b29243415b |
