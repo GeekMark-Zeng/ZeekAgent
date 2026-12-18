@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from zeekagent.domain.serialization import content_digest
 
@@ -21,7 +21,11 @@ def observed_markers(messages: list[list[BaseMessage]], marker_name: str) -> lis
     values = []
     for group in messages:
         for message in group:
-            if not isinstance(message, SystemMessage):
+            if not isinstance(message, SystemMessage) and not (
+                marker_name == "zeek_project_brief"
+                and isinstance(message, HumanMessage)
+                and message.additional_kwargs.get("zeek_runtime_context") == "project_brief"
+            ):
                 continue
             digests = {
                 content_digest(str(block.get("text")))

@@ -80,6 +80,81 @@ async def test_sim_version_from_a_real_receipt_binds_to_the_exact_native_digest(
     assert replies(calls[-1])[-1]["text"] == ("green" if source == "edit" else "blue")
 
 
+async def test_sim_refreshes_the_directory_after_tools_without_changing_earlier_instructions(
+    execution, tmp_path
+):
+    from tests.runtime.test_skills import system_text
+    from zeekagent.modules.storage.internal.application.contexts import ContextService
+
+    session = await workspace_session(execution, tmp_path / "project")
+    _, first, second = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[
+            [("write", {"path": "one.md", "content": "A"})],
+            [("write", {"path": "two.md", "content": "B"})],
+        ],
+    )
+    assert system_text(first) == system_text(second)
+    assert "two.md" not in str(first["messages"])
+    assert "two.md" in str(second["messages"][-1]["content"])
+    assert str(second["messages"]).count("Observed project facts") == 1
+    assert first["messages"][:-1] == second["messages"][: len(first["messages"]) - 1]
+    context = await ContextService(execution[0].database).get(session_id=session)
+    brief = next(item for item in context.diagnostics if item.code == "project_brief")
+    assert {"one.md", "two.md"} <= {r["path"] for r in brief.details["snapshot"]["root_entries"]}
+
+
+@pytest.mark.parametrize("mode", ["standard", "sim"])
+async def test_model_can_edit_after_reading_back_a_long_visible_write(execution, tmp_path, mode):
+    session = await workspace_session(execution, tmp_path / "project")
+    original = "intro\r\n" + "body\n" * 320
+    write, read, edit = (
+        ("write", "read", "edit") if mode == "sim" else ("write_file", "read_file", "edit_file")
+    )
+    observations = []
+
+    def revise(payload):
+        row = replies(payload)[-1]
+        observations.append(row)
+        return [
+            (
+                edit,
+                {
+                    "path": "note.md",
+                    "expected_digest": row.get("revision_ref", row["digest"]),
+                    "edits": [{"old_text": "intro", "new_text": "revised"}],
+                },
+            )
+        ]
+
+    calls = await execute(
+        execution,
+        session,
+        mode=mode,
+        actions=[
+            [(write, {"path": "note.md", "content": original})],
+            [(read, {"path": "note.md"})],
+            revise,
+            [(read, {"path": "note.md", "max_lines": 1})],
+        ],
+    )
+    assert replies(calls[-1])[-1]["text"].startswith("revised")
+    (row,) = observations
+    if mode == "sim":
+        assert "text" not in row and "revision_ref" in row
+        anchor = row["text_ref"]["tool_call_id"]
+        assert any(
+            call["id"] == anchor
+            and json.loads(call["function"]["arguments"])["content"] == original
+            for msg in calls[2]["messages"]
+            for call in msg.get("tool_calls", [])
+        )
+    else:
+        assert row["text"] == original
+
+
 @pytest.mark.parametrize("case", ["file", "stale", "damaged", "malformed-sha"])
 async def test_revision_reference_cannot_overwrite_a_different_or_changed_file(
     execution, tmp_path, case

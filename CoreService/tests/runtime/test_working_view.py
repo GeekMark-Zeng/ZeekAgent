@@ -284,6 +284,9 @@ async def test_resource_directory_is_actionable_without_inspection_and_disappear
     session = await workspace_session(execution, tmp_path / "project")
     requests = []
     source = "Long document describing the contract.\\n" * 95
+    # Read a genuinely reclaimable source. A verbatim reread of a visible write is
+    # already a short pointer and must not inflate the estimated cleanup opportunity.
+    (tmp_path / "project/file.txt").write_text(source)
 
     async def respond(payload):
         if "task_constraint" in json.dumps(payload.get("response_format", {})):
@@ -291,9 +294,9 @@ async def test_resource_directory_is_actionable_without_inspection_and_disappear
         requests.append(payload)
         index = len(requests)
         if index == 1:
-            action = ("write", {"path": "notes.txt", "content": source})
+            action = ("write", {"path": "notes.txt", "content": "See file.txt."})
         elif index == 2:
-            action = ("read", {"path": "notes.txt"})
+            action = ("read", {"path": "file.txt"})
         elif index <= 8:
             action = ("read", {"directory": ".", "limit": index})
         elif index == 9:

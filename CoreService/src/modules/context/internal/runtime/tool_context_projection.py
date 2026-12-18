@@ -33,6 +33,7 @@ async def project_tool_messages(
     file_page_fits: Callable[[list[AnyMessage]], bool],
     publish_input: Callable[[dict[str, Any]], Awaitable[str]] | None = None,
     receipt_readback: bool = False,
+    stable_reads: bool = False,
     image_readback: bool = False,
     readable_image_types: frozenset[str] | None = None,
 ) -> tuple[list[AnyMessage], list[ToolPreview]]:
@@ -116,35 +117,34 @@ async def project_tool_messages(
         projected.extend(values)
         previews.extend(details)
     pages = read_pages(projected)
-    retained = retained_read_pages(pages)
+    retained = retained_read_pages(pages, stable=stable_reads)
+    latest = {page.source: page for page in pages}
     for page in reversed(pages):
         anchor = retained[page.index]
+        current = latest[page.source]
         newer = None
-        if anchor is page:
-            newer = next(
-                (
-                    item
-                    for item in reversed(pages)
-                    if item.path == page.path
-                    and item.index > page.index
-                    and item.digest != page.digest
-                    and (
-                        item.start <= page.start
-                        and item.end >= page.end
-                        or item.start == 1
-                        and item.end == item.total
-                    )
-                ),
-                None,
-            )
-            if newer is None:
-                continue
+        # Never call a superseded intermediate version current. Only the newest
+        # file version may displace earlier pages, and its anchor must stay visible.
+        if not page.artifact and current.digest != page.digest:
+            target = retained[current.index]
+            if target.index > page.index and (
+                target.start <= page.start
+                and target.end >= page.end
+                or target.start == 1
+                and target.end == target.total
+            ):
+                newer = target
+        if anchor is page and newer is None:
+            continue
         message = projected[page.index]
         assert isinstance(message, ToolMessage) and isinstance(message.content, str)
         reference: dict[str, JsonValue] = {
-            "path": page.path,
+            **(
+                {"source_artifact_id": page.path, "offset": page.start, "end_offset": page.end}
+                if page.artifact
+                else {"path": page.path, "lines": [page.start, page.end]}
+            ),
             "digest": page.digest,
-            "lines": [page.start, page.end],
             **(
                 {
                     "superseded_by_read_tool_call_id": newer.call_id,

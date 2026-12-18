@@ -24,10 +24,29 @@ class ReadPage:
     identity: str
     text: str
     artifact: bool = False
+    owner: tuple[str, int, str] | None = None
+
+    @property
+    def source(self) -> tuple[bool, str, tuple[str, int, str] | None]:
+        return self.artifact, self.path, self.owner
+
+
+def observation_owner(message: ToolMessage, tool: str) -> tuple[str, int, str] | None:
+    marker = message.additional_kwargs.get("zeek_tool_observation")
+    if (
+        isinstance(marker, dict)
+        and marker.get("tool") == tool
+        and isinstance(marker.get("run_id"), str)
+        and type(marker.get("generation")) is int
+        and isinstance(marker.get("invocation_id"), str)
+    ):
+        return marker["run_id"], marker["generation"], marker["invocation_id"]
+    return None
 
 
 def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> list[ReadPage]:
     calls: dict[str, str] = {}
+    arguments: dict[str, dict[str, Any]] = {}
     counts = Counter(
         call.get("id")
         for message in messages
@@ -37,12 +56,12 @@ def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> l
     results = Counter(m.tool_call_id for m in messages if isinstance(m, ToolMessage))
     pages = []
     for index, message in enumerate(messages):
-        if isinstance(message, AIMessage):
-            calls.update(
-                (identifier, call["name"])
-                for call in message.tool_calls
-                if isinstance(identifier := call.get("id"), str) and counts[identifier] == 1
-            )
+        if isinstance(message, AIMessage) and not message.invalid_tool_calls:
+            for call in message.tool_calls:
+                identifier = call.get("id")
+                if identifier and counts[identifier] == 1:
+                    calls[identifier] = call["name"]
+                    arguments[identifier] = call["args"]
         if (
             not isinstance(message, ToolMessage)
             or calls.get(message.tool_call_id) not in {"read_file", "read_artifact"}
@@ -59,11 +78,16 @@ def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> l
             data = json.loads(message.content)
         except (ValueError, RecursionError):
             continue
+        owner = observation_owner(message, calls[message.tool_call_id])
+        if "zeek_tool_observation" in message.additional_kwargs and owner is None:
+            continue
         artifact = calls[message.tool_call_id] == "read_artifact"
         path_key = "artifact_id" if artifact else "path"
         if not isinstance(data, dict) or not all(
             isinstance(data.get(key), str) for key in (path_key, "digest", "text")
         ):
+            continue
+        if arguments[message.tool_call_id].get(path_key) != data[path_key]:
             continue
         start = data.get("offset" if artifact else "start_line")
         total = data.get("total_chars" if artifact else "total_lines")
@@ -77,7 +101,19 @@ def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> l
         end = start + (len(data["text"]) if artifact else len(data["text"].splitlines()) - 1)
         if end > total or not data["digest"].startswith("sha256:"):
             continue
-        if artifact and data.get("next_offset", True) != (end if end < total else None):
+        cursor = data.get("next_offset" if artifact else "next_line", True)
+        if cursor is not None and type(cursor) is not int:
+            continue
+        if cursor != (end + int(not artifact) if end < total else None):
+            continue
+        if not artifact and data.keys() != {
+            "path",
+            "digest",
+            "text",
+            "start_line",
+            "total_lines",
+            "next_line",
+        }:
             continue
         if artifact and data.keys() != {
             "artifact_id",
@@ -101,21 +137,27 @@ def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> l
                 content_digest(message.content),
                 data["text"],
                 artifact,
+                owner,
             )
         )
     return pages
 
 
-def retained_read_pages(pages: list[ReadPage]) -> dict[int, ReadPage]:
+def retained_read_pages(pages: list[ReadPage], *, stable: bool = False) -> dict[int, ReadPage]:
     """A reference must retain the exact page bytes in a covering page of this request."""
-    groups: dict[tuple[bool, str, str, int], list[ReadPage]] = defaultdict(list)
+    groups: dict[tuple[Any, ...], list[ReadPage]] = defaultdict(list)
+    versions: dict[tuple[Any, ...], set[str]] = defaultdict(set)
     for page in pages:
-        groups[(page.artifact, page.path, page.digest, page.total)].append(page)
+        versions[page.source].add(page.digest)
+        groups[(page.source, page.digest, page.total)].append(page)
     result = {}
     for candidates in groups.values():
+        # Following an edit and revert, preserve the newest matching read.
+        first = stable and len(versions[candidates[0].source]) == 1
         anchors: list[ReadPage] = []
         for page in sorted(
-            candidates, key=lambda item: (item.end - item.start, item.index), reverse=True
+            candidates,
+            key=lambda item: (item.start - item.end, item.index if first else -item.index),
         ):
             anchor = next(
                 (

@@ -177,6 +177,7 @@ class SessionContextWindowService:
                     policy,
                     profile.input_token_limit,
                     system + tools,
+                    stable_reads=bool(configuration.harness and configuration.harness.compact_sim),
                     receipt_readback="read_artifact" in overhead.get("tool_names", []),
                     image_readback=profile.vision
                     and "read_artifact" in overhead.get("tool_names", []),
@@ -293,6 +294,7 @@ class SessionContextWindowService:
         overhead: int,
         *,
         receipt_readback: bool = False,
+        stable_reads: bool = False,
         image_readback: bool = False,
         readable_image_types: frozenset[str] | None = None,
     ) -> list[AnyMessage]:
@@ -304,6 +306,7 @@ class SessionContextWindowService:
             publish=count_reference,
             publish_input=count_reference,
             receipt_readback=receipt_readback,
+            stable_reads=stable_reads,
             image_readback=image_readback,
             readable_image_types=readable_image_types,
             file_page_fits=lambda candidate: (
@@ -317,14 +320,16 @@ class SessionContextWindowService:
             publish=count_reference,
             max_snapshot_bytes=EXPANDED_INLINE_SNAPSHOT_BYTES,
         )
-        return (
-            await project_summary_index(
+        if policy.automatic_compression:
+            projected = await project_summary_index(
                 projected,
                 artifacts=self.artifacts,
                 session_id=session_id,
                 input_limit=limit,
                 overhead_tokens=overhead,
             )
-            if policy.automatic_compression
-            else projected
-        )
+        if stable_reads:
+            from zeekagent.modules.context.internal.runtime.inline_material import inline_material
+
+            projected, _ = inline_material(projected)
+        return projected

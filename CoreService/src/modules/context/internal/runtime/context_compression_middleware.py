@@ -9,7 +9,7 @@ from typing import Any, NotRequired
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ExtendedModelResponse
 from langchain_core.exceptions import ContextOverflowError
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AnyMessage, ToolMessage
 
 from zeekagent.domain.context_calibration import ImageCalibration, input_calibration_revision
 from zeekagent.domain.context_compression import read_context_settings
@@ -141,6 +141,7 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 "context_compressed",
                 "context_compaction_no_gain",
                 "working_context",
+                "inline_material",
             }
         ]
         messages, projection = stateless_reasoning_projection(list(request.messages), binding)
@@ -404,11 +405,31 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                 force = False
 
         async def dispatch() -> ModelResponse[Any] | ExtendedModelResponse[Any]:
-            measured = estimate_input([list(messages)], {}).total + overhead
+            outgoing = messages
+            if harness and harness.compact_sim:
+                from zeekagent.modules.context.internal.runtime.inline_material import (
+                    inline_material,
+                )
+
+                outgoing, saved_chars = await asyncio.to_thread(inline_material, messages)
+                self.observer.context_diagnostics = [
+                    item
+                    for item in self.observer.context_diagnostics
+                    if item.code != "inline_material"
+                ]
+                if saved_chars:
+                    self.observer.context_diagnostics.append(
+                        Diagnostic(
+                            code="inline_material",
+                            severity="info",
+                            message="Repeated reads reference exact content in this request.",
+                            details={"saved_characters": saved_chars},
+                        )
+                    )
+            measured = estimate_input([list(outgoing)], {}).total + overhead
             if measured > limit:
                 raise ContextInputLimit(binding.model_ref, measured, limit)
-            outgoing = messages
-            active_rows = view.describe(messages)
+            active_rows = view.describe(outgoing)
             feedback = bool(harness and harness.enables("resource_feedback") and request.tools)
             managed = feedback and harness is not None and harness.single_agent
             if feedback and due(
@@ -435,23 +456,39 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                         measured,
                         limit,
                         view.diagnostics,
-                        directory=view.directory(messages),
+                        directory=view.directory(outgoing),
                     )
                     if note is not None:
-                        outgoing = [*messages, note]
+                        outgoing = [*outgoing, note]
             elif (
                 managed
                 and limit - measured > 512
                 and (
-                    group := view.latest_group(messages)
-                    or view.repeated_groups(messages, active_rows, self._exposures)
+                    group := view.latest_group(outgoing)
+                    or view.repeated_groups(outgoing, active_rows, self._exposures)
                 )
             ):
                 # No history write, usage query, separate inspection call or model invocation.
                 hint = runtime_note([group])
                 if estimate_input([[hint]], {}).total <= limit - measured:
-                    outgoing = [*messages, hint]
-            response = await handler(request.override(messages=outgoing))
+                    outgoing = [*outgoing, hint]
+            actual = request.override(messages=outgoing)
+            if (
+                harness
+                and harness.compact_sim
+                and self.configuration.agent_ref == "builtin:zeekagent"
+                and not self.configuration.workflow
+                and actual.response_format is None
+                and messages
+                and isinstance(messages[-1], ToolMessage)
+                and limit - measured > 512
+            ):
+                from zeekagent.modules.context.internal.runtime.project_context import (
+                    project_facts_at_tail,
+                )
+
+                actual = project_facts_at_tail(actual)
+            response = await handler(actual)
             self._exposures = (
                 {
                     row.group: self._exposures.get(row.group, 0) + 1

@@ -58,7 +58,11 @@ class WorkingProjection:
         # Capacity compaction may have replaced some active results since the view was built.
         if not self.candidates:
             return []
-        present = {item.id for item in messages if item.id}
+        present = {
+            item.id
+            for item in messages
+            if item.id and not item.additional_kwargs.get("zeek_inline_material")
+        }
         return [row for row in self.candidates if present.issuperset(row.source_ids)]
 
     def describe(self, messages: Sequence[AnyMessage]) -> list[Candidate]:
@@ -119,7 +123,11 @@ class WorkingProjection:
             return ""
         last = messages[-1]
         row = self.candidates[-1]
-        if not isinstance(last, ToolMessage) or last.id not in row.source_ids:
+        if (
+            not isinstance(last, ToolMessage)
+            or last.id not in row.source_ids
+            or last.additional_kwargs.get("zeek_inline_material")
+        ):
             return ""
         if row.potential < 1024 or not set(row.source_ids).issubset(m.id for m in messages):
             return ""
