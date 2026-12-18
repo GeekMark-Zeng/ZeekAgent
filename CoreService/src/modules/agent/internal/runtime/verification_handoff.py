@@ -41,6 +41,42 @@ def verification_handoff(messages: Sequence[BaseMessage], *, inspection: bool = 
     return ""
 
 
+def _compact_test_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Share repeated columns only in the prompt. Receipt ownership stays per process."""
+    support = row.get("assertion_support")
+    if (
+        row.get("execution_scope") != "readonly_snapshot"
+        or row.get("status") != "exited"
+        or row.get("termination_reason") != "completed"
+        or type(row.get("exit_code")) is not int
+        or row["exit_code"] != 0
+        or not row.get("id")
+        or not isinstance(support, dict)
+        or support.get("kind") != "named_test_inputs"
+        or "observed_test_names_by_path" in support
+    ):
+        return row
+    refs = support.get("observed_candidates")
+    paths = row.get("closed_input_paths")
+    if not isinstance(refs, list) or len(refs) < 2 or not isinstance(paths, list):
+        return row
+    grouped: dict[str, list[str]] = {}
+    for ref in refs:
+        if (
+            not isinstance(ref, dict)
+            or ref.keys() != {"test_name", "test_path", "process_id"}
+            or ref["process_id"] != row["id"]
+            or not isinstance(ref["test_name"], str)
+            or not isinstance(ref["test_path"], str)
+            or ref["test_path"] not in paths
+        ):
+            return row
+        grouped.setdefault(ref["test_path"], []).append(ref["test_name"])
+    summary = {key: value for key, value in support.items() if key != "observed_candidates"}
+    summary["observed_test_names_by_path"] = grouped
+    return {**row, "assertion_support": summary}
+
+
 async def receipt_catalog_context(
     parent: "FileToolMiddleware",
     reusable: dict[str, dict[str, Any]],
@@ -48,7 +84,16 @@ async def receipt_catalog_context(
     artifact_inputs: set[str] | None = None,
 ) -> str:
     """Separate prompt presentation size from durable receipt eligibility."""
-    encoded = canonical_json(list(reusable.values()))
+    policy = getattr(getattr(parent, "configuration", None), "harness", None)
+    presented = (
+        {
+            key: _compact_test_row(value) if key == value.get("id") else value
+            for key, value in reusable.items()
+        }
+        if policy and policy.compact_sim
+        else reusable
+    )
+    encoded = canonical_json(list(presented.values()))
     if len(encoded) <= 12000:
         return encoded
     from zeekagent.modules.context.api.context_artifacts import publish_context_artifact
@@ -79,7 +124,7 @@ async def receipt_catalog_context(
                 "command_preview_complete": len(arguments) <= 96,
                 "closed_input_paths": candidate.get("closed_input_paths"),
                 **(
-                    {"assertion_support": candidate["assertion_support"]}
+                    {"assertion_support": presented[identifier]["assertion_support"]}
                     if "assertion_support" in candidate
                     else {}
                 ),

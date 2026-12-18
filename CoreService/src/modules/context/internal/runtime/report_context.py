@@ -1,5 +1,7 @@
 """Retain executed evidence for report recovery without replaying binary image payloads."""
 
+import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -15,11 +17,54 @@ MAX_SOURCE_RESULT_CHARS = 1024
 SOURCE_PREVIEW_TOOLS = frozenset({"read_file", "list_directory"})
 
 
+def _write_reference(call: Mapping[str, Any], result: ToolMessage) -> dict[str, JsonValue] | None:
+    """Obsolete mutation bodies are not the final source. Retain the full operation receipt."""
+    name, args = call["name"], call["args"]
+    if (
+        name not in {"write_file", "edit_file"}
+        or result.name not in (None, name)
+        or result.status != "success"
+        or not isinstance(result.content, str)
+        or result.additional_kwargs.get("zeek_tool_preview")
+        or result.additional_kwargs.get("zeek_working_retained")
+        or not isinstance(args, dict)
+        or not isinstance(args.get("path"), str)
+        or not args["path"]
+    ):
+        return None
+    body = "edits" if name == "edit_file" else "content"
+    if (
+        body not in args
+        or args.keys() - {"path", "expected_digest", body}
+        or len(canonical_json(args)) <= 512
+    ):
+        return None
+    try:
+        receipt = json.loads(result.content)
+    except (ValueError, RecursionError):
+        return None
+    if (
+        not isinstance(receipt, dict)
+        or receipt.get("path") != args["path"]
+        or receipt.get("status") != "succeeded"
+        or not receipt.get("operation_id")
+        or not receipt.get("digest")
+        or not receipt.get("after_file_artifact_id")
+        or (body == "edits" and not receipt.get("before_file_artifact_id"))
+    ):
+        return None
+    return {
+        **{key: value for key, value in args.items() if key != body},
+        "omitted_body_digest": content_digest(args),
+    }
+
+
 def report_context(
     messages: Sequence[AnyMessage],
     *,
     receipt_readback: bool = False,
     reuse_artifact_reads: bool = False,
+    compact_writes: bool = False,
 ) -> list[AnyMessage]:
     """Keep complete observations and receipts; source previews are navigation, not proof."""
     originals = messages
@@ -39,6 +84,19 @@ def report_context(
         if isinstance(message, AIMessage)
         for call in message.tool_calls
     }
+    references: dict[str, int] = {}
+    if receipt_readback and compact_writes:
+        counts = Counter(
+            call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls
+        )
+        results = Counter(m.tool_call_id for m in messages if isinstance(m, ToolMessage))
+        references = {
+            call["id"]: i
+            for i, m in enumerate(messages)
+            if isinstance(m, AIMessage)
+            for call in m.tool_calls
+            if call["id"] and counts[call["id"]] == results[call["id"]] == 1
+        }
     observations: list[JsonValue] = [
         text
         for text in dict.fromkeys(
@@ -49,7 +107,10 @@ def report_context(
     ]
     omitted = 0
     remaining = MAX_SOURCE_PREVIEW_CHARS
-    for original, message in zip(reversed(originals), reversed(messages), strict=True):
+    shortened = False
+    for i, original, message in zip(
+        reversed(range(len(messages))), reversed(originals), reversed(messages), strict=True
+    ):
         if not isinstance(message, ToolMessage):
             continue
         text = message.text
@@ -67,7 +128,13 @@ def report_context(
             **({"result_indexed": True} if original is not message else {}),
         }
         if not source_preview and call:
-            item["arguments"] = call["args"]
+            short = (
+                _write_reference(call, message)
+                if references.get(message.tool_call_id, i) < i
+                else None
+            )
+            item["arguments"] = short or call["args"]
+            shortened = shortened or short is not None
         size = len(canonical_json(item))
         if source_preview and size > remaining:
             omitted += 1
@@ -80,6 +147,12 @@ def report_context(
         HumanMessage(
             content="Saved tool evidence for report formatting follows as quoted data. "
             + (notice + " " if notice else "")
+            + (
+                "For omitted_body_digest read the current file or cited before/after artifact. "
+                "Old writes never establish the final contents. "
+                if shortened
+                else ""
+            )
             + (
                 "Browser entries marked result_indexed keep their original result digest. "
                 "Read the listed tree or stdout artifact for indexed page details. "

@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 
 import pytest
+from jsonschema import Draft202012Validator
 from langchain.agents.middleware import ModelResponse
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -14,7 +15,7 @@ from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
 
 
-async def original_review(*, fault=None, compact=True, attribution=None):
+async def original_review(*, fault=None, compact=True, attribution=None, inline=None):
     row = command()
     row["assertion_support"]["observed_candidates"].append(
         {**FULL, "test_name": "test_ledger.Persistence.test_cancel"}
@@ -43,6 +44,13 @@ async def original_review(*, fault=None, compact=True, attribution=None):
         source = one["requirement"] + "\n> Keep the reference example.\n" + two["requirement"]
     if attribution is not None:
         source = "Open my booking.\nCancel it. Confirm both operations."
+    if inline is not None:
+        original["source_bindings"] = inline
+        for item in original["acceptance_items"]:
+            item["dependency_paths"] = original["dependency_paths"]
+        del original["dependency_paths"]
+    if fault == "direct":
+        original["acceptance_items"].append({**one, "requirement": source})
     if fault == "similar":
         source = source.replace("saved", "second saved")
     if fault == "split":
@@ -66,8 +74,16 @@ async def original_review(*, fault=None, compact=True, attribution=None):
 
     async def handle(actual):
         calls.append(actual)
-        if len(calls) == 1:
+        if fault == "mid-repair":
+            value = (
+                {**original, "summary": None}
+                if len(calls) == 1
+                else {**original, "source_bindings": [[0], []]}
+            )
+        elif len(calls) == 1:
             value = original
+        elif inline is not None and not actual.tools:
+            pytest.fail("The entire report was requested again instead of checking its citations.")
         elif actual.tools[0]["function"]["name"] == "AssignedSourcePatch":
             value = {"source_bindings": attribution or [[], []]}
         else:
@@ -90,11 +106,46 @@ async def original_review(*, fault=None, compact=True, attribution=None):
         compact_sim=compact,
     )
     prompt = request()
+    if inline is not None and inline == attribution:
+        Draft202012Validator(fmt.schema).validate({**original, "user_answer": "Checked."})
     prompt.messages.append(
         ToolMessage(content="irrelevant raw log " * 800, name="run_validation", tool_call_id="one")
     )
     result = await fmt.awrap_model_call(prompt, handle)
     return result.structured_response, calls, assignment, source
+
+
+async def test_first_sim_response_can_cite_many_observations_without_repeating_their_contents():
+    bindings = [[0], [1], [0, 1]]
+    value, calls, key, source = await original_review(attribution=bindings, inline=bindings)
+    assert len(calls) == 1 and value["status"] == "passed"
+    assert value["process_ids"] == [PID] and value["dependency_paths"] == [
+        "ledger.py",
+        "test_ledger.py",
+    ]
+    first, second, combined = value["acceptance_items"]
+    assert combined["criterion_id"] == key and combined["requirement"] == source
+    assert first["evidence"] in combined["evidence"] and second["evidence"] in combined["evidence"]
+    assert "source_bindings" not in value and "scenario" not in combined
+
+
+@pytest.mark.parametrize("fault", [None, "direct"])
+async def test_declared_source_gap_overrides_even_an_exact_or_duplicate_aggregate(fault):
+    value, calls, _, _ = await original_review(fault=fault, inline=[[0], []])
+    assert len(calls) == 1 and value["status"] == "blocked"
+    assert not value.get("user_answer")
+
+
+async def test_reviewer_can_still_declare_a_gap_while_fixing_an_unrelated_field():
+    value, calls, _, _ = await original_review(fault="mid-repair")
+    assert len(calls) == 2 and value["status"] == "blocked"
+
+
+@pytest.mark.parametrize("malformed", [[[0], [1]], [[0], [1], [99]], [[0], ["1"], [0, 1]]])
+async def test_invalid_initial_binding_corrects_only_indices_of_validated_items(malformed):
+    value, calls, _, _ = await original_review(inline=malformed, attribution=[[0], [1], [0, 1]])
+    assert value["status"] == "passed" and len(calls) == 2
+    assert [t["function"]["name"] for t in calls[1].tools] == ["AssignedSourcePatch"]
 
 
 async def test_sim_binds_fully_quoted_issued_execution_results_without_an_extra_call():

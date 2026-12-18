@@ -193,6 +193,12 @@ class PrimaryEvidenceCollector:
             *report_context(
                 messages,
                 reuse_artifact_reads=bool(policy and policy.compact_sim),
+                compact_writes=bool(
+                    policy
+                    and policy.compact_sim
+                    and "read_file" in permissions.agent.allowed_tools
+                    and any(tool.name == "read_file" for tool in tools.tools)
+                ),
                 receipt_readback=(
                     configuration.model_binding is not None
                     and configuration.model_binding.profile.tool_calling

@@ -55,6 +55,11 @@ from zeekagent.modules.agent.internal.runtime.report_scenario_patch import (
     MappedScenarioPatch,
     ObservationScenarioGuard,
 )
+from zeekagent.modules.agent.internal.runtime.sim_observations import (
+    explicit_gap,
+    index_observations,
+    offer_observations,
+)
 from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.contracts.api.observations import report_correction
 from zeekagent.modules.execution.api.failure_diagnostics import StructuredStageFailure
@@ -312,18 +317,36 @@ class ReportOutputFormat(StructuredOutputFormat):
             if self.evidence_index
             else None
         )
+        inline_source: dict[str, Any] | None = None
+
+        def observations(value: Any) -> Any:
+            if issued_index:
+                value = issued_index.bind(value)
+            if (
+                self.compact_sim
+                and self.report_model is VerificationReport
+                and issued_index is not None
+            ):
+                value = index_observations(value)
+            return complete_verification_references(criteria.normalize(value, allow_unbound=True))
 
         async def admit(
             candidate: Any, patch_schema: type[BaseModel] | None, attempt: int
         ) -> BaseModel:
-            nonlocal anchors
+            nonlocal anchors, inline_source
             validated: BaseModel
             if patch_schema is None and self.report_model is VerificationReport:
-                if issued_index:
-                    candidate = issued_index.bind(candidate)
-                candidate = complete_verification_references(
-                    criteria.normalize(candidate, allow_unbound=True)
-                )
+                if "source_bindings" in self.schema["properties"] and isinstance(candidate, dict):
+                    # A whole-report rewrite may reorder items. Never transfer positions
+                    # into a regenerated array. A declared lack of proof is irreversible.
+                    if attempt and not explicit_gap(inline_source):
+                        inline_source = None
+                    if "source_bindings" in candidate:
+                        candidate = dict(candidate)
+                        submitted = {"source_bindings": candidate.pop("source_bindings")}
+                        if not attempt or explicit_gap(submitted):
+                            inline_source = submitted
+                candidate = observations(candidate)
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
             if patch_schema is AssignedSourcePatch:
@@ -383,6 +406,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 ):
                     if (
                         self.compact_sim
+                        and inline_source is None
                         and len(self.assigned_criteria) == 1
                         and 2 <= len(validated.acceptance_items) < 64
                     ):
@@ -401,7 +425,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     issued=issued_index if self.compact_sim and self.receipt_lookup else None,
                     minimums=self.execution_minimums,
                     original_parts=scenarios.original_parts if scenarios else None,
-                    source_patch=scenarios.source_patch if scenarios else None,
+                    source_patch=inline_source or (scenarios.source_patch if scenarios else None),
                 )
             return validated
 
@@ -635,11 +659,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             data = misrouted["args"] if misrouted else report_data(output, self.report_name)
             if self.report_model is VerificationReport:
-                if issued_index:
-                    data = issued_index.bind(data)
-                data = complete_verification_references(
-                    criteria.normalize(data, allow_unbound=True)
-                )
+                data = observations(data)
             if attempt == 0 and isinstance(data, dict):
                 anchors = {
                     key: data[key]
@@ -945,6 +965,15 @@ class VerificationOutputFormat(ReportOutputFormat):
             self.required_criteria = required_criteria or {}
             self.required_coverage = required_coverage or {}
             self.execution_minimums = execution_minimums or {}
+            if (
+                compact_sim
+                and evidence_index is not None
+                and (execution_minimums or assigned_criteria)
+            ):
+                assigned = next(iter(assigned_criteria)) if len(assigned_criteria) == 1 else ""
+                original = self.required_criteria.get(assigned, "")
+                slot = self.criterion_references.references.short(assigned) if original else None
+                offer_observations(self.schema, slot, original)
             self.schema.setdefault("allOf", []).append(
                 {
                     "if": {"properties": {"status": {"enum": ["passed", "failed"]}}},
@@ -965,7 +994,7 @@ class VerificationOutputFormat(ReportOutputFormat):
                     name for name in item_schema["required"] if name != "requirement"
                 ]
                 alternatives: list[dict[str, Any]] = [{"required": ["requirement"]}]
-                item_schema.setdefault("allOf", []).append({"anyOf": alternatives})
+                item_schema.setdefault("allOf", []).insert(0, {"anyOf": alternatives})
                 if self.coverage_labels:
                     alternatives.append(
                         {

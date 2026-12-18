@@ -66,6 +66,8 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 
 修复阶段直接显示缺陷、受阻项及受影响的文件。较长的已通过记录按项列出来源，原始证据可由当前主任务按需读取。缺少读取能力时保留完整输入。详见[执行与修复](../../implementation/core-service/single-execution.md#缩短明确请求的路径)。
 
+主任务在独立复核后的只读取证阶段，若可回读文件和产物，长篇成功写入只重送路径、参数摘要和完整操作回执。已有编辑必须保有前后产物。失败、缺少回读入口、路径不匹配和调用关系不明确的内容照常传入。当前快照的可复用测试清单按进程、路径分组，保留实际观察到的每个测试名，含异常字段或不在输入范围的记录沿用原格式。工具日志、原始回执、快照和检查点保持原样。见[取证输入回归](../../../CoreService/tests/runtime/test_sim_collection_inputs.py)。
+
 [证据索引](../../../CoreService/src/modules/agent/internal/runtime/evidence_index.py)仅缩短有唯一对应关系的引用。验证器仍核对当前输入、进程结果、测试名称、执行主体、浏览器步骤和业务断言。缺失、过期、跨域和矛盾证据不能自动补成通过。提交独立复核前的[证据检查](../../../CoreService/src/modules/agent/internal/runtime/evidence_readiness.py)对明显缺口给出一次有范围的反馈。它不能证明任意业务语义或替代独立测试。详见[验收策略](../../implementation/core-service/goal-verification.md)。
 
 点击 Token 区域查看任务累计用量、主子任务和调用目的分项、最近一次执行输入和工作上下文。执行主体与用途是同一批请求的两种分组。按真实尝试去重，失败和中止保留，缺失的服务商分项显示未知。缓存和推理属于输入输出的子项。费用只使用可靠的服务商记录。当前窗口、单次请求估算和累计消耗三者分开。可用[只读统计工具](../../../CoreService/tools/export_run_metrics.py)按运行 ID 复核。

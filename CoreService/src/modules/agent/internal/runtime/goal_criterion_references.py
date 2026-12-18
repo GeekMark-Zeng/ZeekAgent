@@ -23,6 +23,7 @@ from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import 
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
+from zeekagent.modules.agent.internal.runtime.sim_observations import explicit_gap
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 
@@ -302,6 +303,21 @@ class GoalCriterionGuard:
             items.append(item)
         result = report.model_copy(update={"acceptance_items": items})
         self.missing = {key: value for key, value in self.required.items() if key not in covered}
+        if self.assigned and explicit_gap(source_patch):
+            # A direct aggregate or an exact textual match cannot cancel an explicit gap.
+            self.original = result.model_copy(
+                update={
+                    "acceptance_items": [
+                        item.model_copy(update={"status": "blocked"})
+                        if item.criterion_id in self.assigned and item.status == "passed"
+                        else item
+                        for item in items
+                    ]
+                }
+            )
+            incomplete = self.incomplete(declared_gap=True)
+            assert incomplete is not None
+            return incomplete
         if (
             result.status == "passed"
             and len(self.missing) == 1
@@ -409,7 +425,7 @@ class GoalCriterionGuard:
             ],
         }
 
-    def incomplete(self) -> VerificationReport | None:
+    def incomplete(self, *, declared_gap: bool = False) -> VerificationReport | None:
         if self.original is None:
             return None
         items = list(self.original.acceptance_items)
@@ -432,8 +448,13 @@ class GoalCriterionGuard:
                 "acceptance_items": items,
                 "user_answer": None,
                 "summary": (
-                    self.original.summary + "\nRequirement binding remains unresolved after "
-                    "bounded formatting retries: " + " | ".join(self.missing.values())
+                    self.original.summary
+                    + (
+                        "\nThe reviewer reported a gap in the assigned source evidence."
+                        if declared_gap
+                        else "\nRequirement binding remains unresolved after "
+                        "bounded formatting retries: " + " | ".join(self.missing.values())
+                    )
                 )[:32768],
             }
         )
