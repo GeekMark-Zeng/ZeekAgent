@@ -356,24 +356,33 @@ it("keeps new goals, follow-ups and independent chats on their intended destinat
     expect.objectContaining({ query: { new_conversation: true } })));
 });
 
-it("uses the last explicit mode and keeps it on a same-goal follow-up", async () => {
+it("leaves execution mode to the workspace and preserves slash text in HyperAgent", async () => {
   setup();
   fireEvent.click(await screen.findByRole("button", { name: "Harbor ledger" }));
   await screen.findByText("Original: Verify the page");
-  write("/standard"); send();
-  expect(bridge.request.mock.calls.map(call => call[0])).not.toContain("submitHyperObjectiveInput");
   fireEvent.click(screen.getByRole("button", { name: "Task settings" }));
-  const sim = await screen.findByRole("button", { name: "Sim" });
-  fireEvent.click(sim);
-  fireEvent.keyDown(sim, { key: "Escape" });
-  write("Follow the current task."); send();
+  const goal = await screen.findByRole("switch", { name: "Goal mode" });
+  expect(screen.queryByRole("group", { name: "Workspace task mode" })).toBeNull();
+  fireEvent.keyDown(goal, { key: "Escape" });
+  write("/standard is a directory."); send();
   await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("submitHyperObjectiveInput",
     expect.objectContaining({ body: expect.objectContaining({
-      text:"Follow the current task.", new_task_settings:{ permission_level:"workspace_full", harness_mode:"sim" },
+      text: "/standard is a directory.", new_task_settings: { permission_level: "workspace_full" },
     }) })));
-  await waitFor(() => expect((screen.getByRole("button", {name:"Task settings"}) as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByRole("button", {name:"Task settings"}));
-  expect((await screen.findByRole("button", { name:"Sim" })).getAttribute("aria-pressed")).toBe("true");
+});
+
+it.each(["", "previous-request"])("retains legacy mode only for the unresolved submission %s", async key => {
+  const slot = JSON.stringify(["zeek-hyper-draft", "http://127.0.0.1:8765", "epoch", ""]);
+  const message = "Review both workspaces";
+  localStorage.setItem(slot, JSON.stringify({ key, text: message, harness: "sim", permission: "workspace_readonly" }));
+  setup();
+  await screen.findByDisplayValue(message);
+  send();
+  await waitFor(() => expect(bridge.request).toHaveBeenCalledWith("createHyperObjective", expect.objectContaining({
+    body: expect.objectContaining({
+      text: message, execution_settings: { permission_level: "workspace_readonly", ...(key && { harness_mode: "sim" }) },
+    }),
+  })));
 });
 
 it("uses the composer settings after clarifying a separate task from an existing goal", async () => {

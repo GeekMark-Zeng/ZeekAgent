@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-18 | 0a74ce638072 |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-18 | 8b835a4d66ea |
 | [工作区 Agent 执行与安全边界](design/architecture/agent-execution.md) | current | 2026-12-17 | 68246b6b5a4c |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-16 | 3b175307dc92 |
 | [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-16 | ecd1848ab47c |
@@ -45,7 +45,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-12-15 | 915237338f21 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-28 | 063f3d33dc37 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-12-18 | 27a7f9ae1c1b |
-| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-18 | 5f034d244735 |
+| [Studio 使用指南](guides/studio-client.md) | current | 2026-12-18 | 4e81f805c9ed |
 | [Studio 桌面开发与分发](guides/studio-development.md) | current | 2026-12-17 | 02ceed330526 |
 
 ## implementation/core-service
@@ -70,7 +70,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-11-07 | df80145ee18d |
 | [首条消息创建会话与后台标题](implementation/core-service/session-start.md) | current | 2026-11-19 | 6a8741c7ab66 |
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
-| [工作区执行内核与策略冻结](implementation/core-service/single-execution.md) | current | 2026-12-18 | 8a66891237b2 |
+| [工作区执行内核与策略冻结](implementation/core-service/single-execution.md) | current | 2026-12-18 | 3ab2323ee9df |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-12-15 | 922109a3558b |
 | [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-15 | 6e3142a0c975 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-12-15 | 07b29243415b |

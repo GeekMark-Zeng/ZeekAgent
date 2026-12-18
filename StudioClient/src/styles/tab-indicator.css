@@ -51,7 +51,3 @@
 .change-range-options {
   --track-radius: var(--radius-small);
 }
-.hyper-harness-options {
-  --track-fill: var(--surface);
-  --track-radius: calc(var(--ui-radius) - 2px);
-}

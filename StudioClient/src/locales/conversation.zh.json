@@ -4,7 +4,6 @@
   "Default task mode": "\u9ed8\u8ba4\u6267\u884c\u6a21\u5f0f",
   "Standard mode": "\u6807\u51c6",
   "Sim": "\u6781\u7b80",
-  "Use workspace defaults": "\u6cbf\u7528\u5404\u5de5\u4f5c\u533a\u8bbe\u7f6e",
   "Use default mode": "\u6062\u590d\u9ed8\u8ba4",
   "Start with common tools and allow parallel agents.": "\u9884\u8f7d\u5e38\u7528\u5de5\u5177\uff0c\u53ef\u5e76\u884c\u59d4\u6d3e\u5b50\u4efb\u52a1\u3002",
   "One developer per workspace. Discover tools as needed.": "\u6bcf\u4e2a\u5de5\u4f5c\u533a\u7531\u4e00\u4e2a\u667a\u80fd\u4f53\u5f00\u53d1\uff0c\u6309\u9700\u67e5\u627e\u5de5\u5177\u3002",

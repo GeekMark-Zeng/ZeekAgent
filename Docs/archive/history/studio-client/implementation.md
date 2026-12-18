@@ -5,6 +5,10 @@ reviewed: 2026-12-18
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-18 工作区独立选择执行模式
+
+HyperAgent 任务设置移除标准与极简切换，保留权限和 Goal。新指令不携带模式覆盖，旧草稿只有携带原幂等键重放时保留旧模式。工单详情仍显示实际执行模式。通过客户端会话、斜杠命令、消息和旧请求重放专项回归，并检查中文标签和类型。
+
 ## 2026-12-18 执行过程与最终答复的间距
 
 用生产样式在 Electron 中对照展开和收起状态，执行过程与最终答复的间距均从 20 px 缩至 4 px，正文与修改产物之间仍为 8 px。
