@@ -148,6 +148,7 @@ class PrimaryEvidenceCollector:
                 if check.get("required", True)
                 for item in check.get("outcome_requirements", [])
             ),
+            compact_sim=bool(policy and policy.compact_sim),
             coverage_labels=issued_coverage(
                 CoverageRequirement.model_validate(item)
                 for check in state["checks"]

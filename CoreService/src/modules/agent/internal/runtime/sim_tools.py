@@ -46,6 +46,11 @@ HELP = {
         "model. Inspect saved output instead of rerunning work."
     ),
     "ask_user": "Ask a necessary question and wait for the user's answer.",
+    "report_agent_blocked": (
+        "Pause for a missing coordinator fact only. Never submit a verdict here. "
+        "For contract_conflict quote two distinct exact conflicting_requirements. "
+        "Return the formal report when work can proceed no further without a question."
+    ),
     "run_validation": (
         "Test a read-only snapshot, offline with no host fallback. Use program + argv "
         "(arguments only) OR command for shell syntax. Declare all imported files, tests, "
@@ -103,3 +108,39 @@ def concise_tools(source: "FileToolMiddleware", request: ModelRequest[Any]) -> M
                 description += " Use snapshot-relative paths without the workspace name."
         tools[index] = tool.model_copy(update={"description": description})
     return request.override(tools=tools)
+
+
+def compact_report_help(schema: dict[str, Any]) -> None:
+    """Shorten annotations only, before adding scoped aliases and the frozen outcome table."""
+    schema["description"] = (
+        "Report only the assigned observed results. Missing proof stays blocked. "
+        "Include a scenario with actual assertions for every required execution outcome."
+    )
+    for name, annotations in {
+        "report": {
+            "user_answer": "Brief result and limits in the user's language. No overall claim.",
+            "status": "Failed items require failed, even with other gaps. Keep every blocker.",
+            "summary": "Verdict and material limitations. Do not duplicate per-item evidence.",
+            "findings": "Actionable defects and missing required proof with affected paths.",
+            "process_ids": "Actual receipts only. A pass requires completed successful checks.",
+            "acceptance_items": "One per outcome, with its own exact dependencies and citations.",
+        },
+        "AcceptanceEvidence": {
+            "evidence_kind": "Inspection needs observed sources. Never waive required execution.",
+            "criterion_id": "Use the supplied identity for the original requirement.",
+            "failure_origin": "Failed only. Diagnose a product defect or an incorrect test_harness "
+            "in evidence. A broken probe proves no product failure or success.",
+            "obligation_id": "For changed tests, cite the supplied ID, paths, removed behavior "
+            "and executed replacement assertions.",
+        },
+        "AssertionReference": {
+            "browser_step": "Zero-based browser_verify_* index in calls, never a screenshot.",
+            "test_path": "Executed test source in the input snapshot.",
+            "test_name": "Exact observed test name. A successful exit alone is insufficient.",
+        },
+    }.items():
+        section = schema if name == "report" else schema["$defs"][name]
+        for key, field in section["properties"].items():
+            field.pop("title", None)
+            if key in annotations:
+                field["description"] = annotations[key]

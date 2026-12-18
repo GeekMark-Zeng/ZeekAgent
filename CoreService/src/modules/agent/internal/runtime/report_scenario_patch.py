@@ -17,6 +17,7 @@ from zeekagent.domain.verification_coverage import (
     BehaviorScenario,
     ScenarioText,
 )
+from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import ObservedPart
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import assertion_identity
 from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.report_references import (
@@ -48,12 +49,23 @@ class ObservationScenarioPatch(StrictModel):
     bindings: Annotated[list[ScenarioBinding], Field(min_length=1, max_length=64)]
 
 
+class AssignedScenarioPatch(ObservationScenarioPatch):
+    original_parts: list[ObservedPart] = Field(
+        default_factory=list,
+        max_length=64,
+        description="Optional exact ordered parts of assigned_original with their observation "
+        "references. Only when multiple observations together cover the entire original.",
+    )
+
+
 class ObservationScenarioGuard:
     def __init__(self) -> None:
         self.original: VerificationReport | None = None
         self.sites: dict[int, list[AssertionReference]] = {}
         self.choices: dict[int, dict[str, AssertionReference]] = {}
         self.minimums: dict[int, int] = {}
+        self.assignment: str | None = None
+        self.original_parts: list[ObservedPart] = []
         self.pending = False
 
     def capture_missing(
@@ -145,9 +157,30 @@ class ObservationScenarioGuard:
         self.original, self.sites, self.pending = original, sites, True
         return True
 
+    @property
+    def schema(self) -> type[ObservationScenarioPatch]:
+        return AssignedScenarioPatch if self.assignment else ObservationScenarioPatch
+
     def context(self) -> dict[str, Any]:
         assert self.original is not None
         return {
+            **(
+                {
+                    "assigned_original": self.assignment,
+                    "other_observations": [
+                        {
+                            "observation_ref": f"observation:{i + 1}",
+                            "requirement": item.requirement,
+                            "observed": item.evidence,
+                            "status": item.status,
+                        }
+                        for i, item in enumerate(self.original.acceptance_items)
+                        if i not in self.sites and not item.obligation_id
+                    ],
+                }
+                if self.assignment
+                else {}
+            ),
             "available_assertions": {
                 code: ref.model_dump(mode="json", exclude_none=True)
                 for options in self.choices.values()
@@ -156,6 +189,7 @@ class ObservationScenarioGuard:
             "observations": [
                 {
                     "item_index": i,
+                    **({"observation_ref": f"observation:{i + 1}"} if self.assignment else {}),
                     "requirement": self.original.acceptance_items[i].requirement,
                     "observed": self.original.acceptance_items[i].evidence,
                     **(
@@ -215,7 +249,7 @@ class ObservationScenarioGuard:
         return VerificationReport.model_validate(value)
 
     def patch(self, candidate: Any) -> VerificationReport:
-        value = ObservationScenarioPatch.model_validate(candidate)
+        value = self.schema.model_validate(candidate)
         indices = [binding.item_index for binding in value.bindings]
         if len(set(indices)) != len(indices) or set(indices) != self.sites.keys():
             raise ValueError(
@@ -241,6 +275,8 @@ class ObservationScenarioGuard:
                 )
             bindings[binding.item_index] = value.scenarios[n] if n is not None else None
         result = self._finish(bindings, selected)
+        if isinstance(value, AssignedScenarioPatch):
+            self.original_parts = value.original_parts
         self.pending = False
         return result
 

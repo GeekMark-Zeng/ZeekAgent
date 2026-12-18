@@ -7,7 +7,9 @@ from pydantic import Field, JsonValue
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.domain.verification import AcceptanceEvidence
+from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
+from zeekagent.modules.agent.internal.runtime.behavior_coverage import assertion_identity
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 
 
 class ObservedPart(StrictModel):
@@ -81,3 +83,71 @@ def combine_observations(
         ),
         process_ids=processes,
     )
+
+
+def exact_assignment(
+    report: VerificationReport,
+    criterion_id: str,
+    original: str,
+    minimums: dict[str, int],
+    issued: EvidenceIndex,
+) -> AcceptanceEvidence | None:
+    """Compose only a unique, verbatim sequence of frozen, independently cited outcomes."""
+    items = report.acceptance_items
+    if len(items) >= 64 or len(minimums) < 2 or criterion_id in minimums:
+        return None
+    remaining = original.strip()
+    parts: list[ObservedPart] = []
+    used: set[int] = set()
+    seen: set[tuple[Any, ...]] = set()
+    issued_refs = {canonical_json(ref) for ref in issued.references.values()}
+    while remaining:
+        matches = [
+            (i, item)
+            for i, item in enumerate(items)
+            if item.criterion_id in minimums and remaining.startswith(item.requirement)
+        ]
+        if len(matches) != 1:
+            return None
+        i, item = matches[0]
+        if (
+            i in used
+            or not item.criterion_id
+            or item.obligation_id
+            or item.coverage_id
+            or item.evidence_kind != "execution"
+            or not item.scenario
+        ):
+            return None
+        refs = item.scenario.assertions
+        identities = {assertion_identity(ref) for ref in refs}
+        if (
+            len(identities) < minimums[item.criterion_id]
+            or len(identities) != len(refs)
+            or seen.intersection(identities)
+            or set(item.process_ids) != {ref.process_id for ref in refs}
+            or any(
+                canonical_json(ref.model_dump(mode="json", exclude_none=True)) not in issued_refs
+                or (ref.test_path and ref.test_path not in item.dependency_paths)
+                for ref in refs
+            )
+        ):
+            return None
+        used.add(i)
+        seen.update(identities)
+        parts.append(
+            ObservedPart(source_quote=item.requirement, evidence_ref=f"observation:{i + 1}")
+        )
+        rest = remaining[len(item.requirement) :]
+        if (
+            rest
+            and item.requirement[-1] not in ".!?;\u3002\uff01\uff1f\uff1b"
+            and not rest.startswith(("\n", "\r"))
+        ):
+            return None
+        remaining = rest.lstrip()
+    try:
+        return combine_observations(criterion_id, original, parts, items)
+    except ValueError:
+        # An oversized aggregate or incomplete source requires an explicit, scoped binding.
+        return None

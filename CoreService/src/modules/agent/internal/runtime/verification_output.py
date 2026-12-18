@@ -52,7 +52,6 @@ from zeekagent.modules.agent.internal.runtime.report_references import (
 )
 from zeekagent.modules.agent.internal.runtime.report_scenario_patch import (
     ObservationScenarioGuard,
-    ObservationScenarioPatch,
 )
 from zeekagent.modules.context.api.report_context import report_context
 from zeekagent.modules.contracts.api.observations import report_correction
@@ -153,6 +152,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.execution_minimums: dict[str, int] = {}
         self.coverage_labels: dict[str, str] = {}
         self.assigned_criteria: frozenset[str] = frozenset()
+        self.compact_sim = False
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -200,6 +200,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 "GoalCriterionPatch",
                 "AssertionCitationPatch",
                 "ObservationScenarioPatch",
+                "AssignedScenarioPatch",
             }
             for call in output.tool_calls
         )
@@ -314,7 +315,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
-            if patch_schema is ObservationScenarioPatch and scenarios is not None:
+            if scenarios is not None and patch_schema is scenarios.schema:
                 validated = scenarios.patch(candidate)
             elif patch_schema is AssertionCitationPatch and assertions is not None:
                 validated = assertions.patch(candidate)
@@ -367,16 +368,33 @@ class ReportOutputFormat(StructuredOutputFormat):
                         validated, self.required_criteria, self.execution_minimums, issued_index
                     )
                 ):
+                    if (
+                        self.compact_sim
+                        and len(self.assigned_criteria) == 1
+                        and 2 <= len(validated.acceptance_items) < 64
+                    ):
+                        (assigned,) = self.assigned_criteria
+                        original_text = self.required_criteria.get(assigned)
+                        if original_text and not any(
+                            item.criterion_id == assigned or item.requirement == original_text
+                            for item in validated.acceptance_items
+                        ):
+                            scenarios.assignment = original_text
                     raise InvalidVerificationReport(
                         "Required execution scenarios are missing. Bind only observed assertions."
                     )
-                return criteria.check(validated)
+                return criteria.check(
+                    validated,
+                    issued=issued_index if self.compact_sim and self.receipt_lookup else None,
+                    minimums=self.execution_minimums,
+                    original_parts=scenarios.original_parts if scenarios else None,
+                )
             return validated
 
         for attempt in range(3):
             misrouted: dict[str, Any] | None = None
             patch_schema = (
-                ObservationScenarioPatch
+                scenarios.schema
                 if scenarios is not None and scenarios.pending
                 else AssertionCitationPatch
                 if assertions is not None and assertions.pending
@@ -653,9 +671,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                 anchors.pop("acceptance_items", None)
                 schema: type[BaseModel]
                 if scenarios is not None and scenarios.pending:
-                    schema = ObservationScenarioPatch
+                    schema = scenarios.schema
                     instruction = (
-                        "Return only ObservationScenarioPatch. Describe the concrete prior state, "
+                        f"Return only {schema.__name__}. Describe the concrete prior state, "
                         "native actions, expected result and independent oracle for each supported "
                         "scenario. Bind its zero-based scenario index to the listed item indexes. "
                         "Reuse a description only where it applies in full. Use null for an "
@@ -664,6 +682,13 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "No tools execute during this formatting step."
                     )
                     patch_context = scenarios.context()
+                    if scenarios.assignment:
+                        instruction += (
+                            " If existing observations cover the assigned original together, "
+                            "supply original_parts now. Quote the entire original in order "
+                            "including punctuation. Link each quote to its observation_ref "
+                            "as evidence_ref. Omit original_parts for any remaining gap."
+                        )
                     if scenarios.choices:
                         instruction += (
                             " Where allowed_assertion_ids are listed, select the applicable "
@@ -704,7 +729,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "evidence; an exact evidence_quote also remains valid. Similar wording "
                         "alone is insufficient. No tools execute or repeat verification."
                     )
-                    patch_context = criteria.context()
+                    patch_context = criteria.context(compact=self.compact_sim)
                     if criteria.assigned:
                         instruction += (
                             " For a composable original proved by multiple current observations, "
@@ -746,7 +771,11 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
                 request = original.override(
                     tools=[],
-                    messages=[*report_context(original.messages), prompt],
+                    # A criterion patch only selects from the immutable observations in prompt.
+                    # Replaying logs cannot add evidence here. Other repairs still need originals.
+                    messages=[prompt]
+                    if self.compact_sim and schema is GoalCriterionPatch
+                    else [*report_context(original.messages), prompt],
                     response_format=citation_strategy,
                 )
                 continue
@@ -844,6 +873,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         coverage_labels: dict[str, str] | None = None,
         assigned_criteria: frozenset[str] = frozenset(),
         compact_criteria: bool = False,
+        compact_sim: bool = False,
         managed_review_handoff: bool = False,
         evidence_index: EvidenceIndex | None = None,
         evidence_owner: str | None = None,
@@ -862,12 +892,17 @@ class VerificationOutputFormat(ReportOutputFormat):
                 "acceptance_items",
             ),
         )
+        self.compact_sim = compact_sim
         self.report_name = report_name
         self.coverage_labels = coverage_labels or {}
         self.assigned_criteria = assigned_criteria
         self.managed_review_handoff = managed_review_handoff
         self.evidence_index = evidence_index
         self.evidence_owner = evidence_owner
+        if compact_sim:
+            from zeekagent.modules.agent.internal.runtime.sim_tools import compact_report_help
+
+            compact_report_help(self.schema)
         if evidence_index is not None:
             allow_assertion_ids(self.schema)
         self.schema["title"] = report_name

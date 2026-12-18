@@ -442,6 +442,9 @@ class ObservedAgentInvocation:
                             coverage_labels=criteria.coverage_labels,
                             assigned_criteria=criteria.assigned,
                             compact_criteria=bool(criteria.requirements),
+                            compact_sim=bool(
+                                configuration.harness and configuration.harness.compact_sim
+                            ),
                             managed_review_handoff=self.task_record is not None
                             and self.task_record.managed_by == "verification",
                         )

@@ -15,8 +15,10 @@ from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
     ObservedPart,
     combine_observations,
+    exact_assignment,
 )
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.report_local_references import LocalReferences
 from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
 from zeekagent.modules.storage.api.artifacts import ArtifactService
@@ -247,7 +249,14 @@ class GoalCriterionGuard:
             items.append(item)
         return {**candidate, "acceptance_items": items}
 
-    def check(self, report: VerificationReport) -> VerificationReport:
+    def check(
+        self,
+        report: VerificationReport,
+        *,
+        issued: EvidenceIndex | None = None,
+        minimums: dict[str, int] | None = None,
+        original_parts: list[ObservedPart] | None = None,
+    ) -> VerificationReport:
         if not self.required:
             return report
         names = {key: " ".join(text.casefold().split()) for key, text in self.required.items()}
@@ -289,6 +298,37 @@ class GoalCriterionGuard:
             items.append(item)
         result = report.model_copy(update={"acceptance_items": items})
         self.missing = {key: value for key, value in self.required.items() if key not in covered}
+        if (
+            result.status == "passed"
+            and len(self.missing) == 1
+            and self.missing.keys() == self.assigned
+        ):
+            key, original = next(iter(self.missing.items()))
+            combined = None
+            if original_parts:
+                # On a bad binding retain the repaired scenarios for reference-only correction.
+                self.original = result
+                combined = combine_observations(key, original, original_parts, items)
+            elif (
+                issued
+                and issued.references
+                and minimums
+                and all(
+                    a.requirement == b.requirement
+                    for a, b in zip(report.acceptance_items, items, strict=True)
+                )
+            ):
+                combined = exact_assignment(result, key, original, minimums, issued)
+            if combined is not None:
+                result = VerificationReport.model_validate(
+                    {
+                        **result.model_dump(mode="json"),
+                        "acceptance_items": [*items, combined],
+                    }
+                )
+                self.original = None
+                self.missing.clear()
+                return result
         if self.missing and (
             report.status == "passed"
             or any(item.criterion_id is None and not item.obligation_id for item in items)
@@ -299,11 +339,19 @@ class GoalCriterionGuard:
             )
         return result
 
-    def context(self) -> dict[str, Any]:
+    def context(self, *, compact: bool = False) -> dict[str, Any]:
         assert self.original is not None
         return {
             "required": {self.references.short(key): text for key, text in self.missing.items()},
-            "references": self.references.references,
+            **(
+                {
+                    "verdict": self.original.status,
+                    "summary": self.original.summary,
+                    "findings": self.original.findings,
+                }
+                if compact
+                else {"references": self.references.references}
+            ),
             **(
                 {
                     "composable_originals": [
