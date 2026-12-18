@@ -826,6 +826,24 @@ it.each([
   expect(bubble.textContent).toBe(expected);
 });
 
+it("keeps the test count and review gap without dangling inline receipt labels", async () => {
+  const key = "process_" + "e".repeat(32);
+  const pending = "\u672a\u53d6\u5f97\u65b0\u7684\u72ec\u7acb\u590d\u6838";
+  const label = "\u5df2\u4fee\u590d\u65e5\u671f\u4e0a\u754c\u3002\u5b8c\u6574\u547d\u540d\u6d4b\u8bd5\u8bb0\u5f55 "
+    + key + "\uff1a13 \u9879\u901a\u8fc7\u300130.132 \u79d2\u3002"
+    + "\u590d\u7528\u57fa\u51c6\u8bb0\u5f55 " + key + "\uff08451.08 \u6b21/\u79d2\uff09\u3002"
+    + "Details. ".repeat(30) + pending + "\u3002";
+  const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/30\.132/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("13 \u9879\u6d4b\u8bd5\u901a\u8fc7");
+  expect(bubble.textContent).toContain("451.08");
+  expect(bubble.textContent).toContain(pending);
+  expect(bubble.textContent).not.toMatch(/process_|\u8bb0\u5f55\s+[\uff1a\uff08]/u);
+});
+
 it("keeps the actual fix and pending decision when stage results list assertion receipts", async () => {
   const id = "process_" + "d".repeat(32);
   const fix = "\u53d1\u73b0\u5e76\u4fee\u590d\u4e2d\u6587 README \u7684 Windows PowerShell \u793a\u4f8b";

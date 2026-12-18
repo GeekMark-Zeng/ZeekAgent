@@ -231,7 +231,7 @@ Historical evidence and superseded documents only. These pages do not define cur
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-19 | 61246ba65ea7 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-12-19 | e51d26a0dbe9 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | ed5ccf791571 |
 
 ## implementation/core-service

@@ -7,6 +7,13 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
 const processHandle = String.raw`\x60?process_[a-f0-9]{32}\b\x60?`;
+const testRecord = new RegExp(
+  String.raw`(?:\u5b8c\u6574)?(?:\u547d\u540d)?\u6d4b\u8bd5\u8bb0\u5f55[ \t]*${processHandle}` +
+  String.raw`[ \t]*[:\uff1a][ \t]*(\d+)\s*\u9879(\u901a\u8fc7|\u5931\u8d25)`, "gu",
+);
+const attachedHandle = new RegExp(
+  String.raw`[ \t]*${processHandle}[ \t]*(?=[\uff08\uff09\uff0c\uff1a\u3002\uff1b])`, "gu",
+);
 const assertionCode = String.raw`\x60?E[a-f0-9]{12}\b\x60?`;
 const assertionList = String.raw`${assertionCode}(?:[ \t]*[,\u3001\uff0c][ \t]*${assertionCode})*`;
 const assertionLabel = String.raw`(?:\u65ad\u8a00(?:\u5206\u522b\u4e3a|\u4e3a)?|assertions?(?: IDs?)?)`;
@@ -45,7 +52,8 @@ const processTail = new RegExp(
 const entry = /\b(?:entry(?:point)?|run|usage)\b|\u5165\u53e3|\u8fd0\u884c\u65b9\u5f0f/iu;
 const blocker =
   /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning|cannot (?:prove|confirm))\b|\u53d7\u963b|\u963b\u585e|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1|(?:[\u4e0d\u672a]\u80fd?|\u65e0\u6cd5)\u8bc1\u660e/iu;
-const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae|\u5c1a\u65e0.{0,8}\u590d\u6838/iu;
+const limitation =
+  /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae|(?:\u5c1a\u65e0|\u672a\u53d6\u5f97).{0,8}\u590d\u6838/iu;
 const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|\u7528\u4f8b|\u5b9e\u6d4b|\/\u79d2/iu;
 
 // Only shorten positive test-run boilerplate with an explicit result. Keep commands
@@ -146,6 +154,7 @@ export function briefWorkspaceReport(value: string) {
   // Remove a complete receipt before splitting on punctuation inside its metadata.
   const cleaned = value.slice(0, 4096)
     .replace(parentheticalAssertions, "").replace(finalAssertions, "")
+    .replace(testRecord, "$1 \u9879\u6d4b\u8bd5$2")
     .replace(receiptOutcome, "\uff0c\u6d4b\u8bd5$1")
     .replace(receiptRun, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
     .replace(/\u65b0\u589e\u547d\u540d\u6d4b\u8bd5\s*\x60test_[\w.]+\x60\uff0c([^\u3002\n]+)/gu,
@@ -160,7 +169,8 @@ export function briefWorkspaceReport(value: string) {
     .replace(benchmarkReceipt, "$1").replace(trailingProcess, "")
     .replace(/\uff08\u540c\u4e00\u6d4b\u8bd5\u8f93\u51fa\uff09/gu, "")
     .replace(trailingReceipt, "").replace(processReference, "")
-    .replace(processTail, "").replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();
+    .replace(processTail, "").replace(attachedHandle, "")
+    .replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();
   if (cleaned.length <= summaryLimit) return cleaned;
   const sentences = readableEntries(reportSentences(cleaned
     .replace(/^[ \t]*[-*+]\s+/gmu, "")
