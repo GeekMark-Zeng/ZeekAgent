@@ -7,6 +7,12 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
 const processHandle = String.raw`\x60?process_[a-f0-9]{32}\b\x60?`;
+const trailingProcess = new RegExp(
+  "[:\\uff1a][ \\t]*" + processHandle + "(?=[ \\t]*(?:[.;!?\\u3002\\uff1b\\uff01\\uff1f\\n]|$))", "giu",
+);
+const benchmarkReceipt = new RegExp(
+  "(\\u57fa\\u51c6)(?:\\u56de\\u6267|\\u6536\\u636e)[ \\t]*" + processHandle + "[ \\t]*(?=[:\\uff1a])", "giu",
+);
 const processLabel = new RegExp(
   String.raw`\bprocess_id(?:[ \t]*[:=\uff1a][ \t]*|[ \t]+)${processHandle}`, "giu",
 );
@@ -25,8 +31,8 @@ const processTail = new RegExp(
 );
 const entry = /\b(?:entry(?:point)?|run|usage)\b|\u5165\u53e3|\u8fd0\u884c\u65b9\u5f0f/iu;
 const blocker =
-  /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning)\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1/iu;
-const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae/iu;
+  /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning|cannot (?:prove|confirm))\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1|(?:[\u4e0d\u672a]\u80fd?|\u65e0\u6cd5)\u8bc1\u660e/iu;
+const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae|\u5c1a\u65e0.{0,8}\u590d\u6838/iu;
 const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|\u7528\u4f8b|\u5b9e\u6d4b|\/\u79d2/iu;
 
 // Only shorten positive test-run boilerplate with an explicit result. Keep commands
@@ -136,6 +142,7 @@ export function briefWorkspaceReport(value: string) {
     .replace(targetedResult, " $1 \u9879\u4e13\u9879\u6d4b\u8bd5\u901a\u8fc7")
     .replace(inReceipt, "").replace(commandContext, "").replace(executorClause, "$1")
     .replace(terminalLabel, "").replace(processLabel, "")
+    .replace(benchmarkReceipt, "$1").replace(trailingProcess, "")
     .replace(/\uff08\u540c\u4e00\u6d4b\u8bd5\u8f93\u51fa\uff09/gu, "")
     .replace(trailingReceipt, "").replace(processReference, "")
     .replace(processTail, "").replace(/\x60?\bprocess_[a-f0-9]{32}\b\x60?/giu, "").trim();

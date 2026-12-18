@@ -826,6 +826,24 @@ it.each([
   expect(bubble.textContent).toBe(expected);
 });
 
+it("keeps the unproven concurrency condition when a receipt follows a successful suite", async () => {
+  const gap = "\u5f53\u524d\u6d4b\u8bd5\u5c1a\u4e0d\u80fd\u8bc1\u660e\u4e24\u8fdb\u7a0b\u5747\u5df2\u8fdb\u5165\u9501\u7b49\u5f85";
+  const success = "16 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7";
+  const id = "process_0916603b21084a6daca352d8811d1685";
+  const label = "Checked SQLite. " + "Detailed setup. ".repeat(20) + success + "\uff1a" + id + "\uff1b"
+    + "Recorded evidence. \u57fa\u51c6\u56de\u6267 " + id + "\uff1a489.40 \u6b21/\u79d2\u3002"
+    + gap + "\uff1b" + "Details. ".repeat(12);
+  const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
+  const update = { id: "stage", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/489\.40/)).closest(".message.assistant")!;
+  expect(reply.textContent).toContain(gap);
+  expect(reply.textContent).toContain(success + "\u3002");
+  expect(reply.textContent).toContain("\u57fa\u51c6\uff1a489.40");
+  expect(reply.textContent).not.toContain(id);
+});
+
 it("keeps the scope of a successful targeted recheck ahead of earlier suite results", async () => {
   const test = "test_two_independent_processes_compete_for_one_room_only_one_wins";
   const scope = "\u672c\u6b21\u53ea\u4fee\u6539\u7ade\u4e89\u6d4b\u8bd5\uff0c"
