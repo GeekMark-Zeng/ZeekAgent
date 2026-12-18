@@ -7,6 +7,19 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 const summaryLimit = 220;
 const processReference = /[ \t]*[(\uff08](?:(?:process|\u8fdb\u7a0b)\s+)?\x60?process_[a-f0-9]{32}\x60?[)\uff09]/giu;
 const processHandle = String.raw`\x60?process_[a-f0-9]{32}\b\x60?`;
+const assertionCode = String.raw`\x60?E[a-f0-9]{12}\b\x60?`;
+const assertionList = String.raw`${assertionCode}(?:[ \t]*[,\u3001\uff0c][ \t]*${assertionCode})*`;
+const assertionLabel = String.raw`(?:\u65ad\u8a00(?:\u5206\u522b\u4e3a|\u4e3a)?|assertions?(?: IDs?)?)`;
+const assertionRefs = String.raw`${assertionLabel}[ \t]*[:\uff1a]?[ \t]*${assertionList}`;
+const parentheticalAssertions = new RegExp(
+  String.raw`[ \t]*[(\uff08][ \t]*${assertionRefs}[ \t]*[)\uff09]`, "giu",
+);
+const finalAssertions = new RegExp(
+  String.raw`[,\uff0c][ \t]*${assertionRefs}(?=[ \t]*(?:[.;!?\u3002\uff1b\uff01\uff1f\n]|$))`, "giu",
+);
+const receiptOutcome = new RegExp(
+  String.raw`\uff1b[ \t]*${processHandle}[ \t]+(\u901a\u8fc7|\u5931\u8d25)(?=\u3002)`, "gu",
+);
 const trailingProcess = new RegExp(
   "[:\\uff1a][ \\t]*" + processHandle + "(?=[ \\t]*(?:[.;!?\\u3002\\uff1b\\uff01\\uff1f\\n]|$))", "giu",
 );
@@ -31,7 +44,7 @@ const processTail = new RegExp(
 );
 const entry = /\b(?:entry(?:point)?|run|usage)\b|\u5165\u53e3|\u8fd0\u884c\u65b9\u5f0f/iu;
 const blocker =
-  /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning|cannot (?:prove|confirm))\b|\u53d7\u963b|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1|(?:[\u4e0d\u672a]\u80fd?|\u65e0\u6cd5)\u8bc1\u660e/iu;
+  /\b(blocked|incomplete|unverified|unresolved|unable|failed|warning|cannot (?:prove|confirm))\b|\u53d7\u963b|\u963b\u585e|\u672a\u901a\u8fc7|\u4ecd\u7f3a|\u5931\u8d25(?=[\u3002\uff0c\uff1a\uff1b]|$)|\u672a\u9a8c\u8bc1|(?:[\u4e0d\u672a]\u80fd?|\u65e0\u6cd5)\u8bc1\u660e/iu;
 const limitation = /\blimitations?\b|\u7f3a\u53e3|\u9650\u5236|\u5efa\u8bae|\u5c1a\u65e0.{0,8}\u590d\u6838/iu;
 const result = /\b(tests?|passed|failed|measured|unittest)\b|\/s\b|\u901a\u8fc7|\u7528\u4f8b|\u5b9e\u6d4b|\/\u79d2/iu;
 
@@ -132,6 +145,8 @@ function reportSentences(value: string) {
 export function briefWorkspaceReport(value: string) {
   // Remove a complete receipt before splitting on punctuation inside its metadata.
   const cleaned = value.slice(0, 4096)
+    .replace(parentheticalAssertions, "").replace(finalAssertions, "")
+    .replace(receiptOutcome, "\uff0c\u6d4b\u8bd5$1")
     .replace(receiptRun, "$1 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7")
     .replace(/\u65b0\u589e\u547d\u540d\u6d4b\u8bd5\s*\x60test_[\w.]+\x60\uff0c([^\u3002\n]+)/gu,
       (phrase, detail: string) => blocker.test(detail) || /^(?:\u4f46|\u5374|\u4ecd|\u672a)/u.test(detail)
@@ -178,6 +193,7 @@ export function briefWorkspaceReport(value: string) {
     const detail = opening.slice(opening.indexOf("\uff1a") + 1);
     if (detail.length < opening.length && detail.length <= summaryLimit / 2) sentences[0] = detail;
   }
+  if (/^(?:fixed\b|(?:\u53d1\u73b0\u5e76|\u5df2)?\u4fee\u590d)/iu.test(opening)) include(0);
   const entryIndex = prose.findIndex((part, i) => entry.test(part) && sentences[i].includes("\x60"));
   if (entryIndex >= 0) {
     const line = sentences[entryIndex];

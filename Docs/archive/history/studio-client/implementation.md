@@ -1,9 +1,13 @@
 ---
 status: historical
-reviewed: 2026-12-18
+reviewed: 2026-12-19
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
+
+## 2026-12-19 工作区汇报保留结论和阻塞
+
+实测中，工作区把进程和断言编号写在同一句里。摘要先删进程号再拆句，曾留下相邻冒号与逗号，并把编号当成带数字的成果，挤掉真正的修复内容。现在先按完整的回执短语清理，再选择修复结论、限制和量化结果。原文、验收证据和用户偏好保持不变。消息面板 56 项回归通过。使用生产客户端重开同一会话，确认保留 Windows PowerShell 示例修复、吞吐和证据受阻说明，并从汇报进入工作区再跳回原始协调消息。
 
 ## 2026-12-18 工作区独立选择执行模式
 

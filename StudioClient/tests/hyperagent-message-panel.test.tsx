@@ -826,6 +826,24 @@ it.each([
   expect(bubble.textContent).toBe(expected);
 });
 
+it("keeps the actual fix and pending decision when stage results list assertion receipts", async () => {
+  const id = "process_" + "d".repeat(32);
+  const fix = "\u53d1\u73b0\u5e76\u4fee\u590d\u4e2d\u6587 README \u7684 Windows PowerShell \u793a\u4f8b";
+  const pending = "\u670d\u52a1\u8bc1\u636e\u7ed1\u5b9a\u963b\u585e\u672a\u53d6\u5f97\u65b0\u7684\u670d\u52a1\u8ba4\u5b9a";
+  const label = fix + "\uff1a\u539f\u6765\u7684 JSON \u5f15\u53f7\u4e22\u5931\uff1b\u73b0\u4f7f\u7528\u539f\u6837\u4f20\u53c2\u3002"
+    + "\u68c0\u67e5\u4e86\u6587\u6863\u548c\u547d\u4ee4\u884c\uff1b\x60" + id + "\x60 \u901a\u8fc7\uff08\u65ad\u8a00 \x60E123456789abc\x60\uff09\u3002"
+    + "\u56db\u9879 CLI \u6d4b\u8bd5\u5747\u901a\u8fc7\uff1a\x60" + id + "\x60\uff0c\u65ad\u8a00\u5206\u522b\u4e3a \x60Eabc123456789\x60\u3001\x60E123456789abc\x60\u3002"
+    + "Details. ".repeat(22) + "\u57fa\u51c6 471.83 \u6b21/\u79d2\u3002\u6b64\u524d" + pending + "\uff1b\u72ec\u7acb\u590d\u6838\u989d\u5ea6\u5df2\u7528\u5b8c\uff0c\u4e0d\u5ba3\u79f0\u5df2\u5b8c\u6210\u6b63\u5f0f\u9a8c\u6536\u3002";
+  const source = { id: "report", kind: "workspace_report", report_kind: "result", label };
+  const update = { id: "live", objective_id: "goal", state: "recorded", purpose: "workspace_report", source };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const reply = (await screen.findByText(/471\.83/)).closest(".message.assistant")!;
+  expect(reply.textContent).toContain(fix);
+  expect(reply.textContent).toContain(pending);
+  expect(reply.textContent).not.toMatch(/E[0-9a-f]{12}|process_|\uff1a\uff0c|\uff08\u65ad\u8a00/u);
+});
+
 it("keeps the unproven concurrency condition when a receipt follows a successful suite", async () => {
   const gap = "\u5f53\u524d\u6d4b\u8bd5\u5c1a\u4e0d\u80fd\u8bc1\u660e\u4e24\u8fdb\u7a0b\u5747\u5df2\u8fdb\u5165\u9501\u7b49\u5f85";
   const success = "16 \u9879\u6d4b\u8bd5\u5168\u90e8\u901a\u8fc7";
