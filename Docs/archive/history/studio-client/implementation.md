@@ -5,6 +5,10 @@ reviewed: 2026-12-18
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-18 执行过程与最终答复的间距
+
+用生产样式在 Electron 中对照展开和收起状态，执行过程与最终答复的间距均从 20 px 缩至 4 px，正文与修改产物之间仍为 8 px。
+
 ## 2026-12-18 工作区阶段消息间距
 
 收紧只有时间戳的阶段回复与紧邻活动组之间的留白。用生产样式在 Electron 中按参考图的 716 px 宽度渲染，默认字号下正文底部到下一组工具按钮的距离由 44 px 减至 23 px。悬停和移出时，按钮纵坐标保持一致。
