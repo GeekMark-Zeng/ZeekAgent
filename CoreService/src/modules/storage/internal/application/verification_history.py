@@ -6,6 +6,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.domain.operations import Operation
+from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
@@ -56,3 +59,85 @@ async def settled_probe_history(
         )
     ).all()
     return [(row[0], row[1]) for row in rows]
+
+
+def _operation_kind(operation: Operation, roots: set[str]) -> str | None:
+    """Count recorded input paths only. Never infer command success from the journal."""
+
+    def inside(value: object) -> bool:
+        if not isinstance(value, str):
+            return False
+        try:
+            return validate_snapshot_path(value).partition("/")[0] in roots
+        except ValueError:
+            return False
+
+    action = operation.normalized_action
+    target = operation.target.get("path")
+    arguments = action.get("arguments")
+    if not isinstance(arguments, dict) or not inside(target):
+        return None
+    if action.get("tool") in ("write_file", "edit_file"):
+        changes = action.get("changes")
+        if (
+            arguments.get("path") == target
+            and isinstance(changes, list)
+            and changes
+            and all(
+                isinstance(item, dict)
+                and item.get("path") == target
+                and item.get("old_path") in (None, target)
+                for item in changes
+            )
+        ):
+            return "file_edits"
+    if (
+        action.get("tool") == "run_validation"
+        and action.get("execution_scope") == "readonly_snapshot"
+        and arguments.get("cwd") == target
+        and all(
+            isinstance(paths, list) and paths and all(inside(value) for value in paths)
+            for paths in (arguments.get("input_paths"), action.get("closed_input_paths"))
+        )
+    ):
+        return "snapshot_validations"
+    return None
+
+
+async def operation_scope_counts(
+    connection: AsyncConnection,
+    *,
+    run_id: str,
+    generation: int,
+    copy: WorkingCopy,
+    roots: set[str],
+) -> dict[str, int] | None:
+    """Report counts only for a complete, single-copy journal inside the authorized roots."""
+    counts = {"file_edits": 0, "snapshot_validations": 0}
+    statement = select(operations.c.status, operations.c.snapshot_json).where(
+        operations.c.run_id == run_id
+    )
+    async with connection.stream(statement) as records:
+        async for status, row in records.yield_per(32):
+            try:
+                op = Operation.model_validate(row)
+            except ValueError:
+                return None
+            context = op.execution_context
+            if (
+                (op.run_id, op.generation) != (run_id, generation)
+                or status != "succeeded"
+                or op.status != status
+                or context.mode != "trusted_local"
+                or context.trusted_host_mcp
+                or context.working_copy_id != copy.id
+                or context.environment_id is not None
+                or op.target.get("root_path") != copy.root_path
+                or op.target.get("workspace_id", copy.workspace_id) != copy.workspace_id
+            ):
+                return None
+            kind = _operation_kind(op, roots)
+            if not kind:
+                return None
+            counts[kind] += 1
+    return counts if counts["file_edits"] else None

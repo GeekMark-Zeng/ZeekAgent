@@ -1,6 +1,9 @@
 """Public read-only queries for immutable review provenance and settled execution history."""
 
 from zeekagent.modules.storage.internal.application.verification_history import (
+    operation_scope_counts as operation_scope_counts,
+)
+from zeekagent.modules.storage.internal.application.verification_history import (
     review_input_history as review_input_history,
 )
 from zeekagent.modules.storage.internal.application.verification_history import (

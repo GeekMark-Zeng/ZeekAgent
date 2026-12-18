@@ -6,6 +6,7 @@ from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_provenance import primary_start
 from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
 from zeekagent.modules.agent.internal.runtime.verification_reuse import RECEIPT_CATALOG_LIMIT
@@ -174,6 +175,8 @@ async def collection_scope(
         "additional_independent_reasons": reasons,
         "delivery_authority": "service",
     }
+    if start := await primary_start(parent, state, manifests[0], snapshot, changed):
+        facts["task_start"] = start
     # A truncated catalog cannot disprove coverage. Admission rechecks all cited IDs.
     if reasons or len(candidates) >= RECEIPT_CATALOG_LIMIT:
         return facts
