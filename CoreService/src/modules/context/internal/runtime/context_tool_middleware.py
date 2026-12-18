@@ -263,6 +263,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 page_budget = self.file_page_budget(request)
             return estimate_input([list(candidate)], {}).total <= page_budget
 
+        harness = getattr(self.configuration, "harness", None)
         projected, previews = await project_tool_messages(
             messages,
             artifacts=self.artifacts,
@@ -270,11 +271,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             max_chars=self.max_chars,
             publish=publish,
             publish_input=publish_input,
-            stable_reads=bool(
-                self.configuration
-                and self.configuration.harness
-                and self.configuration.harness.compact_sim
-            ),
+            stable_reads=bool(harness and harness.compact_sim),
             file_page_fits=file_page_fits,
             receipt_readback=any(
                 isinstance(tool, BaseTool) and tool.name == "read_artifact"

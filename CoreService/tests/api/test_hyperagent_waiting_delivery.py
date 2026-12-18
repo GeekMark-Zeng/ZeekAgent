@@ -177,14 +177,18 @@ async def waiting_goal(
             cover = by_name[names[1]]
             run = cover["run_id"]
             if approval:
+                # Dispatch creates a queued run. Claiming it advances the session ETag.
+                # The tool call is still held by can_ask while we narrow the live policy.
+                await wait_status(client, run, "running", database=db)
                 session = "/api/v1/sessions/" + cover["session_id"]
                 before = await client.get(session)
+                assert before.json()["active_run_id"] == run
                 tightened = await client.patch(
                     session,
                     headers={"If-Match": before.headers["etag"]},
                     json={"permission_level": "workspace_full"},
                 )
-                assert tightened.status_code == 200
+                assert tightened.status_code == 200, tightened.text
             can_ask.set()
             wait = "waiting_approval" if approval else "waiting_input"
             checkpoint = await wait_status(client, run, wait, database=db)
