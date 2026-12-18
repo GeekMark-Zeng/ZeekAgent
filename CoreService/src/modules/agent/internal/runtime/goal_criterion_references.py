@@ -359,6 +359,16 @@ class GoalCriterionGuard:
                 self.original = None
                 self.missing.clear()
                 return result
+        if (
+            issued is not None
+            and result.status != "passed"
+            and self.missing
+            and self.missing.keys() == self.assigned
+            and all(item.criterion_id or item.coverage_id or item.obligation_id for item in items)
+        ):
+            # Service coverage rows are already bound. A partial report cannot establish
+            # the complete original assignment by relabeling one of them.
+            return result
         if self.missing and (
             report.status == "passed"
             or any(item.criterion_id is None and not item.obligation_id for item in items)

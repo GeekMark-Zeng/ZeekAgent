@@ -404,11 +404,16 @@ class ReportOutputFormat(StructuredOutputFormat):
                     and issued_index
                     and self.execution_minimums
                     and scenarios.capture_missing(
-                        validated, self.required_criteria, self.execution_minimums, issued_index
+                        validated,
+                        self.required_criteria,
+                        self.execution_minimums,
+                        issued_index,
+                        partial=self.compact_sim and self.receipt_lookup is not None,
                     )
                 ):
                     if (
                         self.compact_sim
+                        and validated.status == "passed"
                         and inline_source is None
                         and len(self.assigned_criteria) == 1
                         and 2 <= len(validated.acceptance_items) < 64

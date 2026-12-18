@@ -83,9 +83,13 @@ class ObservationScenarioGuard:
         required: dict[str, str],
         minimums: dict[str, int],
         index: EvidenceIndex,
+        *,
+        partial: bool = False,
     ) -> bool:
         """Only offer current citations within the observation's own receipt and path scope."""
-        if self.original is not None or report.status != "passed" or not index.references:
+        if self.original is not None or not index.references:
+            return False
+        if report.status != "passed" and not partial:
             return False
         counts = Counter(required.values())
         labels = {label: key for key, label in required.items() if counts[label] == 1}
