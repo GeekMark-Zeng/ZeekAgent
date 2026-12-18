@@ -4,6 +4,14 @@
   color: var(--muted);
   font-size: calc(12rem / 14);
 }
+.message.assistant:has(> .message-footer > time:only-child) {
+  &:has(+ .compact-activity) {
+    margin-bottom: var(--space-1);
+    gap: var(--space-1);
+    > .message-footer { min-height: 0; }
+  }
+  + .compact-activity { margin-top: var(--space-1); }
+}
 .compact-activity-status,
 .compact-activity-toggle,
 .compact-operation-toggle {

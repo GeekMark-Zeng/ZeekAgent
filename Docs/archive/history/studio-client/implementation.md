@@ -5,6 +5,10 @@ reviewed: 2026-12-18
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
+## 2026-12-18 工作区阶段消息间距
+
+收紧只有时间戳的阶段回复与紧邻活动组之间的留白。用生产样式在 Electron 中按参考图的 716 px 宽度渲染，默认字号下正文底部到下一组工具按钮的距离由 44 px 减至 23 px。悬停和移出时，按钮纵坐标保持一致。
+
 ## 2026-12-18 全客户端加载与运行反馈
 
 检查客户端样式、组件和脚本后，在 Windows Electron 中对比普通与减少动态效果两种偏好。修复前，HyperAgent 目录运行图标、工单与交接操作、会话搜索、变更刷新、浏览器加载条、流式光标、会话加载占位共七处停止变化。另发现刷新时禁用按钮会把图标不透明度降到 42%。现在各处共用状态旋转与明暗变化规则，刷新时只禁用交互，保留蓝色图标。未改动 Windows 设置、服务请求、任务状态或通知计时。
