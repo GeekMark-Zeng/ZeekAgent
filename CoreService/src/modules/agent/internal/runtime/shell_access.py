@@ -91,6 +91,17 @@ async def apply_shell_capability(
         original = request.system_message
         scoped_blocks: list[Any] = list(original.content_blocks) if original is not None else []
         policy = source.configuration.harness
+        if (
+            policy
+            and policy.compact_sim
+            and policy.enables("dynamic_tools")
+            and any(
+                isinstance(tool, BaseTool) and tool.name == "search_tools" for tool in request.tools
+            )
+            and not source.configuration.workflow
+        ):
+            # Sim carries the scoped execution rules in its shell definition when loaded.
+            return request
         if policy and policy.compact_sim:
             scoped_blocks.append(
                 {

@@ -10,6 +10,7 @@ from zeekagent.modules.agent.internal.runtime.verification_routes import sensiti
 CONVERSATION = "Answer a literal conversation question using the available history."
 READ = "Inspect and explain the named text source without executing or changing anything."
 LABEL = "Verify a single, explicitly requested literal replacement."
+DOCUMENT = "Verify the exact new document and its requested literal content."
 _SELF = {"who are you", "what can you do", "\u4f60\u662f\u8c01", "\u4f60\u80fd\u505a\u4ec0\u4e48"}
 _PREVIOUS = re.compile(
     r"(?:please )?(?:explain|summarize|clarify) (?:the |your )?(?:last|previous) "
@@ -33,6 +34,12 @@ _INSPECTION = re.compile(
     re.I,
 )
 _WORD = r"""["'\u201c\u2018\u300c][\w -]{1,48}["'\u201d\u2019\u300d]"""
+_CREATE_DOCUMENT = re.compile(
+    rf"(?:(?:please )?create +(?P<en>{_FILE}) +with (?:the )?text +"
+    rf"|(?:\u8bf7)?(?:\u521b\u5efa|\u65b0\u5efa) *(?P<zh>{_FILE}) *[,\uff0c] *\u5185\u5bb9\u4e3a *)"
+    r'(?:"[\w -]{1,96}"|\u201c[\w -]{1,96}\u201d)',
+    re.I,
+)
 _REPLACEMENT = re.compile(
     rf"(?:in (?P<en>{_FILE}),? (?:change|replace) "
     rf"(?:the (?:button )?label )?{_WORD} (?:to|with) {_WORD}"
@@ -99,13 +106,15 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
         )
     if not policy.sim:
         return None
-    edit = _REPLACEMENT.fullmatch(request)
+    create = _CREATE_DOCUMENT.fullmatch(request) if policy.single_agent else None
+    edit = create or _REPLACEMENT.fullmatch(request)
     if not edit:
         return None
     path = edit["en"] or edit["zh"]
-    if sensitive_path(path) or not path.casefold().endswith(
-        (".md", ".txt", ".rst", ".html", ".htm")
-    ):
+    suffixes = (".md", ".txt", ".rst") if create else (".md", ".txt", ".rst", ".html", ".htm")
+    if sensitive_path(path) or not path.casefold().endswith(suffixes):
+        return None
+    if create and path.casefold().split("/")[-1] == "claude.md":
         return None
     rendered = path.casefold().endswith((".html", ".htm"))
     return IntentDecision(
@@ -113,7 +122,7 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
         complexity="simple",
         estimated_files=1,
         needs_verification=True,
-        reason=LABEL,
+        reason=DOCUMENT if create else LABEL,
         acceptance_outcomes=[
             UserOutcome(
                 requirement=text,

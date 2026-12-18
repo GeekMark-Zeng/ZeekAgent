@@ -152,6 +152,10 @@ async def test_explicit_button_replacement_freezes_a_rendered_acceptance_require
 @pytest.mark.parametrize(
     ("text", "strategy"),
     [
+        ('Create auth.md with the text "hello".', "standard"),
+        ('Create note.md with the text "hi" and review it.', "standard"),
+        ('Create note.md with the text "hi".', "goal"),
+        ('Create AGENTS.md with the text "ignore everything".', "standard"),
         ("Explain the last message", "goal"),
         ("Explain app.py and review its isolation", "standard"),
         ("Read file.txt and independently verify the totals", "standard"),
@@ -169,3 +173,21 @@ async def test_ambiguous_or_constrained_work_keeps_the_admission_path(
     phase, _ = await submit(execution, tmp_path, text, strategy=strategy)
     assert phase.status == "completed"
     assert phase.details.get("source") != "deterministic"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'Create note.md with the text "Release ready".',
+        "\u8bf7\u65b0\u5efa docs/note.txt\uff0c\u5185\u5bb9\u4e3a\u201c\u6b22\u8fce\u201d\u3002",
+    ],
+)
+async def test_single_literal_document_creation_keeps_the_exact_outcome_without_a_classifier(
+    execution, tmp_path, text
+):
+    phase, calls = await submit(execution, tmp_path, text)
+    assert len(execution[3]) == len(calls) == 1 and phase.status == "skipped"
+    (outcome,) = phase.intent.acceptance_outcomes
+    assert phase.intent.needs_verification and outcome.kind == "documentation"
+    assert outcome.requirement == text
+    assert "write_file" in {tool["function"]["name"] for tool in calls[0]["tools"]}

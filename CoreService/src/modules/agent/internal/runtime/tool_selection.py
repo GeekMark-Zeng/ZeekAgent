@@ -10,6 +10,7 @@ from langchain_core.tools import BaseTool
 
 from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
 from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
+from zeekagent.modules.agent.internal.runtime.verification_context import primary_report_owner
 
 if TYPE_CHECKING:
     from zeekagent.domain.runs import RunConfiguration
@@ -35,6 +36,15 @@ CORE = frozenset(
     }
 )
 CONTROL = frozenset(COORDINATION_TOOLS) - {"start_agent_task"}
+SHELL = re.compile(
+    r"\b(?:shell|bash|powershell|terminal|npm|pnpm|yarn|pip|make|cmake|cargo|docker|pytest)\b"
+    r"|\b(?:run|execute|start|install|build|compile)\s+(?:the\s+)?(?:command|server|tests?|build|project|python\d*)\b"
+    r"|\u547d\u4ee4(?!\u884c)|\u7ec8\u7aef|\u7f16\u8bd1|\u6784\u5efa|\u5b89\u88c5|\u542f\u52a8\u670d\u52a1",
+    re.I,
+)
+OUTPUT_TOOLS = frozenset(
+    {"run_browser", "run_shell", "run_validation", "get_process", "web_fetch", "web_search"}
+)
 BROWSER = re.compile(
     r"\b(browser|playwright|chromium|viewport|webkit|responsive|website|html|frontend|page|ui)\b"
     r"|\u6d4f\u89c8\u5668|\u7a84\u5c4f|\u7f51\u9875|\u54cd\u5e94\u5f0f|\u524d\u7aef|\u89c6\u53e3"
@@ -153,11 +163,48 @@ async def select_tools(
         # No grounded work contract: keep the existing general-purpose or specialist tool view.
         return request, None
     if private:
-        # Worker contracts are already purpose-filtered. Their required capabilities are binding.
-        return request, None
+        binding = config.task_binding or {}
+        targets = binding.get("read_paths")
+        # Only a sealed review of explicitly named non-page files has a known narrow view.
+        # Mixed and directory scopes, browser inputs and custom reviewers retain their tools.
+        if not (
+            policy.single_agent
+            and binding.get("purpose") == "verification"
+            and not binding.get("template")
+            and targets
+            and all(
+                t["kind"] == "file"
+                and t["path"].casefold().endswith((".md", ".rst", ".txt", ".py", ".csv", ".sql"))
+                for t in targets
+            )
+        ):
+            return request, None
+        recent = recent_selection(list(request.messages), source.observer.invocation_id)
+        deferred = names.intersection({"run_browser"}) - recent
+        if not deferred:
+            return request, None
+        return request.override(
+            tools=[
+                t for t in request.tools if not isinstance(t, BaseTool) or t.name not in deferred
+            ]
+        ), frozenset(deferred)
     selected = set(CORE)
     recent = recent_selection(list(request.messages), source.observer.invocation_id)
     text = task_text(source, request)
+    if policy.single_agent and config.agent_ref == "builtin:zeekagent":
+        # Only defer tools that can be reloaded from this exact authorized view.
+        if not SHELL.search(text) and "run_validation" in names:
+            selected.discard("run_shell")
+        if not (
+            recent & OUTPUT_TOOLS
+            or "artifact" in text.casefold()
+            or primary_report_owner() is not None
+            or any(
+                isinstance(m, ToolMessage) and m.additional_kwargs.get("zeek_tool_preview")
+                for m in request.messages
+            )
+        ):
+            selected.discard("read_artifact")
     if not policy.sim or intent.get("needs_verification") or config.execution_limit:
         selected.add("run_validation")
     if (

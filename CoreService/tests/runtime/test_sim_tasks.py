@@ -101,3 +101,29 @@ async def test_sim_short_review_still_requires_an_independent_snapshot_read(
         assert len(binding.system_prompt) < len(task_prompt(verification=True)) // 4
     else:
         assert binding.system_prompt == task_prompt(verification=True)
+
+
+async def test_sim_review_of_one_guide_can_still_discover_a_deferred_browser(execution, tmp_path):
+    session = await configure(execution, tmp_path)
+    reviewers = []
+    written = False
+
+    async def respond(payload):
+        nonlocal written
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(document_decision())
+        if schema_name(payload) == "VerificationReport":
+            reviewers.append({t["function"]["name"] for t in payload.get("tools", [])})
+            if len(reviewers) == 1:
+                return tool_stream([("search_tools", {"query": "run_browser", "load": True})])
+            if len(reviewers) == 2:
+                return tool_stream([("read_file", {"path": "guide.md"})])
+            return json_stream(document_report(dependencies=["guide.md"]))
+        if not written:
+            written = True
+            return tool_stream([("write_file", {"path": "guide.md", "content": "New guide."})])
+        return chat_stream()
+
+    _, _, binding = await run_task(execution, session, "Update and review guide.md.", respond)
+    assert "run_browser" in binding.tools and "run_browser" not in reviewers[0]
+    assert "run_browser" in reviewers[1] and "write_file" not in reviewers[1]

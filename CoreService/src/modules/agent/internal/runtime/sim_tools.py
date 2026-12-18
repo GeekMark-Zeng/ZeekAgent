@@ -15,7 +15,8 @@ if TYPE_CHECKING:
 # runtime-specific contract (MCP, a workflow, scoped verification or a specialist).
 HELP = {
     "search_tools": (
-        "Find permitted tools by keyword. Use an exact name with load=true before calling "
+        "Find permitted tools (e.g. run_shell, read_artifact). "
+        "Use an exact name with load=true before calling "
         "it on the next turn. include_schema=true retrieves full help and examples, also "
         "for a nested action such as run_browser.browser_press_key. No grants or execution."
     ),
@@ -54,8 +55,10 @@ HELP = {
     "run_shell": (
         "Run program + argv (arguments only) OR command for shell syntax. Prefer run_validation "
         "for tests. On Windows write_paths=[] discards effects; listed owned files publish on "
-        "success. Scoped commands are foreground, offline, no escalation. Omission requests "
-        "exclusive workspace use. Host access requires review; containers cannot escalate."
+        "success. Scoped commands are foreground, offline, no escalation. TEMP lasts one command. "
+        "Omission requests exclusive workspace use. Host access needs "
+        "sandbox_permissions=require_escalated with an exact command and reason. "
+        "Containers use network_targets and cannot escalate."
     ),
     "get_process": "Read an owned process and its output; optionally wait up to 30 seconds.",
     "stop_process": "Stop an owned process tree and retain its final status and output.",

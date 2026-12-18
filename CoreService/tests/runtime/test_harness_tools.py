@@ -128,6 +128,64 @@ async def test_sim_full_tool_help_is_available_on_request_without_changing_the_v
     assert descriptions[0] == descriptions[1]
 
 
+async def test_sim_cli_defers_shell_until_a_separate_discovery_turn(execution, tmp_path):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[[("search_tools", {"query": "run_shell", "load": True})]],
+    )
+    assert names(calls[0]) == {
+        "search_tools",
+        "manage_context",
+        "read_file",
+        "list_directory",
+        "search_content",
+        "write_file",
+        "edit_file",
+        "ask_user",
+        "run_validation",
+    }
+    assert "sandbox_permissions=require_escalated" not in system_text(calls[0])
+    assert replies(calls[1])[0]["loaded"] == ["run_shell"]
+    assert "run_shell" in names(calls[1])
+    assert "sandbox_permissions=require_escalated" in str(calls[1])
+
+
+@pytest.mark.parametrize(
+    "command", ["Run npm run build in the shell.", "\u6267\u884c\u547d\u4ee4 npm run build"]
+)
+async def test_a_requested_shell_command_has_no_lookup_roundtrip(execution, tmp_path, command):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(execution, session, mode="sim", request=command)
+    assert "run_shell" in names(calls[0])
+
+
+async def test_sim_preloads_artifact_readback_for_command_results(execution, tmp_path):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[
+            [
+                (
+                    "run_validation",
+                    {
+                        "input_paths": ["file.txt"],
+                        "program": "python",
+                        "argv": ["-c", "print(123)"],
+                    },
+                )
+            ]
+        ],
+    )
+    assert "read_artifact" not in names(calls[0])
+    assert "read_artifact" in names(calls[1])
+    assert replies(calls[1])[0]["exit_code"] == 0
+
+
 async def test_first_request_estimates_drop_without_changing_the_task_or_output_capacity(
     execution, tmp_path
 ):
