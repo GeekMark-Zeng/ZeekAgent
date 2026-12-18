@@ -72,6 +72,8 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 
 该通道只向完整成功的标准错误产物元数据写入与运行、代次、调用、进程、操作、命令、日志摘要、用例、入口和次数绑定的摘要。没有新增进程号、子进程命令行或环境变量记录。[Windows 作业通知](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_associate_completion_port)可能丢失，[进程信息查询接口](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntqueryinformationprocess)也可能不可用。缺少可靠观测、同名歧义、重建日志、超时、取消或输出超限时不补充启动证据。见[原生边界测试](../../../CoreService/tests/integrations/test_validation_launches.py)及[实际验收回执测试](../../../CoreService/tests/runtime/test_cli_job_evidence.py)。
 
+Windows 在长作业中可以复用进程号。[启动区间核对](../../../CoreService/src/modules/capabilities/processes/internal/integrations/validation_launches.py)仅在先前已收到退出通知、且内核返回的新创建时间严格晚于前次时分开计算。缺少可靠顺序或通知有歧义时，撤掉该编号的相关观察，其他可独立核实的启动仍可保留。达到观测上限或无法确认整体作业状态时，整批不提供补充依据。
+
 极简模式的[后续复核](../../../CoreService/src/modules/agent/internal/runtime/incremental_evidence.py)优先呈现未解决结论、缺陷和本次改动。内联空间不足时，完整的旧报告和补丁仍在受限产物中。普通独立复核可以逐条确认服务标注的 `review_ref`，必须明确写出本次判断及依据。仅当要求、采集策略、任务配置与输入归属匹配，依赖未变且全部场景断言仍有有效回执时才提供短引用。服务恢复原场景后仍执行完整的来源、命令、覆盖与行为检查。只读检查、回归测试变更、缺证项及 Goal 的独立判断不走这个简写。
 
 大批命令回执按运行、代次、调用者、派工归属和快照分组，每页可在一次普通产物读取中取回多条完整命令记录。过大的单条回执、失败项和浏览器记录独立保留。每条观察仍要以原进程和断言为依据。补修和主任务收尾继续使用原派工段落编号，同文不同归属分别核对。只有主任务能回读完整记录时，才对长篇通过项和已被服务驳回的通过提案使用索引，保留实际缺陷及拒绝原因。
@@ -79,6 +81,10 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 极简复核缩短报告字段的帮助文字。只有当前获准、已经观察到的事实可以关联到正式要求。唯一可逐句完整对应的执行证据可由服务直接关联。涉及改写、含糊对应或覆盖不全时仍需复核者明确判断。可以在补场景的同一次请求中提交逐段原文归属。只需修正归属时，模型得到冻结观察和未归属原文，不再重发整批工具输出。失败、受阻和过期的证据继续按原条件处理。
 
 同一份报告包含通过、失败或受阻项时，极简复核按单项检查缺失的场景。只允许为已报告通过、且原进程和依赖路径内有足够已签发断言的条目补全场景。补全时没有执行工具，复核者需给出前提、操作、预期和独立判断依据。未选择、错引或缺少断言仍受阻。原有失败项、受阻项、发现和整体结论不变。仅剩整张工单未确认、其他条目都已归属时，不再让复核者把单项覆盖改成整单通过。见[混合结果回归](../../../CoreService/tests/runtime/test_sim_mixed_review.py)。
+
+在普通验收的两次独立复核之后，极简主任务的[收尾预检](../../../CoreService/src/modules/agent/internal/runtime/primary_scope.py)和最终准入共用独立复核要求及执行输入范围的判断。已有真实独立判断、允许受控验证、当前回执清单完整且没有额外独立要求时，如果所有合格命令所用的输入并集仍缺改动文件，服务先把当前快照、缺口和有效命令标识送给原有的一次补修，再收集只读报告。反馈交接前重新核对快照，最终报告照常逐项检查。目录级验证之后再改 README 可能使整份回执失效。显式要求独立复核、敏感变更和 Goal 仍遵循原规则。见[收尾回归](../../../CoreService/tests/runtime/test_primary_preflight.py)。
+
+[初始目录与操作范围](../../../CoreService/src/modules/agent/internal/runtime/primary_provenance.py)只在原始完整清单、当前采集策略、任务约束、目录读取权限和实际改动相符时提供。服务核对原始快照中已存在的空目录，不采信恢复游标自行声明的空目录。若当前运行的操作记录全部明确、同代次、同工作副本，文件目标与只读验证输入都在相应子树内，可附加计数。该计数不表示测试通过，不能证明未采集文件、作者或全部读取行为。见[权限与范围回归](../../../CoreService/tests/runtime/test_primary_provenance.py)。
 
 主任务取证和报告纠正可复用本次输入中完整保留的产物读段。服务按产物标识、摘要、总长度和字符区间核对原文，只有逐字一致且减少输入时才引用完整读段。失败、预览、调用或结果对应不唯一以及存在额外字段的读段保持原样。被裁剪的源文件预览不能作为完整读段。此处理不修改工具历史、检查点和验收结论，也不算模型主动调用 `manage_context`。
 
@@ -101,6 +107,8 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 [会议室任务实测](../../archive/verification/shared/terra-sim-2026-12-18c.md)按首次提交前后拆分真实用量，对照模型主动整理、取证输入复用和正式验收结果。
 
 [工作区极简三阶段实测](../../archive/verification/shared/terra-sim-2026-12-18d.md)记录了协调端移除执行模式、开发工具收敛及证据投影后的实测和修复，分别核对真实调用、独立报告回放和修复版产物。
+
+[极简增量取证与实测对照](../../archive/verification/shared/terra-sim-2026-12-19a.md)记录 D、E、F 的真实模型用量、重复读取、验证进程耗时、补修与验收结果，另列实测后的修复及本地复验。
 
 数据库沿用 `current-26`。旧配置没有模式时保持原来的序列化与运行语义。不能识别的策略版本拒绝恢复。通过 `ZEEK_HARNESS_DISABLED` 按逗号分隔停用 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding` 和 `simplified_execution`。新任务按服务能力决定入口，明确选择暂不可用的极简时告知用户。既有任务从已保存的策略继续，恢复不得重做已完成的操作。
 
