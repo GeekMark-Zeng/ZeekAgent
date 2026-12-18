@@ -5,6 +5,7 @@ from typing import Annotated, Any
 from pydantic import Field, JsonValue
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+from zeekagent.domain.hyper_source_text import prose_sentences
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
@@ -20,6 +21,38 @@ class ObservedPart(StrictModel):
         description="Omit to use the complete exact observation identified by evidence_ref. "
         "If present, this must be a verbatim excerpt of that observation.",
     )
+
+
+ItemIndex = Annotated[int, Field(strict=True, ge=0, le=63)]
+
+
+class AssignedSourcePatch(StrictModel):
+    source_bindings: list[Annotated[list[ItemIndex], Field(max_length=64)]] = Field(
+        min_length=2,
+        max_length=64,
+        description="One list per source_passages entry in order. Use the zero-based item_index "
+        "values of all observations needed for that entire passage, or [] for missing proof.",
+    )
+
+
+def source_passages(text: str) -> list[str]:
+    """A lossless citation table, not additional requirements or a new interpretation."""
+    parts = []
+    start = 0
+    for left, _, end in prose_sentences(text):
+        if left != start:
+            return []  # Quoted blocks and examples must never disappear.
+        piece = text[left:end]
+        if any(c.isalnum() for c in piece):
+            parts.append(piece)
+        elif parts:
+            parts[-1] += piece
+        elif piece.strip():
+            return []
+        start = end
+    if not 2 <= len(parts) <= 64 or "".join(parts).strip() != text.strip():
+        return []
+    return [part.strip() for part in parts]
 
 
 def assigned_review_context(
@@ -43,27 +76,55 @@ def combine_observations(
     observed: list[AcceptanceEvidence],
 ) -> AcceptanceEvidence:
     remainder = requirement.lstrip()
-    sources: dict[int, AcceptanceEvidence] = {}
-    evidence = []
+    selections = []
     for part in parts:
         quote = part.source_quote.strip()
-        index = int(part.evidence_ref.split(":")[1]) - 1
         if not any(char.isalnum() for char in quote) or not remainder.startswith(quote):
             raise ValueError("Quote every part of the assigned source in its original order.")
+        selections.append((int(part.evidence_ref.split(":")[1]) - 1, part.evidence_quote))
+        remainder = remainder[len(quote) :].lstrip()
+    if remainder:
+        raise ValueError("Cover the entire original with unchanged source text.")
+    return _compose(criterion_id, requirement, selections, observed)
+
+
+def combine_source_map(
+    criterion_id: str,
+    requirement: str,
+    patch: AssignedSourcePatch,
+    observed: list[AcceptanceEvidence],
+) -> AcceptanceEvidence:
+    bindings = patch.source_bindings
+    if len(bindings) != len(source_passages(requirement)):
+        raise ValueError("Supply one row per issued passage in the original order.")
+    if any(not row or len(row) != len(set(row)) for row in bindings):
+        raise ValueError("Each passage needs its own distinct, supporting observations.")
+    indices = dict.fromkeys(i for row in bindings for i in row)
+    return _compose(criterion_id, requirement, [(i, None) for i in indices], observed)
+
+
+def _compose(
+    criterion_id: str,
+    requirement: str,
+    selections: list[tuple[int, str | None]],
+    observed: list[AcceptanceEvidence],
+) -> AcceptanceEvidence:
+    sources: dict[int, AcceptanceEvidence] = {}
+    evidence = []
+    for index, citation in selections:
         if index >= len(observed):
             raise ValueError("Use an observation from this report.")
         item = observed[index]
-        excerpt = item.evidence if part.evidence_quote is None else part.evidence_quote.strip()
+        excerpt = item.evidence if citation is None else citation.strip()
         if item.obligation_id or not excerpt or excerpt not in item.evidence:
             raise ValueError("Quote unchanged evidence from the selected observation.")
         if item.status == "passed" and not (
             item.dependency_paths if item.evidence_kind == "inspection" else item.process_ids
         ):
             raise ValueError("A passing observation requires its own source or execution receipt.")
-        remainder = remainder[len(quote) :].lstrip()
         sources[index] = item
-        evidence.append(f"{part.evidence_ref} · {excerpt}")
-    if remainder or len(sources) < 2:
+        evidence.append(f"observation:{index + 1} · {excerpt}")
+    if len(sources) < 2:
         raise ValueError("Cover the entire original with at least two distinct observations.")
     statuses = {item.status for item in sources.values()}
     processes = sorted({pid for item in sources.values() for pid in item.process_ids})

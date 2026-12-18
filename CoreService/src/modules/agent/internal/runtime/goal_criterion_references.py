@@ -13,9 +13,12 @@ from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
+    AssignedSourcePatch,
     ObservedPart,
     combine_observations,
+    combine_source_map,
     exact_assignment,
+    source_passages,
 )
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
@@ -256,6 +259,7 @@ class GoalCriterionGuard:
         issued: EvidenceIndex | None = None,
         minimums: dict[str, int] | None = None,
         original_parts: list[ObservedPart] | None = None,
+        source_patch: dict[str, Any] | None = None,
     ) -> VerificationReport:
         if not self.required:
             return report
@@ -305,6 +309,9 @@ class GoalCriterionGuard:
         ):
             key, original = next(iter(self.missing.items()))
             combined = None
+            if source_patch is not None:
+                self.original = result
+                return self.patch_sources(source_patch)
             if original_parts:
                 # On a bad binding retain the repaired scenarios for reference-only correction.
                 self.original = result
@@ -339,10 +346,40 @@ class GoalCriterionGuard:
             )
         return result
 
-    def context(self, *, compact: bool = False) -> dict[str, Any]:
+    def passages(self) -> list[str]:
+        if (
+            self.original is None
+            or self.original.status != "passed"
+            or len(self.missing) != 1
+            or self.missing.keys() != self.assigned
+            or not 2 <= len(self.original.acceptance_items) < 64
+        ):
+            return []
+        return source_passages(next(iter(self.missing.values())))
+
+    def patch_sources(self, candidate: Any) -> VerificationReport:
+        if not self.passages() or self.original is None:
+            raise ValueError("No single assigned original is available for source binding.")
+        ((key, original),) = self.missing.items()
+        patch = AssignedSourcePatch.model_validate(candidate)
+        if any(not row for row in patch.source_bindings):
+            # An explicit gap must never be filled by a guess or another formatting attempt.
+            unresolved = self.incomplete()
+            assert unresolved is not None
+            return unresolved
+        items = self.original.acceptance_items
+        combined = combine_source_map(key, original, patch, items)
+        return VerificationReport.model_validate(
+            {**self.original.model_dump(mode="json"), "acceptance_items": [*items, combined]}
+        )
+
+    def context(
+        self, *, compact: bool = False, passages: list[str] | None = None
+    ) -> dict[str, Any]:
         assert self.original is not None
         return {
             "required": {self.references.short(key): text for key, text in self.missing.items()},
+            **({"source_passages": passages} if passages else {}),
             **(
                 {
                     "verdict": self.original.status,
@@ -358,13 +395,13 @@ class GoalCriterionGuard:
                         self.references.short(key) for key in self.missing if key in self.assigned
                     ]
                 }
-                if self.assigned
+                if self.assigned and not passages
                 else {}
             ),
             "observed_items": [
                 {
                     "item_index": i,
-                    "observation_ref": f"observation:{i + 1}",
+                    **({} if passages else {"observation_ref": f"observation:{i + 1}"}),
                     **item.model_dump(mode="json"),
                 }
                 for i, item in enumerate(self.original.acceptance_items)

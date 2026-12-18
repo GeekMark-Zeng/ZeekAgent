@@ -17,7 +17,11 @@ from zeekagent.domain.verification_coverage import (
     BehaviorScenario,
     ScenarioText,
 )
-from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import ObservedPart
+from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
+    AssignedSourcePatch,
+    ObservedPart,
+    source_passages,
+)
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import assertion_identity
 from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.report_references import (
@@ -58,6 +62,10 @@ class AssignedScenarioPatch(ObservationScenarioPatch):
     )
 
 
+class MappedScenarioPatch(ObservationScenarioPatch, AssignedSourcePatch):
+    """Bind already observed scenarios and all issued source passages in one correction."""
+
+
 class ObservationScenarioGuard:
     def __init__(self) -> None:
         self.original: VerificationReport | None = None
@@ -66,6 +74,7 @@ class ObservationScenarioGuard:
         self.minimums: dict[int, int] = {}
         self.assignment: str | None = None
         self.original_parts: list[ObservedPart] = []
+        self.source_patch: dict[str, Any] | None = None
         self.pending = False
 
     def capture_missing(
@@ -159,17 +168,25 @@ class ObservationScenarioGuard:
 
     @property
     def schema(self) -> type[ObservationScenarioPatch]:
+        if self.assignment and source_passages(self.assignment):
+            return MappedScenarioPatch
         return AssignedScenarioPatch if self.assignment else ObservationScenarioPatch
 
     def context(self) -> dict[str, Any]:
         assert self.original is not None
+        parts = source_passages(self.assignment) if self.assignment else []
         return {
             **(
                 {
                     "assigned_original": self.assignment,
+                    **({"source_passages": parts} if parts else {}),
                     "other_observations": [
                         {
-                            "observation_ref": f"observation:{i + 1}",
+                            **(
+                                {"item_index": i}
+                                if parts
+                                else {"observation_ref": f"observation:{i + 1}"}
+                            ),
                             "requirement": item.requirement,
                             "observed": item.evidence,
                             "status": item.status,
@@ -189,7 +206,11 @@ class ObservationScenarioGuard:
             "observations": [
                 {
                     "item_index": i,
-                    **({"observation_ref": f"observation:{i + 1}"} if self.assignment else {}),
+                    **(
+                        {"observation_ref": f"observation:{i + 1}"}
+                        if self.assignment and not parts
+                        else {}
+                    ),
                     "requirement": self.original.acceptance_items[i].requirement,
                     "observed": self.original.acceptance_items[i].evidence,
                     **(
@@ -249,7 +270,18 @@ class ObservationScenarioGuard:
         return VerificationReport.model_validate(value)
 
     def patch(self, candidate: Any) -> VerificationReport:
-        value = self.schema.model_validate(candidate)
+        schema = self.schema
+        if isinstance(candidate, MappedScenarioPatch):
+            candidate = candidate.model_dump()
+        source_patch = None
+        if schema is MappedScenarioPatch and isinstance(candidate, dict):
+            # Validate the citation map only after freezing valid scenario repairs. A missing
+            # or malformed map must cost at most a reference-only correction, not another review.
+            scenario_data = dict(candidate)
+            source_patch = {"source_bindings": scenario_data.pop("source_bindings", None)}
+            value = ObservationScenarioPatch.model_validate(scenario_data)
+        else:
+            value = schema.model_validate(candidate)
         indices = [binding.item_index for binding in value.bindings]
         if len(set(indices)) != len(indices) or set(indices) != self.sites.keys():
             raise ValueError(
@@ -277,6 +309,7 @@ class ObservationScenarioGuard:
         result = self._finish(bindings, selected)
         if isinstance(value, AssignedScenarioPatch):
             self.original_parts = value.original_parts
+        self.source_patch = source_patch
         self.pending = False
         return result
 

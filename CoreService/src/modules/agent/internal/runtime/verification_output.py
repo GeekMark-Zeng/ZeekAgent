@@ -20,6 +20,7 @@ from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
+from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import AssignedSourcePatch
 from zeekagent.modules.agent.internal.runtime.evidence_index import (
     EvidenceIndex,
     allow_assertion_ids,
@@ -51,6 +52,7 @@ from zeekagent.modules.agent.internal.runtime.report_references import (
     contradictory_pass,
 )
 from zeekagent.modules.agent.internal.runtime.report_scenario_patch import (
+    MappedScenarioPatch,
     ObservationScenarioGuard,
 )
 from zeekagent.modules.context.api.report_context import report_context
@@ -64,6 +66,13 @@ from zeekagent.modules.execution.api.structured_output import (
 )
 from zeekagent.modules.execution.api.tool_argument_recovery import recover_tool_arguments
 from zeekagent.modules.execution.api.tool_validation import tool_validation_message
+
+SOURCE_MAPPING = (
+    " Fill source_bindings in source_passages order, one array per passage. Cite only "
+    "the listed zero-based item_index values that together demonstrate every part of "
+    "that passage. A passage may need several observations. Use [] for a gap. Never "
+    "substitute test names, planned checks or similar wording for observed evidence."
+)
 
 
 class VerificationReportFailure(StructuredStageFailure):
@@ -201,6 +210,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                 "AssertionCitationPatch",
                 "ObservationScenarioPatch",
                 "AssignedScenarioPatch",
+                "MappedScenarioPatch",
+                "AssignedSourcePatch",
             }
             for call in output.tool_calls
         )
@@ -315,6 +326,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                 )
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)
+            if patch_schema is AssignedSourcePatch:
+                return criteria.patch_sources(candidate)
             if scenarios is not None and patch_schema is scenarios.schema:
                 validated = scenarios.patch(candidate)
             elif patch_schema is AssertionCitationPatch and assertions is not None:
@@ -388,6 +401,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     issued=issued_index if self.compact_sim and self.receipt_lookup else None,
                     minimums=self.execution_minimums,
                     original_parts=scenarios.original_parts if scenarios else None,
+                    source_patch=scenarios.source_patch if scenarios else None,
                 )
             return validated
 
@@ -398,7 +412,11 @@ class ReportOutputFormat(StructuredOutputFormat):
                 if scenarios is not None and scenarios.pending
                 else AssertionCitationPatch
                 if assertions is not None and assertions.pending
-                else GoalCriterionPatch
+                else (
+                    AssignedSourcePatch
+                    if self.compact_sim and criteria.passages()
+                    else GoalCriterionPatch
+                )
                 if criteria.original is not None
                 else ReceiptCitationPatch
                 if references is not None and references.repairing
@@ -682,7 +700,9 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "No tools execute during this formatting step."
                     )
                     patch_context = scenarios.context()
-                    if scenarios.assignment:
+                    if schema is MappedScenarioPatch:
+                        instruction += SOURCE_MAPPING
+                    elif scenarios.assignment:
                         instruction += (
                             " If existing observations cover the assigned original together, "
                             "supply original_parts now. Quote the entire original in order "
@@ -719,6 +739,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                             "Return that exact reference to confirm the original observation "
                             "and repair its index, or null to leave it unverified."
                         )
+                elif self.compact_sim and (passages := criteria.passages()):
+                    schema = AssignedSourcePatch
+                    instruction = (
+                        "Return only AssignedSourcePatch. No tools can execute." + SOURCE_MAPPING
+                    )
+                    patch_context = criteria.context(compact=True, passages=passages)
                 elif criteria.original is not None:
                     schema = GoalCriterionPatch
                     instruction = (
@@ -774,7 +800,7 @@ class ReportOutputFormat(StructuredOutputFormat):
                     # A criterion patch only selects from the immutable observations in prompt.
                     # Replaying logs cannot add evidence here. Other repairs still need originals.
                     messages=[prompt]
-                    if self.compact_sim and schema is GoalCriterionPatch
+                    if self.compact_sim and schema in (GoalCriterionPatch, AssignedSourcePatch)
                     else [*report_context(original.messages), prompt],
                     response_format=citation_strategy,
                 )
