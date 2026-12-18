@@ -1,7 +1,10 @@
 """Identify the retained requirements for ordinary main-agent closure."""
 
+from collections import Counter
+from collections.abc import Sequence
 from typing import Any
 
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
@@ -34,13 +37,27 @@ def primary_requirements(reports: dict[str, Any]) -> dict[str, str]:
     return {"criterion:" + content_digest(text)[7:]: text for text in texts}
 
 
-def closure_requirements(reports: dict[str, Any], checks: list[dict[str, Any]]) -> dict[str, str]:
+def closure_requirements(
+    reports: dict[str, Any],
+    checks: list[dict[str, Any]],
+    sources: Sequence[AssignedOutcome] = (),
+) -> dict[str, str]:
     frozen = required_outcomes(checks)
-    frozen_texts = set(frozen.values())
+    labels = Counter(source.label for source in sources)
+    # Match the independent contract. A text-only history key must never replace the
+    # identity of a source passage or collapse two distinct assignments with equal text.
+    assigned = {
+        source.criterion_id: source.label
+        for source in sources
+        if source.label not in frozen.values()
+        or source.text != source.label
+        or labels[source.label] > 1
+    }
+    frozen_texts = set(frozen.values()) | set(assigned.values())
     historical = {
         key: text for key, text in primary_requirements(reports).items() if text not in frozen_texts
     }
-    return {**historical, **frozen}
+    return {**historical, **assigned, **frozen}
 
 
 def missing_primary_requirements(report: VerificationReport, reports: dict[str, Any]) -> list[str]:

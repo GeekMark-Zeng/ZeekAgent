@@ -77,6 +77,46 @@ def _compact_test_row(row: dict[str, Any]) -> dict[str, Any]:
     return {**row, "assertion_support": summary}
 
 
+def _receipt_pages(rows: dict[str, dict[str, Any]], compact: bool) -> list[list[tuple[str, str]]]:
+    """Pack neighboring, equally owned commands into one normal text read, never split a row."""
+    pages: list[list[tuple[str, str]]] = []
+    previous = None
+    size = 0
+    for identifier, row in rows.items():
+        value = canonical_json(row)
+        owner = None
+        if (
+            compact
+            and row.get("id") == identifier
+            and row.get("execution_scope") == "readonly_snapshot"
+            and row.get("tool") == "run_validation"
+            and row.get("run_id")
+            and row.get("invocation_id")
+            and row.get("snapshot_digest")
+            and "browser" not in row
+            and row.get("status") == "exited"
+            and row.get("termination_reason") == "completed"
+            and type(row.get("exit_code")) is int
+            and row["exit_code"] == 0
+        ):
+            owner = (
+                row["run_id"],
+                row.get("generation"),
+                row["invocation_id"],
+                row.get("delegation_task_id"),
+                row.get("delegation_epoch"),
+                row["snapshot_digest"],
+                row.get("capture_config_digest"),
+            )
+        if owner is None or previous != owner or size + 1 + len(value) > 16384:
+            pages.append([])
+            size = 2
+        size += len(value) + bool(pages[-1])
+        pages[-1].append((identifier, value))
+        previous = owner
+    return pages
+
+
 async def receipt_catalog_context(
     parent: "FileToolMiddleware",
     reusable: dict[str, dict[str, Any]],
@@ -101,18 +141,28 @@ async def receipt_catalog_context(
 
     entries: list[JsonValue] = []
     service = ArtifactService(parent.journal.database, parent.settings)
-    for identifier, candidate in reusable.items():
-        content = canonical_json(candidate)
+    locations = {}
+    batched = False
+    for page in _receipt_pages(reusable, bool(policy and policy.compact_sim)):
+        combined = len(page) > 1
+        batched |= combined
+        content = "[" + ",".join(body for _, body in page) + "]" if combined else page[0][1]
         artifact = await publish_context_artifact(
             service,
             parent.run,
             parent.observer.invocation_id,
-            "verification-receipt:" + content_digest(candidate),
+            "verification-page:" + content_digest(content)
+            if combined
+            else "verification-receipt:" + content_digest(reusable[page[0][0]]),
             content.encode("utf-8"),
             "tool_output",
         )
         if artifact_inputs is not None:
             artifact_inputs.add(artifact.id)
+        for identifier, _ in page:
+            locations[identifier] = (artifact.id, len(content))
+    for identifier, candidate in reusable.items():
+        artifact_id, length = locations[identifier]
         arguments = canonical_json(candidate.get("arguments", {}))
         browser = candidate.get("browser")
         entries.append(
@@ -128,9 +178,9 @@ async def receipt_catalog_context(
                     if "assertion_support" in candidate
                     else {}
                 ),
-                "evidence_artifact_id": artifact.id,
-                "read_artifact": {"artifact_id": artifact.id},
-                "total_chars": len(content),
+                "evidence_artifact_id": artifact_id,
+                "read_artifact": {"artifact_id": artifact_id},
+                "total_chars": length,
                 **(
                     {
                         "engine": browser.get("engine"),
@@ -146,7 +196,13 @@ async def receipt_catalog_context(
         {
             "representation": "receipt_catalog",
             "receipts": entries,
-            "instructions": "Every indexed receipt passed the same eligibility checks. "
+            "instructions": (
+                "Read each distinct page once. An array holds separate receipts keyed by id. "
+                "Never transfer observations between IDs. "
+                if batched
+                else ""
+            )
+            + "Every indexed receipt passed the same eligibility checks. "
             "Read the relevant evidence_artifact_id with read_artifact before judging coverage; "
             "copy the entry's read_artifact object as the exact tool arguments. Its id is a "
             "process identity for report citations, not an artifact; never change its prefix. "
@@ -354,7 +410,22 @@ def _repair_index(reports: dict[str, dict[str, Any]]) -> dict[str, Any]:
     result = {}
     for name, entry in reports.items():
         report = entry["report"]
-        if entry.get("failure") or entry.get("stale"):
+        failure = entry.get("failure") or {}
+        claimed = failure.get("structured_result") if isinstance(failure, dict) else None
+        declined_pass = (
+            isinstance(claimed, dict)
+            and claimed.get("status") == "passed"
+            and not claimed.get("findings")
+            and isinstance(claimed.get("acceptance_items"), list)
+            and all(
+                isinstance(item, dict) and item.get("status") == "passed"
+                for item in claimed["acceptance_items"]
+            )
+            and report.get("status") == "blocked"
+            and isinstance(failure.get("error"), dict)
+            and failure["error"].get("code") == "verification_evidence_invalid"
+        )
+        if (failure and not declined_pass) or entry.get("stale"):
             result[name] = entry
             continue
         pending = []
@@ -389,8 +460,16 @@ def _repair_index(reports: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 "check_digest",
                 "configuration_digest",
                 "dependency_digest",
+                "failure",
             }
         }
+        if declined_pass:
+            # This superseded proposal is not a second verdict. Keep the service's
+            # rejection and the original artifact, never hide a competing defect.
+            result[name]["failure"] = {
+                "error": failure["error"],
+                "rejected_proposal_status": "passed",
+            }
         result[name]["report"] = {
             **{k: v for k, v in report.items() if k not in {"acceptance_items", "user_answer"}},
             "unresolved": pending,

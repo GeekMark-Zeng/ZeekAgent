@@ -205,7 +205,13 @@ class EvidenceIndex:
         return result
 
 
-def offer_evidence(context: str, receipts: dict[str, dict[str, Any]], snapshot: str) -> str:
+def offer_evidence(
+    context: str,
+    receipts: dict[str, dict[str, Any]],
+    snapshot: str,
+    *,
+    incremental: bool = False,
+) -> str:
     """Freeze the selector map in the managed assignment, never in user or handoff prose."""
     from zeekagent.modules.agent.internal.runtime.verification_delta import parse_review_context
 
@@ -216,6 +222,17 @@ def offer_evidence(context: str, receipts: dict[str, dict[str, Any]], snapshot: 
     if not index.references:
         return context
     encoded = canonical_json({**scope, "issued_evidence": index.metadata()})
+    if incremental and len(encoded) <= 32768:
+        from zeekagent.modules.agent.internal.runtime.incremental_evidence import ReviewObservations
+
+        previous = ReviewObservations.eligible(scope, index, snapshot)
+        if previous.items:
+            labels = previous.labels(scope["unchanged_acceptance_items"])
+            with_refs = canonical_json(
+                {**scope, "issued_evidence": index.metadata(), "review_refs": [*labels]}
+            )
+            if len(with_refs) <= 32768:
+                return with_refs
     # Preserve the full receipt catalog when there is no space for optional aliases.
     return encoded if len(encoded) <= 32768 else context
 

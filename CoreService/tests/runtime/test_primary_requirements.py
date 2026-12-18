@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import DATA_REQUIREMENTS
 from zeekagent.modules.agent.internal.runtime.primary_requirements import primary_requirements
 
@@ -43,6 +44,19 @@ def test_rephrased_service_coverage_keeps_one_complete_contract_and_custom_requi
         "The mobile import button is reachable.",
     }
     assert reports == original
+
+
+def test_original_assignments_with_matching_prose_still_have_two_owners():
+    from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
+
+    text = "Check the import."
+    first = AssignedOutcome("input-1", 0, len(text), text)
+    second = AssignedOutcome("input-2", 0, len(text), text)
+    history = {"review": {"report": {"acceptance_items": [{"requirement": text}]}}}
+    assert closure_requirements(history, [], [first, second]) == {
+        first.criterion_id: text,
+        second.criterion_id: text,
+    }
 
 
 def test_distinct_requirements_sharing_an_untrusted_criterion_id_are_not_overwritten():

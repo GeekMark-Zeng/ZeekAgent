@@ -383,6 +383,50 @@ async def review_context(
         "Omitted bodies remain unverified. Inventory alone and an incomplete artifact read "
         "are navigation, not source coverage or a current pass.",
     )
+    policy = getattr(getattr(parent, "configuration", None), "harness", None)
+    incremental = bool(previous_report and policy and policy.compact_sim)
+    unchanged = preview["unchanged_acceptance_items"]
+    if incremental or len(canonical_json(preview)) > max_inline_chars:
+        preview["unchanged_acceptance_items"] = []
+        if unchanged:
+            preview["unchanged_items_in_artifact"] = len(unchanged)
+    if len(canonical_json(preview)) > max_inline_chars:
+        # The complete inventory and review obligations always remain in the artifact.
+        preview.pop("change_paths", None)
+        for name in ("task_start", "regression_obligations"):
+            if preview.pop(name, None):
+                preview[name + "_in_artifact"] = True
+        preview.pop("regression_instructions", None)
+        preview["review_plan"] = {
+            "focus_paths_in_artifact": True,
+            "prior_observations_are_current_pass": False,
+        }
+        preview["required_action"] = (
+            "Read the full artifact for omitted obligations, prior findings and focus paths. "
+            "This preview is not evidence."
+        )
+    if incremental and previous_report and "focus_paths_in_artifact" not in preview["review_plan"]:
+        gaps = {
+            key: previous_report[key]
+            for key in ("status", "summary", "findings", "affected_paths")
+            if key in previous_report
+        }
+        gaps["acceptance_items"] = [
+            item
+            for item in previous_report.get("acceptance_items", [])
+            if item.get("status") != "passed"
+        ]
+        focused = {
+            **preview,
+            "previous_review_gaps": gaps,
+            "required_action": (
+                "Check every prior finding and unresolved item below and all changed behavior. "
+                "The full previous report and omitted patches remain in the artifact. Inspect "
+                "missing inputs there or in source. No previous observation is a current pass."
+            ),
+        }
+        if len(canonical_json(focused)) <= max_inline_chars:
+            preview = focused
     # Keep metadata and findings when they fit. A huge inventory remains available
     # through the same immutable artifact, without an oversized admitted contract.
     candidates = {
@@ -396,7 +440,9 @@ async def review_context(
             for entry in delta["files"]
         ],
     }
-    for key in ("previous_report", "unchanged_prior_sources", "inventory"):
+    for key in ("previous_report", "inventory", "unchanged_prior_sources"):
+        if key == "previous_report" and "previous_review_gaps" in preview:
+            continue
         item = candidates[key]
         if item is None or item == []:
             continue
@@ -412,18 +458,22 @@ async def review_context(
             preview = candidate
     if "files" in preview["delta"] and not preview["delta"]["files"]:
         preview["delta"]["inventory_complete"] = False
-    # The full focus list is already in the artifact if it alone exceeds the envelope.
-    if task_start and len(canonical_json(preview)) > max_inline_chars:
-        preview.pop("task_start", None)
-        preview["task_start_in_artifact"] = True
-    if len(canonical_json(preview)) > max_inline_chars:
-        preview.pop("regression_obligations", None)
-        preview["regression_obligations_in_artifact"] = True
-        preview["review_plan"] = {
-            "focus_paths_in_artifact": True,
-            "prior_observations_are_current_pass": False,
-        }
-    return canonical_json(retain_inline_patches(preview, delta, max_inline_chars))
+    preview = retain_inline_patches(preview, delta, max_inline_chars)
+    if incremental and unchanged:
+        # Never split a scenario or receive its receipt separately from the claim.
+        remaining = max_inline_chars - len(canonical_json(preview))
+        for observation in unchanged:
+            cost = len(canonical_json(observation)) + 1
+            if cost > remaining:
+                continue
+            preview["unchanged_acceptance_items"].append(observation)
+            remaining -= cost
+        omitted = len(unchanged) - len(preview["unchanged_acceptance_items"])
+        if omitted:
+            preview["unchanged_items_in_artifact"] = omitted
+        else:
+            preview.pop("unchanged_items_in_artifact", None)
+    return canonical_json(preview)
 
 
 def retain_inline_patches(

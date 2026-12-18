@@ -152,6 +152,67 @@ async def test_managed_primary_collection_receives_the_current_registration(
     assert collected.report.status == "blocked" and collected.envelope is None
 
 
+async def test_sim_main_collection_keeps_the_original_assignment_slot_for_source_bindings(
+    execution, tmp_path, monkeypatch
+):
+    from unittest.mock import AsyncMock
+
+    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    from tests.runtime.test_evidence_index import PID, command
+    from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+    from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
+
+    parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
+    parent.configuration = parent.configuration.model_copy(
+        update={"harness": HarnessPolicy.select("sim", {}, {}, ())}
+    )
+    parent.run = parent.run.model_copy(
+        update={
+            "execution_limit": RunExecutionLimit(
+                id="limit",
+                work_item_id="work-item",
+                mandate_id="mandate",
+                mandate_revision=1,
+                permission_level="workspace_full",
+                source_passages_verified=True,
+            )
+        }
+    )
+    original = "Create an offline ledger. Confirm a restart keeps the records."
+    assigned = AssignedOutcome("request", 0, len(original), original)
+    old = outcome("blocked")
+    old["acceptance_items"][0].update(criterion_id=assigned.criterion_id, requirement=original)
+    seen = []
+
+    def agent(*args, **kwargs):
+        seen.extend(
+            m for m in kwargs["middleware"] if isinstance(m, module.VerificationOutputFormat)
+        )
+
+    async def invoke(graph, state):
+        return {"messages": state["messages"], "structured_response": old}
+
+    monkeypatch.setattr(RunDeliveryQueries, "assigned_outcomes", AsyncMock(return_value=[assigned]))
+    monkeypatch.setattr(RunDeliveryContext, "outcomes", AsyncMock(return_value=("", [])))
+    row = {**command(), "snapshot_digest": snapshot["digest"]}
+    monkeypatch.setattr(module, "reusable_processes", AsyncMock(return_value={PID: row}))
+    monkeypatch.setattr(module, "create_agent", agent)
+    monkeypatch.setattr(module, "invoke_agent", invoke)
+    collection = await PrimaryEvidenceCollector(parent, object(), [])(
+        {
+            "baseline": snapshot,
+            "checks": [],
+            "reports": {"acceptance": {"report": old}},
+            "intent": {},
+        },
+        [],
+    )
+    (output,) = seen
+    assert output.required_criteria == {assigned.criterion_id: original}
+    assert "source_bindings" in output.schema["properties"]
+    assert collection.envelope is None
+
+
 async def test_collection_format_repair_cannot_replace_the_user_delivery_request(
     execution, tmp_path, monkeypatch
 ):

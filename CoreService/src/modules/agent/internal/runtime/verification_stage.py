@@ -709,7 +709,22 @@ class VerificationStage:
         ):
             from zeekagent.modules.agent.internal.runtime.evidence_index import offer_evidence
 
-            context = offer_evidence(context, reusable, state["snapshot"]["digest"])
+            context = offer_evidence(
+                context,
+                reusable,
+                state["snapshot"]["digest"],
+                incremental=bool(
+                    policy_config.compact_sim
+                    and policy.get("strategy") != "goal"
+                    and check.executor == "worker"
+                    and previous
+                    and previous.get("invocation_id")
+                    and not previous.get("failure")
+                    and previous.get("verification_executor") != "main"
+                    and previous.get("configuration_digest") == run.config_digest
+                    and previous.get("acceptance_revision", 0) == current_acceptance
+                ),
+            )
         if saved is None and check.outcome_requirements:
             from zeekagent.modules.agent.internal.runtime.outcome_coverage import execution_minimums
 

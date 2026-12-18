@@ -37,6 +37,7 @@ from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     repair_reports,
 )
 from zeekagent.modules.agent.internal.runtime.verification_recovery import repair_instructions
+from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
 from zeekagent.modules.context.api.context_tool_middleware import ContextToolMiddleware
 from zeekagent.modules.execution.api.graph_budgets import invoke_agent
 from zeekagent.modules.execution.api.run_inputs import RunInputService
@@ -76,6 +77,14 @@ class RepairRunner:
         # Keep the assignment outside replaceable conversation history. All calls in
         # this repair share the same verified sources, including after a tool exchange.
         messages = list(state["messages"])
+        sources = (
+            await assigned_sources(self.parent)
+            if state.get("main_finalization")
+            and compact
+            and (limit := self.parent.run.execution_limit)
+            and limit.permission_level == "workspace_full"
+            else []
+        )
         assignment = (
             (
                 "This is the final main-agent verification after the task's two independent "
@@ -106,7 +115,9 @@ class RepairRunner:
             + (
                 "\nRetained closure requirements (one per stable contract):\n"
                 + canonical_json(
-                    cast(JsonValue, closure_requirements(state["reports"], state["checks"]))
+                    cast(
+                        JsonValue, closure_requirements(state["reports"], state["checks"], sources)
+                    )
                 )
                 if state.get("main_finalization")
                 else ""

@@ -82,6 +82,51 @@ async def test_more_than_eight_matching_receipts_remain_available_to_the_verifie
     }
 
 
+async def test_sim_batches_only_equally_owned_small_commands_as_single_read_pages(
+    execution, tmp_path, monkeypatch
+):
+    from zeekagent.domain.harness import HarnessPolicy
+    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+        receipt_catalog_context,
+    )
+
+    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
+    parent.configuration = parent.configuration.model_copy(
+        update={"harness": HarnessPolicy.select("sim", {}, {}, ())}
+    )
+    source = next(iter((await reusable_processes(parent, snapshot)).values()))
+    receipts = {
+        str(i): {
+            **source,
+            "id": str(i),
+            "stdout": str(i) * 1700 + "\u2603" * 400,
+            "invocation_id": "owner" if i < 4 else "other",
+        }
+        for i in range(8)
+    }
+    receipts["2"]["exit_code"] = 1
+    receipts["3"]["browser"] = {"steps": []}
+    inputs = set()
+    encoded = await receipt_catalog_context(parent, receipts, artifact_inputs=inputs)
+    entries = json.loads(encoded)["receipts"]
+    assert {entry["id"] for entry in entries} == set(receipts)
+    assert len(inputs) < len(entries)
+    for page in inputs:
+        metadata, content = await parent.processes.artifacts.content(page)
+        assert metadata.origin["run_id"] == parent.run.id
+        records = json.loads(content)
+        records = records if isinstance(records, list) else [records]
+        assert len({row["invocation_id"] for row in records}) == 1
+        keys = {item["id"] for item in entries if item["read_artifact"]["artifact_id"] == page}
+        assert keys == {row["id"] for row in records}
+        if keys & {"2", "3"}:
+            assert len(keys) == 1
+        assert len(content.decode()) <= 16384
+        for row in records:
+            assert receipts[row["id"]] == row
+    assert await receipt_catalog_context(parent, receipts) == encoded
+
+
 async def test_obsolete_recent_receipts_do_not_hide_an_unchanged_older_check(
     execution, tmp_path, monkeypatch
 ):

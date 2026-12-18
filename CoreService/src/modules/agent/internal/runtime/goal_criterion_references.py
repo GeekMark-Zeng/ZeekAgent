@@ -39,12 +39,19 @@ class RetainedCriteria:
 
 def presented_review_context(context: str, *, formal: bool) -> str:
     """Keep composition metadata in the contract, outside the model's local slot table."""
-    metadata = ("assigned_original_ids", "issued_coverage", "execution_minimums")
+    metadata = ("assigned_original_ids", "issued_coverage", "execution_minimums", "review_refs")
     if not formal or not any(key in context for key in metadata):
         return context
     value = parse_review_context(context)
     if not any(key in value for key in metadata):
         return context
+    refs = value.get("review_refs")
+    entries = value.get("unchanged_acceptance_items")
+    if isinstance(refs, list) and isinstance(entries, list) and len(refs) == len(entries):
+        value["unchanged_acceptance_items"] = [
+            {**item, "review_ref": key} if key else item
+            for item, key in zip(entries, refs, strict=True)
+        ]
     for key in metadata:
         value.pop(key, None)
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))

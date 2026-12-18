@@ -29,6 +29,7 @@ from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
     GoalCriterionGuard,
     GoalCriterionPatch,
 )
+from zeekagent.modules.agent.internal.runtime.incremental_evidence import ReviewObservations
 from zeekagent.modules.agent.internal.runtime.report_assertion_patch import (
     AssertionCitationPatch,
     CommandInputs,
@@ -167,6 +168,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.coverage_labels: dict[str, str] = {}
         self.assigned_criteria: frozenset[str] = frozenset()
         self.compact_sim = False
+        self.recheck = ReviewObservations({})
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
             schema.model_validate(example)
@@ -320,6 +322,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         inline_source: dict[str, Any] | None = None
 
         def observations(value: Any) -> Any:
+            value = self.recheck.expand(value)
             if issued_index:
                 value = issued_index.bind(value)
             if (
@@ -934,6 +937,7 @@ class VerificationOutputFormat(ReportOutputFormat):
         compact_criteria: bool = False,
         compact_sim: bool = False,
         managed_review_handoff: bool = False,
+        review_context: dict[str, Any] | None = None,
         evidence_index: EvidenceIndex | None = None,
         evidence_owner: str | None = None,
         report_name: str = "VerificationReport",
@@ -964,6 +968,9 @@ class VerificationOutputFormat(ReportOutputFormat):
             compact_report_help(self.schema)
         if evidence_index is not None:
             allow_assertion_ids(self.schema)
+            if compact_sim and review_context and managed_review_handoff and receipt_lookup:
+                self.recheck = ReviewObservations.from_scope(review_context, evidence_index)
+                self.recheck.offer(self.schema)
         self.schema["title"] = report_name
         self.criterion_references = GoalCriterionGuard(
             required_criteria or {}, coverage_labels=self.coverage_labels

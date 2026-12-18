@@ -414,20 +414,18 @@ class ObservedAgentInvocation:
                         self.task_record, self.parent.web.artifacts
                     )
                     evidence = None
+                    review = {}
                     if configuration.harness and configuration.harness.enables(
                         "automatic_evidence_binding"
                     ):
-                        evidence = EvidenceIndex.from_metadata(
-                            parse_review_context(self.task_record.contract.context).get(
-                                "issued_evidence"
-                            )
-                            if self.task_record and self.task_record.managed_by == "verification"
-                            else None
-                        )
+                        if self.task_record and self.task_record.managed_by == "verification":
+                            review = parse_review_context(self.task_record.contract.context)
+                        evidence = EvidenceIndex.from_metadata(review.get("issued_evidence"))
                     receipts = ReportReceiptQueries(journal.database, run.id)
                     middleware.append(
                         VerificationOutputFormat(
                             evidence_index=evidence,
+                            review_context=review,
                             evidence_owner=invocation.id,
                             receipt_lookup=receipts.known_ids,
                             command_inputs=receipts.command_inputs,

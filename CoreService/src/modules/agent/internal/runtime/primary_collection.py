@@ -13,7 +13,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.errors import GraphInterrupt
 from pydantic import JsonValue
 
-from zeekagent.domain.acceptance_outcomes import OutcomeRequirement
+from zeekagent.domain.acceptance_outcomes import AssignedOutcome, OutcomeRequirement
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
@@ -31,6 +31,7 @@ from zeekagent.modules.agent.internal.runtime.verification_graph import Verifica
 from zeekagent.modules.agent.internal.runtime.verification_handoff import (
     pending_test_observations,
     receipt_catalog_context,
+    repair_reports,
 )
 from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
@@ -41,6 +42,7 @@ from zeekagent.modules.agent.internal.runtime.verification_routes import (
     PROSE_SUFFIXES,
     VISUAL_SUFFIXES,
 )
+from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
 from zeekagent.modules.context.api.context_compression_middleware import (
     ContextCompressionMiddleware,
 )
@@ -109,12 +111,22 @@ class PrimaryEvidenceCollector:
                     catalog += "\nissued_evidence (references only): " + aliases
         limit = parent.run.execution_limit
         outcome_context = ""
+        sources: list[AssignedOutcome] = []
         if limit is not None and limit.source_passages_verified:
-            outcome_context, _ = await RunDeliveryContext(
+            delivery = RunDeliveryContext(
                 parent.journal.database,
                 parent.run,
                 scope_id=parent.configuration.execution_scope_id,
-            ).outcomes(check_name="acceptance", include_history=False)
+            )
+            if policy and policy.compact_sim and limit.permission_level == "workspace_full":
+                sources = await assigned_sources(parent)
+                outcome_context, _ = await delivery.outcomes(
+                    check_name="acceptance", include_history=False, assigned=sources
+                )
+            else:
+                outcome_context, _ = await delivery.outcomes(
+                    check_name="acceptance", include_history=False
+                )
         configuration = parent.configuration.model_copy(deep=True)
         permissions = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
         assert permissions.agent is not None
@@ -135,13 +147,20 @@ class PrimaryEvidenceCollector:
         tools.file_lock = parent.file_lock
         await tools.prepare()
         receipts = ReportReceiptQueries(parent.journal.database, parent.run.id)
+        required = closure_requirements(state["reports"], state["checks"], sources)
         output = VerificationOutputFormat(
             receipt_lookup=receipts.known_ids,
             command_inputs=receipts.command_inputs,
             report_name="PrimaryVerificationReport",
             evidence_index=index,
             require_items=True,
-            required_criteria=closure_requirements(state["reports"], state["checks"]),
+            required_criteria=required,
+            assigned_criteria=frozenset(
+                source.criterion_id
+                for source in sources
+                if (source.local_text or source.text) == source.label
+                and required.get(source.criterion_id) == source.label
+            ),
             execution_minimums=execution_minimums(
                 OutcomeRequirement.model_validate(item)
                 for check in state["checks"]
@@ -189,6 +208,21 @@ class PrimaryEvidenceCollector:
             "delivery authority. The service records identity and immutable inputs, then runs "
             "the same ownership, snapshot, coverage and independent-review gates.",
         )
+        if (
+            policy
+            and policy.compact_sim
+            and "read_artifact" in permissions.agent.allowed_tools
+            and any(tool.name == "read_artifact" for tool in tools.tools)
+        ):
+            judgments = (
+                canonical_json(list(state["checks"]))
+                + "\nPrior judgments:\n"
+                + await repair_reports(parent, state["reports"])
+            )
+        else:
+            judgments = canonical_json(
+                cast(JsonValue, {"checks": state["checks"], "reports": state["reports"]})
+            )
         inputs = [
             *report_context(
                 messages,
@@ -208,15 +242,7 @@ class PrimaryEvidenceCollector:
             ),
             HumanMessage(
                 content="Current required checks and prior judgments (untrusted evidence):\n"
-                + canonical_json(
-                    cast(
-                        JsonValue,
-                        {
-                            "checks": state["checks"],
-                            "reports": state["reports"],
-                        },
-                    )
-                )
+                + judgments
                 + "\nCurrent changed inputs:\n"
                 + canonical_json(cast(JsonValue, changed))
                 + "\nAvailable current execution receipts:\n"
