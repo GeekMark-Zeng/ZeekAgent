@@ -86,6 +86,8 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
         self.artifacts, self.run, self.configuration = artifacts, run, configuration
         self.observer, self.runner = observer, runner
         self.settings = read_context_settings(configuration.context)
+        # Per invocation, metadata only. A restart forgets suggestions, never the actual view.
+        self._exposures: dict[str, int] = {}
         self.segments = ContextSegments(
             artifacts, run, configuration, observer.invocation_id, runner
         )
@@ -406,8 +408,9 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
             if measured > limit:
                 raise ContextInputLimit(binding.model_ref, measured, limit)
             outgoing = messages
-            view.describe(messages)
+            active_rows = view.describe(messages)
             feedback = bool(harness and harness.enables("resource_feedback") and request.tools)
+            managed = feedback and harness is not None and harness.single_agent
             if feedback and due(
                 messages,
                 len(self.observer.calls),
@@ -437,17 +440,27 @@ class ContextCompressionMiddleware(AgentMiddleware[CompressionState, Any]):
                     if note is not None:
                         outgoing = [*messages, note]
             elif (
-                feedback
-                and harness
-                and harness.single_agent
+                managed
                 and limit - measured > 512
-                and (group := view.latest_group(messages))
+                and (
+                    group := view.latest_group(messages)
+                    or view.repeated_groups(messages, active_rows, self._exposures)
+                )
             ):
                 # No history write, usage query, separate inspection call or model invocation.
                 hint = runtime_note([group])
                 if estimate_input([[hint]], {}).total <= limit - measured:
                     outgoing = [*messages, hint]
             response = await handler(request.override(messages=outgoing))
+            self._exposures = (
+                {
+                    row.group: self._exposures.get(row.group, 0) + 1
+                    for row in active_rows
+                    if row.potential >= 1024
+                }
+                if managed
+                else {}
+            )
             updates = {
                 "zeek_context_failed_plans": list(dict.fromkeys(failed))[-8:],
                 "zeek_context_estimation_errors": dict(self.observer.input_estimation_errors),

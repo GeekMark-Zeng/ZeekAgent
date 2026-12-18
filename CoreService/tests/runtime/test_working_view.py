@@ -19,6 +19,63 @@ def tool_contents(payload):
     return [r["content"] for r in payload["messages"] if r["role"] == "tool"]
 
 
+async def test_repeated_large_source_can_be_released_below_capacity_without_an_inspection(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    source = "Confidential source line with a unique payroll rule.\n" * 165
+    (tmp_path / "project/file.txt").write_text(source)
+    hints = []
+    requests = []
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        requests.append(payload)
+        index = len(requests)
+        tail = str(payload["messages"][-1]["content"])
+        if "repeated groups" in tail:
+            hints.append(index)
+            assert "Confidential" not in tail
+            group = re.search(r"(G[0-9a-f]+) sources", tail)
+            revision = re.search(r"revision (W[0-9a-f]+)", tail)
+            assert group and revision
+            action = (
+                "manage_context",
+                {
+                    "action": "archive",
+                    "revision": revision[1],
+                    "groups": [group[1]],
+                },
+            )
+        elif index == 1:
+            action = ("read_file", {"path": "file.txt"})
+        elif index < 7:
+            action = ("list_directory", {"path": ".", "limit": index})
+        else:
+            return chat_stream()
+        return tool_stream([action]).replace('"call_0"', f'"action_{index}"')
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": OBJECTIVE}]},
+            harness_mode="sim",
+            development_action="new",
+        ),
+        "repeated-input",
+    )
+    await driver.execute(await runs.claim("context-test"))
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded" and run.checkpoint_sync == "confirmed"
+    assert len(requests) == 7 and hints == [5]
+    assert "Confidential" in tool_contents(requests[4])[0]
+    assert json.loads(tool_contents(requests[-1])[0])["kind"] == "archived"
+    assert "repeated groups" not in str(requests[-1]["messages"])
+
+
 async def test_sim_can_archive_a_large_result_immediately_then_restore_without_rereading(
     execution, tmp_path
 ):

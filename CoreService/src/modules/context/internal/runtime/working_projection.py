@@ -61,9 +61,9 @@ class WorkingProjection:
         present = {item.id for item in messages if item.id}
         return [row for row in self.candidates if present.issuperset(row.source_ids)]
 
-    def describe(self, messages: Sequence[AnyMessage]) -> None:
+    def describe(self, messages: Sequence[AnyMessage]) -> list[Candidate]:
         if not self.diagnostics:
-            return
+            return []
         rows = self.inventory(messages)
         details = self.diagnostics[0].details
         # A provider overflow can dispatch again with fewer categories in the same request.
@@ -76,6 +76,28 @@ class WorkingProjection:
         details["reclaimable_chars"] = sum(row.characters for row in rows)
         details["reclaimable_tokens_estimate"] = sum(categories.values())
         details.update(categories)
+        return rows
+
+    def repeated_groups(
+        self, messages: Sequence[AnyMessage], rows: Sequence[Candidate], sent: dict[str, int]
+    ) -> str:
+        """Offer a one-time choice after three consecutive inputs, even with a large window."""
+        if not messages or not isinstance(messages[-1], ToolMessage) or not sent:
+            return ""
+        repeated = nlargest(
+            3,
+            (row for row in rows if sent.get(row.group) == 3),
+            key=lambda row: row.potential,
+        )
+        if not repeated:
+            return ""
+        lines = ", ".join(f"{row.group} {row.category} ~{row.potential}" for row in repeated)
+        revision = self.diagnostics[0].details["revision"]
+        return (
+            f"manage_context revision {revision}; repeated groups (3 prior inputs, "
+            f"estimated tokens per input): {lines}. "
+            "If finished, archive or summarize. Keep useful evidence."
+        )
 
     def directory(self, messages: Sequence[AnyMessage]) -> str:
         if not self.diagnostics:
