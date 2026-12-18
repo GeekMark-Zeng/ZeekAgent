@@ -391,7 +391,12 @@ async def primary_evidence(
         command_entry=assigned_cli_entry(sources, changed),
     )
     report, inspections = await verify_inspections(
-        parent, report, parent.observer.invocation_id, snapshot, manifest=after
+        parent,
+        report,
+        parent.observer.invocation_id,
+        snapshot,
+        manifest=after,
+        intent=state["intent"],
     )
     report = require_source_evidence(report, sources, inspections)
     if report.status != "passed":

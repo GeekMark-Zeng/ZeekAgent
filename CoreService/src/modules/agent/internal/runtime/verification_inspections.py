@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.verification import VerificationReport, inspection_key
+from zeekagent.modules.agent.internal.runtime.direct_intent import literal_document
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.review_sources import visible_tool_messages
 from zeekagent.modules.agent.internal.runtime.verification_delta import review_evidence
@@ -116,6 +117,52 @@ def inspected_paths(
     return covered
 
 
+def _check_document(
+    report: VerificationReport, literal: tuple[str, str, str], manifest: FileManifest | None
+) -> VerificationReport:
+    requirement, path, text = literal
+    target = (
+        next((item for item in manifest.files if item.path == path), None) if manifest else None
+    )
+    if not target or not any(
+        item.requirement == requirement and path in item.dependency_paths
+        for item in report.acceptance_items
+    ):
+        reason = f"Verify the requested text in the current {path} and cite that file."
+        status = "blocked"
+    elif any(
+        target.digest == content_digest((text + end).encode(encoding))
+        for encoding in ("utf-8", "utf-8-sig")
+        for end in ("", "\n", "\r\n")
+    ):
+        return report
+    else:
+        reason = f"The saved text in {path} does not match the literal in the original request."
+        status = "failed"
+    updates: dict[str, Any] = {"status": status, "evidence": reason}
+    affected = report.affected_paths
+    if status == "failed":
+        updates["failure_origin"] = "product"
+        if path not in affected and len(affected) < 256:
+            affected = [path, *affected]
+    items = [
+        item.model_copy(update=updates) if item.requirement == requirement else item
+        for item in report.acceptance_items
+    ]
+    return report.model_copy(
+        update={
+            "status": status,
+            "summary": reason,
+            "user_answer": None,
+            "affected_paths": affected,
+            "acceptance_items": items,
+            "findings": [reason, *report.findings]
+            if len(report.findings) < 64
+            else report.findings,
+        }
+    )
+
+
 async def verify_inspections(
     parent: "FileToolMiddleware",
     report: VerificationReport,
@@ -126,13 +173,29 @@ async def verify_inspections(
     inline_paths: tuple[str, ...] | list[str] = (),
     artifact: tuple[str, str, int] | None = None,
     inspect_execution_sources: bool = False,
+    intent: dict[str, Any] | None = None,
 ) -> tuple[VerificationReport, dict[str, list[str]]]:
+    literal = literal_document(intent) if report.status == "passed" else None
+    if literal and not parent.configuration.single_agent:
+        literal = None
+    if not literal and not getattr(parent.run, "execution_limit", None):
+        return report, {}
+    if literal:
+        if manifest is None and parent.mutations is not None:
+            reference = await PipelineSnapshots(parent).manifest_reference(snapshot)
+            manifest = await asyncio.to_thread(
+                parent.mutations.writes.store.read_manifest, reference
+            )
+        report = _check_document(report, literal, manifest)
+        if report.status != "passed":
+            return report, {}
+        inspect_execution_sources = True
     claims = [
         i
         for i in report.acceptance_items
         if i.status == "passed" and (i.evidence_kind == "inspection" or inspect_execution_sources)
     ]
-    if not claims or not getattr(parent.run, "execution_limit", None):
+    if not claims:
         return report, {}
     covered = set(inline_paths)
     remaining = {p for item in claims for p in item.dependency_paths} - covered

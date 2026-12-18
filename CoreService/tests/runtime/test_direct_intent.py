@@ -5,10 +5,12 @@ import json
 import pytest
 
 from tests.integrations.test_models import chat_stream
+from tests.runtime.test_adaptive_verification import submission
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_verification_pipeline import configure, schema_name
 from zeekagent.domain.runs import TurnCreate
 
 
@@ -191,3 +193,74 @@ async def test_single_literal_document_creation_keeps_the_exact_outcome_without_
     assert phase.intent.needs_verification and outcome.kind == "documentation"
     assert outcome.requirement == text
     assert "write_file" in {tool["function"]["name"] for tool in calls[0]["tools"]}
+
+
+@pytest.mark.parametrize(
+    ("use_main", "write_path", "content", "read_path", "expected"),
+    [
+        (True, "note.md", "Release ready\r\n", "note.md", "main"),
+        (False, "note.md", "Release ready", "note.md", "independent"),
+        (True, "note.md", "Release deferred", "note.md", "failed"),
+        (False, "note.md", "Release ready\nAn extra condition.", "note.md", "failed"),
+        (True, "copy.md", "Release ready", "copy.md", "failed"),
+        # A different file never proves the main claim. An independent reviewer can
+        # still see the complete service-issued patch for note.md on this snapshot.
+        (True, "note.md", "Release ready", "file.txt", "independent"),
+    ],
+)
+async def test_literal_document_requires_the_current_requested_text_and_its_own_readback(
+    execution, tmp_path, use_main, write_path, content, read_path, expected
+):
+    session = await configure(execution, tmp_path, checks=[], max_repairs=0)
+    runs, driver, _, _, path, settings = execution
+    settings["settings"]["pipeline"]["intent"] = "auto"
+    path.write_text(json.dumps(settings))
+    text = 'Create note.md with the text "Release ready".'
+    proposal = submission(paths=[write_path])
+    proposal["report"]["acceptance_items"][0].update(
+        evidence_kind="inspection", requirement=text, evidence="The document says Release ready."
+    )
+    main = reviews = 0
+
+    async def respond(payload):
+        nonlocal main, reviews
+        assert schema_name(payload) != "IntentDecision"
+        if schema_name(payload) == "VerificationReport":
+            reviews += 1
+            if reviews == 1:
+                return tool_stream([("read_file", {"path": read_path})])
+            return json_stream(proposal["report"])
+        main += 1
+        if main == 1:
+            return tool_stream([("write_file", {"path": write_path, "content": content})])
+        if use_main and main == 2:
+            return tool_stream([("read_file", {"path": read_path})])
+        if use_main and main == 3:
+            return tool_stream([("submit_verification", proposal)])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": text}]},
+            harness_mode="sim",
+            development_action="new",
+        ),
+        "literal-document",
+    )
+    await driver.execute(await runs.claim("literal-document"))
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded", run.reason
+    result = next(p for p in reversed(run.phases) if p.phase == "verify")
+    check = result.details["reports"]["acceptance"]
+    if expected != "failed":
+        assert result.status == "completed"
+        assert result.details["verification_executor"] == expected
+        assert list(check["inspections"].values()) == [["note.md"]]
+        if use_main and expected == "independent":
+            assert result.details["verification_route"]["reasons"] == ["main_receipts_invalid"]
+    else:
+        assert result.status == "failed"
+        assert reviews >= 2
+        assert "note.md" in check["report"]["summary"]

@@ -416,7 +416,8 @@ class VerificationStage:
         policy = await self.policy()
         run = self.parent.run
         selected = state.get("checks", [check.model_dump(mode="json")])
-        sources = await assigned_sources(self.parent) if source_review(check.name, selected) else []
+        reviews_source = source_review(check.name, selected)
+        sources = await assigned_sources(self.parent) if reviews_source else []
         command_entry = assigned_cli_entry(sources, state["changed_paths"])
         document = (
             scoped_document_review(run, sources)
@@ -824,6 +825,7 @@ class VerificationStage:
                 inline_paths=inline_paths,
                 artifact=artifact,
                 inspect_execution_sources=bool(browser_audits),
+                intent=state.get("intent") if reviews_source else None,
             )
             limit = run.execution_limit
             unobserved = (

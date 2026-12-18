@@ -1,6 +1,7 @@
 """Conservative complete requests that need no independent classification call."""
 
 import re
+from typing import Any
 
 from zeekagent.domain.acceptance_outcomes import UserOutcome
 from zeekagent.domain.pipeline import IntentDecision
@@ -37,7 +38,7 @@ _WORD = r"""["'\u201c\u2018\u300c][\w -]{1,48}["'\u201d\u2019\u300d]"""
 _CREATE_DOCUMENT = re.compile(
     rf"(?:(?:please )?create +(?P<en>{_FILE}) +with (?:the )?text +"
     rf"|(?:\u8bf7)?(?:\u521b\u5efa|\u65b0\u5efa) *(?P<zh>{_FILE}) *[,\uff0c] *\u5185\u5bb9\u4e3a *)"
-    r'(?:"[\w -]{1,96}"|\u201c[\w -]{1,96}\u201d)',
+    r'(?P<quoted>"[\w -]{1,96}"|\u201c[\w -]{1,96}\u201d)',
     re.I,
 )
 _REPLACEMENT = re.compile(
@@ -55,6 +56,24 @@ _RISKY = re.compile(
     r"\u6062\u590d|\u5220\u9664|\u5ba1\u67e5|\u9a8c\u6536|\u9a8c\u8bc1|\u6d4b\u8bd5",
     re.I,
 )
+
+
+def _sentence(text: str) -> str:
+    return text.strip().removesuffix(".").removesuffix("\u3002")
+
+
+def literal_document(intent: dict[str, Any] | None) -> tuple[str, str, str] | None:
+    """Recover the path and text from the frozen request, never the proposed evidence."""
+    if not intent or intent.get("reason") != DOCUMENT:
+        return None
+    outcomes = intent.get("acceptance_outcomes", [])
+    if len(outcomes) != 1:
+        return None
+    text = outcomes[0]["requirement"]
+    match = _CREATE_DOCUMENT.fullmatch(_sentence(text))
+    if not match:
+        return None
+    return text, match["en"] or match["zh"], match["quoted"][1:-1]
 
 
 def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | None:
@@ -75,7 +94,7 @@ def direct_decision(text: str, config: RunConfiguration) -> IntentDecision | Non
         or len(text) > 384
     ):
         return None
-    request = text.strip().removesuffix(".").removesuffix("\u3002")
+    request = _sentence(text)
     question = request.casefold().rstrip("?\uff1f")
     if _PREVIOUS.fullmatch(question) or (policy.sim and question in _SELF):
         return IntentDecision(
