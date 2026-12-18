@@ -60,6 +60,8 @@ reviewed: 2026-12-18
 
 极简复核缩短报告字段的帮助文字。只有当前获准、已经观察到的事实可以关联到正式要求。唯一可逐句完整对应的执行证据可由服务直接关联。涉及改写、含糊对应或覆盖不全时仍需复核者明确判断。可以在补场景的同一次请求中提交逐段原文归属。只需修正归属时，模型得到冻结观察和未归属原文，不再重发整批工具输出。失败、受阻和过期的证据继续按原条件处理。
 
+主任务取证和报告纠正可复用本次输入中完整保留的产物读段。服务按产物标识、摘要、总长度和字符区间核对原文，只有逐字一致且减少输入时才引用完整读段。失败、预览、调用或结果对应不唯一以及存在额外字段的读段保持原样。被裁剪的源文件预览不能作为完整读段。此处理不修改工具历史、检查点和验收结论，也不算模型主动调用 `manage_context`。
+
 修复阶段直接显示缺陷、受阻项及受影响的文件。较长的已通过记录按项列出来源，原始证据可由当前主任务按需读取。缺少读取能力时保留完整输入。详见[执行与修复](../../implementation/core-service/single-execution.md#缩短明确请求的路径)。
 
 [证据索引](../../../CoreService/src/modules/agent/internal/runtime/evidence_index.py)仅缩短有唯一对应关系的引用。验证器仍核对当前输入、进程结果、测试名称、执行主体、浏览器步骤和业务断言。缺失、过期、跨域和矛盾证据不能自动补成通过。提交独立复核前的[证据检查](../../../CoreService/src/modules/agent/internal/runtime/evidence_readiness.py)对明显缺口给出一次有范围的反馈。它不能证明任意业务语义或替代独立测试。详见[验收策略](../../implementation/core-service/goal-verification.md)。
@@ -73,6 +75,8 @@ reviewed: 2026-12-18
 [单 Agent 开发对照](../../archive/verification/shared/sim-single-agent-2026-12-17.md)记录七个场景的五组配对、同名错单拦截、独立复核和版本 1 写入后的真实恢复。
 
 [极简模式请求与证据对照](../../archive/verification/shared/sim-request-evidence-2026-12-18.md)记录工具选择、重复输入提醒、修复和验收引用的实测效果，区分离线开销与真实模型表现。
+
+[会议室任务实测](../../archive/verification/shared/terra-sim-2026-12-18c.md)按首次提交前后拆分真实用量，对照模型主动整理、取证输入复用和正式验收结果。
 
 数据库沿用 `current-26`。旧配置没有模式时保持原来的序列化与运行语义。不能识别的策略版本拒绝恢复。通过 `ZEEK_HARNESS_DISABLED` 按逗号分隔停用 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding` 和 `simplified_execution`。新任务按服务能力决定入口，明确选择暂不可用的极简时告知用户。既有任务从已保存的策略继续，恢复不得重做已完成的操作。
 
