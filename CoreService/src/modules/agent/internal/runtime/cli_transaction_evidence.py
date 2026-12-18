@@ -4,7 +4,8 @@ import ast
 import asyncio
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from functools import lru_cache
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -244,6 +245,18 @@ def _interpreter(expr: ast.expr, aliases: set[str]) -> bool:
     )
 
 
+def _resolved_base(node: ast.expr) -> ast.expr:
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "resolve"
+        and not node.args
+        and not node.keywords
+    ):
+        return node.func.value
+    return node
+
+
 def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
     """Resolve only Path(__file__).with_name(<literal sibling>), without executing code."""
     if (
@@ -254,14 +267,7 @@ def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
         and not node.keywords
     ):
         node = node.args[0]
-    if (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "resolve"
-        and not node.args
-        and not node.keywords
-    ):
-        node = node.func.value
+    node = _resolved_base(node)
     if not (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -274,7 +280,7 @@ def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
         and not any(char in name for char in "/\\:\x00")
     ):
         return None
-    base = node.func.value
+    base = _resolved_base(node.func.value)
     if (
         isinstance(base, ast.Call)
         and isinstance(base.func, ast.Name)
@@ -337,11 +343,81 @@ def _command_prefixes(
             and node.lineno > prefixes[arg.id].lineno
         }
     )
+    diagnostics = _launch_diagnostics(method, uses)
     for node in ast.walk(method):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node not in uses:
+        if (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node not in uses
+            and node not in diagnostics
+        ):
             prefixes.pop(node.id, None)
     # Do not allow a list to be passed to another helper, indexed, or rebound.
     return {expr: prefixes[name.id].elts for name, expr in uses.items() if name.id in prefixes}
+
+
+def _launch_diagnostics(method: ast.FunctionDef, uses: dict[ast.Name, ast.expr]) -> set[ast.Name]:
+    """A subsequent top-level unittest failure message cannot change an earlier launch."""
+    if not uses:
+        return set()
+    last_use = max(name.lineno for name in uses)
+    return {
+        entry
+        for statement in method.body
+        if statement.lineno > last_use
+        and isinstance(statement, ast.Expr)
+        and isinstance(call := statement.value, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and isinstance(call.func.value, ast.Name)
+        and call.func.value.id == "self"
+        and call.func.attr == "assertEqual"
+        and len(call.args) == 3
+        and isinstance(call.args[2], ast.Tuple)
+        for entry in call.args[2].elts
+        if isinstance(entry, ast.Name)
+    }
+
+
+def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
+    """Accept one fresh list, optional literal list extensions and one final return."""
+    if not isinstance(last := method.body[-1], ast.Return):
+        return None
+    if len(method.body) == 1 and isinstance(last.value, (ast.List, ast.Tuple)):
+        return last.value.elts
+    first = method.body[0]
+    if not (
+        isinstance(last.value, ast.Name)
+        and isinstance(first, ast.Assign)
+        and len(first.targets) == 1
+        and isinstance(first.targets[0], ast.Name)
+        and first.targets[0].id == last.value.id
+        and isinstance(first.value, ast.List)
+    ):
+        return None
+    name = last.value.id
+    for statement in method.body[1:-1]:
+        if isinstance(statement, ast.If) and not statement.orelse and len(statement.body) == 1:
+            statement = statement.body[0]
+        if not (
+            isinstance(statement, ast.AugAssign)
+            and isinstance(statement.target, ast.Name)
+            and statement.target.id == name
+            and isinstance(statement.op, ast.Add)
+            and isinstance(statement.value, ast.List)
+        ):
+            return None
+    if any(
+        isinstance(node, ast.NamedExpr)
+        or (
+            isinstance(node, ast.Name)
+            and node.id == name
+            and isinstance(node.ctx, ast.Load)
+            and node is not last.value
+        )
+        for node in ast.walk(method)
+    ):
+        return None
+    return first.value.elts
 
 
 def _argv_builders(
@@ -355,19 +431,22 @@ def _argv_builders(
     for name, method in methods.items():
         positional = method.args.posonlyargs + method.args.args
         if (
-            defined[name] != 1
-            or method.decorator_list
+            method.decorator_list
             or not positional
             or positional[0].arg != "self"
-            or len(method.body) != 1
-            or not isinstance(stmt := method.body[0], ast.Return)
-            or not isinstance(stmt.value, (ast.List, ast.Tuple))
-            or len(stmt.value.elts) < 2
+            or not (prefix := _returned_prefix(method))
+            or len(prefix) < 2
         ):
             continue
         bindings = _bindings(method)
-        if bindings and bindings["self"] == 1 and protected.isdisjoint(bindings):
-            candidates[name] = stmt.value.elts
+        # Function-local bindings (e.g. "args" inside self.args) do not replace the method.
+        if (
+            bindings
+            and defined[name] == bindings[name]
+            and bindings["self"] == 1
+            and protected.isdisjoint(bindings)
+        ):
+            candidates[name] = prefix
     if not candidates:
         return {}
     for node in ast.walk(tree):
@@ -380,6 +459,94 @@ def _argv_builders(
         ):
             return {}
     return candidates
+
+
+def _fixture_prefixes(
+    tree: ast.Module,
+    owner: ast.ClassDef,
+    defined: Counter[str],
+    protected: set[str],
+) -> dict[ast.expr, list[ast.expr]]:
+    """Only fresh setUp lists used exclusively as the left side of list addition."""
+    if len(owner.bases) != 1 or owner.keywords or defined["unittest"] != 1:
+        return {}
+    base = owner.bases[0]
+    if not (
+        isinstance(base, ast.Attribute)
+        and base.attr == "TestCase"
+        and isinstance(base.value, ast.Name)
+        and base.value.id == "unittest"
+        and any(
+            isinstance(s, ast.Import)
+            and any(a.name == "unittest" and not a.asname for a in s.names)
+            for s in tree.body
+        )
+    ):
+        return {}
+    setups = [s for s in owner.body if isinstance(s, ast.FunctionDef) and s.name == "setUp"]
+    if len(setups) != 1 or defined["setUp"] != 1:
+        return {}
+    setup = setups[0]
+    bindings = _bindings(setup)
+    if (
+        not bindings
+        or bindings["self"] != 1
+        or setup.decorator_list
+        or not protected.isdisjoint(bindings)
+        or any(not isinstance(s, (ast.Expr, ast.Assign)) for s in setup.body)
+    ):
+        return {}
+    fields = {
+        target.attr: (target, statement.value.elts)
+        for statement in setup.body
+        if isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(target := statement.targets[0], ast.Attribute)
+        and isinstance(target.value, ast.Name)
+        and target.value.id == "self"
+        and isinstance(statement.value, ast.List)
+        and len(statement.value.elts) >= 2
+    }
+    if not fields:
+        return {}
+    reads = {
+        node.left: node
+        for node in ast.walk(owner)
+        if isinstance(node, ast.BinOp)
+        and isinstance(node.op, ast.Add)
+        and isinstance(node.left, ast.Attribute)
+        and node.left.attr in fields
+        and isinstance(node.left.value, ast.Name)
+        and node.left.value.id == "self"
+        and isinstance(node.right, ast.List)
+    }
+    attributes = {node.value for node in ast.walk(owner) if isinstance(node, ast.Attribute)}
+    if any(
+        isinstance(node, ast.Name) and node.id == "self" and node not in attributes
+        for node in ast.walk(owner)
+    ):
+        return {}
+    hooks = {"__dict__", "__getattribute__", "__setattr__", "__delattr__", "__class__"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            if node.attr in hooks or (node.attr == "setUp" and not isinstance(node.ctx, ast.Load)):
+                return {}
+            if node.attr in fields and node is not fields[node.attr][0] and node not in reads:
+                fields.pop(node.attr)
+        elif isinstance(node, ast.Name) and node.id in {
+            "getattr",
+            "setattr",
+            "delattr",
+            "vars",
+            "exec",
+            "eval",
+        }:
+            return {}
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+            node.name in fields or node.name in hooks
+        ):
+            return {}
+    return {expr: fields[left.attr][1] for left, expr in reads.items() if left.attr in fields}
 
 
 def _launch_args(
@@ -426,6 +593,18 @@ def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]
 def unittest_witness(
     entry: str, path: str, name: str, source: str, output: str, action: Mapping[str, Any]
 ) -> tuple[str, int] | None:
+    return _witness(entry, path, name, source, output, action, _class_launches)
+
+
+def _witness(
+    entry: str,
+    path: str,
+    name: str,
+    source: str,
+    output: str,
+    action: Mapping[str, Any],
+    analyze: Callable[[str, str, str, str], Callable[[str], int] | None],
+) -> tuple[str, int] | None:
     closed = action.get("closed_input_paths") or []
     if _unittest_args(action) is None or entry not in closed or path not in closed:
         return None
@@ -446,6 +625,13 @@ def unittest_witness(
     ):
         return None
     owner = owners.pop().split(".")[-2]
+    lookup = analyze(entry, path, source, owner)
+    count = lookup(short) if lookup else 0
+    return (entry, count) if count else None
+
+
+def _class_launches(entry: str, path: str, source: str, owner: str) -> Callable[[str], int] | None:
+    """Only the syntax analysis is reusable, never a verdict or receipt."""
     try:
         tree = ast.parse(source)
     except (ValueError, SyntaxError, RecursionError):
@@ -489,11 +675,10 @@ def unittest_witness(
     if len(classes) != 1 or classes[0].decorator_list:
         return None
     methods = {m.name: m for m in classes[0].body if isinstance(m, ast.FunctionDef)}
-    if short not in methods:
-        return None
     counts: dict[ast.FunctionDef, int] = {}
     protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
     builders = _argv_builders(tree, methods, defined, protected)
+    fixtures = _fixture_prefixes(tree, classes[0], defined, protected)
     native_tempfile = (
         defined["tempfile"] == 1
         and any(
@@ -527,6 +712,8 @@ def unittest_witness(
             and bindings["self"] == 1
         )
         total = 0
+        if bound:
+            prefixes.update(fixtures)
         for stmt in _test_body(method, native_tempfile):
             if isinstance(stmt, ast.FunctionDef):
                 # A declaration, callback, or rebound name proves no process launch.
@@ -566,17 +753,20 @@ def unittest_witness(
         counts[method] = min(2, total)
         return counts[method]
 
-    if not any(
-        isinstance(stmt, ast.Assert)
-        or isinstance(stmt, ast.Expr)
-        and isinstance(stmt.value, ast.Call)
-        and isinstance(stmt.value.func, ast.Attribute)
-        and stmt.value.func.attr.startswith("assert")
-        for stmt in _test_body(methods[short], native_tempfile)
-    ):
-        return None
-    count = launches(methods[short], set())
-    return (entry, count) if count else None
+    def lookup(short: str) -> int:
+        if short not in methods or not any(
+            isinstance(stmt, ast.Assert)
+            or isinstance(stmt, ast.Expr)
+            and isinstance(stmt.value, ast.Call)
+            and isinstance(stmt.value.func, ast.Attribute)
+            and stmt.value.func.attr.startswith("assert")
+            for stmt in _test_body(methods[short], native_tempfile)
+        ):
+            return 0
+        counts.clear()
+        return launches(methods[short], set())
+
+    return lookup
 
 
 def _verbose_unittest(action: Mapping[str, Any]) -> bool:
@@ -724,7 +914,10 @@ async def command_evidence(
         return report, {}
     results: Witnesses = {}
     files: dict[tuple[str, str], str] = {}
-    for pid, path, name in refs:
+    # Group adjacent tests from the same class. Keep at most one parsed module
+    # within this validation, so no workspace source is retained between reports.
+    analyze = lru_cache(maxsize=1)(_class_launches)
+    for pid, path, name in sorted(refs, key=lambda ref: (ref[1], ref[2], ref[0])):
         snapshot = actions[pid].get("before_snapshot_id")
         if (
             pid not in output
@@ -744,13 +937,14 @@ async def command_evidence(
         if not canonical or (pid, path, canonical) in results:
             continue
         if witness := await asyncio.to_thread(
-            unittest_witness,
+            _witness,
             entry,
             path,
             canonical,
             files[snapshot, path],
             output[pid],
             actions[pid],
+            analyze,
         ):
             results[pid, path, canonical] = witness
     return report, results

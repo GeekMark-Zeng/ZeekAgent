@@ -55,6 +55,33 @@ MEASURED = re.compile(
     re.I,
 )
 PERSIST = re.compile(r"replay|restart|relaunch|persist|reopen|rebuild|recover|resume|restore", re.I)
+IDEMPOTENCY = re.compile(r"\bidempoten(?:t|ce|cy)\b|\u5e42\u7b49", re.I)
+REJECT_CHANGED = re.compile(
+    r"\u540c(?:\u4e00)?\u952e\u4e0d\u540c(?:\u5185\u5bb9|\u53c2\u6570)\u62d2\u7edd"
+    r"|\breject\b.{0,36}\b(?:different (?:content|payload).{0,24}same key"
+    r"|same key.{0,24}different (?:content|payload))\b",
+    re.I,
+)
+SUCCESS_ONLY = re.compile(
+    r"\bonly successful\b|\bsuccessful (?:writes|requests) only\b"
+    r"|(?:\u4ec5|\u53ea)(?:\u5bf9|\u9650)?\u6210\u529f",
+    re.I,
+)
+REUSABLE_KEY = re.compile(
+    r"(?:^|[.!?;\n\u3002\uff1b])\s*(?:"
+    r"(?:failed|rejected) requests (?:do not|don't) (?:consume|reserve) (?:the |a )?key\b"
+    r"|\u5931\u8d25(?:\u7684)?\u8bf7\u6c42\u4e0d(?:\u4f1a)?\u5360\u7528(?:\u5e42\u7b49)?\u952e)",
+    re.I,
+)
+
+
+def _requires_key_identity(text: str) -> bool:
+    return bool(
+        IDEMPOTENCY.search(text)
+        and REJECT_CHANGED.search(text)
+        and not SUCCESS_ONLY.search(text)
+        and not REUSABLE_KEY.search(text)
+    )
 
 
 def _sizes(text: str) -> list[int]:
@@ -273,6 +300,20 @@ def readiness_gaps(
         and r.get("termination_reason") == "completed"
     }
     gaps = {}
+    if _requires_key_identity(request):
+        for path, body in files.items():
+            if (
+                path in changed
+                and PurePosixPath(path).name.casefold().startswith("readme")
+                and REUSABLE_KEY.search(body)
+            ):
+                gaps["request_identity"] = (
+                    f"{path} describes reuse after failure. Compare with the requested "
+                    "same-key rule. Check a valid but rejected operation after conditions "
+                    "change, both unchanged and with different content. Distinguish input "
+                    "errors and transient faults from a completed business decision."
+                )
+                break
     if MEASURE.search(request):
         outputs = [
             str(r.get("stdout", "")) + "\n" + str(r.get("stderr", "")) for r in rows.values()
@@ -390,17 +431,32 @@ async def check_readiness(
             and msg.additional_kwargs.get("zeek_turn_id") == parent.run.turn_id
             and not msg.additional_kwargs.get("zeek_runtime_context")
         )
-        needs_sources = any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE))
-        if needs_sources or _requires_browser(text, state.get("intent")):
+        needs_tests = any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE))
+        needs_receipts = needs_tests or _requires_browser(text, state.get("intent"))
+        needs_sources = needs_tests or _requires_key_identity(text)
+        if needs_sources or needs_receipts:
             from zeekagent.modules.agent.internal.runtime.verification_reuse import (
                 reusable_processes,
             )
 
             actions: dict[str, dict[str, Any]] = {}
             logs: dict[str, str] = {}
-            receipts = await reusable_processes(parent, snapshot, observations=(actions, logs))
+            receipts = (
+                await reusable_processes(parent, snapshot, observations=(actions, logs))
+                if needs_receipts
+                else {}
+            )
+            selected = (
+                changed
+                if needs_tests
+                else [
+                    path
+                    for path in changed
+                    if PurePosixPath(path).name.casefold().startswith("readme")
+                ]
+            )
             files = (
-                await asyncio.to_thread(_frozen_text, store, after, changed)
+                await asyncio.to_thread(_frozen_text, store, after, selected)
                 if needs_sources
                 else {}
             )

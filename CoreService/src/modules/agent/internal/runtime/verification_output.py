@@ -485,7 +485,14 @@ class ReportOutputFormat(StructuredOutputFormat):
                     token = report_correction.set(True)
                     try:
                         if patch_schema is not None:
-                            response = await report_only_response(request, handler, patch_schema)
+                            response = await report_only_response(
+                                request,
+                                handler,
+                                patch_schema,
+                                restrict_schema=scenarios.restrict_schema
+                                if self.compact_sim and scenarios is not None and scenarios.pending
+                                else None,
+                            )
                         elif (request.model.metadata or {}).get("zeek_capabilities"):
                             response = await StructuredOutputFormat.awrap_model_call(
                                 self, request, handler

@@ -46,11 +46,18 @@ async def report_only_response(
     request: ModelRequest[Any],
     handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     schema: type[BaseModel],
+    *,
+    restrict_schema: Callable[[dict[str, Any]], None] | None = None,
 ) -> ModelResponse[Any]:
     """Consume a correction result locally without changing graph-bound output tool names."""
     request = request.override(tools=[])
+    output = StructuredOutputFormat(schema, repair_locally=False)
+    if restrict_schema:
+        # Constrain this request's provider view. Keep the canonical validator and
+        # all evidence guards even for providers with no native schema support.
+        restrict_schema(output.schema)
     if (request.model.profile or {}).get("tool_calling") is True:
-        result = StructuredResultSchema(schema)
+        result = output.result_schema
         return await validated_json(
             request,
             handler,
@@ -60,9 +67,7 @@ async def report_only_response(
             result_tool=True,
             validate=result.validate,
         )
-    return await StructuredOutputFormat(schema, repair_locally=False).awrap_model_call(
-        request, handler
-    )
+    return await output.awrap_model_call(request, handler)
 
 
 class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):

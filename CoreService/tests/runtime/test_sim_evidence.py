@@ -357,6 +357,15 @@ async def test_one_scoped_patch_can_attribute_repaired_scenarios_without_changin
     prompt = "\n".join(m.text for m in calls[1].messages)
     assert source in prompt and "item_index" in prompt
     assert ("observation_ref" in prompt) == (not mapped)
+    if case == "mapped":
+        validator = Draft202012Validator(calls[1].tools[0]["function"]["parameters"])
+        change = {"item_index": 0, "assertion_ids": [code], "scenario_index": 0}
+        patch = {"bindings": [change], "scenarios": [scenario], "source_bindings": [[0], [1]]}
+        assert validator.is_valid(patch)
+        # The second observation can be cited for the source, but is already settled.
+        other = {**change, "item_index": 1}
+        assert not validator.is_valid({**patch, "bindings": [other]})
+        assert not validator.is_valid({**patch, "bindings": [change, other]})
     if repair_map:
         assert [t["function"]["name"] for t in calls[2].tools] == ["AssignedSourcePatch"]
         retry = "\n".join(m.text for m in calls[2].messages)

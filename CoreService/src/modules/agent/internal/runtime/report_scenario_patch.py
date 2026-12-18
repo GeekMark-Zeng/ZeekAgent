@@ -172,6 +172,16 @@ class ObservationScenarioGuard:
             return MappedScenarioPatch
         return AssignedScenarioPatch if self.assignment else ObservationScenarioPatch
 
+    def restrict_schema(self, schema: dict[str, Any]) -> None:
+        """Already observed items may support the assignment, but cannot be patched."""
+        properties = schema["properties"]
+        binding = schema["$defs"]["ScenarioBinding"]["properties"]
+        binding["item_index"]["enum"] = sorted(self.sites)
+        properties["bindings"].update(minItems=len(self.sites), maxItems=len(self.sites))
+        if self.assignment and "source_bindings" in properties:
+            passages = len(source_passages(self.assignment))
+            properties["source_bindings"].update(minItems=passages, maxItems=passages)
+
     def context(self) -> dict[str, Any]:
         assert self.original is not None
         parts = source_passages(self.assignment) if self.assignment else []

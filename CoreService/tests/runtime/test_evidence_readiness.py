@@ -47,6 +47,46 @@ def inspect(request, *, actions=None, script=SCRIPT, log=LOG, docs="", stdout=""
 
 
 @pytest.mark.parametrize(
+    "request_text,docs,conflict",
+    [
+        (
+            "\u91cd\u590d\u8bf7\u6c42\u5e42\u7b49\uff0c\u540c\u952e\u4e0d\u540c\u5185\u5bb9\u62d2\u7edd\u3002",
+            "\u5931\u8d25\u8bf7\u6c42\u4e0d\u4f1a\u5360\u7528\u952e\uff0c\u53ef\u4fee\u6b63\u540e\u91cd\u8bd5\u3002",
+            True,
+        ),
+        (
+            "Requests are idempotent. Reject different content with the same key.",
+            "Failed requests do not consume the key.",
+            True,
+        ),
+        (
+            "Make only successful requests idempotent. Reject different content with the same key.",
+            "Failed requests do not consume the key.",
+            False,
+        ),
+        ("Use idempotency keys.", "Failed requests do not consume the key.", False),
+        (
+            "Idempotent. Reject reuse of the same key with different content.",
+            "Invalid input and storage failures do not consume the key.",
+            False,
+        ),
+        (
+            "Idempotent. Reject reuse of the same key with different content.",
+            "Store the business refusal. Reject different content for this key.",
+            False,
+        ),
+    ],
+)
+def test_readiness_flags_a_narrower_replay_contract_without_deciding_the_verdict(
+    request_text, docs, conflict
+):
+    gaps = inspect(request_text, docs=docs)
+    assert ("request_identity" in gaps) == conflict
+    if conflict:
+        assert "room/README.md" in gaps["request_identity"]
+
+
+@pytest.mark.parametrize(
     "fault", ["reconnect", "no_log", "failed", "disabled", "other_entry", "none"]
 )
 def test_restart_requires_an_executed_named_test_with_real_cli_launches(fault):
