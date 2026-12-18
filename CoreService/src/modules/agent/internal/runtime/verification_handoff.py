@@ -1,7 +1,7 @@
 """Share a bounded implementation handoff without inheriting the parent's conversation."""
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage
 from pydantic import JsonValue
@@ -301,6 +301,95 @@ def _missing_commands(missing: dict[str, set[str]]) -> str:
         "asserts the requested inputs, completed work and measured result. Repeating a bare "
         "command cannot supply that citation. Keep unsupported "
         "outcomes blocked.\n"
+    )
+
+
+def _repair_index(reports: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Preserve unresolved observations verbatim. Never treat an index as a new receipt."""
+    result = {}
+    for name, entry in reports.items():
+        report = entry["report"]
+        if entry.get("failure") or entry.get("stale"):
+            result[name] = entry
+            continue
+        pending = []
+        previous = []
+        for item in report.get("acceptance_items", []):
+            if item["status"] != "passed":
+                pending.append(item)
+            else:
+                previous.append(
+                    {
+                        key: item[key]
+                        for key in (
+                            "requirement",
+                            "criterion_id",
+                            "coverage_id",
+                            "obligation_id",
+                            "dependency_paths",
+                            "process_ids",
+                        )
+                        if key in item
+                    }
+                )
+        result[name] = {
+            key: value
+            for key, value in entry.items()
+            if key
+            not in {
+                "report",
+                "receipts",
+                "inspections",
+                "snapshot",
+                "check_digest",
+                "configuration_digest",
+                "dependency_digest",
+            }
+        }
+        result[name]["report"] = {
+            **{k: v for k, v in report.items() if k not in {"acceptance_items", "user_answer"}},
+            "unresolved": pending,
+            "previously_passed": previous,
+        }
+    return result
+
+
+async def repair_reports(parent: "FileToolMiddleware", reports: dict[str, dict[str, Any]]) -> str:
+    """Keep the complete repair input available only to this run's main execution."""
+    from zeekagent.modules.context.api.context_artifacts import publish_context_artifact
+
+    original = canonical_json(cast(JsonValue, reports))
+    config = parent.configuration
+    if (
+        not config.harness
+        or not config.harness.compact_sim
+        or config.execution_scope_id
+        or config.task_binding
+        or config.workflow
+        or not config.model_binding
+        or not config.model_binding.profile.tool_calling
+        or len(original) < 2048
+    ):
+        return original
+    focused = canonical_json(_repair_index(reports))
+    if len(focused) + 512 >= len(original) or not await parent.feedback.permitted(
+        {"read_artifact"}
+    ):
+        return original
+    owner = parent.observer.invocation_id
+    artifact = await publish_context_artifact(
+        parent.web.artifacts,
+        parent.run,
+        owner,
+        f"repair-reports:{parent.run.generation}:{owner}:" + content_digest(original),
+        original.encode("utf-8"),
+        "task_history",
+    )
+    return (
+        focused
+        + "\nPrevious passes are an index only. Recheck affected inputs. Read omitted evidence "
+        "as needed with read_artifact before relying on details:\n"
+        + canonical_json({"report_artifact_id": artifact.id, "characters": len(original)})
     )
 
 
