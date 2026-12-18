@@ -186,6 +186,20 @@ async def test_sim_preloads_artifact_readback_for_command_results(execution, tmp
     assert replies(calls[1])[0]["exit_code"] == 0
 
 
+async def test_sim_can_read_a_new_preview_without_an_intermediate_lookup(execution, tmp_path):
+    session = await workspace_session(execution, tmp_path / "project")
+    calls = await execute(
+        execution,
+        session,
+        mode="sim",
+        actions=[[("search_tools", {"query": "run_browser", "include_schema": True})]],
+    )
+    (preview,) = replies(calls[1])
+    assert preview["truncated"] and preview["artifact_id"]
+    assert "read_artifact" in names(calls[1])
+    assert "run_browser" not in names(calls[1])
+
+
 async def test_first_request_estimates_drop_without_changing_the_task_or_output_capacity(
     execution, tmp_path
 ):

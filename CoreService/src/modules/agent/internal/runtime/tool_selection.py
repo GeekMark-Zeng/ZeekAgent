@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
+from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
 from zeekagent.modules.agent.internal.runtime.verification_context import primary_report_owner
 
@@ -139,6 +140,28 @@ def browser_entry(request: ModelRequest[Any]) -> bool:
     )
 
 
+def needs_readback(source: "FileToolMiddleware", request: ModelRequest[Any]) -> bool:
+    """Tool selection precedes preview generation, so fresh outputs have no preview marker yet."""
+    preview = read_context_settings(source.configuration.context).tool_preview_chars
+    for message in reversed(request.messages):
+        if not isinstance(message, ToolMessage):
+            continue
+        if message.additional_kwargs.get("zeek_tool_preview"):
+            return True
+        if not isinstance(message.content, str) or len(message.content) <= preview:
+            continue
+        # Current file pages have their own inline/paged access. Old completed reads can
+        # instead be indexed as prior-turn evidence on the very first follow-up.
+        owner = message.additional_kwargs.get("zeek_tool_observation")
+        if (
+            message.name != "read_file"
+            or not isinstance(owner, dict)
+            or owner.get("invocation_id") != source.observer.invocation_id
+        ):
+            return True
+    return False
+
+
 async def select_tools(
     source: "FileToolMiddleware", request: ModelRequest[Any]
 ) -> tuple[ModelRequest[Any], frozenset[str] | None]:
@@ -195,14 +218,11 @@ async def select_tools(
         # Only defer tools that can be reloaded from this exact authorized view.
         if not SHELL.search(text) and "run_validation" in names:
             selected.discard("run_shell")
-        if not (
+        if "read_artifact" in names and not (
             recent & OUTPUT_TOOLS
             or "artifact" in text.casefold()
             or primary_report_owner() is not None
-            or any(
-                isinstance(m, ToolMessage) and m.additional_kwargs.get("zeek_tool_preview")
-                for m in request.messages
-            )
+            or needs_readback(source, request)
         ):
             selected.discard("read_artifact")
     if not policy.sim or intent.get("needs_verification") or config.execution_limit:

@@ -96,7 +96,8 @@ class WorkingProjection:
         return (
             f"manage_context revision {revision}; repeated groups (3 prior inputs, "
             f"estimated tokens per input): {lines}. "
-            "If finished, archive or summarize. Keep useful evidence."
+            "Cleanup costs a turn. Archive or summarize only finished work with many turns "
+            "left. Keep useful evidence."
         )
 
     def directory(self, messages: Sequence[AnyMessage]) -> str:
