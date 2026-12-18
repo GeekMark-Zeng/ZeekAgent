@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-18
+reviewed: 2026-12-19
 ---
 
 # 双模式执行与工作上下文
@@ -83,6 +83,8 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 [极简模式请求与证据对照](../../archive/verification/shared/sim-request-evidence-2026-12-18.md)记录工具选择、重复输入提醒、修复和验收引用的实测效果，区分离线开销与真实模型表现。
 
 [会议室任务实测](../../archive/verification/shared/terra-sim-2026-12-18c.md)按首次提交前后拆分真实用量，对照模型主动整理、取证输入复用和正式验收结果。
+
+[工作区极简三阶段实测](../../archive/verification/shared/terra-sim-2026-12-18d.md)记录了协调端移除执行模式、开发工具收敛及证据投影后的实测和修复，分别核对真实调用、独立报告回放和修复版产物。
 
 数据库沿用 `current-26`。旧配置没有模式时保持原来的序列化与运行语义。不能识别的策略版本拒绝恢复。通过 `ZEEK_HARNESS_DISABLED` 按逗号分隔停用 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding` 和 `simplified_execution`。新任务按服务能力决定入口，明确选择暂不可用的极简时告知用户。既有任务从已保存的策略继续，恢复不得重做已完成的操作。
 
