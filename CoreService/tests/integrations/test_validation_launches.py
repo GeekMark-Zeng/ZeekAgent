@@ -66,6 +66,29 @@ def test_one_child_started_twice_is_ambiguous():
     assert job.resolve(LOG) == ()
 
 
+def test_ambiguous_pid_does_not_destroy_other_completed_launches():
+    job = LaunchIntervals(ROOT)
+    for pid in (9, 10, 10):
+        job.started(pid, ["python", ENTRY], CURSOR)
+        job.exited(pid, CURSOR)
+    assert job.resolve(LOG) == ((NAME, "book.py", 1),)
+
+
+@pytest.mark.parametrize(
+    "second,completed,total",
+    [(101, True, 2), (100, True, 0), (99, True, 0), (None, True, 0), (101, False, 0)],
+)
+def test_recycled_id_requires_exit_and_a_later_kernel_creation_time(second, completed, total):
+    job = LaunchIntervals(ROOT)
+    job.started(7, ["python", ENTRY], CURSOR, created=100)
+    if completed:
+        job.exited(7, CURSOR)
+    job.started(7, ["python", ENTRY], CURSOR, created=second)
+    job.exited(7, CURSOR)
+    expected = ((NAME, "book.py", total),) if total else ()
+    assert job.resolve(LOG) == expected
+
+
 def test_duplicate_skipped_method_makes_the_successful_name_ambiguous():
     job = LaunchIntervals(ROOT)
     job.started(1, ["python", ENTRY], CURSOR)

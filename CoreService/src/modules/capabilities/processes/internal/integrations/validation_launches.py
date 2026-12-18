@@ -22,17 +22,32 @@ class LaunchIntervals:
 
     root: PureWindowsPath
     active: dict[int, tuple[str, int]] = field(default_factory=dict)
-    seen: set[int] = field(default_factory=set)
-    intervals: list[tuple[str, int, int]] = field(default_factory=list)
+    seen: dict[int, int | None] = field(default_factory=dict)
+    ended: set[int] = field(default_factory=set)
+    uncertain: set[int] = field(default_factory=set)
+    intervals: list[tuple[str, int, int, int]] = field(default_factory=list)
+    launches: int = 0
     ambiguous: bool = False
 
-    def started(self, pid: int, argv: list[str], cursor: int) -> None:
-        if self.ambiguous:
+    def started(
+        self, pid: int, argv: list[str], cursor: int, *, created: int | None = None
+    ) -> None:
+        if self.ambiguous or pid in self.uncertain:
             return
-        if pid in self.seen or len(self.seen) >= MAX_CHILDREN:
+        if self.launches >= MAX_CHILDREN:
             self.ambiguous = True
             return
-        self.seen.add(pid)
+        self.launches += 1
+        # Reuse is normal in long jobs. A late or duplicate notification cannot
+        # identify another instance without both a prior exit and a later birth.
+        if pid in self.seen:
+            prior = self.seen[pid]
+            if pid not in self.ended or not created or not prior or created <= prior:
+                self.uncertain.add(pid)
+                self.active.pop(pid, None)
+                return
+            self.ended.remove(pid)
+        self.seen[pid] = created
         pos = 2 if argv[1:2] == ["-B"] else 1
         if len(argv) <= pos or len(argv[pos]) > 4096:
             return
@@ -50,13 +65,22 @@ class LaunchIntervals:
         self.active[pid] = (path, cursor)
 
     def exited(self, pid: int, cursor: int) -> None:
+        if pid in self.seen:
+            self.ended.add(pid)
         if row := self.active.pop(pid, None):
-            self.intervals.append((*row, cursor))
+            self.intervals.append((*row, cursor, pid))
 
     def resolve(self, stderr: bytes) -> Launches:
         if self.ambiguous or not self.intervals:
             return ()
-        spans = sorted(self.intervals, key=lambda row: row[1])
+        spans = sorted(
+            (
+                (path, start, end)
+                for path, start, end, pid in self.intervals
+                if pid not in self.uncertain
+            ),
+            key=lambda row: row[1],
+        )
         positions = [start for _, start, _ in spans]
         methods: Counter[str] = Counter()
         counts: Counter[tuple[str, str]] = Counter()

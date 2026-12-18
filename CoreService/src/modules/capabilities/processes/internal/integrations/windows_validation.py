@@ -41,6 +41,7 @@ class _Windows:
         api.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD]
         api.CloseHandle.argtypes = [w.HANDLE]
         api.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, c.POINTER(w.DWORD)]
+        api.GetProcessTimes.argtypes = [w.HANDLE, *([c.POINTER(w.FILETIME)] * 4)]
         api.LocalFree.argtypes = [w.HANDLE]
         api.LocalFree.restype = w.HANDLE
         self.query = c.WinDLL("ntdll").NtQueryInformationProcess
@@ -49,7 +50,9 @@ class _Windows:
         self.parse.argtypes = [w.LPCWSTR, c.POINTER(c.c_int)]
         self.parse.restype = c.POINTER(w.LPWSTR)
 
-    def python_child(self, job: Any, pid: int, interpreter: str) -> tuple[int, list[str]] | None:
+    def python_child(
+        self, job: Any, pid: int, interpreter: str
+    ) -> tuple[int, int | None, list[str]] | None:
         import win32api  # type: ignore[import-untyped]
         import win32job  # type: ignore[import-untyped]
 
@@ -65,6 +68,10 @@ class _Windows:
                 return None
             if os.path.normcase(image.value) != interpreter:
                 return None
+            times = [w.FILETIME() for _ in range(4)]
+            created = None
+            if self.api.GetProcessTimes(handle, *(c.byref(value) for value in times)):
+                created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
             # PROCESS_BASIC_INFORMATION layout on the pinned Windows x64 backend.
             basic = (c.c_size_t * 6)()
             if self.query(handle, 0, c.byref(basic), c.sizeof(basic), None) or basic[4] != pid:
@@ -96,7 +103,7 @@ class _Windows:
             try:
                 if not 1 < count.value <= 257:
                     return None
-                return basic[5], [pointers[i] for i in range(count.value)]
+                return basic[5], created, [pointers[i] for i in range(count.value)]
             finally:
                 self.api.LocalFree(pointers)
         finally:
@@ -168,12 +175,12 @@ class ValidationMonitor:
                     continue
                 if member is None:
                     continue
-                parent, argv = member
+                parent, created, argv = member
                 if self.runner is None:
                     if argv[1:] == self.arguments:
                         self.runner = pid.value
                 elif parent == self.runner:
-                    self.intervals.started(pid.value, argv, self.cursor)
+                    self.intervals.started(pid.value, argv, self.cursor, created=created)
         except Exception:
             self.intervals.ambiguous = True
 
