@@ -604,7 +604,7 @@ class AgentIteration(GraphIteration):
         ):
             from zeekagent.modules.agent.internal.runtime.sim_interface import SimInterface
 
-            middleware.append(SimInterface(observer))
+            middleware.append(SimInterface(observer, run.id, run.generation))
         if configuration.tracks_workflow_guidance:
             from zeekagent.modules.agent.internal.runtime.workflow_guidance import (
                 WorkflowGuidanceMiddleware,

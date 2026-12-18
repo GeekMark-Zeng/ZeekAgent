@@ -8,6 +8,11 @@ from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+from zeekagent.modules.agent.internal.runtime.sim_revisions import (
+    RevisionMap,
+    offer_revisions,
+    project_revisions,
+)
 from zeekagent.modules.agent.internal.runtime.sim_tools import HELP
 from zeekagent.modules.agent.internal.runtime.tool_selection import recent_selection
 from zeekagent.modules.execution.api.model_observer import ModelObserver, ModelToolView
@@ -82,9 +87,12 @@ def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
     }
 
 
-def _public_tool(alias: str, tools: dict[str, BaseTool]) -> BaseTool:
+def _public_tool(alias: str, tools: dict[str, BaseTool], *, revisions: bool = False) -> BaseTool:
     first = next(iter(tools.values()))
     if alias in ("write", "edit"):
+        if revisions:
+            schema = convert_to_openai_tool(first)["function"]["parameters"]
+            return first.model_copy(update={"name": alias, "args_schema": offer_revisions(schema)})
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
     return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
@@ -115,7 +123,9 @@ def _target(
     return (name, args) if name in allowed else (alias, args)
 
 
-def native_message(message: AIMessage, routes: dict[str, tuple[str, ...]]) -> AIMessage:
+def native_message(
+    message: AIMessage, routes: dict[str, tuple[str, ...]], revisions: RevisionMap | None = None
+) -> AIMessage:
     arguments = {}
     names = {}
     for call in message.tool_calls:
@@ -123,6 +133,10 @@ def native_message(message: AIMessage, routes: dict[str, tuple[str, ...]]) -> AI
         if not identifier:
             continue
         if name in routes:
+            if revisions and name in ("edit", "write"):
+                path, ref = args.get("path"), args.get("expected_digest")
+                if isinstance(path, str) and isinstance(ref, str) and (path, ref) in revisions:
+                    args = {**args, "expected_digest": revisions[path, ref]}
             names[identifier], arguments[identifier] = _target(name, args, routes[name])
         elif name in ALIASES:
             # Native names are internal. A direct guess cannot bypass the public selector.
@@ -183,8 +197,9 @@ def current_tool(alias: str, tools: list[BaseTool], visible: tuple[str, ...]) ->
 class SimInterface(AgentMiddleware[AgentState[Any], Any]):
     """Run after history projection. Only the provider sees the compact names."""
 
-    def __init__(self, observer: ModelObserver):
+    def __init__(self, observer: ModelObserver, run_id: str, generation: int):
         self.observer = observer
+        self.run_id, self.generation = run_id, generation
 
     async def awrap_model_call(
         self,
@@ -220,8 +235,14 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
             and "manage_context"
             not in recent_selection(list(request.messages), self.observer.invocation_id)
         )
+        messages = request.messages
+        revisions: RevisionMap = {}
+        if "edit" in routes or "write" in routes:
+            messages, revisions = project_revisions(
+                messages, self.run_id, self.generation, self.observer.invocation_id
+            )
         projected: list[BaseTool | dict[str, Any]] = [
-            _public_tool(name, tools) for name, tools in groups.items()
+            _public_tool(name, tools, revisions=bool(revisions)) for name, tools in groups.items()
         ]
         for tool in request.tools:
             if isinstance(tool, BaseTool) and tool.name not in ALIASES:
@@ -237,14 +258,14 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
                         }
                     )
                 projected.append(tool)
-        view = ModelToolView(routes, lambda message: native_message(message, routes))
+        view = ModelToolView(routes, lambda message: native_message(message, routes, revisions))
         token = self.observer.tool_view.set(view)
         discovery = self.observer.discovery.set(
             (deferred or frozenset()) | {"manage_context"} if defer_context else deferred
         )
         try:
             response = await handler(
-                request.override(tools=projected, messages=public_history(request.messages))
+                request.override(tools=projected, messages=public_history(messages))
             )
         finally:
             self.observer.discovery.reset(discovery)
