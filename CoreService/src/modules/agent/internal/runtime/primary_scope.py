@@ -1,0 +1,192 @@
+"""Evaluate the same snapshot and review requirements before and after main collection."""
+
+from typing import TYPE_CHECKING, Any
+
+from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
+from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
+from zeekagent.modules.agent.internal.runtime.verification_reuse import RECEIPT_CATALOG_LIMIT
+from zeekagent.modules.agent.internal.runtime.verification_routes import (
+    independent_reasons,
+    independent_risks,
+    requires_execution,
+)
+from zeekagent.modules.agent.internal.runtime.verification_sources import assigned_sources
+
+if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
+
+
+def latest_reviewed_snapshot(reports: dict[str, Any]) -> dict[str, Any] | None:
+    return next(
+        (entry["snapshot"] for entry in reversed(reports.values()) if has_reviewed_outcome(entry)),
+        None,
+    )
+
+
+def missing_execution_inputs(
+    changed: list[str], after: FileManifest, candidates: dict[str, dict[str, Any]]
+) -> list[str]:
+    """Measure the union of inputs seen by eligible commands, never assertion sufficiency."""
+    executed: set[str] = set()
+    for candidate in candidates.values():
+        if candidate.get("execution_scope") != "readonly_snapshot":
+            continue
+        paths = candidate.get("input_paths")
+        manifest = closed_manifest(after, paths) if isinstance(paths, list) else after
+        if manifest is not None:
+            executed.update(item.path for item in manifest.files)
+    return sorted(set(changed) - executed)
+
+
+async def review_scope(
+    parent: "FileToolMiddleware",
+    intent: IntentDecision,
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+    *,
+    reviewed_snapshot: dict[str, Any] | None,
+    prior_reports: dict[str, Any] | None,
+    submission: VerificationSubmission | None,
+    service_collection: bool,
+) -> tuple[list[str], bool]:
+    """Admission repeats this preflight with the actual proposed report."""
+    before, after = manifests
+    reasons = independent_reasons(submission, intent, before, after, changed)
+    directory_boundary = False
+    reviewed_outcome = any(has_reviewed_outcome(entry) for entry in (prior_reports or {}).values())
+    if reviewed_snapshot is not None and prior_reports and reviewed_outcome:
+        # An independent review has already inspected the new unit. Only non-sensitive
+        # incremental fixes may now be closed by the main agent with current receipts.
+        reasons = [reason for reason in reasons if reason != "new_acceptance_unit"]
+        # Ordinary data repairs can close after the required independent assessment.
+        # Security boundaries and explicitly requested independent review remain mandatory;
+        # the current behavior obligations and every prior requirement are still checked below.
+        delta, reviewed, current = await PipelineSnapshots(parent).difference(
+            reviewed_snapshot, snapshot
+        )
+        from zeekagent.modules.agent.internal.runtime.verification_routes import (
+            directory_restriction_only,
+            required_independent_reasons,
+        )
+
+        remaining_risks = independent_risks(
+            [*intent.verification_risks, *(submission.risks if submission else [])]
+        )
+        if (
+            remaining_risks == ["isolation"]
+            and not intent.independent_verification
+            and service_collection
+            and "isolation" in intent.verification_risks
+            and reviewed_snapshot.get("capture_config_digest")
+            and reviewed_snapshot["capture_config_digest"] == snapshot.get("capture_config_digest")
+            and parent.configuration.harness
+            and parent.configuration.harness.enables("automatic_evidence_binding")
+        ):
+            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+
+            # Only the collector copies the classifier's risks into a new envelope.
+            # Keep any risk raised by a separate explicit agent submission.
+            directory_boundary = directory_restriction_only(
+                await current_scope(parent),
+                parent.run.id,
+                [s.text for s in await assigned_sources(parent)],
+                [o.requirement for o in intent.acceptance_outcomes],
+                changed,
+                delta,
+                (
+                    finding
+                    for entry in prior_reports.values()
+                    for finding in entry.get("report", {}).get("findings", [])
+                ),
+            )
+        if not remaining_risks or directory_boundary:
+            reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
+        incremental = required_independent_reasons(intent, reviewed, current, delta)
+        from zeekagent.modules.agent.internal.runtime.verification_routes import sensitive_path
+
+        sensitive = [path for path in changed if sensitive_path(path)]
+        retained = all(
+            any(
+                entry["snapshot"]["capture_config_digest"] == snapshot["capture_config_digest"]
+                and item["status"] == "passed"
+                and path in item["dependency_paths"]
+                for entry in prior_reports.values()
+                for item in entry.get("report", {}).get("acceptance_items", [])
+            )
+            and not any(
+                item["status"] != "passed" and path in item["dependency_paths"]
+                for entry in prior_reports.values()
+                for item in entry.get("report", {}).get("acceptance_items", [])
+            )
+            for path in sensitive
+        )
+        if "sensitive_inputs_changed" not in incremental and retained:
+            reasons = [reason for reason in reasons if reason != "sensitive_inputs_changed"]
+    return reasons, directory_boundary
+
+
+async def collection_scope(
+    parent: "FileToolMiddleware",
+    state: "VerificationState",
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+    candidates: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Expose service-owned facts without granting review, execution or delivery authority."""
+    from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+
+    policy = parent.configuration.harness
+    if not (
+        policy
+        and policy.compact_sim
+        and policy.enables("automatic_evidence_binding")
+        and parent.configuration.task_scope_required
+        and parent.configuration.execution_mode == "trusted_local"
+        and requires_execution(changed)
+    ):
+        return {}
+    reviewed = latest_reviewed_snapshot(state["reports"])
+    if not reviewed or reviewed.get("capture_config_digest") != snapshot["capture_config_digest"]:
+        return {}
+    live = await task_policy(parent)
+    if live.get("strategy") != "standard" or live.get("admissions_used", 0) < 2:
+        return {}
+    reasons, _ = await review_scope(
+        parent,
+        IntentDecision.model_validate(state["intent"]),
+        snapshot,
+        changed,
+        manifests,
+        reviewed_snapshot=reviewed,
+        prior_reports=state["reports"],
+        submission=None,
+        service_collection=True,
+    )
+    facts: dict[str, Any] = {
+        "report_owner": "main",
+        "additional_independent_reasons": reasons,
+        "delivery_authority": "service",
+    }
+    # A truncated catalog cannot disprove coverage. Admission rechecks all cited IDs.
+    if reasons or len(candidates) >= RECEIPT_CATALOG_LIMIT:
+        return facts
+    if not any(tool.name in {"run_validation", "run_browser"} for tool in parent.tools):
+        return facts
+    missing = missing_execution_inputs(changed, manifests[1], candidates)
+    if missing:
+        facts.update(
+            missing_inputs=missing,
+            current_process_ids=[
+                key
+                for key, candidate in candidates.items()
+                if candidate.get("execution_scope") == "readonly_snapshot"
+            ],
+        )
+    return facts

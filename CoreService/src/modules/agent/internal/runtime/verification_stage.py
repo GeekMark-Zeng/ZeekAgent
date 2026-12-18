@@ -127,9 +127,9 @@ class VerificationStage:
 
     async def finalize(self, state: VerificationState) -> dict[str, Any]:
         from zeekagent.modules.agent.internal.runtime.primary_review_history import (
-            has_reviewed_outcome,
             primary_review_history,
         )
+        from zeekagent.modules.agent.internal.runtime.primary_scope import latest_reviewed_snapshot
         from zeekagent.modules.agent.internal.runtime.primary_verification import (
             PrimaryEvidenceDecision,
             primary_evidence,
@@ -170,14 +170,7 @@ class VerificationStage:
         snapshot = await self.capture()
         changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
         changed = await self.task_changes(changed)
-        reviewed = next(
-            (
-                item["snapshot"]
-                for item in reversed(list(state["reports"].values()))
-                if has_reviewed_outcome(item)
-            ),
-            None,
-        )
+        reviewed = latest_reviewed_snapshot(state["reports"])
         decision = (
             await primary_evidence(
                 self.parent,
@@ -228,7 +221,13 @@ class VerificationStage:
                 )
             )
             evidence, reasons = decision.evidence, decision.reasons
-            if decision.rejected_report is None or collection_round:
+            gap = collected.execution_gap
+            if gap and any(
+                gap["snapshot"].get(key) != snapshot.get(key)
+                for key in ("digest", "capture_config_digest", "input_paths")
+            ):
+                break
+            if (decision.rejected_report is None and not gap) or collection_round:
                 break
             # Both collection and admission can identify missing current evidence.
             # Return the actual judgment once through the existing repair authority.
@@ -246,6 +245,7 @@ class VerificationStage:
                         "check_digest": content_digest(check),
                     }
                     for check in state["checks"]
+                    if decision.rejected_report is not None
                 },
             }
             gate_recovery_rounds += 1
@@ -257,6 +257,7 @@ class VerificationStage:
                 "messages": messages,
                 "repairs": state["repairs"] + 1,
                 "main_finalization": True,
+                "primary_execution_gap": gap,
             }
             with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair(state)
@@ -267,6 +268,11 @@ class VerificationStage:
             "reasons": reasons or ["review_limit_main_closure"],
             "snapshot_digest": snapshot["digest"],
             "gate_recovery_rounds": gate_recovery_rounds,
+            **(
+                {"preflight_gap": state["primary_execution_gap"]}
+                if state.get("primary_execution_gap")
+                else {}
+            ),
             **(
                 {
                     "submission_source": "service_collection",

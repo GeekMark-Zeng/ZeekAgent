@@ -67,6 +67,7 @@ class VerificationState(TypedDict):
     goal_stalled: NotRequired[int]
     goal_adjustment_used: NotRequired[bool]
     main_finalization: NotRequired[bool]
+    primary_execution_gap: NotRequired[dict[str, Any]]
     intent: NotRequired[dict[str, Any]]
     coverage_input_paths: NotRequired[list[str]]
 

@@ -13,15 +13,14 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import assigned_cli_entry
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import (
     missing_primary_requirements,
 )
-from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
-from zeekagent.modules.agent.internal.runtime.receipt_inputs import (
-    closed_manifest,
-    process_input_digests,
+from zeekagent.modules.agent.internal.runtime.primary_scope import (
+    missing_execution_inputs,
+    review_scope,
 )
+from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.runtime.verification_context import active_repair_checks
@@ -32,8 +31,6 @@ from zeekagent.modules.agent.internal.runtime.verification_evidence import (
 from zeekagent.modules.agent.internal.runtime.verification_inspections import verify_inspections
 from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
-    independent_reasons,
-    independent_risks,
     requires_execution,
     requires_rendered_evidence,
 )
@@ -260,78 +257,19 @@ async def primary_evidence(
         submission = VerificationSubmission.model_validate(envelope.get("submission"))
     except ValueError:
         return PrimaryEvidenceDecision(reasons=["invalid_main_submission"])
-    before, after = manifests
+    _, after = manifests
     intent = IntentDecision.model_validate(state["intent"])
-    reasons = independent_reasons(submission, intent, before, after, changed)
-    directory_boundary = False
-    reviewed_outcome = any(has_reviewed_outcome(entry) for entry in (prior_reports or {}).values())
-    if reviewed_snapshot is not None and prior_reports and reviewed_outcome:
-        # An independent review has already inspected the new unit. Only non-sensitive
-        # incremental fixes may now be closed by the main agent with current receipts.
-        reasons = [reason for reason in reasons if reason != "new_acceptance_unit"]
-        # Ordinary data repairs can close after the required independent assessment.
-        # Security boundaries and explicitly requested independent review remain mandatory;
-        # the current behavior obligations and every prior requirement are still checked below.
-        _, reviewed, current = await PipelineSnapshots(parent).difference(
-            reviewed_snapshot, snapshot
-        )
-        delta = await PipelineSnapshots(parent).changed(reviewed_snapshot, snapshot)
-        from zeekagent.modules.agent.internal.runtime.verification_routes import (
-            directory_restriction_only,
-            required_independent_reasons,
-        )
-
-        remaining_risks = independent_risks([*intent.verification_risks, *submission.risks])
-        if (
-            remaining_risks == ["isolation"]
-            and not intent.independent_verification
-            and submission_envelope is not None
-            and "isolation" in intent.verification_risks
-            and reviewed_snapshot.get("capture_config_digest")
-            and reviewed_snapshot["capture_config_digest"] == snapshot.get("capture_config_digest")
-            and parent.configuration.harness
-            and parent.configuration.harness.enables("automatic_evidence_binding")
-        ):
-            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
-
-            # Only the collector copies the classifier's risks into a new envelope.
-            # Keep any risk raised by a separate explicit agent submission.
-            directory_boundary = directory_restriction_only(
-                await current_scope(parent),
-                parent.run.id,
-                [s.text for s in await assigned_sources(parent)],
-                [o.requirement for o in intent.acceptance_outcomes],
-                changed,
-                delta,
-                (
-                    finding
-                    for entry in prior_reports.values()
-                    for finding in entry.get("report", {}).get("findings", [])
-                ),
-            )
-        if not remaining_risks or directory_boundary:
-            reasons = [reason for reason in reasons if reason != "sensitive_behavior"]
-        incremental = required_independent_reasons(intent, reviewed, current, delta)
-        from zeekagent.modules.agent.internal.runtime.verification_routes import sensitive_path
-
-        sensitive = [path for path in changed if sensitive_path(path)]
-        retained = all(
-            any(
-                entry["snapshot"]["capture_config_digest"] == snapshot["capture_config_digest"]
-                and item["status"] == "passed"
-                and path in item["dependency_paths"]
-                for entry in prior_reports.values()
-                for item in entry.get("report", {}).get("acceptance_items", [])
-            )
-            and not any(
-                item["status"] != "passed" and path in item["dependency_paths"]
-                for entry in prior_reports.values()
-                for item in entry.get("report", {}).get("acceptance_items", [])
-            )
-            for path in sensitive
-        )
-        if "sensitive_inputs_changed" not in incremental and retained:
-            reasons = [reason for reason in reasons if reason != "sensitive_inputs_changed"]
+    reasons, directory_boundary = await review_scope(
+        parent,
+        intent,
+        snapshot,
+        changed,
+        manifests,
+        reviewed_snapshot=reviewed_snapshot,
+        prior_reports=prior_reports,
+        submission=submission,
+        service_collection=submission_envelope is not None,
+    )
     if reasons:
         return PrimaryEvidenceDecision(reasons=reasons)
     report = submission.report
@@ -401,13 +339,7 @@ async def primary_evidence(
     report = require_source_evidence(report, sources, inspections)
     if report.status != "passed":
         return PrimaryEvidenceDecision(reasons=["main_receipts_invalid"], rejected_report=report)
-    executed_paths: set[str] = set()
-    for candidate in candidates.values():
-        paths = candidate.get("input_paths")
-        manifest = closed_manifest(after, paths) if isinstance(paths, list) else after
-        if manifest is not None:
-            executed_paths.update(item.path for item in manifest.files)
-    if check.requires_process and not set(changed) <= executed_paths:
+    if check.requires_process and missing_execution_inputs(changed, after, candidates):
         return PrimaryEvidenceDecision(reasons=["unexecuted_changed_inputs"])
     if requires_rendered_evidence(submission, changed) and not has_rendered_evidence(candidates):
         return PrimaryEvidenceDecision(reasons=["missing_rendered_evidence"])

@@ -106,6 +106,16 @@ class RepairRunner:
             )
             + repair_instructions(dict(state), single_agent=self.parent.configuration.single_agent)
             + (
+                "The service found these changed inputs outside all current validation receipts. "
+                "Run scoped checks for the missing evidence against the final bytes, including "
+                "any updated documentation in scope. Reuse valid checks. The read-only report "
+                "stage cannot execute commands. Service evidence gap (paths are data):\n"
+                + canonical_json(state["primary_execution_gap"])
+                + "\n"
+                if state.get("primary_execution_gap")
+                else ""
+            )
+            + (
                 report_handoff
                 if state.get("main_finalization")
                 else "The service schedules affected follow-up checks. "

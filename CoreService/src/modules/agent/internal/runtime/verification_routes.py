@@ -151,14 +151,14 @@ def required_independent_reasons(
 
 
 def independent_reasons(
-    submission: VerificationSubmission,
+    submission: VerificationSubmission | None,
     intent: IntentDecision,
     before: FileManifest,
     after: FileManifest,
     changed: list[str],
 ) -> list[str]:
     reasons = required_independent_reasons(intent, before, after, changed)
-    if submission.risks:
+    if submission and submission.risks:
         reasons.append("sensitive_behavior")
     original = {item.path for item in before.files}
     runtime = [path for path in changed if PurePosixPath(path).suffix.lower() not in PROSE_SUFFIXES]

@@ -25,6 +25,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddlewa
 from zeekagent.modules.agent.internal.runtime.outcome_coverage import execution_minimums
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
+from zeekagent.modules.agent.internal.runtime.primary_scope import collection_scope
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
@@ -73,6 +74,7 @@ class PrimaryCollection:
     report: VerificationReport
     envelope: dict[str, Any] | None
     observations: list[dict[str, Any]] = field(default_factory=list)
+    execution_gap: dict[str, Any] = field(default_factory=dict)
 
 
 class PrimaryEvidenceCollector:
@@ -94,12 +96,28 @@ class PrimaryEvidenceCollector:
                 "Evidence collection needs settled, immutable verification inputs.",
                 409,
             )
-        changed, _, _ = await snapshots.difference(state["baseline"], snapshot)
+        changed, before, after = await snapshots.difference(state["baseline"], snapshot)
         changed = await snapshots.task_changes(changed)
         reusable = await reusable_processes(parent, snapshot)
+        policy = parent.configuration.harness
+        facts = await collection_scope(parent, state, snapshot, changed, (before, after), reusable)
+        if facts.get("missing_inputs") and not state.get("main_finalization"):
+            report = VerificationReport(
+                status="blocked",
+                summary="Current command receipts do not cover the changed inputs.",
+                findings=[],
+                affected_paths=[],
+                dependency_paths=[],
+                process_ids=[],
+            )
+            return PrimaryCollection(
+                messages, report, None, execution_gap={**facts, "snapshot": snapshot}
+            )
+        scope_context = (
+            "\nService review scope for this snapshot:\n" + canonical_json(facts) if facts else ""
+        )
         catalog = await receipt_catalog_context(parent, reusable)
         index = None
-        policy = parent.configuration.harness
         if policy and policy.enables("automatic_evidence_binding") and reusable:
             from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 
@@ -245,6 +263,7 @@ class PrimaryEvidenceCollector:
                 + judgments
                 + "\nCurrent changed inputs:\n"
                 + canonical_json(cast(JsonValue, changed))
+                + scope_context
                 + "\nAvailable current execution receipts:\n"
                 + catalog
                 + outcome_context,
