@@ -801,7 +801,10 @@ class ReportOutputFormat(StructuredOutputFormat):
                     # Replaying logs cannot add evidence here. Other repairs still need originals.
                     messages=[prompt]
                     if self.compact_sim and schema in (GoalCriterionPatch, AssignedSourcePatch)
-                    else [*report_context(original.messages), prompt],
+                    else [
+                        *report_context(original.messages, reuse_artifact_reads=self.compact_sim),
+                        prompt,
+                    ],
                     response_format=citation_strategy,
                 )
                 continue
@@ -847,7 +850,10 @@ class ReportOutputFormat(StructuredOutputFormat):
             )
             request = original.override(
                 tools=[],
-                messages=[*report_context(original.messages), prompt],
+                messages=[
+                    *report_context(original.messages, reuse_artifact_reads=self.compact_sim),
+                    prompt,
+                ],
                 response_format=strategy,
             )
         raise AssertionError("The bounded report loop must return or raise.")

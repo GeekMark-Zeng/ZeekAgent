@@ -130,6 +130,22 @@ async def test_ambiguous_provider_call_ids_do_not_create_references():
     assert request.system_message is None
 
 
+@pytest.mark.parametrize("conflict", ["duplicate-result", "unexpected-metadata", "tool-name"])
+async def test_artifact_references_preserve_ambiguous_or_unmodelled_results(conflict):
+    messages = [*artifact_exchange("first"), *artifact_exchange("second")]
+    if conflict == "duplicate-result":
+        messages.append(messages[-1].model_copy())
+    elif conflict == "unexpected-metadata":
+        messages[1].content = json.dumps(
+            {**json.loads(messages[1].content), "warning": "Check scope."}
+        )
+    else:
+        messages[1].name = "read_file"
+    request = await project(messages)
+    assert request.messages == messages
+    assert request.system_message is None
+
+
 def artifact_exchange(identifier, text=SOURCE, *, offset=0, **changes):
     data = {
         "artifact_id": "receipt-source",

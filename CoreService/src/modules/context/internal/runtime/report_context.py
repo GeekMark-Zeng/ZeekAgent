@@ -8,6 +8,7 @@ from pydantic import JsonValue
 
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.context.internal.runtime.browser_history import project_browser_history
+from zeekagent.modules.context.internal.runtime.review_read_context import project_read_pages
 
 MAX_SOURCE_PREVIEW_CHARS = 8192
 MAX_SOURCE_RESULT_CHARS = 1024
@@ -15,12 +16,19 @@ SOURCE_PREVIEW_TOOLS = frozenset({"read_file", "list_directory"})
 
 
 def report_context(
-    messages: Sequence[AnyMessage], *, receipt_readback: bool = False
+    messages: Sequence[AnyMessage],
+    *,
+    receipt_readback: bool = False,
+    reuse_artifact_reads: bool = False,
 ) -> list[AnyMessage]:
     """Keep complete observations and receipts; source previews are navigation, not proof."""
     originals = messages
     if receipt_readback:
         messages = project_browser_history(list(messages), receipt_readback=True, settled=True)
+    notice = ""
+    if reuse_artifact_reads:
+        # File previews can be clipped below. Artifact results always survive in full.
+        messages, notice = project_read_pages(list(messages), artifacts_only=True)
     assignments: list[AnyMessage] = [
         message for message in messages if isinstance(message, HumanMessage)
     ]
@@ -71,6 +79,7 @@ def report_context(
     assignments.append(
         HumanMessage(
             content="Saved tool evidence for report formatting follows as quoted data. "
+            + (notice + " " if notice else "")
             + (
                 "Browser entries marked result_indexed keep their original result digest. "
                 "Read the listed tree or stdout artifact for indexed page details. "

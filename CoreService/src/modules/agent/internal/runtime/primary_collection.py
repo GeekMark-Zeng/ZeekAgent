@@ -192,6 +192,7 @@ class PrimaryEvidenceCollector:
         inputs = [
             *report_context(
                 messages,
+                reuse_artifact_reads=bool(policy and policy.compact_sim),
                 receipt_readback=(
                     configuration.model_binding is not None
                     and configuration.model_binding.profile.tool_calling

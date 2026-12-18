@@ -1,5 +1,7 @@
 """Report presentation must not erase original tool provenance or broaden authority."""
 
+import json
+
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -7,6 +9,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_primary_collection import outcome
 from tests.runtime.test_retained_review_handoff import reviewed_task
+from tests.runtime.test_review_read_context import SOURCE, artifact_exchange
+from zeekagent.domain.harness import HarnessPolicy
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
@@ -64,6 +69,44 @@ async def test_collection_preserves_original_tool_audit(execution, tmp_path, mon
     }
     assert final.additional_kwargs == {}
     assert result.envelope is None
+
+
+async def test_sim_collection_reuses_only_artifact_bytes_still_visible_in_this_request(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+
+    parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
+    parent.configuration = parent.configuration.model_copy(
+        update={"harness": HarnessPolicy.select("sim", {}, {}, ())}
+    )
+    history = [
+        *artifact_exchange("page", SOURCE[:1200]),
+        *artifact_exchange("other", SOURCE[:1200], artifact_id="another-artifact"),
+        *artifact_exchange("whole"),
+    ]
+    original = [m.model_dump() for m in history]
+    observed = []
+
+    async def invoke(graph, state):
+        observed.extend(state["messages"])
+        return {
+            "messages": state["messages"],
+            "structured_response": VerificationReport.model_validate(outcome("blocked")),
+        }
+
+    monkeypatch.setattr(module, "create_agent", lambda *args, **kwargs: object())
+    monkeypatch.setattr(module, "invoke_agent", invoke)
+    collected = await PrimaryEvidenceCollector(parent, object(), [])(
+        {"baseline": snapshot, "checks": [], "reports": {}, "intent": {}}, history
+    )
+    page, other, whole = json.loads(observed[0].text.split("\n", 1)[1])["tool_evidence"]
+    ref = json.loads(page["result"])
+    assert ref.get("retained_read_tool_call_id") == whole["tool_call_id"] == "whole"
+    assert (ref["offset"], ref["end_offset"]) == (0, 1200) and "text" not in ref
+    assert page["result_digest"] == content_digest(history[1].text)
+    assert other["result"] == history[3].text and whole["result"] == history[5].text
+    assert [m.model_dump() for m in collected.messages] == original
 
 
 async def test_managed_primary_collection_receives_the_current_registration(

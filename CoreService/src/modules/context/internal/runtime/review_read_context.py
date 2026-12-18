@@ -26,7 +26,7 @@ class ReadPage:
     artifact: bool = False
 
 
-def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
+def read_pages(messages: list[AnyMessage], *, artifacts_only: bool = False) -> list[ReadPage]:
     calls: dict[str, str] = {}
     counts = Counter(
         call.get("id")
@@ -34,6 +34,7 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
         if isinstance(message, AIMessage)
         for call in message.tool_calls
     )
+    results = Counter(m.tool_call_id for m in messages if isinstance(m, ToolMessage))
     pages = []
     for index, message in enumerate(messages):
         if isinstance(message, AIMessage):
@@ -45,6 +46,9 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
         if (
             not isinstance(message, ToolMessage)
             or calls.get(message.tool_call_id) not in {"read_file", "read_artifact"}
+            or results[message.tool_call_id] != 1
+            or message.name not in (None, calls[message.tool_call_id])
+            or (artifacts_only and calls[message.tool_call_id] != "read_artifact")
             or message.status != "success"
             or not isinstance(message.content, str)
             or "zeek_tool_preview" in message.additional_kwargs
@@ -53,7 +57,7 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
             continue
         try:
             data = json.loads(message.content)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         artifact = calls[message.tool_call_id] == "read_artifact"
         path_key = "artifact_id" if artifact else "path"
@@ -74,6 +78,16 @@ def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
         if end > total or not data["digest"].startswith("sha256:"):
             continue
         if artifact and data.get("next_offset", True) != (end if end < total else None):
+            continue
+        if artifact and data.keys() != {
+            "artifact_id",
+            "digest",
+            "offset",
+            "next_offset",
+            "total_chars",
+            "text",
+        }:
+            # Unknown annotations can be material even if the returned text is identical.
             continue
         pages.append(
             ReadPage(
@@ -129,6 +143,47 @@ def retained_read_pages(pages: list[ReadPage]) -> dict[int, ReadPage]:
     return result
 
 
+def project_read_pages(
+    messages: list[AnyMessage], *, artifacts_only: bool = False
+) -> tuple[list[AnyMessage], str]:
+    """Replace exact duplicates only if a covering result survives in the same request."""
+    pages = read_pages(messages, artifacts_only=artifacts_only)
+    if len(pages) < 2:
+        return messages, ""
+    projected = list(messages)
+    retained = retained_read_pages(pages)
+    saved = 0
+    for page in reversed(pages):
+        anchor = retained[page.index]
+        if anchor is page:
+            continue
+        reference = canonical_json(
+            {
+                **(
+                    {"artifact_id": page.path, "offset": page.start, "end_offset": page.end}
+                    if page.artifact
+                    else {"path": page.path, "lines": [page.start, page.end]}
+                ),
+                "digest": page.digest,
+                "retained_read_tool_call_id": anchor.call_id,
+            }
+        )
+        original_message = projected[page.index]
+        assert isinstance(original_message.content, str)
+        reduction = len(original_message.content) - len(reference)
+        if reduction > 0:
+            saved += reduction
+            projected[page.index] = original_message.model_copy(update={"content": reference})
+    notice = (
+        "Identical file or artifact pages reference retained_read_tool_call_id: complete data "
+        "remains in that tool result in this request. This is not a new observation or a "
+        "passing conclusion. Reuse those bytes; inspect missing evidence normally."
+    )
+    if saved <= len(notice):
+        return messages, ""
+    return projected, notice
+
+
 class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
     """Retain a full page in this request; never substitute an external or stale cache."""
 
@@ -137,39 +192,8 @@ class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        pages = read_pages(list(request.messages))
-        if not pages:
-            return await handler(request)
-        projected = list(request.messages)
-        retained = retained_read_pages(pages)
-        saved = 0
-        for page in reversed(pages):
-            anchor = retained[page.index]
-            if anchor is page:
-                continue
-            reference = canonical_json(
-                {
-                    **(
-                        {"artifact_id": page.path, "offset": page.start, "end_offset": page.end}
-                        if page.artifact
-                        else {"path": page.path, "lines": [page.start, page.end]}
-                    ),
-                    "digest": page.digest,
-                    "retained_read_tool_call_id": anchor.call_id,
-                }
-            )
-            original_message = projected[page.index]
-            assert isinstance(original_message.content, str)
-            reduction = len(original_message.content) - len(reference)
-            if reduction > 0:
-                saved += reduction
-                projected[page.index] = original_message.model_copy(update={"content": reference})
-        notice = (
-            "Identical file or artifact pages reference retained_read_tool_call_id: complete data "
-            "remains in that tool result in this request. This is not a new observation or a "
-            "passing conclusion. Reuse those bytes; inspect missing evidence normally."
-        )
-        if saved <= len(notice):
+        projected, notice = project_read_pages(list(request.messages))
+        if not notice:
             return await handler(request)
         original = request.system_message
         blocks: list[Any] = list(original.content_blocks) if original else []
