@@ -290,6 +290,67 @@ def test_unittest_discovery_binds_the_actual_package_entry_inside_a_module_helpe
     assert result == ((entry, 2) if variant == "native" else None)
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "direct",
+        "shadowed_path",
+        "shadowed_method",
+        "substituted_method",
+        "conditional",
+        "generator",
+        "decorated",
+        "other_entry",
+        "other_target",
+        "redirected",
+        "no_process",
+    ],
+)
+def test_only_bound_argv_builders_can_establish_cli_restarts(case):
+    source = """import subprocess, sys, unittest
+from pathlib import Path
+BASE = Path(__file__).resolve().parent
+ENTRY = str(BASE / "store.py")
+class Suite(unittest.TestCase):
+    def command(self, action):
+        return [sys.executable, "-B", ENTRY, action]
+    def cli(self, action):
+        return subprocess.run(self.command(action), capture_output=True)
+    def test_restart(self):
+        self.assertEqual(self.cli("apply").returncode, 0)
+        self.assertIn(b"ok", self.cli("report").stdout)
+"""
+    substitutions = {
+        "shadowed_path": ("command(self, action)", "command(self, action, ENTRY='stub.py')"),
+        "shadowed_method": ("def cli", "def setUp(self): self.command = fake\n    def cli"),
+        "substituted_method": ("def cli", "def command(self, action): return other\n    def cli"),
+        "conditional": ("return [", "if action: return stub\n        return ["),
+        "generator": ("return [", "yield ["),
+        "decorated": ("def command", "@override\n    def command"),
+        "other_entry": ('"store.py"', '"another.py"'),
+        "other_target": ("self.command(action)", "other.command(action)"),
+        "redirected": ("capture_output=True", "executable=other"),
+        "no_process": ("subprocess.run(", "fake("),
+    }
+    if case != "direct":
+        source = source.replace(*substitutions[case])
+    entry, test = "project/store.py", "project/test_store.py"
+    witness = unittest_witness(
+        entry,
+        test,
+        "test_store.Suite.test_restart",
+        source,
+        "test_restart (test_store.Suite.test_restart) ... ok\n",
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-B", "-m", "unittest", "-v", "test_store"],
+            "closed_input_paths": [entry, test],
+        },
+    )
+    assert witness == ((entry, 2) if case == "direct" else None)
+
+
 def test_initial_cli_design_exposes_reopen_without_claiming_a_filename():
     from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
 

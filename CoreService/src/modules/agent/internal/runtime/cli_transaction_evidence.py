@@ -344,6 +344,61 @@ def _command_prefixes(
     return {expr: prefixes[name.id].elts for name, expr in uses.items() if name.id in prefixes}
 
 
+def _argv_builders(
+    tree: ast.Module,
+    methods: dict[str, ast.FunctionDef],
+    defined: Counter[str],
+    protected: set[str],
+) -> dict[str, list[ast.expr]]:
+    """Only inline a fresh, unconditional argv literal from an unmodified instance method."""
+    candidates = {}
+    for name, method in methods.items():
+        positional = method.args.posonlyargs + method.args.args
+        if (
+            defined[name] != 1
+            or method.decorator_list
+            or not positional
+            or positional[0].arg != "self"
+            or len(method.body) != 1
+            or not isinstance(stmt := method.body[0], ast.Return)
+            or not isinstance(stmt.value, (ast.List, ast.Tuple))
+            or len(stmt.value.elts) < 2
+        ):
+            continue
+        bindings = _bindings(method)
+        if bindings and bindings["self"] == 1 and protected.isdisjoint(bindings):
+            candidates[name] = stmt.value.elts
+    if not candidates:
+        return {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            candidates.pop(node.attr, None)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"setattr", "delattr"}
+        ):
+            return {}
+    return candidates
+
+
+def _launch_args(
+    expr: ast.expr,
+    prefixes: dict[ast.expr, list[ast.expr]],
+    builders: dict[str, list[ast.expr]],
+) -> list[ast.expr]:
+    if isinstance(expr, (ast.List, ast.Tuple)):
+        return expr.elts
+    if (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Attribute)
+        and isinstance(expr.func.value, ast.Name)
+        and expr.func.value.id == "self"
+    ):
+        return builders.get(expr.func.attr, [])
+    return prefixes.get(expr, [])
+
+
 def _script_argument(
     args: list[ast.expr], variables: dict[str, PurePosixPath]
 ) -> PurePosixPath | None:
@@ -438,6 +493,7 @@ def unittest_witness(
         return None
     counts: dict[ast.FunctionDef, int] = {}
     protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
+    builders = _argv_builders(tree, methods, defined, protected)
     native_tempfile = (
         defined["tempfile"] == 1
         and any(
@@ -463,6 +519,13 @@ def unittest_witness(
             return 0
         local: dict[str, ast.FunctionDef] = {}
         prefixes = _command_prefixes(method, bindings)
+        params = method.args.posonlyargs + method.args.args
+        bound = (
+            methods.get(method.name) is method
+            and params
+            and params[0].arg == "self"
+            and bindings["self"] == 1
+        )
         total = 0
         for stmt in _test_body(method, native_tempfile):
             if isinstance(stmt, ast.FunctionDef):
@@ -490,13 +553,7 @@ def unittest_witness(
                     and func.value.id == "subprocess"
                     and func.attr in {"run", "Popen", "check_call", "check_output"}
                     and call.args
-                    and len(
-                        args := (
-                            call.args[0].elts
-                            if isinstance(call.args[0], (ast.List, ast.Tuple))
-                            else prefixes.get(call.args[0], [])
-                        )
-                    )
+                    and len(args := _launch_args(call.args[0], prefixes, builders if bound else {}))
                     > 1
                     and _interpreter(args[0], interpreters)
                     and _script_argument(args, variables)
