@@ -202,6 +202,12 @@ class ToolFeedback:
         candidates = get_close_matches(name[:160], names, n=3, cutoff=0.78)
         message = await self._unavailable_reason(name) + " No operation was executed. "
         message += "Choose an advertised tool and submit a new explicit call."
+        owner = tool_owner(self.source.observer, call_id) if call_id else None
+        if owner and owner.projected_tools:
+            from zeekagent.modules.agent.internal.runtime.sim_interface import ALIASES, route_hint
+
+            message += route_hint(name, names)
+            candidates = list(dict.fromkeys(ALIASES.get(item, item) for item in candidates))
         if any(tool.name == "search_tools" for tool in tools):
             message += " If unclear, use search_tools with a relevant keyword."
         if name in ALLOWED_TOOLS and "run_browser" in names:
@@ -234,6 +240,21 @@ class ToolFeedback:
         exact = next((tool for tool in tools if tool.name == query.query), None)
         owner = tool_owner(self.source.observer, call_id)
         deferred = getattr(owner, "discoverable_tools", ())
+        hint = ""
+        if owner and owner.projected_tools:
+            from zeekagent.modules.agent.internal.runtime.sim_interface import (
+                current_tool,
+                route_hint,
+            )
+
+            alias = current_tool(query.query, tools, owner.tool_names)
+            if alias:
+                definition = convert_to_openai_tool(alias)["function"]
+                if not query.include_schema:
+                    definition = {"name": alias.name, "description": alias.description}
+                return {"matches": [definition], "has_more": False}
+            if exact is not None:
+                hint = route_hint(exact.name, [exact.name])
 
         def load(name: str) -> dict[str, Any]:
             return {"loaded": [name]} if query.load and name in deferred else {}
@@ -278,7 +299,11 @@ class ToolFeedback:
                     "matches": [],
                     "message": "Schema lookup requires an exact available tool name.",
                 }
-            return {**load(exact.name), "matches": [convert_to_openai_tool(exact)["function"]]}
+            return {
+                **load(exact.name),
+                "matches": [convert_to_openai_tool(exact)["function"]],
+                **({"message": hint.strip()} if hint else {}),
+            }
         terms = re.findall(r"\w+", query.query.casefold())
         ranked = []
         for tool in tools:
@@ -299,7 +324,7 @@ class ToolFeedback:
             ],
             "has_more": len(ranked) > query.limit,
             "message": "Use an exact name and load=true to expose its schema on the next turn. "
-            "Matches do not grant execution permission.",
+            "Matches do not grant execution permission." + hint,
         }
         if query.load and choice is None:
             result["message"] = (

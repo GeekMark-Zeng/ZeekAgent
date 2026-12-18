@@ -8,6 +8,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
 )
+from zeekagent.modules.agent.internal.runtime.sim_interface import SimInterface
 
 
 def replace_tool_middleware(
@@ -20,4 +21,6 @@ def replace_tool_middleware(
         if isinstance(item, FileContextMiddleware) and tools is not None
         else item
         for item in middleware
+        # Verification coordination and collection each define their own fixed tool contract.
+        if not isinstance(item, SimInterface)
     ]

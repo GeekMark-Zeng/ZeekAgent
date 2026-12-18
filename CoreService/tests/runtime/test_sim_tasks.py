@@ -57,7 +57,7 @@ async def test_guessed_dispatch_does_not_start_a_worker_or_reserve_a_file(execut
         request="Set net to nine in net.py.",
         actions=[
             [("start_agent_task", contract)],
-            [("write_file", {"path": "net.py", "content": "net = 9\n"})],
+            [("write", {"path": "net.py", "content": "net = 9\n"})],
         ],
     )
     assert replies(calls[1])[0]["executed"] is False
@@ -85,7 +85,14 @@ async def test_sim_short_review_still_requires_an_independent_snapshot_read(
             return json_stream(document_report(dependencies=["guide.md"]))
         if not written:
             written = True
-            return tool_stream([("write_file", {"path": "guide.md", "content": "New guide."})])
+            return tool_stream(
+                [
+                    (
+                        "write" if compact else "write_file",
+                        {"path": "guide.md", "content": "New guide."},
+                    )
+                ]
+            )
         return chat_stream()
 
     run, task, binding = await run_task(execution, session, "Update and review guide.md.", respond)
@@ -121,7 +128,7 @@ async def test_sim_review_of_one_guide_can_still_discover_a_deferred_browser(exe
             return json_stream(document_report(dependencies=["guide.md"]))
         if not written:
             written = True
-            return tool_stream([("write_file", {"path": "guide.md", "content": "New guide."})])
+            return tool_stream([("write", {"path": "guide.md", "content": "New guide."})])
         return chat_stream()
 
     _, _, binding = await run_task(execution, session, "Update and review guide.md.", respond)

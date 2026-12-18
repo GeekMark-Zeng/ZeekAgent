@@ -136,12 +136,23 @@ def archived_arguments(call: dict[str, Any], artifact_id: str) -> dict[str, Any]
     return arguments
 
 
-def replace_calls(message: AIMessage, replacements: dict[str, dict[str, Any]]) -> AIMessage:
+def replace_calls(
+    message: AIMessage,
+    replacements: dict[str, dict[str, Any]],
+    *,
+    names: dict[str, str] | None = None,
+) -> AIMessage:
     """Keep native provider tool blocks consistent with LangChain's normalized calls."""
+    names = names or {}
     calls = []
     for call in message.tool_calls:
-        replacement = replacements.get(call.get("id") or "")
-        calls.append({**call, "args": replacement} if replacement is not None else call)
+        key_id = call.get("id") or ""
+        replacement = replacements.get(key_id)
+        calls.append(
+            {**call, "name": names.get(key_id, call["name"]), "args": replacement}
+            if replacement is not None
+            else call
+        )
     content = message.content
     if isinstance(content, list):
         blocks: list[str | dict[str, Any]] = []
@@ -154,6 +165,8 @@ def replace_calls(message: AIMessage, replacements: dict[str, dict[str, Any]]) -
                     "tool_call",
                     "function_call",
                 }:
+                    if identifier in names:
+                        block = {**block, "name": names[identifier]}
                     if kind == "function_call":
                         block = {**block, "arguments": canonical_json(replacements[identifier])}
                     else:
@@ -168,6 +181,7 @@ def replace_calls(message: AIMessage, replacements: dict[str, dict[str, Any]]) -
                 **call,
                 "function": {
                     **call["function"],
+                    **({"name": names[call["id"]]} if call["id"] in names else {}),
                     "arguments": canonical_json(replacements[call["id"]]),
                 },
             }

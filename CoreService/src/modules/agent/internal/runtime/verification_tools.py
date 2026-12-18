@@ -196,7 +196,7 @@ async def advertise_verification_tools(
                     "file evidence. Finish the implementation and relevant checks, then give a "
                     "natural progress handoff; the service schedules review. Reuse successful "
                     "current receipts. Do not produce a redundant primary report or claim final "
-                    "delivery. You may still redesign the solution or delegate useful work.",
+                    "delivery. You may still redesign the solution.",
                 },
             ],
             additional_kwargs=dict(system.additional_kwargs) if system else {},

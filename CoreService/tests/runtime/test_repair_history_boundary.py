@@ -143,12 +143,12 @@ async def test_sim_repair_reads_omitted_success_evidence_only_on_demand(executio
             return json_stream(verdict)
         main += 1
         if main == 1:
-            return tool_stream([("write_file", {"path": "guide.md", "content": "Start. Erase."})])
+            return tool_stream([("write", {"path": "guide.md", "content": "Start. Erase."})])
         if main == 3:
             first_repair = str([m["content"] for m in payload["messages"] if m["role"] == "system"])
             match = re.search(r'"report_artifact_id":"(artifact_[a-f0-9]+)"', first_repair)
             if match:
-                return tool_stream([("read_artifact", {"artifact_id": match[1]})])
+                return tool_stream([("read", {"artifact_id": match[1]})])
         if main == 4:
             readback = json.loads(
                 next(m["content"] for m in reversed(payload["messages"]) if m["role"] == "tool")
@@ -156,7 +156,7 @@ async def test_sim_repair_reads_omitted_success_evidence_only_on_demand(executio
             return tool_stream(
                 [
                     (
-                        "write_file",
+                        "write",
                         {
                             "path": "guide.md",
                             "content": "Start. Retain.",

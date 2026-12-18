@@ -215,6 +215,8 @@ async def select_tools(
     recent = recent_selection(list(request.messages), source.observer.invocation_id)
     text = task_text(source, request)
     if policy.single_agent and config.agent_ref == "builtin:zeekagent":
+        if policy.compact_sim and source.files is not None:
+            selected.difference_update({"ask_user", "search_content"})
         # Only defer tools that can be reloaded from this exact authorized view.
         if not SHELL.search(text) and "run_validation" in names:
             selected.discard("run_shell")

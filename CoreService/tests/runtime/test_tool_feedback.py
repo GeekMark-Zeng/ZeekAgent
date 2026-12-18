@@ -128,7 +128,8 @@ def feedback_source(monkeypatch, names, *, advertised=None, allowed=None):
         )
         for name in names
     ]
-    owner = SimpleNamespace(
+    owner = tool_feedback.ObservedModelCall(
+        attempt_id="help",
         tool_names=tuple(names if advertised is None else advertised),
         output=AIMessage(content="", tool_calls=[{"name": "unknown", "args": {}, "id": "call"}]),
     )

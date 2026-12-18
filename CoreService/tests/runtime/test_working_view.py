@@ -50,9 +50,9 @@ async def test_repeated_large_source_can_be_released_below_capacity_without_an_i
                 },
             )
         elif index == 1:
-            action = ("read_file", {"path": "file.txt"})
+            action = ("read", {"path": "file.txt"})
         elif index < 7:
-            action = ("list_directory", {"path": ".", "limit": index})
+            action = ("read", {"directory": ".", "limit": index})
         else:
             return chat_stream()
         return tool_stream([action]).replace('"call_0"', f'"action_{index}"')
@@ -90,7 +90,7 @@ async def test_sim_can_archive_a_large_result_immediately_then_restore_without_r
             return json_stream(decision())
         requests.append(payload)
         if len(requests) == 1:
-            return tool_stream([("read_file", {"path": "file.txt"})])
+            return tool_stream([("read", {"path": "file.txt"})])
         if len(requests) == 2:
             tail = payload["messages"][-1]
             if tail["role"] != "user":
@@ -147,9 +147,9 @@ async def test_pinning_the_first_page_wins_over_later_duplicate_file_projection(
             return json_stream(decision())
         requests.append(payload)
         if len(requests) == 1:
-            actions = [("write_file", {"path": "rates.txt", "content": source})]
+            actions = [("write", {"path": "rates.txt", "content": source})]
         elif len(requests) in {2, 5}:
-            actions = [("read_file", {"path": "rates.txt"})]
+            actions = [("read", {"path": "rates.txt"})]
         elif len(requests) == 3:
             actions = [("manage_context", {"action": "inspect"})]
         elif len(requests) == 4:
@@ -200,7 +200,9 @@ async def test_archiving_and_restoring_an_observation_keeps_the_real_execution(
             return json_stream(decision())
         requests.append(payload)
         if len(requests) == 1:
-            return tool_stream([("read_file", {"path": "file.txt"})])
+            return tool_stream(
+                [("read" if action == "archive" else "read_file", {"path": "file.txt"})]
+            )
         if len(requests) == 2:
             return tool_stream([("manage_context", {"action": "inspect"})])
         last = tool_contents(payload)[-1]
@@ -242,7 +244,8 @@ async def test_archiving_and_restoring_an_observation_keeps_the_real_execution(
     await driver.execute(await runs.claim("native-context"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "succeeded", run.reason
-    assert "manage_context" in names(requests[0])
+    assert ("manage_context" in names(requests[0])) == (action != "archive")
+    assert "manage_context" in names(requests[1])
     assert len(requests) == 5, [tool_contents(p)[-1][:350] for p in requests[1:]]
     original = tool_contents(requests[1])[0]
     assert "copy content" in original
@@ -288,11 +291,11 @@ async def test_resource_directory_is_actionable_without_inspection_and_disappear
         requests.append(payload)
         index = len(requests)
         if index == 1:
-            action = ("write_file", {"path": "notes.txt", "content": source})
+            action = ("write", {"path": "notes.txt", "content": source})
         elif index == 2:
-            action = ("read_file", {"path": "notes.txt"})
+            action = ("read", {"path": "notes.txt"})
         elif index <= 8:
-            action = ("list_directory", {"path": ".", "limit": index})
+            action = ("read", {"directory": ".", "limit": index})
         elif index == 9:
             directory = str(payload["messages"][-1]["content"])
             selected = re.search(r"(G[0-9a-f]+) sources", directory)

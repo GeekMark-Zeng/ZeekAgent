@@ -94,9 +94,14 @@ def scenario(grant, inputs):
     }
 
 
-def check(program, argv, paths):
+def check(program, argv, paths, mode):
     return tool_stream(
-        [("run_validation", {"program": program, "argv": argv, "input_paths": paths})]
+        [
+            (
+                "run" if mode == "sim" else "run_validation",
+                {"program": program, "argv": argv, "input_paths": paths},
+            )
+        ]
     )
 
 
@@ -216,6 +221,7 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             verifying_assignment = True
             stage[1] = 0
         side = int("Integrate the ledger page" in prompt or followup)
+        read, write = ("read", "write") if mode == "sim" else ("read_file", "write_file")
         stage[side] += 1
         step = stage[side]
         tools = [m["content"] for m in body["messages"] if m["role"] == "tool"]
@@ -225,9 +231,9 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         last = json.JSONDecoder().raw_decode(value)[0] if value.startswith("{") else {}
         if not side:
             if step == 1:
-                return tool_stream([("write_file", {"path": "ledger.py", "content": SERVICE})])
+                return tool_stream([(write, {"path": "ledger.py", "content": SERVICE})])
             if step == 2:
-                return check("python", ["api_check.py"], api_paths)
+                return check("python", ["api_check.py"], api_paths, mode)
             if step == 3:
                 results["api"] = last
                 return tool_stream(
@@ -247,10 +253,10 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
         if step == 3:
             results["adopted"] = last
             if verifying_assignment:
-                return tool_stream([("read_file", {"path": "service.py"})])
-            return tool_stream([("write_file", {"path": "service.py", "content": last["text"]})])
+                return tool_stream([(read, {"path": "service.py"})])
+            return tool_stream([(write, {"path": "service.py", "content": last["text"]})])
         if step == 4:
-            return check("node", ["page-check.cjs"], web_paths)
+            return check("node", ["page-check.cjs"], web_paths, mode)
         if step == 5:
             if needs_decision and not verifying_assignment:
                 results["first_local_page"] = last
@@ -284,20 +290,20 @@ async def test_adopted_service_and_page_fail_then_deliver_the_repaired_combinati
             results["broken"] = last
             first_attempt.set()
             await continue_repair.wait()
-            return tool_stream([("read_file", {"path": "adapter.js"})])
+            return tool_stream([(read, {"path": "adapter.js"})])
         if needs_decision and not verifying_assignment:
             return chat_stream()
         if step == 7:
             return tool_stream(
                 [
                     (
-                        "write_file",
+                        write,
                         {"path": "adapter.js", "content": FIXED, "expected_digest": last["digest"]},
                     )
                 ]
             )
         if step == 8:
-            return check("node", ["page-check.cjs"], web_paths)
+            return check("node", ["page-check.cjs"], web_paths, mode)
         if step == 9:
             results["local_after"] = last
             return tool_stream([("run_browser", scenario(grant, web_paths))])

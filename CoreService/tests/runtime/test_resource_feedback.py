@@ -29,7 +29,7 @@ async def test_status_uses_the_last_tool_boundary_without_extra_calls_or_history
         execution,
         session,
         mode="sim",
-        actions=[[("list_directory", {"path": "."})] for _ in range(9)],
+        actions=[[("read", {"directory": "."})] for _ in range(9)],
     )
     assert len(reqs) == 10
     visible = [

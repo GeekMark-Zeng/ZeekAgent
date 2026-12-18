@@ -48,6 +48,12 @@ Development 首次接收时冻结 `HarnessPolicy`。新标准任务采用版本 
 
 本机服务启动环境变量 `ZEEK_HARNESS_DISABLED` 可用逗号分隔关闭 `sim_harness`、`compact_prompts`、`dynamic_tools`、`working_context`、`resource_feedback`、`automatic_evidence_binding`、`simplified_execution`。开关冻结到新任务，旧任务只按自己的快照继续。关闭 Sim 时，设置接口返回可用模式，继承默认改用标准，显式选择 Sim 的新任务被拒绝。
 
+### 极简工具与恢复
+
+主开发循环先按原生名称完成权限、任务范围和运行环境筛选。模型请求发出前再为已有能力建立简短入口。回复回到工具执行前恢复原生名称及参数，执行锁、审批、工具输入校验、证据记录和重放均沿用原路径。同一条调用的模型历史、工具结果和供应商原生块按调用 ID 一起转换。项目文件、用户正文和回执内容不做字符串替换。
+
+调用上下文中 `tool_names` 记录模型看到的名称，合并过工具时另存 `execution_tool_names`，恢复时核对当次允许的原生操作。旧快照继续使用原来的工具清单。查到锁定能力后仍须等下轮正式提供才能请求，执行时重新检查实时授权。专用验收取证和受限命令协调分别使用自己的固定合同。见[工具与恢复回归](../../../CoreService/tests/runtime/test_sim_tool_surface.py)。
+
 ## 缩短明确请求的路径
 
 新极简任务允许直接处理“新建一个文档并写入指定短文本”的完整单句。只接受指定的相对路径、文档扩展名及成对引号内的简单字面内容。服务在首次输入上保留原句作为必需的文档验收项。项目指令、敏感文件、追加限制及组合任务仍走完整判断，文件工具仍检查创建、覆盖和写入范围。见[直接路径测试](../../../CoreService/tests/runtime/test_direct_intent.py)。

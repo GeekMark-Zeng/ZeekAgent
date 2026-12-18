@@ -213,6 +213,7 @@ class InventoryReplay:
         if not body.get("tools"):
             return chat_stream()
         self.step += 1
+        compact = any(t["function"]["name"] == "read" for t in body["tools"])
         if self.step == 1:
             return tool_stream([("run_browser", scenario("Bolt"))])
         if self.step == 2:
@@ -220,13 +221,13 @@ class InventoryReplay:
             assert (
                 self.broken.get("exit_code") == 1 and self.broken.get("failed_call_index") == 2
             ), self.broken
-            return tool_stream([("read_file", {"path": "inventory.js"})])
+            return tool_stream([("read" if compact else "read_file", {"path": "inventory.js"})])
         if self.step == 3:
             source = tool_value(tools[-1])
             return tool_stream(
                 [
                     (
-                        "write_file",
+                        "write" if compact else "write_file",
                         {
                             "path": "inventory.js",
                             "expected_digest": source["digest"],

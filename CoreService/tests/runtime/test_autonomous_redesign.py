@@ -98,12 +98,13 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
         view = workflow_view(payload)
         assert view["strategy_owner"] == "main_agent"
         stage = view["stage"]
+        write = "write" if mode == "sim" else "write_file"
         stages[stage] += 1
         phases.append(stage)
         if stage == "implementation":
             assert not view["delivery_allowed"]
             if stages[stage] == 1:
-                return tool_stream([("write_file", {"path": "guide.md", "content": "Draft."})])
+                return tool_stream([(write, {"path": "guide.md", "content": "Draft."})])
             return reply("The initial design is ready for assessment.")
         if stage == "repair":
             prompt = system_text(payload)
@@ -117,11 +118,11 @@ async def test_main_redesigns_and_new_source_is_verified_before_one_final_delive
                 return tool_stream(
                     [
                         (
-                            "write_file",
+                            write,
                             {"path": "engine.js", "content": "export const ready = true;"},
                         ),
                         (
-                            "write_file",
+                            write,
                             {
                                 "path": "guide.md",
                                 "content": "Uses engine.js.",

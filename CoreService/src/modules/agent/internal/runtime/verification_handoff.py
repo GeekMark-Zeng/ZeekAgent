@@ -388,7 +388,7 @@ async def repair_reports(parent: "FileToolMiddleware", reports: dict[str, dict[s
     return (
         focused
         + "\nPrevious passes are an index only. Recheck affected inputs. Read omitted evidence "
-        "as needed with read_artifact before relying on details:\n"
+        "by artifact_id as needed before relying on details:\n"
         + canonical_json({"report_artifact_id": artifact.id, "characters": len(original)})
     )
 

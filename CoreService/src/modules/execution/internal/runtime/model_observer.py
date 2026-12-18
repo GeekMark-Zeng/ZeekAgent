@@ -163,6 +163,7 @@ class ObservedModelCall:
     workflow_stage: ModelStage | None = None
     execution_tools_seen: bool = False
     tool_names: tuple[str, ...] = ()
+    projected_tools: bool = False
     tools_parameter_present: bool = False
     deferred_session_writes: frozenset[str] = frozenset()
     discoverable_tools: frozenset[str] = frozenset()
@@ -186,6 +187,17 @@ class ObservedModelCall:
             # an execution handoff, not an accepted conversational delivery.
             return [block for block in public_blocks(self.output) if block.type == "reasoning"]
         return public_blocks(self.output)
+
+
+@dataclass(frozen=True)
+class ModelToolView:
+    """A trusted presentation adapter, scoped to a single provider dispatch."""
+
+    routes: dict[str, tuple[str, ...]]
+    decode: Callable[[AIMessage], AIMessage]
+
+    def native_names(self, names: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(target for name in names for target in self.routes.get(name, (name,)))
 
 
 def visible_diagnostic(
@@ -249,6 +261,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.discovery: ContextVar[frozenset[str] | None] = ContextVar(
             "tool_discovery", default=None
         )
+        self.tool_view: ContextVar[ModelToolView | None] = ContextVar("tool_view", default=None)
         self.input_estimation_errors: dict[str, float] = {}
         self.input_estimation_revisions: dict[str, str] = {}
         self.image_calibrations: dict[str, ImageCalibration] = {}
@@ -364,6 +377,10 @@ class ModelObserver(AsyncCallbackHandler):
             )
         )
         measured = estimate.diagnostic()
+        native_names = estimate.tool_names
+        if view := self.tool_view.get():
+            native_names = view.native_names(estimate.tool_names)
+            measured.details["execution_tool_names"] = list(native_names)
         discovery = self.discovery.get()
         if discovery is not None:
             measured.details["discoverable_tools"] = (
@@ -449,7 +466,8 @@ class ModelObserver(AsyncCallbackHandler):
                     request_output_tokens=requested_output,
                     structured_output=contract is not None,
                     message_id=receipt.message_id,
-                    tool_names=estimate.tool_names,
+                    tool_names=native_names,
+                    projected_tools=view is not None,
                     tools_parameter_present=estimate.tools_parameter_present,
                     deferred_session_writes=self.session_writes.get(),
                     discoverable_tools=discovery or frozenset(),
@@ -514,7 +532,6 @@ class ModelObserver(AsyncCallbackHandler):
             if call.completed.is_set():
                 return
             call.arguments.finish(generation.message)
-            call.output = generation.message
             output = generation.message
             usage = reported_usage(output)
             measured = usage.input_tokens
@@ -529,13 +546,15 @@ class ModelObserver(AsyncCallbackHandler):
                         max(0, measured - call.estimated_input) / call.estimated_input,
                     )
             if call.workflow_stage is not None:
-                call.output.additional_kwargs["zeek_workflow_output"] = {
+                output.additional_kwargs["zeek_workflow_output"] = {
                     "run_id": call.workflow_stage.run_id,
                     "attempt_id": call.attempt_id,
                     "message_id": call.message_id,
                     "stage": call.workflow_stage.stage,
                     "delivery_allowed": call.workflow_stage.delivery_allowed,
                 }
+            view = self.tool_view.get()
+            call.output = view.decode(output) if view else output
             diagnostics = [output_completion_diagnostic(output)]
             if call.model_ref is not None and (
                 call.model_ref in self.input_estimation_errors or call.calibration_revision

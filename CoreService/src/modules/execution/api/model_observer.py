@@ -4,6 +4,9 @@ from zeekagent.modules.execution.internal.runtime.model_observer import (
     ModelObserver as ModelObserver,
 )
 from zeekagent.modules.execution.internal.runtime.model_observer import (
+    ModelToolView as ModelToolView,
+)
+from zeekagent.modules.execution.internal.runtime.model_observer import (
     ObservedModelCall as ObservedModelCall,
 )
 from zeekagent.modules.execution.internal.runtime.model_observer import (

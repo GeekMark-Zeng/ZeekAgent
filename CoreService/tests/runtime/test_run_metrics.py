@@ -105,7 +105,7 @@ async def test_actual_main_input_is_separate_from_usage_and_never_exposes_payloa
 ):
     runs, *_ = execution
     session = await workspace_session(execution, tmp_path / "restricted")
-    await execute(execution, session, mode="sim", actions=[[("read_file", {"path": "file.txt"})]])
+    await execute(execution, session, mode="sim", actions=[[("read", {"path": "file.txt"})]])
     page = await runs.list_session_runs(session, limit=2, cursor=None, snapshot_cursor=None)
     metrics = await run_metrics(runs.database, page.items[0]["id"])
     assert metrics.harness_mode == "sim"

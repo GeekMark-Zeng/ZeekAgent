@@ -591,6 +591,20 @@ class AgentIteration(GraphIteration):
         middleware.append(
             ContextCompressionMiddleware(artifacts, run, configuration, observer, summary)
         )
+        if (
+            tools is not None
+            and tools.files is not None
+            and configuration.agent_ref == "builtin:zeekagent"
+            and configuration.harness
+            and configuration.harness.compact_sim
+            and configuration.harness.enables("dynamic_tools")
+            and not configuration.workflow
+            and not configuration.task_binding
+            and not configuration.parent_agent_binding
+        ):
+            from zeekagent.modules.agent.internal.runtime.sim_interface import SimInterface
+
+            middleware.append(SimInterface(observer))
         if configuration.tracks_workflow_guidance:
             from zeekagent.modules.agent.internal.runtime.workflow_guidance import (
                 WorkflowGuidanceMiddleware,

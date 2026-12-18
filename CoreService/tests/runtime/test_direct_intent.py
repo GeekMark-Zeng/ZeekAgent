@@ -26,12 +26,12 @@ async def submit(execution, tmp_path, text, *, mode="sim", strategy="standard", 
         if read == "pair" and len(calls) == 1:
             return tool_stream(
                 [
-                    ("read_file", {"path": "file.txt"}),
-                    ("read_file", {"path": "other.md"}),
+                    ("read", {"path": "file.txt"}),
+                    ("read", {"path": "other.md"}),
                 ]
             )
         if read and len(calls) == 1:
-            return tool_stream([("read_file", {"path": "file.txt"})])
+            return tool_stream([("read" if mode == "sim" else "read_file", {"path": "file.txt"})])
         return chat_stream()
 
     transport(execution, respond)
@@ -105,8 +105,17 @@ async def test_a_simple_file_question_goes_directly_to_controlled_reading(
     assert len(execution[3]) == len(calls) == 2
     assert "copy content" in str(calls[-1]["messages"])
     tools = {tool["function"]["name"] for tool in calls[0]["tools"]}
-    assert "read_file" in tools
-    assert not tools & {"run_shell", "write_file", "edit_file", "start_agent_task", "search_tools"}
+    assert ("read" if mode == "sim" else "read_file") in tools
+    assert not tools & {
+        "run",
+        "write",
+        "edit",
+        "run_shell",
+        "write_file",
+        "edit_file",
+        "start_agent_task",
+        "search_tools",
+    }
 
 
 @pytest.mark.parametrize(
@@ -121,10 +130,9 @@ async def test_sim_compares_two_explicit_sources_directly_without_write_or_proce
     assert len(execution[3]) == len(calls) == 2
     for payload in calls:
         tools = {tool["function"]["name"] for tool in payload["tools"]}
-        assert "read_file" in tools
+        assert "read" in tools
         assert tools <= {
-            "read_file",
-            "list_directory",
+            "read",
             "search_files",
             "search_content",
             "manage_context",
@@ -192,7 +200,7 @@ async def test_single_literal_document_creation_keeps_the_exact_outcome_without_
     (outcome,) = phase.intent.acceptance_outcomes
     assert phase.intent.needs_verification and outcome.kind == "documentation"
     assert outcome.requirement == text
-    assert "write_file" in {tool["function"]["name"] for tool in calls[0]["tools"]}
+    assert "write" in {tool["function"]["name"] for tool in calls[0]["tools"]}
 
 
 @pytest.mark.parametrize(
@@ -232,9 +240,9 @@ async def test_literal_document_requires_the_current_requested_text_and_its_own_
             return json_stream(proposal["report"])
         main += 1
         if main == 1:
-            return tool_stream([("write_file", {"path": write_path, "content": content})])
+            return tool_stream([("write", {"path": write_path, "content": content})])
         if use_main and main == 2:
-            return tool_stream([("read_file", {"path": read_path})])
+            return tool_stream([("read", {"path": read_path})])
         if use_main and main == 3:
             return tool_stream([("submit_verification", proposal)])
         return chat_stream()

@@ -1,0 +1,255 @@
+"""Present four development tools, retaining native checks and checkpoint identities."""
+
+from collections.abc import Awaitable, Callable, Sequence
+from typing import Any
+
+from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
+from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
+
+from zeekagent.modules.agent.internal.runtime.sim_tools import HELP
+from zeekagent.modules.agent.internal.runtime.tool_selection import recent_selection
+from zeekagent.modules.execution.api.model_observer import ModelObserver, ModelToolView
+from zeekagent.modules.execution.api.write_history import replace_calls
+
+READ = {"path": "read_file", "directory": "list_directory", "artifact_id": "read_artifact"}
+RUN = {"validation": "run_validation", "workspace": "run_shell"}
+ALIASES = {
+    **dict.fromkeys(READ.values(), "read"),
+    **dict.fromkeys(RUN.values(), "run"),
+    "write_file": "write",
+    "edit_file": "edit",
+}
+PUBLIC = frozenset(ALIASES.values())
+UNADVERTISED = "unavailable_"
+
+
+def _read_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
+    """Publish selectors only for capabilities already in this request."""
+    properties: dict[str, Any] = {}
+    choices = []
+    for selector, target in READ.items():
+        if target not in tools:
+            continue
+        schema = convert_to_openai_tool(tools[target])["function"]["parameters"]
+        fields = dict(schema["properties"])
+        if target == "list_directory":
+            fields["directory"] = fields.pop("path")
+            fields["directory"] = {k: v for k, v in fields["directory"].items() if k != "default"}
+        for key, value in fields.items():
+            properties.setdefault(key, value)
+        choices.append(selector)
+    description = "Choose exactly one: " + ", ".join(choices) + ". "
+    if "read_file" in tools:
+        description += "For a file use path and one-based lines. Byte offsets require base64. "
+    if "list_directory" in tools:
+        description += "For a listing use directory ('.' for root) and optional limit. "
+    if "read_artifact" in tools:
+        description += "For read_artifact use artifact_id; follow next_offset for text."
+    return description.strip(), {
+        "type": "object",
+        "properties": properties,
+        "required": choices if len(choices) == 1 else [],
+        "additionalProperties": False,
+    }
+
+
+def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
+    if "run_shell" not in tools:
+        validation = tools["run_validation"]
+        return (
+            "Snapshot validation only. " + validation.description,
+            convert_to_openai_tool(validation)["function"]["parameters"],
+        )
+    shell = tools["run_shell"]
+    schema = convert_to_openai_tool(shell)["function"]["parameters"]
+    modes = [mode for mode, name in RUN.items() if name in tools]
+    validation_available = "validation" in modes
+    target = {"type": "string", "enum": modes}
+    description = "Explicit target='workspace' for shell access. " + shell.description.replace(
+        "Prefer run_validation for tests. ", ""
+    )
+    if validation_available:
+        description = (
+            "Default target='validation': read-only offline snapshot, scratch writes only. "
+            "Declare exact input_paths. No shell fallback. " + description
+        )
+    return description, {
+        **schema,
+        "properties": {"target": target, **schema["properties"]},
+        "required": [] if validation_available else ["target"],
+    }
+
+
+def _public_tool(alias: str, tools: dict[str, BaseTool]) -> BaseTool:
+    first = next(iter(tools.values()))
+    if alias in ("write", "edit"):
+        return first.model_copy(update={"name": alias})
+    help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
+    return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
+
+
+def _target(
+    alias: str, args: dict[str, Any], allowed: tuple[str, ...]
+) -> tuple[str, dict[str, Any]]:
+    if alias == "read":
+        selectors = READ.keys() & args.keys()
+        if len(selectors) != 1:
+            return alias, args
+        key = next(iter(selectors))
+        name = READ[key]
+        if name == "list_directory":
+            args = dict(args)
+            args["path"] = args.pop("directory")
+    elif alias == "run":
+        args = dict(args)
+        mode = args.pop("target", "validation")
+        if not isinstance(mode, str) or mode not in RUN:
+            return alias, args
+        name = RUN[mode]
+    else:
+        name = allowed[0]
+    # Keep invalid input outside the native namespace. It must reach normal unavailable-tool
+    # feedback, never a more privileged fallback or a different tool's validation handler.
+    return (name, args) if name in allowed else (alias, args)
+
+
+def native_message(message: AIMessage, routes: dict[str, tuple[str, ...]]) -> AIMessage:
+    arguments = {}
+    names = {}
+    for call in message.tool_calls:
+        identifier, name, args = call.get("id"), call["name"], call["args"]
+        if not identifier:
+            continue
+        if name in routes:
+            names[identifier], arguments[identifier] = _target(name, args, routes[name])
+        elif name in ALIASES:
+            # Native names are internal. A direct guess cannot bypass the public selector.
+            names[identifier], arguments[identifier] = UNADVERTISED + name, args
+    return replace_calls(message, arguments, names=names) if names else message
+
+
+def public_history(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    """Translate only tool envelopes. Do not rewrite user input, code or receipt bodies."""
+    result: list[AnyMessage] = []
+    for message in messages:
+        if isinstance(message, AIMessage) and message.tool_calls:
+            names = {}
+            arguments = {}
+            for call in message.tool_calls:
+                identifier, name, args = call.get("id"), call["name"], call["args"]
+                if not identifier or name not in ALIASES:
+                    continue
+                if name == "list_directory":
+                    args = dict(args)
+                    args["directory"] = args.pop("path", ".")
+                elif name == "run_shell":
+                    args = {**args, "target": "workspace"}
+                names[identifier], arguments[identifier] = ALIASES[name], args
+            if names:
+                message = replace_calls(message, arguments, names=names)
+        elif isinstance(message, ToolMessage) and message.name in ALIASES:
+            message = message.model_copy(update={"name": ALIASES[message.name]})
+        result.append(message)
+    return result
+
+
+def route_hint(name: str, available: list[str]) -> str:
+    target = name.removeprefix(UNADVERTISED)
+    alias = ALIASES.get(target, target)
+    if alias == "read":
+        keys = [key for key, op in READ.items() if op in available]
+        if keys:
+            return " Use read with exactly one of: " + ", ".join(keys) + "."
+    if alias == "run":
+        modes = [key for key, op in RUN.items() if op in available]
+        if modes:
+            return " Use run. Available targets: " + ", ".join(modes) + "."
+    if target in available and alias in PUBLIC:
+        return f" Use {alias}."
+    return ""
+
+
+def current_tool(alias: str, tools: list[BaseTool], visible: tuple[str, ...]) -> BaseTool | None:
+    eligible = {
+        t.name: t.model_copy(update={"description": HELP[t.name]})
+        for t in tools
+        if t.name in visible and ALIASES.get(t.name) == alias
+    }
+    return _public_tool(alias, eligible) if eligible else None
+
+
+class SimInterface(AgentMiddleware[AgentState[Any], Any]):
+    """Run after history projection. Only the provider sees the compact names."""
+
+    def __init__(self, observer: ModelObserver):
+        self.observer = observer
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        if request.response_format is not None:
+            return await handler(request)
+        groups: dict[str, dict[str, BaseTool]] = {}
+        for tool in request.tools:
+            if (
+                not isinstance(tool, BaseTool)
+                or tool.name in PUBLIC
+                or tool.name.startswith(UNADVERTISED)
+            ):
+                return await handler(request)
+            if tool.name in ALIASES:
+                groups.setdefault(ALIASES[tool.name], {})[tool.name] = tool
+        if not groups:
+            return await handler(request)
+        routes = {name: tuple(tools) for name, tools in groups.items()}
+        deferred = self.observer.discovery.get()
+        # Wait for actual, restorable groups. The context projector must still see the
+        # capability while computing them. Explicitly loaded tools keep their lifetime.
+        defer_context = (
+            deferred is not None
+            and any(getattr(tool, "name", "") == "search_tools" for tool in request.tools)
+            and any(getattr(tool, "name", "") == "manage_context" for tool in request.tools)
+            and not any(
+                d.code == "working_context" and d.details.get("groups")
+                for d in self.observer.context_diagnostics
+            )
+            and "manage_context"
+            not in recent_selection(list(request.messages), self.observer.invocation_id)
+        )
+        projected: list[BaseTool | dict[str, Any]] = [
+            _public_tool(name, tools) for name, tools in groups.items()
+        ]
+        for tool in request.tools:
+            if isinstance(tool, BaseTool) and tool.name not in ALIASES:
+                if defer_context and tool.name == "manage_context":
+                    continue
+                if tool.name == "search_tools":
+                    tool = tool.model_copy(
+                        update={
+                            "description": "Discover tools (search_content, ask_user, "
+                            "manage_context, run_shell, skills, web, Git). Use an exact "
+                            "name and load=true before use next turn. run_shell adds "
+                            "target='workspace' to run. include_schema=true for details."
+                        }
+                    )
+                projected.append(tool)
+        view = ModelToolView(routes, lambda message: native_message(message, routes))
+        token = self.observer.tool_view.set(view)
+        discovery = self.observer.discovery.set(
+            (deferred or frozenset()) | {"manage_context"} if defer_context else deferred
+        )
+        try:
+            response = await handler(
+                request.override(tools=projected, messages=public_history(request.messages))
+            )
+        finally:
+            self.observer.discovery.reset(discovery)
+            self.observer.tool_view.reset(token)
+        return ModelResponse(
+            result=[view.decode(m) if isinstance(m, AIMessage) else m for m in response.result],
+            structured_response=response.structured_response,
+        )

@@ -184,6 +184,7 @@ async def invocation_advertisements(
             select(
                 contexts.c.attempt_id,
                 func.json_extract(d.c.value, "$.details.tool_names"),
+                func.json_extract(d.c.value, "$.details.execution_tool_names"),
                 func.json_extract(d.c.value, "$.details.tools_parameter_present"),
                 func.json_extract(d.c.value, "$.details.discoverable_tools"),
             )
@@ -207,12 +208,13 @@ async def invocation_advertisements(
 
     return {
         attempt: {
-            "tool_names": names(advertised),
+            "tool_names": names(native if native is not None else advertised),
+            "projected_tools": native is not None,
             "tools_parameter_present": bool(present),
             "reduced_tool_view": extra is not None,
             "discoverable_tools": frozenset(names(extra)),
         }
-        for attempt, advertised, present, extra in rows
+        for attempt, advertised, native, present, extra in rows
     }
 
 

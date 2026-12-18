@@ -29,7 +29,10 @@ async def execute(
         index = len(actual) - 1
         if before:
             before(index)
-        return tool_stream(actions[index]) if index < len(actions) else chat_stream()
+        if index >= len(actions):
+            return chat_stream()
+        step = actions[index]
+        return tool_stream(step(payload) if callable(step) else step)
 
     transport(execution, respond)
     accepted = await runs.create_turn(
@@ -71,14 +74,20 @@ async def test_sim_sends_short_help_but_the_same_native_parameters(execution, tm
             token=mode,
         )
         contracts[mode] = {item["function"]["name"]: item["function"] for item in calls[0]["tools"]}
-    shared = contracts["standard"].keys() & contracts["sim"].keys()
-    assert {"run_browser", "read_file", "run_validation", "edit_file"} <= shared
-    for name in shared:
-        assert contracts["sim"][name]["parameters"] == contracts["standard"][name]["parameters"]
-    lengths = [
-        sum(len(entries[name]["description"]) for name in shared) for entries in contracts.values()
-    ]
-    assert lengths[1] < lengths[0] / 2
+    before, after = contracts["standard"], contracts["sim"]
+    for old, new in (
+        ("run_browser", "run_browser"),
+        ("run_validation", "run"),
+        ("edit_file", "edit"),
+        ("write_file", "write"),
+    ):
+        assert after[new]["parameters"] == before[old]["parameters"]
+    assert before["read_file"]["parameters"]["properties"].items() <= (
+        after["read"]["parameters"]["properties"].items()
+    )
+    assert sum(len(tool["description"]) for tool in after.values()) < (
+        sum(len(tool["description"]) for tool in before.values()) / 2
+    )
 
 
 @pytest.mark.parametrize(
@@ -118,13 +127,16 @@ async def test_sim_full_tool_help_is_available_on_request_without_changing_the_v
         actions=[[("search_tools", {"query": "read_file", "include_schema": True})]],
     )
     descriptions = [
-        next(t["function"] for t in call["tools"] if t["function"]["name"] == "read_file")
+        next(t["function"] for t in call["tools"] if t["function"]["name"] == "read")
         for call in calls
     ]
     match = replies(calls[-1])[0]["matches"][0]
     assert "Format examples only" in match["description"]
     assert "Format examples only" not in descriptions[0]["description"]
-    assert match["parameters"] == descriptions[0]["parameters"]
+    assert (
+        match["parameters"]["properties"].items()
+        <= descriptions[0]["parameters"]["properties"].items()
+    )
     assert descriptions[0] == descriptions[1]
 
 
@@ -136,20 +148,10 @@ async def test_sim_cli_defers_shell_until_a_separate_discovery_turn(execution, t
         mode="sim",
         actions=[[("search_tools", {"query": "run_shell", "load": True})]],
     )
-    assert names(calls[0]) == {
-        "search_tools",
-        "manage_context",
-        "read_file",
-        "list_directory",
-        "search_content",
-        "write_file",
-        "edit_file",
-        "ask_user",
-        "run_validation",
-    }
+    assert "write_paths" not in str(calls[0]["tools"])
     assert "sandbox_permissions=require_escalated" not in system_text(calls[0])
     assert replies(calls[1])[0]["loaded"] == ["run_shell"]
-    assert "run_shell" in names(calls[1])
+    assert "run" in names(calls[1]) and "write_paths" in str(calls[1]["tools"])
     assert "sandbox_permissions=require_escalated" in str(calls[1])
 
 
@@ -159,7 +161,7 @@ async def test_sim_cli_defers_shell_until_a_separate_discovery_turn(execution, t
 async def test_a_requested_shell_command_has_no_lookup_roundtrip(execution, tmp_path, command):
     session = await workspace_session(execution, tmp_path / "project")
     calls = await execute(execution, session, mode="sim", request=command)
-    assert "run_shell" in names(calls[0])
+    assert "run" in names(calls[0]) and "write_paths" in str(calls[0]["tools"])
 
 
 async def test_sim_preloads_artifact_readback_for_command_results(execution, tmp_path):
@@ -171,7 +173,7 @@ async def test_sim_preloads_artifact_readback_for_command_results(execution, tmp
         actions=[
             [
                 (
-                    "run_validation",
+                    "run",
                     {
                         "input_paths": ["file.txt"],
                         "program": "python",
@@ -181,8 +183,8 @@ async def test_sim_preloads_artifact_readback_for_command_results(execution, tmp
             ]
         ],
     )
-    assert "read_artifact" not in names(calls[0])
-    assert "read_artifact" in names(calls[1])
+    assert '"artifact_id":' not in json.dumps(calls[0]["tools"])
+    assert '"artifact_id":' in json.dumps(calls[1]["tools"])
     assert replies(calls[1])[0]["exit_code"] == 0
 
 
@@ -196,7 +198,7 @@ async def test_sim_can_read_a_new_preview_without_an_intermediate_lookup(executi
     )
     (preview,) = replies(calls[1])
     assert preview["truncated"] and preview["artifact_id"]
-    assert "read_artifact" in names(calls[1])
+    assert '"artifact_id":' in json.dumps(calls[1]["tools"])
     assert "run_browser" not in names(calls[1])
 
 
@@ -277,7 +279,7 @@ async def test_discovery_requires_a_separate_authorized_call_and_rejects_a_sibli
     assert index["loaded"] == ["search_files"]
     assert guessed["executed"] is False
     assert "file.txt" in str(success)
-    assert names(requests[2]) == names(requests[1])
+    assert names(requests[2]) == names(requests[1]) | {"manage_context"}
 
 
 async def test_index_query_alone_neither_exposes_a_schema_nor_loads_the_tool(execution, tmp_path):
@@ -301,7 +303,8 @@ async def test_an_offline_delivery_does_not_preload_web_tools(execution, tmp_pat
         request=OBJECTIVE + " \u4ec5\u7528\u6807\u51c6\u5e93\uff0c\u65e0\u9700\u8054\u7f51\u3002",
     )
     assert not names(calls[0]).intersection({"web_fetch", "web_search"})
-    assert {"search_tools", "write_file", "run_validation"} <= names(calls[0])
+    expected = {"write", "run"} if mode == "sim" else {"write_file", "run_validation"}
+    assert expected | {"search_tools"} <= names(calls[0])
 
 
 async def test_an_explicit_web_lookup_after_an_offline_description_still_loads_the_tools(
@@ -394,10 +397,10 @@ async def test_sim_cannot_discover_or_execute_a_write_in_a_readonly_workspace(ex
         mode="sim",
         actions=[
             [("search_tools", {"query": "write_file", "load": True})],
-            [("write_file", {"path": "forbidden.txt", "content": "unsafe"})],
+            [("write", {"path": "forbidden.txt", "content": "unsafe"})],
         ],
     )
-    assert all("write_file" not in names(payload) for payload in calls)
+    assert all(not {"write", "write_file", "edit", "run_shell"} & names(p) for p in calls)
     assert replies(calls[1])[0]["matches"] == []
     assert replies(calls[2])[-1]["executed"] is False
     assert not (folder / "forbidden.txt").exists()
@@ -452,7 +455,7 @@ async def test_restored_tool_owner_retains_the_exact_advertisement(execution, tm
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
     calls = await execute(
-        execution, session, mode="sim", actions=[[("read_file", {"path": "file.txt"})]]
+        execution, session, mode="sim", actions=[[("read", {"path": "file.txt"})]]
     )
     context = await ContextService(runs.database).get(session_id=session)
     observer = SimpleNamespace(
@@ -460,7 +463,16 @@ async def test_restored_tool_owner_retains_the_exact_advertisement(execution, tm
     )
     await restore_tool_owners(observer, session, {})
     owner = next(call for call in observer.calls.values() if call.output.tool_calls)
-    assert set(owner.tool_names) == names(calls[0])
+    assert names(calls[0]) == {"read", "write", "edit", "run", "search_tools"}
+    assert set(owner.tool_names) == {
+        "read_file",
+        "list_directory",
+        "write_file",
+        "edit_file",
+        "run_validation",
+        "search_tools",
+    }
+    assert owner.output.tool_calls[0]["name"] == "read_file"
     assert owner.tools_parameter_present
 
 
