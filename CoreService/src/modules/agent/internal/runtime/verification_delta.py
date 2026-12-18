@@ -134,13 +134,25 @@ def review_start(
 
 
 def evidence_instructions(
-    check: VerificationCheck, process_ids: list[str], *, retained_context: bool = False
+    check: VerificationCheck,
+    process_ids: list[str],
+    *,
+    retained_context: bool = False,
+    command_only: bool = False,
 ) -> str:
     allowed = (
         "the retained_process_ids in the service-provided contract context"
         if retained_context
         else json.dumps(process_ids, separators=(",", ":"))
     )
+    if command_only and (check.requires_process or check.stage not in {"review", "lint"}):
+        return (
+            "Inspect offered receipts first. Exercise the actual entry point, never a copy "
+            "of its logic. Run only missing affected checks with all dependencies in input_paths. "
+            "Keep optional improvements separate. Missing required evidence stays blocked. "
+            "Cite only your own managed process_ids or current service offers, never IDs "
+            "from a handoff or prior report. Offered IDs: " + allowed
+        )
     scope = (
         "Source-only review does not require running commands. Explicit check instructions "
         "requiring a lint command, browser or other execution remain binding; missing required "

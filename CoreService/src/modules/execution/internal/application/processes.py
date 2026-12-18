@@ -511,7 +511,18 @@ class ProcessService:
                     self.artifacts, result.stdout, process, "stdout", transaction, complete=True
                 )
                 stderr = await output_artifact(
-                    self.artifacts, result.stderr, process, "stderr", transaction, complete=True
+                    self.artifacts,
+                    result.stderr,
+                    process,
+                    "stderr",
+                    transaction,
+                    complete=True,
+                    launches=result.launches
+                    if operation.normalized_action.get("tool") == "run_validation"
+                    and operation.normalized_action.get("execution_scope") == "readonly_snapshot"
+                    and result.exit_code == 0
+                    and result.reason == "completed"
+                    else (),
                 )
             receipt: dict[str, JsonValue] = {
                 "process_id": process.id,

@@ -15,6 +15,7 @@ from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+    LaunchProof,
     _method_index,
     assigned_cli_entry,
     unittest_witness,
@@ -288,6 +289,7 @@ def readiness_gaps(
     actions: dict[str, dict[str, Any]],
     logs: dict[str, str],
     *,
+    launches: dict[str, LaunchProof] | None = None,
     intent: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Find possible gaps in validated inputs. No success or failure opinion is generated."""
@@ -353,7 +355,15 @@ def readiness_gaps(
                     and PERSIST.search(segment)
                 ):
                     probes += 1
-                    witness = unittest_witness(entry, path, name, script, log, action)
+                    witness = unittest_witness(
+                        entry,
+                        path,
+                        name,
+                        script,
+                        log,
+                        action,
+                        proof=launches.get(pid) if launches else None,
+                    )
                     if witness and witness[1] >= 2:
                         restart = True
     if RESTART.search(request) and entry and not restart:
@@ -436,13 +446,13 @@ async def check_readiness(
         needs_sources = needs_tests or _requires_key_identity(text)
         if needs_sources or needs_receipts:
             from zeekagent.modules.agent.internal.runtime.verification_reuse import (
+                CommandObservations,
                 reusable_processes,
             )
 
-            actions: dict[str, dict[str, Any]] = {}
-            logs: dict[str, str] = {}
+            observations = CommandObservations({}, {}, {})
             receipts = (
-                await reusable_processes(parent, snapshot, observations=(actions, logs))
+                await reusable_processes(parent, snapshot, observations=observations)
                 if needs_receipts
                 else {}
             )
@@ -466,8 +476,9 @@ async def check_readiness(
                 changed,
                 files,
                 receipts,
-                actions,
-                logs,
+                observations.actions,
+                observations.logs,
+                launches=observations.launches,
                 intent=state.get("intent"),
             )
     if not missing and not gaps:

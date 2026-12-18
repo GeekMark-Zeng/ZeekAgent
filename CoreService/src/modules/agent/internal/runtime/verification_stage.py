@@ -536,7 +536,12 @@ class VerificationStage:
             "environment-only blocker needs coordination, not source repair. Do not build "
             "custom browser/DevTools machinery around unavailable or denied capabilities."
         )
-        instructions += "\n" + evidence_instructions(check, sorted(reusable))
+        policy_config = self.parent.configuration.harness
+        instructions += "\n" + evidence_instructions(
+            check,
+            sorted(reusable),
+            command_only=bool(command_entry and policy_config and policy_config.compact_sim),
+        )
         instructions += (
             "\nFor a failed acceptance item, use failure_origin=test_harness only when concrete "
             "observations diagnose an incorrect fixture, selector or probe. Correct such methods "
@@ -700,7 +705,6 @@ class VerificationStage:
             instructions += await self.publication_context(
                 publication, candidate, instructions, artifact_inputs
             )
-        policy_config = self.parent.configuration.harness
         if (
             saved is None
             and reusable

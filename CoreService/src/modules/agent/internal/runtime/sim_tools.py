@@ -52,10 +52,9 @@ HELP = {
         "Return the formal report when work can proceed no further without a question."
     ),
     "run_validation": (
-        "Test a read-only snapshot, offline with no host fallback. Use program + argv "
-        "(arguments only) OR command for shell syntax. Declare all imported files, tests, "
-        "fixtures and config in scoped input_paths. Write only to ZEEK_VALIDATION_SCRATCH. "
-        "Reuse valid receipts; changed inputs invalidate them."
+        "Offline read-only snapshot, no host fallback. program + argv (args only) or command "
+        "for shell. Declare all dependencies in input_paths. Write to ZEEK_VALIDATION_SCRATCH "
+        "only. Reuse current receipts."
     ),
     "run_shell": (
         "Run program + argv (arguments only) OR command for shell syntax. Prefer run_validation "

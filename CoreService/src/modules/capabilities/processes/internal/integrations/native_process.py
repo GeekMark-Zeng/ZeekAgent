@@ -10,12 +10,18 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from io import BufferedReader
 from pathlib import Path
-from typing import Literal, cast
+from threading import Lock
+from typing import TYPE_CHECKING, Literal, cast
 
 from zeekagent.modules.capabilities.processes.internal.integrations.process_flags import (
     creation_flags,
 )
 from zeekagent.modules.capabilities.processes.internal.integrations.windows_job import WindowsJob
+
+if TYPE_CHECKING:
+    from zeekagent.modules.capabilities.processes.internal.integrations.windows_validation import (
+        ValidationMonitor,
+    )
 
 StreamName = Literal["stdout", "stderr"]
 TerminationReason = Literal["completed", "cancelled", "timeout", "budget", "error", "unknown"]
@@ -32,6 +38,7 @@ class ProcessResult:
     reason: TerminationReason
     stdout: bytes
     stderr: bytes
+    launches: tuple[tuple[str, str, int], ...] = ()
 
 
 def process_environment() -> dict[str, str]:
@@ -76,7 +83,13 @@ def guard_interpreter() -> str:
 
 class NativeProcess:
     def __init__(
-        self, argv: list[str], cwd: Path, env: dict[str, str], *, duplex: bool = False
+        self,
+        argv: list[str],
+        cwd: Path,
+        env: dict[str, str],
+        *,
+        duplex: bool = False,
+        monitor: "ValidationMonitor | None" = None,
     ) -> None:
         if not argv or any("\x00" in value for value in [*argv, str(cwd), *env, *env.values()]):
             raise ValueError("Command arguments and environment must be nonempty and NUL-free.")
@@ -86,6 +99,7 @@ class NativeProcess:
         if len(json.dumps(request).encode()) > 1024 * 1024 - 128:
             raise ValueError("The native launch description exceeds its limit.")
         self.job: WindowsJob | None = None
+        self.monitor = monitor
         self.closed = False
         self.terminated = False
         self.command_exit_code: int | None = None
@@ -124,6 +138,8 @@ class NativeProcess:
         try:
             if os.name == "nt":
                 self.job = WindowsJob(self.process.pid)
+                if monitor:
+                    monitor.attach(self.job.handle, self.process.pid)
             assert self.process.stdin is not None
             # The trusted guard cannot launch user code until tree ownership is established.
             self.process.stdin.write(payload)
@@ -169,11 +185,54 @@ class NativeProcess:
             for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
                 if stream is not None:
                     stream.close()
+            if self.monitor:
+                self.monitor.close()
             if self.job is not None:
                 self.job.close()
             if self.result_reader is not None:
                 os.close(self.result_reader)
             self.closed = True
+
+
+class _ValidationStream:
+    """Read stderr continuously without making test attribution wait for journal writes."""
+
+    def __init__(self, monitor: "ValidationMonitor", limit: int) -> None:
+        self.monitor = monitor
+        self.loop = asyncio.get_running_loop()
+        self.limit = limit
+        self.ready = asyncio.Event()
+        self.lock = Lock()
+        self.pending = bytearray()
+        self.done = False
+
+    def pump(self, stream: BufferedReader) -> None:
+        try:
+            while data := stream.read1(4096):
+                with self.lock:
+                    notify = not self.pending
+                    self.pending.extend(data)
+                    self.monitor.cursor += len(data)
+                if notify:
+                    self.loop.call_soon_threadsafe(self.ready.set)
+                if self.monitor.cursor > self.limit:
+                    return
+        finally:
+            with self.lock:
+                self.done = True
+            self.loop.call_soon_threadsafe(self.ready.set)
+
+    async def read(self) -> bytes:
+        while True:
+            await self.ready.wait()
+            self.ready.clear()
+            with self.lock:
+                if self.done:
+                    self.ready.set()
+                if self.pending or self.done:
+                    data = bytes(self.pending)
+                    self.pending.clear()
+                    return data
 
 
 class NativeExecutor:
@@ -188,6 +247,7 @@ class NativeExecutor:
         stop: asyncio.Event | None = None,
         env: dict[str, str] | None = None,
         started: Callable[[int], Awaitable[None]] | None = None,
+        monitor: "ValidationMonitor | None" = None,
     ) -> ProcessResult:
         if (
             (timeout_seconds is None and stop is None)
@@ -196,7 +256,9 @@ class NativeExecutor:
         ):
             raise ValueError("Timeout and output limits must be positive.")
         spawn = asyncio.create_task(
-            asyncio.to_thread(NativeProcess, argv, cwd, env or process_environment())
+            asyncio.to_thread(
+                NativeProcess, argv, cwd, env or process_environment(), monitor=monitor
+            )
         )
         try:
             child = await asyncio.shield(spawn)
@@ -206,10 +268,15 @@ class NativeExecutor:
             raise
         buffers = {"stdout": bytearray(), "stderr": bytearray()}
         total = 0
+        pending = _ValidationStream(monitor, max_output_bytes) if monitor else None
 
         async def drain(name: StreamName, stream: BufferedReader) -> None:
             nonlocal total
-            while data := await asyncio.to_thread(stream.read1, 4096):
+            while data := (
+                await pending.read()
+                if pending and name == "stderr"
+                else await asyncio.to_thread(stream.read1, 4096)
+            ):
                 truncated = len(data) > max_output_bytes - total
                 data = data[: max_output_bytes - total]
                 total += len(data)
@@ -220,10 +287,13 @@ class NativeExecutor:
                     raise OutputLimitError
 
         assert child.process.stdout is not None and child.process.stderr is not None
+        err = cast(BufferedReader, child.process.stderr)
         readers = [
             asyncio.create_task(drain("stdout", cast(BufferedReader, child.process.stdout))),
-            asyncio.create_task(drain("stderr", cast(BufferedReader, child.process.stderr))),
+            asyncio.create_task(drain("stderr", err)),
         ]
+        if pending:
+            readers.append(asyncio.create_task(asyncio.to_thread(pending.pump, err)))
         reason: TerminationReason = "completed"
         try:
             if started is not None:
@@ -261,13 +331,20 @@ class NativeExecutor:
                 elif isinstance(outcome, BaseException):
                     raise outcome
             assert child.process.returncode is not None
+            stderr = bytes(buffers["stderr"])
+            observations = (
+                await asyncio.to_thread(monitor.finish, stderr)
+                if monitor and reason == "completed" and child.process.returncode == 0
+                else ()
+            )
             return ProcessResult(
                 child.command_exit_code
                 if child.command_exit_code is not None
                 else child.process.returncode,
                 reason,
                 bytes(buffers["stdout"]),
-                bytes(buffers["stderr"]),
+                stderr,
+                observations,
             )
         finally:
             child.terminate()

@@ -361,6 +361,9 @@ class ValidationTools:
         return await asyncio.to_thread(environment_digest, argv)
 
     def executor(self, root: Path, data_dir: Path, **options: Any) -> Any:
+        policy = self.tools.configuration.harness
+        if policy and policy.compact_sim and self.permission_tool == "run_validation":
+            options["observe_unittest"] = True
         return WorkspaceExecutor(root, data_dir, **options)
 
     def check_snapshot(self, manifest: FileManifest, arguments: dict[str, Any]) -> None:

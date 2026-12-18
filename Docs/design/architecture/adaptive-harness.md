@@ -50,6 +50,8 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 | 受管工单 | 可以汇报进展，在有授权交接时列出或读取交接产物。工单内仍由同一个开发 Agent 工作 |
 | 独立复核与交付 | 复核只在获准的只读快照内进行。格式补全仅能提交对应的结构化结果。独立生成最终回复时没有执行工具 |
 
+在极简开发的 `run` 中，直接指定 `python` 或 `python3`、规范的相对子目录 `cwd` 和 `[-B] -m unittest [discover] -v` 时，可以省去 `input_paths`。服务会先将该子目录整棵树填入参数，再执行原有授权、依赖与快照检查。可用 `--verbose`，也可在末尾列出测试名。若测试依赖目录外文件，必须显式声明全部依赖。显式范围（含空列表）、工作区根、带外部搜索路径的发现命令、Shell、直接调用原生命令工具以及已保存的调用不做推断。见[目录隔离与恢复测试](../../../CoreService/tests/runtime/test_sim_validation_view.py)。
+
 文件修改时，[短引用](../../../CoreService/src/modules/agent/internal/runtime/sim_revisions.py)只来自当前运行、代次和调用者可见的本地文件回执。模型可在 `expected_digest` 填写同一路径的 `revision_ref` 或完整 SHA-256。服务在工具参数校验前把短引用还原为当时观察到的完整摘要。路径不符、重复配对、失败回执和预览不签发可用映射。不存在的引用或残缺的 SHA-256 不会被猜补，外部改写仍会触发原子写入冲突。历史归档后不可见的回执不能授予新引用，恢复原文后可按同一作用域重新生成。见[真实文件及恢复边界回归](../../../CoreService/tests/runtime/test_sim_revisions.py)。
 
 ## 长任务的工作视图
@@ -65,6 +67,10 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 模型可从资源提示直接选取可整理的组，目录只带估算、分类和本次作用域的引用。上下文页可展开按来源统计的预计可整理量，查看已归档和保留的记录。记录只关联本次实际输入中已登记的版本，按原因各保留最多 12 个最近示例。展开才读取消息，版本、会话或摘要已经变化时不展示替代正文。历史版本没有该诊断时不会推测归档状态。
 
 ## 验收与计量
+
+对于极简模式下的 Python 命令行应用，开发和复核共享冻结的逐项要求。能确定入口时，复核指引只说明适用的命令检查。交付前检查和正式验收使用[同一套启动判定](../../../CoreService/src/modules/agent/internal/runtime/cli_transaction_evidence.py)。可静态确认的脚本沿用原有校验。动态路径可以补充[本次只读验证作业的进程观察](../../../CoreService/src/modules/capabilities/processes/internal/integrations/windows_validation.py)。只识别当前隔离作业内、由指定解释器运行的详细输出 `unittest` 直接派生、且可确定在同一个成功用例内启动和结束的快照内 Python 脚本。每个入口最多记两次，满足判别重启的需要。仍须核对同一版本的测试和入口、可达的真实调用、测试断言、原始要求和业务结论，观测本身不能证明业务通过。
+
+该通道只向完整成功的标准错误产物元数据写入与运行、代次、调用、进程、操作、命令、日志摘要、用例、入口和次数绑定的摘要。没有新增进程号、子进程命令行或环境变量记录。[Windows 作业通知](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_associate_completion_port)可能丢失，[进程信息查询接口](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntqueryinformationprocess)也可能不可用。缺少可靠观测、同名歧义、重建日志、超时、取消或输出超限时不补充启动证据。见[原生边界测试](../../../CoreService/tests/integrations/test_validation_launches.py)及[实际验收回执测试](../../../CoreService/tests/runtime/test_cli_job_evidence.py)。
 
 极简模式的[后续复核](../../../CoreService/src/modules/agent/internal/runtime/incremental_evidence.py)优先呈现未解决结论、缺陷和本次改动。内联空间不足时，完整的旧报告和补丁仍在受限产物中。普通独立复核可以逐条确认服务标注的 `review_ref`，必须明确写出本次判断及依据。仅当要求、采集策略、任务配置与输入归属匹配，依赖未变且全部场景断言仍有有效回执时才提供短引用。服务恢复原场景后仍执行完整的来源、命令、覆盖与行为检查。只读检查、回归测试变更、缺证项及 Goal 的独立判断不走这个简写。
 

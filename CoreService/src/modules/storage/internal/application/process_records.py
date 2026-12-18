@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
-from zeekagent.domain.processes import Process
+from zeekagent.domain.processes import Process, validation_launch_ref
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
@@ -142,6 +142,7 @@ async def output_artifact(
     transaction: Transaction,
     *,
     complete: bool = False,
+    launches: tuple[tuple[str, str, int], ...] = (),
 ) -> str:
     digest = await asyncio.to_thread(service.blobs.put, data)
     now = utc_now()
@@ -162,6 +163,16 @@ async def output_artifact(
             "stream": stream,
             "run_id": process.run_id,
             "complete": complete,
+            **(
+                {
+                    "unittest_launch_refs": [
+                        validation_launch_ref(process, digest, name, path, count)
+                        for name, path, count in launches
+                    ]
+                }
+                if complete and stream == "stderr" and launches
+                else {}
+            ),
         },
     )
     await transaction.connection.execute(

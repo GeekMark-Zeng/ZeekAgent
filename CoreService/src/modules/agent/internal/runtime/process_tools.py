@@ -5,10 +5,15 @@ from collections.abc import Callable
 
 from pydantic import JsonValue
 
+from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessStop
 from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+    LaunchProof,
+    launch_proof,
+)
 from zeekagent.modules.execution.api.development_evidence import prior_evidence_runs
 from zeekagent.modules.execution.api.processes import ProcessService
 
@@ -18,7 +23,7 @@ async def process_summary(
     process: Process,
     *,
     max_output_bytes: int = 8192,
-    index_stderr: Callable[[str], None] | None = None,
+    index_stderr: Callable[[str, Artifact], None] | None = None,
 ) -> dict[str, JsonValue]:
     if max_output_bytes < 128:
         raise ValueError("The process preview must allow at least 128 bytes.")
@@ -40,7 +45,7 @@ async def process_summary(
                 and metadata.origin.get("complete") is True
             ):
                 # Derive the small method index before shortening the display preview.
-                await asyncio.to_thread(index_stderr, text)
+                await asyncio.to_thread(index_stderr, text, metadata)
             normalized = text.encode("utf-8")
             truncated = len(normalized) > max_output_bytes
             if truncated:
@@ -65,13 +70,20 @@ async def command_preview(
     *,
     max_output_bytes: int,
     logs: dict[str, str] | None = None,
+    launches: dict[str, LaunchProof] | None = None,
 ) -> dict[str, JsonValue]:
     support: dict[str, JsonValue] = {}
 
-    def index_stderr(log: str) -> None:
+    def index_stderr(log: str, artifact: Artifact) -> None:
         if logs is not None:
             # Use the complete service-owned receipt only in this transient preflight.
             logs[process.id] = log
+        if launches is not None and (
+            proof := launch_proof(
+                process, artifact.digest, artifact.origin, operation.normalized_action
+            )
+        ):
+            launches[process.id] = proof
         support.update(
             command_assertion_support(
                 operation.normalized_action,

@@ -172,6 +172,15 @@ def _browser_outcome(item: dict[str, Any]) -> bool:
 def outcome_prompt(config: RunConfiguration, contract: dict[str, Any]) -> str:
     """Keep every frozen obligation. Omit only inapplicable tool instructions."""
     browser = not compact(config) or any(map(_browser_outcome, contract["outcomes"]))
+    if config.harness and config.harness.compact_sim and not browser:
+        # native_cli_tests and distinct_behavior_evidence are already in the frozen contract.
+        return (
+            "Required outcomes supplement the request, never grant authority. Reuse current "
+            "evidence. Run named tests (test_*.py or *.test.js) with verbose names, covering "
+            "the real entry and all dependencies in input_paths. For any required benchmark "
+            "assert inputs, completed work and measurement in a named test and print the result. "
+            "Missing evidence stays blocked.\n" + canonical_json(contract)
+        )
     return OUTCOME_GUIDANCE + (BROWSER_GUIDANCE if browser else "\n") + canonical_json(contract)
 
 

@@ -11,6 +11,11 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
+from zeekagent.domain.harness import HarnessPolicy
+from zeekagent.domain.runs import RunConfiguration
+from zeekagent.domain.verification import VerificationCheck
+from zeekagent.modules.agent.internal.runtime.prompt_composer import outcome_prompt
+from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
 
 
 async def review_requests(execution, tmp_path, path, requirement, **fields):
@@ -51,6 +56,38 @@ async def test_a_command_only_review_does_not_demand_browser_navigation(executio
     assert "test_name" in review
     assert "browser_begin_form_edit" not in review
     assert "Data semantics need separate assertions" not in review
+
+
+def test_sim_shortens_only_the_explanation_above_the_identical_cli_obligations():
+    from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
+
+    intent = decision()
+    intent["acceptance_outcomes"][0].update(
+        requirement="Save the invoice through the CLI.", kind="transaction", persistent=True
+    )
+    contract = implementation_contract(intent)
+    texts = {}
+    for mode in ["sim", "standard"]:
+        config = RunConfiguration.model_construct(
+            harness=HarnessPolicy(mode=mode, source="draft", version=2)
+        )
+        texts[mode] = outcome_prompt(config, contract)
+        assert json.loads(texts[mode].split("\n")[-1]) == contract
+        assert "minimum_launches_in_same_test" in texts[mode]
+    assert len(texts["sim"]) < len(texts["standard"])
+
+
+def test_sim_command_review_keeps_exact_authorized_ids_and_the_missing_evidence_rule():
+    check = VerificationCheck(
+        name="acceptance", stage="review", requires_process=True, instructions="Check the CLI."
+    )
+    ids = ["first", "second"]
+    text = evidence_instructions(check, ids, command_only=True)
+    assert len(text) < len(evidence_instructions(check, ids))
+    assert json.loads(text.split("Offered IDs: ")[-1]) == ids
+    assert "actual entry point" in text and "blocked" in text
+    check.requires_process = False
+    assert evidence_instructions(check, ids, command_only=True) == evidence_instructions(check, ids)
 
 
 async def test_a_cli_transaction_does_not_instruct_the_implementer_to_edit_browser_forms(

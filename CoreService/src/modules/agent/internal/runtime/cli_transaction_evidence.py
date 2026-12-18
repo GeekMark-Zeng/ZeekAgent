@@ -5,6 +5,7 @@ import asyncio
 import re
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
@@ -12,7 +13,7 @@ from typing import Any
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
-from zeekagent.domain.processes import Process
+from zeekagent.domain.processes import Process, validation_launch_ref
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
@@ -35,6 +36,42 @@ _DESCRIBED = re.compile(
     r"^(test_\w+ \([\w.]+\))\r*\n(?!test_\w+ \()[^\r\n]{1,1024} \.\.\. ok\r*$", re.M
 )
 Witnesses = dict[tuple[str, str, str], tuple[str, int]]
+
+
+@dataclass(frozen=True)
+class LaunchProof:
+    """Match an already owned, complete stderr record to one actual CLI entry."""
+
+    process: Process
+    digest: str
+    refs: frozenset[str]
+
+    def count(self, entry: str, name: str) -> int:
+        for n in (2, 1):
+            if validation_launch_ref(self.process, self.digest, name, entry, n) in self.refs:
+                return n
+        return 0
+
+
+def launch_proof(
+    process: Process, digest: str, origin: Mapping[str, Any], action: Mapping[str, Any]
+) -> LaunchProof | None:
+    refs = origin.get("unittest_launch_refs")
+    snapshot = action.get("before_snapshot_id")
+    if (
+        isinstance(refs, list)
+        and 0 < len(refs) <= 1024
+        and all(isinstance(code, str) for code in refs)
+        and process.status == "exited"
+        and process.termination_reason == "completed"
+        and process.exit_code == 0
+        and "reconciled_from" not in origin
+        and isinstance(snapshot, str)
+        and snapshot == action.get("after_snapshot_id")
+        and _verbose_unittest(action)
+    ):
+        return LaunchProof(process, digest, frozenset(refs))
+    return None
 
 
 def plans_cli(requirements: Sequence[str]) -> bool:
@@ -566,12 +603,20 @@ def _launch_args(
     return prefixes.get(expr, [])
 
 
-def _script_argument(
-    args: list[ast.expr], variables: dict[str, PurePosixPath]
-) -> PurePosixPath | None:
+def _matches_entry(
+    args: list[ast.expr], variables: dict[str, PurePosixPath], entry: str, witnessed: bool
+) -> bool:
     # Only a literal -B is safe to skip. An unknown expression may switch the entry.
     index = 2 if isinstance(args[1], ast.Constant) and args[1].value == "-B" else 1
-    return _path(args[index], variables) if len(args) > index else None
+    if index >= len(args):
+        return False
+    argument = args[index]
+    path = _path(argument, variables)
+    if path is not None:
+        return path in {PurePosixPath(entry), PurePosixPath("/") / entry}
+    return witnessed and isinstance(
+        argument, (ast.Name, ast.Call, ast.BinOp, ast.Attribute, ast.Subscript)
+    )
 
 
 def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]:
@@ -591,9 +636,16 @@ def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]
 
 
 def unittest_witness(
-    entry: str, path: str, name: str, source: str, output: str, action: Mapping[str, Any]
+    entry: str,
+    path: str,
+    name: str,
+    source: str,
+    output: str,
+    action: Mapping[str, Any],
+    *,
+    proof: LaunchProof | None = None,
 ) -> tuple[str, int] | None:
-    return _witness(entry, path, name, source, output, action, _class_launches)
+    return _witness(entry, path, name, source, output, action, _class_launches, proof)
 
 
 def _witness(
@@ -603,7 +655,8 @@ def _witness(
     source: str,
     output: str,
     action: Mapping[str, Any],
-    analyze: Callable[[str, str, str, str], Callable[[str], int] | None],
+    analyze: Callable[[str, str, str, str, bool], Callable[[str], int] | None],
+    proof: LaunchProof | None,
 ) -> tuple[str, int] | None:
     closed = action.get("closed_input_paths") or []
     if _unittest_args(action) is None or entry not in closed or path not in closed:
@@ -624,13 +677,22 @@ def _witness(
         or sum(PurePosixPath(p).name == PurePosixPath(path).name for p in closed) != 1
     ):
         return None
-    owner = owners.pop().split(".")[-2]
-    lookup = analyze(entry, path, source, owner)
+    canonical = owners.pop()
+    owner = canonical.split(".")[-2]
+    lookup = analyze(entry, path, source, owner, False)
     count = lookup(short) if lookup else 0
+    # Runtime evidence can resolve a dynamic entry, never replace a reachable,
+    # unmocked launch and business assertion in this same test.
+    if proof and count < 2 and (actual := proof.count(entry, canonical)) > count:
+        observed = analyze(entry, path, source, owner, True)
+        if observed:
+            count = max(count, min(actual, observed(short)))
     return (entry, count) if count else None
 
 
-def _class_launches(entry: str, path: str, source: str, owner: str) -> Callable[[str], int] | None:
+def _class_launches(
+    entry: str, path: str, source: str, owner: str, witnessed: bool = False
+) -> Callable[[str], int] | None:
     """Only the syntax analysis is reusable, never a verdict or receipt."""
     try:
         tree = ast.parse(source)
@@ -743,8 +805,7 @@ def _class_launches(entry: str, path: str, source: str, owner: str) -> Callable[
                     and len(args := _launch_args(call.args[0], prefixes, builders if bound else {}))
                     > 1
                     and _interpreter(args[0], interpreters)
-                    and _script_argument(args, variables)
-                    in {PurePosixPath(entry), PurePosixPath("/") / entry}
+                    and _matches_entry(args, variables, entry, witnessed)
                     and not any(k.arg in {None, "shell", "executable"} for k in call.keywords)
                 ):
                     total += 1
@@ -884,6 +945,7 @@ async def command_evidence(
     }
     metadata = await queries.command_test_inputs(frozenset(wanted))
     output: dict[str, str] = {}
+    launches: dict[str, LaunchProof] = {}
     for pid, (_, log) in metadata.items():
         origin, process = log.get("origin", {}), wanted[pid]
         if (
@@ -906,6 +968,8 @@ async def command_evidence(
                 _method_index, actions[pid].get("closed_input_paths") or [], stderr
             )
         if pid in native_ids:
+            if proof := launch_proof(process, log["digest"], origin, actions[pid]):
+                launches[pid] = proof
             output[pid] = "\n".join(
                 m[0] for m in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", stderr))
             )
@@ -914,9 +978,8 @@ async def command_evidence(
         return report, {}
     results: Witnesses = {}
     files: dict[tuple[str, str], str] = {}
-    # Group adjacent tests from the same class. Keep at most one parsed module
-    # within this validation, so no workspace source is retained between reports.
-    analyze = lru_cache(maxsize=1)(_class_launches)
+    # Keep only the latest static and witnessed analyses within this validation.
+    analyze = lru_cache(maxsize=2 if launches else 1)(_class_launches)
     for pid, path, name in sorted(refs, key=lambda ref: (ref[1], ref[2], ref[0])):
         snapshot = actions[pid].get("before_snapshot_id")
         if (
@@ -945,6 +1008,7 @@ async def command_evidence(
             output[pid],
             actions[pid],
             analyze,
+            launches.get(pid),
         ):
             results[pid, path, canonical] = witness
     return report, results

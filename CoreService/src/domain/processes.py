@@ -11,6 +11,7 @@ from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.hyper_joint import HyperBrowserObservation
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import ExecutionContext
+from zeekagent.domain.serialization import content_digest
 
 ProcessStatus = Literal["starting", "running", "stopping", "exited", "failed", "recovery_required"]
 TerminationReason = Literal["completed", "cancelled", "timeout", "budget", "error", "unknown"]
@@ -43,6 +44,27 @@ class Process(StrictModel):
 
 class ProcessPage(SnapshotPage):
     pass
+
+
+def validation_launch_ref(
+    process: Process, stderr_digest: str, method: str, entry: str, count: int
+) -> str:
+    """Address a host observation without retaining PIDs, paths or command arguments."""
+    return content_digest(
+        [
+            "unittest-child/1",
+            process.run_id,
+            process.generation,
+            process.invocation_id,
+            process.id,
+            process.operation_id,
+            process.command_digest,
+            stderr_digest,
+            method,
+            entry,
+            count,
+        ]
+    )
 
 
 class ProcessStop(StrictModel):

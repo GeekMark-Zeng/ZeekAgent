@@ -27,6 +27,9 @@ from zeekagent.modules.capabilities.processes.internal.integrations.shell_runtim
     shell_candidates,
     shell_probe,
 )
+from zeekagent.modules.capabilities.processes.internal.integrations.windows_validation import (
+    ValidationMonitor,
+)
 
 MXC_SHA256 = "8a6d1db4dd1846981127d9014741be18b094d07be967765dff6754bda1d40259"
 UI_CAPABILITIES = (
@@ -278,12 +281,14 @@ class WorkspaceExecutor:
         *,
         read_only: bool = False,
         snapshot: bool = False,
+        observe_unittest: bool = False,
         denied_paths: tuple[Path, ...] = (),
     ) -> None:
         self.root = root.resolve(strict=True)
         self.data_dir = data_dir
         self.read_only = read_only
         self.snapshot = snapshot
+        self.observe_unittest = observe_unittest
         self.denied_paths = tuple(path.resolve(strict=True) for path in denied_paths)
         if any(self.root.is_relative_to(path) for path in self.denied_paths):
             raise ValueError("The candidate directory overlaps a denied source root.")
@@ -407,8 +412,16 @@ class WorkspaceExecutor:
                 raise ValueError("The private process directory escaped its owner.")
             scratch = owned / "scratch"
             await asyncio.to_thread(scratch.mkdir)
+            monitor = None
             if self.read_only and uses_validation_python(argv):
                 await asyncio.to_thread(_prepare_python_startup, owned)
+                args = argv[2:] if argv[1:2] == ["-B"] else argv[1:]
+                if (
+                    self.observe_unittest
+                    and args[:2] == ["-m", "unittest"]
+                    and any(arg == "--verbose" or re.fullmatch("-v+", arg) for arg in args[2:])
+                ):
+                    monitor = ValidationMonitor(self.root, argv[1:])
             # The owner deadline classifies timeout and kills its entire job. The broker's
             # longer deadline is a backstop if that owner disappears before job cleanup.
             policy = await asyncio.to_thread(
@@ -432,4 +445,5 @@ class WorkspaceExecutor:
                 max_output_bytes=max_output_bytes,
                 stop=stop,
                 started=started,
+                monitor=monitor,
             )

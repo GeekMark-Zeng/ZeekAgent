@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.modules.agent.internal.runtime.sim_revisions import (
     RevisionMap,
     offer_revisions,
@@ -28,6 +29,7 @@ ALIASES = {
 }
 PUBLIC = frozenset(ALIASES.values())
 UNADVERTISED = "unavailable_"
+SUITE_INPUT = "python [-B] -m unittest [discover] -v in a subdirectory defaults to that cwd tree."
 
 
 def _read_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
@@ -64,7 +66,7 @@ def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
     if "run_shell" not in tools:
         validation = tools["run_validation"]
         return (
-            "Snapshot validation only. " + validation.description,
+            validation.description + " " + SUITE_INPUT,
             convert_to_openai_tool(validation)["function"]["parameters"],
         )
     shell = tools["run_shell"]
@@ -78,7 +80,10 @@ def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
     if validation_available:
         description = (
             "Default target='validation': read-only offline snapshot, scratch writes only. "
-            "Declare exact input_paths. No shell fallback. " + description
+            "Declare all dependencies in input_paths. No shell fallback. "
+            + SUITE_INPUT
+            + " "
+            + description
         )
     return description, {
         **schema,
@@ -96,6 +101,34 @@ def _public_tool(alias: str, tools: dict[str, BaseTool], *, revisions: bool = Fa
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
     return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
+
+
+def _suite_tree(args: dict[str, Any]) -> str | None:
+    """Only new Sim validation calls with an explicit local suite directory opt in."""
+    if args.keys() - {"cwd", "program", "argv", "timeout_seconds"}:
+        return None
+    cwd, argv = args.get("cwd"), args.get("argv")
+    if (
+        not isinstance(cwd, str)
+        or any(c in cwd for c in "*?[]")
+        or args.get("program") not in ("python", "python3")
+        or not isinstance(argv, list)
+        or not all(isinstance(arg, str) for arg in argv)
+    ):
+        return None
+    try:
+        validate_snapshot_path(cwd)
+    except ValueError:
+        return None
+    argv = argv[1:] if argv[:1] == ["-B"] else argv
+    if argv[:2] != ["-m", "unittest"]:
+        return None
+    tail = argv[3:] if argv[2:3] == ["discover"] else argv[2:]
+    if tail[:1] not in (["-v"], ["--verbose"]):
+        return None
+    if any(not part.isidentifier() for target in tail[1:] for part in target.split(".")):
+        return None
+    return cwd
 
 
 def _target(
@@ -116,6 +149,9 @@ def _target(
         if not isinstance(mode, str) or mode not in RUN:
             return alias, args
         name = RUN[mode]
+        if name == "run_validation" and name in allowed and (tree := _suite_tree(args)):
+            # Freeze before validation, authorization, identity and checkpoint serialization.
+            args["input_paths"] = [tree]
     else:
         name = allowed[0]
     # Keep invalid input outside the native namespace. It must reach normal unavailable-tool

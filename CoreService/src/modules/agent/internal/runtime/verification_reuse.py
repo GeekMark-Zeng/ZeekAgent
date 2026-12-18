@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from sqlalchemy import and_, or_, select, true
 
@@ -18,6 +18,7 @@ from zeekagent.modules.agent.internal.runtime.browser_touch_evidence import (
     has_tap,
     owned_browser_stdout,
 )
+from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import LaunchProof
 from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
 from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
@@ -38,6 +39,12 @@ if TYPE_CHECKING:
 
 
 RECEIPT_CATALOG_LIMIT = 32
+
+
+class CommandObservations(NamedTuple):
+    actions: dict[str, dict[str, Any]]
+    logs: dict[str, str]
+    launches: dict[str, LaunchProof]
 
 
 async def execution_observation_revision(parent: "FileToolMiddleware") -> str:
@@ -68,7 +75,7 @@ async def reusable_processes(
     snapshot: dict[str, Any],
     *,
     identifiers: frozenset[str] | None = None,
-    observations: tuple[dict[str, dict[str, Any]], dict[str, str]] | None = None,
+    observations: CommandObservations | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Require the exact unchanged tree, operation identity, and local invocation scope.
 
@@ -274,7 +281,8 @@ async def reusable_processes(
                         process,
                         operation,
                         max_output_bytes=2048,
-                        logs=observations[1] if observations else None,
+                        logs=observations.logs if observations else None,
+                        launches=observations.launches if observations else None,
                     )
                     if validation and not browser_backend
                     else await process_summary(parent.processes, process, max_output_bytes=2048)
@@ -310,7 +318,7 @@ async def reusable_processes(
                 if touch and not summary.get("touch_steps"):
                     continue
                 if observations is not None:
-                    observations[0][process.id] = operation.normalized_action
+                    observations.actions[process.id] = operation.normalized_action
                 candidate = {
                     **summary,
                     "arguments": operation.normalized_action["arguments"],
