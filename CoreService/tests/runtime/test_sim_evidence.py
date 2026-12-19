@@ -51,6 +51,17 @@ async def original_review(*, fault=None, compact=True, attribution=None, inline=
         del original["dependency_paths"]
     if fault == "direct":
         original["acceptance_items"].append({**one, "requirement": source})
+    if fault in {"blocked", "failed"}:
+        original.update(status=fault, findings=["The launch record is missing."])
+        original["acceptance_items"].append(
+            {
+                "requirement": "Confirm dispatch.",
+                "evidence": "Only registration was visible.",
+                "status": fault,
+                "dependency_paths": [],
+                "process_ids": [],
+            }
+        )
     if fault == "similar":
         source = source.replace("saved", "second saved")
     if fault == "split":
@@ -127,6 +138,35 @@ async def test_first_sim_response_can_cite_many_observations_without_repeating_t
     assert combined["criterion_id"] == key and combined["requirement"] == source
     assert first["evidence"] in combined["evidence"] and second["evidence"] in combined["evidence"]
     assert "source_bindings" not in value and "scenario" not in combined
+
+
+@pytest.mark.parametrize("fault", ["blocked", "failed"])
+async def test_partial_sim_report_keeps_a_nonpassing_original_map_in_one_call(fault):
+    bindings = [[2, 0], [1], [0, 1]]
+    value, calls, key, text = await original_review(
+        fault=fault, inline=bindings, attribution=[[0], [1], [0, 1]]
+    )
+    assert len(calls) == 1
+    assert value["status"] == fault
+    assert value["findings"] == ["The launch record is missing."]
+    first, second, gap, combined = value["acceptance_items"]
+    assert combined["criterion_id"] == key and combined["requirement"] == text
+    assert combined["status"] == gap["status"] == fault
+    assert combined["process_ids"] == [PID] and not gap["process_ids"]
+    assert all(item["evidence"] in combined["evidence"] for item in [first, second, gap])
+
+
+@pytest.mark.parametrize("bindings", [[[0], [1], [0, 1]], [[2, 0], [1], [99]], [[0], [], [2]]])
+async def test_mixed_attribution_never_fills_a_gap_with_neighboring_passes(bindings):
+    value, _, key, _ = await original_review(
+        fault="blocked", inline=bindings, attribution=[[0], [1], [1, 0]]
+    )
+    assert value["status"] == "blocked"
+    assert value["findings"] == ["The launch record is missing."]
+    assert not any(
+        item.get("criterion_id") == key and item["status"] == "passed"
+        for item in value["acceptance_items"]
+    )
 
 
 @pytest.mark.parametrize("fault", [None, "direct"])

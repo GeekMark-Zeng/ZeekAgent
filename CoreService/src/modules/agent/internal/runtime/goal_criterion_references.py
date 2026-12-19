@@ -326,6 +326,30 @@ class GoalCriterionGuard:
             assert incomplete is not None
             return incomplete
         if (
+            source_patch is not None
+            and result.status in {"failed", "blocked"}
+            and len(self.missing) == 1
+            and self.missing.keys() == self.assigned
+            and len(items) < 64
+        ):
+            # A valid, nonpassing map already identifies the original and its gap.
+            # Asking for a single item instead discards the other cited observations.
+            key, original = next(iter(self.missing.items()))
+            try:
+                partial = combine_source_map(
+                    key, original, AssignedSourcePatch.model_validate(source_patch), items
+                )
+                if partial.status != "passed":
+                    bound = VerificationReport.model_validate(
+                        {**result.model_dump(mode="json"), "acceptance_items": [*items, partial]}
+                    )
+                    self.original = None
+                    self.missing.clear()
+                    return bound
+            except ValueError:
+                # Invalid or oversized maps retain the normal bounded correction path.
+                pass
+        if (
             result.status == "passed"
             and len(self.missing) == 1
             and self.missing.keys() == self.assigned
