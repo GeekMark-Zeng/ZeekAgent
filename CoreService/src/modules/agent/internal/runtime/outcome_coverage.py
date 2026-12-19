@@ -80,10 +80,40 @@ def outcome_requirements(intent: dict[str, Any]) -> list[OutcomeRequirement]:
     return list(requirements.values())
 
 
+_KEYED_REPLAY = re.compile(r"\bidempoten(?:t|cy)\b|\u5e42\u7b49", re.I)
+_SAME_KEY = re.compile(
+    r"\b(?:same|reused|idempotency)[ -]key\b|\u540c(?:\u4e00|\u6837\u7684?)?\u952e"
+    r"|\u5e42\u7b49\u952e",
+    re.I,
+)
+_SUCCESS_ONLY = re.compile(
+    r"\bonly (?:on |for )?success(?:ful)?\b|\bsuccessful (?:requests?|operations?) only\b"
+    r"|(?:\u4ec5|\u53ea).{0,8}\u6210\u529f|\u5931\u8d25.{0,6}\u4e0d\u5360\u7528",
+    re.I,
+)
+_REPLAY_HINT = (
+    "Cite separate executed assertions for retries after success and after a business refusal. "
+    "Change the underlying state, retry with identical and conflicting content, and check both "
+    "the decision and absence of new effects. A rolled-back storage fault is not a refusal."
+)
+
+
+def _keyed_replay(item: OutcomeRequirement) -> bool:
+    text = item.requirement
+    return (
+        item.kind in {"transaction", "behavior", "editing"}
+        and item.viewport == "any"
+        and _KEYED_REPLAY.search(text) is not None
+        and _SAME_KEY.search(text) is not None
+        and not _SUCCESS_ONLY.search(text)
+    )
+
+
 def _minimum_assertions(item: OutcomeRequirement) -> int:
     if item.kind == "documentation":
         return 0
-    return 2 if item.kind == "data_semantics" or needs_reload_pair(item) else 1
+    paired = item.kind == "data_semantics" or needs_reload_pair(item) or _keyed_replay(item)
+    return 2 if paired else 1
 
 
 def execution_minimums(outcomes: Iterable[OutcomeRequirement]) -> dict[str, int]:
@@ -102,6 +132,8 @@ def evidence_plan(
         row = item.model_dump(mode="json", exclude={"id"})
         minimum = _minimum_assertions(item)
         row["minimum_distinct_assertions"] = minimum
+        if _keyed_replay(item):
+            row["keyed_retries"] = _REPLAY_HINT
         if needs_touch(item):
             row["input_action"] = "browser_tap"
             row["touch_witness"] = TOUCH_HINT
@@ -115,7 +147,9 @@ def evidence_plan(
         ):
             row["command_reference"] = ["process_id", "test_path", "test_name"]
             if (command_entry or planning_cli) and (
-                item.kind in {"editing", "transaction"} or _restart_required(item)
+                item.kind in {"editing", "transaction"}
+                or _restart_required(item)
+                or _keyed_replay(item)
             ):
                 row["native_cli"] = {
                     "entry": command_entry,
@@ -335,7 +369,7 @@ def missing_browser_shapes(
 
 
 def _launches(requirement: OutcomeRequirement) -> int:
-    return 2 if requirement.persistent else 1
+    return 2 if requirement.persistent or _keyed_replay(requirement) else 1
 
 
 def _evidence_error(
@@ -378,9 +412,25 @@ def _evidence_error(
         if reference.browser_step is not None:
             browser_steps.setdefault(reference.process_id, set()).add(reference.browser_step)
     if len(distinct) < _minimum_assertions(requirement):
+        if _keyed_replay(requirement):
+            return _REPLAY_HINT
         if needs_reload_pair(requirement):
             return viewport_hint(requirement.viewport) + RELOAD_HINT
         return "Cite separate assertions for invalid semantic values and a valid accepted boundary."
+    if command_entry and _keyed_replay(requirement):
+        # One successful retry test and an unrelated assertion are insufficient.
+        retries = {
+            assertion_identity(ref)
+            for ref in item.scenario.assertions
+            if ref.test_path
+            and ref.test_name
+            and cli_witnesses
+            and (witness := cli_witnesses.get((ref.process_id, ref.test_path, ref.test_name)))
+            and witness[0] == command_entry
+            and witness[1] >= _launches(requirement)
+        }
+        if len(retries) < 2 or command_entry not in item.dependency_paths:
+            return _REPLAY_HINT + " Each test must invoke the assigned CLI at least twice."
     restart = command_entry is not None and _restart_required(requirement)
     if browser_required or restart:
         if (
