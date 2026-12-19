@@ -138,7 +138,7 @@ class NotificationJournal:
         if objective is not None:
             filters.append(n.objective_id == objective)
         if not include_execution_summaries:
-            filters.append(n.purpose != EXECUTION_SUMMARY)
+            filters.append(n.purpose.not_in((EXECUTION_SUMMARY, "milestone")))
         async with self.database.engine.connect() as conn:
             await conn.exec_driver_sql("BEGIN")
             if conversation_id is not None:
@@ -177,7 +177,7 @@ class NotificationJournal:
             quiet_stages = include_reminder_count and not await includes_stage_badge(conn)
             if quiet_stages:
                 counts = counts.add_columns(
-                    func.count().filter(n.purpose != "stage").label("reminders")
+                    func.count().filter(n.purpose.not_in(("stage", "milestone"))).label("reminders")
                 )
             if include_event_position:
                 # Capture both components in the same read snapshot as the page,
@@ -257,7 +257,10 @@ class NotificationJournal:
                             g.title,
                             (
                                 (g.review_required & legacy)
-                                | (g.review_required & (n.purpose == EXECUTION_SUMMARY))
+                                | (
+                                    g.review_required
+                                    & n.purpose.in_((EXECUTION_SUMMARY, "milestone"))
+                                )
                                 | (n.status == "restore_history")
                             ).label("review_required"),
                             case(

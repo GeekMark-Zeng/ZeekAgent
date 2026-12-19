@@ -218,6 +218,24 @@ it("inserts older conversation turns above the current messages", async () => {
   expect(log.queryByRole("button", { name: "Next page" })).toBeNull();
 });
 
+it("shows verified phase facts as chat bubbles before a final result exists", async () => {
+  const updates = ["checking", "rechecking", "repairing"].map((milestone, index) => ({
+    id: "phase-" + index, objective_id: "release", purpose: "milestone", state: "recorded",
+    published_at: "2026-12-05T02:0" + index + ":00Z",
+    source: { id: "phase", kind: "run", milestone, count: index + 1, workspace_name: "Web",
+      workspace_id: "web", session_id: "workspace-chat", label: "private detail" },
+  }));
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? updates : [] }));
+  mount(<ConversationMessages objective="release" epoch="db" sent={0} detail={{ id: "release" }} />);
+  const log = within(screen.getByRole("log"));
+  expect((await log.findByText("One file changed. I'm checking the work against your requirements."))
+    .closest(".message.assistant")).toBeTruthy();
+  expect(log.getByText("2 checks are blocked. I'm checking them again.")).toBeTruthy();
+  expect(log.getByText("The review found 3 issues. Work on the fixes has started.")).toBeTruthy();
+  expect(log.getAllByRole("button", { name: "Open workspace conversation · Web" })).toHaveLength(3);
+  expect(log.queryByText(/private detail/)).toBeNull();
+});
+
 it("shows a concise workspace update and opens its original conversation", async () => {
   const context = clientContext();
   const update = {

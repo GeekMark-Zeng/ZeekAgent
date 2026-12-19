@@ -1590,7 +1590,7 @@ Additional properties: false. Conditional definitions: none.
 | id | yes | `string` |  |
 | objective_id | yes | `string` |  |
 | objective_title | yes | `string` |  |
-| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final" \| "workspace_report" \| "execution_summary"` |  |
+| purpose | yes | `"approval" \| "question" \| "workspace_choice" \| "blocked" \| "stage" \| "final" \| "workspace_report" \| "execution_summary" \| "milestone"` |  |
 | subject_id | yes | `string` |  |
 | state | yes | `"pending" \| "resolved" \| "recorded" \| "unavailable" \| "review_required"` |  |
 | semantic_revision | yes | `number` | minimum: 1 |
@@ -1709,6 +1709,8 @@ Additional properties: false. Conditional definitions: none.
 | label | no | `(string \| null)` |  |
 | digest | no | `(string \| null)` |  |
 | report_kind | no | `("result" \| "needs_decision" \| null)` |  |
+| milestone | no | `("checking" \| "rechecking" \| "repairing" \| null)` |  |
+| count | no | `(number \| null)` |  |
 
 ## HyperNotificationSources
 

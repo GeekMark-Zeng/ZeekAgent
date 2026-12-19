@@ -19,6 +19,7 @@ NoticePurpose = Literal[
     "final",
     "workspace_report",
     "execution_summary",
+    "milestone",
 ]
 NoticeState = Literal["pending", "resolved", "recorded", "unavailable", "review_required"]
 
@@ -40,6 +41,10 @@ class HyperNotificationSource(StrictModel):
     report_kind: Literal["result", "needs_decision"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    milestone: Literal["checking", "rechecking", "repairing"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    count: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class HyperExecutionResult(StrictModel):

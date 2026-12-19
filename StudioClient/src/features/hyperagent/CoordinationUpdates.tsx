@@ -14,6 +14,11 @@ import { openNoticeWorkspace } from "./workspace-navigation";
 export function hasCoordinationUpdate(row: RecordValue, goal: string) {
   if (row.objective_id !== goal || !row.id) return false;
   switch (row.purpose) {
+    case "milestone": {
+      const source = record(row.source);
+      return row.state === "recorded" && source.kind === "run" && number(source.count) > 0 &&
+        ["checking", "rechecking", "repairing"].includes(text(source.milestone));
+    }
     case "execution_summary":
       return row.state === "recorded" && records(row.execution_summary).length > 0;
     case "stage":
@@ -211,6 +216,27 @@ function StageUpdate({ row, epoch }: { row: RecordValue; epoch: string }) {
   </>;
 }
 
+function MilestoneReply({ row }: { row: RecordValue }) {
+  const t = useTranslation();
+  const source = record(row.source);
+  const count = number(source.count);
+  const message = {
+    checking: count === 1
+      ? t("One file changed. I'm checking the work against your requirements.")
+      : t("{count} files changed. I'm checking the work against your requirements."),
+    rechecking: count === 1
+      ? t("One check is blocked. I'm checking it again.")
+      : t("{count} checks are blocked. I'm checking them again."),
+    repairing: count === 1
+      ? t("The review found one issue. Work on the fix has started.")
+      : t("The review found {count} issues. Work on the fixes has started."),
+  }[text(source.milestone)]?.replace("{count}", String(count));
+  return <CoordinatorReply id={"notice-" + text(row.id)} sentAt={text(row.published_at)}>
+    <p>{message}</p>
+    <WorkspaceSessionLinks sources={[source]} />
+  </CoordinatorReply>;
+}
+
 export function CoordinationUpdate({ row, openObjective, epoch, settled, open, choice, batch }: {
   row: RecordValue;
   epoch: string;
@@ -221,6 +247,7 @@ export function CoordinationUpdate({ row, openObjective, epoch, settled, open, c
   batch?: boolean;
 }) {
   if (row.purpose === "execution_summary") return <ExecutionUpdate row={row} open={open} />;
+  if (row.purpose === "milestone") return <MilestoneReply row={row} />;
   if (row.purpose === "workspace_choice" && row.state === "pending" && openObjective && choice) {
     const source = record(row.source);
     const candidates = records(choice.candidates);

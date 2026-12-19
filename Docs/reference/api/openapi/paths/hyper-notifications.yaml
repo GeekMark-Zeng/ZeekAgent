@@ -50,7 +50,7 @@
     - name: include_execution_summaries
       in: query
       required: false
-      description: Include ordinary work item execution summaries in the conversation history.
+      description: Include work item milestones and ordinary execution summaries in the conversation history.
       schema:
         type: boolean
         default: false

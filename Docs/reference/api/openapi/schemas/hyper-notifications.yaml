@@ -20,6 +20,7 @@ HyperNotification:
       - final
       - workspace_report
       - execution_summary
+      - milestone
       title: Purpose
     subject_id:
       type: string
@@ -277,6 +278,18 @@ HyperNotificationSource:
         - needs_decision
       - type: 'null'
       title: Report Kind
+    milestone:
+      anyOf:
+      - type: string
+        enum: [checking, rechecking, repairing]
+      - type: 'null'
+      title: Milestone
+    count:
+      anyOf:
+      - type: integer
+        minimum: 1.0
+      - type: 'null'
+      title: Count
   additionalProperties: false
   type: object
   required:

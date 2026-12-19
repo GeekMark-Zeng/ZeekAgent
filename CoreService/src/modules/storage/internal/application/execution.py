@@ -778,4 +778,10 @@ class ExecutionJournal:
                 "phase.change",
                 phase.model_dump(mode="json", exclude={"usage"}),
             )
+            if updated.execution_limit:
+                from zeekagent.modules.storage.internal.persistence.hyperagent.milestones import (
+                    publish_milestone,
+                )
+
+                await publish_milestone(transaction, updated, phase)
             return updated

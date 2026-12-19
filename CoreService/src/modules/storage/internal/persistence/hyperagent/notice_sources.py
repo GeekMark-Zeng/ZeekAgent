@@ -261,6 +261,13 @@ def bound_notice(kind: str, now: datetime) -> Select[tuple[Any, ...]]:
                 ~due_reviews(now),
             ).label("pending"),
         )
+    elif kind == "milestone":
+        query = query.add_columns(
+            n.semantic_revision.label("source_version"),
+            n.source_refs["milestone"].as_string().label("milestone"),
+            n.source_refs["count"].as_integer().label("count"),
+            literal(None).label("label"),
+        )
     elif kind == "workspace_report":
         p = workspace_reports.c
         query = query.join(
@@ -384,13 +391,20 @@ async def resolve_sources(
                 if pending
                 else None,
             )
-    for kind in ("question", "approval", "blocked", "stage_result", "workspace_report"):
+    for kind in (
+        "question",
+        "approval",
+        "blocked",
+        "stage_result",
+        "workspace_report",
+        "milestone",
+    ):
         ids = identifiers.get(kind)
         if not ids:
             continue
         query = bound_notice(kind, now).where(n.id.in_(ids))
         for row in (await conn.execute(query)).mappings():
-            delivered = kind in {"stage_result", "workspace_report"}
+            delivered = kind in {"stage_result", "workspace_report", "milestone"}
             state = "resolved"
             if delivered:
                 state = "recorded"
@@ -412,10 +426,14 @@ async def resolve_sources(
                                 "label",
                             )
                         },
-                        "id": row.subject_id,
+                        "id": row.run_id if kind == "milestone" else row.subject_id,
                         "kind": "working_copy"
                         if row.get("copy_id")
-                        else {"blocked": "run", "stage_result": "message"}.get(kind, kind),
+                        else {"blocked": "run", "stage_result": "message", "milestone": "run"}.get(
+                            kind, kind
+                        ),
+                        "milestone": row.get("milestone"),
+                        "count": row.get("count"),
                         "version": row.source_version,
                         "digest": row.get("digest"),
                         "report_kind": row.get("report_kind"),
