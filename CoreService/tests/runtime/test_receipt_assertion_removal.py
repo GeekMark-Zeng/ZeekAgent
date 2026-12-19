@@ -9,8 +9,8 @@ from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import available, request, result_report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.report_receipt_guard import ReportReceiptGuard
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.verification.report_receipt_guard import ReportReceiptGuard
+from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )

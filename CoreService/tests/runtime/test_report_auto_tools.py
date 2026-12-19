@@ -11,7 +11,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import Field
 
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 class AutomaticModel(FakeMessagesListChatModel):

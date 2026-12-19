@@ -2,7 +2,7 @@
 
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.evidence_readiness import readiness_gaps
+from zeekagent.modules.agent.internal.verification.evidence_readiness import readiness_gaps
 
 TEST = "room/test_booking.py"
 ENTRY = "room/book.py"

@@ -7,7 +7,9 @@ from pydantic import ValidationError
 
 from tests.runtime.test_assertion_citation_repair import original_report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.report_assertion_patch import ReportAssertionGuard
+from zeekagent.modules.agent.internal.verification.report_assertion_patch import (
+    ReportAssertionGuard,
+)
 
 
 def pending_report(*, status="passed"):
@@ -37,7 +39,9 @@ def test_local_assertion_alias_restores_exact_receipt_and_preserves_report_facts
     result = guard.patch(patch(corrected))
     expected = deepcopy(original)
     expected["acceptance_items"][0]["scenario"]["assertions"][1] = {
-        **corrected, "process_id": "process-tests", "browser_step": None
+        **corrected,
+        "process_id": "process-tests",
+        "browser_step": None,
     }
     assert result.model_dump() == VerificationReport.model_validate(expected).model_dump()
     assert original == preserved

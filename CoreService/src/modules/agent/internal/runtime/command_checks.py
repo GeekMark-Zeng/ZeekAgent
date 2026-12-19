@@ -8,7 +8,7 @@ from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import new_id
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationTools
+from zeekagent.modules.agent.internal.verification.validation_tools import ValidationTools
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.agent_task_lease_gate import configuration_lease

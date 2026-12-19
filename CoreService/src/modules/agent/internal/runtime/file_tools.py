@@ -33,6 +33,7 @@ from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.task_execution import TaskExecutionBinding
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.modules.agent.internal.harnesses.tool_model_request import prepare_tool_request
 from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
 from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
@@ -50,7 +51,6 @@ from zeekagent.modules.agent.internal.runtime.task_file_policy import (
     prepare_read_view,
 )
 from zeekagent.modules.agent.internal.runtime.tool_feedback import ToolFeedback, tool_owner
-from zeekagent.modules.agent.internal.runtime.tool_model_request import prepare_tool_request
 from zeekagent.modules.agent.internal.runtime.tool_observations import bind_tool_observation
 from zeekagent.modules.agent.internal.runtime.tool_receipts import settle_tool, tool_event
 from zeekagent.modules.agent.internal.runtime.tool_registration import (
@@ -67,11 +67,11 @@ from zeekagent.modules.agent.internal.runtime.tool_registration import (
     register_external_paths,
     register_workspace_tools,
 )
-from zeekagent.modules.agent.internal.runtime.verification_tools import (
-    register_verification_tools,
-)
 from zeekagent.modules.agent.internal.runtime.web_tools import WebTools
 from zeekagent.modules.agent.internal.runtime.workflow_guidance import guard_proposal
+from zeekagent.modules.agent.internal.verification.verification_tools import (
+    register_verification_tools,
+)
 from zeekagent.modules.capabilities.files.api.content_search import ContentSearch
 from zeekagent.modules.capabilities.files.api.encoded_files import read_encoded_file
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
@@ -858,7 +858,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if call["name"] not in WRITE_TOOLS:
                 await self.event(call, attempt.id, "running")
             if call["name"] == "submit_verification":
-                from zeekagent.modules.agent.internal.runtime.source_citations import (
+                from zeekagent.modules.agent.internal.verification.source_citations import (
                     source_tool_request,
                 )
 
@@ -866,7 +866,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if self.configuration.harness and self.configuration.harness.enables(
                     "automatic_evidence_binding"
                 ):
-                    from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                    from zeekagent.modules.agent.internal.verification.evidence_index import (
                         EvidenceIndex,
                     )
 
@@ -913,13 +913,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 and self.configuration.harness
                 and self.configuration.harness.enables("automatic_evidence_binding")
             ):
-                from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                from zeekagent.modules.agent.internal.verification.evidence_index import (
                     record_observation,
                 )
 
                 record_observation(value, state.operation, self.observer.invocation_id)
             if self.configuration.harness and self.configuration.harness.enables("dynamic_tools"):
-                from zeekagent.modules.agent.internal.runtime.tool_selection import keep_selection
+                from zeekagent.modules.agent.internal.harnesses.tool_selection import keep_selection
 
                 keep_selection(value, call["name"], self.observer.invocation_id)
         except GraphInterrupt:

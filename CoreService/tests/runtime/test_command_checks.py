@@ -20,7 +20,7 @@ from zeekagent.modules.storage.internal.persistence.agent_task_repository import
 async def test_configured_command_check_never_calls_a_model(
     execution, tmp_path, monkeypatch, exit_code
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
 
     runs, driver, _, requests, path, document = execution
     driver.settings.working_copies.include = ["file.txt", "guide.md"]

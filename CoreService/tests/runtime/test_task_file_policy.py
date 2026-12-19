@@ -151,7 +151,7 @@ async def test_task_read_checks_live_permit_without_waiting_for_an_unrelated_wri
 
 @pytest.mark.parametrize("active", [False, True])
 async def test_verification_execution_keeps_original_file_ownership(database, tmp_path, active):
-    from zeekagent.modules.agent.internal.runtime.verification_command_scope import (
+    from zeekagent.modules.agent.internal.verification.verification_command_scope import (
         verification_command,
     )
     from zeekagent.modules.storage.internal.persistence.file_ownership import records

@@ -669,7 +669,7 @@ class AgentTaskTools:
         if existing is not None:
             return task_view(existing)
         from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
-        from zeekagent.modules.agent.internal.runtime.verification_context import (
+        from zeekagent.modules.agent.internal.verification.verification_context import (
             ensure_verification_dispatch_allowed,
         )
 
@@ -1184,7 +1184,7 @@ class AgentTaskTools:
         )
         policy = AgentPolicy(self.parent.journal.database, self.parent.settings, configuration)
         await policy.current_limit()
-        from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
+        from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
             presented_criterion,
             presented_review_context,
         )

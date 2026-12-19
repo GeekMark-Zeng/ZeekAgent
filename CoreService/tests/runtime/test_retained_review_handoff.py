@@ -15,11 +15,11 @@ from zeekagent.domain.verification import (
     VerificationSettings,
 )
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+from zeekagent.modules.agent.internal.verification.verification_handoff import (
     retained_verification_reports,
 )
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 
 async def reviewed_task(execution, tmp_path, monkeypatch):

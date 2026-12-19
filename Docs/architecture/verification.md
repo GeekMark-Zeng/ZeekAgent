@@ -30,4 +30,4 @@ Keep benchmarks separately runnable. For recognized unit tests in minimal mode, 
 
 [Milestones](../../CoreService/src/modules/storage/internal/persistence/hyperagent/milestones.py) use persisted phase changes. The service checks the active assignment and emits a count for the first qualifying check, investigation or repair per generation. Notifications never supply a passing verdict. Explicit workspace reports and evidence-backed delivery remain separate.
 
-[Measured example](../verification/results.md) · [Acceptance code](../../CoreService/src/modules/agent/internal/runtime/outcome_coverage.py)
+[Measured example](../verification/results.md) · [Acceptance code](../../CoreService/src/modules/agent/internal/verification/outcome_coverage.py)

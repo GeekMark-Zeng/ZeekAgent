@@ -3,7 +3,9 @@
 import pytest
 
 from zeekagent.domain.task_constraints import TaskConstraintState
-from zeekagent.modules.agent.internal.runtime.verification_routes import directory_restriction_only
+from zeekagent.modules.agent.internal.verification.verification_routes import (
+    directory_restriction_only,
+)
 
 SOURCE = "Build the scheduler in room. Limit file operations to the room subdirectory."
 

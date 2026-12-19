@@ -279,7 +279,7 @@
       "zeekagent.modules.storage.api.process_tables:processes",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/regression_coverage.py": [
+    "modules/agent/internal/verification/regression_coverage.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.process_tables:processes"
@@ -293,13 +293,13 @@
       "zeekagent.modules.storage.api.run_tables:run_inputs",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
-    "modules/agent/internal/runtime/review_progress.py": [
+    "modules/agent/internal/verification/review_progress.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.context_tables:contexts",
       "zeekagent.modules.storage.api.execution_tables:attempts,invocations,usage_records",
       "zeekagent.modules.storage.api.transactions:Database"
     ],
-    "modules/agent/internal/runtime/review_sources.py": [
+    "modules/agent/internal/verification/review_sources.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.context_tables:contexts",
       "zeekagent.modules.storage.api.transactions:Database"
@@ -389,17 +389,17 @@
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/validation_failures.py": [
+    "modules/agent/internal/verification/validation_failures.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.conversation_tables:messages",
       "zeekagent.modules.storage.api.execution_tables:invocations"
     ],
-    "modules/agent/internal/runtime/validation_tools.py": [
+    "modules/agent/internal/verification/validation_tools.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.conversation_tables:workspaces",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/verification_evidence.py": [
+    "modules/agent/internal/verification/verification_evidence.py": [
       "sqlalchemy.ext.asyncio:AsyncConnection",
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.execution_tables:invocations",
@@ -409,18 +409,18 @@
       "zeekagent.modules.storage.api.transactions:Database",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/verification_handoff.py": [
+    "modules/agent/internal/verification/verification_handoff.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/verification_reuse.py": [
+    "modules/agent/internal/verification/verification_reuse.py": [
       "sqlalchemy:and_,or_,select,true",
       "zeekagent.modules.storage.api.execution_tables:invocations",
       "zeekagent.modules.storage.api.operation_tables:operations",
       "zeekagent.modules.storage.api.process_tables:processes",
       "zeekagent.modules.storage.api.working_copy_tables:file_snapshots"
     ],
-    "modules/agent/internal/runtime/verification_summary.py": [
+    "modules/agent/internal/verification/verification_summary.py": [
       "sqlalchemy:select",
       "zeekagent.modules.storage.api.conversation_tables:messages"
     ],

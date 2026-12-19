@@ -2,7 +2,7 @@
 
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import unittest_witness
+from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import unittest_witness
 
 
 def witness(setup="", helper="", body=""):

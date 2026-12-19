@@ -18,8 +18,8 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.verification.outcome_coverage import outcome_requirements
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.internal.persistence.blobs import content_digest

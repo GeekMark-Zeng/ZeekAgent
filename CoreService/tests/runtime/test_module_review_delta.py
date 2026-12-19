@@ -12,8 +12,10 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.modules.agent.internal.runtime.module_check_contract import build_check_contract
 from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.verification_delta import review_context
-from zeekagent.modules.agent.internal.runtime.verification_evidence import observed_dependencies
+from zeekagent.modules.agent.internal.verification.verification_delta import review_context
+from zeekagent.modules.agent.internal.verification.verification_evidence import (
+    observed_dependencies,
+)
 from zeekagent.modules.execution.internal.runtime.artifact_tools import read_artifact
 from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 from zeekagent.modules.storage.internal.application.history import HistoryService

@@ -56,7 +56,7 @@ from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
     RepairModuleDeliveries,
 )
 from zeekagent.modules.agent.internal.runtime.skill_context import UseSkillInput
-from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationInput
+from zeekagent.modules.agent.internal.verification.validation_tools import ValidationInput
 from zeekagent.modules.execution.internal.application.workflow_schemas import validate_value
 from zeekagent.modules.execution.internal.runtime.human_tools import AskUserInput
 from zeekagent.modules.execution.internal.runtime.tool_contracts import (

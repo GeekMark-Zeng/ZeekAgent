@@ -14,7 +14,7 @@ from tests.runtime.test_intent_pipeline import document_decision, json_stream
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_graph import document_report, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.modules.agent.internal.runtime.verification_delta import review_context
+from zeekagent.modules.agent.internal.verification.verification_delta import review_context
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.internal.persistence.blobs import content_digest
@@ -24,7 +24,9 @@ async def test_large_delta_preview_keeps_the_file_inventory_and_untruncated_find
     execution, tmp_path, monkeypatch
 ):
     store, before, after = trees(tmp_path / "blobs", {}, {"big.js": b"value\n" * 8000})
-    from zeekagent.modules.agent.internal.runtime import verification_delta as verification_delta
+    from zeekagent.modules.agent.internal.verification import (
+        verification_delta as verification_delta,
+    )
 
     monkeypatch.setattr(
         verification_delta.PipelineSnapshots, "manifest", AsyncMock(side_effect=[before, after])
@@ -65,7 +67,9 @@ async def test_large_delta_preview_keeps_the_file_inventory_and_untruncated_find
 async def test_review_plan_distinguishes_full_additions_from_modified_and_omitted_inputs(
     tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import verification_delta as verification_delta
+    from zeekagent.modules.agent.internal.verification import (
+        verification_delta as verification_delta,
+    )
 
     store, before, after = trees(
         tmp_path / "blobs",
@@ -267,7 +271,9 @@ async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_
 async def test_changed_requirements_or_capture_policy_require_fresh_scope(
     tmp_path, monkeypatch, changed
 ):
-    from zeekagent.modules.agent.internal.runtime import verification_delta as verification_delta
+    from zeekagent.modules.agent.internal.verification import (
+        verification_delta as verification_delta,
+    )
 
     store, before, after = trees(tmp_path / "blobs", {"a.md": b"old"}, {"a.md": b"new"})
     monkeypatch.setattr(

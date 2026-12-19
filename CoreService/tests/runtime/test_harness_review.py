@@ -14,8 +14,8 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.verification import VerificationCheck
-from zeekagent.modules.agent.internal.runtime.prompt_composer import outcome_prompt
-from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
+from zeekagent.modules.agent.internal.harnesses.prompt_composer import outcome_prompt
+from zeekagent.modules.agent.internal.verification.verification_delta import evidence_instructions
 
 
 async def review_requests(execution, tmp_path, path, requirement, **fields):
@@ -59,7 +59,9 @@ async def test_a_command_only_review_does_not_demand_browser_navigation(executio
 
 
 def test_sim_shortens_only_the_explanation_above_the_identical_cli_obligations():
-    from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
+    from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+        implementation_contract,
+    )
 
     intent = decision()
     intent["acceptance_outcomes"][0].update(

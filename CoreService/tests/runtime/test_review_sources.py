@@ -4,8 +4,8 @@ import json
 
 from tests.runtime.test_verification_delta import trees
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.modules.agent.internal.runtime.review_sources import observed_sources
-from zeekagent.modules.agent.internal.runtime.verification_inspections import inspected_paths
+from zeekagent.modules.agent.internal.verification.review_sources import observed_sources
+from zeekagent.modules.agent.internal.verification.verification_inspections import inspected_paths
 from zeekagent.modules.contracts.api.blob_identity import content_digest
 
 

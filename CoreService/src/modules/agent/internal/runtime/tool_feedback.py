@@ -204,7 +204,7 @@ class ToolFeedback:
         message += "Choose an advertised tool and submit a new explicit call."
         owner = tool_owner(self.source.observer, call_id) if call_id else None
         if owner and owner.projected_tools:
-            from zeekagent.modules.agent.internal.runtime.sim_interface import ALIASES, route_hint
+            from zeekagent.modules.agent.internal.harnesses.sim_interface import ALIASES, route_hint
 
             message += route_hint(name, names)
             candidates = list(dict.fromkeys(ALIASES.get(item, item) for item in candidates))
@@ -242,7 +242,7 @@ class ToolFeedback:
         deferred = getattr(owner, "discoverable_tools", ())
         hint = ""
         if owner and owner.projected_tools:
-            from zeekagent.modules.agent.internal.runtime.sim_interface import (
+            from zeekagent.modules.agent.internal.harnesses.sim_interface import (
                 current_tool,
                 route_hint,
             )

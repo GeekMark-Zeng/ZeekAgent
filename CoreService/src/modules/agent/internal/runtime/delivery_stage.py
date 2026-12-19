@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, SystemMessage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.agent.internal.runtime.conversation_guidance import STRATEGY_GUIDANCE
+from zeekagent.modules.agent.internal.harnesses.conversation_guidance import STRATEGY_GUIDANCE
 from zeekagent.modules.contracts.api.observations import ModelStage as ModelStage
 from zeekagent.modules.contracts.api.observations import WorkflowStage as WorkflowStage
 from zeekagent.modules.contracts.api.observations import current_model_stage as current_model_stage

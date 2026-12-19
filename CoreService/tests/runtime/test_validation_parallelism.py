@@ -20,7 +20,7 @@ from zeekagent.modules.execution.internal.application.file_mutations import File
 
 @asynccontextmanager
 async def active_validation(execution, tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

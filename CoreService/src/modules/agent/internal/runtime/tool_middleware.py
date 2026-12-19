@@ -4,11 +4,11 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 
+from zeekagent.modules.agent.internal.harnesses.sim_interface import SimInterface
 from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.sim_interface import SimInterface
 
 
 def replace_tool_middleware(

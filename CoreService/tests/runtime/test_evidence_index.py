@@ -7,8 +7,10 @@ from langchain.agents.middleware import ModelResponse
 from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import request
-from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 PID = "process_" + "1" * 32
 SNAPSHOT = "sha256:" + "2" * 64
@@ -139,7 +141,7 @@ def test_only_one_matching_full_name_can_supply_the_omitted_path():
 
 def test_short_assertions_are_wire_only_for_primary_submissions():
     from zeekagent.domain.verification_routes import VerificationSubmission
-    from zeekagent.modules.agent.internal.runtime.evidence_index import allow_assertion_ids
+    from zeekagent.modules.agent.internal.verification.evidence_index import allow_assertion_ids
 
     schema = VerificationSubmission.model_json_schema()
     allow_assertion_ids(schema)

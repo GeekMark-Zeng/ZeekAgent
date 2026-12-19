@@ -13,10 +13,14 @@ from tests.runtime.test_goal_report_identity import follow_up
 from tests.runtime.test_report_auto_tools import AutomaticModel
 from tests.runtime.test_report_receipt_correction import available, request, result_report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import presented_criterion
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
+    presented_criterion,
+)
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 def test_frozen_authoring_schema_only_advertises_issued_local_slots_and_keeps_exact_labels():

@@ -9,8 +9,8 @@ import pytest
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_items import outcome
 from zeekagent.domain.harness import HarnessPolicy
-from zeekagent.modules.agent.internal.runtime import verification_delta
-from zeekagent.modules.agent.internal.runtime.verification_handoff import repair_reports
+from zeekagent.modules.agent.internal.verification import verification_delta
+from zeekagent.modules.agent.internal.verification.verification_handoff import repair_reports
 
 
 @pytest.mark.parametrize("length", [3000, 3900])

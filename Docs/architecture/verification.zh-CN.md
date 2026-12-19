@@ -30,4 +30,4 @@ reviewed: 2026-12-19
 
 [阶段消息](../../CoreService/src/modules/storage/internal/persistence/hyperagent/milestones.py)来自已保存的阶段变化。服务核对当前派工归属，在每个运行代次首次满足核验、补查或修正条件时发送对应数量。通知本身不能作为通过证据。工作区主动汇报和正式交付分别处理。
 
-[实测示例](../verification/results.zh-CN.md) · [验收逻辑](../../CoreService/src/modules/agent/internal/runtime/outcome_coverage.py)
+[实测示例](../verification/results.zh-CN.md) · [验收逻辑](../../CoreService/src/modules/agent/internal/verification/outcome_coverage.py)

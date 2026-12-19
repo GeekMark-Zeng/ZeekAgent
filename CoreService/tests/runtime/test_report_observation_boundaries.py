@@ -11,10 +11,10 @@ from tests.runtime.test_assertion_citation_repair import original_report
 from tests.runtime.test_report_receipt_correction import available, request
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.steering import TaskContractUpdate
-from zeekagent.modules.agent.internal.runtime.report_references import (
+from zeekagent.modules.agent.internal.verification.report_references import (
     complete_verification_references,
 )
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )

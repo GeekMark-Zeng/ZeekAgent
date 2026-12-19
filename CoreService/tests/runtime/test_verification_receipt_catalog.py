@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
@@ -40,7 +40,7 @@ async def test_receipt_catalog_retains_the_complete_result_without_another_execu
     assert candidate["arguments"]["command"] == command
     assert candidate["assertion_support"]["kind"] == "receipt_only"
 
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    from zeekagent.modules.agent.internal.verification.verification_handoff import (
         receipt_catalog_context,
     )
 
@@ -86,7 +86,7 @@ async def test_sim_batches_only_equally_owned_small_commands_as_single_read_page
     execution, tmp_path, monkeypatch
 ):
     from zeekagent.domain.harness import HarnessPolicy
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    from zeekagent.modules.agent.internal.verification.verification_handoff import (
         receipt_catalog_context,
     )
 
@@ -130,7 +130,7 @@ async def test_sim_batches_only_equally_owned_small_commands_as_single_read_page
 async def test_obsolete_recent_receipts_do_not_hide_an_unchanged_older_check(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import verification_reuse
+    from zeekagent.modules.agent.internal.verification import verification_reuse
 
     *_, config_path, config = execution
     model = config["providers"]["test"]["definition"]["model_profiles"][0]
@@ -206,7 +206,7 @@ async def test_reusable_receipt_inputs_include_registered_browser_outputs_only(
 async def test_many_receipts_use_a_complete_readable_catalog_without_overflowing_the_assignment(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    from zeekagent.modules.agent.internal.verification.verification_handoff import (
         receipt_catalog_context,
     )
 
@@ -240,7 +240,7 @@ async def test_many_receipts_use_a_complete_readable_catalog_without_overflowing
 async def test_compact_catalog_keeps_viewport_and_reload_locators_with_their_own_process(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    from zeekagent.modules.agent.internal.verification.verification_handoff import (
         receipt_catalog_context,
     )
 

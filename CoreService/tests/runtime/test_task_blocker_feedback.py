@@ -68,7 +68,7 @@ async def test_verification_coordination_blocker_returns_its_identity_and_reason
 async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_recovery(
     execution, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.verification_stage as module
+    import zeekagent.modules.agent.internal.verification.verification_stage as module
     from tests.runtime.test_verification_graph import report
     from zeekagent.domain.verification import (
         VerificationCheck,

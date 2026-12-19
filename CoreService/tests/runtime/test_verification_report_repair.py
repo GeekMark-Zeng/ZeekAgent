@@ -19,7 +19,7 @@ from zeekagent.modules.storage.internal.application.execution_reads import Execu
 async def test_receipt_typo_is_repaired_in_the_same_verifier_without_repeating_its_command(
     execution, tmp_path, monkeypatch, native
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
     from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
         ProcessResult,
     )

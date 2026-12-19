@@ -14,14 +14,14 @@ from tests.runtime.test_intent_pipeline import decision
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.tool_permissions import RunExecutionLimit, ToolPermissionSnapshot
-from zeekagent.modules.agent.internal.runtime import verification_tools
 from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
-from zeekagent.modules.agent.internal.runtime.source_citations import CitedFinding
-from zeekagent.modules.agent.internal.runtime.verification_context import (
+from zeekagent.modules.agent.internal.verification import verification_tools
+from zeekagent.modules.agent.internal.verification.source_citations import CitedFinding
+from zeekagent.modules.agent.internal.verification.verification_context import (
     primary_finalization_scope,
     verification_repair_scope,
 )
-from zeekagent.modules.agent.internal.runtime.verification_tools import (
+from zeekagent.modules.agent.internal.verification.verification_tools import (
     advertise_verification_tools,
     register_verification_tools,
 )

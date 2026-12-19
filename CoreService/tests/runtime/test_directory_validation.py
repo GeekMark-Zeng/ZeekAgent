@@ -11,7 +11,7 @@ from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import closed_manifest
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,
 )
@@ -35,7 +35,7 @@ def test_directory_projection_preserves_empty_subdirectories_without_prefix_sibl
 async def test_misspelled_input_scope_cannot_fall_back_to_the_full_snapshot(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -58,7 +58,7 @@ async def test_misspelled_input_scope_cannot_fall_back_to_the_full_snapshot(
 async def test_directory_validation_reuses_closed_inputs_beside_another_goals_files(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
 
     runs, driver, *_ = execution
     driver.settings.working_copies.include = [

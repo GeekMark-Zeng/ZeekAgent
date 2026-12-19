@@ -4,8 +4,10 @@ import pytest
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
-from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    enforce_behavior_coverage,
+)
+from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import (
     assigned_cli_entry,
     unittest_witness,
 )
@@ -352,7 +354,9 @@ class Suite(unittest.TestCase):
 
 
 def test_initial_cli_design_exposes_reopen_without_claiming_a_filename():
-    from zeekagent.modules.agent.internal.runtime.behavior_coverage import implementation_contract
+    from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+        implementation_contract,
+    )
 
     plan = implementation_contract(
         {
@@ -370,7 +374,7 @@ def test_initial_cli_design_exposes_reopen_without_claiming_a_filename():
 
 
 def test_reviewer_sees_the_same_relaunch_requirement_as_the_command_gate():
-    from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+    from zeekagent.modules.agent.internal.verification.outcome_coverage import evidence_plan
 
     check = VerificationCheck.model_validate(
         {

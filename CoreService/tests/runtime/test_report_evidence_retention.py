@@ -9,7 +9,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from tests.runtime.test_assertion_citation_repair import original_report
 from tests.runtime.test_report_receipt_correction import available, request
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 async def test_format_recovery_retains_full_artifact_evidence_and_observed_visual_conclusion():

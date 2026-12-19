@@ -6,7 +6,9 @@ import pytest
 
 from tests.runtime.test_goal_report_identity import follow_up
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import GoalCriterionGuard
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
+    GoalCriterionGuard,
+)
 
 
 def pending_guard(status="passed"):

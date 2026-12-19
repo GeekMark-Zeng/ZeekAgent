@@ -17,11 +17,11 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
+from zeekagent.modules.agent.internal.verification.browser_assertion_references import (
     ASSERTION_INDICES,
     browser_assertion_receipt,
 )
-from zeekagent.modules.agent.internal.runtime.validation_tools import (
+from zeekagent.modules.agent.internal.verification.validation_tools import (
     ValidationInput,
     ValidationTools,
 )
@@ -384,7 +384,7 @@ class BrowserValidation(ValidationTools):
 
 
 async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]) -> ToolMessage:
-    from zeekagent.modules.agent.internal.runtime.browser_scenario_revisions import (
+    from zeekagent.modules.agent.internal.verification.browser_scenario_revisions import (
         resolve_browser_scenario,
     )
 
@@ -468,9 +468,7 @@ async def execute_browser(tools: "FileToolMiddleware", arguments: dict[str, Any]
                     )
                 },
                 **{
-                    key: result[key]
-                    for key in (*ASSERTION_INDICES, "touch_steps")
-                    if key in result
+                    key: result[key] for key in (*ASSERTION_INDICES, "touch_steps") if key in result
                 },
                 **({"browser_error": browser_error} if not passed and browser_error else {}),
             }

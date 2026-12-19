@@ -9,8 +9,8 @@ from zeekagent.domain.verification import (
     VerificationReport,
     inspection_key,
 )
-from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
+from zeekagent.modules.agent.internal.verification.coverage_identity import coverage_identities
 
 
 def criterion_key(check: str, requirement: str) -> str:

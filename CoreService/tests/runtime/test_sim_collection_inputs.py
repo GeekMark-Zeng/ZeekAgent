@@ -9,7 +9,9 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_evidence_index import FULL, PATH, PID, command
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.modules.agent.internal.runtime.verification_handoff import receipt_catalog_context
+from zeekagent.modules.agent.internal.verification.verification_handoff import (
+    receipt_catalog_context,
+)
 from zeekagent.modules.context.api.report_context import report_context
 
 

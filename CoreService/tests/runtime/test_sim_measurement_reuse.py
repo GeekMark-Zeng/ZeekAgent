@@ -7,7 +7,9 @@ import pytest
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_harness_tools import execute, replies
-from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
+from zeekagent.modules.agent.internal.verification.verification_context import (
+    verification_repair_scope,
+)
 
 
 @pytest.mark.parametrize(

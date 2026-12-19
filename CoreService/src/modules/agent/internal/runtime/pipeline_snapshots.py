@@ -185,7 +185,9 @@ class PipelineSnapshots:
         return paths
 
     async def evidence_current(self, item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
-        from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+        from zeekagent.modules.agent.internal.verification.verification_reuse import (
+            reusable_processes,
+        )
 
         if item["report"]["status"] != "passed":
             return True

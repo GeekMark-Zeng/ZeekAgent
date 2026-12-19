@@ -12,12 +12,12 @@ from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.verification import VerificationReport, enforce_check_requirement
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
-from zeekagent.modules.agent.internal.runtime.verification_delta import (
+from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
+from zeekagent.modules.agent.internal.verification.verification_delta import (
     parse_review_context,
     review_evidence,
 )
-from zeekagent.modules.agent.internal.runtime.verification_evidence import (
+from zeekagent.modules.agent.internal.verification.verification_evidence import (
     observed_dependencies,
     validate_receipts,
 )
@@ -229,7 +229,7 @@ async def collect_check(
         ), []
     report = enforce_check_requirement(scope.check, report)
     report, receipts = await _validate_check_receipts(tools, scope, record, task, report)
-    from zeekagent.modules.agent.internal.runtime.regression_coverage import (
+    from zeekagent.modules.agent.internal.verification.regression_coverage import (
         validate_regression_coverage,
     )
 

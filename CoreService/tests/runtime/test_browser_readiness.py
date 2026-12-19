@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.modules.agent.internal.runtime import evidence_readiness, verification_reuse
-from zeekagent.modules.agent.internal.runtime.evidence_readiness import (
+from zeekagent.modules.agent.internal.verification import evidence_readiness, verification_reuse
+from zeekagent.modules.agent.internal.verification.evidence_readiness import (
     check_readiness,
     readiness_gaps,
 )

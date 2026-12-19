@@ -3,7 +3,9 @@
 import pytest
 
 from tests.runtime.test_verification_graph import report
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 def test_goal_cannot_claim_a_pass_without_itemized_acceptance_evidence():

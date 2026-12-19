@@ -10,7 +10,7 @@ from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import Backend, execute, report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_evidence import invalidated
+from zeekagent.modules.agent.internal.verification.verification_evidence import invalidated
 
 
 def item_report():

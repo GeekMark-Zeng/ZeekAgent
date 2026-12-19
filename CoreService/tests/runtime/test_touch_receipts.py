@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from tests.integrations.test_browser_touch import observation, scenario
-from zeekagent.modules.agent.internal.runtime.browser_touch_evidence import bind_touch_receipts
+from zeekagent.modules.agent.internal.verification.browser_touch_evidence import bind_touch_receipts
 from zeekagent.modules.storage.internal.persistence.blobs import BlobStore
 
 

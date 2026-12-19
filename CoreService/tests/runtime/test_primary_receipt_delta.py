@@ -8,8 +8,8 @@ from langchain_core.messages import ToolMessage
 
 from tests.runtime.test_evidence_index import NAME, PATH, PID, SNAPSHOT, command
 from tests.runtime.test_verifier_selection import manifest
-from zeekagent.modules.agent.internal.runtime import primary_collection as collection
-from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
+from zeekagent.modules.agent.internal.verification import primary_collection as collection
+from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
 
 COSTLY = "test_ledger.Persistence.test_benchmark_seeded_workload"
 

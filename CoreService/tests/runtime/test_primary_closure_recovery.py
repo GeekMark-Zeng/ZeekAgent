@@ -15,13 +15,13 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
-from zeekagent.modules.agent.internal.runtime.primary_requirements import (
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.verification.primary_collection import PrimaryCollection
+from zeekagent.modules.agent.internal.verification.primary_requirements import (
     missing_primary_requirements,
 )
-from zeekagent.modules.agent.internal.runtime.primary_scope import latest_reviewed_snapshot
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.verification.primary_scope import latest_reviewed_snapshot
+from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 
 async def close(execution, tmp_path, monkeypatch, *, failure, mode="sim", corrected=False):
@@ -108,7 +108,7 @@ async def close(execution, tmp_path, monkeypatch, *, failure, mode="sim", correc
     # The latest accepted judgment lives in graph state. Prior generations cannot replace it.
     monkeypatch.setattr(parent.journal, "phase", AsyncMock())
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.primary_review_history.primary_review_history",
+        "zeekagent.modules.agent.internal.verification.primary_review_history.primary_review_history",
         AsyncMock(return_value={}),
     )
     evaluated = decision("question")

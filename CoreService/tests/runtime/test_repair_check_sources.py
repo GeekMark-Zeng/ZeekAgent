@@ -9,8 +9,8 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from tests.runtime.test_repair_coordination import ObservedModel
 from zeekagent.config import AppSettings
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.modules.agent.internal.runtime import verification_reuse as verification_reuse
-from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
+from zeekagent.modules.agent.internal.verification import verification_reuse as verification_reuse
+from zeekagent.modules.agent.internal.verification.repair import RepairRunner
 
 CHECK = "assert.equal(actual.score, 10);"
 

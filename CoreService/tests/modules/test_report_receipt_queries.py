@@ -6,7 +6,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.domain.resources import SessionCreate
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.modules.storage.internal.persistence.process_tables import processes

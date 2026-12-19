@@ -255,15 +255,17 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
         from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
         from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
         from zeekagent.modules.agent.internal.runtime.intent import IntentStage
-        from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
         from zeekagent.modules.agent.internal.runtime.task_constraint_intent import (
             ScopeResolutionMiddleware,
         )
-        from zeekagent.modules.agent.internal.runtime.verification_execution import (
+        from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
+        from zeekagent.modules.agent.internal.verification.repair import RepairRunner
+        from zeekagent.modules.agent.internal.verification.verification_execution import (
             VerificationExecutionRunner,
         )
-        from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
-        from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
+        from zeekagent.modules.agent.internal.verification.verification_stage import (
+            VerificationStage,
+        )
         from zeekagent.modules.execution.api.graph_budgets import agent_config, budget_boundary
 
         configuration = tools.configuration
@@ -277,7 +279,7 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
             self.driver.factory_builder(self.driver.policy.authorize),
         )
         middleware = [ScopeResolutionMiddleware(intent), *middleware]
-        from zeekagent.modules.agent.internal.runtime.primary_collection import (
+        from zeekagent.modules.agent.internal.verification.primary_collection import (
             PrimaryEvidenceCollector,
         )
 

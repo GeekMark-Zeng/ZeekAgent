@@ -10,7 +10,7 @@ from langgraph.types import Command, interrupt
 from tests.runtime.test_repair_coordination import ObservedModel, runner_graph, tool_call
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.agent.internal.runtime.verification_context import (
+from zeekagent.modules.agent.internal.verification.verification_context import (
     ensure_verification_dispatch_allowed,
     verification_repair_scope,
 )

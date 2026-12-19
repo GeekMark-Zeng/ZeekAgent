@@ -5,14 +5,14 @@ import pytest
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
     command_assertion_support,
     coverage_checks,
     coverage_input_paths,
     enforce_behavior_coverage,
 )
-from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 
 
 def test_command_citation_candidates_exclude_implementation_and_standalone_benchmark():
@@ -346,7 +346,9 @@ def test_only_explicitly_inapplicable_dimensions_allow_documented_source_inspect
 
 async def test_selected_coverage_precedes_review_and_missing_cases_prevent_completion():
     from tests.runtime.test_verification_graph import Backend
-    from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
+    from zeekagent.modules.agent.internal.verification.verification_graph import (
+        build_verification_graph,
+    )
 
     received = []
 
@@ -386,7 +388,9 @@ async def test_selected_coverage_precedes_review_and_missing_cases_prevent_compl
 
 
 async def test_citation_typo_repair_preserves_scenario_and_assertion_position():
-    from zeekagent.modules.agent.internal.runtime.report_receipt_guard import ReportReceiptGuard
+    from zeekagent.modules.agent.internal.verification.report_receipt_guard import (
+        ReportReceiptGuard,
+    )
 
     async def lookup(identifiers, passing):
         return identifiers & {"correct-browser"}
@@ -410,7 +414,9 @@ async def test_citation_typo_repair_preserves_scenario_and_assertion_position():
 
 
 def test_scenario_citation_repair_rejects_one_assertion_becoming_two_receipts():
-    from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
+    from zeekagent.modules.agent.internal.verification.report_citation_patch import (
+        apply_citation_patch,
+    )
 
     report, _ = covered_report(contract())
     with pytest.raises(ValueError, match="one-to-one"):
@@ -424,7 +430,9 @@ def test_scenario_citation_repair_rejects_one_assertion_becoming_two_receipts():
 
 
 def test_removed_sole_assertions_keep_all_coverage_requirements_unverified():
-    from zeekagent.modules.agent.internal.runtime.report_citation_patch import apply_citation_patch
+    from zeekagent.modules.agent.internal.verification.report_citation_patch import (
+        apply_citation_patch,
+    )
 
     check = contract()
     report, actions = covered_report(check)
@@ -461,7 +469,7 @@ async def test_real_pipeline_does_not_complete_data_task_from_source_only_review
     from tests.runtime.test_intent_pipeline import decision, json_stream
     from tests.runtime.test_verification_graph import report as basic_report
     from tests.runtime.test_verification_pipeline import configure, schema_name, start
-    from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
+    from zeekagent.modules.agent.internal.verification.outcome_coverage import outcome_requirements
     from zeekagent.modules.storage.api.development_repository import get_development
 
     session = await configure(

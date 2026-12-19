@@ -5,7 +5,9 @@ import asyncio
 import pytest
 
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
+from zeekagent.modules.agent.internal.verification.verification_graph import (
+    build_verification_graph,
+)
 
 
 def report(status="passed", dependencies=None):
@@ -402,7 +404,7 @@ async def test_new_receipts_do_not_reopen_an_unchanged_environment_blocker():
 
 def test_explicit_project_selectors_are_respected_even_when_intent_requests_verification():
     from zeekagent.domain.verification import VerificationSettings
-    from zeekagent.modules.agent.internal.runtime.verification_evidence import select_checks
+    from zeekagent.modules.agent.internal.verification.verification_evidence import select_checks
 
     settings = VerificationSettings(
         checks=[

@@ -13,13 +13,15 @@ from tests.runtime.test_intent_pipeline import decision
 from tests.runtime.test_primary_review_reuse import root_receipt
 from tests.runtime.test_retained_review_handoff import reviewed_task
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.primary_probe_resolution import (
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.verification.primary_probe_resolution import (
     corrected_selector,
     resolve_primary_probes,
 )
-from zeekagent.modules.agent.internal.runtime.primary_review_history import primary_review_history
-from zeekagent.modules.agent.internal.runtime.primary_verification import primary_evidence
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.verification.primary_review_history import (
+    primary_review_history,
+)
+from zeekagent.modules.agent.internal.verification.primary_verification import primary_evidence
 from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes

@@ -9,9 +9,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_harness_tools import execute, replies
 from tests.runtime.test_sim_revisions import distinct_call_ids as distinct_call_ids
-from zeekagent.modules.agent.internal.runtime.sim_interface import native_message, public_history
-from zeekagent.modules.agent.internal.runtime.sim_revisions import project_revisions
-from zeekagent.modules.agent.internal.runtime.sim_test_sets import SuiteOffers
+from zeekagent.modules.agent.internal.harnesses.sim_interface import native_message, public_history
+from zeekagent.modules.agent.internal.verification.sim_revisions import project_revisions
+from zeekagent.modules.agent.internal.verification.sim_test_sets import SuiteOffers
 from zeekagent.modules.contracts.api.blob_identity import content_digest
 
 PATH = "ledger/test_ledger.py"

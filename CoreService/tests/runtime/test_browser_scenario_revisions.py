@@ -11,7 +11,7 @@ from zeekagent.domain.browser_revisions import BrowserScenarioInput
 from zeekagent.domain.browser_tools import BrowserScenario
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.browser_scenario_revisions import (
+from zeekagent.modules.agent.internal.verification.browser_scenario_revisions import (
     resolve_browser_scenario,
 )
 

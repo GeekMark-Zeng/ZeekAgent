@@ -7,8 +7,8 @@ from tests.runtime.test_validation_reuse import validation_run
 from tests.runtime.test_verification_coverage import contract, covered_report
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
-from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 
 BOOK = "test_room.Rooms.test_book"
 MOVE = "test_room.Rooms.test_move"
@@ -43,7 +43,7 @@ async def test_agent_receives_the_same_scoped_assertion_ids_as_review(
 ):
     import json
 
-    from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
+    from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
 
     log = b"setup diagnostics\n" * padding + LOG + b"cleanup diagnostics\n" * padding
     parent, snapshot = await validation_run(

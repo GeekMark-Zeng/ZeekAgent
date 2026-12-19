@@ -14,8 +14,8 @@ from tests.runtime.test_verification_graph import report
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.internal.persistence.execution_tables import invocations
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
@@ -25,7 +25,7 @@ from zeekagent.modules.storage.internal.persistence.process_tables import proces
 async def test_child_validation_records_service_owned_task_identity(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
     from tests.integrations.test_models import chat_stream
     from tests.runtime.background_runs import finish_background_run
     from tests.runtime.test_delegation import transport

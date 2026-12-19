@@ -14,10 +14,17 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.agent.internal.runtime.agent_runtime import AgentExecution
-from zeekagent.modules.agent.internal.runtime.conversation_guidance import (
+from zeekagent.modules.agent.internal.harnesses.conversation_guidance import (
     user_reply_middleware,
 )
+from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
+    compact,
+    implementation_prompt,
+)
+from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
+    system_prompt as system_prompt,
+)
+from zeekagent.modules.agent.internal.runtime.agent_runtime import AgentExecution
 from zeekagent.modules.agent.internal.runtime.coordination_progress import (
     CoordinationProgress,
     CoordinationProgressState,
@@ -33,8 +40,6 @@ from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddlewa
 from zeekagent.modules.agent.internal.runtime.implementation_progress import (
     ImplementationProgressMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.prompt_composer import compact, implementation_prompt
-from zeekagent.modules.agent.internal.runtime.prompt_composer import system_prompt as system_prompt
 from zeekagent.modules.context.api.context import ContextAssembler
 from zeekagent.modules.context.api.final_response_context import FinalResponseContext
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
@@ -48,7 +53,7 @@ if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
     from zeekagent.modules.agent.internal.runtime.intent import IntentStage
     from zeekagent.modules.agent.internal.runtime.requested_tasks import RequestedTasks
-    from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+    from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 
 class ExecutionAgentState(AgentState[Any]):
@@ -493,10 +498,10 @@ def prepare_agent_execution(
         async def analyze(state: MainState) -> dict[str, Any]:
             assert intent_stage is not None
             result = await intent_stage.analyze(dict(state))
-            from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+            from zeekagent.modules.agent.internal.harnesses.prompt_composer import outcome_prompt
+            from zeekagent.modules.agent.internal.verification.behavior_coverage import (
                 implementation_contract,
             )
-            from zeekagent.modules.agent.internal.runtime.prompt_composer import outcome_prompt
 
             contract = implementation_contract(result.get("intent", {}))
             if contract["outcomes"]:

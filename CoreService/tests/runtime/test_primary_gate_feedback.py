@@ -16,17 +16,23 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationReport, VerificationSettings
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryCollection
-from zeekagent.modules.agent.internal.runtime.primary_review_history import primary_review_history
-from zeekagent.modules.agent.internal.runtime.primary_verification import (
+from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.verification.primary_collection import PrimaryCollection
+from zeekagent.modules.agent.internal.verification.primary_review_history import (
+    primary_review_history,
+)
+from zeekagent.modules.agent.internal.verification.primary_verification import (
     PrimaryEvidenceDecision,
     precheck_primary_receipts,
     primary_evidence,
 )
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-from zeekagent.modules.agent.internal.runtime.verification_context import verification_repair_scope
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
-from zeekagent.modules.agent.internal.runtime.verification_tools import advertise_verification_tools
+from zeekagent.modules.agent.internal.verification.verification_context import (
+    verification_repair_scope,
+)
+from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.verification.verification_tools import (
+    advertise_verification_tools,
+)
 
 
 @pytest.mark.parametrize("corrected", [True, False])
@@ -34,7 +40,7 @@ from zeekagent.modules.agent.internal.runtime.verification_tools import advertis
 async def test_current_rejection_reaches_main_repair_once_and_replaces_stale_feedback(
     execution, tmp_path, monkeypatch, corrected, collected_status
 ):
-    import zeekagent.modules.agent.internal.runtime.primary_verification as module
+    import zeekagent.modules.agent.internal.verification.primary_verification as module
 
     parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     submitted = VerificationReport.model_validate(outcome("passed", "file.txt"))

@@ -11,7 +11,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.tool_permissions import AgentToolLimit
-from zeekagent.modules.agent.internal.runtime.validation_capability import (
+from zeekagent.modules.agent.internal.verification.validation_capability import (
     apply_validation_capability,
 )
 from zeekagent.modules.contracts.api.permissions import HardLimit

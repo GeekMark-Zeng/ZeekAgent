@@ -24,4 +24,4 @@ Elapsed includes confirmation. Repeats require the same actor, source, range and
 - The original passed 1,100 reference operations and 50 two-process races. It failed eight rejected-key cases and the maximum date query. A separate corrected copy passed these, 17 functional tests and one benchmark. A fresh sample using the same independent load measured 463.28 operations/s versus 494.30 for 1219b.
 - After the run, the evidence gate retained missing passage positions and required separate retry evidence. Replaying the original result gave 19 passed and one blocked. The corrected CLI passed the targeted checks. The original grade is unchanged. No second paid run established how the new gate performs end to end.
 
-[Verification policy](../architecture/verification.md) · [Measurement reuse](../../CoreService/src/modules/agent/internal/runtime/sim_measurements.py)
+[Verification policy](../architecture/verification.md) · [Measurement reuse](../../CoreService/src/modules/agent/internal/verification/sim_measurements.py)

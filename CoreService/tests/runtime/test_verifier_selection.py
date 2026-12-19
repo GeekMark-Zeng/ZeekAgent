@@ -11,17 +11,17 @@ from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.verification import VerificationCheck
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.primary_verification import (
+from zeekagent.modules.agent.internal.verification.primary_verification import (
     latest_submission,
     observation_risks,
 )
-from zeekagent.modules.agent.internal.runtime.verification_routes import (
+from zeekagent.modules.agent.internal.verification.verification_routes import (
     enforce_independent_check,
     independent_reasons,
     requires_execution,
     requires_rendered_evidence,
 )
-from zeekagent.modules.agent.internal.runtime.verification_tools import verification_ready
+from zeekagent.modules.agent.internal.verification.verification_tools import verification_ready
 
 
 def manifest(**files):

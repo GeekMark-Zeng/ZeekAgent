@@ -37,7 +37,7 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
     alter_command,
     mutate_input,
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as module
+    import zeekagent.modules.agent.internal.verification.validation_tools as module
 
     probes = 0
 

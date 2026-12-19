@@ -3,8 +3,10 @@
 import pytest
 
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
-from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    enforce_behavior_coverage,
+)
+from zeekagent.modules.agent.internal.verification.outcome_coverage import evidence_plan
 
 KEYED = (
     "\u91cd\u590d\u8bf7\u6c42\u5177\u6709\u5e42\u7b49\u6027\uff1b"

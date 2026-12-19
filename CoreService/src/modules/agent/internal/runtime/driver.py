@@ -37,15 +37,14 @@ from zeekagent.modules.agent.internal.runtime.graph_iteration import (
 from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
 from zeekagent.modules.agent.internal.runtime.memory_tools import MemoryTools
-from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 from zeekagent.modules.agent.internal.runtime.requested_tasks import (
     RequestedTasks,
     requested_task_set,
 )
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
-from zeekagent.modules.agent.internal.runtime.verification_baseline import steered_baseline
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
+from zeekagent.modules.agent.internal.verification.assembly import assemble_verification
+from zeekagent.modules.agent.internal.verification.verification_baseline import steered_baseline
 from zeekagent.modules.capabilities.models.api.models import (
     ModelFactory,
     model_retry_middleware,
@@ -408,7 +407,7 @@ class AgentIteration(GraphIteration):
             and not configuration.task_binding
             and not configuration.parent_agent_binding
         ):
-            from zeekagent.modules.agent.internal.runtime.sim_interface import SimInterface
+            from zeekagent.modules.agent.internal.harnesses.sim_interface import SimInterface
 
             middleware.append(SimInterface(observer, run.id, run.generation))
         if configuration.tracks_workflow_guidance:
@@ -472,22 +471,7 @@ class AgentIteration(GraphIteration):
             else None
         )
         assembler, middleware = self._context(fallbacks, file_tools)
-        verification_stage = None
-        if pipeline.enabled and delegation:
-            from zeekagent.modules.agent.internal.runtime.primary_collection import (
-                PrimaryEvidenceCollector,
-            )
-            from zeekagent.modules.agent.internal.runtime.verification_execution import (
-                VerificationExecutionRunner,
-            )
-
-            verification_stage = VerificationStage(
-                delegation,
-                pipeline.verification,
-                RepairRunner(delegation.parent, model, middleware, delegation.tasks),
-                VerificationExecutionRunner(delegation.parent, model, middleware),
-                PrimaryEvidenceCollector(delegation.parent, model, middleware),
-            )
+        verification_stage = assemble_verification(pipeline, delegation, model, middleware)
         with startup.step("execution_graph_preparation"):
             execution = await joined_thread(
                 prepare_agent_execution,

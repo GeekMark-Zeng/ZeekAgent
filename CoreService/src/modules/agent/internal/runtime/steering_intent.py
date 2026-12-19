@@ -13,7 +13,7 @@ from zeekagent.domain.runs import RunInput
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.steering import SteeringAssessment, SteeringState
 from zeekagent.domain.task_constraints import TaskConstraintState
-from zeekagent.modules.agent.internal.runtime.conversation_guidance import LANGUAGE_GUIDANCE
+from zeekagent.modules.agent.internal.harnesses.conversation_guidance import LANGUAGE_GUIDANCE
 from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.storage.api.agent_task_tables import agent_tasks
 from zeekagent.modules.storage.api.execution import require_running

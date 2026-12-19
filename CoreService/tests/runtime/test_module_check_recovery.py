@@ -22,7 +22,7 @@ from zeekagent.modules.agent.internal.runtime.module_check_recovery import (
 )
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
-from zeekagent.modules.agent.internal.runtime.validation_failures import (
+from zeekagent.modules.agent.internal.verification.validation_failures import (
     environment_digest,
     unavailable,
 )

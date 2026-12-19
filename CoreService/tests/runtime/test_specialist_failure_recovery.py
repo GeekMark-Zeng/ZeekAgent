@@ -191,7 +191,7 @@ async def test_failed_child_with_unknown_effect_requires_reconciliation(executio
 async def test_report_retry_exhaustion_reaches_parent_even_without_code_repair_budget(
     execution, tmp_path, monkeypatch, recovered
 ):
-    import zeekagent.modules.agent.internal.runtime.validation_tools as validation
+    import zeekagent.modules.agent.internal.verification.validation_tools as validation
     from tests.runtime.test_intent_pipeline import document_decision
     from tests.runtime.test_verification_graph import document_report
     from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+from zeekagent.modules.agent.internal.verification.verification_handoff import (
     repair_check_sources,
     verification_handoff,
 )
@@ -46,7 +46,7 @@ def test_handoff_is_bounded_and_does_not_treat_a_pending_tool_call_as_delivery()
 
 
 async def test_repair_returns_missing_main_command_assertion_for_an_ordinary_outcome(monkeypatch):
-    from zeekagent.modules.agent.internal.runtime import verification_reuse
+    from zeekagent.modules.agent.internal.verification import verification_reuse
 
     command = {
         "invocation_id": "developer",
@@ -87,7 +87,7 @@ async def test_repair_returns_missing_main_command_assertion_for_an_ordinary_out
 def test_pending_review_observations_require_matching_executed_tests_and_current_receipts():
     from tests.runtime.test_assertion_citation_repair import original_report
     from zeekagent.domain.verification import VerificationReport
-    from zeekagent.modules.agent.internal.runtime.verification_handoff import (
+    from zeekagent.modules.agent.internal.verification.verification_handoff import (
         pending_test_observations,
     )
 
@@ -125,7 +125,7 @@ def test_pending_review_observations_require_matching_executed_tests_and_current
 
 
 async def test_repair_identifies_only_uncited_scoped_checks_for_blocked_coverage(monkeypatch):
-    from zeekagent.modules.agent.internal.runtime import verification_reuse
+    from zeekagent.modules.agent.internal.verification import verification_reuse
 
     receipt = {
         "delegation_task_id": "review",

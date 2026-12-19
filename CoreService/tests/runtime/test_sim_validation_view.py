@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_harness_tools import execute, replies
-from zeekagent.modules.agent.internal.runtime.sim_interface import native_message, public_history
+from zeekagent.modules.agent.internal.harnesses.sim_interface import native_message, public_history
 
 
 def decode(args, available=("run_validation",)):

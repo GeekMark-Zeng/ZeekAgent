@@ -8,8 +8,8 @@ from tests.runtime.test_verification_child_receipts import accepted_child
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
-from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 
 

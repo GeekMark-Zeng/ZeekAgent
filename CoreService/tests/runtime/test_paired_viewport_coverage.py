@@ -3,8 +3,10 @@
 import pytest
 
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
-from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    enforce_behavior_coverage,
+)
+from zeekagent.modules.agent.internal.verification.outcome_coverage import outcome_requirements
 
 
 def fixture():

@@ -124,7 +124,9 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
     assert verify.details["verification_route"]["submission_source"] == "service_collection"
     reasons = verify.details["verification_route"]["reasons"]
     if collected_status == "business_risk":
-        from zeekagent.modules.agent.internal.runtime.behavior_coverage import DATA_REQUIREMENTS
+        from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+            DATA_REQUIREMENTS,
+        )
 
         assert "sensitive_behavior" not in reasons
         assert reasons == ["main_report_incomplete"]

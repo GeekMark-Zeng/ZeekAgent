@@ -3,7 +3,7 @@
 import pytest
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.source_citations import (
+from zeekagent.modules.agent.internal.verification.source_citations import (
     SourceQuote,
     locate,
     observed_lines,

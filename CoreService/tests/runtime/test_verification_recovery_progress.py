@@ -5,7 +5,9 @@ from langchain_core.messages import ToolMessage
 
 from tests.runtime.test_goal_scheduler import PolicyBackend
 from tests.runtime.test_verification_graph import execute, report
-from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
+from zeekagent.modules.agent.internal.verification.verification_graph import (
+    build_verification_graph,
+)
 
 
 class EvidenceBackend(PolicyBackend):

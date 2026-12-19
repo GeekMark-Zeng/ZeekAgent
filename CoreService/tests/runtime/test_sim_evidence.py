@@ -10,9 +10,11 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.runtime.test_evidence_index import FULL, PID, SNAPSHOT, command, report
 from tests.runtime.test_report_receipt_correction import request
-from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 async def original_review(*, fault=None, compact=True, attribution=None, inline=None):

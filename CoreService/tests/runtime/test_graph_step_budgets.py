@@ -51,7 +51,7 @@ def test_native_step_limit_has_a_specific_sanitized_recovery_diagnostic():
 
 
 async def test_legacy_nested_step_failure_resumes_with_the_same_completed_effects(monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.repair as repair
+    import zeekagent.modules.agent.internal.verification.repair as repair
 
     effects = []
 

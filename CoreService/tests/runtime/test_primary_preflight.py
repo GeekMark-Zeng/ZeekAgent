@@ -13,10 +13,12 @@ from tests.runtime.test_verification_coverage import contract
 from tests.runtime.test_verifier_selection import intent, manifest
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.verification import VerificationReport, VerificationSettings
-from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
-from zeekagent.modules.agent.internal.runtime.primary_scope import collection_scope
-from zeekagent.modules.agent.internal.runtime.verification_reuse import RECEIPT_CATALOG_LIMIT
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.verification.primary_collection import (
+    PrimaryEvidenceCollector,
+)
+from zeekagent.modules.agent.internal.verification.primary_scope import collection_scope
+from zeekagent.modules.agent.internal.verification.verification_reuse import RECEIPT_CATALOG_LIMIT
+from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 
 async def finalization(
@@ -31,8 +33,8 @@ async def finalization(
     **intent,
 ):
     import zeekagent.modules.agent.internal.runtime.pipeline_snapshots as inputs
-    import zeekagent.modules.agent.internal.runtime.primary_collection as collection
     import zeekagent.modules.agent.internal.runtime.task_verification_policy as policies
+    import zeekagent.modules.agent.internal.verification.primary_collection as collection
 
     parent, snapshot, _, _, task, previous = await reviewed_task(execution, tmp_path, monkeypatch)
     parent.configuration = parent.configuration.model_copy(

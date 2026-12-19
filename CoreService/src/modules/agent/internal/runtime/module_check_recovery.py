@@ -16,11 +16,13 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.shell_tools import shell_command
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
-from zeekagent.modules.agent.internal.runtime.validation_failures import (
+from zeekagent.modules.agent.internal.verification.validation_failures import (
     blocked_commands,
     environment_digest,
 )
-from zeekagent.modules.agent.internal.runtime.verification_evidence import valid_snapshot_receipt
+from zeekagent.modules.agent.internal.verification.verification_evidence import (
+    valid_snapshot_receipt,
+)
 from zeekagent.modules.execution.api.agent_policy import AgentPolicy
 from zeekagent.modules.execution.api.session_permissions import current_permissions
 from zeekagent.modules.storage.api.agent_task_lease_tables import agent_task_leases

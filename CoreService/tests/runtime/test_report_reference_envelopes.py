@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )

@@ -6,7 +6,7 @@ from typing import Any
 from zeekagent.domain.acceptance_outcomes import UserOutcome
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.modules.agent.internal.runtime.verification_routes import sensitive_path
+from zeekagent.modules.agent.internal.verification.verification_routes import sensitive_path
 
 CONVERSATION = "Answer a literal conversation question using the available history."
 READ = "Inspect and explain the named text source without executing or changing anything."

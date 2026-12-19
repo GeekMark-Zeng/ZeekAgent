@@ -7,7 +7,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.module_pipeline import ModuleVerificationScope
 from zeekagent.domain.module_pipeline_state import ModuleCheckRecord, ModulePipelineState
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
+from zeekagent.modules.agent.internal.verification.verification_delta import evidence_instructions
 
 STATIC_CONTEXT_LIMIT = 24 * 1024
 RUNTIME_CONTEXT_LIMIT = 32 * 1024

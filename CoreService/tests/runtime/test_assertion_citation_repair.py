@@ -9,8 +9,10 @@ from langchain.agents.middleware import ModelResponse
 from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
-from zeekagent.modules.agent.internal.runtime.report_assertion_patch import AssertionCitationPatch
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.verification.report_assertion_patch import (
+    AssertionCitationPatch,
+)
+from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,
 )
 

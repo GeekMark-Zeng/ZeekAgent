@@ -10,7 +10,7 @@ from tests.runtime.test_task_mailbox import assignment
 from tests.runtime.test_task_mailbox import repository as repository
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
-from zeekagent.modules.agent.internal.runtime.verification_evidence import (
+from zeekagent.modules.agent.internal.verification.verification_evidence import (
     accepted_child_invocations,
 )
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository

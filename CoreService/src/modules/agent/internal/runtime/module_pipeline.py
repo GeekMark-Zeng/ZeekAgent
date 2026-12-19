@@ -34,7 +34,7 @@ from zeekagent.modules.agent.internal.runtime.module_snapshots import (
     project_snapshot,
 )
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.verification_delta import (
+from zeekagent.modules.agent.internal.verification.verification_delta import (
     review_context,
     snapshot_identity,
 )
@@ -137,7 +137,9 @@ class ModulePipeline:
             )
 
             policy = await task_policy(self.parent)
-            from zeekagent.modules.agent.internal.runtime.verification_evidence import select_checks
+            from zeekagent.modules.agent.internal.verification.verification_evidence import (
+                select_checks,
+            )
 
             required = select_checks(
                 settings, [path for m in plan.modules for path in m.files], requested=True

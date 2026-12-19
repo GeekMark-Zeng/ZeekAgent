@@ -3,8 +3,8 @@
 from copy import deepcopy
 
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import DATA_REQUIREMENTS
-from zeekagent.modules.agent.internal.runtime.primary_requirements import primary_requirements
+from zeekagent.modules.agent.internal.verification.behavior_coverage import DATA_REQUIREMENTS
+from zeekagent.modules.agent.internal.verification.primary_requirements import primary_requirements
 
 
 def test_rephrased_service_coverage_keeps_one_complete_contract_and_custom_requirements():
@@ -47,7 +47,9 @@ def test_rephrased_service_coverage_keeps_one_complete_contract_and_custom_requi
 
 
 def test_original_assignments_with_matching_prose_still_have_two_owners():
-    from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
+    from zeekagent.modules.agent.internal.verification.primary_requirements import (
+        closure_requirements,
+    )
 
     text = "Check the import."
     first = AssignedOutcome("input-1", 0, len(text), text)
@@ -85,8 +87,10 @@ def test_distinct_requirements_sharing_an_untrusted_criterion_id_are_not_overwri
 
 def test_final_repair_and_collection_use_the_frozen_outcome_identity():
     from zeekagent.domain.verification import VerificationCheck
-    from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
-    from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
+    from zeekagent.modules.agent.internal.verification.outcome_coverage import outcome_requirements
+    from zeekagent.modules.agent.internal.verification.primary_requirements import (
+        closure_requirements,
+    )
 
     frozen = outcome_requirements(
         {

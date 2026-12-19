@@ -2,7 +2,7 @@
 
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.verification import VerificationCheck
-from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
+from zeekagent.modules.agent.internal.verification.verification_delta import evidence_instructions
 
 
 async def test_unrelated_repair_keeps_a_passed_scoped_process_report():

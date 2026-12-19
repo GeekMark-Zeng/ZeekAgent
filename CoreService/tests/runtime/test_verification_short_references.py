@@ -9,9 +9,13 @@ from langchain_core.messages import AIMessage
 from tests.runtime.test_goal_report_identity import follow_up
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import GoalCriterionGuard
-from zeekagent.modules.agent.internal.runtime.report_receipt_guard import ReportReceiptGuard
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
+    GoalCriterionGuard,
+)
+from zeekagent.modules.agent.internal.verification.report_receipt_guard import ReportReceiptGuard
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 @pytest.mark.parametrize("identity", ["damaged_hash", "local_id", "viewport_label"])

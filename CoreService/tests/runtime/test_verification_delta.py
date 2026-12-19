@@ -16,7 +16,9 @@ def trees(tmp_path, before, after):
 
 
 def test_starting_scope_needs_a_real_directory_without_captured_descendants(tmp_path):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import empty_starting_trees
+    from zeekagent.modules.agent.internal.verification.verification_delta import (
+        empty_starting_trees,
+    )
 
     _, baseline, _ = trees(tmp_path, {"Lib/code.py": b"original"}, {})
     manifest = FileManifest(
@@ -29,7 +31,7 @@ def test_starting_scope_needs_a_real_directory_without_captured_descendants(tmp_
 
 @pytest.mark.parametrize("policy, kind", [("different", "subtree"), ("original", "file")])
 def test_starting_observation_requires_same_capture_policy_and_subtree_scope(policy, kind):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import review_start
+    from zeekagent.modules.agent.internal.verification.verification_delta import review_start
 
     before = {"capture_config_digest": "original", "snapshot_id": "s0", "digest": "tree"}
     current = {"capture_config_digest": policy, "snapshot_id": "s1", "digest": "fixed"}
@@ -38,7 +40,7 @@ def test_starting_observation_requires_same_capture_policy_and_subtree_scope(pol
 
 
 def test_delta_uses_previous_review_version_and_keeps_additions_and_deletions(tmp_path):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.verification.verification_delta import build_delta
 
     store, before, after = trees(
         tmp_path,
@@ -56,7 +58,7 @@ def test_delta_uses_previous_review_version_and_keeps_additions_and_deletions(tm
 
 @pytest.mark.parametrize("data", [b"\x00\x01binary", b"\xff\xfebinary"])
 def test_binary_delta_is_explicitly_unreviewed(tmp_path, data):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.verification.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {}, {"asset.bin": data})
     result = build_delta(store, before, after)
@@ -66,7 +68,7 @@ def test_binary_delta_is_explicitly_unreviewed(tmp_path, data):
 
 
 def test_large_delta_preserves_file_inventory_and_marks_every_unshown_patch(tmp_path):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.verification.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {}, {"a.txt": b"a" * 500, "b.txt": b"b" * 500})
     result = build_delta(store, before, after, max_patch_chars=80)
@@ -77,7 +79,7 @@ def test_large_delta_preserves_file_inventory_and_marks_every_unshown_patch(tmp_
 
 
 def test_mode_only_change_is_included_without_inventing_text_changes(tmp_path):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import build_delta
+    from zeekagent.modules.agent.internal.verification.verification_delta import build_delta
 
     store, before, after = trees(tmp_path, {"run.sh": b"echo ok\n"}, {"run.sh": b"echo ok\n"})
     after = FileManifest(files=(after.files[0].model_copy(update={"executable": True}),))
@@ -90,7 +92,7 @@ def test_mode_only_change_is_included_without_inventing_text_changes(tmp_path):
 
 @pytest.mark.parametrize("invalid", ["snapshot", "preview", "incomplete", "report_only"])
 def test_inline_source_evidence_rejects_other_versions_and_incomplete_payloads(invalid):
-    from zeekagent.modules.agent.internal.runtime.verification_delta import review_evidence
+    from zeekagent.modules.agent.internal.verification.verification_delta import review_evidence
 
     snapshot = {"snapshot_id": "after", "digest": "digest", "capture_config_digest": "policy"}
     value = {
@@ -111,7 +113,9 @@ def test_inline_source_evidence_rejects_other_versions_and_incomplete_payloads(i
 
 def test_static_scope_guidance_preserves_explicit_execution_requirements():
     from zeekagent.domain.verification import VerificationCheck
-    from zeekagent.modules.agent.internal.runtime.verification_delta import evidence_instructions
+    from zeekagent.modules.agent.internal.verification.verification_delta import (
+        evidence_instructions,
+    )
 
     check = VerificationCheck(
         name="custom_lint",

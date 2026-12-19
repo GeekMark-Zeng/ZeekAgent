@@ -11,13 +11,18 @@ from langchain_core.messages import AIMessage
 from tests.runtime.test_evidence_index import FULL, PATH, PID, SNAPSHOT, command, report
 from tests.runtime.test_report_receipt_correction import request
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex, offer_evidence
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
+from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
+from zeekagent.modules.agent.internal.verification.evidence_index import (
+    EvidenceIndex,
+    offer_evidence,
+)
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
     presented_review_context,
 )
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
-from zeekagent.modules.agent.internal.runtime.incremental_evidence import ReviewObservations
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.incremental_evidence import ReviewObservations
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 def follow_up():

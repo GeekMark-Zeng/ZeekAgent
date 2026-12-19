@@ -204,7 +204,7 @@ async def test_revision_reference_cannot_overwrite_a_different_or_changed_file(
 def test_only_a_paired_current_native_receipt_can_issue_a_model_reference(case):
     from langchain_core.messages import AIMessage, ToolMessage
 
-    from zeekagent.modules.agent.internal.runtime.sim_revisions import project_revisions
+    from zeekagent.modules.agent.internal.verification.sim_revisions import project_revisions
 
     path = "../outside" if case == "outside" else "note.md"
     owner = {"run_id": "run", "generation": 1, "invocation_id": "one", "tool": "read_file"}

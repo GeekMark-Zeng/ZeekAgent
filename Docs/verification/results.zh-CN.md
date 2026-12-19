@@ -24,4 +24,4 @@ reviewed: 2026-12-19
 - 原版通过 1,100 步业务核对和 50 轮双进程竞争，漏掉 8 种业务拒绝后同键重试和最大日期查询。独立修复副本通过这些检查、17 项功能测试和 1 项基准。原版按独立统一负载实测每秒 463.28 次，上一轮为 494.30 次。
 - 后续验收逻辑保留缺证段落，并要求分别核对两类重试。回放原报告得到 19 项通过、1 项受阻。修复后的 CLI 通过专项核对。原始成绩不变，未另行付费验证新规则下的完整流程。
 
-[验收规则](../architecture/verification.zh-CN.md) · [测量复用](../../CoreService/src/modules/agent/internal/runtime/sim_measurements.py)
+[验收规则](../architecture/verification.zh-CN.md) · [测量复用](../../CoreService/src/modules/agent/internal/verification/sim_measurements.py)

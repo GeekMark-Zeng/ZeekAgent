@@ -31,8 +31,8 @@ async def retained_evidence(
 ) -> dict[str, Any] | None:
     from zeekagent.domain.serialization import content_digest
     from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
-    from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
-    from zeekagent.modules.agent.internal.runtime.verification_evidence import (
+    from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
+    from zeekagent.modules.agent.internal.verification.verification_evidence import (
         valid_snapshot_receipt,
     )
 
@@ -187,7 +187,7 @@ async def validate_delivery(
                     from zeekagent.modules.agent.internal.runtime.task_publication import (
                         freeze_delivery,
                     )
-                    from zeekagent.modules.agent.internal.runtime.validation_failures import (
+                    from zeekagent.modules.agent.internal.verification.validation_failures import (
                         environment_digest,
                     )
 

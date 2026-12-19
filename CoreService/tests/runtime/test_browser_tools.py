@@ -313,7 +313,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     restored = await McpResultLoader(driver.processes.artifacts)(block["artifact_id"])
     assert restored.status == ("success" if exit_code == 0 else "error")
     from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-    from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+    from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 
     parent = parents[0]
     offered = await reusable_processes(parent, await PipelineSnapshots(parent).capture())
@@ -324,7 +324,9 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
         assert candidate["browser"]["steps"][0]["snapshots"][0]["text"] == "- button\n" * 800
         assert "stdout" not in candidate and candidate["stdout_artifact_id"]
         from zeekagent.domain.verification import VerificationCheck, VerificationReport
-        from zeekagent.modules.agent.internal.runtime.verification_evidence import validate_receipts
+        from zeekagent.modules.agent.internal.verification.verification_evidence import (
+            validate_receipts,
+        )
 
         checked, _ = await validate_receipts(
             runs.database,

@@ -8,11 +8,11 @@ from sqlalchemy import insert, select
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_retained_review_handoff import reviewed_task
 from zeekagent.domain.verification import AcceptanceEvidence
-from zeekagent.modules.agent.internal.runtime.primary_review_history import (
+from zeekagent.modules.agent.internal.verification.primary_review_history import (
     has_reviewed_outcome,
     primary_review_history,
 )
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.storage.api.operation_tables import operations
 from zeekagent.modules.storage.api.process_tables import processes
 

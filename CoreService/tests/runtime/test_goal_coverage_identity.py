@@ -9,9 +9,11 @@ from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import request
 from tests.runtime.test_verification_coverage import contract, covered_report
-from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key, retain_obligations
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.coverage_identity import coverage_identities
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 async def test_current_service_coverage_replaces_its_prior_wording_without_duplicate_obligations():

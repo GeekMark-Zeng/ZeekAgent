@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
 from zeekagent.domain.task_reports import DeliveryReport
-from zeekagent.modules.agent.internal.runtime.verification_output import ReportOutputFormat
+from zeekagent.modules.agent.internal.verification.verification_output import ReportOutputFormat
 
 
 @tool

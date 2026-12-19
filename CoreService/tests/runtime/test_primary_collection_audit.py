@@ -14,13 +14,15 @@ from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import RunExecutionLimit
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
+from zeekagent.modules.agent.internal.verification.primary_collection import (
+    PrimaryEvidenceCollector,
+)
 from zeekagent.modules.context.api.final_response_context import FinalResponseContext
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 
 
 async def test_collection_preserves_original_tool_audit(execution, tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     original = [
@@ -74,7 +76,7 @@ async def test_collection_preserves_original_tool_audit(execution, tmp_path, mon
 async def test_sim_collection_reuses_only_artifact_bytes_still_visible_in_this_request(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     parent.configuration = parent.configuration.model_copy(
@@ -112,7 +114,7 @@ async def test_sim_collection_reuses_only_artifact_bytes_still_visible_in_this_r
 async def test_managed_primary_collection_receives_the_current_registration(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     parent.run = parent.run.model_copy(
@@ -157,7 +159,7 @@ async def test_sim_main_collection_keeps_the_original_assignment_slot_for_source
 ):
     from unittest.mock import AsyncMock
 
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
     from tests.runtime.test_evidence_index import PID, command
     from zeekagent.domain.acceptance_outcomes import AssignedOutcome
     from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
@@ -216,7 +218,7 @@ async def test_sim_main_collection_keeps_the_original_assignment_slot_for_source
 async def test_collection_format_repair_cannot_replace_the_user_delivery_request(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, _, _, _, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     user = HumanMessage(

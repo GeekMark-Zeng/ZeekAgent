@@ -9,7 +9,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )

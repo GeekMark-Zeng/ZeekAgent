@@ -4,7 +4,9 @@ import pytest
 
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.verification import VerificationCheck
-from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
+from zeekagent.modules.agent.internal.verification.verification_graph import (
+    build_verification_graph,
+)
 
 
 class PolicyBackend(Backend):

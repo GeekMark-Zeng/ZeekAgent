@@ -8,10 +8,12 @@ from tests.runtime.test_intent_pipeline import decision
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.pipeline import IntentDecision
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_requirements
 from zeekagent.modules.agent.internal.runtime.intent import IntentFormat
-from zeekagent.modules.agent.internal.runtime.outcome_coverage import outcome_requirements
 from zeekagent.modules.agent.internal.runtime.task_constraint_format import grounded_scope_schema
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
+    retained_requirements,
+)
+from zeekagent.modules.agent.internal.verification.outcome_coverage import outcome_requirements
 
 
 @pytest.mark.parametrize("missing", [True, False])
@@ -79,7 +81,7 @@ def test_data_risk_adds_semantic_values_when_the_proposal_only_lists_other_resul
 
 
 def test_evidence_plan_distinguishes_executed_measurements_from_documentation():
-    from zeekagent.modules.agent.internal.runtime.outcome_coverage import evidence_plan
+    from zeekagent.modules.agent.internal.verification.outcome_coverage import evidence_plan
 
     outcomes = outcome_requirements(
         {
@@ -109,7 +111,7 @@ def test_evidence_plan_distinguishes_executed_measurements_from_documentation():
 
 
 def test_implementation_receives_the_same_data_obligations_as_the_independent_reviewer():
-    from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+    from zeekagent.modules.agent.internal.verification.behavior_coverage import (
         coverage_checks,
         implementation_contract,
     )

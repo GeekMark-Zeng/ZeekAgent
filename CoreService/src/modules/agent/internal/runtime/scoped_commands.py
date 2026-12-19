@@ -26,8 +26,8 @@ from zeekagent.modules.agent.internal.runtime.task_file_policy import (
     authorize_task_tool,
     candidate_snapshot,
 )
-from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
-from zeekagent.modules.agent.internal.runtime.validation_tools import ValidationTools
+from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
+from zeekagent.modules.agent.internal.verification.validation_tools import ValidationTools
 from zeekagent.modules.capabilities.files.api.command_capture import capture_command_output
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl

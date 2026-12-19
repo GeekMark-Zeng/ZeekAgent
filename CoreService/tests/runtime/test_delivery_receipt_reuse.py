@@ -15,7 +15,7 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.modules.agent.internal.runtime.agent_task_recovery import reconcile_task
 from zeekagent.modules.agent.internal.runtime.task_delivery import validate_delivery
 from zeekagent.modules.agent.internal.runtime.task_file_policy import candidate_snapshot
-from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
+from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
 

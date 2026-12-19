@@ -9,10 +9,10 @@ from tests.runtime.test_goal_report_identity import follow_up
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.assigned_observation_parts import (
+from zeekagent.modules.agent.internal.verification.assigned_observation_parts import (
     assigned_review_context,
 )
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import (
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
     GoalCriterionGuard,
     presented_review_context,
     retained_requirements,

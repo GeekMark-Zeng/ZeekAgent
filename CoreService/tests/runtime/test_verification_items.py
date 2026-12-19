@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.verification_items import (
+from zeekagent.modules.agent.internal.verification.verification_items import (
     collect_dependencies,
     unchanged_acceptance_items,
 )

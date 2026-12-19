@@ -15,8 +15,8 @@ from pydantic import Field
 
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.runs import RunConfiguration
-from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
-from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
+from zeekagent.modules.agent.internal.verification.repair import RepairRunner
+from zeekagent.modules.agent.internal.verification.verification_graph import VerificationState
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 
 

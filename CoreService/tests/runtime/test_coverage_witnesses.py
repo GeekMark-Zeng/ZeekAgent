@@ -4,7 +4,9 @@ import pytest
 
 from tests.runtime.test_verification_coverage import contract, covered_report
 from zeekagent.domain.verification_coverage import AssertionReference
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    enforce_behavior_coverage,
+)
 
 
 def references(*steps):

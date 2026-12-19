@@ -9,7 +9,9 @@ from pydantic import ValidationError
 
 from tests.runtime.test_goal_report_identity import follow_up
 from tests.runtime.test_report_receipt_correction import available, request
-from zeekagent.modules.agent.internal.runtime.verification_output import VerificationOutputFormat
+from zeekagent.modules.agent.internal.verification.verification_output import (
+    VerificationOutputFormat,
+)
 
 
 async def test_coverage_label_is_restored_without_a_second_request_or_changing_the_verdict():

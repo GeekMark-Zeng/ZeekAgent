@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.agent.internal.runtime.validation_tools import (
+from zeekagent.modules.agent.internal.verification.validation_tools import (
     VALIDATION_DESCRIPTION,
     SimValidationInput,
     ValidationInput,

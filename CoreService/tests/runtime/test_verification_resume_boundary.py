@@ -18,8 +18,8 @@ from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import Agen
 from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, task_view
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.task_scope_guard import resume_scope_tasks
-from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
-from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
+from zeekagent.modules.agent.internal.verification.verification_graph import VerificationState
+from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 

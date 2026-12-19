@@ -23,7 +23,7 @@ from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.modules.agent.internal.runtime.process_tools import process_summary
 from zeekagent.modules.agent.internal.runtime.shell_access import shell_access_error
-from zeekagent.modules.agent.internal.runtime.validation_failures import environment_digest
+from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
 from zeekagent.modules.capabilities.files.api.file_reads import ReadOnlyFiles
 from zeekagent.modules.capabilities.files.api.workspace_capture import StableCapture
 from zeekagent.modules.capabilities.files.api.workspace_git import CaptureControl

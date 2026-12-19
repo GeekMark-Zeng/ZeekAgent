@@ -721,7 +721,7 @@ async def authorize_task_tool(
                 )
             if name != "run_workflow":
                 owned = await records(connection, development_id, tools.files.root)
-                from zeekagent.modules.agent.internal.runtime.verification_command_scope import (
+                from ..verification.verification_command_scope import (
                     owns_verification_window,
                 )
 

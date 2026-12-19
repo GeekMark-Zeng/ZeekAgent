@@ -3,7 +3,7 @@
 import pytest
 
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import (
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
     coverage_checks,
     enforce_behavior_coverage,
 )

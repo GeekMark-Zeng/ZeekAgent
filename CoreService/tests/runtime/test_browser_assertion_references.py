@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.browser_assertion_references import (
+from zeekagent.modules.agent.internal.verification.browser_assertion_references import (
     browser_assertion_receipt,
     browser_assertion_references,
 )

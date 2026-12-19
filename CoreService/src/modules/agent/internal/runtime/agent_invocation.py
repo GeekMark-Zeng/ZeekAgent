@@ -31,9 +31,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.goal_criterion_references import retained_requirements
 from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
-from zeekagent.modules.agent.internal.runtime.review_progress import ReviewProgressMiddleware
 from zeekagent.modules.agent.internal.runtime.task_failures import (
     TaskFailureBoundary,
     settle_failed_task,
@@ -45,12 +43,16 @@ from zeekagent.modules.agent.internal.runtime.task_results import (
     final_outcome,
     task_result,
 )
-from zeekagent.modules.agent.internal.runtime.verification_output import (
+from zeekagent.modules.agent.internal.runtime.workflow_guidance import WorkflowGuidanceMiddleware
+from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
+    retained_requirements,
+)
+from zeekagent.modules.agent.internal.verification.review_progress import ReviewProgressMiddleware
+from zeekagent.modules.agent.internal.verification.verification_output import (
     ReportOutputFormat,
     VerificationOutputFormat,
     VerificationReportFailure,
 )
-from zeekagent.modules.agent.internal.runtime.workflow_guidance import WorkflowGuidanceMiddleware
 from zeekagent.modules.capabilities.models.api.models import model_retry_middleware
 from zeekagent.modules.context.api.context_compression_middleware import (
     ContextCompressionMiddleware,
@@ -403,10 +405,10 @@ class ObservedAgentInvocation:
                         )
                     )
                 if self.response_schema is not None:
-                    from zeekagent.modules.agent.internal.runtime.evidence_index import (
+                    from zeekagent.modules.agent.internal.verification.evidence_index import (
                         EvidenceIndex,
                     )
-                    from zeekagent.modules.agent.internal.runtime.verification_delta import (
+                    from zeekagent.modules.agent.internal.verification.verification_delta import (
                         parse_review_context,
                     )
 

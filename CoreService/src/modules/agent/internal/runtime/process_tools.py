@@ -9,8 +9,10 @@ from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessStop
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import command_assertion_support
-from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import (
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    command_assertion_support,
+)
+from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import (
     LaunchProof,
     launch_proof,
 )

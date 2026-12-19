@@ -13,7 +13,9 @@ from tests.runtime.test_review_read_context import read_exchange
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.primary_collection import PrimaryEvidenceCollector
+from zeekagent.modules.agent.internal.verification.primary_collection import (
+    PrimaryEvidenceCollector,
+)
 
 
 @pytest.mark.parametrize(
@@ -24,7 +26,7 @@ async def test_only_reauthorized_current_complete_reads_reach_final_collection(
     execution, tmp_path, monkeypatch, case
 ):
     import zeekagent.modules.agent.internal.runtime.pipeline_snapshots as snapshots
-    import zeekagent.modules.agent.internal.runtime.primary_collection as module
+    import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, *_ = await reviewed_task(execution, tmp_path, monkeypatch)
     mode = "standard" if case == "standard" else "sim"

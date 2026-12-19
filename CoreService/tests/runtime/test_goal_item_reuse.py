@@ -6,9 +6,11 @@ import pytest
 
 from tests.runtime.test_goal_scheduler import PolicyBackend
 from tests.runtime.test_verification_graph import execute, report
-from zeekagent.modules.agent.internal.runtime import verification_stage
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.verification_graph import build_verification_graph
+from zeekagent.modules.agent.internal.verification import verification_stage
+from zeekagent.modules.agent.internal.verification.verification_graph import (
+    build_verification_graph,
+)
 
 
 class FinalBackend(PolicyBackend):
@@ -76,7 +78,7 @@ async def test_retained_goal_item_requires_its_current_receipt(
         return {"stable-process": {}} if receipt_current else {}
 
     monkeypatch.setattr(verification_stage, "reusable_processes", reusable)
-    from zeekagent.modules.agent.internal.runtime import verification_reuse
+    from zeekagent.modules.agent.internal.verification import verification_reuse
 
     monkeypatch.setattr(verification_reuse, "reusable_processes", reusable)
 

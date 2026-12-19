@@ -165,7 +165,7 @@ async def test_bad_selector_suggests_only_the_available_read_entry(execution, tm
 def test_native_envelopes_round_trip_without_rewriting_evidence(kind):
     from langchain_core.messages import AIMessage
 
-    from zeekagent.modules.agent.internal.runtime.sim_interface import (
+    from zeekagent.modules.agent.internal.harnesses.sim_interface import (
         native_message,
         public_history,
     )

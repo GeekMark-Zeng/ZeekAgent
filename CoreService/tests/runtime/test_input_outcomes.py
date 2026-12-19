@@ -3,7 +3,9 @@
 import pytest
 
 from tests.runtime.test_user_outcome_coverage import call, contract, report_for
-from zeekagent.modules.agent.internal.runtime.behavior_coverage import enforce_behavior_coverage
+from zeekagent.modules.agent.internal.verification.behavior_coverage import (
+    enforce_behavior_coverage,
+)
 
 
 def verify(**state):
@@ -110,7 +112,7 @@ def test_verified_input_cannot_be_assigned_to_an_unrelated_assertion(fault):
 
 def test_scoped_mouse_behavior_does_not_fill_a_missing_touch_or_reload_obligation():
     from tests.runtime.test_browser_readiness import recorded
-    from zeekagent.modules.agent.internal.runtime.evidence_readiness import readiness_gaps
+    from zeekagent.modules.agent.internal.verification.evidence_readiness import readiness_gaps
 
     rows, actions = recorded(
         [("resize", {"width": 1280}), ("click", {}), ("verify_text_visible", {"text": "Saved"})]
@@ -147,7 +149,7 @@ def test_mobile_layout_does_not_implicitly_require_a_touch_input():
 @pytest.mark.parametrize("complete", [True, False])
 def test_readiness_uses_the_owned_touch_receipt_for_an_unscoped_typed_request(complete):
     from tests.runtime.test_browser_readiness import recorded
-    from zeekagent.modules.agent.internal.runtime.evidence_readiness import readiness_gaps
+    from zeekagent.modules.agent.internal.verification.evidence_readiness import readiness_gaps
 
     rows, actions = recorded(
         [("tap", {"target": "#start"}), ("verify_text_visible", {"text": "Running"})]
