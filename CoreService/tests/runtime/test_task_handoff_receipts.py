@@ -12,7 +12,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.modules.agent.internal.runtime.task_checkpoint_handoff import (
+from zeekagent.modules.agent.internal.tasks.task_checkpoint_handoff import (
     discard_pending_dispatch,
 )
 from zeekagent.modules.storage.internal.application.history import HistoryService

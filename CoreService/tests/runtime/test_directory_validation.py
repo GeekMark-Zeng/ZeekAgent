@@ -9,8 +9,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.receipt_inputs import closed_manifest
+from zeekagent.modules.agent.internal.delivery.receipt_inputs import closed_manifest
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,

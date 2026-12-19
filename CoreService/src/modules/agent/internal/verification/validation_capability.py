@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool
 from zeekagent.domain.models import Diagnostic
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def apply_validation_capability(

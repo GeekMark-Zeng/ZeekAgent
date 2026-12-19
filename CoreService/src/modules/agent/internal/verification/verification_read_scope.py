@@ -8,14 +8,14 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.task_constraints import ScopeTarget
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.storage.api.verification_inputs import (
     observed_verification_files,
     replay_verification_targets,
 )
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 ROOT_README = re.compile(

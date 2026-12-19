@@ -16,7 +16,7 @@ from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.operations import OperationResolution
 from zeekagent.domain.resources import WorkspaceCreate
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
+from zeekagent.modules.agent.internal.tools.shell_tools import ShellTools
 from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.execution.internal.application.resources import ResourceService

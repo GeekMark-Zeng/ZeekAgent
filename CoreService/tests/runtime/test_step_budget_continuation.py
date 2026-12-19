@@ -87,7 +87,7 @@ async def test_specialist_step_exhaustion_returns_saved_error_to_the_parent(exec
     import zeekagent.modules.execution.internal.runtime.graph_budgets as budgets
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.agent_invocation.agent_config",
+        "zeekagent.modules.agent.internal.tasks.agent_invocation.agent_config",
         lambda config=None: {**budgets.agent_config(config), "recursion_limit": 16},
     )
     runs, driver, session, *_ = execution

@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.verification import VerificationReport, inspection_key
-from zeekagent.modules.agent.internal.runtime.direct_intent import literal_document
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.planning.direct_intent import literal_document
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.review_sources import visible_tool_messages
 from zeekagent.modules.agent.internal.verification.verification_delta import review_evidence
 from zeekagent.modules.contracts.api.blob_identity import content_digest
 from zeekagent.modules.contracts.api.snapshots import BlobReader
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def artifact_patch_paths(

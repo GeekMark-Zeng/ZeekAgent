@@ -110,7 +110,7 @@ async def command_tools(execution, tmp_path):
 
 
 async def snapshot_bytes(tools, **kwargs):
-    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.delivery.command_snapshots import stable_main_snapshot
 
     result = await stable_main_snapshot(tools, **kwargs)
     assert result is not None
@@ -253,7 +253,7 @@ async def test_command_snapshot_keeps_identical_inputs_under_one_snapshot_identi
 
 
 async def test_main_snapshot_helper_defers_to_existing_child_snapshot_path(command_tools):
-    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.delivery.command_snapshots import stable_main_snapshot
 
     command_tools.configuration.parent_agent_binding = object()
     assert await stable_main_snapshot(command_tools) is None
@@ -283,7 +283,7 @@ async def test_foreign_writers_cannot_leak_into_a_main_task_without_its_own_clai
 
 
 async def test_settled_accepted_tasks_allow_a_full_integrated_snapshot(command_tools):
-    from zeekagent.modules.agent.internal.runtime.command_snapshots import stable_main_snapshot
+    from zeekagent.modules.agent.internal.delivery.command_snapshots import stable_main_snapshot
 
     tools = command_tools
     async with tools.journal.database.transaction() as transaction:

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
+from zeekagent.modules.agent.internal.delivery.snapshot_scopes import closed_manifest
 
 
 def collected_report(value: dict[str, Any]) -> VerificationReport:

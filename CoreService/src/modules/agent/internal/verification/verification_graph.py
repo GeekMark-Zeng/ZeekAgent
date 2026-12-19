@@ -321,7 +321,7 @@ def build_verification_graph(
         }
         goal_state = {}
         if current_policy.get("strategy") == "goal":
-            from zeekagent.modules.agent.internal.runtime.goal_progress import retain_obligations
+            from zeekagent.modules.agent.internal.planning.goal_progress import retain_obligations
 
             goal_state = await retain_obligations(
                 backend, {**state, "reports": reports, "snapshot": snapshot}
@@ -388,7 +388,7 @@ def build_verification_graph(
             },
         )
         if current_policy.get("strategy") == "goal":
-            from zeekagent.modules.agent.internal.runtime.goal_progress import progress_update
+            from zeekagent.modules.agent.internal.planning.goal_progress import progress_update
 
             updated = cast(VerificationState, {**updated, **progress_update(dict(updated))})
         await backend.publish(updated)

@@ -6,7 +6,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from tests.runtime.test_verification_coverage import contract, covered_report
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
+from zeekagent.modules.agent.internal.delivery.receipt_inputs import process_input_digests
 from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
 from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 

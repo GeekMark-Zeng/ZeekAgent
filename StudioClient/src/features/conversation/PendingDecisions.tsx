@@ -11,7 +11,7 @@ import { request } from "../../bridge/channel-client";
 import { Button, Glyph } from "../../ui";
 import { CodeBlock, MarkdownMessage } from "../../MarkdownMessage";
 import { SchemaFields } from "../shared/SchemaFields";
-import { defaultValue } from "../../contracts/schema-values";
+import { defaultValue } from "../../../packages/client-core/schema-values";
 import { Localized } from "../../i18n";
 import { commandPresentation } from "./tool-presentation";
 export function ApprovalCard({ approval }: { approval: RecordValue }) {

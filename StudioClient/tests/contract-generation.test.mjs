@@ -62,13 +62,13 @@ test("contracts distinguish impossible values, empty objects and unconstrained J
   await writeFile(source, JSON.stringify(spec));
   const generated = run();
   assert.equal(generated.status, 0, generated.stderr);
-  const readModel = name => readFile(join(studio, "src/contracts/models", name + ".ts"), "utf8");
+  const readModel = name => readFile(join(studio, "packages/client-sdk/generated/models", name + ".ts"), "utf8");
   assert.match(await readModel("Impossible"), /type Impossible = never;/);
   assert.match(await readModel("AnyValue"), /type AnyValue = unknown;/);
   assert.match(await readModel("Empty"), /type Empty = Record<string, never>;/);
-  const operations = JSON.parse(await readFile(join(studio, "src/contracts/operations.json"), "utf8"));
+  const operations = JSON.parse(await readFile(join(studio, "packages/client-sdk/generated/operations.json"), "utf8"));
   assert.deepEqual(operations[0].body, { not: {} });
-  const types = await readFile(join(studio, "src/contracts/operation-types.ts"), "utf8");
+  const types = await readFile(join(studio, "packages/client-sdk/generated/operation-types.ts"), "utf8");
   assert.match(types, /body: never; response: never/);
 });
 
@@ -105,7 +105,7 @@ test("contract generation still detects changes in the authoritative API contrac
   assert.notEqual(checked.status, 0);
   assert.match(
     checked.stderr,
-    /Generated contract drift:.*src\/contracts\/manifest\.json/,
+    /Generated contract drift:.*packages\/client-sdk\/generated\/manifest\.json/,
   );
 });
 

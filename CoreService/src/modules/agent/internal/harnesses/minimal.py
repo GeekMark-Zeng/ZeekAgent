@@ -10,7 +10,7 @@ from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.modules.agent.internal.verification.verification_context import primary_report_owner
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 from zeekagent.modules.agent.internal.harnesses.standard import select as select_delegation
 

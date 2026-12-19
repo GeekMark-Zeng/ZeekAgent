@@ -430,7 +430,7 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
 
 async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execution):
     from zeekagent.domain.resources import InputImageBlock
-    from zeekagent.modules.agent.internal.runtime.task_images import image_blocks
+    from zeekagent.modules.agent.internal.tasks.task_images import image_blocks
 
     runs, driver, session, requests, *_ = execution
     artifacts = ArtifactService(runs.database, driver.settings)

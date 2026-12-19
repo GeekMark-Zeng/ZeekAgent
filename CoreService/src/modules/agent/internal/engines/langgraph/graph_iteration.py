@@ -23,7 +23,7 @@ from zeekagent.modules.agent.internal.kernel.control import (
     monitor,
 )
 from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
-from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowTerminated
+from zeekagent.modules.agent.internal.workflows.workflow_values import WorkflowTerminated
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.failure_diagnostics import (
     execution_failure_diagnostic,

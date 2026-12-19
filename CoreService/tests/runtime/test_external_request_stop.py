@@ -14,7 +14,7 @@ from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_task_constraint_lifecycle import steer
 from zeekagent.domain.runs import RunCancel, TurnCreate
 from zeekagent.modules.agent.api.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.execution.api.output_rates import OutputRateService
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository
 

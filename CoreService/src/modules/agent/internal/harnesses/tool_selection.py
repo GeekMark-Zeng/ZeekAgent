@@ -9,11 +9,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from zeekagent.modules.agent.internal.harnesses import minimal, standard
-from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
+from zeekagent.modules.agent.internal.tools.browser_interactions import touch_request
 
 if TYPE_CHECKING:
     from zeekagent.domain.runs import RunConfiguration
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 CORE = frozenset(
     {

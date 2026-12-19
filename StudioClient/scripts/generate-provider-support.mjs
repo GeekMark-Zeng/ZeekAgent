@@ -56,7 +56,7 @@ const content = `{\n${Object.entries(support)
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([id, value]) => `${JSON.stringify(id)}:${JSON.stringify(value)}`)
   .join(",\n")}\n}\n`;
-for (const file of ["src/contracts/provider-support.json"]) {
+for (const file of ["packages/client-sdk/generated/provider-support.json"]) {
   const path = resolve(studio, file);
   if (process.argv.includes("--check")) {
     if ((await readFile(path, "utf8").catch(() => "")) !== content)

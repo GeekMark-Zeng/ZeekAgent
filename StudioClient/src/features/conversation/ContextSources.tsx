@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import { useQuery } from "../../state/queries";
 import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, type IconName } from "../../ui";

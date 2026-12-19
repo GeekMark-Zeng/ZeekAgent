@@ -19,7 +19,7 @@ from zeekagent.domain.workflow_debug import (
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import CompiledWorkflow
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import CompiledWorkflow
 from zeekagent.modules.storage.api.debug_tables import workflow_debug
 from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.transactions import MutationResult, Transaction

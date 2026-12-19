@@ -14,7 +14,7 @@ from tests.runtime.test_report_auto_tools import AutomaticModel
 from tests.runtime.test_report_receipt_correction import available, corrected_report, request
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
+from zeekagent.modules.agent.internal.planning.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
     retained_requirements,
 )

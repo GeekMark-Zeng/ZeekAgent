@@ -9,7 +9,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_validation_reuse import validation_run
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.process_tools import process_tool
+from zeekagent.modules.agent.internal.tools.process_tools import process_tool
 from zeekagent.modules.agent.internal.verification.verification_evidence import validate_receipts
 from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 

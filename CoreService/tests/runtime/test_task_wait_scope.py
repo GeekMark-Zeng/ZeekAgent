@@ -8,7 +8,7 @@ import pytest
 from tests.runtime.test_task_mailbox import assignment
 from tests.runtime.test_task_mailbox import repository as repository
 from zeekagent.domain.harness import HarnessPolicy
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import (
     AgentTaskTools,
     list_task_views,
 )

@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "setup": "npm --prefix StudioClient ci && npm --prefix StudioClient run setup:electron",
+    "eval:load": "node evals/load.mjs",
+    "eval:room": "node evals/room.mjs",
+    "check:architecture": "npm --prefix StudioClient run check:core && node tooling/check-architecture.mjs",
     "start": "npm run desktop:dev",
     "dev": "npm run desktop:dev",
     "desktop:dev": "npm --prefix StudioClient run desktop:dev --",
@@ -27,6 +30,6 @@
     "core:dev": "node scripts/core.mjs serve",
     "core:test": "node scripts/core.mjs test",
     "core:cli": "node scripts/core.mjs cli",
-    "test:entry": "node --test scripts/entry.test.mjs"
+    "test:entry": "node --test scripts/entry.test.mjs evals/scenarios.test.mjs StudioClient/tests/client-imports.test.mjs"
   }
 }

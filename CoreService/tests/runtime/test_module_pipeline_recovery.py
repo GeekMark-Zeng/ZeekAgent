@@ -8,9 +8,9 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.module_check_recovery import CheckRetryDecision
-from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
-from zeekagent.modules.agent.internal.runtime.module_pipeline_guard import module_task_ready
+from zeekagent.modules.agent.internal.tasks.module_check_recovery import CheckRetryDecision
+from zeekagent.modules.agent.internal.tasks.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.tasks.module_pipeline_guard import module_task_ready
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 pytestmark = pytest.mark.asyncio
@@ -36,7 +36,7 @@ async def test_explicit_check_retry_keeps_snapshot_and_enqueues_one_new_attempt(
     await pipeline.pipeline.save(state)
     gate = AsyncMock(return_value=CheckRetryDecision(True, "Reconciled.", "changed-context"))
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.module_check_recovery.retryable_check", gate
+        "zeekagent.modules.agent.internal.tasks.module_check_recovery.retryable_check", gate
     )
     await pipeline.pipeline.retry_checks(["a-local"])
     await pipeline.pipeline.reconcile()
@@ -61,7 +61,7 @@ async def test_unknown_check_never_replays_or_spends_repair_budget(pipeline, mon
     await pipeline.pipeline.save(state)
     gate = AsyncMock(return_value=CheckRetryDecision(False, "Reconcile unknown effects."))
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.module_check_recovery.retryable_check", gate
+        "zeekagent.modules.agent.internal.tasks.module_check_recovery.retryable_check", gate
     )
     with pytest.raises(ServiceError, match="unknown effects"):
         await pipeline.pipeline.retry_checks(["a-local"])

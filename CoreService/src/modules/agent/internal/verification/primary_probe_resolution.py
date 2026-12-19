@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
-from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.tools.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.verification.primary_review_history import (
     has_reviewed_outcome,
     primary_review_history,
@@ -16,7 +16,7 @@ from zeekagent.modules.agent.internal.verification.verification_reuse import reu
 from zeekagent.modules.storage.api.verification_history import settled_probe_history
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def corrected_selector(before: Any, after: Any, index: Any) -> bool:

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.storage.api.conversation_tables import messages
 from zeekagent.modules.storage.api.execution_repository import execution_event, get_invocation
 from zeekagent.modules.storage.api.history import HistoryService

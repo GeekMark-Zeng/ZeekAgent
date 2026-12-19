@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 import { providerProtocols } from "../src/features/providers/provider-definition";
 import spec from "../../contracts/api/openapi/openapi.json";
 

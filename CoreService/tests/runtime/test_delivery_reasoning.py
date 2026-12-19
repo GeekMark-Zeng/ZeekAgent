@@ -9,7 +9,7 @@ from langchain_core.outputs import ChatGeneration, LLMResult
 from tests.api.test_events import app as app
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
-from zeekagent.modules.agent.internal.runtime.delivery_stage import ModelStage, current_model_stage
+from zeekagent.modules.agent.internal.delivery.delivery_stage import ModelStage, current_model_stage
 
 
 async def test_execution_streams_readable_reasoning_without_publishing_a_final_handoff(

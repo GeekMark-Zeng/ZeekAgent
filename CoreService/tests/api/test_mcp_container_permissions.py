@@ -12,7 +12,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpTool, McpToolBinding
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import utc_now
-from zeekagent.modules.agent.internal.runtime.mcp_tools import McpTools
+from zeekagent.modules.agent.internal.tools.mcp_tools import McpTools
 from zeekagent.modules.execution.internal.application.job_approvals import JobSuspended
 
 

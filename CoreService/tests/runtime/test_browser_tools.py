@@ -198,7 +198,7 @@ def test_browser_request_cannot_expand_snapshot_or_execution_authority(patch):
 async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
     execution, tmp_path, monkeypatch, exit_code, assertions, engine
 ):
-    import zeekagent.modules.agent.internal.runtime.browser_tools as module
+    import zeekagent.modules.agent.internal.tools.browser_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -312,7 +312,7 @@ async def test_browser_replay_returns_saved_receipt_without_repeating_sdk(
 
     restored = await McpResultLoader(driver.processes.artifacts)(block["artifact_id"])
     assert restored.status == ("success" if exit_code == 0 else "error")
-    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
     from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 
     parent = parents[0]
@@ -399,7 +399,7 @@ def test_key_sequences_retain_the_expanded_action_limit():
 async def test_missing_entry_in_a_directory_scope_rejects_before_browser_preparation(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.browser_tools as module
+    import zeekagent.modules.agent.internal.tools.browser_tools as module
     from tests.runtime.test_file_tools import messages
 
     runs, driver, *_ = execution

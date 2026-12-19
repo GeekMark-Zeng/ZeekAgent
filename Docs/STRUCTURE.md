@@ -11,7 +11,7 @@ reviewed: 2026-12-19
 | --- | --- |
 | `guides/` | Procedures, prerequisites and checks |
 | `architecture/` | Component boundaries and execution rules |
-| `reference/` | API sources, generated reference, IPC and dependencies |
+| `reference/` | API maintenance, generated reference, IPC and dependencies |
 | `verification/` | How to reproduce checks and interpret samples |
 | `roadmap/` | Decisions with stable identifiers |
 | `assets/` | Reviewed screenshots with example data |

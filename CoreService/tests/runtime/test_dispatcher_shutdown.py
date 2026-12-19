@@ -113,7 +113,7 @@ async def test_shutdown_during_workflow_preparation_does_not_start_nodes(
 async def test_shutdown_after_binding_workflow_resources_prevents_starting_the_graph(
     workflow_api, approval_document, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
     app, client = workflow_api
     driver = app.state.dispatcher.driver

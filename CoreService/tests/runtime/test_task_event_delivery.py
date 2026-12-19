@@ -10,9 +10,9 @@ from langgraph.runtime import Runtime
 from tests.runtime.task_security_support import candidate, delivered
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
-from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, TaskWaitInput
-from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
+from zeekagent.modules.agent.internal.tasks.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools, TaskWaitInput
+from zeekagent.modules.agent.internal.tasks.task_mailbox import TaskEventsMiddleware
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 

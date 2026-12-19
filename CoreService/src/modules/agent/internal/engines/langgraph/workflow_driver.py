@@ -15,9 +15,9 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.application.workflow_debug import WorkflowDebugService
 from zeekagent.modules.agent.internal.engines.langgraph.graph_iteration import GraphIteration
 from zeekagent.modules.agent.internal.kernel.control import IterationExit
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
-from zeekagent.modules.agent.internal.runtime.workflow_events import WorkflowEvents
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.workflows.workflow_context import WorkflowExecutionContext
+from zeekagent.modules.agent.internal.workflows.workflow_events import WorkflowEvents
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
 from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.storage.api.continuation_queue import read_continuation
@@ -135,7 +135,7 @@ class WorkflowIteration(GraphIteration):
                 else None
             )
         elif configuration.replay_preview_id is not None and run.generation == 1:
-            from zeekagent.modules.agent.internal.runtime.workflow_replay import (
+            from zeekagent.modules.agent.internal.workflows.workflow_replay import (
                 start_workflow_replay,
             )
 

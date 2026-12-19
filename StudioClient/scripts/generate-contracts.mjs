@@ -132,11 +132,11 @@ const ids = operations.map((operation) => operation.id);
 if (new Set(ids).size !== ids.length)
   throw new Error("Duplicate operation identifiers");
 await output(
-  "src/contracts/operations.json",
+  "packages/client-sdk/generated/operations.json",
   `[\n${operations.map(({ responses, ...request }) => json(request)).join(",\n")}\n]\n`,
 );
 await output(
-  "src/contracts/manifest.json",
+  "packages/client-sdk/generated/manifest.json",
   JSON.stringify(
     {
       version: spec.info.version,
@@ -155,7 +155,7 @@ for (let i = 0; i < schemas.length; i += 40) {
   const name = `schemas-${i / 40}.json`;
   batches.push(name);
   await output(
-    `src/contracts/${name}`,
+    `packages/client-sdk/generated/${name}`,
     `{\n${schemas
       .slice(i, i + 40)
       .map(([key, value]) => `${json(key)}:${json(value)}`)
@@ -163,23 +163,23 @@ for (let i = 0; i < schemas.length; i += 40) {
   );
 }
 await output(
-  "src/contracts/schemas.ts",
+  "packages/client-sdk/generated/schemas.ts",
   `${batches.map((file, i) => `import part${i} from "./${file}";`).join("\n")}\nexport const schemas: Record<string, unknown> = Object.assign({}, ${batches.map((_, i) => `part${i}`).join(", ")});\n`,
 );
 for (const [name, schema] of schemas) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
     throw new Error(`Unsupported type name: ${name}`);
   await output(
-    `src/contracts/models/${name}.ts`,
+    `packages/client-sdk/generated/models/${name}.ts`,
     `// Generated from CoreService OpenAPI. Do not edit.\nimport type { Schemas } from "../models";\nexport type ${name} = ${typeOf(schema)};\n`,
   );
 }
 await output(
-  "src/contracts/models.ts",
+  "packages/client-sdk/generated/models.ts",
   `// Generated from CoreService OpenAPI. Do not edit.\nexport interface Schemas {\n${schemas.map(([name]) => `  ${name}: import("./models/${name}").${name};`).join("\n")}\n}\n`,
 );
 await output(
-  "src/contracts/operation-types.ts",
+  "packages/client-sdk/generated/operation-types.ts",
   `// Generated from CoreService OpenAPI. Do not edit.\nimport type { Schemas } from "./models";\nexport interface Operations {\n${operations
     .map((o) => {
       const success = Object.entries(o.responses)

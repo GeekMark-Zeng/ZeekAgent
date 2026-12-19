@@ -5,16 +5,16 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const operations = JSON.parse(
-  await readFile(resolve(root, "src/contracts/operations.json"), "utf8"),
+  await readFile(resolve(root, "packages/client-sdk/generated/operations.json"), "utf8"),
 );
 const schemas = {};
-for (const file of await readdir(resolve(root, "src/contracts")))
+for (const file of await readdir(resolve(root, "packages/client-sdk/generated")))
   if (/^schemas-\d+\.json$/.test(file))
     Object.assign(
       schemas,
-      JSON.parse(await readFile(resolve(root, "src/contracts", file), "utf8")),
+      JSON.parse(await readFile(resolve(root, "packages/client-sdk/generated", file), "utf8")),
     );
-const output = resolve(root, "src/contracts/validators");
+const output = resolve(root, "packages/client-sdk/generated/validators");
 await mkdir(output, { recursive: true });
 const check = process.argv.includes("--check");
 let count = 0;
@@ -82,7 +82,7 @@ for (const operation of operations) {
   count++;
 }
 await save(
-  resolve(root, "src/contracts/validators.ts"),
+  resolve(root, "packages/client-sdk/generated/validators.ts"),
   `// Generated from CoreService request schemas. Do not edit.\nimport type { ValidateFunction } from "ajv";\n${imports.join("\n")}\nexport const validators: Record<string, ValidateFunction> = {${entries.join(",")}};\n`,
 );
 console.log(

@@ -16,13 +16,13 @@ from zeekagent.domain.developments import Development
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.serialization import utc_now
-from zeekagent.modules.agent.internal.runtime.task_file_policy import (
+from zeekagent.modules.agent.internal.tasks.task_file_policy import (
     advertised_task_tool,
     authorize_task_tool,
     dependency_baseline,
     rebase_development_baseline,
 )
-from zeekagent.modules.agent.internal.runtime.workflow_tools import WorkflowTools
+from zeekagent.modules.agent.internal.workflows.workflow_tools import WorkflowTools
 from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.execution.internal.application.resources import ResourceService
@@ -333,7 +333,7 @@ async def dependency_tools(database, tmp_path, monkeypatch):
         manifest=AsyncMock(return_value=store.verify(current)),
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_file_policy.PipelineSnapshots",
+        "zeekagent.modules.agent.internal.tasks.task_file_policy.PipelineSnapshots",
         lambda tools: pipeline,
     )
     return SimpleNamespace(

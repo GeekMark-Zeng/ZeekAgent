@@ -1,9 +1,9 @@
-import { operations, humanize } from "../../contracts/schema-values";
+import { operations, humanize } from "../../../packages/client-core/schema-values";
 import { useClient } from "../../state/client-context";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "./MenuSelect";
 import { operationIcon } from "./operation-icons";
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import { scopedAction, versionReader } from "./operation-context";
 import { record } from "../../../packages/client-core/records";
 export function OperationMenu({

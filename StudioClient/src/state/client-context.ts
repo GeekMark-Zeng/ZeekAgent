@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { OperationId } from "../contracts/operation-types";
+import type { OperationId } from "../../packages/client-sdk/generated/operation-types";
 import type { RequestOptions } from "../bridge/channel-client";
 import type { CoreApi } from "../../packages/client-core/api";
 import type { RecordValue } from "../../packages/client-core/records";

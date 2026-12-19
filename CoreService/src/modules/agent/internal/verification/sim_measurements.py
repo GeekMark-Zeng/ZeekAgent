@@ -10,7 +10,7 @@ from zeekagent.modules.agent.internal.verification.verification_reuse import reu
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def measurement_only(arguments: dict[str, Any]) -> bool:

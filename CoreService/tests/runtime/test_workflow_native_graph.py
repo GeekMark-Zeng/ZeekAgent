@@ -16,7 +16,7 @@ from tests.runtime.test_workflow_kernel import compile
 from tests.runtime.test_workflow_kernel import config as config
 from tests.runtime.test_workflow_kernel import outputs as outputs
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import compile_workflow
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import compile_workflow
 
 
 async def test_native_fanout_all_join_executes_once_after_unequal_branches(parallel, config):

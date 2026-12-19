@@ -25,7 +25,7 @@ from zeekagent.modules.agent.internal.verification.primary_collection import (
 async def test_only_reauthorized_current_complete_reads_reach_final_collection(
     execution, tmp_path, monkeypatch, case
 ):
-    import zeekagent.modules.agent.internal.runtime.pipeline_snapshots as snapshots
+    import zeekagent.modules.agent.internal.tasks.pipeline_snapshots as snapshots
     import zeekagent.modules.agent.internal.verification.primary_collection as module
 
     parent, snapshot, *_ = await reviewed_task(execution, tmp_path, monkeypatch)

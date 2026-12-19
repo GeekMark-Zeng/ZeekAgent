@@ -30,7 +30,7 @@ async def test_child_validation_records_service_owned_task_identity(
     from tests.runtime.background_runs import finish_background_run
     from tests.runtime.test_delegation import transport
     from tests.runtime.test_file_tools import tool_stream, workspace_session
-    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
     from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
         ProcessResult,
     )

@@ -12,7 +12,7 @@ reviewed: 2026-12-19
 | [Renderer](../../StudioClient/src/) | Render state, request named operations and display user choices |
 | [Sandboxed bridge](../../StudioClient/desktop/) | Expose a narrow set of typed actions across process boundaries |
 | [Host](../../StudioClient/desktop/main/) | Manage the service, HTTP, event streams, files and window lifecycle |
-| [Contracts](../../StudioClient/src/contracts/) | Specify operation IDs, parameters and result shapes |
+| [Contracts](../../StudioClient/packages/client-sdk/generated/) | Specify operation IDs, parameters and result shapes |
 
 ### Add an operation
 

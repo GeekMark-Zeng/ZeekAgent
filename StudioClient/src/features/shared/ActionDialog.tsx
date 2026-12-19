@@ -6,7 +6,7 @@ import {
   humanize,
   validateBody,
   resolveSchema,
-} from "../../contracts/schema-tools";
+} from "../../../packages/client-core/schema-tools";
 import { record, text } from "../../../packages/client-core/records";
 import { Button, DialogTitle, Field, Glyph, IconButton, type IconName } from "../../ui";
 import { SessionFields } from "./SessionFields";

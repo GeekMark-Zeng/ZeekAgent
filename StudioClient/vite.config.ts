@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import operations from "./src/contracts/operations.json" with { type: "json" };
+import operations from "./packages/client-sdk/generated/operations.json" with { type: "json" };
 
 const reactPlugins = react();
 for (const plugin of reactPlugins) {
@@ -17,11 +17,11 @@ const validatorGroups = new Map(
 
 function chunkName(moduleId: string) {
   const id = moduleId.replaceAll("\\", "/");
-  const validator = id.match(/\/contracts\/validators\/([^/]+)\.js$/)?.[1];
+  const validator = id.match(/\/client-sdk\/generated\/validators\/([^/]+)\.js$/)?.[1];
   if (validator) return `validate-${validatorGroups.get(validator) || "other"}`;
   if (
-    id.includes("/contracts/schemas-") ||
-    id.endsWith("/contracts/operations.json")
+    id.includes("/client-sdk/generated/schemas-") ||
+    id.endsWith("/client-sdk/generated/operations.json")
   )
     return "service-contract";
   if (id.includes("/@xyflow/") || id.includes("/d3-")) return "workflow-engine";

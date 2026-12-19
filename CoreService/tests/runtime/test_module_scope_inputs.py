@@ -15,7 +15,7 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.module_pipeline import ModulePipelinePlan
 from zeekagent.domain.module_pipeline_state import ModuleDelivery, ModulePipelineState
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.module_snapshots import (
+from zeekagent.modules.agent.internal.tasks.module_snapshots import (
     compose_scope_snapshot,
     project_snapshot,
 )

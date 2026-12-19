@@ -12,7 +12,7 @@ from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 from zeekagent.modules.storage.api.verification_inputs import observed_verification_files
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 _INSPECTION = re.compile(
     r"^(?:(?:read[- ]only)\s+)?(?:audit|review|reconcile|compare|compute|inspect)\b"

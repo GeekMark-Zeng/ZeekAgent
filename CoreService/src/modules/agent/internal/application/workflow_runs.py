@@ -9,7 +9,7 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.workflow_resources import WorkflowRunBinding, WorkflowRunCreate
 from zeekagent.modules.agent.api.runs import RunAdmission, RunPreparer, RunService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.execution.api.runtime import RunConfigurationResolver
 from zeekagent.modules.execution.api.workflow_schemas import validate_value
 from zeekagent.modules.execution.api.workflow_validation import validate_local

@@ -1,4 +1,4 @@
-import type { OperationId } from "../../src/contracts/operation-types";
+import type { OperationId } from "../client-sdk/generated/operation-types";
 import type { ServiceEvent } from "../client-sdk/protocol";
 import { mergePositions, noticePosition } from "./event-position";
 import { runOperationQueries, workspaceIntakeQueries, type CoreApi, type RefreshScope } from "./api";

@@ -8,7 +8,7 @@ import {
   removeNode,
   debugControl,
 } from "../src/features/workflows/workflow-model";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 describe("workflow documents", () => {
   it("preserves typed state, bindings, loops and custom display when moving a node", () => {
     const source = {

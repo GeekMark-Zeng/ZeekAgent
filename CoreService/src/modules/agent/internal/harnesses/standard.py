@@ -9,7 +9,7 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_CONTINUATION_TOOLS
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 CONTROL = frozenset(COORDINATION_TOOLS) - {"start_agent_task"}
 ASSIGNMENT = re.compile(

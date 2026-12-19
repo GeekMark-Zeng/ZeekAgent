@@ -19,6 +19,8 @@ flowchart LR
   C --> H
 ~~~
 
+The coordinator model governs HyperAgent decisions. The work order and workspace configuration determine the execution model and harness. Check both before a comparison and verify the actual settings in the dispatched task.
+
 ### Try a read-only release check
 
 > Have API check the order response and Web check the checkout page. Keep both read-only. Report any field mismatches and show where each side reads or writes the field.

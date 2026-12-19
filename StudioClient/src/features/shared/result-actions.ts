@@ -1,5 +1,5 @@
 import type { ActionDialog } from "../../state/client-context";
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import {
   record,
   text,

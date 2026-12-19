@@ -1,5 +1,5 @@
-import { defaultValue } from "../../contracts/schema-values";
-import { schemas } from "../../contracts/schemas";
+import { defaultValue } from "../../../packages/client-core/schema-values";
+import { schemas } from "../../../packages/client-sdk/generated/schemas";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 export const targetOptions = {

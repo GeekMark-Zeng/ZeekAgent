@@ -12,12 +12,12 @@ from tests.runtime.test_command_snapshots import command_tools as command_tools
 from tests.runtime.test_driver import execution as execution
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.serialization import new_id, utc_now
-from zeekagent.modules.agent.internal.runtime.module_snapshots import (
+from zeekagent.modules.agent.internal.tasks.module_snapshots import (
     capture_delivery,
     compose_scope_snapshot,
     project_snapshot,
 )
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 from zeekagent.modules.execution.internal.runtime.task_read_view import TaskReadView
 from zeekagent.modules.storage.internal.application.file_snapshot_records import publish_snapshot

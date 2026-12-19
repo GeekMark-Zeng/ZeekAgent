@@ -14,8 +14,8 @@ from tests.runtime.test_task_delivery import delivery, save_process_evidence
 from tests.runtime.test_task_delivery import recorded_delivery as recorded_delivery
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.task_delivery import validate_delivery
-from zeekagent.modules.agent.internal.runtime.task_file_policy import candidate_snapshot
+from zeekagent.modules.agent.internal.tasks.task_delivery import validate_delivery
+from zeekagent.modules.agent.internal.tasks.task_file_policy import candidate_snapshot
 from zeekagent.modules.agent.internal.verification.validation_failures import environment_digest
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
@@ -156,7 +156,7 @@ async def test_superseding_rerun_must_still_prove_current_candidate(pipeline, ch
     after = await candidate_snapshot(tools)
     passed, operation = await save_process_evidence(pipeline.repository, task)
     argv = [sys.executable, "-m", "unittest"]
-    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 
     _, policy = await PipelineSnapshots(pipeline.parent).capture_configuration(
         (await pipeline.parent.copy()).workspace_id

@@ -15,9 +15,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.processes import ScopedShellInput
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.tools.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.verification.validation_failures import pending_commands
 from zeekagent.modules.agent.internal.verification.validation_tools import ValidationInput
 from zeekagent.modules.agent.internal.verification.verification_command_scope import (

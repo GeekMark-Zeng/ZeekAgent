@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { operations } from "../src/contracts/schema-tools";
+import { operations } from "../packages/client-core/schema-tools";
 import {
   MenuGlyph,
   uniqueMenuIcons,

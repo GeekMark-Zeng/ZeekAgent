@@ -14,7 +14,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.tasks.module_pipeline import ModulePipeline
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads

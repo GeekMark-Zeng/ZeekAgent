@@ -22,7 +22,7 @@ from zeekagent.modules.agent.internal.application.checkpoint_progress import (
     saved_progress,
     task_excerpt,
 )
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.execution.api.resources import ResourceService
 from zeekagent.modules.storage.api.operation_tables import retention_pins
 from zeekagent.modules.storage.api.pagination import Paginator

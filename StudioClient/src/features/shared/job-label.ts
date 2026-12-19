@@ -1,4 +1,4 @@
-import type { Job } from "../../contracts/models/Job";
+import type { Job } from "../../../packages/client-sdk/generated/models/Job";
 import { text } from "../../../packages/client-core/records";
 
 const labels: Record<Job["kind"], string> = {

@@ -32,8 +32,8 @@ async def finalization(
     add_sensitive=False,
     **intent,
 ):
-    import zeekagent.modules.agent.internal.runtime.pipeline_snapshots as inputs
-    import zeekagent.modules.agent.internal.runtime.task_verification_policy as policies
+    import zeekagent.modules.agent.internal.tasks.pipeline_snapshots as inputs
+    import zeekagent.modules.agent.internal.tasks.task_verification_policy as policies
     import zeekagent.modules.agent.internal.verification.primary_collection as collection
 
     parent, snapshot, _, _, task, previous = await reviewed_task(execution, tmp_path, monkeypatch)
@@ -188,8 +188,8 @@ async def test_missing_execution_uses_existing_repair_before_read_only_collectio
     ],
 )
 async def test_only_a_proven_scoped_input_gap_can_request_execution(case, missing, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.task_verification_policy as policies
-    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+    import zeekagent.modules.agent.internal.tasks.task_verification_policy as policies
+    from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 
     parent = SimpleNamespace(
         configuration=SimpleNamespace(

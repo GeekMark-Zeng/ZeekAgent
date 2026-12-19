@@ -13,7 +13,7 @@ from tests.runtime.test_file_tools import install_transport, workspace_session
 from tests.runtime.test_session_permissions import set_permission
 from tests.runtime.test_shell_tools import approve, python_command
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.shell_tools import ShellTools
+from zeekagent.modules.agent.internal.tools.shell_tools import ShellTools
 from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 from zeekagent.modules.execution.internal.application.approvals import ApprovalService
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SchemaFields } from "../src/features/shared/SchemaFields";
-import { schemas } from "../src/contracts/schemas";
+import { schemas } from "../packages/client-sdk/generated/schemas";
 import { translate } from "../src/i18n";
 afterEach(cleanup);
 const t = (value: string) => translate(value, "zh-CN");

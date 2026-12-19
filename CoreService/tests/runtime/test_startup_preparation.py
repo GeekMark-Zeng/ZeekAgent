@@ -22,8 +22,8 @@ from tests.runtime.test_task_constraints import is_scope_request, scope_decision
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.intent import IntentStage
+from zeekagent.modules.agent.internal.planning.intent import IntentStage
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.storage.api.contexts import ContextService
 from zeekagent.modules.storage.api.execution_tables import attempts
 from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
@@ -172,7 +172,7 @@ async def test_first_turn_intent_overlaps_preparation_but_scope_is_admitted_befo
 async def test_interrupted_workspace_preparation_joins_its_service_owned_browser_probe(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import execution_preflight
+    from zeekagent.modules.agent.internal.planning import execution_preflight
     from zeekagent.modules.capabilities.browser.api import browser_sdk_capability
 
     runs, driver, _, _, *_ = execution

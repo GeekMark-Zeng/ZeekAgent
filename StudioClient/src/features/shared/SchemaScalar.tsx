@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { type Schema } from "../../contracts/schema-values";
+import { type Schema } from "../../../packages/client-core/schema-values";
 import { useTranslation } from "../../i18n";
 import { text } from "../../../packages/client-core/records";
 import { Field, Toggle } from "../../ui";

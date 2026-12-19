@@ -15,7 +15,7 @@ from zeekagent.domain.task_constraints import (
     WriteScope,
 )
 from zeekagent.domain.tool_permissions import AgentToolLimit
-from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import register_module_tools
+from zeekagent.modules.agent.internal.tasks.module_pipeline_tools import register_module_tools
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.execution.internal.application.resources import ResourceService
 from zeekagent.modules.storage.internal.persistence.task_constraints import (

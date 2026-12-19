@@ -13,7 +13,7 @@ import { ConversationPage } from "../src/features/conversation/ConversationPage"
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RequestOptions } from "../src/bridge/channel-client";
-import type { OperationId } from "../src/contracts/operation-types";
+import type { OperationId } from "../packages/client-sdk/generated/operation-types";
 import type { ReactNode } from "react";
 import { ServiceError } from "../packages/client-sdk/protocol";
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));

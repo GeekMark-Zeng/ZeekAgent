@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.task_mailbox import (
+from zeekagent.modules.agent.internal.tasks.task_mailbox import (
     TaskEventsMiddleware,
     TaskMailboxMiddleware,
     TaskMailboxState,

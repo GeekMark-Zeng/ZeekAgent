@@ -8,7 +8,7 @@ from langchain_core.tools import BaseTool
 from zeekagent.modules.execution.api.task_read_scope import single_admitted_file
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 # Keep rules that cannot be inferred from the parameter schema. Never replace a

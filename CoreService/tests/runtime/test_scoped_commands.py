@@ -11,7 +11,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,
 )
@@ -22,7 +22,7 @@ from zeekagent.modules.storage.internal.persistence.file_ownership import claim_
 async def test_new_main_task_prepares_a_safe_baseline_beside_another_goals_reservations(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -69,7 +69,7 @@ async def test_new_main_task_prepares_a_safe_baseline_beside_another_goals_reser
 async def test_partial_command_rejects_an_excluded_script_before_process_dispatch(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
@@ -105,7 +105,7 @@ async def test_partial_command_rejects_an_excluded_script_before_process_dispatc
 async def test_scoped_command_isolates_effects_and_replays_without_execution(
     execution, tmp_path, monkeypatch, write_paths
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     original = tmp_path / "project"
@@ -172,7 +172,7 @@ async def test_scoped_command_isolates_effects_and_replays_without_execution(
 
 
 async def test_private_command_does_not_block_live_file_writes(execution, tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
     from tests.runtime.test_validation_parallelism import independent_write
 
     runs, driver, *_ = execution
@@ -217,7 +217,7 @@ async def test_private_command_does_not_block_live_file_writes(execution, tmp_pa
 
 
 async def test_failed_command_never_publishes_modified_files(execution, tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -250,7 +250,7 @@ async def test_failed_command_never_publishes_modified_files(execution, tmp_path
 async def test_explicit_main_output_includes_its_ignored_existing_input(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     root = tmp_path / "project"

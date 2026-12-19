@@ -17,7 +17,7 @@ from zeekagent.modules.storage.api.execution_tables import invocations
 from zeekagent.modules.storage.api.history_queries import message_view
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def environment_digest(argv: list[str]) -> str:
@@ -130,8 +130,8 @@ async def current_blocked_commands(
     tools: "FileToolMiddleware", snapshot: dict[str, Any], invocation_id: str
 ) -> list[dict[str, Any]]:
     """Keep coordination bound to both the declared input closure and current parent tree."""
-    from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-    from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
+    from zeekagent.modules.agent.internal.delivery.snapshot_scopes import closed_manifest
+    from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 
     result = []
     manifest = None

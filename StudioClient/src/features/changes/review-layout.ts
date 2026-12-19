@@ -1,4 +1,4 @@
-import type { Schemas } from "../../contracts/models";
+import type { Schemas } from "../../../packages/client-sdk/generated/models";
 
 export type DiffPage = Schemas["ChangeTextPage"];
 export type DiffRow = Schemas["ChangeTextRow"] & { oldNumber?: number };

@@ -20,10 +20,10 @@ from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_coverage import CoverageRequirement
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.tools.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.verification.coverage_identity import issued_coverage
 from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.verification.outcome_coverage import execution_minimums

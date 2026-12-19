@@ -9,9 +9,9 @@ from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.modules.agent.internal.runtime.module_check_contract import build_check_contract
-from zeekagent.modules.agent.internal.runtime.module_pipeline import ModulePipeline
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.module_check_contract import build_check_contract
+from zeekagent.modules.agent.internal.tasks.module_pipeline import ModulePipeline
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.verification_delta import review_context
 from zeekagent.modules.agent.internal.verification.verification_evidence import (
     observed_dependencies,

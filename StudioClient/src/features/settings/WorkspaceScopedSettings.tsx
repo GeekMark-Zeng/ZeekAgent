@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { validateBody } from "../../contracts/schema-tools";
+import { validateBody } from "../../../packages/client-core/schema-tools";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../../bridge/channel-client";
-import type { Schemas } from "../../contracts/models";
+import type { Schemas } from "../../../packages/client-sdk/generated/models";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { Glyph, IconButton } from "../../ui";

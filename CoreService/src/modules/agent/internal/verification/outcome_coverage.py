@@ -10,7 +10,7 @@ from zeekagent.domain.acceptance_outcomes import VIEWPORT_SUFFIX, OutcomeRequire
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationCheck, VerificationReport
-from zeekagent.modules.agent.internal.runtime.browser_interactions import (
+from zeekagent.modules.agent.internal.tools.browser_interactions import (
     ENTRY,
     NATIVE_COMMIT,
     NATIVE_INPUT,

@@ -19,7 +19,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.modules.agent.internal.application.agent_tasks import AgentTaskService
 from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
-from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
+from zeekagent.modules.agent.internal.tasks.agent_task_scheduler import AgentTaskScheduler
 from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 
@@ -151,7 +151,7 @@ async def test_a_late_task_signal_does_not_retain_an_unattached_run(signal):
 
 async def test_external_failure_still_pauses_the_attached_run(monkeypatch):
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        "zeekagent.modules.agent.internal.tasks.task_scope_guard.current_scope",
         AsyncMock(return_value=None),
     )
     paused = asyncio.Event()
@@ -233,10 +233,10 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
     monkeypatch, cancel_during_drain
 ):
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_scope_guard.resume_scope_tasks", AsyncMock()
+        "zeekagent.modules.agent.internal.tasks.task_scope_guard.resume_scope_tasks", AsyncMock()
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        "zeekagent.modules.agent.internal.tasks.task_scope_guard.current_scope",
         AsyncMock(return_value=None),
     )
     monkeypatch.setattr(
@@ -284,7 +284,7 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
         return True
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.agent_task_scheduler.queue_task_wakeup",
+        "zeekagent.modules.agent.internal.tasks.agent_task_scheduler.queue_task_wakeup",
         queue_wakeup,
     )
     scheduler = AgentTaskScheduler(driver)
@@ -329,10 +329,10 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
 
 async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monkeypatch):
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_scope_guard.resume_scope_tasks", AsyncMock()
+        "zeekagent.modules.agent.internal.tasks.task_scope_guard.resume_scope_tasks", AsyncMock()
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_scope_guard.current_scope",
+        "zeekagent.modules.agent.internal.tasks.task_scope_guard.current_scope",
         AsyncMock(return_value=None),
     )
     monkeypatch.setattr(
@@ -369,7 +369,7 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
         journal=SimpleNamespace(phase=AsyncMock()),
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.agent_task_scheduler.queue_task_wakeup",
+        "zeekagent.modules.agent.internal.tasks.agent_task_scheduler.queue_task_wakeup",
         AsyncMock(
             side_effect=ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

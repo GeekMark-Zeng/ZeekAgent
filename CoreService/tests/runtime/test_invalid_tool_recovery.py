@@ -451,7 +451,7 @@ async def test_argument_correction_cannot_introduce_an_unrelated_write_or_final_
 
 def test_compact_task_feedback_exposes_protocol_failure_instead_of_report_length_guess():
     from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
-    from zeekagent.modules.agent.internal.runtime.agent_task_tools import task_view
+    from zeekagent.modules.agent.internal.tasks.agent_task_tools import task_view
 
     task = AgentTask(
         id="child",

@@ -6,7 +6,7 @@ from pydantic import JsonValue
 
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS, RecordedBrowserScenario
 from zeekagent.domain.browser_touch import confirmed_taps
-from zeekagent.modules.agent.internal.runtime.browser_interactions import (
+from zeekagent.modules.agent.internal.tools.browser_interactions import (
     reload_pairs,
     touch_outcomes,
 )

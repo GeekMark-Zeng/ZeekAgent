@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 import { ProviderConnection } from "../src/features/providers/ProviderConnection";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";

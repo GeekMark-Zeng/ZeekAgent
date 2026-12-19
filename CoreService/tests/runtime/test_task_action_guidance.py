@@ -8,8 +8,8 @@ import pytest
 from tests.runtime.test_agent_task_coordinator import contract
 from tests.runtime.test_agent_task_coordinator import repository as repository
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools, task_view
+from zeekagent.modules.agent.internal.tasks.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools, task_view
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 

@@ -1,5 +1,5 @@
-import operations from "../../src/contracts/operations.json";
-import { validators } from "../../src/contracts/validators";
+import operations from "../../packages/client-sdk/generated/operations.json";
+import { validators } from "../../packages/client-sdk/generated/validators";
 import type { ServiceRequest } from "../../packages/client-sdk/protocol";
 import { failure } from "./errors";
 

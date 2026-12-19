@@ -115,7 +115,7 @@ def test_task_ending_evidence_must_be_grounded_in_latest_pending_user_input(
     from pydantic import ValidationError
 
     from tests.runtime.test_steering_understanding import understanding
-    from zeekagent.modules.agent.internal.runtime.task_constraint_format import (
+    from zeekagent.modules.agent.internal.tasks.task_constraint_format import (
         grounded_scope_schema,
     )
 

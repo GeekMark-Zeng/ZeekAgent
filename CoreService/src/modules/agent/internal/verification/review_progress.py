@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Usage
-from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+from zeekagent.modules.agent.internal.planning.implementation_progress import (
     OBSERVATION_TOOLS,
     repeated_observations,
 )

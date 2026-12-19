@@ -2,7 +2,7 @@
 
 from tests.runtime.test_task_mailbox import assignment
 from tests.runtime.test_task_mailbox import repository as repository
-from zeekagent.modules.agent.internal.runtime.agent_task_scope import ScopedTaskRepository
+from zeekagent.modules.agent.internal.tasks.agent_task_scope import ScopedTaskRepository
 
 
 async def test_default_status_excludes_accepted_history_but_delta_includes_acceptance(repository):

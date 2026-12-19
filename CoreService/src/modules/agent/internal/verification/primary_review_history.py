@@ -11,7 +11,7 @@ from zeekagent.modules.agent.internal.verification.verification_reuse import reu
 from zeekagent.modules.storage.api.verification_history import review_input_history
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def has_reviewed_outcome(entry: dict[str, Any]) -> bool:

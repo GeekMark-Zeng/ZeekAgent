@@ -8,7 +8,7 @@ from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_workflow_agents import prepare
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.tasks.task_bindings import prepare_binding
 from zeekagent.modules.storage.internal.persistence.development_files import reserve_paths
 from zeekagent.modules.storage.internal.persistence.file_ownership import claim_files
 

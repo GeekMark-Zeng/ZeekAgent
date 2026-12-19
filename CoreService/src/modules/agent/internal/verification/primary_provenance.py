@@ -11,7 +11,7 @@ from zeekagent.modules.agent.internal.verification.verification_delta import (
 from zeekagent.modules.storage.api.verification_history import operation_scope_counts
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
     from zeekagent.modules.agent.internal.verification.verification_graph import VerificationState
 
 
@@ -36,7 +36,7 @@ async def primary_start(
     current: dict[str, Any],
     changed: list[str],
 ) -> dict[str, Any] | None:
-    from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+    from zeekagent.modules.agent.internal.tasks.task_scope_guard import current_scope
 
     known = state.get("empty_starting_trees")
     if (

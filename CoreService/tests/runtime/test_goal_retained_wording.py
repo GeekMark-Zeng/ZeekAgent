@@ -7,7 +7,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key, retain_obligations
+from zeekagent.modules.agent.internal.planning.goal_progress import (
+    criterion_key,
+    retain_obligations,
+)
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from tests.runtime.test_verifier_selection import intent, manifest
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.task_constraints import TaskConstraintState
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.primary_provenance import recorded_scope
 from zeekagent.modules.agent.internal.verification.primary_scope import collection_scope
 from zeekagent.modules.storage.api.operation_tables import operations
@@ -18,8 +18,8 @@ from zeekagent.modules.storage.api.operation_tables import operations
 async def collect(
     monkeypatch, *, occupied=False, changed_capture=False, denied=False, projected=False
 ):
-    import zeekagent.modules.agent.internal.runtime.task_scope_guard as guard
-    import zeekagent.modules.agent.internal.runtime.task_verification_policy as policies
+    import zeekagent.modules.agent.internal.tasks.task_scope_guard as guard
+    import zeekagent.modules.agent.internal.tasks.task_verification_policy as policies
 
     parent = SimpleNamespace(
         configuration=SimpleNamespace(

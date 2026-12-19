@@ -16,13 +16,13 @@ reviewed: 2026-12-19
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 手册](README.zh-CN.md) | 现行 | 2026-12-19 | 53bae2f5538b |
-| [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-19 | a490c5aae982 |
+| [维护手册](STRUCTURE.zh-CN.md) | 现行 | 2026-12-19 | 77755a124a5b |
 
 ## architecture
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-19 | bf50efcdec8c |
+| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-19 | fb5cb7e799e2 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 290864976a2e |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
 | [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-19 | 081149ba00d3 |
@@ -35,7 +35,7 @@ reviewed: 2026-12-19
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-19 | d2b0b5227c1d |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-19 | a421c0d6a1a5 |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-19 | 41890f4ae4fc |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-19 | 8dcf6efab2a3 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-19 | a389abab0b5e |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-19 | 37673aeb1319 |
@@ -53,13 +53,13 @@ reviewed: 2026-12-19
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-19 | 91422d620c7d |
+| [仓库地图](overview/project-structure.zh-CN.md) | 现行 | 2026-12-19 | 6234af6d56ec |
 
 ## reference
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-19 | 453181ae4265 |
+| [桌面桥接](reference/studio-ipc.zh-CN.md) | 现行 | 2026-12-19 | f01ecb2af9b0 |
 | [第三方依赖与分发](reference/third-party.zh-CN.md) | 现行 | 2026-12-19 | 42262c625968 |
 
 ## reference/api
@@ -87,5 +87,5 @@ reviewed: 2026-12-19
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-19 | dcfb0a24c4a2 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-19 | ef4728c97e05 |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-19 | 9e47eeb4f2e2 |

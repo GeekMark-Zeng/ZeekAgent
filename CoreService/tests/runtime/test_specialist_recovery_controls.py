@@ -9,7 +9,7 @@ from langgraph.errors import GraphInterrupt
 
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.agent.internal.runtime.task_failures import TaskFailureBoundary
+from zeekagent.modules.agent.internal.tasks.task_failures import TaskFailureBoundary
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage
 from tests.runtime.test_evidence_index import FULL, PATH, PID, SNAPSHOT, command, report
 from tests.runtime.test_report_receipt_correction import request
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
+from zeekagent.modules.agent.internal.planning.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.verification.evidence_index import (
     EvidenceIndex,
     offer_evidence,

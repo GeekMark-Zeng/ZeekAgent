@@ -4,7 +4,7 @@ import {
   mcpConnectionInput,
   closeMcpAction,
 } from "../src/features/shared/McpDetails";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 it("freezes the discovered tool catalog digest when changing activation", () => {
   const action = mcpToolAction({
     id: "tool",

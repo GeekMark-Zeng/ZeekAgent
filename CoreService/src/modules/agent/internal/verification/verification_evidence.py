@@ -22,7 +22,7 @@ from zeekagent.domain.verification import (
     VerificationSettings,
     enforce_check_requirement,
 )
-from zeekagent.modules.agent.internal.runtime.snapshot_scopes import changed_paths_and_parents
+from zeekagent.modules.agent.internal.delivery.snapshot_scopes import changed_paths_and_parents
 from zeekagent.modules.agent.internal.verification.behavior_coverage import (
     enforce_behavior_coverage,
 )

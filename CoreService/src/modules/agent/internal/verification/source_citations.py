@@ -15,7 +15,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.verification import AcceptanceEvidence, VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.review_sources import visible_tool_messages
 from zeekagent.modules.agent.internal.verification.verification_audits import (
     requires_audit_execution,
@@ -23,7 +23,7 @@ from zeekagent.modules.agent.internal.verification.verification_audits import (
 from zeekagent.modules.agent.internal.verification.verification_sources import assigned_sources
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 class SourceQuote(StrictModel):

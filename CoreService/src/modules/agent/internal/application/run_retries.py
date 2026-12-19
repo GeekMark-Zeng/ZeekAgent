@@ -7,7 +7,7 @@ from zeekagent.domain.runs import TERMINAL_STATUSES, TurnCreate, TurnRetry
 from zeekagent.domain.workflow_resources import WorkflowRunCreate
 from zeekagent.modules.agent.api.runs import GRAPH_VERSION, RunAdmission, RunService
 from zeekagent.modules.agent.internal.application.workflow_runs import WorkflowRunService
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.storage.api.hyperagent import control_boundary, require_control_boundary
 from zeekagent.modules.storage.api.replay_eligibility import replay_guard
 from zeekagent.modules.storage.api.run_repository import run_record, run_row

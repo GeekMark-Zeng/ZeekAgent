@@ -14,8 +14,8 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.primary_collection import PrimaryCollection
 from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 

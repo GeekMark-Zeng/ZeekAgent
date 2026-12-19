@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.task_constraints import TaskConstraintState
-from zeekagent.modules.agent.internal.runtime.intent_preparation import fingerprint
+from zeekagent.modules.agent.internal.planning.intent_preparation import fingerprint
 
 
 def test_receipt_identity_changes_with_user_message_version_or_digest():

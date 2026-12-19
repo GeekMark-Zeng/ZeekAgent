@@ -11,8 +11,8 @@ from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.developments import Development
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.steering import TaskContractUpdate
-from zeekagent.modules.agent.internal.runtime.agent_task_coordinator import AgentTaskCoordinator
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.tasks.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools
 from zeekagent.modules.capabilities.files.internal.integrations.file_reads import ReadOnlyFiles
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
@@ -256,7 +256,7 @@ async def test_service_verification_admission_accepts_readonly_contracts_and_den
     admission = AsyncMock(return_value=saved)
     monkeypatch.setattr(tools.coordinator, "start", admission)
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_bindings.prepare_binding",
+        "zeekagent.modules.agent.internal.tasks.task_bindings.prepare_binding",
         AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
     )
     if allowed:
@@ -342,7 +342,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         ),
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.task_bindings.prepare_binding",
+        "zeekagent.modules.agent.internal.tasks.task_bindings.prepare_binding",
         AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
     )
     tools = AgentTaskTools(delegation)
@@ -352,10 +352,10 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         )
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.agent_task_tools.task_baseline", blocked_admission
+        "zeekagent.modules.agent.internal.tasks.agent_task_tools.task_baseline", blocked_admission
     )
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.agent_task_tools.helper_baseline",
+        "zeekagent.modules.agent.internal.tasks.agent_task_tools.helper_baseline",
         blocked_admission,
     )
     requested = original if request_kind != "mismatch" else contract("changed")

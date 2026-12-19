@@ -11,7 +11,7 @@ from tests.runtime.test_evidence_index import report
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_harness_tools import execute, replies
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.process_tools import command_preview
+from zeekagent.modules.agent.internal.tools.process_tools import command_preview
 from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import command_evidence
 from zeekagent.modules.agent.internal.verification.evidence_readiness import readiness_gaps
 from zeekagent.modules.agent.internal.verification.validation_tools import ValidationTools

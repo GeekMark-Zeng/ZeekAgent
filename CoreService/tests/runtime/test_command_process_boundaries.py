@@ -11,7 +11,7 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import ScopedShellInput
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.storage.internal.persistence.operation_tables import operations
 from zeekagent.modules.storage.internal.persistence.process_tables import processes
 

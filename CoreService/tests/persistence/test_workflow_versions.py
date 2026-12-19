@@ -15,7 +15,7 @@ from zeekagent.domain.workflow_resources import (
     WorkflowVersion,
 )
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import (
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import (
     COMPILER_VERSION,
     compile_workflow,
 )

@@ -26,7 +26,7 @@ import {
   validateRuntimeRequest,
   validateRuntimeResult,
 } from "../desktop/service/provider-runtime";
-import catalog from "../src/contracts/provider-support.json";
+import catalog from "../packages/client-sdk/generated/provider-support.json";
 
 const roots: string[] = [];
 afterEach(async () => {

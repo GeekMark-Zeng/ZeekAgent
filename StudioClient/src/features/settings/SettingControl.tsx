@@ -2,8 +2,8 @@ import { useId } from "react";
 import { Field, Toggle } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";
-import { resolveSchema } from "../../contracts/schema-values";
-import { schemas } from "../../contracts/schemas";
+import { resolveSchema } from "../../../packages/client-core/schema-values";
+import { schemas } from "../../../packages/client-sdk/generated/schemas";
 import { MenuSelect } from "../shared/MenuSelect";
 import { SchemaFields } from "../shared/SchemaFields";
 

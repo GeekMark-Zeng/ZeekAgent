@@ -13,7 +13,7 @@ import {
   editableValues,
   getOperation,
   operations,
-} from "../../contracts/schema-values";
+} from "../../../packages/client-core/schema-values";
 import {
   SectionTitle,
   DialogTitle,
@@ -23,7 +23,7 @@ import {
   Badge,
   type IconName,
 } from "../../ui";
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import { OperationMenu } from "./OperationMenu";
 import { DataView } from "./DataView";
 import { Localized } from "../../i18n";

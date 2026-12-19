@@ -18,8 +18,8 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflow_identity import dependency_digests
 from zeekagent.domain.workflow_resources import WorkflowDependencies
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
-from zeekagent.modules.agent.internal.runtime.workflow_factory import WorkflowGraphFactory
+from zeekagent.modules.agent.internal.workflows.workflow_context import WorkflowExecutionContext
+from zeekagent.modules.agent.internal.workflows.workflow_factory import WorkflowGraphFactory
 from zeekagent.modules.storage.internal.persistence.workflow_versions import (
     WorkflowVersionRepository,
 )

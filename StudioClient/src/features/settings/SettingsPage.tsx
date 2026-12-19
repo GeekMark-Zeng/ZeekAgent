@@ -11,7 +11,7 @@ import {
   editableValues,
   getOperation,
   validateBody,
-} from "../../contracts/schema-tools";
+} from "../../../packages/client-core/schema-tools";
 import { number, record, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";

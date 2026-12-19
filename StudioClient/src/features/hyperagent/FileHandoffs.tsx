@@ -5,7 +5,7 @@ import { useQuery } from "../../state/queries";
 import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
-import type { HyperFileHandoff } from "../../contracts/models/HyperFileHandoff";
+import type { HyperFileHandoff } from "../../../packages/client-sdk/generated/models/HyperFileHandoff";
 
 export type FileDraft = HyperFileHandoff & {
   key: string;

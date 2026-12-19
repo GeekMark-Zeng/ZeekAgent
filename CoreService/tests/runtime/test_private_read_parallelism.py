@@ -15,8 +15,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_validation_parallelism import independent_write
 from zeekagent.domain.file_snapshots import FileManifest
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.task_file_policy import candidate_snapshot
+from zeekagent.modules.agent.internal.tasks.task_file_policy import candidate_snapshot
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.capabilities.files.internal.integrations.content_search import ContentSearch
 from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection

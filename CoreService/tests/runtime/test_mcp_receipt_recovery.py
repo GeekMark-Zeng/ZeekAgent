@@ -26,7 +26,7 @@ from zeekagent.modules.storage.internal.persistence.operation_tables import rete
 
 @pytest.fixture
 async def unknown_mcp(mcp_agent, monkeypatch, request):
-    import zeekagent.modules.agent.internal.runtime.mcp_tools as tools
+    import zeekagent.modules.agent.internal.tools.mcp_tools as tools
     import zeekagent.modules.execution.internal.runtime.mcp_rounds as rounds
 
     fixture, tool = mcp_agent

@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { getOperation } from "../src/contracts/schema-tools";
+import { getOperation } from "../packages/client-core/schema-tools";
 import {
   scopedAction,
   versionReader,

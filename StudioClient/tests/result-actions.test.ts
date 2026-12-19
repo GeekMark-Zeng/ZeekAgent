@@ -4,7 +4,7 @@ import {
   previewBlocked,
   lockedBody,
 } from "../src/features/shared/result-actions";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 const digest = `sha256:${"a".repeat(64)}`;
 describe("reviewed operation continuations", () => {
   it("applies compression against the frozen context version rather than the preview version", () => {

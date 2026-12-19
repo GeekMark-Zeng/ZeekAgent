@@ -12,16 +12,16 @@ from zeekagent.modules.agent.internal.harnesses.tool_selection import (
     select_tools,
     task_text,
 )
-from zeekagent.modules.agent.internal.runtime.direct_intent import (
+from zeekagent.modules.agent.internal.planning.direct_intent import (
     CONVERSATION,
     READ,
     direct_decision,
 )
-from zeekagent.modules.agent.internal.runtime.session_capability import apply_session_capability
-from zeekagent.modules.agent.internal.runtime.shell_access import apply_shell_capability
-from zeekagent.modules.agent.internal.runtime.task_file_policy import advertised_task_tool
-from zeekagent.modules.agent.internal.runtime.task_scope_guard import apply_scope_capability
-from zeekagent.modules.agent.internal.runtime.tool_feedback import needs_tool_lookup
+from zeekagent.modules.agent.internal.tasks.task_file_policy import advertised_task_tool
+from zeekagent.modules.agent.internal.tasks.task_scope_guard import apply_scope_capability
+from zeekagent.modules.agent.internal.tools.session_capability import apply_session_capability
+from zeekagent.modules.agent.internal.tools.shell_access import apply_shell_capability
+from zeekagent.modules.agent.internal.tools.tool_feedback import needs_tool_lookup
 from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import plans_cli
 from zeekagent.modules.agent.internal.verification.verification_tools import (
     advertise_verification_tools,
@@ -30,7 +30,7 @@ from zeekagent.modules.context.api.project_context import append_project_context
 from zeekagent.modules.execution.api.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 async def prepare_tool_request(

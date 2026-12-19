@@ -8,8 +8,8 @@ from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.snapshot_scopes import closed_manifest
+from zeekagent.modules.agent.internal.delivery.snapshot_scopes import closed_manifest
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.verification.primary_provenance import primary_start
 from zeekagent.modules.agent.internal.verification.primary_review_history import (
@@ -24,7 +24,7 @@ from zeekagent.modules.agent.internal.verification.verification_routes import (
 from zeekagent.modules.agent.internal.verification.verification_sources import assigned_sources
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
     from zeekagent.modules.agent.internal.verification.verification_graph import VerificationState
 
 
@@ -137,7 +137,7 @@ async def review_scope(
             and parent.configuration.harness
             and parent.configuration.harness.enables("automatic_evidence_binding")
         ):
-            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+            from zeekagent.modules.agent.internal.tasks.task_scope_guard import current_scope
 
             # Only the collector copies the classifier's risks into a new envelope.
             # Keep any risk raised by a separate explicit agent submission.
@@ -214,7 +214,7 @@ async def _review_plan(
     changed: list[str],
     manifests: tuple[FileManifest, FileManifest],
 ) -> dict[str, Any]:
-    from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+    from zeekagent.modules.agent.internal.tasks.task_verification_policy import task_policy
 
     reviewed = latest_reviewed_snapshot(state["reports"])
     if not reviewed or reviewed.get("capture_config_digest") != snapshot["capture_config_digest"]:

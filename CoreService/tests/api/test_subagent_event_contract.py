@@ -14,7 +14,7 @@ from tests.api.test_agent_task_controls import client as client
 from tests.api.test_agent_task_controls import headers, message
 from tests.compatibility.test_openapi_bundle import ENTRY, bundle, document
 from zeekagent.domain.subagent_events import SubagentEventPayload
-from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tasks.task_executor import TaskExecutor
 from zeekagent.modules.storage.internal.application.execution import ExecutionJournal
 from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.modules.storage.internal.persistence.event_log import EventScope

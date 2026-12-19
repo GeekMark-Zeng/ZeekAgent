@@ -8,7 +8,7 @@ from langchain.agents.middleware import ModelRequest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.tools import StructuredTool
 
-from zeekagent.modules.agent.internal.runtime.execution_preflight import ExecutionPreflight
+from zeekagent.modules.agent.internal.planning.execution_preflight import ExecutionPreflight
 
 
 def command_tool(name):
@@ -26,7 +26,7 @@ def source(tmp_path, mode="trusted_local"):
 
 
 async def test_preflight_explains_native_limits_before_the_first_model_call(tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
 
     probe = AsyncMock()
     monkeypatch.setattr(module, "probe_workspace_isolation", probe)
@@ -50,7 +50,7 @@ async def test_preflight_explains_native_limits_before_the_first_model_call(tmp_
 async def test_failed_backend_probe_removes_validation_without_granting_host_access(
     tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
 
     monkeypatch.setattr(module.sys, "platform", "win32")
     monkeypatch.setattr(
@@ -75,7 +75,7 @@ async def test_failed_backend_probe_removes_validation_without_granting_host_acc
 async def test_cached_host_inventory_cannot_restore_tools_removed_by_live_policy(
     tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
 
     probe = AsyncMock()
     monkeypatch.setattr(module.sys, "platform", "win32")
@@ -94,7 +94,7 @@ async def test_cached_host_inventory_cannot_restore_tools_removed_by_live_policy
 
 
 async def test_container_environment_does_not_advertise_the_host_toolchain(tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
 
     def forbidden():
         raise AssertionError("The host inventory is irrelevant to a container.")
@@ -117,7 +117,7 @@ async def test_container_environment_does_not_advertise_the_host_toolchain(tmp_p
 async def test_new_browser_capability_is_probed_before_advertising_cached_environment(
     tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
     from zeekagent.modules.capabilities.browser.api import browser_sdk_capability as browser
 
     monkeypatch.setattr(module.sys, "platform", "win32")
@@ -139,7 +139,7 @@ async def test_new_browser_capability_is_probed_before_advertising_cached_enviro
 
 
 async def test_unpaired_chromium_does_not_hide_explicitly_available_webkit(tmp_path, monkeypatch):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
     from zeekagent.modules.capabilities.browser.api import browser_sdk_capability as browser
 
     monkeypatch.setattr(module.sys, "platform", "win32")
@@ -168,7 +168,7 @@ async def test_unpaired_chromium_does_not_hide_explicitly_available_webkit(tmp_p
 async def test_prepared_browser_observation_respects_removed_tools_and_the_live_role(
     tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.execution_preflight as module
+    import zeekagent.modules.agent.internal.planning.execution_preflight as module
     from zeekagent.modules.capabilities.browser.api import browser_sdk_capability
 
     owner = source(tmp_path)

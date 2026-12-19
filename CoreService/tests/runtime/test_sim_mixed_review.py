@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 
 from tests.runtime.test_evidence_index import FULL, PID, SNAPSHOT, command, report
 from tests.runtime.test_report_receipt_correction import request
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key
+from zeekagent.modules.agent.internal.planning.goal_progress import criterion_key
 from zeekagent.modules.agent.internal.verification.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,

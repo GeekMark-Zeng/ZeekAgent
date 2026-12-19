@@ -1,4 +1,4 @@
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { useClient } from "../../state/client-context";
 import { record } from "../../../packages/client-core/records";

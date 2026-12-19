@@ -12,9 +12,9 @@ from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.delivery.receipt_inputs import process_input_digests
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.tools.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import (
     assigned_cli_entry,
 )
@@ -44,7 +44,7 @@ from zeekagent.modules.agent.internal.verification.verification_sources import (
 )
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 @dataclass

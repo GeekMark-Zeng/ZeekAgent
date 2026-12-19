@@ -16,13 +16,13 @@ from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import CommandInput, ShellInput
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopy
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
-from zeekagent.modules.agent.internal.runtime.shell_tools import saved_command_argv, shell_command
-from zeekagent.modules.agent.internal.runtime.task_file_policy import (
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_file_policy import (
     authorize_task_tool,
     candidate_snapshot,
 )
+from zeekagent.modules.agent.internal.tools.process_tools import command_preview, process_summary
+from zeekagent.modules.agent.internal.tools.shell_tools import saved_command_argv, shell_command
 from zeekagent.modules.agent.internal.verification.validation_failures import (
     blocked_commands,
     environment_digest,
@@ -41,7 +41,7 @@ from zeekagent.modules.storage.api.run_repository import run_record, run_row
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 VALIDATION_DESCRIPTION = (
     "Preferred tool for project tests and read-only checks: execute directly on a fixed "
@@ -193,10 +193,10 @@ class ValidationTools:
             if fixed_snapshot_id is None:
                 snapshot = await candidate_snapshot(tools)
             else:
-                from zeekagent.modules.agent.internal.runtime.change_publication import (
+                from zeekagent.modules.agent.internal.delivery.change_publication import (
                     load_manifests,
                 )
-                from zeekagent.modules.agent.internal.runtime.task_publication import (
+                from zeekagent.modules.agent.internal.tasks.task_publication import (
                     snapshot_reference,
                 )
 
@@ -216,7 +216,7 @@ class ValidationTools:
             check_command_inputs(snapshot, request)
             # File and directory declarations become the actual closed input tree. A missing
             # dependency then fails visibly instead of borrowing ambient project files.
-            from zeekagent.modules.agent.internal.runtime.receipt_inputs import closed_manifest
+            from zeekagent.modules.agent.internal.delivery.receipt_inputs import closed_manifest
 
             scoped = closed_manifest(snapshot["manifest"], request.input_paths)
             if request.input_paths and scoped is None:

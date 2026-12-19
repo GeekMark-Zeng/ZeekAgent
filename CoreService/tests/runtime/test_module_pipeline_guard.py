@@ -16,7 +16,7 @@ from zeekagent.domain.module_pipeline_state import (
     ModuleRepairBatch,
 )
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.module_pipeline_guard import (
+from zeekagent.modules.agent.internal.tasks.module_pipeline_guard import (
     admit_module_owner,
     authorize_module_write,
     module_task_ready,

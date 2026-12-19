@@ -8,7 +8,7 @@ import {
 } from "../src/features/providers/model-profiles";
 import { PreferencesProvider } from "../src/preferences";
 import { SchemaFields } from "../src/features/shared/SchemaFields";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 
 afterEach(() => {
   cleanup();

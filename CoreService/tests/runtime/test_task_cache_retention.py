@@ -12,12 +12,12 @@ from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from tests.runtime.test_task_cache_paths import directory_link
 from zeekagent.domain.resources import WorkspaceCreate
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.task_publication import (
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_publication import (
     freeze_delivery,
     publish_task_changes,
 )
-from zeekagent.modules.agent.internal.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.agent.internal.tasks.task_workspace import prepare_task_workspace
 from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 from zeekagent.modules.execution.internal.application.resources import ResourceService
 from zeekagent.modules.service.internal.application.blob_retention import BlobRetention

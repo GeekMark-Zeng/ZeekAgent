@@ -1,6 +1,6 @@
 import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { expect, it } from "vitest";
-import { getOperation, validateBody } from "../src/contracts/schema-tools";
+import { getOperation, validateBody } from "../packages/client-core/schema-tools";
 import { CoreApi } from "../packages/client-core/api";
 
 const message = {

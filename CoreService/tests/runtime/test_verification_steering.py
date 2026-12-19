@@ -21,7 +21,7 @@ from tests.runtime.test_verification_pipeline import configure, schema_name
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 from zeekagent.modules.execution.internal.runtime.policy import SteeringBoundary
 from zeekagent.modules.storage.internal.persistence.blobs import content_digest

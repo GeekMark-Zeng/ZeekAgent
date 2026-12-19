@@ -35,7 +35,8 @@ from zeekagent.domain.processes import GetProcessInput, ScopedShellInput, StopPr
 from zeekagent.domain.tool_discovery import SearchToolsInput
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
+from zeekagent.modules.agent.internal.planning.skill_context import UseSkillInput
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import (
     TaskBlockedInput,
     TaskCancelInput,
     TaskListInput,
@@ -44,18 +45,17 @@ from zeekagent.modules.agent.internal.runtime.agent_task_tools import (
     TaskReviewInput,
     TaskWaitInput,
 )
-from zeekagent.modules.agent.internal.runtime.file_tools import (
-    ListDirectoryInput,
-    ScopedSearchFilesInput,
-)
-from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
+from zeekagent.modules.agent.internal.tasks.module_pipeline_tools import (
     AcceptModuleDelivery,
     ConfigureModulePipeline,
     GetModulePipeline,
     PublishModuleDelivery,
     RepairModuleDeliveries,
 )
-from zeekagent.modules.agent.internal.runtime.skill_context import UseSkillInput
+from zeekagent.modules.agent.internal.tools.file_tools import (
+    ListDirectoryInput,
+    ScopedSearchFilesInput,
+)
 from zeekagent.modules.agent.internal.verification.validation_tools import ValidationInput
 from zeekagent.modules.execution.internal.application.workflow_schemas import validate_value
 from zeekagent.modules.execution.internal.runtime.human_tools import AskUserInput

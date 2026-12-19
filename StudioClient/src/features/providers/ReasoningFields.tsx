@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
 import { ProviderSelect } from "./ProviderSelect";
-import { effortPattern } from "../../contracts/model-rules";
+import { effortPattern } from "../../../packages/client-core/model-rules";
 import type { ModelProfile } from "./model-profiles";
 
 export function ReasoningFields({

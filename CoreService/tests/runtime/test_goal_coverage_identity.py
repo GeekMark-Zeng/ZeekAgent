@@ -9,7 +9,10 @@ from langchain_core.messages import AIMessage
 
 from tests.runtime.test_report_receipt_correction import request
 from tests.runtime.test_verification_coverage import contract, covered_report
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key, retain_obligations
+from zeekagent.modules.agent.internal.planning.goal_progress import (
+    criterion_key,
+    retain_obligations,
+)
 from zeekagent.modules.agent.internal.verification.coverage_identity import coverage_identities
 from zeekagent.modules.agent.internal.verification.verification_output import (
     VerificationOutputFormat,

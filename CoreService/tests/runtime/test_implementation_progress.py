@@ -87,7 +87,7 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
 async def test_progress_checkpoint_does_not_interrupt_new_evidence_effects_or_process_polling(
     progress,
 ):
-    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+    from zeekagent.modules.agent.internal.planning.implementation_progress import (
         ImplementationProgressMiddleware,
     )
 
@@ -131,7 +131,7 @@ async def test_progress_checkpoint_does_not_interrupt_new_evidence_effects_or_pr
 
 @pytest.mark.parametrize("period", [1, 2, 3])
 async def test_repeating_failed_edit_cycles_trigger_a_recovery_checkpoint(period):
-    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+    from zeekagent.modules.agent.internal.planning.implementation_progress import (
         ImplementationProgressMiddleware,
     )
 

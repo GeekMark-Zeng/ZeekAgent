@@ -1,4 +1,4 @@
-import type { OperationId } from "../../src/contracts/operation-types";
+import type { OperationId } from "./generated/operation-types";
 
 export interface ServiceRequest {
   request_id: string;

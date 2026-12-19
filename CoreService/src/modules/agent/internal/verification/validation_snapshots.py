@@ -9,7 +9,7 @@ from zeekagent.modules.execution.api.working_copies import owned_thread
 from zeekagent.modules.storage.api.file_snapshot_records import publish_snapshot
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 async def project_validation_snapshot(

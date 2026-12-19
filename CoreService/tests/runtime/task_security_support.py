@@ -4,10 +4,10 @@ import asyncio
 from types import SimpleNamespace
 
 from zeekagent.domain.agent_tasks import AgentTaskContract
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
-from zeekagent.modules.agent.internal.runtime.task_publication import freeze_delivery
-from zeekagent.modules.agent.internal.runtime.task_workspace import TaskWorkspace
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.tasks.task_publication import freeze_delivery
+from zeekagent.modules.agent.internal.tasks.task_workspace import TaskWorkspace
 from zeekagent.modules.capabilities.files.internal.persistence.workspace_git import CaptureControl
 from zeekagent.modules.storage.internal.persistence.file_ownership import (
     activate_files,

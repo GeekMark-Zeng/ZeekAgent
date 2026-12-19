@@ -48,7 +48,7 @@ async def test_isolated_shell_network_scope_is_reviewed_before_process_start(
         return ProcessResult(0, "completed", b"authorized network", b"")
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.shell_tools.probe_image", lambda _: None
+        "zeekagent.modules.agent.internal.tools.shell_tools.probe_image", lambda _: None
     )
     monkeypatch.setattr(
         "zeekagent.modules.capabilities.processes.internal.integrations.container_process.ContainerExecutor.run",

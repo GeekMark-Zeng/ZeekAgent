@@ -12,8 +12,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_intent_pipeline import decision
 from tests.runtime.test_primary_review_reuse import root_receipt
 from tests.runtime.test_retained_review_handoff import reviewed_task
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.primary_probe_resolution import (
     corrected_selector,
     resolve_primary_probes,

@@ -10,7 +10,7 @@ from tests.persistence.test_workflow_versions import approval_document as approv
 from tests.persistence.test_workflow_versions import save
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.workflow_resources import WorkflowDependencies
-from zeekagent.modules.agent.internal.runtime.workflow_factory import WorkflowGraphFactory
+from zeekagent.modules.agent.internal.workflows.workflow_factory import WorkflowGraphFactory
 from zeekagent.modules.storage.internal.persistence.workflow_versions import (
     WorkflowVersionRepository,
 )
@@ -53,7 +53,7 @@ async def test_repeated_subgraphs_cannot_expand_beyond_total_node_limit(
         raise AssertionError("Compilation started before verifying total expansion.")
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.workflow_factory.compile_workflow",
+        "zeekagent.modules.agent.internal.workflows.workflow_factory.compile_workflow",
         unexpected_compilation,
     )
     with pytest.raises(ServiceError, match="expanded") as error:

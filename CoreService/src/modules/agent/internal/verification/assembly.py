@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 
 from zeekagent.domain.pipeline import PipelineSettings
-from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tasks.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.verification.repair import RepairRunner
 from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 

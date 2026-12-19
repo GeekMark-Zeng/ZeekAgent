@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from "react";
 import { request, type RequestOptions } from "../../bridge/channel-client";
-import type { Schemas } from "../../contracts/models";
+import type { Schemas } from "../../../packages/client-sdk/generated/models";
 import { highlightFileLines } from "../../code-format";
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";

@@ -8,7 +8,7 @@ import pytest
 from tests.runtime.test_verification_delta import trees
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 
 
 class RecoveryBackend(Backend):

@@ -87,9 +87,7 @@ def test_undeclared_capability_dependency_is_rejected(tmp_path):
         {"capabilities": []},
         capability_rules={"files": [], "processes": []},
     )
-    assert [(item.line, item.code) for item in errors] == [
-        (1, "forbidden_capability_dependency")
-    ]
+    assert [(item.line, item.code) for item in errors] == [(1, "forbidden_capability_dependency")]
 
 
 def test_type_only_consumer_port_does_not_create_a_runtime_cycle(tmp_path):
@@ -139,12 +137,15 @@ def test_repository_obeys_declared_module_boundaries():
     with (root / "module-boundaries.toml").open("rb") as stream:
         configuration = tomllib.load(stream)
     bridges = json.loads((root / "storage-adapters.json").read_text(encoding="utf-8"))
-    assert check_tree(
-        root / "src",
-        configuration["modules"],
-        storage_imports=bridges["imports"],
-        capability_rules=configuration["capabilities"],
-    ) == []
+    assert (
+        check_tree(
+            root / "src",
+            configuration["modules"],
+            storage_imports=bridges["imports"],
+            capability_rules=configuration["capabilities"],
+        )
+        == []
+    )
 
 
 def test_new_sql_access_must_not_expand_an_existing_transaction_bridge(tmp_path):
@@ -167,4 +168,21 @@ def test_persisted_domain_types_cannot_depend_on_an_execution_implementation(tmp
     )
     assert [item.code for item in check_tree(tmp_path, {"execution": []})] == [
         "foundation_dependency"
+    ]
+
+
+def test_run_kernel_cannot_import_an_execution_framework(tmp_path):
+    source(
+        tmp_path, "modules/agent/internal/kernel/start.py", "from langgraph.types import Command"
+    )
+    assert [item.code for item in check_tree(tmp_path, {"agent": []})] == [
+        "kernel_engine_dependency"
+    ]
+
+
+def test_run_kernel_cannot_select_a_concrete_harness(tmp_path):
+    source(tmp_path, "modules/agent/internal/harnesses/minimal.py")
+    source(tmp_path, "modules/agent/internal/kernel/start.py", "from ..harnesses import minimal")
+    assert [item.code for item in check_tree(tmp_path, {"agent": []})] == [
+        "kernel_engine_dependency"
     ]

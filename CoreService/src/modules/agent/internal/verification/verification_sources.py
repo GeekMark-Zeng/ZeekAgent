@@ -14,7 +14,7 @@ from zeekagent.modules.agent.internal.verification.verification_audits import (
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 async def assigned_sources(parent: "FileToolMiddleware") -> list[AssignedOutcome]:

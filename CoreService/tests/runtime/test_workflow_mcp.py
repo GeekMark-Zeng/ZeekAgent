@@ -15,12 +15,12 @@ from tests.integrations.test_models import binding
 from zeekagent.domain.providers import ProviderCreate
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.workflows import McpToolNode
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.workflow_mcp import (
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.workflows.workflow_mcp import (
     WorkflowMcpRunner,
     workflow_mcp_output,
 )
-from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowNodeFailure
+from zeekagent.modules.agent.internal.workflows.workflow_values import WorkflowNodeFailure
 from zeekagent.modules.execution.internal.configuration.mcp_bindings import freeze_tools
 from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection

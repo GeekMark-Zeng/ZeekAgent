@@ -16,13 +16,13 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent handbook](README.md) | current | 2026-12-19 | a781cdb3ef72 |
-| [Maintain the handbook](STRUCTURE.md) | current | 2026-12-19 | e251d8cc0937 |
+| [Maintain the handbook](STRUCTURE.md) | current | 2026-12-19 | 4c41cc283a19 |
 
 ## architecture
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Execution and context](architecture/execution.md) | current | 2026-12-19 | c0847a4584f7 |
+| [Execution and context](architecture/execution.md) | current | 2026-12-19 | 6d3e9c6e0a01 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | cb20950cc0a2 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
 | [What counts as verified?](architecture/verification.md) | current | 2026-12-19 | b13eec2ab9f8 |
@@ -35,7 +35,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Control what reaches the next turn](guides/context.md) | current | 2026-12-19 | 205015f87dd0 |
 | [Run CoreService separately](guides/core-service.md) | current | 2026-12-19 | d37b1a698e61 |
 | [Find data and logs](guides/development-artifacts.md) | current | 2026-12-19 | 26abdb617cb2 |
-| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-19 | 929e72e61a65 |
+| [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-19 | 9c371de8270b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-19 | 24538ce2f690 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-19 | 2d84e90d120f |
 | [Review a change](guides/review.md) | current | 2026-12-19 | 691d01d8ac9b |
@@ -53,13 +53,13 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Repository map](overview/project-structure.md) | current | 2026-12-19 | 0630dd075c68 |
+| [Repository map](overview/project-structure.md) | current | 2026-12-19 | 24916499806c |
 
 ## reference
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-19 | 8612e004a946 |
+| [Desktop bridge](reference/studio-ipc.md) | current | 2026-12-19 | ba4b65f578d3 |
 | [Dependencies and distribution](reference/third-party.md) | current | 2026-12-19 | ed28edab9ef8 |
 
 ## reference/api
@@ -87,5 +87,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-19 | 4de149de05c9 |
+| [Choose a verification path](verification/README.md) | current | 2026-12-19 | 345e7729e995 |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-19 | 6d86f4f5bb88 |

@@ -17,7 +17,7 @@ import { DiagnosticLog } from "../desktop/main/diagnostics";
 import { CoreClient } from "../desktop/transport/http";
 import type { ServicePaths } from "../desktop/service/paths";
 import { providerRuntime } from "../desktop/service/provider-runtime";
-import catalog from "../src/contracts/provider-support.json";
+import catalog from "../packages/client-sdk/generated/provider-support.json";
 
 const managers: ServiceManager[] = [];
 const roots: string[] = [];

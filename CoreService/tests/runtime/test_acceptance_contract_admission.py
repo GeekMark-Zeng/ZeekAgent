@@ -8,8 +8,8 @@ from tests.runtime.test_intent_pipeline import decision
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.pipeline import IntentDecision
-from zeekagent.modules.agent.internal.runtime.intent import IntentFormat
-from zeekagent.modules.agent.internal.runtime.task_constraint_format import grounded_scope_schema
+from zeekagent.modules.agent.internal.planning.intent import IntentFormat
+from zeekagent.modules.agent.internal.tasks.task_constraint_format import grounded_scope_schema
 from zeekagent.modules.agent.internal.verification.goal_criterion_references import (
     retained_requirements,
 )

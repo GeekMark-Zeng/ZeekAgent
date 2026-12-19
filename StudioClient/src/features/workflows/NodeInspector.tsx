@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { schemas } from "../../contracts/schemas";
-import { resolveSchema } from "../../contracts/schema-values";
+import { schemas } from "../../../packages/client-sdk/generated/schemas";
+import { resolveSchema } from "../../../packages/client-core/schema-values";
 import { Localized } from "../../i18n";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, IconButton, type IconName } from "../../ui";

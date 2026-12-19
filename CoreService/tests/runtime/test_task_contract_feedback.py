@@ -8,13 +8,13 @@ from tests.runtime.test_agent_task_coordinator import repository as repository
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import register_task_blocker
-from zeekagent.modules.agent.internal.runtime.invocation_tools import InvocationTools
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import register_task_blocker
+from zeekagent.modules.agent.internal.tools.invocation_tools import InvocationTools
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 
 
 async def test_delivery_report_repair_exposes_reuse_guidance_without_accepting_it(repository):
-    from zeekagent.modules.agent.internal.runtime.agent_task_tools import task_view
+    from zeekagent.modules.agent.internal.tasks.agent_task_tools import task_view
 
     task = await repository.create(
         "report-only",

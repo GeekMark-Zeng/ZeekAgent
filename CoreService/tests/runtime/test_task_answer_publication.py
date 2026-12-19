@@ -5,7 +5,7 @@ import pytest
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_verification_graph import report
-from zeekagent.modules.agent.internal.runtime.task_results import task_result
+from zeekagent.modules.agent.internal.tasks.task_results import task_result
 from zeekagent.modules.storage.internal.application.history import HistoryService
 from zeekagent.modules.storage.internal.persistence.execution_repository import get_invocation
 from zeekagent.modules.storage.internal.persistence.history_queries import message_view

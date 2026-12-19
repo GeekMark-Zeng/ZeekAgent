@@ -24,7 +24,7 @@ async def test_partial_scope_requires_isolation_and_checks_latest_publication_sc
     monkeypatch,
     tighten_before_publication,
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     root = tmp_path / "project"

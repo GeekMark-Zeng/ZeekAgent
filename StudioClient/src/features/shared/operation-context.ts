@@ -5,8 +5,8 @@ import {
   getOperation,
   resolveSchema,
   type Operation,
-} from "../../contracts/schema-values";
-import type { OperationId } from "../../contracts/operation-types";
+} from "../../../packages/client-core/schema-values";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import type { ActionDialog } from "../../state/client-context";
 import { record, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 export function versionReader(operation: Operation): Operation | undefined {

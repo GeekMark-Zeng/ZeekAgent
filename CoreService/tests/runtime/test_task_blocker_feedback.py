@@ -8,9 +8,9 @@ from pydantic import ValidationError
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.modules.agent.internal.runtime.agent_task_tools import TaskBlockedInput
-from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
-from zeekagent.modules.agent.internal.runtime.task_failures import TaskModelFailure
+from zeekagent.modules.agent.internal.tasks.agent_task_tools import TaskBlockedInput
+from zeekagent.modules.agent.internal.tasks.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tasks.task_failures import TaskModelFailure
 from zeekagent.modules.execution.internal.application.file_mutations import FileMutationCall
 from zeekagent.modules.execution.internal.runtime.model_scope import ModelCallScope
 

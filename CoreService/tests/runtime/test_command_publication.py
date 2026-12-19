@@ -176,7 +176,9 @@ async def publication(execution, tmp_path):
 
 
 async def publish(fixture, command, before, after, paths):
-    from zeekagent.modules.agent.internal.runtime.command_publication import publish_command_changes
+    from zeekagent.modules.agent.internal.delivery.command_publication import (
+        publish_command_changes,
+    )
 
     return await publish_command_changes(
         fixture.tools, fixture.call, fixture.copy, command, before, after, paths, fixture.authorize
@@ -279,7 +281,7 @@ async def test_completed_publication_reuses_receipt_without_overwriting_later_ch
 
 
 async def test_partial_apply_is_quarantined_and_never_blindly_replayed(publication, monkeypatch):
-    from zeekagent.modules.agent.internal.runtime import publication_files as publication_files
+    from zeekagent.modules.agent.internal.delivery import publication_files as publication_files
 
     f = publication
     operation, before, after = await f.command(

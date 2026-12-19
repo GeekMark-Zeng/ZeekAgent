@@ -1,5 +1,5 @@
 import type { ServiceEvent } from "../client-sdk/protocol";
-import type { EventPosition } from "../../src/contracts/models/EventPosition";
+import type { EventPosition } from "../client-sdk/generated/models/EventPosition";
 import { record } from "./records";
 
 export function noticePosition(event: ServiceEvent): EventPosition | undefined {

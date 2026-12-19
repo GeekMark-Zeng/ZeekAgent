@@ -20,7 +20,7 @@ import { RuntimeActivity } from "../src/features/activity/RuntimeActivity";
 import { PanelVisibility } from "../src/features/docking/panel-visibility";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
-import { validateBody } from "../src/contracts/schema-tools";
+import { validateBody } from "../packages/client-core/schema-tools";
 const t = (value: string) => translate(value, "zh-CN");
 const checkpoint = {
   thread_id: "thread",

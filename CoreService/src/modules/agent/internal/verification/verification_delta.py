@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.verification import VerificationCheck
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.regression_coverage import (
     REGRESSION_INSTRUCTIONS,
     regression_obligations,
@@ -22,7 +22,7 @@ from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 from zeekagent.modules.storage.api.artifacts import ArtifactService
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 INLINE_CONTEXT_CHARS = 24000
 PATCH_CHARS = 128000

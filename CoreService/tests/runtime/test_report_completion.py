@@ -20,7 +20,7 @@ from zeekagent.domain.agent_reports import AnalysisReport
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.task_reports import DeliveryReport
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.task_results import task_result
+from zeekagent.modules.agent.internal.tasks.task_results import task_result
 from zeekagent.modules.agent.internal.verification.verification_output import ReportOutputFormat
 
 

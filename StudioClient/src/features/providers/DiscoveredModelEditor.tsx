@@ -1,6 +1,6 @@
 import { bindTabIndicator } from "../../tab-indicator";
 import { useState } from "react";
-import { modelProfileIssues } from "../../contracts/model-rules";
+import { modelProfileIssues } from "../../../packages/client-core/model-rules";
 import { Button } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ModelProfileFields } from "./ModelProfileFields";

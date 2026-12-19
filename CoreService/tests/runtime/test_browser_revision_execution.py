@@ -9,8 +9,8 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from zeekagent.modules.agent.internal.runtime import browser_tools
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tools import browser_tools
 from zeekagent.modules.agent.internal.verification.verification_reuse import reusable_processes
 from zeekagent.modules.capabilities.processes.api.native_process import ProcessResult
 

@@ -7,7 +7,7 @@ import {
   type ServiceRequest,
   type ServiceResponse,
 } from "../../packages/client-sdk/protocol";
-import type { OperationId, Operations } from "../contracts/operation-types";
+import type { OperationId, Operations } from "../../packages/client-sdk/generated/operation-types";
 import type { DesktopBridge, TerminalEvent } from "../../desktop/shared/bridge";
 import type { RuntimeRequest } from "../../desktop/service/provider-runtime";
 

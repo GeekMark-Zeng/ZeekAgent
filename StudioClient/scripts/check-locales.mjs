@@ -78,7 +78,7 @@ for (const path of files(root)) {
   walk(ast);
 }
 const operations = JSON.parse(
-  readFileSync(join(root, "contracts/operations.json"), "utf8"),
+  readFileSync(join(root, "../packages/client-sdk/generated/operations.json"), "utf8"),
 );
 const humanize = (value) =>
   value

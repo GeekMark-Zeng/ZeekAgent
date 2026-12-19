@@ -1,6 +1,6 @@
-import { validateBody } from "../../contracts/schema-tools";
+import { validateBody } from "../../../packages/client-core/schema-tools";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";
-import support from "../../contracts/provider-support.json";
+import support from "../../../packages/client-sdk/generated/provider-support.json";
 import { cloudIdentityIssues } from "./provider-options";
 
 export const providerProtocols = {

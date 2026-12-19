@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
 import { nameOf, record, text, type RecordValue } from "../../../packages/client-core/records";
-import { schemas } from "../../contracts/schemas";
+import { schemas } from "../../../packages/client-sdk/generated/schemas";
 import { SchemaFields } from "../shared/SchemaFields";
 import { LoadMore } from "../shared/LoadMore";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
@@ -10,7 +10,7 @@ import { providerProtocols } from "./provider-definition";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { targetKeys } from "./provider-options";
 import { ProviderSelect } from "./ProviderSelect";
-import type { WriteScope } from "../../contracts/models/WriteScope";
+import type { WriteScope } from "../../../packages/client-sdk/generated/models/WriteScope";
 
 const connectionKeys = [
   "name",

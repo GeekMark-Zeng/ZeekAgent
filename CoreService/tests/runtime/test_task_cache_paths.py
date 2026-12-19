@@ -10,8 +10,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import architecture
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.task_workspace import prepare_task_workspace
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_workspace import prepare_task_workspace
 from zeekagent.modules.service.internal.application.task_cache_cleanup import remove_task_caches
 
 

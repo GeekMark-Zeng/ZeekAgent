@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+from zeekagent.modules.agent.internal.planning.implementation_progress import (
     ImplementationProgressMiddleware,
 )
 from zeekagent.modules.context.internal.runtime.memory_context import MemoryContextMiddleware
@@ -99,7 +99,7 @@ async def test_specialist_progress_checkpoint_resumes_with_coordinator_guidance(
     from langgraph.runtime import Runtime
     from langgraph.types import Command, interrupt
 
-    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+    from zeekagent.modules.agent.internal.planning.implementation_progress import (
         ImplementationProgressState,
     )
 
@@ -128,7 +128,7 @@ async def test_specialist_progress_checkpoint_resumes_with_coordinator_guidance(
 
 
 async def test_coordinator_event_does_not_reset_repeated_read_detection():
-    from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+    from zeekagent.modules.agent.internal.planning.implementation_progress import (
         repeated_observations,
     )
 

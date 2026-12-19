@@ -15,7 +15,7 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.verification.primary_collection import PrimaryCollection
 from zeekagent.modules.agent.internal.verification.primary_requirements import (
     missing_primary_requirements,

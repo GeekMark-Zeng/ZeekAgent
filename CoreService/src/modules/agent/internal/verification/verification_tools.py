@@ -13,9 +13,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification_routes import VerificationSubmission
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
-from zeekagent.modules.agent.internal.runtime.tool_observations import observed_calls
+from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tools.tool_observations import observed_calls
 from zeekagent.modules.agent.internal.verification.primary_verification import (
     precheck_primary_receipts,
 )
@@ -36,7 +36,7 @@ from zeekagent.modules.agent.internal.verification.verification_routes import (
 from zeekagent.modules.agent.internal.verification.verification_sources import assigned_sources
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
     from zeekagent.modules.execution.api.file_mutations import FileMutationCall
 
 

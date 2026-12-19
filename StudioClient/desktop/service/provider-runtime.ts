@@ -2,7 +2,7 @@ import { bundledRuntime } from "../runtime/bundled";
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import catalog from "../../src/contracts/provider-support.json";
+import catalog from "../../packages/client-sdk/generated/provider-support.json";
 import { failure } from "../transport/errors";
 import type { ServicePaths } from "./paths";
 

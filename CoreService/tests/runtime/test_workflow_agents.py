@@ -14,9 +14,9 @@ from zeekagent.domain.agents import AgentCreate, AgentPatch
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import AgentNode
 from zeekagent.modules.agent.internal.application.agents import AgentService
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.workflow_agents import WorkflowAgentRunner
-from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowNodeFailure
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
+from zeekagent.modules.agent.internal.workflows.workflow_agents import WorkflowAgentRunner
+from zeekagent.modules.agent.internal.workflows.workflow_values import WorkflowNodeFailure
 from zeekagent.modules.execution.internal.configuration.agent_selection import bind_definition
 from zeekagent.modules.execution.internal.configuration.runtime import RunConfigurationResolver
 from zeekagent.modules.execution.internal.runtime.agent_policy import AgentPolicy

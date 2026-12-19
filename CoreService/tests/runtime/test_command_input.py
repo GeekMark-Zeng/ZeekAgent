@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from zeekagent.domain.processes import ScopedShellInput
-from zeekagent.modules.agent.internal.runtime.shell_tools import shell_command
+from zeekagent.modules.agent.internal.tools.shell_tools import shell_command
 
 
 def test_direct_program_keeps_arguments_separate_without_a_shell():

@@ -3,7 +3,7 @@
 import pytest
 
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
-from zeekagent.modules.agent.internal.runtime.task_dependencies import (
+from zeekagent.modules.agent.internal.tasks.task_dependencies import (
     DEPENDENCY_CONTEXT_BYTES,
     accepted_dependency_context,
 )

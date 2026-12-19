@@ -9,7 +9,7 @@ import {
   records,
   type RecordValue,
 } from "../../../packages/client-core/records";
-import { validateBody } from "../../contracts/schema-tools";
+import { validateBody } from "../../../packages/client-core/schema-tools";
 import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { Button, DialogTitle, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";

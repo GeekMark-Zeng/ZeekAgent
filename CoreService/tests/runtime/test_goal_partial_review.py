@@ -16,8 +16,11 @@ from zeekagent.domain.verification import (
     VerificationSettings,
     inspection_key,
 )
-from zeekagent.modules.agent.internal.runtime.goal_progress import criterion_key, retain_obligations
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.planning.goal_progress import (
+    criterion_key,
+    retain_obligations,
+)
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 

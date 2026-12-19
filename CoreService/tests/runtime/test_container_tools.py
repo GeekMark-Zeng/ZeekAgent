@@ -35,7 +35,7 @@ async def test_isolated_shell_routes_only_to_container_and_keeps_snapshot_receip
     async def no_native(*args, **kwargs):
         raise AssertionError("An isolated command must not use the native executor.")
 
-    monkeypatch.setattr("zeekagent.modules.agent.internal.runtime.shell_tools.probe_image", probe)
+    monkeypatch.setattr("zeekagent.modules.agent.internal.tools.shell_tools.probe_image", probe)
     monkeypatch.setattr(
         "zeekagent.modules.capabilities.processes.internal.integrations.container_process.ContainerExecutor.run",
         run_container,

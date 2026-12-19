@@ -14,7 +14,7 @@ from tests.runtime.test_shell_tools import approve
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.tool_permissions import ToolPermissionSettings, ToolPermissionSnapshot
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.command_review import review_scoped_command
+from zeekagent.modules.agent.internal.delivery.command_review import review_scoped_command
 from zeekagent.modules.capabilities.processes.internal.integrations.native_process import (
     ProcessResult,
 )
@@ -32,7 +32,7 @@ from zeekagent.modules.storage.internal.application.execution import ExecutionJo
 async def test_snapshot_command_waits_for_review_before_starting_a_process(
     execution, tmp_path, monkeypatch, write_paths
 ):
-    import zeekagent.modules.agent.internal.runtime.scoped_commands as module
+    import zeekagent.modules.agent.internal.tools.scoped_commands as module
 
     runs, driver, *_ = execution
     await MemoryService(runs.database, driver.connections.store).initialize()
@@ -119,7 +119,7 @@ async def test_scoped_command_preserves_prior_reviews_and_does_not_invent_new_on
     )
     review = AsyncMock()
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.command_review.review_operation", review
+        "zeekagent.modules.agent.internal.delivery.command_review.review_operation", review
     )
     token = editable_review.set(
         EditableToolReview(

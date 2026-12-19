@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";

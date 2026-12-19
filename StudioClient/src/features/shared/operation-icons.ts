@@ -1,4 +1,4 @@
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import type { ResourceMenuIcon } from "./MenuGlyph";
 
 type IconPlan = [ResourceMenuIcon["resource"], ResourceMenuIcon["action"]];

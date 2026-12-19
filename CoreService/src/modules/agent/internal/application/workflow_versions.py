@@ -22,8 +22,8 @@ from zeekagent.domain.workflow_resources import (
 )
 from zeekagent.domain.workflows import WorkflowDocument
 from zeekagent.modules.agent.internal.application.workflows import WorkflowMutation, WorkflowService
-from zeekagent.modules.agent.internal.runtime.workflow_factory import WorkflowGraphFactory
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import COMPILER_VERSION
+from zeekagent.modules.agent.internal.workflows.workflow_factory import WorkflowGraphFactory
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import COMPILER_VERSION
 from zeekagent.modules.capabilities.files.api.atomic_file import bytes_digest
 from zeekagent.modules.execution.api.agent_catalog import AgentCatalog
 from zeekagent.modules.execution.api.mcp_catalog import McpCatalog

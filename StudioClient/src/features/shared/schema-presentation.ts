@@ -1,4 +1,4 @@
-import { editableSchema, variants, type Schema } from "../../contracts/schema-values";
+import { editableSchema, variants, type Schema } from "../../../packages/client-core/schema-values";
 import { record, text } from "../../../packages/client-core/records";
 import type { IconName } from "../../ui";
 

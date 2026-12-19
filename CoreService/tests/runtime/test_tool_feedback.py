@@ -23,7 +23,7 @@ from zeekagent.domain.mcp import McpTool
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.tool_discovery import SearchToolsInput
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
-from zeekagent.modules.agent.internal.runtime.tool_feedback import ToolFeedback
+from zeekagent.modules.agent.internal.tools.tool_feedback import ToolFeedback
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.runtime.tool_contracts import create_runtime_tool
 
@@ -114,7 +114,7 @@ async def test_lookup_then_explicit_correction_preserves_completed_sibling_write
 
 
 def feedback_source(monkeypatch, names, *, advertised=None, allowed=None):
-    from zeekagent.modules.agent.internal.runtime import tool_feedback
+    from zeekagent.modules.agent.internal.tools import tool_feedback
 
     snapshot = ToolPermissionSnapshot()
     monkeypatch.setattr(tool_feedback, "current_permissions", AsyncMock(return_value=snapshot))
@@ -263,7 +263,7 @@ async def test_browser_action_lookup_cannot_reveal_an_unavailable_parent(
 async def test_live_workspace_restriction_removes_write_suggestions_without_a_workspace(
     monkeypatch, level
 ):
-    from zeekagent.modules.agent.internal.runtime import tool_feedback
+    from zeekagent.modules.agent.internal.tools import tool_feedback
 
     source, executor = feedback_source(monkeypatch, ["write_file", "read_file"])
     source.files = None

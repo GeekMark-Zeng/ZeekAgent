@@ -1,7 +1,7 @@
 import { Localized, useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import { text, type RecordValue } from "../../../packages/client-core/records";
-import { effortPattern } from "../../contracts/model-rules";
+import { effortPattern } from "../../../packages/client-core/model-rules";
 import { ReasoningSlider } from "./ReasoningSlider";
 
 export function SessionReasoningControl({

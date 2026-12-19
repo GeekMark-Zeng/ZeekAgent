@@ -10,8 +10,8 @@ from tests.api.test_events import app as app
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.delivery_publication import publish_saved_reply
-from zeekagent.modules.agent.internal.runtime.delivery_stage import (
+from zeekagent.modules.agent.internal.delivery.delivery_publication import publish_saved_reply
+from zeekagent.modules.agent.internal.delivery.delivery_stage import (
     ModelStage,
     authorize_delivery,
     current_model_stage,

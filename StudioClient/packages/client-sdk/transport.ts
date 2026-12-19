@@ -1,4 +1,4 @@
-import type { OperationId, Operations } from "../../src/contracts/operation-types";
+import type { OperationId, Operations } from "./generated/operation-types";
 import type { BridgeEvent, ServiceResponse } from "./protocol";
 
 export interface RequestOptions {

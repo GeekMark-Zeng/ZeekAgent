@@ -1,4 +1,4 @@
-import type { OperationId } from "../../contracts/operation-types";
+import type { OperationId } from "../../../packages/client-sdk/generated/operation-types";
 import { useClient } from "../../state/client-context";
 import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Localized } from "../../i18n";

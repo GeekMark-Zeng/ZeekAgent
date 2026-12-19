@@ -11,11 +11,11 @@ import {
   versionHeaders,
   type RecordValue,
 } from "../../../packages/client-core/records";
-import { schemas } from "../../contracts/schemas";
+import { schemas } from "../../../packages/client-sdk/generated/schemas";
 import {
   defaultValue,
   resolveSchema,
-} from "../../contracts/schema-values";
+} from "../../../packages/client-core/schema-values";
 import { Badge, Button, Glyph, Tabs } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { SchemaFields } from "../shared/SchemaFields";

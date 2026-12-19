@@ -72,7 +72,7 @@ def _imports(tree: ast.AST, package: str, available: set[str]) -> list[tuple[int
                     if isinstance(item, ast.Constant) and isinstance(item.value, str)
                 ]
         for target in targets:
-            if target.startswith("zeekagent."):
+            if target.startswith(("zeekagent.", "langgraph", "langchain", "langsmith")):
                 result.append((node.lineno, target.rstrip("."), id(node) in type_only))
     return result
 
@@ -122,6 +122,18 @@ def check_tree(
                 violations.append(Violation(relative, 1, "unregistered_storage_adapter", target))
         package = name if path.name == "__init__.py" else name.rsplit(".", 1)[0]
         for line, target, type_only in _imports(tree, package, available):
+            if relative.startswith("modules/agent/internal/kernel/") and (
+                not target.startswith("zeekagent.")
+                or target.startswith(
+                    (
+                        "zeekagent.modules.agent.internal.engines",
+                        "zeekagent.modules.agent.internal.harnesses",
+                    )
+                )
+            ):
+                violations.append(Violation(relative, line, "kernel_engine_dependency", target))
+            if not target.startswith("zeekagent."):
+                continue
             parts = target.split(".")
             if parts[1] in LEGACY_PACKAGES:
                 violations.append(Violation(relative, line, "legacy_import", target))

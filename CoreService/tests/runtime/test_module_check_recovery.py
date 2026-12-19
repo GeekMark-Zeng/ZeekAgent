@@ -15,13 +15,13 @@ from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import Process, ShellInput
 from zeekagent.domain.resources import ContentBlock, SessionPatch
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
-from zeekagent.modules.agent.internal.runtime.module_check_recovery import (
+from zeekagent.modules.agent.internal.tasks.module_check_recovery import (
     MAX_CHECK_ATTEMPTS,
     recovery_context,
     retryable_check,
 )
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.task_bindings import prepare_binding
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_bindings import prepare_binding
 from zeekagent.modules.agent.internal.verification.validation_failures import (
     environment_digest,
     unavailable,
@@ -243,7 +243,7 @@ async def test_runtime_change_in_old_invocation_blocker_allows_retry(
 ):
     await record_blocker(recovery)
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.module_check_recovery.environment_digest",
+        "zeekagent.modules.agent.internal.tasks.module_check_recovery.environment_digest",
         lambda argv: "changed-runtime",
     )
     await use_later_run(recovery.parent, execution[0])

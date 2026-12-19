@@ -12,7 +12,7 @@ reviewed: 2026-12-19
 | [渲染进程](../../StudioClient/src/) | 根据状态展示界面，发起指定操作并收集用户选择 |
 | [沙箱桥接](../../StudioClient/desktop/) | 在进程边界暴露有限的类型化动作 |
 | [宿主](../../StudioClient/desktop/main/) | 监管服务，处理 HTTP、事件流、文件及窗口生命周期 |
-| [契约](../../StudioClient/src/contracts/) | 规定操作标识、参数和结果结构 |
+| [契约](../../StudioClient/packages/client-sdk/generated/) | 规定操作标识、参数和结果结构 |
 
 ### 添加一个操作
 

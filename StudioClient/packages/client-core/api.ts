@@ -1,10 +1,10 @@
 import { nextDirectoryPage, type DirectoryOperation } from "./directory-page";
 import type { Request, RequestOptions } from "../client-sdk/transport";
 import { ServiceError, type ServiceResponse, type ServiceEvent } from "../client-sdk/protocol";
-import type { OperationId } from "../../src/contracts/operation-types";
-import type { EventPosition } from "../../src/contracts/models/EventPosition";
+import type { OperationId } from "../client-sdk/generated/operation-types";
+import type { EventPosition } from "../client-sdk/generated/models/EventPosition";
 import { coversPosition, mergePositions } from "./event-position";
-import operations from "../../src/contracts/operations.json";
+import operations from "../client-sdk/generated/operations.json";
 import {
   record,
   records,

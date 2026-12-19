@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { request } from "../../bridge/channel-client";
-import type { Schemas } from "../../contracts/models";
+import type { Schemas } from "../../../packages/client-sdk/generated/models";
 import { useClient } from "../../state/client-context";
 import { usePanelVisible } from "../docking/panel-visibility";
 

@@ -8,8 +8,8 @@ from tests.persistence.test_workspace_capture import init_git, native
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
 from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver
 from zeekagent.modules.storage.internal.persistence.operation_tables import retention_pins

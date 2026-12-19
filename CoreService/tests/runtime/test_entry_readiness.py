@@ -4,7 +4,7 @@ from hashlib import sha256
 from types import SimpleNamespace
 
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
-from zeekagent.modules.agent.internal.runtime.entry_readiness import missing_entry_assets
+from zeekagent.modules.agent.internal.delivery.entry_readiness import missing_entry_assets
 
 
 def test_static_entry_check_reads_only_admitted_entries_and_ignores_ambiguous_urls():

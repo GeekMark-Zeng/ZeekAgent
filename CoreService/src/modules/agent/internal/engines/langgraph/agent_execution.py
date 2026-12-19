@@ -14,6 +14,13 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.agent.internal.delivery.delivery_publication import publish_saved_reply
+from zeekagent.modules.agent.internal.delivery.delivery_stage import (
+    WorkflowStage,
+    WorkflowStageMiddleware,
+    authorize_delivery,
+    require_delivery,
+)
 from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import AgentExecution
 from zeekagent.modules.agent.internal.harnesses.conversation_guidance import (
     user_reply_middleware,
@@ -25,21 +32,14 @@ from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
 from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
     system_prompt as system_prompt,
 )
-from zeekagent.modules.agent.internal.runtime.coordination_progress import (
+from zeekagent.modules.agent.internal.planning.coordination_progress import (
     CoordinationProgress,
     CoordinationProgressState,
 )
-from zeekagent.modules.agent.internal.runtime.delivery_publication import publish_saved_reply
-from zeekagent.modules.agent.internal.runtime.delivery_stage import (
-    WorkflowStage,
-    WorkflowStageMiddleware,
-    authorize_delivery,
-    require_delivery,
-)
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+from zeekagent.modules.agent.internal.planning.implementation_progress import (
     ImplementationProgressMiddleware,
 )
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.context.api.context import ContextAssembler
 from zeekagent.modules.context.api.final_response_context import FinalResponseContext
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
@@ -50,9 +50,9 @@ from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
-    from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
-    from zeekagent.modules.agent.internal.runtime.intent import IntentStage
-    from zeekagent.modules.agent.internal.runtime.requested_tasks import RequestedTasks
+    from zeekagent.modules.agent.internal.planning.intent import IntentStage
+    from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools
+    from zeekagent.modules.agent.internal.tasks.requested_tasks import RequestedTasks
     from zeekagent.modules.agent.internal.verification.verification_stage import VerificationStage
 
 
@@ -265,7 +265,7 @@ def prepare_agent_execution(
             await phase("fix", "skipped", "No verification failure was produced.")
         if not state.get("verification_performed"):
             await phase("response", "started")
-        from zeekagent.modules.agent.internal.runtime.delivery_receipts import delivery_receipt
+        from zeekagent.modules.agent.internal.delivery.delivery_receipts import delivery_receipt
 
         receipt = (
             await delivery_receipt(
@@ -279,7 +279,7 @@ def prepare_agent_execution(
             else {}
         )
         await phase("response", "completed", details={"delivery": receipt} if receipt else {})
-        from zeekagent.modules.agent.internal.runtime.task_results import artifact_references
+        from zeekagent.modules.agent.internal.tasks.task_results import artifact_references
 
         incomplete = authority["verification_status"] == "incomplete"
         user_ended = authority["user_ended"]
@@ -339,13 +339,13 @@ def prepare_agent_execution(
 
     task_middleware: list[AgentMiddleware[Any, Any, Any]] = []
     if intent_stage is not None:
-        from zeekagent.modules.agent.internal.runtime.task_constraint_intent import (
+        from zeekagent.modules.agent.internal.tasks.task_constraint_intent import (
             ScopeResolutionMiddleware,
         )
 
         task_middleware.append(ScopeResolutionMiddleware(intent_stage))
     if task_coordinator is not None and not configuration.single_agent:
-        from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
+        from zeekagent.modules.agent.internal.tasks.task_mailbox import TaskEventsMiddleware
 
         task_middleware.append(
             TaskEventsMiddleware(
@@ -410,7 +410,7 @@ def prepare_agent_execution(
             # Read the cursor before status. A result arriving between these reads
             # remains either actionable here or visible to the durable wake service.
             cursor = state.get("task_event_cursor", 0)
-            from zeekagent.modules.agent.internal.runtime.task_mailbox import task_events
+            from zeekagent.modules.agent.internal.tasks.task_mailbox import task_events
 
             events = await task_events(
                 task_coordinator.repository,
@@ -460,7 +460,7 @@ def prepare_agent_execution(
                 }
                 for item in status["tasks"]
             ]
-            from zeekagent.modules.agent.internal.runtime.task_scope_guard import (
+            from zeekagent.modules.agent.internal.tasks.task_scope_guard import (
                 wait_for_scope_tasks,
             )
 
@@ -529,7 +529,7 @@ def prepare_agent_execution(
             return {"verification_performed": False}
         updates: dict[str, Any] = {}
         if state.get("zeek_replay_delivery") and intent_stage is not None:
-            from zeekagent.modules.agent.internal.runtime.task_constraint_intent import (
+            from zeekagent.modules.agent.internal.tasks.task_constraint_intent import (
                 pending_scope,
             )
 

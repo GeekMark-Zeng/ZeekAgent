@@ -13,8 +13,8 @@ from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.browser_tools import ASSERTION_TOOLS
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.modules.agent.internal.runtime.browser_interactions import touch_request
-from zeekagent.modules.agent.internal.runtime.entry_readiness import missing_entry_assets
+from zeekagent.modules.agent.internal.delivery.entry_readiness import missing_entry_assets
+from zeekagent.modules.agent.internal.tools.browser_interactions import touch_request
 from zeekagent.modules.agent.internal.verification.cli_transaction_evidence import (
     LaunchProof,
     _method_index,
@@ -27,7 +27,7 @@ from zeekagent.modules.agent.internal.verification.verification_sources import a
 from zeekagent.modules.contracts.api.snapshots import SnapshotWriter
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 RESTART = re.compile(r"\brestart(?:ed|ing|s)?\b|\u91cd\u542f", re.I)
 RACE = re.compile(

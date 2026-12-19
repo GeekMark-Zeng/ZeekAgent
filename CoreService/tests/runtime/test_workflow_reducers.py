@@ -7,7 +7,10 @@ from langgraph.errors import InvalidUpdateError
 from langgraph.graph import END, START, StateGraph
 
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.workflow_reducers import merge_disjoint, unique_by_id
+from zeekagent.modules.agent.internal.workflows.workflow_reducers import (
+    merge_disjoint,
+    unique_by_id,
+)
 
 
 class Reports(TypedDict):

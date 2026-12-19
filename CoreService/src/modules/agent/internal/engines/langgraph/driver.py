@@ -32,19 +32,19 @@ from zeekagent.modules.agent.internal.kernel.control import ExecutionControl, It
 from zeekagent.modules.agent.internal.kernel.lifecycle import execute_claim
 from zeekagent.modules.agent.internal.kernel.run_control_poll import RunControlPoll
 from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
-from zeekagent.modules.agent.internal.runtime.development_baseline import prepare_main_baseline
-from zeekagent.modules.agent.internal.runtime.file_tools import (
-    FileContextMiddleware,
-    FileToolMiddleware,
-)
-from zeekagent.modules.agent.internal.runtime.intent import IntentStage
-from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
-from zeekagent.modules.agent.internal.runtime.memory_tools import MemoryTools
-from zeekagent.modules.agent.internal.runtime.requested_tasks import (
+from zeekagent.modules.agent.internal.planning.development_baseline import prepare_main_baseline
+from zeekagent.modules.agent.internal.planning.intent import IntentStage
+from zeekagent.modules.agent.internal.planning.intent_preparation import preparing_intent
+from zeekagent.modules.agent.internal.tasks.requested_tasks import (
     RequestedTasks,
     requested_task_set,
 )
-from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tasks.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tools.file_tools import (
+    FileContextMiddleware,
+    FileToolMiddleware,
+)
+from zeekagent.modules.agent.internal.tools.memory_tools import MemoryTools
 from zeekagent.modules.agent.internal.verification.assembly import assemble_verification
 from zeekagent.modules.agent.internal.verification.verification_baseline import steered_baseline
 from zeekagent.modules.capabilities.models.api.models import (
@@ -128,7 +128,7 @@ class RunDriver:
             runs.database, self.artifacts, settings.processes
         )
         self.stopping = False
-        from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
+        from zeekagent.modules.agent.internal.tasks.agent_task_scheduler import AgentTaskScheduler
 
         self.task_scheduler = AgentTaskScheduler(self)
 
@@ -316,7 +316,7 @@ class AgentIteration(GraphIteration):
         return model, list(fallback_middleware), file_tools
 
     async def _delegate(self, file_tools: FileToolMiddleware) -> TaskExecutor:
-        from zeekagent.modules.agent.internal.runtime.workflow_tools import WorkflowTools
+        from zeekagent.modules.agent.internal.workflows.workflow_tools import WorkflowTools
 
         driver, startup = self.driver, self.startup
         assert startup is not None
@@ -413,7 +413,7 @@ class AgentIteration(GraphIteration):
 
             middleware.append(SimInterface(observer, run.id, run.generation))
         if configuration.tracks_workflow_guidance:
-            from zeekagent.modules.agent.internal.runtime.workflow_guidance import (
+            from zeekagent.modules.agent.internal.workflows.workflow_guidance import (
                 WorkflowGuidanceMiddleware,
             )
 
@@ -566,7 +566,7 @@ class AgentIteration(GraphIteration):
         ):
             return "external_request_exhausted"
         if self.error is not None:
-            from zeekagent.modules.agent.internal.runtime.task_scope_guard import current_scope
+            from zeekagent.modules.agent.internal.tasks.task_scope_guard import current_scope
 
             constraint = await current_scope(delegation.parent)
             if constraint is not None and constraint.pending:

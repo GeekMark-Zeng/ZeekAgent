@@ -9,7 +9,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_task_mailbox import assignment
 from tests.runtime.test_task_mailbox import repository as repository
 from zeekagent.domain.agent_tasks import AgentTaskContract
-from zeekagent.modules.agent.internal.runtime.agent_task_scheduler import AgentTaskScheduler
+from zeekagent.modules.agent.internal.tasks.agent_task_scheduler import AgentTaskScheduler
 from zeekagent.modules.agent.internal.verification.verification_evidence import (
     accepted_child_invocations,
 )

@@ -11,7 +11,7 @@ from tests.domain.test_module_pipeline_contracts import plan_payload
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.builtin import module_pipeline_example
-from zeekagent.modules.agent.internal.runtime.module_pipeline_tools import (
+from zeekagent.modules.agent.internal.tasks.module_pipeline_tools import (
     ConfigureModulePipeline,
     register_module_tools,
 )

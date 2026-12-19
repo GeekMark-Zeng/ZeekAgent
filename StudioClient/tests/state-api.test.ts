@@ -10,8 +10,8 @@ import {
   editableValues,
   getOperation,
   defaultValue,
-} from "../src/contracts/schema-tools";
-import { schemas } from "../src/contracts/schemas";
+} from "../packages/client-core/schema-tools";
+import { schemas } from "../packages/client-sdk/generated/schemas";
 const response = (data: unknown) => ({
   status: 200,
   headers: { etag: '"1"' },

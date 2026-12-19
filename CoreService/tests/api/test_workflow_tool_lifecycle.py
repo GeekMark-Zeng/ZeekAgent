@@ -184,7 +184,7 @@ async def test_cancel_waiting_workflow_tool_releases_the_session(workflow_tool_a
 async def test_workflow_tool_recovers_a_missing_completion_event(
     workflow_tool_api, monkeypatch, guided
 ):
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
     app, client, session, _, requests = workflow_tool_api
     original = app.state.connections.business.mutate

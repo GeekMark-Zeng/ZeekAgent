@@ -24,7 +24,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.task_failures import TaskModelFailure
+from zeekagent.modules.agent.internal.tasks.task_failures import TaskModelFailure
 from zeekagent.modules.agent.internal.verification.review_progress import (
     REVIEW_REPEATED_CYCLES,
     ReviewProgressMiddleware,

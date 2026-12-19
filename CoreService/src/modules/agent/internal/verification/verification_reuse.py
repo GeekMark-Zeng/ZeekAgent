@@ -11,8 +11,8 @@ from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import content_digest
-from zeekagent.modules.agent.internal.runtime.process_tools import command_preview, process_summary
-from zeekagent.modules.agent.internal.runtime.receipt_inputs import matching_inputs
+from zeekagent.modules.agent.internal.delivery.receipt_inputs import matching_inputs
+from zeekagent.modules.agent.internal.tools.process_tools import command_preview, process_summary
 from zeekagent.modules.agent.internal.verification.browser_assertion_references import (
     browser_assertion_receipt,
 )
@@ -35,7 +35,7 @@ from zeekagent.modules.storage.api.process_tables import processes
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 RECEIPT_CATALOG_LIMIT = 32
@@ -212,7 +212,7 @@ async def reusable_processes(
                     continue
                 try:
                     if operation.normalized_action.get("validation_backend") == "playwright_sdk":
-                        from zeekagent.modules.agent.internal.runtime.browser_tools import (
+                        from zeekagent.modules.agent.internal.tools.browser_tools import (
                             BrowserValidation,
                         )
 

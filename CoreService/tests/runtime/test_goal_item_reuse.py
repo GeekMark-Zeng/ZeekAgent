@@ -6,7 +6,7 @@ import pytest
 
 from tests.runtime.test_goal_scheduler import PolicyBackend
 from tests.runtime.test_verification_graph import execute, report
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.verification import verification_stage
 from zeekagent.modules.agent.internal.verification.verification_graph import (
     build_verification_graph,

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PreferencesProvider } from "../src/preferences";
-import type { Schemas } from "../src/contracts/models";
+import type { Schemas } from "../packages/client-sdk/generated/models";
 import { FileChangeDetails } from "../src/features/changes/FileChangeDetails";
 import { ClientTestContext, clientContext } from "./client-test-context";
 

@@ -15,7 +15,7 @@ from tests.runtime.test_file_tools import install_transport, messages, workspace
 async def test_real_sdk_tool_retains_assertions_images_and_replays_from_the_saved_operation(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.browser_tools as module
+    import zeekagent.modules.agent.internal.tools.browser_tools as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

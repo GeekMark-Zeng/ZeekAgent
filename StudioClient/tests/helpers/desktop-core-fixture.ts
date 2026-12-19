@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { ServiceManager } from "../../desktop/service/manager";
 import { DiagnosticLog } from "../../desktop/main/diagnostics";
 import { CoreClient } from "../../desktop/transport/http";
-import type { OperationId } from "../../src/contracts/operation-types";
+import type { OperationId } from "../../packages/client-sdk/generated/operation-types";
 import {
   record,
   text,

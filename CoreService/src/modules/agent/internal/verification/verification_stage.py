@@ -18,9 +18,9 @@ from zeekagent.domain.verification import (
     VerificationReport,
     VerificationSettings,
 )
-from zeekagent.modules.agent.internal.runtime.check_task_recovery import existing_verification_task
-from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
+from zeekagent.modules.agent.internal.tasks.check_task_recovery import existing_verification_task
+from zeekagent.modules.agent.internal.tasks.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.tasks.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.verification.assigned_observation_parts import (
     assigned_review_context,
 )
@@ -133,7 +133,7 @@ class VerificationStage:
         self.verification_route: dict[str, Any] = {}
 
     async def policy(self) -> dict[str, Any]:
-        from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+        from zeekagent.modules.agent.internal.tasks.task_verification_policy import task_policy
 
         return await task_policy(self.parent)
 
@@ -429,7 +429,7 @@ class VerificationStage:
             await self.parent.journal.phase(self.parent.run.id, self.parent.run.generation, summary)
 
     async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]:
-        from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+        from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
 
         current_acceptance = await acceptance_revision(self.parent)
         policy = await self.policy()
@@ -967,7 +967,7 @@ class VerificationStage:
     async def receipt_inputs(
         self, state: VerificationState, report: VerificationReport
     ) -> dict[str, str]:
-        from zeekagent.modules.agent.internal.runtime.receipt_inputs import process_input_digests
+        from zeekagent.modules.agent.internal.delivery.receipt_inputs import process_input_digests
 
         return await process_input_digests(self.parent, state["snapshot"], report.process_ids)
 
@@ -1115,7 +1115,7 @@ class VerificationStage:
         )
 
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
-        from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
+        from zeekagent.modules.agent.internal.planning.steering_tasks import acceptance_revision
 
         policy = await self.policy()
         if state.get("module_verification_limit"):
@@ -1201,7 +1201,7 @@ class VerificationStage:
             and not after.files
             and sources
         ):
-            from zeekagent.modules.agent.internal.runtime.batch_development import project_order
+            from zeekagent.modules.agent.internal.tasks.batch_development import project_order
 
             if project_order(self.parent.run, sources):
                 return {

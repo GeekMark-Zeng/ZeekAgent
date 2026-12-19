@@ -11,8 +11,8 @@ from langgraph.types import Command
 from tests.api.test_workflow_conversion import document as document
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import WorkflowDocument
-from zeekagent.modules.agent.internal.runtime.workflow_kernel import compile_workflow
-from zeekagent.modules.agent.internal.runtime.workflow_values import (
+from zeekagent.modules.agent.internal.workflows.workflow_kernel import compile_workflow
+from zeekagent.modules.agent.internal.workflows.workflow_values import (
     WorkflowNodeFailure,
     WorkflowTerminated,
 )

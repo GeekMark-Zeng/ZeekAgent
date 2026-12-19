@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
+import type { WorkspaceAvailability } from "../../../packages/client-sdk/generated/models/WorkspaceAvailability";
 import type { CoreApi } from "../../../packages/client-core/api";
 import { useClient } from "../../state/client-context";
 import { record, text, type RecordValue } from "../../../packages/client-core/records";

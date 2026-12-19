@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host localhost --port 1420 --strictPort",
     "build": "tsc --noEmit && tsc --project desktop/tsconfig.json && vite build && node scripts/build-desktop.mjs",
+    "check:core": "tsc --project packages/tsconfig.json",
     "typecheck": "tsc --noEmit && tsc --project desktop/tsconfig.json",
     "check:locales": "node scripts/check-locales.mjs",
     "icons": "node scripts/generate-icon.mjs",

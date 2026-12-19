@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { CoreApi } from "../../packages/client-core/api";
-import type { OperationId } from "../contracts/operation-types";
+import type { OperationId } from "../../packages/client-sdk/generated/operation-types";
 import type { RequestOptions } from "../bridge/channel-client";
 import { useClient } from "./client-context";
 import { record, items } from "../../packages/client-core/records";

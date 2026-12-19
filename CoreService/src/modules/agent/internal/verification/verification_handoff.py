@@ -19,7 +19,7 @@ from zeekagent.modules.execution.api.development_evidence import prior_evidence_
 from zeekagent.modules.storage.api.working_copy_tables import file_snapshots
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
+    from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 
 
 def verification_handoff(messages: Sequence[BaseMessage], *, inspection: bool = False) -> str:

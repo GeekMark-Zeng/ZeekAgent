@@ -166,7 +166,7 @@ async def test_unsupported_validation_backend_returns_blocker_without_starting_p
 async def test_model_does_not_advertise_validation_without_its_isolation_backend(
     execution, tmp_path, monkeypatch
 ):
-    import zeekagent.modules.agent.internal.runtime.shell_access as module
+    import zeekagent.modules.agent.internal.tools.shell_access as module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

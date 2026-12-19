@@ -7,7 +7,7 @@ import {
   humanize,
   variants,
   type Schema,
-} from "../../contracts/schema-values";
+} from "../../../packages/client-core/schema-values";
 import { record, text } from "../../../packages/client-core/records";
 import { Button, Field, Glyph, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";

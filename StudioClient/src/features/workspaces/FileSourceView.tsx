@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
-import type { Schemas } from "../../contracts/models";
+import type { Schemas } from "../../../packages/client-sdk/generated/models";
 import { TextWindow } from "../changes/ChangeTextViewer";
 
 export function FileSourceView({

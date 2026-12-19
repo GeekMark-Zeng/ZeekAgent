@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from tests.runtime.test_intent_pipeline import decision
 from tests.runtime.test_provider_capability_combinations import LocalModel, selected_model
 from zeekagent.domain.errors import ServiceError
-from zeekagent.modules.agent.internal.runtime.task_constraint_intent import ScopedIntentDecision
+from zeekagent.modules.agent.internal.tasks.task_constraint_intent import ScopedIntentDecision
 from zeekagent.modules.capabilities.models.internal.integrations.model_capabilities import (
     provider_capabilities,
 )

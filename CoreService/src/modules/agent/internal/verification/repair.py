@@ -12,20 +12,20 @@ from langgraph.types import interrupt
 from pydantic import JsonValue
 
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.agent.internal.delivery.delivery_stage import WorkflowStageMiddleware
 from zeekagent.modules.agent.internal.harnesses.conversation_guidance import (
     LANGUAGE_GUIDANCE,
     user_reply_middleware,
 )
-from zeekagent.modules.agent.internal.runtime.coordination_progress import (
+from zeekagent.modules.agent.internal.planning.coordination_progress import (
     CoordinationProgress,
     CoordinationProgressState,
 )
-from zeekagent.modules.agent.internal.runtime.delivery_stage import WorkflowStageMiddleware
-from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.implementation_progress import (
+from zeekagent.modules.agent.internal.planning.implementation_progress import (
     ImplementationProgressMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+from zeekagent.modules.agent.internal.tasks.task_verification_policy import task_policy
+from zeekagent.modules.agent.internal.tools.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.verification.primary_requirements import closure_requirements
 from zeekagent.modules.agent.internal.verification.verification_context import (
     primary_finalization,
@@ -44,7 +44,7 @@ from zeekagent.modules.execution.api.run_inputs import RunInputService
 from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
+    from zeekagent.modules.agent.internal.tasks.agent_task_tools import AgentTaskTools
 
 
 class RepairCoordinationState(CoordinationProgressState):
@@ -166,7 +166,7 @@ class RepairRunner:
         )
         task_middleware: list[AgentMiddleware[Any, Any, Any]] = []
         if self.task_coordinator is not None and not self.parent.configuration.single_agent:
-            from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskEventsMiddleware
+            from zeekagent.modules.agent.internal.tasks.task_mailbox import TaskEventsMiddleware
 
             task_middleware.append(
                 TaskEventsMiddleware(
@@ -223,7 +223,7 @@ class RepairRunner:
                     await self.task_coordinator.barrier()
                     return {"tasks_complete": True}
             cursor = state.get("task_event_cursor", 0)
-            from zeekagent.modules.agent.internal.runtime.task_mailbox import task_events
+            from zeekagent.modules.agent.internal.tasks.task_mailbox import task_events
 
             events = await task_events(
                 self.task_coordinator.repository,

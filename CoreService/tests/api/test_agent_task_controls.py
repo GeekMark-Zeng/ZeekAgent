@@ -12,7 +12,7 @@ from zeekagent.domain.runs import RunConfiguration
 from zeekagent.modules.agent.internal.application.task_message_delivery import (
     confirm_pending_messages,
 )
-from zeekagent.modules.agent.internal.runtime.task_mailbox import TaskMailboxState
+from zeekagent.modules.agent.internal.tasks.task_mailbox import TaskMailboxState
 from zeekagent.modules.storage.internal.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.modules.storage.internal.persistence.development_repository import (
