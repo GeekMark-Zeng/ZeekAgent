@@ -16,7 +16,7 @@ reviewed: 2026-12-19
 | 服务行为 | `npm run core:test -- -q tests/api/test_hyperagent_milestones.py` |
 | HTTP 契约 | `npm run check:contracts` 和 `npm run test:contracts` |
 | 文档 | `npm run test:docs` 和 `npm run check:docs` |
-| 桌面发行 | `npm run desktop:pack` 和 `npm run test:windows-package` |
+| 桌面发行 | `npm run desktop:pack` 包含 Windows 包检查。再运行 `npm run test:sidecar` 核对隔离、进程监管和 SDK 迁移。 |
 
 ### 验证真实桌面
 

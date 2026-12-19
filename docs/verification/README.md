@@ -16,7 +16,7 @@ Start with the smallest meaningful test for a change. For defects, reproduce the
 | Server behavior | `npm run core:test -- -q tests/api/test_hyperagent_milestones.py` |
 | HTTP contract | `npm run check:contracts` and `npm run test:contracts` |
 | Documentation | `npm run test:docs` and `npm run check:docs` |
-| Desktop release | `npm run desktop:pack` and `npm run test:windows-package` |
+| Desktop release | `npm run desktop:pack` checks the Windows package. Follow with `npm run test:sidecar` for isolation, process supervision and SDK relocation. |
 
 ### Validate the real desktop
 

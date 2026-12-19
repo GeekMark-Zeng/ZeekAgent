@@ -25,7 +25,7 @@ reviewed: 2026-12-19
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-19 | 51c95db84889 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 9734d27c89a6 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-19 | 9773da9c6a38 |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-19 | 7fe024905872 |
 
 ## guides
 
@@ -87,5 +87,5 @@ reviewed: 2026-12-19
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-19 | 9c631cd9b4b4 |
-| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-19 | cfb38dc063e4 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-19 | bc6cd74164b1 |
+| [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-19 | fe3c2febdf95 |

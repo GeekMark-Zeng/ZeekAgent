@@ -22,6 +22,8 @@ reviewed: 2026-12-19
 4. Reuse a receipt only when its inputs, ownership, scope, environment and capture policy still match. Run missing checks after edits. Keep independent review where mandated.
 5. Report what passed, what remains uncertain and where the user can inspect the result.
 
+[CLI evidence](../../core/verification/cli_transaction_evidence.py) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, a command builder can iterate over `**options` with a single list extension per iteration. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
+
 ### Expensive measurements
 
 Keep benchmarks separately runnable. For recognized unit tests in minimal mode, `test_sets.quick` omits measurement and `test_sets.benchmark` selects it. During automatic repair an identical isolated Python unittest measurement can return its existing successful receipt. Check `reused_measurement` and `new_process_started`. Request `remeasure=true` for a fresh sample. Mixed runs, changed input, failed receipts and independent review retain their own execution paths.

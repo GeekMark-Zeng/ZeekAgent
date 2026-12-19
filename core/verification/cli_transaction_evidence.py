@@ -441,6 +441,26 @@ def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
     for statement in method.body[1:-1]:
         if isinstance(statement, ast.If) and not statement.orelse and len(statement.body) == 1:
             statement = statement.body[0]
+        elif isinstance(statement, ast.For):
+            # A **kwargs loop may add a suffix but neither target may rebind the command.
+            iterator = statement.iter
+            if not (
+                method.args.kwarg
+                and isinstance(iterator, ast.Call)
+                and not iterator.args
+                and not iterator.keywords
+                and isinstance(iterator.func, ast.Attribute)
+                and iterator.func.attr == "items"
+                and isinstance(iterator.func.value, ast.Name)
+                and iterator.func.value.id == method.args.kwarg.arg
+                and isinstance(statement.target, ast.Tuple)
+                and len(statement.target.elts) == 2
+                and all(isinstance(t, ast.Name) and t.id != name for t in statement.target.elts)
+                and not statement.orelse
+                and len(statement.body) == 1
+            ):
+                return None
+            statement = statement.body[0]
         if not (
             isinstance(statement, ast.AugAssign)
             and isinstance(statement.target, ast.Name)

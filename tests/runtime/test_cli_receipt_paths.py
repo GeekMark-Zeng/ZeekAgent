@@ -84,6 +84,37 @@ def test_returned_argv_can_append_options_but_cannot_switch_prefix(mutation):
 
 
 @pytest.mark.parametrize(
+    "loop, accepted",
+    [
+        (
+            "for name, value in options.items(): args += ['--' + name.replace('_', '-'), value]",
+            True,
+        ),
+        ("for args, value in options.items(): args += [value]", False),
+        ("for name, value in options.items(): args[1] = value", False),
+        ("for name, value in options.items(): args += [change(args)]", False),
+        ("for name, value in options.items(): args += [(args := value)]", False),
+        ("for name, value in options.items(): args += [value]\n        else: args = []", False),
+        ("for name, value in options.items(): args += [value]\n        args.reverse()", False),
+    ],
+)
+def test_cli_command_builder_only_appends_keyword_options_to_a_fixed_prefix(loop, accepted):
+    helper = f"""    def cmd(self, op, data=None, **options):
+        args = [sys.executable, '-B', ENTRY, '--db', self.db, op]
+        if data is not None: args += ['--data', data]
+        {loop}
+        return args
+    def call(self, op, **options):
+        return subprocess.run(self.cmd(op, **options), capture_output=True)"""
+    value = witness(
+        helper=helper,
+        body="""        self.call('book', data='example')
+        result = self.call('day', date='2026-12-19')""",
+    )
+    assert value == (("project/rooms.py", 2) if accepted else None)
+
+
+@pytest.mark.parametrize(
     "change",
     [
         "",
