@@ -1,6 +1,6 @@
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { openNoticeWorkspace } from "./workspace-navigation";
 

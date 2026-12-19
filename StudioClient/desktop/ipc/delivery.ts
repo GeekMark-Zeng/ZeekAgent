@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { BridgeEvent } from "../../src/bridge/protocol";
+import type { BridgeEvent } from "../../packages/client-sdk/protocol";
 
 export interface Delivery<T = BridgeEvent> { event: T; sequence: number; epoch: string }
 export class AcknowledgedDelivery<T = BridgeEvent> {

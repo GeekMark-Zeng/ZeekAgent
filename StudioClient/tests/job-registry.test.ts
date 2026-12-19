@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { it, expect, beforeEach } from "vitest";
-import { JobRegistry } from "../src/state/job-registry";
+import { JobRegistry } from "../packages/client-core/job-registry";
 beforeEach(() => localStorage.clear());
 it("restores observed jobs only for the matching CoreService endpoint", () => {
   const first = new JobRegistry();

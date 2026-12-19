@@ -6,8 +6,8 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
-import { ServiceError } from "../../bridge/protocol";
+} from "../../../packages/client-core/records";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { request } from "../../bridge/channel-client";
 import { Localized, useTranslation } from "../../i18n";
 import { Button, Field, IconButton } from "../../ui";

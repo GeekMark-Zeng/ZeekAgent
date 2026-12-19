@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { ActionDialog } from "../src/features/shared/ActionDialog";
 import { PreferencesProvider } from "../src/preferences";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { RunFailureNotice } from "../src/features/conversation/RunFailureNotice";
 import { translate } from "../src/i18n";
 import { ClientTestContext, clientContext } from "./client-test-context";

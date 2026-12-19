@@ -1,5 +1,5 @@
 import { request } from "../../bridge/channel-client";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { compactRequirement } from "./RequirementText";
 import { pendingWorkspaceResults, readWorkspaceAnswers } from "./delivery-answers";
 import { peerEvidence } from "./workspace-evidence";

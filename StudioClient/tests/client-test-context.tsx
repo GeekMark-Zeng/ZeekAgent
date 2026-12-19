@@ -1,12 +1,13 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { Context, type ClientContext } from "../src/state/client-context";
-import { CoreApi } from "../src/state/api";
+import { CoreApi } from "../packages/client-core/api";
 export function clientContext(
   overrides: Partial<ClientContext> = {},
 ): ClientContext {
   return {
-    api: new CoreApi(),
+    api: new CoreApi((...args) => sendServiceRequest(...args)),
     page: "sessions",
     navigate: vi.fn(),
     selectedSessionId: "s1",

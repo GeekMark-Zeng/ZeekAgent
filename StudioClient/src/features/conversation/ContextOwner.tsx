@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useClient } from "../../state/client-context";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { Button, Glyph } from "../../ui";
 import {

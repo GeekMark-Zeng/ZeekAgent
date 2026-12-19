@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { request } from "../src/bridge/channel-client";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
 import { PreferencesProvider } from "../src/preferences";
 import { useQuery } from "../src/state/queries";

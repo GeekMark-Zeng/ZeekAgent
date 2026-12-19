@@ -1,14 +1,15 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { afterEach, expect, it, vi } from "vitest";
-import { CoreApi } from "../src/state/api";
-import { EventRefresh } from "../src/state/event-refresh";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import { CoreApi } from "../packages/client-core/api";
+import { EventRefresh } from "../packages/client-core/event-refresh";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 afterEach(() => vi.resetAllMocks());
 
 it("marks hidden task changes stale only after their own committed file notification", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const options = { path: { session_id: "s1" }, query: { limit: 200 } };
   api.set("getSessionFileChanges", options, { run_id: "old", files: [] });
   const refresh = new EventRefresh(api);
@@ -43,7 +44,7 @@ it("marks hidden task changes stale only after their own committed file notifica
 });
 
 it("invalidates only the selected task's changes on its confirmed file event", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const selected = { path: { run_id: "selected" }, query: { limit: 200 } };
   const other = { path: { run_id: "other" }, query: { limit: 200 } };
   api.set("getRunChanges", selected, { files: [] });
@@ -63,7 +64,7 @@ it("invalidates only the selected task's changes on its confirmed file event", a
 });
 
 it("does not refresh file views for unrelated service refreshes", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const options = { path: { workspace_id: "w1" }, query: { limit: 200 } };
   api.set("getWorkspaceGitChanges", options, { files: [] });
   const unwatch = api.watch("getWorkspaceGitChanges", options);

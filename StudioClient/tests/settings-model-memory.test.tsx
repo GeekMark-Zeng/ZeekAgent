@@ -11,7 +11,7 @@ import {
 import { ModelAssignments } from "../src/features/settings/ModelAssignments";
 import { MemorySettings } from "../src/features/settings/MemorySettings";
 import { PreferencesProvider } from "../src/preferences";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const providers = [

@@ -1,4 +1,4 @@
-import type { ServiceRequest } from "../../src/bridge/protocol";
+import type { ServiceRequest } from "../../packages/client-sdk/protocol";
 
 // Keep control traffic and long-lived streams out of the ordinary request pool.
 export const transportCapacity = {

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, type IconName } from "../../ui";
 import { permissionLabels } from "./permission-options";
 import { optionName } from "./schema-presentation";

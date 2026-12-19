@@ -13,7 +13,7 @@ import {
   text,
   number,
   type RecordValue,
-} from "../../src/state/records";
+} from "../../packages/client-core/records";
 
 async function modelFixture() {
   const requests: RecordValue[] = [];

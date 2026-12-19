@@ -4,7 +4,7 @@ import {
   type ProviderRuntimeInfo,
 } from "../../bridge/provider-runtime-client";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Field } from "../../ui";
 import { Localized } from "../../i18n";
 import {

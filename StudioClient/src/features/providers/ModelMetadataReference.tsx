@@ -1,5 +1,5 @@
 import { Localized, useTranslation } from "../../i18n";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 
 const fieldLabels: Record<string, string> = {

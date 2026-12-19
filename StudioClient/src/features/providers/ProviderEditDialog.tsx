@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 import { Localized } from "../../i18n";
 import { ProviderEditorDialog } from "./ProviderEditorDialog";

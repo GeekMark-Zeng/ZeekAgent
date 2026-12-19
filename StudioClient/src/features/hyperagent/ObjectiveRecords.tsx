@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useQuery } from "../../state/queries";
-import { number, record, records as recordList, text, type RecordValue } from "../../state/records";
+import { number, record, records as recordList, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 import { CoordinationBasis } from "./CoordinationContext";
 import { DeliveryReceipt } from "./DeliveryReceipt";

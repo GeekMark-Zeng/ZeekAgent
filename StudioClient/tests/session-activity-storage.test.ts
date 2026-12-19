@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { SessionActivityRegistry } from "../src/state/session-activity";
+import { SessionActivityRegistry } from "../packages/client-core/session-activity";
 
 afterEach(() => localStorage.clear());
 const run = {

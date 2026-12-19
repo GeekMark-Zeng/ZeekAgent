@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Glyph } from "../../ui";
 import { Localized } from "../../i18n";
-import type { RecordValue } from "../../state/records";
+import type { RecordValue } from "../../../packages/client-core/records";
 import { SettingControl, type SettingSpec } from "./SettingControl";
 import { serviceSections } from "./service-settings-sections";
 import { matchesSettingsQuery } from "./settings-navigation";

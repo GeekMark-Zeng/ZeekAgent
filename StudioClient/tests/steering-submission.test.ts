@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { SteeringSubmission } from "../src/features/conversation/steering-submission";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));

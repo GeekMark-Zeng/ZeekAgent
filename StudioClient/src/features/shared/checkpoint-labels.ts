@@ -1,4 +1,4 @@
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 
 const positions: Record<string, string> = {
   context: "Preparing context",

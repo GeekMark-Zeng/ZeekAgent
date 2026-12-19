@@ -3,7 +3,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 
 export type MessageQuote = { message_id: string; excerpt: string; objective_id?: string; source_task_id?: string };

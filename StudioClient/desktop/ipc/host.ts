@@ -46,7 +46,7 @@ import type {
   BridgeEvent,
   ConnectionMode,
   ServiceRequest,
-} from "../../src/bridge/protocol";
+} from "../../packages/client-sdk/protocol";
 import { readTransferredState } from "../main/state-transfer";
 import { AcknowledgedDelivery } from "./delivery";
 import { MenuWindows } from "../main/menus";

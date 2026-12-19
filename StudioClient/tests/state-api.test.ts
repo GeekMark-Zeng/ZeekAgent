@@ -1,9 +1,10 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => transport);
-import { CoreApi } from "../src/state/api";
-import { EventRefresh } from "../src/state/event-refresh";
-import { ServiceError } from "../src/bridge/protocol";
+import { CoreApi } from "../packages/client-core/api";
+import { EventRefresh } from "../packages/client-core/event-refresh";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import {
   validateBody,
   editableValues,
@@ -21,7 +22,7 @@ beforeEach(() => {
 });
 describe("CoreService resource cache", () => {
   it("restores the visible depth atomically when an older directory cursor expires", async () => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const items = Array.from({ length: 250 }, (_, n) => ({ id: "s" + n }));
     const initial = { items, snapshot_cursor: "old", next_cursor: "old-end" };
     api.set("listSessions", {}, initial);
@@ -49,7 +50,7 @@ describe("CoreService resource cache", () => {
   });
 
   it("shares a pending directory page across subscribers and rejects overlapping items", async () => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const initial = { items: [{ id: "w1" }], snapshot_cursor: "same", next_cursor: "2" };
     api.set("listWorkspaces", {}, initial);
     transport.request.mockResolvedValueOnce(response({ ...initial, next_cursor: "3" }));
@@ -67,7 +68,7 @@ describe("CoreService resource cache", () => {
     ["legacy", undefined, 10, 2],
   ] as const)("reconciles a %s notice arriving during the foreground read", async (_, epoch, sequence, reads) => {
     vi.useFakeTimers();
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const refresh = new EventRefresh(api);
     try {
       const options = { query: { conversation_id: "chat", include_event_position: true } };
@@ -101,7 +102,7 @@ describe("CoreService resource cache", () => {
   });
 
   it.each(["watch", "listener"])("releases the last message body when the %s leaves first", async (first) => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = { path: { message_id: "pinned" } };
     const key = api.key("getMessage", options);
     const unwatch = api.watch("getMessage", options);
@@ -122,7 +123,7 @@ describe("CoreService resource cache", () => {
   });
 
   it("notifies only observers of the changed query while retaining connection reset notifications", () => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const first = { path: { session_id: "billing" } };
     const second = { path: { session_id: "audit" } };
     const billing = vi.fn(), audit = vi.fn(), global = vi.fn();
@@ -145,7 +146,7 @@ describe("CoreService resource cache", () => {
     { database_epoch: "current", version: 4 },
     { database_epoch: "restored", version: 1 },
   ])("keeps the newer workspace policy when an earlier pause arrives late (%j)", async (newer) => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const path = { workspace_id: "ledger" };
     const original = { workspace_id: "ledger", database_epoch: "current", version: 2, intake: "inherit" };
     api.set("getHyperWorkspacePolicy", { path }, original);
@@ -162,7 +163,7 @@ describe("CoreService resource cache", () => {
     expect(api.snapshot(api.key("getHyperWorkspacePolicy", { path })).data).toEqual(latest);
   });
   it.each([403, 409])("cannot redisplay a rejected operation while retrying its exact source (%i)", async (status) => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = {
       path: { session_id: "desk", run_id: "packing", operation_id: "browser" },
       query: { version: 3, generation: 1, database_epoch: "original", action_digest: "frozen" },
@@ -184,7 +185,7 @@ describe("CoreService resource cache", () => {
     expect(api.snapshot(key).data).toEqual({ id: "browser", status: "unknown" });
   });
   it("refreshes a local run resolution without reloading unrelated open resources", async () => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     for (const operation_id of ["reviewed", "other"]) {
       api.watch("getOperation", { path: { operation_id } });
     }
@@ -210,7 +211,7 @@ describe("CoreService resource cache", () => {
           finish = resolve;
         }),
     );
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = { path: { session_id: "s1" }, query: { after_version: 1 } };
     const pending = api.read("listSessionContexts", options);
     api.evict("listSessionContexts", options);
@@ -221,7 +222,7 @@ describe("CoreService resource cache", () => {
     ).toBeUndefined();
   });
   it("keeps a cached query while another component still watches it", () => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = { path: { session_id: "s1" } };
     api.set("getSession", options, { id: "s1" });
     const unwatch = api.watch("getSession", options);
@@ -240,7 +241,7 @@ describe("CoreService resource cache", () => {
       transport.request.mockImplementation(
         () => new Promise((resolve) => requests.push(resolve)),
       );
-      const api = new CoreApi();
+      const api = new CoreApi((...args) => sendServiceRequest(...args));
       const options = { path: { session_id: "s1" } };
       const oldRead = api.read("getSession", options);
       api.evict("getSession", options);
@@ -273,7 +274,7 @@ describe("CoreService resource cache", () => {
           complete = resolve;
         }),
     );
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const pending = api.mutate("createSessionFromMessage", {
       body: {
         workspace_id: null,
@@ -287,14 +288,14 @@ describe("CoreService resource cache", () => {
   });
   it("does not poll completed one-off reads when unrelated events arrive", async () => {
     transport.request.mockResolvedValue(response({ id: "artifact" }));
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     await api.read("getArtifact", { path: { artifact_id: "artifact" } });
     api.refresh();
     expect(transport.request).toHaveBeenCalledTimes(1);
   });
   it("does not reuse an old ETag when a mutation replaces the cached resource", async () => {
     transport.request.mockResolvedValue(response({ id: "s1", version: 1 }));
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = { path: { session_id: "s1" } };
     await api.read("getSession", options);
     api.set("getSession", options, { id: "s1", version: 2 });
@@ -309,7 +310,7 @@ describe("CoreService resource cache", () => {
         complete = resolve;
       }),
     );
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const options = { path: { session_id: "s1" } };
     const pending = api.read("getSession", options);
     api.set("getSession", options, { id: "s1", version: 2 });
@@ -336,7 +337,7 @@ describe("CoreService resource cache", () => {
           snapshot_cursor: "snapshot-1",
         }),
       );
-    const rows = await new CoreApi().list("listSessions", {
+    const rows = await new CoreApi((...args) => sendServiceRequest(...args)).list("listSessions", {
       query: { workspace_id: "w1", archived: false },
     });
     expect(rows.map((row) => row.id)).toEqual(["s1", "s2"]);
@@ -359,7 +360,7 @@ describe("CoreService resource cache", () => {
         complete = resolve;
       }),
     );
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const pending = api.read("listSessions");
     api.clear();
     complete(response({ items: [{ id: "old-service" }] }));
@@ -373,7 +374,7 @@ describe("CoreService resource cache", () => {
     transport.request.mockResolvedValue(
       response({ id: "s1", title: "Current" }),
     );
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     await Promise.all([
       api.read("getSession", { path: { session_id: "s1" } }),
       api.read("getSession", { path: { session_id: "s1" } }),
@@ -385,7 +386,7 @@ describe("CoreService resource cache", () => {
   });
   it("refuses external snapshot links", async () => {
     await expect(
-      new CoreApi().follow("https://example.com/api/v1/sessions"),
+      new CoreApi((...args) => sendServiceRequest(...args)).follow("https://example.com/api/v1/sessions"),
     ).rejects.toThrow("CoreService API");
     expect(transport.request).not.toHaveBeenCalled();
   });

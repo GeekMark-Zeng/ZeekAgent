@@ -9,7 +9,7 @@ import {
   sourceLabel,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, Badge, IconButton, Tabs, Toggle } from "../../ui";
 import { ProviderMark } from "./ProviderMark";
 import { Localized } from "../../i18n";

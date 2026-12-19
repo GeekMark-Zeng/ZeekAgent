@@ -1,14 +1,15 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { chooseDirectory } from "../src/bridge/channel-client";
-import { ServiceError } from "../src/bridge/protocol";
-import { CoreApi } from "../src/state/api";
+import { ServiceError } from "../packages/client-sdk/protocol";
+import { CoreApi } from "../packages/client-core/api";
 import { openWorkspace } from "../src/features/workspaces/open-workspace";
 
 vi.mock("../src/bridge/channel-client", () => ({ chooseDirectory: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 function setup(path: string | null) {
   vi.mocked(chooseDirectory).mockResolvedValue(path);
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const list = vi.spyOn(api, "list").mockResolvedValue([]);
   const mutate = vi
     .spyOn(api, "mutate")

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession } from "./state/queries";
-import { nameOf } from "./state/records";
+import { nameOf } from "../packages/client-core/records";
 import { usePreferences } from "./preferences";
 import { Localized, useTranslation } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
@@ -25,7 +25,7 @@ import { useRecentWorkspace } from "./features/workspaces/use-recent-workspace";
 import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
-import { resourceUnavailable } from "./state/resource-errors";
+import { resourceUnavailable } from "../packages/client-core/resource-errors";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useResponsiveExplorer } from "./layout/use-responsive-explorer";
 import { ResizableExplorer } from "./layout/ResizableExplorer";

@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { number, record } from "../../state/records";
+import { number, record } from "../../../packages/client-core/records";
 
 export function ExecutionCapacity({ snapshot, proposedLimit }: { snapshot: unknown; proposedLimit?: number }) {
   const t = useTranslation();

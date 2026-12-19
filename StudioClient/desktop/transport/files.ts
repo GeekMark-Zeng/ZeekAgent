@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { lookup } from "mime-types";
-import type { ServiceResponse } from "../../src/bridge/protocol";
+import type { ServiceResponse } from "../../packages/client-sdk/protocol";
 import { CoreClient } from "./http";
 import { cancelled, failure } from "./errors";
 import type { EventSink } from "./sse";

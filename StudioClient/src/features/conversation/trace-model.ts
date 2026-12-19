@@ -1,11 +1,11 @@
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import {
   number,
   record,
   records,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { contextAgentName } from "./context-owners";
 import { contextPreview, contextStatus } from "./trace-context";
 import {

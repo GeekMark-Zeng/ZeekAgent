@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
-import { nameOf, record, text, type RecordValue } from "../../state/records";
+import { nameOf, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { schemas } from "../../contracts/schemas";
 import { SchemaFields } from "../shared/SchemaFields";
 import { LoadMore } from "../shared/LoadMore";

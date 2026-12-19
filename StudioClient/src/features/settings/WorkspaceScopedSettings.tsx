@@ -8,7 +8,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Badge, Button, Field } from "../../ui";
 import { WorkspaceProfile } from "./WorkspaceProfile";
 import { CoordinationAvailability } from "./CoordinationAvailability";

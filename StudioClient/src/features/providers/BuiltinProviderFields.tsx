@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Field, Glyph } from "../../ui";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Localized } from "../../i18n";
 import { ProviderCreateFields } from "./ProviderCreateFields";
 import {

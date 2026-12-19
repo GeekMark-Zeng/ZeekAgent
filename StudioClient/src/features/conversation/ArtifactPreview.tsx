@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { request, downloadFile } from "../../bridge/channel-client";
 import { useQuery } from "../../state/queries";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import { useClient } from "../../state/client-context";

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
 import { PreferencesProvider } from "../src/preferences";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { conversationEntries } from "../src/features/conversation/conversation-activity";
 import { buildTrace } from "../src/features/conversation/trace-model";

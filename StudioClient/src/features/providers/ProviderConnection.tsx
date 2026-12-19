@@ -5,9 +5,9 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { useClient } from "../../state/client-context";
-import { captureConnection } from "../../state/service-scope";
+import { captureConnection } from "../../../packages/client-core/service-scope";
 import { Button, Field } from "../../ui";
 import { request } from "../../bridge/channel-client";
 import { Localized } from "../../i18n";

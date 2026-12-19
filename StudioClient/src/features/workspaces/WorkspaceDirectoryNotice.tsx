@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { chooseDirectory } from "../../bridge/channel-client";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { useClient } from "../../state/client-context";
-import { record, text, versionHeaders } from "../../state/records";
+import { record, text, versionHeaders } from "../../../packages/client-core/records";
 import { Button, Field, Glyph, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";

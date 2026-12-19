@@ -1,5 +1,5 @@
 import type { ClientContext, ConversationSource } from "../../state/client-context";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function openNoticeWorkspace(client: ClientContext, source: RecordValue) {
   const kind = text(source.kind);

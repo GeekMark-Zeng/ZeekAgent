@@ -1,4 +1,4 @@
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { taskStatus, verificationOutcome } from "./task-status";
 
 export function agentExecutionStatus(

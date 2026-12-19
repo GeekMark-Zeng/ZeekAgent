@@ -1,8 +1,8 @@
 import { Fragment } from "react";
 import type { DeliveryChange } from "../changes/use-change-overview";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
-import type { ServiceEvent } from "../../bridge/protocol";
+import { text, type RecordValue } from "../../../packages/client-core/records";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
 import { CompactConversationMessages } from "./CompactConversationMessages";

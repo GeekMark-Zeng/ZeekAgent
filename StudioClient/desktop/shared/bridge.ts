@@ -3,7 +3,7 @@ import type {
   ConnectionMode,
   ErrorDetail,
   ServiceRequest,
-} from "../../src/bridge/protocol";
+} from "../../packages/client-sdk/protocol";
 import type { RuntimeRequest } from "../service/provider-runtime";
 import type { Subscription } from "../transport/sse";
 import type { DesktopMenus } from "./menus";

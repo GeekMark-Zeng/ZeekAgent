@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { ActivityStatus } from "../conversation/ActivityStatus";
 import { HyperMessage, UserInstruction } from "./CoordinationTranscript";

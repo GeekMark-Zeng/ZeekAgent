@@ -20,7 +20,7 @@ import {
   supportsModelDiscovery,
   targetOptions,
 } from "../src/features/providers/provider-options";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),
   desktopAvailable: () => false,

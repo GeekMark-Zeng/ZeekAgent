@@ -1,12 +1,13 @@
+import { request as sendServiceRequest } from "../../src/bridge/channel-client";
 import { createRoot } from "react-dom/client";
 import { SessionNavigation } from "../../src/features/conversation/SessionNavigation";
 import { Context, type ClientContext } from "../../src/state/client-context";
-import { CoreApi } from "../../src/state/api";
+import { CoreApi } from "../../packages/client-core/api";
 import { useQuery } from "../../src/state/queries";
-import type { ServiceRequest } from "../../src/bridge/protocol";
+import type { ServiceRequest } from "../../packages/client-sdk/protocol";
 import "../../src/styles.css";
 
-const api = new CoreApi();
+const api = new CoreApi((...args) => sendServiceRequest(...args));
 const folders = [
   { id: "w1", name: "Earlier" },
   { id: "w2", name: "Later" },

@@ -1,5 +1,5 @@
 import { CodeBlock, MarkdownMessage } from "../../MarkdownMessage";
-import { record, records, text, nameOf } from "../../state/records";
+import { record, records, text, nameOf } from "../../../packages/client-core/records";
 import { Badge, Button } from "../../ui";
 import { downloadFile, openExternal } from "../../bridge/channel-client";
 import { useClient } from "../../state/client-context";

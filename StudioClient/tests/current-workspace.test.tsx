@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CurrentWorkspace } from "../src/features/workspaces/CurrentWorkspace";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { request } from "../src/bridge/channel-client";
 import { translate } from "../src/i18n";
 

@@ -7,8 +7,8 @@ import {
   record,
   text,
   type RecordValue,
-} from "../../state/records";
-import { resourceUnavailable } from "../../state/resource-errors";
+} from "../../../packages/client-core/records";
+import { resourceUnavailable } from "../../../packages/client-core/resource-errors";
 
 type SearchPage = {
   query: string;

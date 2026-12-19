@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { type Schema } from "../../contracts/schema-values";
 import { useTranslation } from "../../i18n";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { Field, Toggle } from "../../ui";
 import { fieldHint, fieldIcon, isMultiline } from "./schema-presentation";
 import { SchemaSelect } from "./SchemaSelect";

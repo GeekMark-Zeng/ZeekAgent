@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { instructionEntries } from "./ConversationInstruction";
 import { conversationTimeline, type Entry } from "./coordination-timeline";

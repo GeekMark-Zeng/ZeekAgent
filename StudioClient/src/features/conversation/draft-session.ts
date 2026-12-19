@@ -1,6 +1,6 @@
-import type { CoreApi } from "../../state/api";
-import { ServiceError } from "../../bridge/protocol";
-import { record, text, type RecordValue } from "../../state/records";
+import type { CoreApi } from "../../../packages/client-core/api";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 function creationWasRejected(error: unknown): boolean {
   if (!(error instanceof ServiceError)) return false;

@@ -7,7 +7,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { JobMonitor } from "../shared/JobMonitor";

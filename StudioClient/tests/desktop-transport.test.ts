@@ -18,7 +18,7 @@ import {
 import { SseDecoder } from "../desktop/transport/sse";
 import { networkError } from "../desktop/transport/errors";
 import { createDirectTransport } from "../desktop/transport/service";
-import type { ServiceRequest } from "../src/bridge/protocol";
+import type { ServiceRequest } from "../packages/client-sdk/protocol";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {

@@ -1,6 +1,6 @@
 import { useTranslation } from "../../i18n";
 import { useClient, type ClientContext } from "../../state/client-context";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 
 export function openBrowserReport(client: ClientContext, task: RecordValue, report: RecordValue) {

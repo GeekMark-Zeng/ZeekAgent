@@ -3,7 +3,7 @@ import {
   conversationEntries,
   type ActivityGroup,
 } from "../src/features/conversation/conversation-activity";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 
 function call(
   id: string,

@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 import { QueryError } from "./QueryError";
 import { activityAppearance, activityLabels } from "./work-item-activity";

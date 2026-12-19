@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 
 const reviewIssues: Record<string, string> = {
   synthesis_incorrect_fact: "A finding conflicts with the workspace evidence",

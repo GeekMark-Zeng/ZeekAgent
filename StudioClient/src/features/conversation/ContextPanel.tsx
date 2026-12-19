@@ -5,7 +5,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Badge, Button, Glyph } from "../../ui";
 import { Localized } from "../../i18n";
 import type { ContextOwnerState } from "./ContextOwner";

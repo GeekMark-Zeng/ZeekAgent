@@ -1,4 +1,4 @@
-import { ServiceError, type ErrorDetail } from "../../src/bridge/protocol";
+import { ServiceError, type ErrorDetail } from "../../packages/client-sdk/protocol";
 
 export function failure(
   code: string,

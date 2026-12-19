@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, IconButton } from "../../ui";
 import { openWorkspace } from "./open-workspace";
 

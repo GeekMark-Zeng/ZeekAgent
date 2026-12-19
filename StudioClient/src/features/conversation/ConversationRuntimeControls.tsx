@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { MenuSelect } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
 

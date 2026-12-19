@@ -1,6 +1,6 @@
 import { Field, Glyph, type IconName } from "../../ui";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { configuredModels } from "../providers/model-profiles";
 import { Localized } from "../../i18n";
 import { SettingsReferencePicker } from "./SettingsReferencePicker";

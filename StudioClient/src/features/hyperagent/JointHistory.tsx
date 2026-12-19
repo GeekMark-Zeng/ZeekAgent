@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { downloadFile } from "../../bridge/channel-client";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 import { BrowserReportLink } from "./BrowserReportLink";

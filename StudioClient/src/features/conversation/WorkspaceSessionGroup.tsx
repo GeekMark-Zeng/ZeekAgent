@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { FolderDisclosureIcon } from "../shared/FolderDisclosureIcon";
 import { WorkspaceActions } from "../workspaces/WorkspaceActions";

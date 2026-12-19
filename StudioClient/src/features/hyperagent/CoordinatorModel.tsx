@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, text } from "../../state/records";
+import { number, text } from "../../../packages/client-core/records";
 import { configuredModels } from "../providers/model-profiles";
 import { MenuSelect } from "../shared/MenuSelect";
 

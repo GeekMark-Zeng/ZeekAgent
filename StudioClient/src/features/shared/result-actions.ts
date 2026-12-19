@@ -5,7 +5,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 export function previewAction(
   operation: OperationId,
   result: RecordValue,

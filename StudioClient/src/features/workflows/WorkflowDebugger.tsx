@@ -9,7 +9,7 @@ import {
   number,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Badge, Button, Field, Glyph } from "../../ui";
 import { DataView } from "../shared/DataView";
 import { SchemaFields } from "../shared/SchemaFields";

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 import type { OpenNoticeObjective } from "./coordination-notices";
 import { resolveWorkspaceChoice, workspaceReply } from "./WorkspaceTargets";

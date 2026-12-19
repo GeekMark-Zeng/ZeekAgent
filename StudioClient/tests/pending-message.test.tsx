@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { ConversationPage } from "../src/features/conversation/ConversationPage";
 import { PreferencesProvider } from "../src/preferences";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { ReactNode } from "react";
 

@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { agentExecutionStatus } from "./agent-execution-status";

@@ -1,6 +1,7 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { expect, it } from "vitest";
 import { getOperation, validateBody } from "../src/contracts/schema-tools";
-import { CoreApi } from "../src/state/api";
+import { CoreApi } from "../packages/client-core/api";
 
 const message = {
   workspace_id: null,
@@ -39,7 +40,7 @@ it("accepts unbound image artifacts and specialist mentions for the first messag
 });
 
 it("keeps title usage separate, preserves unknown values, and clears it on connection change", () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const result = {
     session: { id: "s1", title: "Server title", version: 1 },
     run: { run_id: "r1", version: 7 },

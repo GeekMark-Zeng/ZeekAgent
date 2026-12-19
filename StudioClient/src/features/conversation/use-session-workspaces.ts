@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useClient } from "../../state/client-context";
-import { number, record, text, type RecordValue } from "../../state/records";
-import type { QueryState } from "../../state/api";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
+import type { QueryState } from "../../../packages/client-core/api";
 
 export function useSessionWorkspaces(
   sessions: RecordValue[],

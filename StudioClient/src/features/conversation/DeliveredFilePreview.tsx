@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { downloadFile, request } from "../../bridge/channel-client";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 

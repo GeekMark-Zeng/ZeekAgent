@@ -1,6 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { BrowserReportLink } from "./BrowserReportLink";

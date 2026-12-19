@@ -1,4 +1,4 @@
-import { request } from "../bridge/channel-client";
+import type { Request } from "../client-sdk/transport";
 import { record, records, type RecordValue } from "./records";
 import { snapshotExpired } from "./resource-errors";
 
@@ -20,7 +20,7 @@ function append(items: RecordValue[], seen: Set<unknown>, page: RecordValue, que
 
 // Expired snapshots cannot be mixed. Rebuild only the visible depth plus one
 // page, keeping the previous list mounted until the replacement is complete.
-async function restoreDirectory(operation: DirectoryOperation, depth: number, current: () => boolean) {
+async function restoreDirectory(request: Request, operation: DirectoryOperation, depth: number, current: () => boolean) {
   const items: RecordValue[] = [];
   const seen = new Set<unknown>();
   let page: RecordValue = {};
@@ -36,6 +36,7 @@ async function restoreDirectory(operation: DirectoryOperation, depth: number, cu
 }
 
 export async function nextDirectoryPage(
+  request: Request,
   operation: DirectoryOperation,
   initial: RecordValue,
   current: () => boolean,
@@ -47,7 +48,7 @@ export async function nextDirectoryPage(
   } catch (error) {
     if (!current()) return;
     if (!snapshotExpired(error)) throw error;
-    return restoreDirectory(operation, records(initial.items).length, current);
+    return restoreDirectory(request, operation, records(initial.items).length, current);
   }
   if (!current()) return;
   const items = records(initial.items);

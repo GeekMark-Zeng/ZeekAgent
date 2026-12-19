@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { Button, IconButton } from "../../ui";
 
 export function useCursorPage(

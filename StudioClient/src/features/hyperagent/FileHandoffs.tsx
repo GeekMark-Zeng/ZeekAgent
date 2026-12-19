@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
 import type { HyperFileHandoff } from "../../contracts/models/HyperFileHandoff";

@@ -1,4 +1,4 @@
-import type { BridgeEvent } from "../../src/bridge/protocol";
+import type { BridgeEvent } from "../../packages/client-sdk/protocol";
 
 export type StreamMessage = Extract<BridgeEvent, { type: "stream_event" }>;
 export const maxStreamBatch = 16;

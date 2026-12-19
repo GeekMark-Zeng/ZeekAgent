@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { number, record, text, type RecordValue } from "../../state/records";
-import { captureConnection } from "../../state/service-scope";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
+import { captureConnection } from "../../../packages/client-core/service-scope";
 import { forwardedInputId } from "./steering-messages";
 
 export function CoordinationAttribution({ message }: { message: RecordValue }) {

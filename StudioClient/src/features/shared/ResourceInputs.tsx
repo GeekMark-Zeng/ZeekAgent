@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { nameOf, record, records, text, type RecordValue } from "../../state/records";
+import { nameOf, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { useQuery } from "../../state/queries";
 import { IconButton } from "../../ui";
 import { useTranslation } from "../../i18n";

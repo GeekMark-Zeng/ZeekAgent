@@ -1,7 +1,7 @@
 import { chooseDirectory } from "../../bridge/channel-client";
-import { ServiceError } from "../../bridge/protocol";
-import type { CoreApi } from "../../state/api";
-import { record, text } from "../../state/records";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
+import type { CoreApi } from "../../../packages/client-core/api";
+import { record, text } from "../../../packages/client-core/records";
 
 function pathKey(path: string) {
   const windows = /^[a-z]:[/\\]|^\\\\/.test(path.toLowerCase());

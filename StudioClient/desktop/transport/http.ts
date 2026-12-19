@@ -6,7 +6,7 @@ import type { LookupFunction } from "node:net";
 import type {
   ServiceRequest,
   ServiceResponse,
-} from "../../src/bridge/protocol";
+} from "../../packages/client-sdk/protocol";
 import { prepareRequest, validateEndpoint } from "./contract";
 import { failure, networkError } from "./errors";
 import { requestLane, transportCapacity, type TransportLane } from "./capacity";

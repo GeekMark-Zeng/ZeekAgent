@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, expect, it, vi } from "vitest";
 import { HyperAgentPage } from "../src/features/hyperagent/HyperAgentPage";
 import { ConversationTurn } from "../src/features/hyperagent/ConversationTurn";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { execFile } from "node:child_process";

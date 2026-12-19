@@ -2,7 +2,7 @@ import { memo, type ReactNode } from "react";
 import { usePreferences } from "../../preferences";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { number, records, text, type RecordValue } from "../../state/records";
+import { number, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 import { CopyTextButton } from "../shared/CopyTextButton";
 import { AssignmentDetails, instructionHeading } from "../shared/WorkspaceInstruction";

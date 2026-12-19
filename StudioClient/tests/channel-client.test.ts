@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { BridgeEvent, ServiceRequest } from "../src/bridge/protocol";
+import type { BridgeEvent, ServiceRequest } from "../packages/client-sdk/protocol";
 import type {
   DesktopBridge,
   Progress,

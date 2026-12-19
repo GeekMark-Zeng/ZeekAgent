@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { useClient } from "../../state/client-context";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { TranscriptArea } from "./CoordinationTranscript";
 
 function watchForeground(change: () => void) {

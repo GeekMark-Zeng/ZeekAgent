@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Field, Toggle } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { resolveSchema } from "../../contracts/schema-values";
 import { schemas } from "../../contracts/schemas";
 import { MenuSelect } from "../shared/MenuSelect";

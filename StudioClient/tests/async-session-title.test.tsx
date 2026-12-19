@@ -13,7 +13,7 @@ import { ConversationPage } from "../src/features/conversation/ConversationPage"
 import { SessionTitleUsage } from "../src/features/conversation/SessionTitleUsage";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);

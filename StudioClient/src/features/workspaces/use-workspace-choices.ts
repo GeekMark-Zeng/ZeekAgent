@@ -1,5 +1,5 @@
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 
 export function useWorkspaceChoices(id: string, enabled = true) {
   const workspaces = useQuery("listWorkspaces", {}, enabled);

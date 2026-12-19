@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function contextDiagnostic(context: RecordValue, code: string) {
   return records(context.diagnostics).find((item) => item.code === code);

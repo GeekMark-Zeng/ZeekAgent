@@ -1,6 +1,6 @@
 import type { RequestOptions } from "../../bridge/channel-client";
-import type { CoreApi } from "../../state/api";
-import { record, records, text, type RecordValue } from "../../state/records";
+import type { CoreApi } from "../../../packages/client-core/api";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 
 export class SessionStopBlocked extends Error {}
 

@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function formatRuntime(milliseconds: number) {
   const total = Math.max(0, Math.floor(milliseconds / 1000));

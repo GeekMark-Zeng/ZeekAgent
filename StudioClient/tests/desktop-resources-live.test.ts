@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { coreFixture } from "./helpers/desktop-core-fixture";
-import { number, record, records, text } from "../src/state/records";
+import { number, record, records, text } from "../packages/client-core/records";
 
 describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
   "desktop versioned resource operations",

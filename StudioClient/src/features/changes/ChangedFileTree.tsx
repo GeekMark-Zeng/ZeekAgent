@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { usePanelVisible } from "../docking/panel-visibility";
 import { changeFileKey, type DeliveryChange } from "./use-change-overview";

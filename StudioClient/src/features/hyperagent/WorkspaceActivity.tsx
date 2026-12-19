@@ -4,7 +4,7 @@ import { MarkdownMessage } from "../../MarkdownMessage";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { AssignmentDetails, instructionHeading, WorkspaceInstruction } from "../shared/WorkspaceInstruction";
 import { resolveWorkspaceChoice, WorkspaceTargets, type WorkspaceReply } from "./WorkspaceTargets";

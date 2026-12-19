@@ -1,7 +1,7 @@
 import operationsJson from "./operations.json";
 import { schemas } from "./schemas";
 import type { OperationId } from "./operation-types";
-import { record, type RecordValue } from "../state/records";
+import { record, type RecordValue } from "../../packages/client-core/records";
 export type Schema = RecordValue;
 export interface Operation {
   id: OperationId;

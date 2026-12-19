@@ -1,4 +1,4 @@
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 export interface ScopeMigrationAttempt {
   requestId: string;

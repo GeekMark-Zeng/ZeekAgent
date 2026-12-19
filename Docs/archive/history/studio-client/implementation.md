@@ -9,6 +9,7 @@ reviewed: 2026-12-19
 
 | Change | Verified behavior |
 | --- | --- |
+| Client core | Stream recovery, projections and cache consume injected transport functions. React owns subscriptions only for the mounted view. |
 | Contract inputs | Generation and service compatibility checks read the same root contracts. |
 | Root entry | A clean isolated development profile opened in Electron. Settings loaded and the service shut down with the window. |
 | Reference generation | Both language versions derive operation and field names from the same schema. |

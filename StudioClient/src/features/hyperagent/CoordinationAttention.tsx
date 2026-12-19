@@ -1,6 +1,6 @@
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { Pager, useCoordinationPage } from "./CoordinationPage";
 import type { NoticeFocus } from "./coordination-notices";

@@ -9,7 +9,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { previewAction, previewBlocked } from "../shared/result-actions";
 

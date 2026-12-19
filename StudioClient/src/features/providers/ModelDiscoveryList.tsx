@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Localized } from "../../i18n";
 import { Glyph } from "../../ui";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 
 function creationTime(model: RecordValue) {
   const value = Date.parse(text(model.created_at));

@@ -1,9 +1,9 @@
 import type { DeliveryChange } from "../changes/use-change-overview";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { CompactConversationMessages } from "./CompactConversationMessages";
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { agentExecutionStatus } from "./agent-execution-status";
 import { AgentTaskOutput } from "./AgentTaskOutput";

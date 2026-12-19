@@ -1,5 +1,5 @@
 import { editableSchema, variants, type Schema } from "../../contracts/schema-values";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import type { IconName } from "../../ui";
 
 interface FieldSection {

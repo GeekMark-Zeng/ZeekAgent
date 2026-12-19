@@ -1,5 +1,5 @@
 import { MarkdownMessage } from "../../MarkdownMessage";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function QuestionAnswer({ block }: { block: RecordValue }) {
   const data = record(block.data);

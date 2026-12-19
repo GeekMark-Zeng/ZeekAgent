@@ -5,7 +5,7 @@ import { ClientProvider } from "../src/state/ClientProvider";
 import { useClient } from "../src/state/client-context";
 import { useQuery } from "../src/state/queries";
 import { PreferencesProvider } from "../src/preferences";
-import type { BridgeEvent, ServiceEvent } from "../src/bridge/protocol";
+import type { BridgeEvent, ServiceEvent } from "../packages/client-sdk/protocol";
 
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),

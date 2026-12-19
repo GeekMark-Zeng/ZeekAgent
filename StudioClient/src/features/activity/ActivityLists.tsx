@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { TrackedJob } from "../../state/job-registry";
+import type { TrackedJob } from "../../../packages/client-core/job-registry";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text, versionHeaders } from "../../state/records";
+import { text, versionHeaders } from "../../../packages/client-core/records";
 import { Badge, Button, Field, Glyph } from "../../ui";
 import { ApprovalCard } from "../conversation/PendingDecisions";
 import { DataView } from "../shared/DataView";

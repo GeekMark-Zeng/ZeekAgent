@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Badge, Button, Field, IconButton, Tabs } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ProviderMark } from "./ProviderMark";

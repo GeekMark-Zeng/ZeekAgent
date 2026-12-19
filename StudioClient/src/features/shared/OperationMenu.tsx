@@ -5,7 +5,7 @@ import { MenuSelect } from "./MenuSelect";
 import { operationIcon } from "./operation-icons";
 import type { OperationId } from "../../contracts/operation-types";
 import { scopedAction, versionReader } from "./operation-context";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 export function OperationMenu({
   groups,
   scope = {},

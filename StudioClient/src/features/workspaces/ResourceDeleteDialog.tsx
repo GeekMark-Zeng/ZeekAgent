@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { useClient } from "../../state/client-context";
-import { captureConnection, serviceScope } from "../../state/service-scope";
+import { captureConnection, serviceScope } from "../../../packages/client-core/service-scope";
 import {
   record,
   records,
@@ -10,7 +10,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Localized } from "../../i18n";
 import { Button, Field, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";

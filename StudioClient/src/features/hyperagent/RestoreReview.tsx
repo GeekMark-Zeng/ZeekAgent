@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
-import { number, record, text, versionHeaders, type RecordValue } from "../../state/records";
+import { number, record, text, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { Pager, useCoordinationPage } from "./CoordinationPage";

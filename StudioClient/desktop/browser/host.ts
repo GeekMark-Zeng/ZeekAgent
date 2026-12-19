@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { ServiceError } from "../../src/bridge/protocol";
+import { ServiceError } from "../../packages/client-sdk/protocol";
 import type { DiagnosticLog } from "../main/diagnostics";
 import type { StudioWindow } from "../main/window";
 import type { CoreClient } from "../transport/http";

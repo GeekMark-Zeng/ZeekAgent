@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
-import { captureConnection, serviceScope } from "../../state/service-scope";
+import { captureConnection, serviceScope } from "../../../packages/client-core/service-scope";
 import { useQuery } from "../../state/queries";
-import { nameOf, record, text, versionHeaders } from "../../state/records";
-import { ServiceError } from "../../bridge/protocol";
+import { nameOf, record, text, versionHeaders } from "../../../packages/client-core/records";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { Button, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";

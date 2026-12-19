@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { retryNotice } from "./retry-activity";
 import { forwardedInputId } from "./steering-messages";
 

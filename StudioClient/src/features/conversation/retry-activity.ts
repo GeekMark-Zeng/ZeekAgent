@@ -1,4 +1,4 @@
-import { record, type RecordValue } from "../../state/records";
+import { record, type RecordValue } from "../../../packages/client-core/records";
 
 export function retryNotice(message: RecordValue, block: RecordValue) {
   const data = record(block.data);

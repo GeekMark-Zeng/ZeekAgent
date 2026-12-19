@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 import { MenuSelect } from "../shared/MenuSelect";
 import { harnessMode, simHint, standardHint, simUnavailable, type HarnessMode } from "../shared/harness-mode";
 

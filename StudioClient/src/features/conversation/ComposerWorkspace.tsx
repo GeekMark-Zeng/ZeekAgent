@@ -7,7 +7,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";

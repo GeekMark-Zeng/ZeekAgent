@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { useTranscriptHistory } from "./use-transcript-history";

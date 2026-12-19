@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { stringify } from "yaml";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { serviceScope } from "../../state/service-scope";
+import { serviceScope } from "../../../packages/client-core/service-scope";
 import {
   record,
   records,
@@ -10,7 +10,7 @@ import {
   nameOf,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { schemas } from "../../contracts/schemas";
 import {
   defaultValue,

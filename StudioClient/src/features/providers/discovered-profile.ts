@@ -1,4 +1,4 @@
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { emptyModel, type ModelProfile } from "./model-profiles";
 
 export function discoveredProfile(candidate: RecordValue): ModelProfile {

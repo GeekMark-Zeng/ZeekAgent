@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { CoreApi } from "./api";
+import type { CoreApi } from "../../packages/client-core/api";
 import type { OperationId } from "../contracts/operation-types";
 import type { RequestOptions } from "../bridge/channel-client";
 import { useClient } from "./client-context";
-import { record, items } from "./records";
+import { record, items } from "../../packages/client-core/records";
 export function useQuerySnapshot(api: CoreApi, key: string) {
   const subscribe = useCallback(
     (listener: () => void) => api.subscribeQuery(key, listener),

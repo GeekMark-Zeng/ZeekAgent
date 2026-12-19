@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { ContextDetail } from "../src/features/conversation/trace-detail";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
 afterEach(() => {

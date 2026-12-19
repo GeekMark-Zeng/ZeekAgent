@@ -1,5 +1,5 @@
 import { useContext, useState, type ReactNode } from "react";
-import type { CoreApi } from "../../state/api";
+import type { CoreApi } from "../../../packages/client-core/api";
 import { AssignmentNavigation, PlanRequirements } from "./assignment-navigation";
 import { compactRequirement } from "./RequirementText";
 import { Localized, useTranslation } from "../../i18n";
@@ -9,7 +9,7 @@ import {
   number,
   record,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { activityAppearance, activityLabels } from "./work-item-activity";
 import { WorkspaceRecentWork } from "./WorkspaceRecentWork";

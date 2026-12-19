@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, type IconName } from "../../ui";
 import { requirementLabels } from "./acceptance-markdown";
 import { RequirementText } from "./RequirementText";

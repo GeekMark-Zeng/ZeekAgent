@@ -1,6 +1,6 @@
 import type { OperationId } from "../../contracts/operation-types";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Localized } from "../../i18n";
 import { Badge, IconButton } from "../../ui";
 

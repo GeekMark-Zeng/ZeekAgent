@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useCurrentSession, useQuery } from "../../state/queries";
-import { text, versionHeaders } from "../../state/records";
+import { text, versionHeaders } from "../../../packages/client-core/records";
 import { Button, Field } from "../../ui";
 import { DataView } from "../shared/DataView";
 import { LoadMore } from "../shared/LoadMore";

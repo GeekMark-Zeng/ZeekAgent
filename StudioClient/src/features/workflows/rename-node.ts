@@ -1,4 +1,4 @@
-import { record, records, type RecordValue } from "../../state/records";
+import { record, records, type RecordValue } from "../../../packages/client-core/records";
 
 const reservedIds = new Set(["START", "END", "__start__", "__end__"]);
 const escapeToken = (value: string) =>

@@ -1,7 +1,7 @@
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useCurrentSession, useQuery } from "../../state/queries";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import "./current-workspace.css";
 import {

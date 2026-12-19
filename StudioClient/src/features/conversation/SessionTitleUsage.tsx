@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { useClient } from "../../state/client-context";
 import { DataView } from "../shared/DataView";
 import { useSessionTitleJob } from "../../state/use-session-title-job";
-import { record, records, text } from "../../state/records";
+import { record, records, text } from "../../../packages/client-core/records";
 import { Badge, Button, IconButton } from "../../ui";
 
 export function SessionTitleUsage({ sessionId }: { sessionId: string }) {

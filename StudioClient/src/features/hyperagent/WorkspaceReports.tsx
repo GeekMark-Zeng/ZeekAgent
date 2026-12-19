@@ -10,7 +10,7 @@ import {
   records,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { ActivityStatus } from "../conversation/ActivityStatus";
 import { CoordinationBasis } from "./CoordinationContext";

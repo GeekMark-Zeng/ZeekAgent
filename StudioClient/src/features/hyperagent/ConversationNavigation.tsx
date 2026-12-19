@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
-import { number, records, text, type RecordValue } from "../../state/records";
+import { number, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";

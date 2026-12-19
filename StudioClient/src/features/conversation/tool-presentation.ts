@@ -1,6 +1,6 @@
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import type { IconName } from "../../ui";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 
 const tools: Record<string, [string, IconName]> = {
   read_file: ["Read file", "file"],

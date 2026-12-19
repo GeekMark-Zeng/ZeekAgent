@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function verificationOutcome(task: RecordValue, run?: RecordValue) {
   if (

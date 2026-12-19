@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { providerDefinitionIssues } from "../src/features/providers/provider-definition";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 
 const runtime = `sdk_${"a".repeat(64)}`;
 

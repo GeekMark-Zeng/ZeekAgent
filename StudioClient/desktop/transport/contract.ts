@@ -1,6 +1,6 @@
 import operations from "../../src/contracts/operations.json";
 import { validators } from "../../src/contracts/validators";
-import type { ServiceRequest } from "../../src/bridge/protocol";
+import type { ServiceRequest } from "../../packages/client-sdk/protocol";
 import { failure } from "./errors";
 
 export function validateEndpoint(value: string): URL {

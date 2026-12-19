@@ -18,7 +18,7 @@ import { WorkspaceActivity } from "../src/features/hyperagent/WorkspaceActivity"
 import { WorkItemQueue } from "../src/features/hyperagent/WorkItemQueue";
 import { WorkspaceTargets } from "../src/features/hyperagent/WorkspaceTargets";
 import { PreferencesProvider } from "../src/preferences";
-import { EventRefresh } from "../src/state/event-refresh";
+import { EventRefresh } from "../packages/client-core/event-refresh";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));

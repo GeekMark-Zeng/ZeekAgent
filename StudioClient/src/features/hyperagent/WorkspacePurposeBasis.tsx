@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { OriginalReport } from "./WorkspaceReports";
 

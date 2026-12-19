@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import type { ContextStatusView } from "./ContextStatus";
 

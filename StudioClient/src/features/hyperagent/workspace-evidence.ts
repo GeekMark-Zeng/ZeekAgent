@@ -1,4 +1,4 @@
-import { record, records, type RecordValue } from "../../state/records";
+import { record, records, type RecordValue } from "../../../packages/client-core/records";
 
 export function peerEvidence(item: RecordValue) {
   if (item.state !== "local_verified") return [];

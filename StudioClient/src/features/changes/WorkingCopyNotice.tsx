@@ -1,5 +1,5 @@
 import { useClient } from "../../state/client-context";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 

@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { ServicePaths } from "./paths";
 import { failure } from "../transport/errors";
 import type { DiagnosticLog } from "../main/diagnostics";
-import { ServiceError } from "../../src/bridge/protocol";
+import { ServiceError } from "../../packages/client-sdk/protocol";
 
 export class OwnedService {
   private stopped = false;

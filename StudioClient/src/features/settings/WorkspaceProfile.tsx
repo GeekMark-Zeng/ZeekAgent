@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
@@ -9,7 +9,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, Field } from "../../ui";
 import { WorkspaceRecentWork } from "../hyperagent/WorkspaceRecentWork";
 import { WorkspacePurposeReview } from "./WorkspacePurposeReview";

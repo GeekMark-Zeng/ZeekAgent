@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { BridgeEvent, ServiceEvent } from "../../src/bridge/protocol";
+import type { BridgeEvent, ServiceEvent } from "../../packages/client-sdk/protocol";
 import { maxStreamBatch, type StreamMessage } from "../shared/stream-packet";
 import { CoreClient } from "./http";
 import { errorDetail, failure, networkError } from "./errors";

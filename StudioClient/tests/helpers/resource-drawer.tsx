@@ -1,11 +1,12 @@
+import { request as sendServiceRequest } from "../../src/bridge/channel-client";
 import { createRoot } from "react-dom/client";
 import { WindowControls } from "../../src/WindowControls";
 import { ResourceLibrary } from "../../src/features/shared/ResourceLibrary";
 import { Context, type ClientContext } from "../../src/state/client-context";
-import { CoreApi } from "../../src/state/api";
+import { CoreApi } from "../../packages/client-core/api";
 import "../../src/styles.css";
 
-const api = new CoreApi();
+const api = new CoreApi((...args) => sendServiceRequest(...args));
 const resource = {
   id: "review",
   definition: { name: "Review", license: "Project license", allowed_tools: ["read_file", "list_directory"] },

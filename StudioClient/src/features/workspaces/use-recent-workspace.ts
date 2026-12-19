@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useClient } from "../../state/client-context";
 import { useCurrentSession, useQuery } from "../../state/queries";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { useSessionWorkspaces } from "../conversation/use-session-workspaces";
-import { serviceScope } from "../../state/service-scope";
+import { serviceScope } from "../../../packages/client-core/service-scope";
 
 function timestamp(row: RecordValue) {
   const value = Date.parse(text(row.updated_at) || text(row.created_at));

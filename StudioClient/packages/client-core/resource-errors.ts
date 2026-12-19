@@ -1,5 +1,5 @@
-import { ServiceError } from "../bridge/protocol";
-import type { RequestOptions } from "../bridge/channel-client";
+import { ServiceError } from "../client-sdk/protocol";
+import type { RequestOptions } from "../client-sdk/transport";
 
 export function interruptedConnection(error: unknown): error is ServiceError {
   return error instanceof ServiceError && error.code === "connection_failed" && error.detail.retryable;

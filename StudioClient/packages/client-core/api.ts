@@ -1,10 +1,10 @@
 import { nextDirectoryPage, type DirectoryOperation } from "./directory-page";
-import { request, type RequestOptions } from "../bridge/channel-client";
-import { ServiceError, type ServiceResponse, type ServiceEvent } from "../bridge/protocol";
-import type { OperationId } from "../contracts/operation-types";
-import type { EventPosition } from "../contracts/models/EventPosition";
+import type { Request, RequestOptions } from "../client-sdk/transport";
+import { ServiceError, type ServiceResponse, type ServiceEvent } from "../client-sdk/protocol";
+import type { OperationId } from "../../src/contracts/operation-types";
+import type { EventPosition } from "../../src/contracts/models/EventPosition";
 import { coversPosition, mergePositions } from "./event-position";
-import operations from "../contracts/operations.json";
+import operations from "../../src/contracts/operations.json";
 import {
   record,
   records,
@@ -95,6 +95,8 @@ function memoryCitesReport(state: QueryState | undefined, goal: string, task?: s
 }
 
 export class CoreApi {
+  constructor(readonly request: Request) {}
+
   readonly jobs = new JobRegistry();
   readonly sessionActivity = new SessionActivityRegistry();
   private listedRunReads = new Map<string, { runId: string }>();
@@ -324,7 +326,7 @@ export class CoreApi {
     const epoch = this.epoch;
     const inventory = this.inventoryRevision;
     const revision = this.revisions.get(key) || 0;
-    let readResponse = request(operation, options);
+    let readResponse = this.request(operation, options);
     // Probe a briefly interrupted authority read once, shared by every current subscriber.
     if (operation === "getHyperAgent") {
       readResponse = readResponse.catch((error: unknown) => {
@@ -332,7 +334,7 @@ export class CoreApi {
           epoch !== this.epoch || this.pending.get(key) !== promise || !this.queries.has(key) ||
           revision !== (this.revisions.get(key) || 0) || options.signal?.aborted) throw error;
         this.publish(key, { ...existing, loaded: existing?.loaded ?? false, loading: true, error });
-        return request(operation, options);
+        return this.request(operation, options);
       });
     }
     const promise: Promise<unknown> = readResponse
@@ -478,7 +480,7 @@ export class CoreApi {
   }
   async mutate(operation: OperationId, options: RequestOptions = {}) {
     const epoch = this.epoch;
-    const response = await request(operation, options);
+    const response = await this.request(operation, options);
     if (epoch !== this.epoch)
       throw new Error(
         "The service connection changed. Check the previous service for this operation's result before retrying.",
@@ -624,7 +626,7 @@ export class CoreApi {
     const revision = this.inventoryRevision;
     const current = () => epoch === this.epoch && revision === this.inventoryRevision &&
       this.snapshot(key) === initial;
-    const page = nextDirectoryPage(operation, data, current)
+    const page = nextDirectoryPage(this.request, operation, data, current)
       .then(result => {
         if (!result || !current()) return false;
         this.observeActivity(operation, result.newRows);
@@ -639,7 +641,7 @@ export class CoreApi {
     const epoch = this.epoch,
       revision = this.inventoryRevision;
     const readPage = async (pageOptions: RequestOptions) => {
-      const response = await request(operation, pageOptions);
+      const response = await this.request(operation, pageOptions);
       if (epoch !== this.epoch || revision !== this.inventoryRevision)
         throw new Error("The resource list changed. Refresh and try again.");
       return record(response.data);
@@ -704,7 +706,7 @@ export class CoreApi {
             : url.searchParams.get(name),
         ]),
       );
-      return request(operation.id as OperationId, { path, query, signal });
+      return this.request(operation.id as OperationId, { path, query, signal });
     }
     throw new Error("Unknown snapshot continuation resource.");
   }

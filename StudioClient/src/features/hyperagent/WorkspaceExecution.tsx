@@ -6,7 +6,7 @@ import {
   records,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { useVerificationBrowserState } from "../browser/use-verification-browser-state";
 import { BrowserReportLink } from "./BrowserReportLink";

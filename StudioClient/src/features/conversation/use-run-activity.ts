@@ -1,8 +1,8 @@
 import { useTranslation } from "../../i18n";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import type { LiveActivity } from "./conversation-activity";
 import { retryLabel } from "./retry-activity";
 

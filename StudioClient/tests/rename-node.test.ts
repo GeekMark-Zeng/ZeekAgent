@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { renameNode } from "../src/features/workflows/rename-node";
 import { newDocument, newNode } from "../src/features/workflows/workflow-model";
-import { record } from "../src/state/records";
+import { record } from "../packages/client-core/records";
 
 it("renames graph endpoints, loop declarations, binding references and display positions together", () => {
   const source = {

@@ -1,6 +1,6 @@
 import { memo, useId, useMemo, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { text, record, records, type RecordValue } from "../../state/records";
+import { text, record, records, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { ContextDiagnostics } from "./ContextDiagnostics";
 import { ContextSources } from "./ContextSources";

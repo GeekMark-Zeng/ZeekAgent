@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { permissionLabels } from "../shared/permission-options";
 import { visibleModelRef } from "./WorkItemExecutionSettings";
 import { WorkItemLink } from "./WorkItemLink";

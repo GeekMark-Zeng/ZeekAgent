@@ -1,4 +1,4 @@
-import type { ServiceEvent } from "../bridge/protocol";
+import type { ServiceEvent } from "../client-sdk/protocol";
 import { record, records, text, number, type RecordValue } from "./records";
 import { mergeRunInputs } from "./run-inputs";
 

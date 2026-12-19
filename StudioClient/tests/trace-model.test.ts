@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ServiceEvent } from "../src/bridge/protocol";
-import type { RecordValue } from "../src/state/records";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
+import type { RecordValue } from "../packages/client-core/records";
 import {
   buildTrace,
   filterTrace,

@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n";
-import { record, records } from "../../state/records";
+import { record, records } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 import { useJobStatus } from "../shared/use-job-status";
 

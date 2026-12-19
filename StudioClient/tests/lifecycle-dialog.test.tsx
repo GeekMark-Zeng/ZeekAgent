@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ActionDialog } from "../src/features/shared/ActionDialog";
 import { PreferencesProvider } from "../src/preferences";
 import { request } from "../src/bridge/channel-client";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { ClientTestContext, clientContext } from "./client-test-context";
 vi.mock("../src/bridge/channel-client", async (load) => ({
   ...(await load<object>()),

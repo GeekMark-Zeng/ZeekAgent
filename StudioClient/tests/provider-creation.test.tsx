@@ -11,7 +11,7 @@ import {
 import { ActionDialog } from "../src/features/shared/ActionDialog";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 
 afterEach(() => {
   cleanup();

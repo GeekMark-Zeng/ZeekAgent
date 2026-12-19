@@ -1,7 +1,7 @@
 import type {
   ServiceRequest,
   ServiceResponse,
-} from "../../src/bridge/protocol";
+} from "../../packages/client-sdk/protocol";
 import { CoreClient } from "./http";
 import { subscribe, type BatchSink, type EventSink, type Subscription } from "./sse";
 import { download, upload } from "./files";

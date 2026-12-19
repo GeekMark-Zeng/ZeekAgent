@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { text, versionHeaders, type RecordValue } from "../../state/records";
+import { text, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import {
   PendingOperationLinks,

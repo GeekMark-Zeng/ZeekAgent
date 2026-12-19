@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { ServiceEvent } from "../../bridge/protocol";
-import type { RecordValue } from "../../state/records";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
+import type { RecordValue } from "../../../packages/client-core/records";
 import { CompactActivityGroup } from "./CompactActivityGroup";
 import {
   conversationEntries,

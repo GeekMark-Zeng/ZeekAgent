@@ -2,7 +2,7 @@ import { memo, useState } from "react";
 import { CodeBlock } from "../../MarkdownMessage";
 import { Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 import { commandPresentation, toolPresentation } from "./tool-presentation";
 import { toolResultPresentation } from "./tool-result-status";

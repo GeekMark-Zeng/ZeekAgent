@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { ServiceError } from "../bridge/protocol";
+import { ServiceError } from "../../packages/client-sdk/protocol";
 import { useClient } from "./client-context";
 import { useQuery, useQuerySnapshot } from "./queries";
-import { number, text } from "./records";
+import { number, text } from "../../packages/client-core/records";
 
 export function useSessionTitleJob(sessionId: string, observe = false) {
   const { api, connected } = useClient();

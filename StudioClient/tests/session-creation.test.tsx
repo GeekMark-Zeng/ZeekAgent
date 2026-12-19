@@ -13,7 +13,7 @@ import {
   ClientTestContext,
   clientContext as baseContext,
 } from "./client-test-context";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 import { SessionFields } from "../src/features/shared/SessionFields";
 
 function clientContext(...args: Parameters<typeof baseContext>) {

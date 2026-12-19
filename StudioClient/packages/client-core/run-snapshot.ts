@@ -1,4 +1,3 @@
-import { request } from "../bridge/channel-client";
 import type { CoreApi } from "./api";
 import { record, records, text } from "./records";
 import { snapshotExpired } from "./resource-errors";
@@ -7,7 +6,7 @@ export async function loadRunSnapshot(api: CoreApi, runId: string, signal?: Abor
   for (let attempt = 0; ; attempt++) {
     try {
       const snapshot = record(
-        (await request("getRunSnapshot", { path: { run_id: runId }, signal })).data,
+        (await api.request("getRunSnapshot", { path: { run_id: runId }, signal })).data,
       );
       for (const [key, initialLink] of Object.entries(
         record(snapshot.page_links),

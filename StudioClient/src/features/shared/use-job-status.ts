@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 
 export function useJobStatus(id: string) {
   const { api, connected } = useClient();

@@ -2,7 +2,7 @@ import { bindTabIndicator } from "../../tab-indicator";
 import { useId } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { checkpointPathCount, savedId } from "../shared/checkpoint-catalog";

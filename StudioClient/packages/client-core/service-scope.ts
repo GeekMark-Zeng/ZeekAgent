@@ -1,7 +1,8 @@
-import type { ClientContext } from "./client-context";
+import type { CoreApi } from "./api";
+import type { ConnectionInfo } from "../client-sdk/protocol";
 
-type ServiceLocation = Pick<ClientContext, "endpoint" | "serviceConnection">;
-type Connection = ServiceLocation & Pick<ClientContext, "api">;
+type ServiceLocation = { endpoint: string; serviceConnection: ConnectionInfo | null };
+type Connection = ServiceLocation & { api: CoreApi };
 
 export function serviceScope({ endpoint, serviceConnection }: ServiceLocation) {
   return serviceConnection?.mode === "managed" && serviceConnection.data_dir

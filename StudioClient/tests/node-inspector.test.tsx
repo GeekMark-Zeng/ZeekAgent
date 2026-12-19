@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NodeInspector } from "../src/features/workflows/NodeInspector";
 import { newNode } from "../src/features/workflows/workflow-model";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 vi.mock("../src/preferences", () => ({
   usePreferences: () => ({ preferences: { language: "en" } }),
 }));

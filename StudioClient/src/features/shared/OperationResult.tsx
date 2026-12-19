@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { OperationId } from "../../contracts/operation-types";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 import { DataView } from "./DataView";
 import { JobMonitor } from "./JobMonitor";

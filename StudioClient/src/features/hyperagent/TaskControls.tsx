@@ -9,7 +9,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { WorkItemExecutionSettings } from "./WorkItemExecutionSettings";
 import { permissionLabels as permissions } from "../shared/permission-options";

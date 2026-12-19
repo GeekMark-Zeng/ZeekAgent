@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { coreFixture } from "./helpers/desktop-core-fixture";
-import { number, record, records, text } from "../src/state/records";
+import { number, record, records, text } from "../packages/client-core/records";
 import { subscribe } from "../desktop/transport/sse";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 
 describe.runIf(process.env.STUDIO_LIVE_RUNTIME === "1")(
   "desktop public workflow protocol",

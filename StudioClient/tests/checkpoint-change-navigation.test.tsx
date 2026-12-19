@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { PreferencesProvider } from "../src/preferences";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { CheckpointsPanel } from "../src/features/conversation/CheckpointsPanel";
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";

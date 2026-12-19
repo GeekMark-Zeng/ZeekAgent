@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useClient } from "../../state/client-context";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function useConversationRuns(
   messages: RecordValue[],

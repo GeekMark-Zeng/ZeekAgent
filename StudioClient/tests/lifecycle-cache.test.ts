@@ -1,10 +1,11 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { beforeEach, expect, it, vi } from "vitest";
 import { request } from "../src/bridge/channel-client";
-import { ServiceError } from "../src/bridge/protocol";
-import { CoreApi } from "../src/state/api";
-import { EventRefresh } from "../src/state/event-refresh";
+import { ServiceError } from "../packages/client-sdk/protocol";
+import { CoreApi } from "../packages/client-core/api";
+import { EventRefresh } from "../packages/client-core/event-refresh";
 import { DraftSessionCreation } from "../src/features/conversation/draft-session";
-import { loadRunSnapshot } from "../src/state/run-snapshot";
+import { loadRunSnapshot } from "../packages/client-core/run-snapshot";
 vi.mock("../src/bridge/channel-client", () => ({ request: vi.fn() }));
 beforeEach(() => vi.resetAllMocks());
 const ok = (data: unknown, status = 200) => ({ status, headers: {}, data });
@@ -33,7 +34,7 @@ it("restarts expired pagination without retaining rows from the deleted snapshot
         snapshot_cursor: "new",
       }),
     );
-  const rows = await new CoreApi().list("listSessions", {
+  const rows = await new CoreApi((...args) => sendServiceRequest(...args)).list("listSessions", {
     query: { workspace_id: "w1", archived: false },
   });
   expect(rows).toEqual([{ id: "kept" }]);
@@ -45,14 +46,14 @@ it("restarts expired pagination without retaining rows from the deleted snapshot
 
 it("does not loop indefinitely when a replacement snapshot also expires", async () => {
   vi.mocked(request).mockRejectedValue(expired());
-  await expect(new CoreApi().list("listSessions")).rejects.toMatchObject({
+  await expect(new CoreApi((...args) => sendServiceRequest(...args)).list("listSessions")).rejects.toMatchObject({
     detail: { status: 410 },
   });
   expect(request).toHaveBeenCalledTimes(2);
 });
 
 it("clears cached private resources after deletion without adding a cleanup activity", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.set(
     "getSession",
     { path: { session_id: "s1" } },
@@ -87,7 +88,7 @@ it("clears cached private resources after deletion without adding a cleanup acti
 });
 
 it("resolves an untyped cleanup event once without exposing it after reconnecting", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   vi.mocked(request).mockResolvedValue(
     ok({
       id: "cleanup",
@@ -114,7 +115,7 @@ it("resolves an untyped cleanup event once without exposing it after reconnectin
 });
 
 it("tracks identified job events without reading full records or exposing internal cleanup", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   vi.mocked(request).mockResolvedValue(ok({}));
   await api.observeJobEvent({ job_id: "copy", kind: "working_copy", attempts: 1, version: 3, status: "succeeded" });
   await api.observeJobEvent({ job_id: "copy", kind: "working_copy", attempts: 0, version: 1, status: "queued" });
@@ -127,7 +128,7 @@ it("tracks identified job events without reading full records or exposing intern
 
 it("refreshes the prepared working copy and its job without rereading other sessions or jobs", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const queue = new EventRefresh(api);
   try {
     api.watch("listSessions");
@@ -152,7 +153,7 @@ it("refreshes the prepared working copy and its job without rereading other sess
 });
 
 it("preserves ordinary job status updates after resolving their kind", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   vi.mocked(request).mockResolvedValue(
     ok({
       id: "export",
@@ -178,7 +179,7 @@ it("preserves ordinary job status updates after resolving their kind", async () 
 });
 
 it("discards job metadata and its pending event after switching services", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   let complete!: (value: ReturnType<typeof ok>) => void;
   vi.mocked(request).mockImplementationOnce(
     () =>
@@ -206,7 +207,7 @@ it("discards job metadata and its pending event after switching services", async
 });
 
 it("removes stale content when a resource is deleted in another client", async () => {
-  const api = new CoreApi(),
+  const api = new CoreApi((...args) => sendServiceRequest(...args)),
     options = { path: { session_id: "s1" } };
   api.set("getSession", options, { id: "s1", title: "Private" });
   vi.mocked(request).mockRejectedValue(
@@ -224,7 +225,7 @@ it("removes stale content when a resource is deleted in another client", async (
 });
 
 it("does not recreate a deleted session with a new key after a retired creation replay", async () => {
-  const api = new CoreApi(),
+  const api = new CoreApi((...args) => sendServiceRequest(...args)),
     creation = new DraftSessionCreation();
   const gone = new ServiceError({
     code: "resource_not_found",
@@ -242,7 +243,7 @@ it("does not recreate a deleted session with a new key after a retired creation 
 });
 
 it("reloads the whole run snapshot when a continuation expires", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   vi.mocked(request)
     .mockResolvedValueOnce(
       ok({
@@ -265,7 +266,7 @@ it("reloads the whole run snapshot when a continuation expires", async () => {
 });
 
 it("does not let a list response started before deletion repopulate the sidebar", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   let complete!: (value: ReturnType<typeof ok>) => void;
   vi.mocked(request)
     .mockImplementationOnce(
@@ -282,7 +283,7 @@ it("does not let a list response started before deletion repopulate the sidebar"
 });
 
 it("publishes session deletion atomically without replaying inactive entries to every observer", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const resources = Array.from({ length: 500 }, (_, index) => ({ path: { message_id: "message-" + index } }));
   for (const options of resources) api.set("getMessage", options, { text: "Private" });
   const last = api.key("getMessage", resources[resources.length - 1]);
@@ -296,7 +297,7 @@ it("publishes session deletion atomically without replaying inactive entries to 
 });
 
 it("rejects a private read overtaken by deletion and immediately refreshes an active inventory", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   let complete!: (value: ReturnType<typeof ok>) => void;
   vi.mocked(request)
     .mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }))

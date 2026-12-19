@@ -12,7 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Composer } from "../src/features/conversation/Composer";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),

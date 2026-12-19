@@ -1,4 +1,4 @@
-import { ServiceError } from "../bridge/protocol";
+import { ServiceError } from "../client-sdk/protocol";
 
 export function connectionMaintenance(error: unknown) {
   if (!(error instanceof ServiceError)) return null;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 import { useConversationScroll } from "./use-conversation-scroll";
 import { MessageNavigation } from "./MessageNavigation";

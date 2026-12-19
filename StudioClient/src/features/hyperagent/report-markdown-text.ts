@@ -1,4 +1,4 @@
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 
 // Requirements and observations are data, including when their text looks like a Markdown link.
 export function escapedLine(value: string) {

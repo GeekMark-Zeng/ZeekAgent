@@ -6,7 +6,7 @@ import {
   number,
   stableKey,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import type { IconName } from "../../ui";
 
 export const nodeKinds = {

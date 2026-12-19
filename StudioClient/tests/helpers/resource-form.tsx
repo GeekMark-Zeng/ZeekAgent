@@ -1,11 +1,12 @@
+import { request as sendServiceRequest } from "../../src/bridge/channel-client";
 import { createRoot } from "react-dom/client";
 import { ActionDialog } from "../../src/features/shared/ActionDialog";
 import { Context, type ClientContext } from "../../src/state/client-context";
-import { CoreApi } from "../../src/state/api";
+import { CoreApi } from "../../packages/client-core/api";
 import "../../src/styles.css";
 
 const root = createRoot(document.getElementById("root")!);
-const api = new CoreApi();
+const api = new CoreApi((...args) => sendServiceRequest(...args));
 function show(operation: "createAgent" | "createMcpServer" | "patchWorkspace") {
   const options = operation === "patchWorkspace" ? { path: { workspace_id: "deep" } } : {};
   if (operation === "patchWorkspace")

@@ -6,7 +6,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { uploadFile } from "../../bridge/channel-client";
 import { ApprovalCard } from "../conversation/PendingDecisions";
 import { Button } from "../../ui";

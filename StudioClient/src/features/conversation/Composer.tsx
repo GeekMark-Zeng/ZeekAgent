@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useClient } from "../../state/client-context";
-import { serviceScope } from "../../state/service-scope";
+import { serviceScope } from "../../../packages/client-core/service-scope";
 import { useQuery } from "../../state/queries";
 import {
   record,
@@ -9,7 +9,7 @@ import {
   versionHeaders,
   stableKey,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import {
   request,
   uploadFile,
@@ -31,7 +31,7 @@ import { ComposerCompletions } from "./ComposerCompletions";
 import { useComposerCompletions } from "./use-composer-completions";
 import { SelectedSkills } from "./SelectedSkills";
 import type { ComposerCompletion } from "./composer-completions";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { GoalControl } from "./GoalControl";
 import { goalCommand } from "./goal-command";
 import { useGoalControl } from "./use-goal-control";

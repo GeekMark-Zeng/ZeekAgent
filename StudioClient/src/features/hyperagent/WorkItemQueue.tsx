@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { harnessLabel, harnessMode } from "../shared/harness-mode";

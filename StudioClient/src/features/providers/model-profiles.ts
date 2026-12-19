@@ -1,5 +1,5 @@
 import type { ModelProfile as ContractModel } from "../../contracts/models/ModelProfile";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { modelProfileIssues } from "../../contracts/model-rules";
 export type ModelProfile = ContractModel & {
   reasoning: boolean;

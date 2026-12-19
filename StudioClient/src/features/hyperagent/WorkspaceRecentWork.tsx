@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { Pager, PageMessage, useCoordinationPage } from "./CoordinationPage";
 import { OriginalReport } from "./WorkspaceReports";

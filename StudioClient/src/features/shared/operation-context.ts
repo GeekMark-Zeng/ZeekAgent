@@ -8,7 +8,7 @@ import {
 } from "../../contracts/schema-values";
 import type { OperationId } from "../../contracts/operation-types";
 import type { ActionDialog } from "../../state/client-context";
-import { record, versionHeaders, type RecordValue } from "../../state/records";
+import { record, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 export function versionReader(operation: Operation): Operation | undefined {
   if (!operation.parameters.some((parameter) => parameter.name === "If-Match"))
     return;

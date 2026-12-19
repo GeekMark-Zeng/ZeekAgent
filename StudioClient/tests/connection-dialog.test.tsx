@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ConnectionDialog } from "../src/features/shared/ConnectionDialog";
 import { clientContext, ClientTestContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 
 afterEach(() => {
   cleanup();

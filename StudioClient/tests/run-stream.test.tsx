@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { BridgeEvent } from "../src/bridge/protocol";
+import type { BridgeEvent } from "../packages/client-sdk/protocol";
 import { useRunStream } from "../src/state/use-run-stream";
 import { ClientTestContext, clientContext } from "./client-test-context";
 

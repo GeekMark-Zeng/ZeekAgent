@@ -5,7 +5,7 @@ import App from "../src/App";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { ClientContext } from "../src/state/client-context";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 vi.mock("../src/features/conversation/ConversationPage", () => ({
   ConversationPage: () => <div>Session</div>,
 }));

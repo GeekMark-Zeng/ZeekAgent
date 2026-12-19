@@ -1,6 +1,6 @@
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { useQuery } from "../../state/queries";
 import { ArtifactPreview } from "../conversation/ArtifactPreview";
 import { conversationBlocks } from "../conversation/conversation-activity";

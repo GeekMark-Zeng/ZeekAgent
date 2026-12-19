@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from "react";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { record, text, type RecordValue } from "../../state/records";
-import { captureConnection } from "../../state/service-scope";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
+import { captureConnection } from "../../../packages/client-core/service-scope";
 import { Button, IconButton } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
 

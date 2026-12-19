@@ -14,7 +14,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Glyph, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import {
   graphNodes,
   graphEdges,

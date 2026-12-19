@@ -1,5 +1,5 @@
 import type { Job } from "../../contracts/models/Job";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 
 const labels: Record<Job["kind"], string> = {
   workspace_import: "Workspace import",

@@ -9,7 +9,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { LoadMore } from "../shared/LoadMore";
 import { DirectoryEnd, SessionList } from "./SessionDirectory";
@@ -19,7 +19,7 @@ import { useSessionWorkspaces } from "./use-session-workspaces";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { workspacePathHints } from "../workspaces/workspace-path-hints";
-import { captureConnection, serviceScope } from "../../state/service-scope";
+import { captureConnection, serviceScope } from "../../../packages/client-core/service-scope";
 
 export function SessionNavigation({
   workspaces,

@@ -1,10 +1,12 @@
+import type { RequestOptions } from "../../packages/client-sdk/transport";
+export type { RequestOptions } from "../../packages/client-sdk/transport";
 import {
   ServiceError,
   type BridgeEvent,
   type ConnectionMode,
   type ServiceRequest,
   type ServiceResponse,
-} from "./protocol";
+} from "../../packages/client-sdk/protocol";
 import type { OperationId, Operations } from "../contracts/operation-types";
 import type { DesktopBridge, TerminalEvent } from "../../desktop/shared/bridge";
 import type { RuntimeRequest } from "../../desktop/service/provider-runtime";
@@ -24,14 +26,6 @@ function requireDesktop() {
       retryable: false,
     });
   return bridge;
-}
-export interface RequestOptions {
-  path?: Record<string, string>;
-  query?: Record<string, unknown>;
-  headers?: Record<string, string>;
-  body?: unknown;
-  requestId?: string;
-  signal?: AbortSignal;
 }
 type SuccessEvent = Exclude<TerminalEvent, { type: "error" }>;
 export function nativeRequest(

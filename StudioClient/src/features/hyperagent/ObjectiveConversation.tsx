@@ -3,7 +3,7 @@ import { Localized, useTranslation } from "../../i18n";
 import type { NoticeFocus } from "./coordination-notices";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { useComposerHeight } from "../conversation/use-composer-height";
 import { goalCommand } from "../conversation/goal-command";

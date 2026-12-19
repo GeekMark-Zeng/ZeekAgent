@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { MessageView } from "./MessageView";
 import { Localized } from "../../i18n";
-import { type RecordValue } from "../../state/records";
+import { type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 
 export function PendingConversation({

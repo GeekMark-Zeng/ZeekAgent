@@ -5,7 +5,7 @@ import { Button } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ModelProfileFields } from "./ModelProfileFields";
 import type { ModelProfile } from "./model-profiles";
-import { record, type RecordValue } from "../../state/records";
+import { record, type RecordValue } from "../../../packages/client-core/records";
 import { ModelMetadataReference } from "./ModelMetadataReference";
 import { discoveredProfile } from "./discovered-profile";
 

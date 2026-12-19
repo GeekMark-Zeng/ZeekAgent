@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useTranscriptHistory } from "./use-transcript-history";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { CoordinatorReply } from "./CoordinationTranscript";
 import { noticeActions, noticeTitles, type OpenNoticeObjective } from "./coordination-notices";

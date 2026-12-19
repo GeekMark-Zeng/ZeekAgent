@@ -15,7 +15,7 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RequestOptions } from "../src/bridge/channel-client";
 import type { OperationId } from "../src/contracts/operation-types";
 import type { ReactNode } from "react";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 vi.mock("../src/features/docking/DockLayout", () => ({

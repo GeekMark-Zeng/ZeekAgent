@@ -1,3 +1,4 @@
+import { request as sendServiceRequest } from "../../src/bridge/channel-client";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ProviderSettings } from "../../src/features/providers/ProviderSettings";
@@ -7,11 +8,11 @@ import { userSettingsTarget } from "../../src/features/settings/SettingsScope";
 import { TaskChangeScope } from "../../src/features/changes/TaskChangeScope";
 import { PreferencesProvider } from "../../src/preferences";
 import { Context, type ClientContext } from "../../src/state/client-context";
-import { CoreApi } from "../../src/state/api";
+import { CoreApi } from "../../packages/client-core/api";
 import "../../src/styles.css";
 import "../../src/features/changes/changes-panel.css";
 
-const api = new CoreApi();
+const api = new CoreApi((...args) => sendServiceRequest(...args));
 const provider = {
   id: "local", enabled: true, version: 1,
   definition: {

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { items, record, text, type RecordValue } from "../../state/records";
-import { snapshotExpired } from "../../state/resource-errors";
-import { serviceScope } from "../../state/service-scope";
+import { items, record, text, type RecordValue } from "../../../packages/client-core/records";
+import { snapshotExpired } from "../../../packages/client-core/resource-errors";
+import { serviceScope } from "../../../packages/client-core/service-scope";
 
 type TranscriptOperation = "listHyperConversationTurns" | "listHyperObjectiveInputs" | "listHyperNotifications"
   | "listHyperNotificationSources" | "listHyperConversationInputs" | "listHyperTasks" | "listHyperTaskInstructions";

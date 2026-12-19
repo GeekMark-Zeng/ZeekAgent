@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { buildTrace } from "../src/features/conversation/trace-model";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import translations from "../src/locales/trace.zh.json";
 
 const thought = { type: "reasoning", block_id: "thought", text: null };

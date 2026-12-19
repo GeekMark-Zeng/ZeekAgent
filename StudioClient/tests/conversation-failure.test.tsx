@@ -12,8 +12,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ConversationPage } from "../src/features/conversation/ConversationPage";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import type { BridgeEvent } from "../src/bridge/protocol";
-import type { RecordValue } from "../src/state/records";
+import type { BridgeEvent } from "../packages/client-sdk/protocol";
+import type { RecordValue } from "../packages/client-core/records";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn(), subscribe: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);

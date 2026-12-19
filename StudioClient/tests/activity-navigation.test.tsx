@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { JobRegistry } from "../src/state/job-registry";
+import { JobRegistry } from "../packages/client-core/job-registry";
 import { request } from "../src/bridge/channel-client";
 import { ActivityPage } from "../src/features/activity/ActivityPage";
 import { PreferencesProvider } from "../src/preferences";

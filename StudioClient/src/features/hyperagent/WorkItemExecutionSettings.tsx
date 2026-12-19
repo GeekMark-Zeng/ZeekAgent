@@ -7,7 +7,7 @@ import {
   records,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { SessionReasoningControl } from "../conversation/SessionReasoningControl";
 import { configuredModels } from "../providers/model-profiles";

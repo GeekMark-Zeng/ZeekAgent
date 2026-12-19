@@ -13,7 +13,7 @@ import { CompactConversationMessages } from "../src/features/conversation/Compac
 import { OutputRateStatus } from "../src/features/conversation/OutputRateStatus";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 
 vi.mock("../src/bridge/channel-client", () => ({ request: vi.fn() }));
 afterEach(() => {

@@ -7,14 +7,15 @@ import {
   type ReactNode,
 } from "react";
 import {
+  request,
   configureConnection,
   desktopAvailable,
   subscribe,
 } from "../bridge/channel-client";
-import { CoreApi } from "./api";
-import { serviceScope } from "./service-scope";
-import { connectionMaintenance } from "./connection-maintenance";
-import { EventRefresh } from "./event-refresh";
+import { CoreApi } from "../../packages/client-core/api";
+import { serviceScope } from "../../packages/client-core/service-scope";
+import { connectionMaintenance } from "../../packages/client-core/connection-maintenance";
+import { EventRefresh } from "../../packages/client-core/event-refresh";
 import {
   Context,
   type Page,
@@ -25,10 +26,10 @@ import {
 import { ToastRegion } from "../features/notifications/ToastRegion";
 import { useNotifications } from "../features/notifications/use-notifications";
 import { reportClientError } from "../bridge/diagnostics";
-import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
+import type { ConnectionInfo, ConnectionMode } from "../../packages/client-sdk/protocol";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
-  const api = useMemo(() => new CoreApi(), []);
+  const api = useMemo(() => new CoreApi(request), []);
   const [page, setPage] = useState<Page>("sessions");
   const [objectiveLocation, setObjectiveLocation] = useState<{
     source: ObjectiveInputLocation; generation: number; scope: string;

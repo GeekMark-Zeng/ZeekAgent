@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient, type ConversationSource } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, text } from "../../state/records";
+import { number, record, text } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { toolPresentation } from "../conversation/tool-presentation";
 import { PageMessage, Pager, useCursorPage } from "./CursorPage";

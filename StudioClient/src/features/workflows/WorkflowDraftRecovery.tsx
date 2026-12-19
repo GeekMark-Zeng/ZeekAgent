@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
 
 export function workflowDraftKey(scope: string, workspace: string, id: string) {

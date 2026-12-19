@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import type { RecordValue } from "../../state/records";
+import type { RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import type { DeliveryChange } from "../changes/use-change-overview";
 import {

@@ -13,7 +13,7 @@ import { SessionNavigation } from "../src/features/conversation/SessionNavigatio
 import { useClient } from "../src/state/client-context";
 import { useQuery } from "../src/state/queries";
 import { PreferencesProvider } from "../src/preferences";
-import { ServiceError, type BridgeEvent } from "../src/bridge/protocol";
+import { ServiceError, type BridgeEvent } from "../packages/client-sdk/protocol";
 
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),

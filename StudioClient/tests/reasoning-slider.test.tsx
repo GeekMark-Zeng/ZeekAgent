@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PreferencesProvider } from "../src/preferences";
 import { SessionReasoningControl } from "../src/features/conversation/SessionReasoningControl";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 
 afterEach(() => {
   cleanup();

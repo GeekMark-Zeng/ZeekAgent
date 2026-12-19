@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { MemoryBasis } from "../hyperagent/CoordinationMemorySource";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "../hyperagent/CoordinationPage";
 import "./coordination-memories.css";

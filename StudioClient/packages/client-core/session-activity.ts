@@ -1,4 +1,4 @@
-import type { ServiceEvent } from "../bridge/protocol";
+import type { ServiceEvent } from "../client-sdk/protocol";
 import { number, record, text, type RecordValue } from "./records";
 
 export interface SessionActivity {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { usePanelVisible } from "../docking/panel-visibility";
 import type { CheckpointTarget } from "../shared/use-checkpoint-details";
 

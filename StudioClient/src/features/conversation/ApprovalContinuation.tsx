@@ -1,6 +1,6 @@
 import { Localized, useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 
 export function ApprovalContinuation({

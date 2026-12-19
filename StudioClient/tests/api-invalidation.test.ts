@@ -1,14 +1,15 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { afterEach, expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
-import { CoreApi } from "../src/state/api";
+import { CoreApi } from "../packages/client-core/api";
 
 afterEach(() => {
   bridge.request.mockReset();
 });
 
 it("uses the live run status across inventory refreshes and verifies it again after a stream gap", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   let fetches = 0;
   bridge.request.mockImplementation(async op => {
     if (op === "listSessions") return { data: { items: [{ id: "ledger", active_run_id: "work" }] } };
@@ -30,7 +31,7 @@ it("uses the live run status across inventory refreshes and verifies it again af
 });
 
 it("reconciles a session that finishes before its first status probe returns", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -79,7 +80,7 @@ it.each([
 ])(
   "reconciles pending status requests when listed sessions are $scenario",
   async ({ active, expectedReads }) => {
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const sessions = Array.from({ length: 6 }, (_, index) => ({
       id: `session-${index}`,
       runId: `run-${index}`,
@@ -138,7 +139,7 @@ it.each([
 );
 
 it("invalidates inactive scope variants without reading them and refreshes an active variant once", async () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const project = { query: { workspace_id: "project-a" } };
   api.set("listProviders", {}, { items: [{ id: "old-user" }] });
   api.set("listProviders", project, { items: [{ id: "old-project" }] });

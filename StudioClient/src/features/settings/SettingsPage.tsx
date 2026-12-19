@@ -3,7 +3,7 @@ import { AppearanceSettings } from "../../AppearanceSettings";
 import { Button, Glyph, SectionTitle } from "../../ui";
 import { Localized } from "../../i18n";
 import { Context, useClient } from "../../state/client-context";
-import { captureConnection, serviceScope } from "../../state/service-scope";
+import { captureConnection, serviceScope } from "../../../packages/client-core/service-scope";
 import { OperationMenu } from "../shared/OperationMenu";
 import { DataView } from "../shared/DataView";
 import { useQuery } from "../../state/queries";
@@ -12,7 +12,7 @@ import {
   getOperation,
   validateBody,
 } from "../../contracts/schema-tools";
-import { number, record, versionHeaders, type RecordValue } from "../../state/records";
+import { number, record, versionHeaders, type RecordValue } from "../../../packages/client-core/records";
 import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";
 import { MemorySettings } from "./MemorySettings";

@@ -1,4 +1,4 @@
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import type { IconName } from "../../ui";
 import { planStatus } from "./PlanReceipt";
 import { directoryStatuses } from "./directory-status";

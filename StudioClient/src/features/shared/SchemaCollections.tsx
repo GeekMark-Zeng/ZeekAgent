@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { isInputMethodKey } from "./input-method";
 import { ReferenceMenu, ResourceInputs, type ReferenceField } from "./ResourceInputs";

@@ -6,7 +6,7 @@ import {
   number,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { request } from "../../bridge/channel-client";
 import { Button, Glyph } from "../../ui";
 import { CodeBlock, MarkdownMessage } from "../../MarkdownMessage";

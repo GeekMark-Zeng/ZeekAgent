@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "../../state/queries";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { Glyph } from "../../ui";
 import "./compact-activity.css";

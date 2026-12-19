@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { RecordValue } from "../../state/records";
+import type { RecordValue } from "../../../packages/client-core/records";
 
 export type AssignmentSelection = {
   id: string; outcome: string; workspace: string; requirement?: string; rootPath?: string;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Localized } from "../../i18n";
 import { Button, Glyph } from "../../ui";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 import { modelProfileIssues } from "../../contracts/model-rules";
 import { profile, type ModelProfile } from "./model-profiles";
 import { ModelProfileFields } from "./ModelProfileFields";

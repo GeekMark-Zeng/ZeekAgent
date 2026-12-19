@@ -2,7 +2,7 @@ import { bindTabIndicator } from "../../tab-indicator";
 import { useEffect } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { nameOf, text, type RecordValue } from "../../state/records";
+import { nameOf, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { LoadMore } from "../shared/LoadMore";

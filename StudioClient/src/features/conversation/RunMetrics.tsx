@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 import { harnessLabel, harnessMode } from "../shared/harness-mode";
 import "./run-metrics.css";

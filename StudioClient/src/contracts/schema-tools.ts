@@ -1,5 +1,5 @@
 import type { OperationId } from "./operation-types";
-import { record } from "../state/records";
+import { record } from "../../packages/client-core/records";
 import { modelProfileIssues } from "./model-rules";
 import { getOperation } from "./schema-values";
 import { validators } from "./validators";

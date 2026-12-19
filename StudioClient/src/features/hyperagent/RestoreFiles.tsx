@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { items, record, text, type RecordValue } from "../../state/records";
+import { items, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";
 

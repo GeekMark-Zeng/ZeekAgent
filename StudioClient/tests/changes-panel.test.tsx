@@ -9,8 +9,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EventRefresh } from "../src/state/event-refresh";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import { EventRefresh } from "../packages/client-core/event-refresh";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
 import { PanelVisibility } from "../src/features/docking/panel-visibility";
 import { PreferencesProvider } from "../src/preferences";

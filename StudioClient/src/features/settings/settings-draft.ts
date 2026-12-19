@@ -1,5 +1,5 @@
 import { editableValues, getOperation } from "../../contracts/schema-values";
-import { record, stableKey, type RecordValue } from "../../state/records";
+import { record, stableKey, type RecordValue } from "../../../packages/client-core/records";
 export function settingsChanges(base: RecordValue, draft: RecordValue) {
   return Object.fromEntries(
     Object.entries(

@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { WorkItemLink } from "./WorkItemLink";
 import { PageMessage, Pager, useCoordinationPage } from "./CoordinationPage";

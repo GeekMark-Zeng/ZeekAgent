@@ -1,7 +1,7 @@
 import type { OperationId } from "../../contracts/operation-types";
 import type { RequestOptions } from "../../bridge/channel-client";
 import { useClient } from "../../state/client-context";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 export function LoadMore({
   operation,

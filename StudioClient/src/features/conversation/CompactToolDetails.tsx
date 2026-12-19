@@ -1,6 +1,6 @@
 import { CodeBlock } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 
 export function CompactToolDetails({ block }: { block: RecordValue }) {
   const t = useTranslation();

@@ -23,7 +23,7 @@ vi.mock("../src/preferences", () => ({
 }));
 import { WorkflowCanvas } from "../src/features/workflows/WorkflowCanvas";
 import { newDocument, newNode } from "../src/features/workflows/workflow-model";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 afterEach(cleanup);
 
 function Editor({

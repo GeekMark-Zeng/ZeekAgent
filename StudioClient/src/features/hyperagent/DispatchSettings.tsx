@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, text } from "../../state/records";
+import { number, text } from "../../../packages/client-core/records";
 import { Button, DialogTitle, IconButton, Toggle } from "../../ui";
 import { useDialogPortal } from "../shared/overlay-suspension";
 import { ExecutionCapacity } from "./ExecutionCapacity";

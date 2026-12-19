@@ -1,5 +1,5 @@
 import { request } from "../../bridge/channel-client";
-import { number, record, records, text, type RecordValue } from "../../state/records";
+import { number, record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { latestWorkspaceResult } from "./delivery-answers";
 import { plain, quoteAnswer } from "./report-markdown-text";
 

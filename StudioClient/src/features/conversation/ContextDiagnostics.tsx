@@ -1,5 +1,5 @@
 import { Localized, useTranslation } from "../../i18n";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Badge } from "../../ui";
 import { DataView } from "../shared/DataView";
 import { WorkingFacts } from "./RunMetrics";

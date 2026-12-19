@@ -8,9 +8,9 @@ import {
   versionHeaders,
   records,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { validateBody } from "../../contracts/schema-tools";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { Button, DialogTitle, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import {

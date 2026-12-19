@@ -5,7 +5,7 @@ import {
   records,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";

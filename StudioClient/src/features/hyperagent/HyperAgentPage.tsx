@@ -10,9 +10,9 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
-import { serviceScope } from "../../state/service-scope";
-import { interruptedConnection, resourceUnavailable } from "../../state/resource-errors";
+} from "../../../packages/client-core/records";
+import { serviceScope } from "../../../packages/client-core/service-scope";
+import { interruptedConnection, resourceUnavailable } from "../../../packages/client-core/resource-errors";
 import { Button, Glyph, IconButton } from "../../ui";
 import { ResizableInspector } from "../shared/ResizableInspector";
 import { OverlaySuspended } from "../shared/overlay-suspension";

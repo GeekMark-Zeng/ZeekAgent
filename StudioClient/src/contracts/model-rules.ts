@@ -1,4 +1,4 @@
-import { record } from "../state/records";
+import { record } from "../../packages/client-core/records";
 
 export const effortPattern = "^[a-z][a-z0-9_-]{0,31}$";
 const validEffort = (value: unknown) =>

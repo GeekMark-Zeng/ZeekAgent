@@ -1,6 +1,6 @@
 import { request, type RequestOptions } from "../../bridge/channel-client";
-import { ServiceError, type ServiceResponse } from "../../bridge/protocol";
-import { number, record, text, versionHeaders } from "../../state/records";
+import { ServiceError, type ServiceResponse } from "../../../packages/client-sdk/protocol";
+import { number, record, text, versionHeaders } from "../../../packages/client-core/records";
 
 /** Retain the exact uncertain request; refresh only a proven rejected precondition. */
 export class SteeringSubmission {

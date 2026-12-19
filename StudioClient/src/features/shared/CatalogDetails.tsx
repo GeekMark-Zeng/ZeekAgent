@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { text, record, type RecordValue } from "../../state/records";
+import { text, record, type RecordValue } from "../../../packages/client-core/records";
 import { useClient } from "../../state/client-context";
 import { Button, Tabs } from "../../ui";
 import { MarkdownMessage } from "../../MarkdownMessage";

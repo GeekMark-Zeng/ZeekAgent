@@ -11,7 +11,7 @@ import { MessageView } from "../src/features/conversation/MessageView";
 import { MarkdownMessage } from "../src/MarkdownMessage";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ToolCallCard } from "../src/features/conversation/ToolCallCard";
 import { translate } from "../src/i18n";
 afterEach(() => {

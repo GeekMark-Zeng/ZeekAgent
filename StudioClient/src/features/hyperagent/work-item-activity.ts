@@ -1,5 +1,5 @@
 import type { IconName } from "../../ui";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 
 export const activityLabels: Record<string, string> = {
   ready: "Ready for dispatch",

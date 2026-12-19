@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { SectionTitle, Tabs, Glyph } from "../../ui";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { isActiveJob } from "../../state/job-registry";
+import { isActiveJob } from "../../../packages/client-core/job-registry";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized } from "../../i18n";
 import { ApprovalList, GrantList, JobList } from "./ActivityLists";

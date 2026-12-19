@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { nameOf, text, versionHeaders } from "../../state/records";
+import { nameOf, text, versionHeaders } from "../../../packages/client-core/records";
 import { Button, Field, Badge } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { MenuSelect } from "../shared/MenuSelect";

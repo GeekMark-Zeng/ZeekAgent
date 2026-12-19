@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 
 export function useTraceContexts(sessionId: string, enabled = true) {
   const { api, connected, endpoint } = useClient();

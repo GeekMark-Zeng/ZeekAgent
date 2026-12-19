@@ -1,10 +1,10 @@
 import { Component, createRef, useEffect, useRef, useState, type ReactNode } from "react";
 import { Localized } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import type { QueryState } from "../../state/api";
-import type { DirectoryOperation } from "../../state/directory-page";
+import type { QueryState } from "../../../packages/client-core/api";
+import type { DirectoryOperation } from "../../../packages/client-core/directory-page";
 import { useQuerySnapshot } from "../../state/queries";
-import { record } from "../../state/records";
+import { record } from "../../../packages/client-core/records";
 import { Button } from "../../ui";
 
 type ListProps = { children: ReactNode; count: number };

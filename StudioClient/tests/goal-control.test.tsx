@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Composer } from "../src/features/conversation/Composer";
 import { goalCommand } from "../src/features/conversation/goal-command";
 import { PreferencesProvider } from "../src/preferences";
-import { record, type RecordValue } from "../src/state/records";
+import { record, type RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));

@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
-import { number, text, type RecordValue } from "../../state/records";
+import { number, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { formatRuntime } from "./RunDuration";

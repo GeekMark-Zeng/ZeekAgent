@@ -9,7 +9,7 @@ import {
   stableKey,
   text,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import type { GoalAction } from "./goal-command";
 
 const draftGoals = new Set<string>();

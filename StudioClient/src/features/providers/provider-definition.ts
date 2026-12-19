@@ -1,5 +1,5 @@
 import { validateBody } from "../../contracts/schema-tools";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import support from "../../contracts/provider-support.json";
 import { cloudIdentityIssues } from "./provider-options";
 

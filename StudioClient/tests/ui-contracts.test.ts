@@ -7,7 +7,7 @@ import {
   resolveSchema,
   variants,
 } from "../src/contracts/schema-tools";
-import { record, records, text, type RecordValue } from "../src/state/records";
+import { record, records, text, type RecordValue } from "../packages/client-core/records";
 const root = new URL("../src", import.meta.url).pathname.replace(
   /^\/([A-Z]:)/,
   "$1",

@@ -7,7 +7,7 @@ import {
   validateBody,
   resolveSchema,
 } from "../../contracts/schema-tools";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { Button, DialogTitle, Field, Glyph, IconButton, type IconName } from "../../ui";
 import { SessionFields } from "./SessionFields";
 import { UsageDialog } from "../conversation/UsageDialog";
@@ -24,7 +24,7 @@ import { OperationResult } from "./OperationResult";
 import { lockedBody } from "./result-actions";
 import { useModalFocus } from "./use-modal-focus";
 import { Localized } from "../../i18n";
-import { ServiceError } from "../../bridge/protocol";
+import { ServiceError } from "../../../packages/client-sdk/protocol";
 import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
 import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
 import { ConversationSearchDialog } from "../conversation/ConversationSearchDialog";

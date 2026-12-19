@@ -1,6 +1,6 @@
 import { Localized, useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Badge, Button } from "../../ui";
 import { configuredModels } from "../providers/model-profiles";
 import { DataView } from "../shared/DataView";

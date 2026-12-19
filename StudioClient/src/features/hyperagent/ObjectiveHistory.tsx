@@ -3,7 +3,7 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 import { Pager } from "./CoordinationPage";
 import { QueryError } from "./QueryError";

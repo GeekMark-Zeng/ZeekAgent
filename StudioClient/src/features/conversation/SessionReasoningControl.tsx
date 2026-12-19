@@ -1,6 +1,6 @@
 import { Localized, useTranslation } from "../../i18n";
 import { Button } from "../../ui";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { effortPattern } from "../../contracts/model-rules";
 import { ReasoningSlider } from "./ReasoningSlider";
 

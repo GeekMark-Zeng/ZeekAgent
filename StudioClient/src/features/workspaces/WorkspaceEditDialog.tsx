@@ -6,7 +6,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Button, DialogTitle, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";

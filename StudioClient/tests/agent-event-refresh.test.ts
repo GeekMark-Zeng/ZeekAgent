@@ -1,13 +1,14 @@
+import { request as sendServiceRequest } from "../src/bridge/channel-client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { RequestOptions } from "../src/bridge/channel-client";
-import { EventRefresh } from "../src/state/event-refresh";
-import { CoreApi } from "../src/state/api";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import { EventRefresh } from "../packages/client-core/event-refresh";
+import { CoreApi } from "../packages/client-core/api";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 afterEach(() => vi.useRealTimers());
 
 it("propagates reminder settings across clients without reloading read history or another objective's preview", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const badge = { query: { limit: 0, include_reminder_count: true } };
   api.watch("listHyperNotifications", badge);
   api.watch("listHyperNotifications", { query: { unread_only: true, limit: 30 } });
@@ -32,7 +33,7 @@ it.each([
   ["new turn", {}, ["listHyperConversationTurns", "listHyperConversationInputs"]],
 ] as const)("refreshes only the affected conversation and its indexes for a %s", (_, payload, expected) => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const conversation_id = "shipment";
   const badge = { query: { limit: 0, include_reminder_count: true } };
   api.watch("listHyperConversations");
@@ -66,7 +67,7 @@ it.each([
 
 it("rechecks cross-conversation visibility when a deletion follows a scoped receipt", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const path = { objective_id: "old-goal" };
   api.watch("getHyperObjective", { path });
   api.watch("listHyperTasks", { query: { workspace_id: "east" } });
@@ -84,7 +85,7 @@ it("rechecks cross-conversation visibility when a deletion follows a scoped rece
 
 it("refreshes shared slots once for a burst and updates the preparing workspace queue", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("getHyperAgent");
   for (const objective_id of ["cargo", "unrelated"])
     api.watch("listHyperTasks", { query: { objective_id } });
@@ -117,7 +118,7 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
 
 it("checks the owner of pinned replies and working copies before refreshing for a new session", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const session_id of ["opening", "archive"]) {
     const message = { path: { message_id: "reply-" + session_id } };
     const copy = { path: { copy_id: "baseline-" + session_id } };
@@ -142,7 +143,7 @@ it("checks the owner of pinned replies and working copies before refreshing for 
 
 it("refreshes new sessions and fork trees without reloading unrelated history or provider catalogs", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listSessions");
   api.watch("listHyperAgents");
   api.watch("listProviders", { query: { scope: "user" } });
@@ -186,7 +187,7 @@ it.each([
   ["attempt.finished", "graph", ["listAttempts"]],
 ] as const)("refreshes only the affected readers for %s (%s)", (type, kind, expected) => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const run_id of ["r1", "another"]) {
     for (const op of ["listAttempts", "getRunOutputRate", "getRun", "listInvocations"] as const) {
       api.watch(op, { path: { run_id } });
@@ -214,7 +215,7 @@ it.each([
 
 it("refreshes open workspace intake and queue views when another client pauses new dispatches", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const workspace_id of ["paused", "other"]) {
     api.watch("getHyperWorkspacePolicy", { path: { workspace_id } });
     api.watch("listHyperTasks", { query: { workspace_id } });
@@ -242,7 +243,7 @@ it("refreshes open workspace intake and queue views when another client pauses n
 
 it("refreshes only the affected original operations and run after remote reconciliation", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listHyperObjectives");
   for (const run_id of ["r1", "other"]) {
     api.watch("getRun", { path: { run_id } });
@@ -271,7 +272,7 @@ it("refreshes only the affected original operations and run after remote reconci
 
 it("rechecks the open recovery panel when the original native process finishes", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const run_id of ["r1", "another"]) {
     api.watch("listRunUnknownOperations", { path: { session_id: "s1", run_id } });
   }
@@ -287,7 +288,7 @@ it.each(["run.finished", "recovery.required"])(
   "refreshes child outcomes when the parent reports %s",
   (type) => {
     vi.useFakeTimers();
-    const api = new CoreApi();
+    const api = new CoreApi((...args) => sendServiceRequest(...args));
     const refresh = vi.spyOn(api, "refresh");
     const queue = new EventRefresh(api);
     queue.accept(event(type, {}));
@@ -300,7 +301,7 @@ it.each(["run.finished", "recovery.required"])(
 );
 it("refreshes task state and delivery receipts when a background subagent changes", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const refresh = vi.spyOn(api, "refresh");
   const queue = new EventRefresh(api);
   queue.accept(event("subagent.event", { status: "message_delivered" }));
@@ -315,7 +316,7 @@ it("refreshes task state and delivery receipts when a background subagent change
 });
 it("refreshes a waiting parent even when its public status remains running", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const refresh = vi.spyOn(api, "refresh");
   const queue = new EventRefresh(api);
   queue.accept(
@@ -335,7 +336,7 @@ it("refreshes a waiting parent even when its public status remains running", () 
 
 it("refreshes each visible global inventory once for a burst from different sessions", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listSessions");
   api.watch("listHyperAgents", { query: { limit: 50 } });
   const read = vi.spyOn(api, "read").mockResolvedValue({});
@@ -357,7 +358,7 @@ it("refreshes each visible global inventory once for a burst from different sess
 
 it("coalesces objective changes without reading other objectives or project sessions", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listHyperObjectives");
   for (const objective_id of ["one", "two"]) {
     api.watch("getHyperObjective", { path: { objective_id } });
@@ -388,7 +389,7 @@ it("coalesces objective changes without reading other objectives or project sess
 
 it("delivers new notices ahead of the ordinary refresh batch and reads each visible scope once", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const objective_id of ["release", "unrelated"]) {
     api.watch("listHyperNotifications", { query: { objective_id } });
   }
@@ -413,7 +414,7 @@ it("delivers new notices ahead of the ordinary refresh batch and reads each visi
 
 it("checks a notice backlog once ahead of the normal refresh without reloading other panels", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const watched = { query: { objective_id: "release" } };
   api.watch("listHyperNotifications", watched);
   api.watch("listHyperNotifications", { query: { objective_id: "unrelated" } });
@@ -444,7 +445,7 @@ it("checks a notice backlog once ahead of the normal refresh without reloading o
 
 it("looks ahead during replay even when the cached page covers the old events", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const view = { query: { conversation_id: "harbor", include_event_position: true } };
   api.watch("listHyperNotifications", view);
   api.set("listHyperNotifications", view, { items: [], event_position: { database_epoch: "db", sequence: 99 } });
@@ -472,7 +473,7 @@ it("looks ahead during replay even when the cached page covers the old events", 
 
 it("reloads visible conversation titles when the first plan arrives", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listHyperConversations");
   api.watch("getHyperConversation", { path: { conversation_id: "handoff" } });
   const read = vi.spyOn(api, "read").mockResolvedValue({});
@@ -485,7 +486,7 @@ it("reloads visible conversation titles when the first plan arrives", () => {
 
 it("refreshes the affected chat's delegated replies once when a plan and its receipt arrive together", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const conversation_id of ["harbor", "other"]) {
     const path = { conversation_id };
     const full = { path, query: { include_receipts: true } };
@@ -507,7 +508,7 @@ it("refreshes the affected chat's delegated replies once when a plan and its rec
 
 it("refreshes an active work item and its filtered queue without loading its neighbours", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const task_id of ["first", "second"]) {
     api.watch("getHyperTask", { path: { task_id }, query: { objective_id: "goal" } });
   }
@@ -526,7 +527,7 @@ it("refreshes an active work item and its filtered queue without loading its nei
 
 it("refreshes only the coordination memory and decision sources that refer to the changed entry", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   api.watch("listHyperMemories", {});
   api.watch("listMemories", {});
   for (const memory_id of ["east", "west"]) {
@@ -546,7 +547,7 @@ it("refreshes only the coordination memory and decision sources that refer to th
 
 it("rechecks open lessons when their reporting task changes without refreshing unrelated memories", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   const lesson = { id: "lesson", basis: { objective_id: "cargo", report: { id: "one", task_id: "ferry" } } };
   const other = { id: "another", basis: { objective_id: "cargo", report: { id: "two", task_id: "supply" } } };
   for (const row of [lesson, other]) {
@@ -570,7 +571,7 @@ it("rechecks open lessons when their reporting task changes without refreshing u
 
 it("refreshes the current decision list and only the newly recorded decision histories once", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const objective_id of ["ledger", "other"]) {
     for (const decision_id of ["", "plan", "review", "older"]) {
       for (const cursor of ["", "previous-page"]) {
@@ -595,7 +596,7 @@ it("refreshes the current decision list and only the newly recorded decision his
 
 it("refreshes only displayed analyses and history pages that cite the changed work item", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const task of ["east", "west"]) {
     const inquiry = {status:"answered",sources:[{task_id:task}]};
     const page = {path:{objective_id:"goal"},query:{cursor:task}};
@@ -615,7 +616,7 @@ it("refreshes only displayed analyses and history pages that cite the changed wo
 });
 
 it("discards a workspace report and its analysis when the last reader leaves", () => {
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const op of ["listHyperTaskReports","getHyperReportReview"] as const) {
     const options: RequestOptions = op === "listHyperTaskReports"
       ? {path:{task_id:"work"}} : {path:{objective_id:"goal",review_id:"r"}};
@@ -631,7 +632,7 @@ it("discards a workspace report and its analysis when the last reader leaves", (
 
 it("refreshes the reporting workspace and active searches without reloading the whole directory", () => {
   vi.useFakeTimers();
-  const api = new CoreApi();
+  const api = new CoreApi((...args) => sendServiceRequest(...args));
   for (const workspace_id of ["east","west"])
     for (const op of ["listHyperWorkspaceActivity", "getHyperWorkspaceProfile"] as const)
       api.watch(op,{path:{workspace_id}});

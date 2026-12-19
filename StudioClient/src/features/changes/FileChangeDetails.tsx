@@ -4,7 +4,7 @@ import type { Schemas } from "../../contracts/models";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 import { Button, Glyph } from "../../ui";
 import { DeliveredFilePreview } from "../conversation/DeliveredFilePreview";
 import { usePanelVisible } from "../docking/panel-visibility";

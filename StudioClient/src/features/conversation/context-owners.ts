@@ -1,4 +1,4 @@
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 
 export function mainContextInvocation(invocations: RecordValue[]): string {
   return text(

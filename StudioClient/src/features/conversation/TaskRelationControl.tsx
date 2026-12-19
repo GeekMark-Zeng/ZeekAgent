@@ -1,5 +1,5 @@
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { useClient } from "../../state/client-context";

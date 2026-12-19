@@ -1,7 +1,7 @@
 import { MarkdownMessage } from "../../MarkdownMessage";
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { CompactConversationMessages } from "./CompactConversationMessages";
 import { RecordedTaskAnswer } from "./RecordedTaskAnswer";
 import type { LiveActivity } from "./conversation-activity";

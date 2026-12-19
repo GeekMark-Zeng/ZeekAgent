@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { ConversationMessage } from "../conversation/ConversationMessage";
 import { MessageTime } from "../conversation/MessageFooter";

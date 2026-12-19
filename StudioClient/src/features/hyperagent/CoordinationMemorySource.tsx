@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
-import { number, record, text, type RecordValue } from "../../state/records";
+import { number, record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { OriginalReport } from "./WorkspaceReports";
 

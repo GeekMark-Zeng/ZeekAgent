@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
-import { connectionMaintenance } from "../../state/connection-maintenance";
+import { connectionMaintenance } from "../../../packages/client-core/connection-maintenance";
 import { CopyTextButton } from "./CopyTextButton";
 import { desktopAvailable } from "../../bridge/channel-client";
 import { Button, DialogTitle, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "./use-modal-focus";
 import { SchemaSelect } from "./SchemaSelect";
-import { ServiceError, type ConnectionMode } from "../../bridge/protocol";
+import { ServiceError, type ConnectionMode } from "../../../packages/client-sdk/protocol";
 export function ConnectionDialog() {
   const {
     endpoint,

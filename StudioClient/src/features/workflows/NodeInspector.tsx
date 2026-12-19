@@ -2,7 +2,7 @@ import { useState } from "react";
 import { schemas } from "../../contracts/schemas";
 import { resolveSchema } from "../../contracts/schema-values";
 import { Localized } from "../../i18n";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph, IconButton, type IconName } from "../../ui";
 import { SchemaFields } from "../shared/SchemaFields";
 import { NodeIdentity } from "./NodeIdentity";

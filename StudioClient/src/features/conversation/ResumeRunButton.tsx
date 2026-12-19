@@ -7,7 +7,7 @@ import {
   text,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { IconButton } from "../../ui";
 
 export function ResumeRunButton({

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
-import type { CoreApi } from "../../state/api";
+import type { CoreApi } from "../../../packages/client-core/api";
 import { useClient } from "../../state/client-context";
-import { record, text, type RecordValue } from "../../state/records";
-import { serviceScope } from "../../state/service-scope";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
+import { serviceScope } from "../../../packages/client-core/service-scope";
 
 export type DirectoryStatus = WorkspaceAvailability["status"];
 const states: DirectoryStatus[] = [

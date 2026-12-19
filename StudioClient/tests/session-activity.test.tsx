@@ -3,9 +3,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
 import { PreferencesProvider } from "../src/preferences";
-import { EventRefresh } from "../src/state/event-refresh";
+import { EventRefresh } from "../packages/client-core/event-refresh";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 
 afterEach(() => {
   cleanup();

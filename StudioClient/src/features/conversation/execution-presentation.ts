@@ -1,4 +1,4 @@
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../../packages/client-core/records";
 import { conversationBlocks } from "./conversation-activity";
 import { isCoordinationExcerpt, steeringReceipt } from "./steering-messages";
 import { retryNotice } from "./retry-activity";

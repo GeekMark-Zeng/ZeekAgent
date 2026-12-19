@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { useClient } from "../../state/client-context";
-import { record, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import type { DeliveryChange } from "../changes/use-change-overview";
 import { usePanelVisible } from "../docking/panel-visibility";

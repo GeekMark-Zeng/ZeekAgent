@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { ServiceEvent } from "../../bridge/protocol";
+import type { ServiceEvent } from "../../../packages/client-sdk/protocol";
 import { useTranslation } from "../../i18n";
-import { records, text, type RecordValue } from "../../state/records";
+import { records, text, type RecordValue } from "../../../packages/client-core/records";
 import { Glyph } from "../../ui";
 import { MessageView } from "./MessageView";
 import { ActivityLabel, ActivityStatus } from "./ActivityStatus";

@@ -7,7 +7,7 @@ import {
   text,
   sourceLabel,
   versionHeaders,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import {
   defaultValue,
   editableValues,

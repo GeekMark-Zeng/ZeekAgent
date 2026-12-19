@@ -10,9 +10,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { Composer } from "../src/features/conversation/Composer";
 import { PreferencesProvider } from "../src/preferences";
-import { type RecordValue } from "../src/state/records";
+import { type RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);

@@ -1,4 +1,4 @@
-import { text, type RecordValue } from "../../state/records";
+import { text, type RecordValue } from "../../../packages/client-core/records";
 
 /** For duplicate display names, show just enough of the registered path to tell the rows apart. */
 export function workspacePathHints(workspaces: Iterable<RecordValue>): Map<string, string> {

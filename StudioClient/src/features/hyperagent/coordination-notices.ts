@@ -1,5 +1,5 @@
 import { useQuery } from "../../state/queries";
-import { number } from "../../state/records";
+import { number } from "../../../packages/client-core/records";
 
 export type NoticeFocus =
   | { kind: "target"; id: string }

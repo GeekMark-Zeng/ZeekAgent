@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { nameOf, text } from "../../state/records";
+import { nameOf, text } from "../../../packages/client-core/records";
 import { Glyph, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { useConversationSearch } from "./use-conversation-search";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { RunProjection } from "../src/state/run-projection";
-import type { ServiceEvent } from "../src/bridge/protocol";
+import { RunProjection } from "../packages/client-core/run-projection";
+import type { ServiceEvent } from "../packages/client-sdk/protocol";
 const delta = (
   sequence: number,
   index: number,

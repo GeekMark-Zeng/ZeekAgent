@@ -7,7 +7,7 @@ import {
   type Progress,
   type TerminalEvent,
 } from "../shared/bridge";
-import type { BridgeEvent } from "../../src/bridge/protocol";
+import type { BridgeEvent } from "../../packages/client-sdk/protocol";
 import type { Delivery } from "../ipc/delivery";
 import { maxStreamBatch, type StreamPacket } from "../shared/stream-packet";
 import type { BrowserState } from "../browser/contract";

@@ -1,7 +1,7 @@
 import { readFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { ConnectionInfo, ConnectionMode } from "../../src/bridge/protocol";
+import type { ConnectionInfo, ConnectionMode } from "../../packages/client-sdk/protocol";
 import { validateEndpoint } from "../transport/contract";
 import { failure } from "../transport/errors";
 import type { ServicePaths } from "./paths";

@@ -12,7 +12,7 @@ import { Composer } from "../src/features/conversation/Composer";
 import { CurrentWorkspace } from "../src/features/workspaces/CurrentWorkspace";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
-import { ServiceError } from "../src/bridge/protocol";
+import { ServiceError } from "../packages/client-sdk/protocol";
 
 vi.mock("../src/bridge/channel-client", () => ({
   request: vi.fn(),

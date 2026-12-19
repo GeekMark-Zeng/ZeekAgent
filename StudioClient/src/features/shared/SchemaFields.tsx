@@ -8,7 +8,7 @@ import {
   variants,
   type Schema,
 } from "../../contracts/schema-values";
-import { record, text } from "../../state/records";
+import { record, text } from "../../../packages/client-core/records";
 import { Button, Field, Glyph, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { SchemaScalar, type SchemaMember } from "./SchemaScalar";

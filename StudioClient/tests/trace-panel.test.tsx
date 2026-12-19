@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { PreferencesProvider } from "../src/preferences";
 import { RunTracePanel } from "../src/features/conversation/RunTracePanel";
-import type { RecordValue } from "../src/state/records";
+import type { RecordValue } from "../packages/client-core/records";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
 const bridge = vi.hoisted(() => ({ request: vi.fn() }));

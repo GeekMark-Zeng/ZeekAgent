@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "../../i18n";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { DialogTitle, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { RunMetrics } from "./RunMetrics";

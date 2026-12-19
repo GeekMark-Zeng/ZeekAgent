@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { text } from "../../state/records";
+import { text } from "../../../packages/client-core/records";
 import { Button, Glyph, type IconName } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { mainContextInvocation } from "./context-owners";

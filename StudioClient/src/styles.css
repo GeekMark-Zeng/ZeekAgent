@@ -1,4 +1,4 @@
-@import "./styles/tokens.css";
+@import "../packages/design-system/tokens.css";
 @import "./styles/base.css";
 @import "./styles/conversation.css";
 @import "./styles/pages.css";

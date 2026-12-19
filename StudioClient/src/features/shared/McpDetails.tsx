@@ -6,7 +6,7 @@ import {
   record,
   versionHeaders,
   type RecordValue,
-} from "../../state/records";
+} from "../../../packages/client-core/records";
 import { Badge, Button, Field, Tabs } from "../../ui";
 import { DataView } from "./DataView";
 import { ServerFacts } from "./ResourceFacts";
