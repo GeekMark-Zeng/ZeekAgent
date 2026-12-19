@@ -9,6 +9,7 @@ reviewed: 2026-12-19
 
 | Change | Verified behavior |
 | --- | --- |
+| Six-stage verification | Production Studio opened existing conversations. The packaged desktop started in an isolated profile and shut down its service cleanly after the provenance fix. |
 | SDK ownership | Generated bindings and validators live with the transport contract. Screens and the trusted host import the same files. |
 | Runtime adapter | The host resolves service, browser, SDK, monitoring and maintenance commands from trusted application resources. |
 | Client core | Stream recovery, projections and cache consume injected transport functions. React owns subscriptions only for the mounted view. |
