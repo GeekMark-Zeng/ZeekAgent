@@ -197,6 +197,10 @@ async def test_repair_review_knows_which_assigned_tree_started_empty(execution, 
         else:
             assert context["task_start"]["snapshot"] == initial["before"]
             assert context["task_start"]["empty_captured_subtrees"] == ["delivery"]
+            recorded = context["task_start"]["recorded_operations"]
+            assert recorded["file_edits"] == (1 if context is initial else 2)
+            assert recorded["snapshot_validations"] == 0
+            assert "all reads" in recorded["scope"]
 
 
 async def test_existing_formal_check_keeps_its_admitted_contract_after_upgrade(

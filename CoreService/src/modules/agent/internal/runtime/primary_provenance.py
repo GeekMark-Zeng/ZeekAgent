@@ -1,4 +1,4 @@
-"""Scoped initial inventory and journal facts for a main verification proposal."""
+"""Scoped initial inventory and journal facts for current verification proposals."""
 
 from typing import TYPE_CHECKING, Any
 
@@ -63,12 +63,39 @@ async def primary_start(
     start = review_start(state["baseline"], current, sorted(empty), grants)
     if not start:
         return None
-    for grant in grants:
+    return await with_recorded_operations(parent, start, require_listing=True)
+
+
+async def reviewer_start(
+    parent: "FileToolMiddleware", state: "VerificationState", read_paths: list[dict[str, str]]
+) -> dict[str, Any] | None:
+    start = review_start(
+        state["baseline"], state["snapshot"], state.get("empty_starting_trees", []), read_paths
+    )
+    if (
+        not start
+        or state["baseline"].get("input_paths") is not None
+        or state["snapshot"].get("input_paths") is not None
+        or parent.read_view is not None
+        or parent.configuration.workflow_parent
+        or parent.configuration.replay_preview_id is not None
+        or parent.configuration.execution_scope_id not in (None, parent.run.id)
+        or not any(tool.name == "list_directory" for tool in parent.tools)
+    ):
+        return start
+    return await with_recorded_operations(parent, start, require_listing=False)
+
+
+async def with_recorded_operations(
+    parent: "FileToolMiddleware", start: dict[str, Any], *, require_listing: bool
+) -> dict[str, Any] | None:
+    """Only enrich verified roots. Existing reviewer grants can still show the initial tree."""
+    for path in start["empty_captured_subtrees"]:
         try:
-            await parent.authorize("list_directory", {"path": grant["path"]})
+            await parent.authorize("list_directory", {"path": path})
         except ServiceError as exc:
             if exc.code == ErrorCode.PERMISSION_DENIED:
-                return None
+                return None if require_listing else start
             raise
     counts = await recorded_scope(parent, set(start["empty_captured_subtrees"]))
     if counts:

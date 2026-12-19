@@ -26,6 +26,7 @@ from zeekagent.modules.storage.internal.persistence.hyperagent.report_sources im
 )
 from zeekagent.modules.storage.internal.persistence.hyperagent.tables import (
     assignments,
+    inputs,
     target_resolutions,
     work_items,
 )
@@ -63,6 +64,28 @@ class RunDeliveryQueries:
         if not limit or not limit.source_passages_verified:
             return None
         copy = working_copies.c
+        a, w, t, h = assignments.c, work_items.c, target_resolutions.c, inputs.c
+        # A live binding also exists on continuations. Only the initial, delivered
+        # coordinator instruction can attest to dispatch in this execution.
+        delivered = (
+            select(h.id)
+            .where(
+                w.dispatch_state == "dispatched",
+                a.input_revision == w.input_revision,
+                a.mandate_revision == limit.mandate_revision,
+                h.objective_id == w.objective_id,
+                h.work_item_id == w.id,
+                h.parent_input_id == t.source_input_id,
+                h.client_request_id == a.dispatch_key,
+                h.mandate_revision == a.mandate_revision,
+                h.control_epoch == a.control_epoch,
+                h.issuer_kind == "coordinator",
+                h.issuer_ref == "hyperagent",
+                h.delivery_state == "delivered",
+            )
+            .correlate(work_items, assignments, target_resolutions)
+            .exists()
+        )
         async with self._database.engine.connect() as connection:
             row = (
                 (
@@ -82,6 +105,8 @@ class RunDeliveryQueries:
                             workspaces.c.canonical_root.label("registered_root"),
                             copy.id.label("working_copy_id"),
                             copy.snapshot_json["root_path"].as_string().label("working_copy_root"),
+                            delivered.label("delivered"),
+                            t.basis,
                         )
                         .where(
                             runs.c.id == run.id,
@@ -99,7 +124,22 @@ class RunDeliveryQueries:
                 .mappings()
                 .one_or_none()
             )
-        return dict(row) if row is not None else None
+        if row is None:
+            return None
+        workspace = dict(row)
+        basis = workspace.pop("basis")
+        if workspace.pop("delivered"):
+            receipt: dict[str, JsonValue] = {
+                "work_item": "dispatched",
+                "coordinator_instruction": "delivered",
+                "generation": run.generation,
+            }
+            if basis in {"id", "path", "alias", "user_choice", "binding"}:
+                receipt["destination"] = "new_session"
+            elif basis in {"native_task", "native_run", "existing_session"}:
+                receipt["destination"] = basis
+            workspace["dispatch_receipt"] = receipt
+        return workspace
 
     async def read(
         self, run: Run, check_name: str | None, *, include_reports: bool = True

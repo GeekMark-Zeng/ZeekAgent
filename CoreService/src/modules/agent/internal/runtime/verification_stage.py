@@ -26,6 +26,7 @@ from zeekagent.modules.agent.internal.runtime.check_task_recovery import existin
 from zeekagent.modules.agent.internal.runtime.cli_transaction_evidence import assigned_cli_entry
 from zeekagent.modules.agent.internal.runtime.coverage_identity import coverage_context
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.modules.agent.internal.runtime.primary_provenance import reviewer_start
 from zeekagent.modules.agent.internal.runtime.regression_coverage import (
     validate_regression_coverage,
 )
@@ -44,7 +45,6 @@ from zeekagent.modules.agent.internal.runtime.verification_delta import (
     parse_review_context,
     review_context,
     review_evidence,
-    review_start,
 )
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     observed_dependencies,
@@ -597,12 +597,7 @@ class VerificationStage:
                 same_requirements=previous is None
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
                 input_paths=source_paths,
-                task_start=review_start(
-                    state["baseline"],
-                    state["snapshot"],
-                    state.get("empty_starting_trees", []),
-                    read_paths or [],
-                ),
+                task_start=await reviewer_start(self.parent, state, read_paths or []),
                 change_paths=sorted(
                     set(state["changed_paths"])
                     | set((previous or {}).get("report", {}).get("dependency_paths", []))
