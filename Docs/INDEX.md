@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-19 | 0df3afc6b16a |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-19 | 4f33871523bb |
 | [工作区 Agent 执行与安全边界](design/architecture/agent-execution.md) | current | 2026-12-17 | 68246b6b5a4c |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-16 | 3b175307dc92 |
 | [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-16 | ecd1848ab47c |
@@ -61,7 +61,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-11-07 | 25acc73145fc |
 | [会话窗口与 Coding 产品交付质量](implementation/core-service/conversation-window-and-product-quality.md) | current | 2026-12-15 | 72a3229de61b |
 | [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-12-15 | 5dc455acf511 |
-| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-18 | ede5c018a8e9 |
+| [任务验证策略：普通收敛与 Goal](implementation/core-service/goal-verification.md) | current | 2026-12-19 | 1474daaa8c4d |
 | [HyperAgent 协调服务与工作区工单](implementation/core-service/hyperagent.md) | current | 2026-12-18 | 0618317adda2 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-11-22 | 90749046ff71 |
 | [多 Agent 通信与权限边界](implementation/core-service/multi-agent-boundaries.md) | current | 2026-12-15 | f0fcb2394ead |
