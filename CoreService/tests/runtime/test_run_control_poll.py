@@ -10,7 +10,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_task_constraint_lifecycle import steer
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunCancel
-from zeekagent.modules.agent.internal.runtime.run_control_poll import RunControlPoll
+from zeekagent.modules.agent.internal.kernel.run_control_poll import RunControlPoll
 
 
 async def test_active_run_control_tracks_input_and_cancellation_separately(execution):

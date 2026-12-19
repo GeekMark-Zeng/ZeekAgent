@@ -15,6 +15,14 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision, PipelineSettings
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration, Usage
+from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
+from zeekagent.modules.agent.internal.runtime.direct_intent import direct_decision
+from zeekagent.modules.agent.internal.runtime.intent_preparation import (
+    IntentPreparation,
+    PreparedIntent,
+    fingerprint,
+    scope_acknowledgements,
+)
 from zeekagent.modules.capabilities.models.api.models import ModelFactory, model_retry_middleware
 from zeekagent.modules.execution.api.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.modules.execution.api.failure_diagnostics import (
@@ -36,15 +44,6 @@ from zeekagent.modules.execution.api.structured_output import (
 from zeekagent.modules.storage.api.conversation_tables import messages as message_table
 from zeekagent.modules.storage.api.history_queries import message_view
 from zeekagent.modules.storage.api.usage import aggregate_usage
-
-from .direct_intent import direct_decision
-from .intent_preparation import (
-    IntentPreparation,
-    PreparedIntent,
-    fingerprint,
-    scope_acknowledgements,
-)
-from .startup_timings import StartupTimings
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.driver import RunDriver
@@ -177,7 +176,7 @@ class IntentStage:
     async def analyze(self, state: dict[str, Any]) -> dict[str, Any]:
         prepared = await self.preparation.consume()
         if prepared is not None:
-            from .task_constraint_intent import apply_scope
+            from zeekagent.modules.agent.internal.runtime.task_constraint_intent import apply_scope
 
             # Only this graph-owned boundary can admit constraints or ask a question.
             # The speculative request never executes tools or changes authority.

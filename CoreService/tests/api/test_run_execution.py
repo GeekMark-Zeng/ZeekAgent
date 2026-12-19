@@ -322,11 +322,11 @@ async def test_long_running_model_continues_past_two_hours(running_service, monk
     probe.hold = True
     accepted = (await create_turn(client, session_id, "long-running")).json()
     assert await asyncio.wait_for(probe.started.get(), timeout=6) == 1
-    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+    from zeekagent.modules.agent.internal.kernel import control
 
-    clock = driver_module.monotonic
+    clock = control.monotonic
     run_clock = app.state.runs.clock_ns
-    monkeypatch.setattr(driver_module, "monotonic", lambda: clock() + 7200)
+    monkeypatch.setattr(control, "monotonic", lambda: clock() + 7200)
     app.state.runs.clock_ns = lambda: run_clock() + 7_200_000_000_000
     async with asyncio.timeout(5):
         while True:

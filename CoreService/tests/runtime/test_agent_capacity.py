@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.agent_capacity import agent_capacity
+from zeekagent.modules.agent.internal.kernel.agent_capacity import agent_capacity
 
 
 async def test_parallel_children_share_one_slot_and_restore_the_parent_slot():

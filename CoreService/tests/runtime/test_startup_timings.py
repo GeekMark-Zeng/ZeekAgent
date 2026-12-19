@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
+from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
 
 
 def test_overlapping_steps_are_not_added_to_startup_wall_time():

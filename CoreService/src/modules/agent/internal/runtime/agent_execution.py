@@ -44,10 +44,10 @@ from zeekagent.modules.storage.api.execution import ExecutionJournal
 from zeekagent.modules.storage.api.run_repository import read_input_boundary
 
 if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
     from zeekagent.modules.agent.internal.runtime.intent import IntentStage
     from zeekagent.modules.agent.internal.runtime.requested_tasks import RequestedTasks
-    from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
     from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
 
 

@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
-from time import monotonic
 from typing import Any
 
 import httpx
@@ -16,10 +15,14 @@ from zeekagent.domain.context_compression import read_context_settings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import PipelineSettings
-from zeekagent.domain.runs import PhaseSummary, Run, RunConfiguration
+from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
+from zeekagent.modules.agent.internal.kernel.control import ExecutionControl, IterationExit
+from zeekagent.modules.agent.internal.kernel.lifecycle import execute_claim
+from zeekagent.modules.agent.internal.kernel.run_control_poll import RunControlPoll
+from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
 from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
 from zeekagent.modules.agent.internal.runtime.continuation import restore_observer
@@ -29,9 +32,7 @@ from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileToolMiddleware,
 )
 from zeekagent.modules.agent.internal.runtime.graph_iteration import (
-    ExecutionControl,
     GraphIteration,
-    IterationExit,
 )
 from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
@@ -41,8 +42,6 @@ from zeekagent.modules.agent.internal.runtime.requested_tasks import (
     RequestedTasks,
     requested_task_set,
 )
-from zeekagent.modules.agent.internal.runtime.run_control_poll import RunControlPoll
-from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.verification_baseline import steered_baseline
 from zeekagent.modules.agent.internal.runtime.verification_stage import VerificationStage
@@ -62,14 +61,10 @@ from zeekagent.modules.context.api.memory_context import MemoryContextMiddleware
 from zeekagent.modules.context.api.summary_environment import SummaryEnvironment
 from zeekagent.modules.context.api.summary_runner import SummaryRunner
 from zeekagent.modules.context.api.task_history_context import TaskHistoryContext
-from zeekagent.modules.contracts.api.context_limits import is_context_overflow
 from zeekagent.modules.contracts.api.threads import joined_thread
 from zeekagent.modules.execution.api.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.modules.execution.api.credentials import CredentialService
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
-from zeekagent.modules.execution.api.failure_diagnostics import (
-    execution_failure_diagnostic,
-)
 from zeekagent.modules.execution.api.graph_budgets import agent_config
 from zeekagent.modules.execution.api.mcp_connections import McpConnectionService
 from zeekagent.modules.execution.api.mcp_content import McpResultLoader
@@ -78,7 +73,6 @@ from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.execution.api.policy import (
     ModelDispatchGate,
     ModelTargetPolicy,
-    managed_model_source,
 )
 from zeekagent.modules.execution.api.processes import ProcessService
 from zeekagent.modules.execution.api.run_inputs import RunInputService
@@ -149,45 +143,6 @@ class RunDriver:
             capacity=self.capacity,
         )
 
-    async def _monitor(
-        self, run: Run, configuration: RunConfiguration, control: ExecutionControl
-    ) -> None:
-        await self.runs.account_active_time(run.id, run.generation)
-        anchor = monotonic()
-        while True:
-            state = await self.control_poll.wait(run.id)
-            if control.reason is not None:
-                return
-            if state is None or state.generation != run.generation:
-                await control.stop("shutdown")
-                return
-            if state.status == "cancelling":
-                self.processes.request_stop_run(run.id)
-                await control.stop("cancelled")
-                return
-            if state.status != "running":
-                self.processes.request_stop_run(run.id)
-                await control.stop("shutdown")
-                return
-            if state.has_pending_input and configuration.workflow is None:
-                from zeekagent.modules.execution.api.user_decisions import latest_completion
-
-                current = await self.runs.get(run.id)
-                if (
-                    current.generation != run.generation
-                    or current.status != "running"
-                    or not current.pending_input_ids
-                ):
-                    continue
-                if await latest_completion(self.runs.database, current, pending=True):
-                    self.processes.request_stop_run(run.id)
-                    await control.stop("user_finished")
-                    return
-                control.scope.steer_generation()
-            if monotonic() - anchor >= 5:
-                await self.runs.account_active_time(run.id, run.generation)
-                anchor = monotonic()
-
     async def _iteration(self, run: Run, configuration: RunConfiguration) -> IterationExit:
         startup = StartupTimings(run)
         assert configuration.model_binding is not None
@@ -205,189 +160,40 @@ class RunDriver:
         attempt = await self.journal.open_graph(run, configuration, resume)
         return await AgentIteration(self, run, configuration, attempt, resume, startup).execute()
 
-    async def execute(self, claimed: Run) -> None:
-        run = claimed
-        source_token = None
-        try:
-            configuration = await self.runs.configuration(run.id)
-            restricted = any(
-                limit is not None and limit.allowed_model_routes is not None
-                for limit in (claimed.execution_limit, configuration.execution_limit)
-            )
-            if not restricted:
-                from zeekagent.modules.storage.api.run_access import needs_source_routing
-
-                async with self.runs.database.engine.connect() as connection:
-                    restricted = await needs_source_routing(connection, run.session_id, run.id)
-            if restricted:
-                source_token = managed_model_source.set((run.session_id, run.id))
-            if configuration.model_binding is None and configuration.workflow is None:
+    async def _step(self, run: Run, configuration: RunConfiguration) -> IterationExit:
+        if configuration.workflow is not None:
+            if self.workflow_versions is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "This run has no resolved model configuration.",
+                    "The workflow runtime is unavailable.",
                     503,
                 )
-            while True:
-                current = await self.runs.get(run.id)
-                if current.generation != run.generation or current.status not in {
-                    "running",
-                    "cancelling",
-                }:
-                    return
-                if current.status == "cancelling":
-                    await self.runs.finish(run.id, current.generation, "cancelled")
-                    return
-                if self.stopping:
-                    await self.runs.finish(
-                        run.id,
-                        current.generation,
-                        "recovery_required",
-                        "The service stopped before the next execution boundary.",
-                    )
-                    return
-                from zeekagent.modules.storage.api.workflow_activity import workflow_in_progress
+            from zeekagent.modules.agent.internal.runtime.workflow_driver import (
+                WorkflowIteration,
+            )
 
-                if current.pending_hyper_adoption:
-                    current = await self.runs.apply_live_adoption(current, configuration)
-                    if current.execution_limit_ref and source_token is None:
-                        source_token = managed_model_source.set((current.session_id, current.id))
-                preserve = configuration.inline_workflow_guidance or (
-                    configuration.tracks_workflow_guidance
-                    and await workflow_in_progress(self.runs.database, current)
-                )
-                preserve = preserve or configuration.task_scope_required
-                boundary = await self.inputs.boundary(
-                    run.id,
-                    current.generation,
-                    preserve_generation=preserve,
-                )
-                run = boundary.run
-                if configuration.workflow is not None:
-                    if self.workflow_versions is None:
-                        raise ServiceError(
-                            ErrorCode.DEPENDENCY_UNAVAILABLE,
-                            "The workflow runtime is unavailable.",
-                            503,
-                        )
-                    from zeekagent.modules.agent.internal.runtime.workflow_driver import (
-                        WorkflowIteration,
-                    )
+            return await WorkflowIteration.start(self, run, configuration)
+        else:
+            return await self._iteration(run, configuration)
 
-                    stopped = await WorkflowIteration.start(self, run, configuration)
-                else:
-                    stopped = await self._iteration(run, configuration)
-                current = await self.runs.get(run.id)
-                if current.generation != run.generation or current.status not in {
-                    "running",
-                    "cancelling",
-                }:
-                    return
-                if stopped == "cancelled" or current.status == "cancelling":
-                    await self.runs.finish(run.id, run.generation, "cancelled")
-                    return
-                if stopped == "awaiting_children":
-                    from zeekagent.modules.agent.internal.application.async_run_waits import (
-                        mark_waiting,
-                    )
+    async def execute(self, claimed: Run) -> None:
+        async def queue_answered(run_id: str) -> None:
+            assert self.connections.saver is not None
+            await RunContinuationService(self.runs, self.connections.saver).queue_answered(run_id)
 
-                    await mark_waiting(self.runs, run)
-                    await self.task_scheduler.notify(run.id)
-                    return
-                if stopped == "waiting_input" or stopped == "waiting_approval":
-                    await self.runs.set_waiting(
-                        run.id,
-                        run.generation,
-                        stopped,
-                        "The graph is waiting for a saved user decision.",
-                    )
-                    assert self.connections.saver is not None
-                    await RunContinuationService(self.runs, self.connections.saver).queue_answered(
-                        run.id
-                    )
-                    return
-                if stopped == "shutdown":
-                    await self.runs.finish(
-                        run.id,
-                        run.generation,
-                        "recovery_required",
-                        "The service stopped during execution.",
-                    )
-                    return
-                if stopped == "paused":
-                    return
-                if stopped in {"user_finished", "guided"} or current.pending_input_ids:
-                    continue
-                try:
-                    await self.runs.finish(run.id, run.generation, "succeeded")
-                    return
-                except ServiceError as error:
-                    if (
-                        error.details.get("reason")
-                        not in ("addressed_input_pending", "live_adoption_pending")
-                        and not (await self.runs.get(run.id)).pending_input_ids
-                    ):
-                        raise
-        except asyncio.CancelledError:
-            current = await self.runs.get(run.id)
-            if current.generation == run.generation and current.status == "running":
-                await self.runs.finish(
-                    run.id,
-                    current.generation,
-                    "recovery_required",
-                    "The service stopped during execution.",
-                )
-            raise
-        except Exception as error:
-            current = await self.runs.get(run.id)
-            if current.generation != run.generation:
-                return
-            if current.status == "cancelling":
-                await self.runs.finish(run.id, current.generation, "cancelled")
-            elif current.status == "running":
-                diagnostic = execution_failure_diagnostic(error)
-                reason = diagnostic.message
-                for phase in reversed(current.phases):
-                    if phase.status in {"started", "failed"} and phase.generation in {
-                        None,
-                        current.generation,
-                    }:
-                        await self.journal.phase(
-                            run.id,
-                            current.generation,
-                            PhaseSummary(
-                                phase=phase.phase,
-                                iteration=phase.iteration,
-                                status="failed",
-                                reason=reason,
-                                details={
-                                    **phase.details,
-                                    "diagnostic": diagnostic.model_dump(mode="json"),
-                                },
-                            ),
-                        )
-                        break
-                recovery = (
-                    isinstance(error, ServiceError)
-                    and error.details.get("recovery_required") is True
-                )
-                if not recovery and (
-                    transient_model_error(error)
-                    or isinstance(error, ServiceError)
-                    and error.details.get("external_request_exhausted") is True
-                    or is_context_overflow(error)
-                    or isinstance(error, GraphRecursionError)
-                ):
-                    await self.runs.set_waiting(run.id, current.generation, "paused", reason)
-                else:
-                    await self.runs.finish(
-                        run.id,
-                        current.generation,
-                        "recovery_required" if recovery else "failed",
-                        reason,
-                    )
-        finally:
-            if source_token is not None:
-                managed_model_source.reset(source_token)
+        await execute_claim(
+            claimed,
+            runs=self.runs,
+            inputs=self.inputs,
+            journal=self.journal,
+            stopping=lambda: self.stopping,
+            execute_step=self._step,
+            retryable=lambda error: (
+                transient_model_error(error) or isinstance(error, GraphRecursionError)
+            ),
+            notify_children=self.task_scheduler.notify,
+            queue_answered=queue_answered,
+        )
 
 
 class AgentIteration(GraphIteration):
@@ -668,8 +474,10 @@ class AgentIteration(GraphIteration):
         assembler, middleware = self._context(fallbacks, file_tools)
         verification_stage = None
         if pipeline.enabled and delegation:
-            from .primary_collection import PrimaryEvidenceCollector
-            from .verification_execution import (
+            from zeekagent.modules.agent.internal.runtime.primary_collection import (
+                PrimaryEvidenceCollector,
+            )
+            from zeekagent.modules.agent.internal.runtime.verification_execution import (
                 VerificationExecutionRunner,
             )
 

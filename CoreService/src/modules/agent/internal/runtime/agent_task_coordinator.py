@@ -15,7 +15,7 @@ from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract, needs_tas
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.steering import TaskContractUpdate
-from zeekagent.modules.agent.internal.runtime.agent_task_priority import ReadyTaskOrder
+from zeekagent.modules.agent.internal.kernel.agent_task_priority import ReadyTaskOrder
 from zeekagent.modules.storage.api.agent_task_leases import TaskLease, TaskLeaseStore
 from zeekagent.modules.storage.api.agent_task_repository import AgentTaskRepository, TaskMutation
 

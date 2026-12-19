@@ -13,8 +13,9 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.application.workflow_debug import WorkflowDebugService
+from zeekagent.modules.agent.internal.kernel.control import IterationExit
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.graph_iteration import GraphIteration, IterationExit
+from zeekagent.modules.agent.internal.runtime.graph_iteration import GraphIteration
 from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
 from zeekagent.modules.agent.internal.runtime.workflow_events import WorkflowEvents
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection

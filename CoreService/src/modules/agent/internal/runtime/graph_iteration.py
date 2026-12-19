@@ -4,8 +4,7 @@ import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack, contextmanager
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.errors import GraphRecursionError
@@ -16,8 +15,14 @@ from langsmith import tracing_context
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
+from zeekagent.modules.agent.internal.kernel.control import (
+    ExecutionControl,
+    IterationExit,
+    Waiting,
+    monitor,
+)
+from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
-from zeekagent.modules.agent.internal.runtime.startup_timings import StartupTimings
 from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowTerminated
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.failure_diagnostics import (
@@ -28,7 +33,6 @@ from zeekagent.modules.execution.api.graph_budgets import GraphStepBudgetExceede
 from zeekagent.modules.execution.api.mcp_elicitation import (
     publish_questions as publish_mcp_questions,
 )
-from zeekagent.modules.execution.api.model_scope import ModelCallScope
 from zeekagent.modules.execution.api.policy import SteeringBoundary
 from zeekagent.modules.execution.api.workflow_questions import publish_questions
 from zeekagent.modules.storage.api.execution import AttemptOutcome, GraphAttempt, InvocationOutcome
@@ -36,29 +40,6 @@ from zeekagent.modules.storage.api.execution import AttemptOutcome, GraphAttempt
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.driver import RunDriver
 
-StopReason = Literal["cancelled", "shutdown", "user_finished"]
-
-
-@dataclass
-class ExecutionControl:
-    scope: ModelCallScope = field(default_factory=ModelCallScope)
-    stream: asyncio.Task[Any] | None = None
-    reason: StopReason | None = None
-    failure: ServiceError | None = None
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-    async def stop(self, reason: StopReason) -> None:
-        async with self.lock:
-            self.reason = self.reason or reason
-            try:
-                await self.scope.cancel()
-            finally:
-                if self.stream is not None:
-                    self.stream.cancel()
-
-
-type Waiting = Literal["waiting_input", "waiting_approval"]
-type IterationExit = StopReason | Waiting | Literal["guided", "awaiting_children", "paused"] | None
 type Graph = CompiledStateGraph[Any, Any, Any, Any]
 
 
@@ -126,7 +107,14 @@ class GraphIteration(ABC):
 
     async def _watch(self) -> None:
         try:
-            await self.driver._monitor(self.run, self.configuration, self.control)
+            await monitor(
+                self.driver.runs,
+                self.driver.control_poll,
+                self.driver.processes.request_stop_run,
+                self.run,
+                self.configuration,
+                self.control,
+            )
         except Exception:
             # Without the control channel it is no longer safe to dispatch effects.
             self.control.failure = self.control.failure or ServiceError(
