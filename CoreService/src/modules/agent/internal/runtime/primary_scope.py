@@ -178,27 +178,42 @@ async def review_scope(
     return reasons, directory_boundary
 
 
-async def collection_scope(
-    parent: "FileToolMiddleware",
-    state: "VerificationState",
-    snapshot: dict[str, Any],
-    changed: list[str],
-    manifests: tuple[FileManifest, FileManifest],
-    candidates: dict[str, dict[str, Any]],
-) -> dict[str, Any]:
-    """Expose service-owned facts without granting review, execution or delivery authority."""
-    from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
-
+def _supports_plan(parent: "FileToolMiddleware", changed: list[str]) -> bool:
     policy = parent.configuration.harness
-    if not (
+    return bool(
         policy
         and policy.compact_sim
         and policy.enables("automatic_evidence_binding")
         and parent.configuration.task_scope_required
         and parent.configuration.execution_mode == "trusted_local"
         and requires_execution(changed)
-    ):
+    )
+
+
+async def repair_review_plan(
+    parent: "FileToolMiddleware", state: "VerificationState"
+) -> dict[str, Any]:
+    """Rebuild the service decision for this handoff. Never inherit a previous permission."""
+    changed = state["changed_paths"]
+    if not _supports_plan(parent, changed):
         return {}
+    snapshots = PipelineSnapshots(parent)
+    delta, before, after = await snapshots.difference(state["baseline"], state["snapshot"])
+    owned = await snapshots.task_changes(delta)
+    if set(owned) != set(changed):
+        return {}
+    return await _review_plan(parent, state, state["snapshot"], owned, (before, after))
+
+
+async def _review_plan(
+    parent: "FileToolMiddleware",
+    state: "VerificationState",
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+) -> dict[str, Any]:
+    from zeekagent.modules.agent.internal.runtime.task_verification_policy import task_policy
+
     reviewed = latest_reviewed_snapshot(state["reports"])
     if not reviewed or reviewed.get("capture_config_digest") != snapshot["capture_config_digest"]:
         return {}
@@ -216,15 +231,35 @@ async def collection_scope(
         submission=None,
         service_collection=True,
     )
-    facts: dict[str, Any] = {
+    return {
+        "snapshot_digest": snapshot["digest"],
+        "reviewed_digest": reviewed["digest"],
+        "fresh_independent_review_required": bool(reasons),
+        "independent_admissions_used": live["admissions_used"],
         "report_owner": "main",
         "additional_independent_reasons": reasons,
         "delivery_authority": "service",
     }
+
+
+async def collection_scope(
+    parent: "FileToolMiddleware",
+    state: "VerificationState",
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+    candidates: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Expose service-owned facts without granting review, execution or delivery authority."""
+    if not _supports_plan(parent, changed):
+        return {}
+    facts = await _review_plan(parent, state, snapshot, changed, manifests)
+    if not facts:
+        return {}
     if start := await primary_start(parent, state, manifests[0], snapshot, changed):
         facts["task_start"] = start
     # A truncated catalog cannot disprove coverage. Admission rechecks all cited IDs.
-    if reasons or len(candidates) >= RECEIPT_CATALOG_LIMIT:
+    if facts["fresh_independent_review_required"] or len(candidates) >= RECEIPT_CATALOG_LIMIT:
         return facts
     if not any(tool.name in {"run_validation", "run_browser"} for tool in parent.tools):
         return facts

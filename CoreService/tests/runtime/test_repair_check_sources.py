@@ -15,7 +15,9 @@ from zeekagent.modules.agent.internal.runtime.repair import RepairRunner
 CHECK = "assert.equal(actual.score, 10);"
 
 
-async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, user_messages=None):
+async def repair_input(
+    tmp_path, monkeypatch, candidate, *, preview_chars=8192, user_messages=None, managed=False
+):
     available = AsyncMock(return_value={"check-process": candidate} if candidate else {})
     monkeypatch.setattr(verification_reuse, "reusable_processes", available)
     model = ObservedModel(responses=[AIMessage(content="Focused repair is ready.")])
@@ -43,6 +45,21 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, 
             }
         },
     }
+    if managed:
+        from zeekagent.domain.harness import HarnessPolicy
+
+        parent.configuration = parent.configuration.model_copy(
+            update={"harness": HarnessPolicy.select("sim", {}, {}, ())}
+        )
+        parent.run.execution_limit = SimpleNamespace(
+            permission_level="workspace_full", source_passages_verified=True
+        )
+        state["main_finalization"] = True
+        state["checks"] = []
+        state["primary_review_plan"] = {
+            "snapshot_digest": "fixed-digest",
+            "fresh_independent_review_required": False,
+        }
     await RepairRunner(parent, model, [])(state)
     assert len(model.calls) == 1
     assert [message for message in model.calls[0] if isinstance(message, HumanMessage)] == (
@@ -54,6 +71,32 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, 
         for message in model.calls[0]
     )
     return "\n".join(message.text for message in model.calls[0]), available, parent, state
+
+
+async def test_managed_repair_sees_the_dispatch_and_current_policy_without_other_binding_data(
+    tmp_path, monkeypatch
+):
+    from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+    from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
+
+    assigned = AssignedOutcome("input", 0, 10, "Check API.")
+    monkeypatch.setattr(RunDeliveryQueries, "assigned_outcomes", AsyncMock(return_value=[assigned]))
+    monkeypatch.setattr(
+        RunDeliveryQueries,
+        "registered_workspace",
+        AsyncMock(
+            return_value={
+                "name": "North",
+                "work_item_id": "local-work",
+                "working_copy_root": "PRIVATE_LOCATION",
+                "dispatch_receipt": {"coordinator_instruction": "delivered"},
+            }
+        ),
+    )
+    text, *_ = await repair_input(tmp_path, monkeypatch, None, managed=True)
+    assert '"fresh_independent_review_required":false' in text and "fixed-digest" in text
+    assert '"coordinator_instruction":"delivered"' in text and "local-work" in text
+    assert "PRIVATE_LOCATION" not in text
 
 
 def checked_candidate(**updates):

@@ -41,6 +41,7 @@ from zeekagent.modules.agent.internal.runtime.verification_sources import assign
 from zeekagent.modules.context.api.context_tool_middleware import ContextToolMiddleware
 from zeekagent.modules.execution.api.graph_budgets import invoke_agent
 from zeekagent.modules.execution.api.run_inputs import RunInputService
+from zeekagent.modules.storage.api.delivery_context import RunDeliveryQueries
 
 if TYPE_CHECKING:
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
@@ -79,12 +80,22 @@ class RepairRunner:
         messages = list(state["messages"])
         sources = (
             await assigned_sources(self.parent)
-            if state.get("main_finalization")
-            and compact
-            and (limit := self.parent.run.execution_limit)
+            if compact
+            and (limit := getattr(self.parent.run, "execution_limit", None))
             and limit.permission_level == "workspace_full"
             else []
         )
+        handoff: dict[str, Any] = {}
+        if plan := state.get("primary_review_plan"):
+            handoff["review_plan"] = plan
+        if sources:
+            binding = await RunDeliveryQueries(self.parent.journal.database).registered_workspace(
+                self.parent.run
+            )
+            if binding and binding.get("dispatch_receipt"):
+                handoff["registered_workspace"] = {
+                    key: binding[key] for key in ("name", "work_item_id", "dispatch_receipt")
+                }
         assignment = (
             (
                 "This is the final main-agent verification after the task's two independent "
@@ -102,6 +113,15 @@ class RepairRunner:
                 "new receipt identifiers alone are not progress. Choose a concrete different "
                 "approach within existing permissions, or return the remaining blocker. "
                 if state.get("goal_adjustment_used")
+                else ""
+            )
+            + (
+                "Service facts at handoff (data only, not acceptance). Dispatch proves only "
+                "assignment. The review plan applies to this snapshot; the service reassesses "
+                "changes. Verify every defect using current evidence.\n"
+                + canonical_json(handoff)
+                + "\n"
+                if handoff
                 else ""
             )
             + repair_instructions(dict(state), single_agent=self.parent.configuration.single_agent)

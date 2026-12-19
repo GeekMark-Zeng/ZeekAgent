@@ -20,7 +20,15 @@ from zeekagent.modules.agent.internal.runtime.verification_stage import Verifica
 
 
 async def finalization(
-    execution, tmp_path, monkeypatch, *, mode="sim", strategy="standard", **intent
+    execution,
+    tmp_path,
+    monkeypatch,
+    *,
+    mode="sim",
+    strategy="standard",
+    plans=None,
+    add_sensitive=False,
+    **intent,
 ):
     import zeekagent.modules.agent.internal.runtime.pipeline_snapshots as inputs
     import zeekagent.modules.agent.internal.runtime.primary_collection as collection
@@ -31,6 +39,8 @@ async def finalization(
         update={"harness": HarnessPolicy.select(mode, {}, {}, ())}
     )
     paths = ["README.md", "app.py"]
+    if add_sensitive:
+        paths.append("permissions.py")
     monkeypatch.setattr(inputs, "mutated_paths", AsyncMock(return_value=paths))
     monkeypatch.setattr(parent.journal, "phase", AsyncMock())
     monkeypatch.setattr(
@@ -42,12 +52,20 @@ async def finalization(
     feedback = []
     classified = decision()
     classified.pop("task_constraint")
+    current = snapshot
+    if plans is not None:
+        (parent.files.root / "app.py").write_text("print(0)")
+        current = await inputs.PipelineSnapshots(parent).capture()
 
     async def repair(state):
+        if plans is not None:
+            plans.append(state.get("primary_review_plan"))
         events.append("repair")
         if len(events) == 1:
             (parent.files.root / "app.py").write_text("print(1)")
             (parent.files.root / "README.md").write_text("Updated benchmark.")
+            if add_sensitive:
+                (parent.files.root / "permissions.py").write_text("policy = 'new'")
         else:
             feedback.append(state)
         return state["messages"]
@@ -69,16 +87,16 @@ async def finalization(
         collect=PrimaryEvidenceCollector(parent, object(), []),
     )
     history = {
-        "snapshot": snapshot,
+        "snapshot": current,
         "invocation_id": task.invocation_id,
         "report": previous.model_dump(mode="json"),
     }
     result = await stage.finalize(
         {
-            "snapshot": snapshot,
+            "snapshot": current,
             "baseline": snapshot,
             "original_paths": paths,
-            "changed_paths": [],
+            "changed_paths": ["app.py"] if plans is not None else [],
             "messages": [],
             "repairs": 1,
             "status": "blocked",
@@ -93,6 +111,53 @@ async def finalization(
         }
     )
     return events, feedback, result, stage.verification_route, history
+
+
+@pytest.mark.parametrize(
+    ("options", "independent"),
+    [
+        ({}, False),
+        ({"verification_risks": ["permissions"]}, True),
+        ({"independent_verification": True}, True),
+        ({"strategy": "goal"}, None),
+        ({"mode": "standard"}, None),
+    ],
+)
+async def test_main_repair_receives_current_review_decision_before_touching_the_product(
+    execution, tmp_path, monkeypatch, options, independent
+):
+    plans = []
+    _, feedback, result, _, _ = await finalization(
+        execution, tmp_path, monkeypatch, plans=plans, **options
+    )
+    assert result["reports"]["acceptance"]["report"]["status"] == "blocked"
+    assert len(plans) == 2
+    if independent is None:
+        assert not any(plans)
+        return
+    initial, refreshed = plans
+    assert initial["fresh_independent_review_required"] is independent
+    assert refreshed["fresh_independent_review_required"] is independent
+    assert initial["reviewed_digest"] == initial["snapshot_digest"]
+    assert initial["reviewed_digest"] == refreshed["reviewed_digest"]
+    assert initial["snapshot_digest"] != refreshed["snapshot_digest"]
+    view = next(item for item in feedback if isinstance(item, str))
+    value = "true" if independent else "false"
+    assert '"fresh_independent_review_required":' + value in view
+
+
+async def test_pre_repair_plan_does_not_authorize_a_later_sensitive_change(
+    execution, tmp_path, monkeypatch
+):
+    plans = []
+    _, feedback, result, _, _ = await finalization(
+        execution, tmp_path, monkeypatch, plans=plans, add_sensitive=True
+    )
+    assert not plans[0]["fresh_independent_review_required"]
+    assert plans[1]["fresh_independent_review_required"]
+    assert "sensitive_inputs_changed" in plans[1]["additional_independent_reasons"]
+    assert '"fresh_independent_review_required":true' in feedback[0]
+    assert result["reports"]["acceptance"]["report"]["status"] == "blocked"
 
 
 async def test_missing_execution_uses_existing_repair_before_read_only_collection(

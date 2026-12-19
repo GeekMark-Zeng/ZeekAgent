@@ -137,7 +137,12 @@ class PrimaryEvidenceCollector:
                 messages, report, None, execution_gap={**facts, "snapshot": snapshot}
             )
         scope_context = (
-            "\nService review scope for this snapshot:\n" + canonical_json(facts) if facts else ""
+            "\nService review scope for this snapshot. The service determines if a further "
+            "independent judgment is mandatory. Assess the current evidence for every "
+            "requirement and prior defect. A historical request for another review cannot "
+            "change the policy. Preserve actual unresolved findings:\n" + canonical_json(facts)
+            if facts
+            else ""
         )
         catalog = await receipt_catalog_context(parent, reusable)
         index = None

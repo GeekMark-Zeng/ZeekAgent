@@ -1065,6 +1065,11 @@ class VerificationStage:
             return await self.coordinate_callback(state)
 
     async def repair(self, state: VerificationState) -> list[Any]:
+        from zeekagent.modules.agent.internal.runtime.primary_scope import repair_review_plan
+        from zeekagent.modules.agent.internal.runtime.verification_context import (
+            primary_finalization,
+        )
+
         if self.parent.configuration.development_id is not None:
             from zeekagent.modules.storage.api.repair_budget import reserve_repair
 
@@ -1077,6 +1082,8 @@ class VerificationStage:
                     self.settings.max_repairs,
                 )
         await self.phase(state, "fix", "started")
+        if state.get("main_finalization") and primary_finalization.get() == "collection":
+            state = {**state, "primary_review_plan": await repair_review_plan(self.parent, state)}
         with verification_repair_scope(self.repair_checks(state)):
             result = await self.repair_callback(state)
         await self.phase(state, "fix", "completed")
