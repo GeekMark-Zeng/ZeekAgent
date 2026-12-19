@@ -25,7 +25,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-19 | ba9692aa5071 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-19 | cbe0d12c0ace |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-19 | 9a4d130becff |
 
 ## guides
 
@@ -88,4 +88,4 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Choose a verification path](verification/README.md) | current | 2026-12-19 | c16ba88c9168 |
-| [A meeting-room booking system](verification/results.md) | current | 2026-12-19 | 9c143f3dc027 |
+| [A meeting-room booking system](verification/results.md) | current | 2026-12-19 | ee47267b20b1 |

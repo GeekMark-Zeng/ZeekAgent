@@ -7,6 +7,49 @@ reviewed: 2026-12-19
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md)
 
+## Shared storage and acceptance evidence · 2026-12-19
+
+**Formal acceptance did not close automatically.** In the Windows production build from `17a6615`, a new HyperAgent session sent the [original task](../../evals/scenarios/meeting-room.json) with only the empty ZeekTest directory changed to `sundial-1219g`. Both roles used OpenAI `gpt-6.1-terra`, with minimal workspace execution, workspace write access and ordinary verification. One workspace confirmation, one message, one objective and one work order. There were no follow-up prompts, manual retries or inherited scores. Workspace settings were restored after dispatch.
+
+| Sample | Elapsed | Tools OK | Rereads | Repair phases | Reported tokens | Cached input | Formally passed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1219f | 11m25s | 68/68 | 11 | 2 | 1,088,157 | 28.36% | 12/20 |
+| 1219g | 13m43s | 59/61 | 6 | 3 | 1,410,339 | 33.19% | 18/21 |
+
+Elapsed time includes confirmation and ends at workspace run completion. Usage includes 1,930 coordinator tokens. Cache share uses workspace input only. Six of 33 comparable reads were repeats. The workspace made 50 model requests and 11 of 14 child processes exited successfully. Tool success was 96.72%. Exit codes and formal acceptance are measured separately. Elapsed time increased by about 2m18s and token usage rose by 29.6%. This run had one additional check. A single pair cannot establish an overall improvement in quality.
+
+### Findings and fixes
+
+- **Live updates.** Around second 333 Studio reported four changed files. At second 437 it reported one problem under repair. The first review found one product failure, an unexpected traceback when replaying an unknown event, and five evidence gaps. Automatic repair fixed the error handling. Around second 824 Studio reported that verification remained incomplete. The link opened the workspace session with seven checkpoints. All three updates appeared without refreshing.
+- **Command evidence.** The recognizer lost the fixed Python CLI entry when the model used `append` to add options. A separate reproducible race let short-lived processes exit before the monitor started draining output. Read-only replay in the final package used original snapshots, test sources, processes and stderr. Behavioral coverage for the two reviews changed from 10/16 and 12/18 to 15/16 and 17/18. The original product failure and the second review’s missing source coverage remained. Replay checks the verifier and leaves the recorded verdict intact.
+- **Three blockers.** The final report lacked a before/after comparison of the edited tests, fresh independent review of destructive event reconstruction and references for the first two source passages. Generic binary media types had prevented access to two text snapshots. Read-only comparison after the fix found the 12 existing tests and one new rollback test. Both ordinary independent reviews had been used. Incomplete reports now retain pending independent review reasons. Empty references supplied by the model remain unresolved.
+- **Scope.** One probe started at the root of a projected snapshot containing only `sundial-1219g/meeting.py`. Scope accounting treated this as a live root operation. The final package recovered 11 edits, 14 isolated validations, 19 file reads and one listing. Two failed artifact reads remain separate. Changing the authorized directory, caller or generation denies the corresponding evidence. The [evidence rules](../architecture/verification.md) still apply to every requirement.
+- **Delivery audit.** The original passed 13 functional tests, 1,100 operations and as many retries, 110 day queries, a three-table restart comparison and 50 independent two-process races. The last possible date worked. Replacing only the year with fullwidth or Arabic-Indic digits allowed double booking. A separate copy restricts dates and times to ASCII digits. All 14 tests including the regression and all independent checks passed on that copy. The original work order, files and score remain intact.
+- **Benchmark.** Three fixed-seed runs completed 10,000 bookings each in 2.158, 2.137 and 2.147 seconds. The last two explicitly requested `remeasure=true`. Code changed before the second. The third used the same command, environment and input digest as the second. Explicit remeasurement was honored. Throughput of roughly 4,634–4,679/s versus 448.90/s previously reflects different generated programs, slot patterns and transaction settings including WAL and `synchronous=NORMAL` in the new implementation. This measures a separate application from the ZeekAgent writer.
+
+### 24 concurrent runs and the shared writer
+
+**The previous 26.6% gap did not reproduce under interleaved measurement.** The historical sessions were about 108 minutes apart with a full regression run in between. Median CPU time rose from 55.70 to 68.80 seconds while median writer acquisitions increased by just 30. Remeasuring unchanged `0d1f828` before any new optimization gave 40.34 seconds, removing about eight seconds of the original 10.15-second gap. There were no contemporaneous frequency or competing process traces. Windows recorded no processor throttling or power transition events in the interval. The remaining historical variation cannot be attributed to a specific process or hardware condition.
+
+| Sample | Seconds per run | Median | CPU seconds | Writer P95 | Claim P95 | Peak working set |
+| --- | --- | --- | --- | --- | --- | --- |
+| Historical `7f02a05` | 41.50 / 38.11 / 38.21 | 38.21 | 55.70 | 699.81 ms | 1163.84 ms | 381.31 MiB |
+| Historical `0d1f828` | 48.36 / 49.15 / 47.46 | 48.36 | 68.80 | 969.40 ms | 1280.35 ms | 397.09 MiB |
+| Remeasured `0d1f828` | 40.56 / 40.13 | 40.34 | 57.79 | 732.25 ms | 1101.38 ms | 401.15 MiB |
+| Pre-task `17a6615` | 38.75 / 38.67 / 38.36 | 38.67 | 55.73 | 696.74 ms | 1091.91 ms | 405.04 MiB |
+| Post-task `2f327a6` | 40.22 / 39.41 / 39.24 | 39.41 | 56.75 | 714.51 ms | 1047.60 ms | 390.04 MiB |
+
+- **Controls.** We interleaved the historical and pre-fix packages with the same interpreter, dependency lock and Electron host. Old/new/new/old took 43.37, 41.75, 41.77 and 43.64 seconds. Only browser asset line endings were aligned. Packages used their original assertions and independent run directories. All 112 work orders passed. The three pre-task rounds passed 84/84 at 24 execution slots, 10 model slots, 142 local requests and 120/200-second deadlines. Both objectives closed independently with one terminal notification each.
+- **Diagnosis.** Separate wait and hold timers showed 2,072 checkpoint writes per round. The writer was held for 37.68 seconds in the first instrumented run. Checkpoints took 8.06 seconds and model registration 4.18. Native mutation and commit had distinct worker queue submissions inside the gate. Stream operations looked up owners and runs in separate queries. The first event fetched its database epoch separately. Waiting for each worker handoff held up other writers even when call counts barely changed.
+- **Recheck.** The post-fix instrumented run spent 7.40 seconds in checkpoint holds and 36.04 seconds in total holds. SQL statements attributed to writing tasks fell from 24,641 to 22,586. Timed probes are excluded from the table. Compared with the remeasured baseline, pre-task median time fell 4.2% and writer P95 fell 4.8%. Time remained 1.2% above the earliest median. Peak working set increased by 23.73 MiB from the earliest run and the released working set was 339.70 MiB. Short runs cannot rule out long-term leaks.
+- **Guarantees.** Writer ordering, separate commits, live lease checks, visibility, generation and rollback all remain mandatory. The database epoch is reused only within its transaction. Regression tests exercise cancellation during an actual SQLite commit and a denied commit.
+
+### Final verification
+
+After the live-task fixes we rebuilt the Windows package and repeated the same workload, deadlines and assertions three times. All 84 additional work orders passed. Against the unchanged same-session control, median elapsed time fell by 2.3%, writer P95 by 2.4% and claim P95 by 4.9%. Elapsed time was 18.5% lower than the slow historical sample and 3.1% above the earliest median. Desktop P95 was 13.34 ms and the released working set was 340.97 MiB. Neither set of short runs timed out or crashed.
+
+Four Windows package checks, 16 sidecar tests, type checks across 1,638 source files, dependency boundary checks and focused regressions passed. The final client and HyperAgent conversation page also opened with a separate empty profile. Post-task fixes were verified with preserved receipts and offline tests. There were no additional paid requests. Automatic closure on a fresh task remains unconfirmed.
+
 ## Target architecture evaluation · 2026-12-19
 
 A Windows production build sent the [original task](../../evals/scenarios/meeting-room.json) through HyperAgent to ZeekTest with only the directory name changed. Both roles used OpenAI `gpt-6.1-terra` with minimal workspace execution, workspace write access and ordinary verification. The new sample used an empty `sundial-1219f` directory, one workspace confirmation, one objective and one work order. Workspace defaults were restored after dispatch. No follow-up messages or manual retries were used.
