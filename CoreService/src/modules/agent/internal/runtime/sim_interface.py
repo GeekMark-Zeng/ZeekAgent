@@ -1,5 +1,6 @@
 """Present four development tools, retaining native checks and checkpoint identities."""
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -14,6 +15,7 @@ from zeekagent.modules.agent.internal.runtime.sim_revisions import (
     offer_revisions,
     project_revisions,
 )
+from zeekagent.modules.agent.internal.runtime.sim_test_sets import SuiteOffers, selection
 from zeekagent.modules.agent.internal.runtime.sim_tools import HELP
 from zeekagent.modules.agent.internal.runtime.tool_selection import recent_selection
 from zeekagent.modules.execution.api.model_observer import ModelObserver, ModelToolView
@@ -92,7 +94,9 @@ def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
     }
 
 
-def _public_tool(alias: str, tools: dict[str, BaseTool], *, revisions: bool = False) -> BaseTool:
+def _public_tool(
+    alias: str, tools: dict[str, BaseTool], *, revisions: bool = False, test_sets: bool = False
+) -> BaseTool:
     first = next(iter(tools.values()))
     if alias in ("write", "edit"):
         if revisions:
@@ -100,6 +104,14 @@ def _public_tool(alias: str, tools: dict[str, BaseTool], *, revisions: bool = Fa
             return first.model_copy(update={"name": alias, "args_schema": offer_revisions(schema)})
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
+    if alias == "run" and test_sets and "run_validation" in tools:
+        field = {
+            "type": "string",
+            "description": "Use the latest test_sets.quick while editing or test_sets.benchmark "
+            "after fixes instead of program/argv. Runs named unittest methods in the test "
+            "directory. Defaults to that subtree. Quick omits measurements.",
+        }
+        schema = {**schema, "properties": {**schema["properties"], "test_set": field}}
     return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
 
 
@@ -132,7 +144,10 @@ def _suite_tree(args: dict[str, Any]) -> str | None:
 
 
 def _target(
-    alias: str, args: dict[str, Any], allowed: tuple[str, ...]
+    alias: str,
+    args: dict[str, Any],
+    allowed: tuple[str, ...],
+    suites: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     if alias == "read":
         selectors = READ.keys() & args.keys()
@@ -149,6 +164,11 @@ def _target(
         if not isinstance(mode, str) or mode not in RUN:
             return alias, args
         name = RUN[mode]
+        if "test_set" in args:
+            selected = selection(args, suites or {})
+            if name != "run_validation" or not selected:
+                return alias, args
+            args = selected
         if name == "run_validation" and name in allowed and (tree := _suite_tree(args)):
             # Freeze before validation, authorization, identity and checkpoint serialization.
             args["input_paths"] = [tree]
@@ -160,7 +180,10 @@ def _target(
 
 
 def native_message(
-    message: AIMessage, routes: dict[str, tuple[str, ...]], revisions: RevisionMap | None = None
+    message: AIMessage,
+    routes: dict[str, tuple[str, ...]],
+    revisions: RevisionMap | None = None,
+    suites: dict[str, dict[str, Any]] | None = None,
 ) -> AIMessage:
     arguments = {}
     names = {}
@@ -173,7 +196,7 @@ def native_message(
                 path, ref = args.get("path"), args.get("expected_digest")
                 if isinstance(path, str) and isinstance(ref, str) and (path, ref) in revisions:
                     args = {**args, "expected_digest": revisions[path, ref]}
-            names[identifier], arguments[identifier] = _target(name, args, routes[name])
+            names[identifier], arguments[identifier] = _target(name, args, routes[name], suites)
         elif name in ALIASES:
             # Native names are internal. A direct guess cannot bypass the public selector.
             names[identifier], arguments[identifier] = UNADVERTISED + name, args
@@ -273,12 +296,20 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
         )
         messages = request.messages
         revisions: RevisionMap = {}
+        offers = SuiteOffers() if "run_validation" in routes.get("run", ()) else None
         if "edit" in routes or "write" in routes:
-            messages, revisions = project_revisions(
-                messages, self.run_id, self.generation, self.observer.invocation_id
+            messages, revisions = await asyncio.to_thread(
+                project_revisions,
+                messages,
+                self.run_id,
+                self.generation,
+                self.observer.invocation_id,
+                suites=offers,
             )
+        suites = offers.commands() if offers else {}
         projected: list[BaseTool | dict[str, Any]] = [
-            _public_tool(name, tools, revisions=bool(revisions)) for name, tools in groups.items()
+            _public_tool(name, tools, revisions=bool(revisions), test_sets=bool(suites))
+            for name, tools in groups.items()
         ]
         for tool in request.tools:
             if isinstance(tool, BaseTool) and tool.name not in ALIASES:
@@ -294,7 +325,9 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
                         }
                     )
                 projected.append(tool)
-        view = ModelToolView(routes, lambda message: native_message(message, routes, revisions))
+        view = ModelToolView(
+            routes, lambda message: native_message(message, routes, revisions, suites)
+        )
         token = self.observer.tool_view.set(view)
         discovery = self.observer.discovery.set(
             (deferred or frozenset()) | {"manage_context"} if defer_context else deferred

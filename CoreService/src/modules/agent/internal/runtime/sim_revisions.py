@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.modules.agent.internal.runtime.sim_test_sets import SuiteOffers
 
 RevisionMap = dict[tuple[str, str], str]
 FILE_VIEWS = frozenset({"read_file", "write_file", "edit_file"})
@@ -28,7 +29,12 @@ def offer_revisions(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def project_revisions(
-    messages: Sequence[AnyMessage], run_id: str, generation: int, invocation: str
+    messages: Sequence[AnyMessage],
+    run_id: str,
+    generation: int,
+    invocation: str,
+    *,
+    suites: SuiteOffers | None = None,
 ) -> tuple[list[AnyMessage], RevisionMap]:
     """Only use paired, visible native file receipts from this exact execution."""
     result = list(messages)
@@ -46,22 +52,49 @@ def project_revisions(
         for m in messages
         if isinstance(m, ToolMessage) and (m.name is None or m.name in FILE_VIEWS)
     )
-    calls: dict[str, tuple[str, str]] = {}
+    calls: dict[str, tuple[str, str, dict[str, Any]]] = {}
     candidates: dict[tuple[str, str], list[tuple[int, str, dict[str, Any]]]] = {}
+    validations: dict[str, list[str]] = {}
+    impacts: dict[int, list[str]] = {}
     for i, m in enumerate(messages):
         if isinstance(m, AIMessage) and not m.invalid_tool_calls:
             for c in m.tool_calls:
                 key, path = c.get("id"), c["args"].get("path")
+                if suites and key and c["name"] == "run_validation":
+                    inputs = c["args"].get("input_paths")
+                    if isinstance(inputs, list) and all(isinstance(p, str) for p in inputs):
+                        validations[key] = inputs
                 if (
                     key
                     and counts[key] == receipts[key] == 1
                     and c["name"] in FILE_VIEWS
                     and isinstance(path, str)
                 ):
-                    calls[key] = c["name"], path
-        if not isinstance(m, ToolMessage) or m.tool_call_id not in calls:
+                    calls[key] = c["name"], path, c["args"]
+        if not isinstance(m, ToolMessage):
             continue
-        name, path = calls[m.tool_call_id]
+        if (
+            suites
+            and m.tool_call_id in validations
+            and m.status == "success"
+            and (
+                m.additional_kwargs.get("zeek_tool_observation")
+                == {
+                    "tool": "run_validation",
+                    "run_id": run_id,
+                    "generation": generation,
+                    "invocation_id": invocation,
+                }
+            )
+        ):
+            suites.validated(
+                validations.pop(m.tool_call_id),
+                m.additional_kwargs.get("zeek_assertions"),
+                invocation,
+            )
+        if m.tool_call_id not in calls:
+            continue
+        name, path, args = calls[m.tool_call_id]
         if (
             m.status != "success"
             or not isinstance(m.content, str)
@@ -94,14 +127,24 @@ def project_revisions(
             continue
         stamp = content_digest([run_id, generation, invocation, path, digest])
         ref = "rev:" + stamp[7:23]
+        if suites and name != "read_file" and digest != args.get("expected_digest"):
+            impacts[i] = suites.changed(path)
         candidates.setdefault((path, ref), []).append((i, digest, row))
     revisions: RevisionMap = {}
+    ordered = []
     for (path, ref), entries in candidates.items():
         if len({digest for _, digest, _ in entries}) != 1:
             continue
         for i, digest, row in entries:
             revisions[path, ref] = digest
-            result[i] = messages[i].model_copy(
-                update={"content": canonical_json({**row, "revision_ref": ref})}
-            )
+            ordered.append((i, path, {**row, "revision_ref": ref}))
+    for i, path, row in sorted(ordered):
+        message = messages[i]
+        assert isinstance(message, ToolMessage)
+        if suites is not None:
+            tool, _, args = calls[message.tool_call_id]
+            suites.observe(path, tool, args, row)
+            if impacts.get(i):
+                row["check_changed_inputs"] = impacts[i]
+        result[i] = message.model_copy(update={"content": canonical_json(row)})
     return result, revisions

@@ -52,6 +52,10 @@ HyperAgent 使用统一的协调流程，任务设置只选择工单权限及 Go
 
 在极简开发的 `run` 中，直接指定 `python` 或 `python3`、规范的相对子目录 `cwd` 和 `[-B] -m unittest [discover] -v` 时，可以省去 `input_paths`。服务会先将该子目录整棵树填入参数，再执行原有授权、依赖与快照检查。可用 `--verbose`，也可在末尾列出测试名。若测试依赖目录外文件，必须显式声明全部依赖。显式范围（含空列表）、工作区根、带外部搜索路径的发现命令、Shell、直接调用原生命令工具以及已保存的调用不做推断。见[目录隔离与恢复测试](../../../CoreService/tests/runtime/test_sim_validation_view.py)。
 
+当极简模式能从已授权的本轮文件结果还原并核对完整版本时，[测试选择](../../../CoreService/src/modules/agent/internal/runtime/sim_test_sets.py)可以将子目录中同一个 `test_*.py` 文件里直接定义的 `unittest` 功能用例和带基准标识的用例分开。当前文件回执中的 `test_sets.quick` 和 `test_sets.benchmark` 可分别交给 `run` 的 `test_set`。模型选择其中一组后，服务把它还原为明确列出测试名的 Python 命令，再走原生授权、快照隔离和恢复流程。显式完整命令保持原样。快速组会列出暂未运行的基准，不会替它们生成通过证据。
+
+文件改动碰到本轮带命名断言的验证输入时，`check_changed_inputs` 列出可能受影响的进程。开发中可先跑功能检查，待依赖稳定后在最终输入上完成指定负载的真实测量。声明范围必须包含所有依赖。是否复用以收尾时验证的实际快照、执行环境和断言为准。见[测试选择与恢复回归](../../../CoreService/tests/runtime/test_sim_test_sets.py)。
+
 文件修改时，[短引用](../../../CoreService/src/modules/agent/internal/runtime/sim_revisions.py)只来自当前运行、代次和调用者可见的本地文件回执。模型可在 `expected_digest` 填写同一路径的 `revision_ref` 或完整 SHA-256。服务在工具参数校验前把短引用还原为当时观察到的完整摘要。路径不符、重复配对、失败回执和预览不签发可用映射。不存在的引用或残缺的 SHA-256 不会被猜补，外部改写仍会触发原子写入冲突。历史归档后不可见的回执不能授予新引用，恢复原文后可按同一作用域重新生成。见[真实文件及恢复边界回归](../../../CoreService/tests/runtime/test_sim_revisions.py)。
 
 ## 长任务的工作视图
