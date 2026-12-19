@@ -338,12 +338,19 @@ class ProcessService:
 
     async def source_writer_ids(self, copy_id: str) -> list[str]:
         async with self.database.engine.connect() as connection:
+            # An ordinary SQLite SELECT does not pin the following eligibility read.
+            await connection.exec_driver_sql("BEGIN")
             return await source_writer_process_ids(connection, copy_id)
 
     async def wait_writers(self, copy_id: str) -> None:
         """Wait only for source effects; final run completion still joins all processes."""
         while identifiers := await self.source_writer_ids(copy_id):
             unowned = [identifier for identifier in identifiers if identifier not in self.active]
+            if unowned and self.launch_lock.locked():
+                # A committed starting row can precede registration by one event-loop
+                # turn. Join only that handoff, never hold the lock while waiting for I/O.
+                async with self.launch_lock:
+                    unowned = [key for key in unowned if key not in self.active]
             for identifier in unowned:
                 process = await self.get(identifier, reviewed_failures_only=True)
                 if process.status in {"exited", "failed"}:

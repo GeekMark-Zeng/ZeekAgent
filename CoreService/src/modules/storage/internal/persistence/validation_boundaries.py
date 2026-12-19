@@ -146,18 +146,23 @@ async def isolated_workspace_operations(
 
 
 async def source_writer_process_ids(connection: AsyncConnection, copy_id: str) -> list[str]:
-    isolated = await isolated_workspace_operations(connection, copy_id)
-    return list(
-        (
-            await connection.scalars(
-                select(processes.c.id).where(
-                    processes.c.status.in_(
-                        ["starting", "running", "stopping", "recovery_required"]
-                    ),
-                    processes.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
-                    == copy_id,
-                    processes.c.operation_id.not_in(isolated),
-                )
+    # Read callers use one SQLite view. Check the small active set first so idle
+    # workspaces skip the snapshot/owner joins and newly admitted jobs never get
+    # compared against an older list of private operations.
+    active = (
+        await connection.execute(
+            select(processes.c.id, processes.c.operation_id, processes.c.status).where(
+                processes.c.status.in_(["starting", "running", "stopping", "recovery_required"]),
+                processes.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
+                == copy_id,
             )
-        ).all()
-    )
+        )
+    ).all()
+    if not active:
+        return []
+    isolated = await isolated_workspace_operations(connection, copy_id)
+    return [
+        identifier
+        for identifier, operation, status in active
+        if status == "recovery_required" or operation not in isolated
+    ]
