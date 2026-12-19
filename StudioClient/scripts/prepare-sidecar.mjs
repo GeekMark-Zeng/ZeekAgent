@@ -1,3 +1,4 @@
+import { layout } from "../../tooling/layout.mjs";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -17,7 +18,7 @@ import {
 } from "./generated-directory.mjs";
 
 const studio = resolve(import.meta.dirname, "..");
-const core = resolve(studio, "../CoreService");
+const core = layout().core;
 const build = resolve(studio, "../.dev/studio-client/cache/core-runtime");
 const destination = join(studio, "desktop-resources/core-runtime");
 const pythonVersion = "3.12.16";

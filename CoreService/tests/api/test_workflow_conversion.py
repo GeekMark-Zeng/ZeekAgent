@@ -19,7 +19,7 @@ from zeekagent.modules.storage.internal.persistence.run_tables import runs
 
 @pytest.fixture
 def document():
-    source = Path(__file__).parents[3] / "Docs/reference/api/openapi/schemas/workflows-1.yaml"
+    source = Path(__file__).parents[3] / "contracts/api/openapi/schemas/workflows-1.yaml"
     return deepcopy(
         yaml.safe_load(source.read_text(encoding="utf-8"))["WorkflowDocument"]["examples"][0]
     )

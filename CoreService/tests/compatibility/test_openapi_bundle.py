@@ -10,7 +10,7 @@ import yaml
 
 from tests.api.contracts import assert_design_schema
 
-ENTRY = Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.yaml"
+ENTRY = Path(__file__).parents[3] / "contracts/api/openapi/openapi.yaml"
 
 
 @lru_cache

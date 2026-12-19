@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # Fields · 546 models
 
-[简体中文](api-models.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.187](openapi/openapi.json)
+[简体中文](api-models.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
 
 Expand a group below. See the OpenAPI contract for complete conditions.
 

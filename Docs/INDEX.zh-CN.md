@@ -67,15 +67,15 @@ reviewed: 2026-12-19
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | 367c418fadba |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | 6854f112d7b8 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-19 | bf13d0149270 |
-| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 67325de187a3 |
+| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 9237cd77b75e |
 
 ## reference/api/openapi
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-19 | 74c43688f807 |
+| [维护 OpenAPI](reference/api/openapi/README.zh-CN.md) | 现行 | 2026-12-19 | 815cac936e49 |
 
 ## roadmap
 

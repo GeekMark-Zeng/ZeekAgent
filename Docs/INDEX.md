@@ -67,15 +67,15 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Subscribe to events](reference/api/api-events.md) | current | 2026-12-19 | 25f036c65e39 |
-| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | 5620295efb45 |
+| [Fields · 546 models](reference/api/api-models.md) | current | 2026-12-19 | c52708346677 |
 | [CoreService HTTP API](reference/api/api-reference.md) | current | 2026-12-19 | c31b36035ca4 |
-| [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-19 | 3955176818eb |
+| [HTTP · 243 operations · 196 paths](reference/api/operations.md) | current | 2026-12-19 | 9fea6c5cf4b3 |
 
 ## reference/api/openapi
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-19 | 3d9d08dbf63a |
+| [Maintain OpenAPI](reference/api/openapi/README.md) | current | 2026-12-19 | 9c1b869185a7 |
 
 ## roadmap
 

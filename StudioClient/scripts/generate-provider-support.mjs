@@ -1,8 +1,9 @@
+import { layout } from "../../tooling/layout.mjs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const studio = resolve(import.meta.dirname, "..");
-const core = resolve(studio, "../CoreService/src/data");
+const core = resolve(layout().core, "src/data");
 const catalog = JSON.parse(
   await readFile(resolve(core, "provider_integrations.json"), "utf8"),
 );

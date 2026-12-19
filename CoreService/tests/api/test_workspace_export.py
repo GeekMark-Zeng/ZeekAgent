@@ -24,7 +24,7 @@ from zeekagent.modules.storage.internal.application.history import HistoryServic
 
 
 def test_published_workspace_contract_matches_the_serialized_bundle():
-    path = Path(__file__).parents[3] / "Docs/reference/api/workspace-bundle.schema.json"
+    path = Path(__file__).parents[3] / "contracts/api/workspace-bundle.schema.json"
     assert json.loads(path.read_text(encoding="utf-8")) == WorkspaceBundle.model_json_schema(
         mode="serialization"
     )
@@ -108,7 +108,7 @@ async def test_history_images_and_memory_are_frozen_at_acceptance(app, client, w
     document, files = await execute(app)
     assert document["sessions"][0]["session"]["reasoning_effort"] == "high"
     schema = json.loads(
-        (Path(__file__).parents[3] / "Docs/reference/api/workspace-bundle.schema.json").read_text(
+        (Path(__file__).parents[3] / "contracts/api/workspace-bundle.schema.json").read_text(
             encoding="utf-8"
         )
     )

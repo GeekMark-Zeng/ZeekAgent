@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const read = async (path) =>
   JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
-const source = await read("../../Docs/reference/api/openapi/openapi.json");
+const source = await read("../../contracts/api/openapi/openapi.json");
 const client = await read("../src/contracts/operations.json");
 test("the shared desktop and frontend catalog exposes exactly the service operations and methods", () => {
   const expected = Object.entries(source.paths)

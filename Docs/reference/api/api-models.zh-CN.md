@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # 字段索引 · 546 个模型
 
-[English](api-models.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.187](openapi/openapi.json)
+[English](api-models.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
 
 点击展开。字段名、类型和约束键与机器契约一致，完整条件见 OpenAPI。
 

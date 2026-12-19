@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # HTTP · 243 operations · 196 paths
 
-[简体中文](operations.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.187](openapi/openapi.json)
+[简体中文](operations.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
 
 Expand a group below. See the OpenAPI contract for complete conditions.
 

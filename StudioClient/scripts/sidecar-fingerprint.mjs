@@ -1,3 +1,4 @@
+import { layout } from "../../tooling/layout.mjs";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -17,7 +18,7 @@ function walk(directory) {
 }
 
 export function sidecarFingerprint(studio, pythonVersion, target, nodeVersion = process.version) {
-  const core = resolve(studio, "../CoreService");
+  const core = layout(dirname(studio)).core;
   const browserSdk = join(core, "src/builtin/browser_sdk");
   const repository = dirname(studio);
   const hash = createHash("sha256").update(JSON.stringify([pythonVersion, target, nodeVersion]));

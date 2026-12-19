@@ -23,14 +23,17 @@ async function fixture(t) {
   const docs = join(root, "Docs/reference/api");
   const script = join(studio, "scripts/generate-contracts.mjs");
   await mkdir(join(studio, "scripts"), { recursive: true });
-  await mkdir(join(docs, "openapi"), { recursive: true });
+  await mkdir(join(root, "tooling"));
+  await copyFile(new URL("../../tooling/layout.mjs", import.meta.url), join(root, "tooling/layout.mjs"));
+  await mkdir(docs, { recursive: true });
+  await mkdir(join(root, "contracts/api/openapi"), { recursive: true });
   await writeFile(join(docs, "schema-notes.zh-CN.json"), JSON.stringify({ "State | outcome": "\u72b6\u6001\u4e0e\u7ed3\u679c" }));
   await copyFile(
     new URL("../scripts/generate-contracts.mjs", import.meta.url),
     script,
   );
   await writeFile(
-    join(docs, "openapi/openapi.json"),
+    join(docs, "../../../contracts/api/openapi/openapi.json"),
     JSON.stringify({
       info: { version: "test" },
       paths: {},
@@ -50,7 +53,7 @@ async function fixture(t) {
 
 test("contracts distinguish impossible values, empty objects and unconstrained JSON", async (t) => {
   const { run, studio, docs } = await fixture(t);
-  const source = join(docs, "openapi/openapi.json");
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
   const spec = JSON.parse(await readFile(source, "utf8"));
   spec.components.schemas = { Impossible: false, AnyValue: true, Empty: { type: "object", additionalProperties: false } };
   spec.paths["/v1/probe"] = { post: { operationId: "probe", requestBody: {
@@ -94,7 +97,7 @@ test("both reference languages link to their counterpart and contain the same co
 
 test("contract generation still detects changes in the authoritative API contract", async (t) => {
   const { run, docs } = await fixture(t);
-  const source = join(docs, "openapi/openapi.json");
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
   const spec = JSON.parse(await readFile(source, "utf8"));
   spec.info.version = "updated";
   await writeFile(source, JSON.stringify(spec));
@@ -108,7 +111,7 @@ test("contract generation still detects changes in the authoritative API contrac
 
 test("model documentation includes contract fields and detects generated reference drift", async (t) => {
   const { run, docs } = await fixture(t);
-  const source = join(docs, "openapi/openapi.json");
+  const source = join(docs, "../../../contracts/api/openapi/openapi.json");
   const spec = JSON.parse(await readFile(source, "utf8"));
   spec.components.schemas.Task = {
     type: "object",

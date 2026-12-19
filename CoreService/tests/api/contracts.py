@@ -12,7 +12,7 @@ from referencing.jsonschema import DRAFT202012
 @cache
 def _registry() -> Registry:
     spec = json.loads(
-        (Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.json").read_text(
+        (Path(__file__).parents[3] / "contracts/api/openapi/openapi.json").read_text(
             encoding="utf-8"
         )
     )

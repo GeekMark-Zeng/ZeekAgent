@@ -1,13 +1,13 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve, dirname, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { layout } from "../../tooling/layout.mjs";
 import { createHash } from "node:crypto";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const source = resolve(root, "../Docs/reference/api/openapi/openapi.json");
+const { studio: root, api, reference } = layout();
+const source = resolve(api, "openapi/openapi.json");
 const raw = await readFile(source, "utf8");
 const spec = JSON.parse(raw);
-const translations = JSON.parse(await readFile(resolve(root, "../Docs/reference/api/schema-notes.zh-CN.json"), "utf8"));
+const translations = JSON.parse(await readFile(resolve(reference, "schema-notes.zh-CN.json"), "utf8"));
 function description(source, zh) {
   if (!zh || !source) return source;
   const translated = Object.hasOwn(translations, source) && translations[source];
@@ -223,7 +223,7 @@ function directory(name, title, zh, entries, key, render) {
   const locale = zh ? "[English](" + name + ".md)" : "[\u7b80\u4f53\u4e2d\u6587](" + name + ".zh-CN.md)";
   const guide = zh ? "[\u63a5\u53e3\u6307\u5357](api-reference.zh-CN.md)" : "[API guide](api-reference.md)";
   const lines = ["---", "status: current", "reviewed: 2026-12-19", "---", "", "# " + title, "",
-    locale + " \u00b7 " + guide + " \u00b7 [OpenAPI " + spec.info.version + "](openapi/openapi.json)", "",
+    locale + " \u00b7 " + guide + " \u00b7 [OpenAPI " + spec.info.version + "](../../../contracts/api/openapi/openapi.json)", "",
     zh ? "\u70b9\u51fb\u5c55\u5f00\u3002\u5b57\u6bb5\u540d\u3001\u7c7b\u578b\u548c\u7ea6\u675f\u952e\u4e0e\u673a\u5668\u5951\u7ea6\u4e00\u81f4\uff0c\u5b8c\u6574\u6761\u4ef6\u89c1 OpenAPI\u3002"
       : "Expand a group below. See the OpenAPI contract for complete conditions.", ""];
   for (const [label, group] of Object.entries(Object.groupBy(entries, key))) {
@@ -231,7 +231,7 @@ function directory(name, title, zh, entries, key, render) {
     render(lines, group);
     lines.push("", "</details>", "");
   }
-  return output("../Docs/reference/api/" + name + (zh ? ".zh-CN.md" : ".md"), lines.join("\n"));
+  return output(relative(root, resolve(reference, name + (zh ? ".zh-CN.md" : ".md"))).replaceAll("\\", "/"), lines.join("\n"));
 }
 
 for (const zh of [false, true]) {

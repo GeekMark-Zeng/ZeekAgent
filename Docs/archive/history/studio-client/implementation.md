@@ -9,6 +9,7 @@ reviewed: 2026-12-19
 
 | Change | Verified behavior |
 | --- | --- |
+| Contract inputs | Generation and service compatibility checks read the same root contracts. |
 | Root entry | A clean isolated development profile opened in Electron. Settings loaded and the service shut down with the window. |
 | Reference generation | Both language versions derive operation and field names from the same schema. |
 | Documentation isolation | The sealed replay inputs and provider baseline live beside the tests. Deleting retired articles no longer changes those inputs. |

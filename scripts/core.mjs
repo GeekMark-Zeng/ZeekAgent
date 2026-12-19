@@ -1,16 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-const root = resolve(import.meta.dirname, "..");
-const core = join(root, "CoreService");
+import { layout } from "../tooling/layout.mjs";
+
+const { core, artifacts } = layout();
 const local = join(core, ".tools", "bootstrap", "Scripts", "uv.exe");
 const uv = process.env.STUDIO_UV || (existsSync(local) ? local : "uv");
 const python = join(core, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 const [task, ...args] = process.argv.slice(2);
 const commands = new Map([
   ["setup", [uv, "sync", "--locked"]],
-  ["serve", [python, "-m", "zeekagent", "--data-dir", join(root, ".dev", "core-service", "local")]],
+  ["serve", [python, "-m", "zeekagent", "--data-dir", join(artifacts, "core-service", "local")]],
   ["cli", [python, "-m", "zeekagent"]],
   ["test", [python, "-m", "pytest"]],
 ]);
