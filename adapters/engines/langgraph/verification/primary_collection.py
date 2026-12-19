@@ -228,6 +228,7 @@ class PrimaryEvidenceCollector:
             receipt_lookup=receipts.known_ids,
             command_inputs=receipts.command_inputs,
             report_name="PrimaryVerificationReport",
+            review_context={"task_start": facts.get("task_start")},
             evidence_index=index,
             require_items=True,
             required_criteria=required,

@@ -193,6 +193,8 @@ class ObservationScenarioGuard:
             **(
                 {
                     "assigned_original": self.assignment,
+                    "summary": self.original.summary,
+                    "findings": self.original.findings,
                     **({"source_passages": parts} if parts else {}),
                     "other_observations": [
                         {
@@ -202,6 +204,8 @@ class ObservationScenarioGuard:
                                 else {"observation_ref": f"observation:{i + 1}"}
                             ),
                             "requirement": item.requirement,
+                            "dependency_paths": item.dependency_paths,
+                            "process_ids": item.process_ids,
                             "observed": item.evidence,
                             "status": item.status,
                         }
@@ -227,6 +231,14 @@ class ObservationScenarioGuard:
                     ),
                     "requirement": self.original.acceptance_items[i].requirement,
                     "observed": self.original.acceptance_items[i].evidence,
+                    **(
+                        {
+                            "dependency_paths": self.original.acceptance_items[i].dependency_paths,
+                            "process_ids": self.original.acceptance_items[i].process_ids,
+                        }
+                        if self.assignment
+                        else {}
+                    ),
                     **(
                         {
                             "allowed_assertion_ids": list(self.choices[i]),

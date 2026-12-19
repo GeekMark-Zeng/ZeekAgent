@@ -126,3 +126,49 @@ def observation_bindings(
         if not explicit_gap(mapped):
             raise ValueError("Conflicting original passage references.")
     return value, mapped
+
+
+def citation_start(facts: Any) -> dict[str, Any]:
+    """Keep only service-issued assignment facts during reference-only correction."""
+    if not isinstance(facts, dict):
+        return {}
+
+    def project(data: Any, *names: str) -> dict[str, Any]:
+        if not isinstance(data, dict):
+            return {}
+        return {k: data[k] for k in names if k in data}
+
+    result = project(facts, "empty_captured_subtrees", "absent_from_capture")
+    if not result:
+        return {}
+    registered = facts.get("registered_workspace")
+    if isinstance(registered, dict):
+        receipt = project(
+            registered.get("dispatch_receipt"),
+            "work_item",
+            "generation",
+            "destination",
+            "coordinator_instruction",
+        )
+        if (
+            receipt.get("coordinator_instruction") == "delivered"
+            and receipt.get("work_item") == "dispatched"
+        ):
+            result["registered_workspace"] = {
+                **project(registered, "name", "work_item_id"),
+                "dispatch_receipt": receipt,
+            }
+    counts = project(
+        facts.get("recorded_operations"),
+        "file_edits",
+        "file_reads",
+        "directory_listings",
+        "content_searches",
+        "snapshot_validations",
+        "isolated_root_validations",
+        "failed_artifact_reads",
+        "scope",
+    )
+    if counts:
+        result["recorded_operations"] = counts
+    return result if len(canonical_json(result)) <= 4096 else {}

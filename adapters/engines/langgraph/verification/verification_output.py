@@ -61,6 +61,7 @@ from zeekagent.adapters.engines.langgraph.verification.report_scenario_patch imp
     ObservationScenarioGuard,
 )
 from zeekagent.adapters.engines.langgraph.verification.sim_observations import (
+    citation_start,
     explicit_gap,
     index_observations,
     observation_bindings,
@@ -179,6 +180,7 @@ class ReportOutputFormat(StructuredOutputFormat):
         self.coverage_labels: dict[str, str] = {}
         self.assigned_criteria: frozenset[str] = frozenset()
         self.compact_sim = False
+        self.citation_start: dict[str, Any] = {}
         self.recheck = ReviewObservations({})
         example = REPORT_EXAMPLES.get(self.report_name)
         if example is not None:
@@ -838,6 +840,17 @@ class ReportOutputFormat(StructuredOutputFormat):
                         "Final evidence admission remains mandatory."
                     )
                     patch_context = references.patch_context()
+                if self.citation_start and schema in (
+                    MappedScenarioPatch,
+                    AssignedSourcePatch,
+                    GoalCriterionPatch,
+                ):
+                    patch_context["task_start"] = self.citation_start
+                    instruction += (
+                        " Use task_start only for dispatch, initial inventory and recorded scope. "
+                        "Combine these facts with the cited observations. They never prove "
+                        "implementation, successful behavior or complete coverage on their own."
+                    )
                 prompt = HumanMessage(
                     content=instruction
                     + " Validation feedback: "
@@ -985,6 +998,12 @@ class VerificationOutputFormat(ReportOutputFormat):
         self.coverage_labels = coverage_labels or {}
         self.assigned_criteria = assigned_criteria
         self.managed_review_handoff = managed_review_handoff
+        if (
+            compact_sim
+            and assigned_criteria
+            and (managed_review_handoff or report_name == "PrimaryVerificationReport")
+        ):
+            self.citation_start = citation_start((review_context or {}).get("task_start"))
         self.evidence_index = evidence_index
         self.evidence_owner = evidence_owner
         if compact_sim:

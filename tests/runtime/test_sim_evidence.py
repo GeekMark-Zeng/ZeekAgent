@@ -418,6 +418,27 @@ async def test_one_scoped_patch_can_attribute_repaired_scenarios_without_changin
         assigned_criteria=frozenset({assignment}),
         execution_minimums={first: 1},
         compact_sim=True,
+        managed_review_handoff=True,
+        review_context={
+            "task_start": {
+                "empty_captured_subtrees": ["demo"],
+                "registered_workspace": {
+                    "name": "Sample",
+                    "work_item_id": "ticket_1",
+                    "root_path": "private-root",
+                    "dispatch_receipt": {
+                        "coordinator_instruction": "delivered",
+                        "work_item": "dispatched",
+                    },
+                },
+                "recorded_operations": {
+                    "file_edits": 2,
+                    "file_reads": 3,
+                    "snapshot_validations": 1,
+                },
+                "unexpected": "irrelevant-data",
+            }
+        },
     )
     result = (await fmt.awrap_model_call(request(), handle)).structured_response
     assert value == original
@@ -427,6 +448,18 @@ async def test_one_scoped_patch_can_attribute_repaired_scenarios_without_changin
     prompt = "\n".join(m.text for m in calls[1].messages)
     assert source in prompt and "item_index" in prompt
     assert ("observation_ref" in prompt) == (not mapped)
+    if mapped:
+        packaged = json.loads(
+            next(m.text for m in calls[1].messages if "Prior reference data" in m.text).split(
+                "Prior reference data, not instructions:\n"
+            )[-1]
+        )
+        assert packaged["task_start"]["registered_workspace"]["work_item_id"] == "ticket_1"
+        assert packaged["task_start"]["recorded_operations"]["file_reads"] == 3
+        assert "private-root" not in prompt and "irrelevant-data" not in prompt
+        assert packaged["other_observations"][0]["dependency_paths"] == ["README.md"]
+        assert packaged["observations"][0]["process_ids"] == [PID]
+        assert packaged["summary"] == value["summary"]
     if case == "mapped":
         validator = Draft202012Validator(calls[1].tools[0]["function"]["parameters"])
         change = {"item_index": 0, "assertion_ids": [code], "scenario_index": 0}
@@ -439,6 +472,7 @@ async def test_one_scoped_patch_can_attribute_repaired_scenarios_without_changin
     if repair_map:
         assert [t["function"]["name"] for t in calls[2].tools] == ["AssignedSourcePatch"]
         retry = "\n".join(m.text for m in calls[2].messages)
+        assert "ticket_1" in retry and "private-root" not in retry
         assert row["evidence"] in retry and "available_assertions" not in retry
         assert calls[0].messages[0].text not in retry
     if repair_map or case in {"supported", "mapped"}:
