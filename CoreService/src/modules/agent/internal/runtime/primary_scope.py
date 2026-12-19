@@ -2,9 +2,13 @@
 
 from typing import TYPE_CHECKING, Any
 
+from langchain_core.messages import ToolMessage
+
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification_routes import VerificationSubmission
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_provenance import primary_start
 from zeekagent.modules.agent.internal.runtime.primary_review_history import has_reviewed_outcome
@@ -27,6 +31,48 @@ def latest_reviewed_snapshot(reports: dict[str, Any]) -> dict[str, Any] | None:
         (entry["snapshot"] for entry in reversed(reports.values()) if has_reviewed_outcome(entry)),
         None,
     )
+
+
+def changed_observations(
+    parent: "FileToolMiddleware",
+    messages: list[Any],
+    paths: set[str],
+    current: EvidenceIndex,
+) -> dict[str, Any]:
+    """Compare names to guide a permitted repair, never credit a historical observation."""
+    invocation = parent.observer.invocation_id
+    scope = {
+        "tool": "run_validation",
+        "run_id": parent.run.id,
+        "generation": parent.run.generation,
+        "invocation_id": invocation,
+    }
+    previous = EvidenceIndex().with_results(
+        (
+            message
+            for message in messages
+            if isinstance(message, ToolMessage)
+            and message.name == "run_validation"
+            and message.additional_kwargs.get("zeek_tool_observation") == scope
+        ),
+        invocation,
+    )
+
+    def names(index: EvidenceIndex) -> dict[str, set[str]]:
+        by_path: dict[str, set[str]] = {}
+        for ref in index.references.values():
+            if (path := ref.get("test_path")) in paths and ref.get("test_name"):
+                by_path.setdefault(path, set()).add(ref["test_name"])
+        return by_path
+
+    active = names(current)
+    changes: dict[str, Any] = {}
+    for path, old in names(previous).items():
+        now = active.get(path, set())
+        if missing := old - now:
+            changes[path] = {"previous_only": sorted(missing), "current": sorted(now)}
+    # This optional hint must not become a partial or unbounded test catalog.
+    return changes if len(canonical_json(changes)) <= 4096 else {}
 
 
 def missing_execution_inputs(

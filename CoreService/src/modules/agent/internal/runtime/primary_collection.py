@@ -21,11 +21,15 @@ from zeekagent.domain.verification import VerificationReport
 from zeekagent.domain.verification_coverage import CoverageRequirement
 from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.modules.agent.internal.runtime.coverage_identity import issued_coverage
+from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
 from zeekagent.modules.agent.internal.runtime.outcome_coverage import execution_minimums
 from zeekagent.modules.agent.internal.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.modules.agent.internal.runtime.primary_requirements import closure_requirements
-from zeekagent.modules.agent.internal.runtime.primary_scope import collection_scope
+from zeekagent.modules.agent.internal.runtime.primary_scope import (
+    changed_observations,
+    collection_scope,
+)
 from zeekagent.modules.agent.internal.runtime.steering_tasks import acceptance_revision
 from zeekagent.modules.agent.internal.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.modules.agent.internal.runtime.verification_graph import VerificationState
@@ -105,6 +109,13 @@ class PrimaryEvidenceCollector:
         policy = parent.configuration.harness
         facts = await collection_scope(parent, state, snapshot, changed, (before, after), reusable)
         if facts.get("missing_inputs") and not state.get("main_finalization"):
+            if changes := changed_observations(
+                parent,
+                messages,
+                set(changed).intersection(item.path for item in after.files),
+                EvidenceIndex.from_receipts(reusable, snapshot["digest"]),
+            ):
+                facts = {**facts, "test_observations": changes}
             report = VerificationReport(
                 status="blocked",
                 summary="Current command receipts do not cover the changed inputs.",
@@ -122,8 +133,6 @@ class PrimaryEvidenceCollector:
         catalog = await receipt_catalog_context(parent, reusable)
         index = None
         if policy and policy.enables("automatic_evidence_binding") and reusable:
-            from zeekagent.modules.agent.internal.runtime.evidence_index import EvidenceIndex
-
             current = EvidenceIndex.from_receipts(reusable, snapshot["digest"])
             if current.references:
                 aliases = canonical_json(current.metadata())
