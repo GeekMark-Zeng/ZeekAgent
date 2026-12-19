@@ -1,7 +1,6 @@
 """Builtin selections retain native protocol execution and frozen target authorization."""
 
 import json
-import re
 from pathlib import Path
 
 import httpx2
@@ -48,22 +47,9 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     body = response.json()
     assert_design_schema("ProviderIntegrationCatalog", body)
     items = body["items"]
-    # Archived discovery evidence remains the original provider coverage baseline.
-    evidence = Path(__file__).parents[3] / "Docs/archive/reference/providers"
-    native = json.loads(
-        re.search(
-            r"```json\s*(.*?)\s*```",
-            (evidence / "provider-native-evidence.md").read_text(encoding="utf-8"),
-            re.S,
-        )[1]
-    )
-    community = (evidence / "provider-community-evidence.md").read_text(encoding="utf-8")
-    expected = [item["entry"] for item in native]
-    expected += [
-        re.match(r"\| \[([^]]+)\]", line)[1]
-        for line in community.splitlines()
-        if line.startswith("| [") and "https://pypi.org/project/" in line
-    ]
+    # Frozen discovery order from the native and community provider catalogs.
+    evidence = Path(__file__).with_name("fixtures") / "provider-discovery.json"
+    expected = json.loads(evidence.read_bytes())
     expected += [
         "1Claw",
         "Auxen",

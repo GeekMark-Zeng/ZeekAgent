@@ -35,9 +35,9 @@ from zeekagent.modules.service.internal.api.browser_hosts import router
 from zeekagent.modules.storage.internal.application.artifacts import ArtifactService
 from zeekagent.modules.storage.internal.application.jobs import JobService
 
-ROOT = Path(__file__).resolve().parents[4] / "Docs/archive/verification/core-service"
-SEALED = ROOT / "tide-repair-2026-12-16-assets/observations.json"
-CONTRACT = ROOT / "tide-touch-2026-12-16-assets/criteria.json"
+FIXTURES = Path(__file__).resolve().with_name("fixtures")
+SEALED = FIXTURES / "observations.json"
+CONTRACT = FIXTURES / "criteria.json"
 pytestmark = pytest.mark.skipif(
     sys.platform != "win32" or os.environ.get("STUDIO_LIVE_RUNTIME") != "1",
     reason="Requires the paired Studio worker",

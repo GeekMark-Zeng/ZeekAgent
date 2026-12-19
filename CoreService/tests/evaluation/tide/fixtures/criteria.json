@@ -1,0 +1,68 @@
+{
+  "1679c7": {
+    "source_run_prefix": "run_ba9f1c4e0ac4",
+    "original": [
+      {
+        "id": "criterion:3bceb87292719e3bea7cc4ae49fdf54ffd7a11ff183ef40488edf1d0c9d823ed",
+        "requirement": "玩家可以保存进度并恢复存档，且恢复后的进度在重新载入后仍然保留。 [Viewport: desktop, at least 768 CSS px.]",
+        "kind": "behavior",
+        "viewport": "desktop",
+        "persistent": true
+      },
+      {
+        "id": "criterion:50b078d7c92f2f4a287f53b4dc90896d8989b757410998bf5c4022c88c6618b3",
+        "requirement": "玩家可以保存进度并恢复存档，且恢复后的进度在重新载入后仍然保留。 [Viewport: narrow, at most 480 CSS px.]",
+        "kind": "behavior",
+        "viewport": "narrow",
+        "persistent": true
+      },
+      {
+        "id": "criterion:02cb596f55b68f5fee6f7576994643a5db5f8165121779c9f0965cfdd4521816",
+        "requirement": "游戏支持触屏操作。 [Viewport: desktop, at least 768 CSS px.]",
+        "kind": "behavior",
+        "viewport": "desktop",
+        "persistent": false
+      },
+      {
+        "id": "criterion:fccc9210992af26a0b6900a148d0bbd972f987a02ed569ec3ed2447be6698bd8",
+        "requirement": "游戏支持触屏操作。 [Viewport: narrow, at most 480 CSS px.]",
+        "kind": "behavior",
+        "viewport": "narrow",
+        "persistent": false
+      }
+    ]
+  },
+  "f9402c": {
+    "source_run_prefix": "run_6409e7c51641",
+    "original": [
+      {
+        "id": "criterion:ac057507ec1a42aca85ec15440834e0a654d53739902e1ab997cd38ce5bbd10d",
+        "requirement": "游戏支持保存和恢复进度，且恢复的进度在重新加载后仍然有效。 [Viewport: desktop, at least 768 CSS px.]",
+        "kind": "behavior",
+        "viewport": "desktop",
+        "persistent": true
+      },
+      {
+        "id": "criterion:b222849508c618a32d1d066a54acb9b4251280c664873972be8d435763baaf52",
+        "requirement": "游戏支持保存和恢复进度，且恢复的进度在重新加载后仍然有效。 [Viewport: narrow, at most 480 CSS px.]",
+        "kind": "behavior",
+        "viewport": "narrow",
+        "persistent": true
+      },
+      {
+        "id": "criterion:14df6790154d4d89eb0a6f7b4eeaa81aa04b923392a29dbcc2e929ec32f51b16",
+        "requirement": "可使用触屏操作游戏。 [Viewport: desktop, at least 768 CSS px.]",
+        "kind": "behavior",
+        "viewport": "desktop",
+        "persistent": false
+      },
+      {
+        "id": "criterion:f71481e0ab9b4b4ff04b0555d3febe1b7d0a505891745de420fb9300fa9dad62",
+        "requirement": "可使用触屏操作游戏。 [Viewport: narrow, at most 480 CSS px.]",
+        "kind": "behavior",
+        "viewport": "narrow",
+        "persistent": false
+      }
+    ]
+  }
+}
