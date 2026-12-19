@@ -3,7 +3,7 @@
 import ast
 import re
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Any
 
 from zeekagent.modules.contracts.api.blob_identity import content_digest
@@ -112,9 +112,22 @@ def _material(
 class SuiteOffers:
     """Ephemeral selectors only. The durable call is a normal, fully authorized validation."""
 
-    bodies: dict[str, tuple[str, str]] = field(default_factory=dict)
-    current: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    bodies: dict[PurePath, tuple[str, str]] = field(default_factory=dict)
+    current: dict[PurePath, dict[str, dict[str, Any]]] = field(default_factory=dict)
     scopes: dict[str, list[str]] = field(default_factory=dict)
+
+    def invalidate(self, name: str, args: dict[str, Any]) -> None:
+        """A later effect without a verified replacement invalidates the affected selection."""
+        paths = args.get("write_paths") if name == "run_shell" else [args.get("path")]
+        if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
+            self.bodies.clear()
+            self.current.clear()
+            return
+        roots = [PurePath(p) for p in paths]
+        for path in tuple(self.bodies):
+            if any(path.is_relative_to(root) for root in roots):
+                self.current.pop(path, None)
+                del self.bodies[path]
 
     def validated(self, inputs: list[str], assertions: Any, invocation: str) -> None:
         """Only a successful native assertion can identify an affected check."""
@@ -142,6 +155,9 @@ class SuiteOffers:
         return affected[-4:]
 
     def observe(self, path: str, name: str, args: dict[str, Any], row: dict[str, Any]) -> None:
+        key = PurePath(path)
+        previous = self.bodies.pop(key, None)
+        self.current.pop(key, None)
         file = PurePosixPath(path)
         if (
             file.parent == PurePosixPath(".")
@@ -151,18 +167,16 @@ class SuiteOffers:
             or any(c in path for c in "*?[]")
         ):
             return
-        previous = self.bodies.pop(path, None)
-        self.current.pop(path, None)
         text = _material(previous, name, args, row)
         if text is None:
             return
-        self.bodies[path] = row["digest"], text
+        self.bodies[key] = row["digest"], text
         groups = _groups(file.stem, text)
         if not groups:
             return
         suffix = row["revision_ref"].split(":")[1]
         keys = {kind: kind + ":" + suffix for kind in groups}
-        self.current[path] = {
+        self.current[key] = {
             keys[kind]: {
                 "cwd": file.parent.as_posix(),
                 "program": "python",

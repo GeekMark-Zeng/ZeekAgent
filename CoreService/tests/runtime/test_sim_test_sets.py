@@ -228,3 +228,64 @@ def test_a_readme_write_flags_only_an_overlapping_successful_input(paths, warn):
     row = json.loads(view[-1].text)
     assert row.get("check_changed_inputs", []) == (["p"] if warn else [])
     assert "check_changed_inputs" not in written[-1].text
+
+
+@pytest.mark.parametrize(
+    "tool,arguments,kept",
+    [
+        ("delete_file", {"path": PATH}, False),
+        ("delete_directory", {"path": "ledger"}, False),
+        ("delete_directory", {"path": "ledger-archive"}, True),
+        ("write_file", {"path": PATH}, False),
+        ("edit_file", {"path": PATH}, False),
+        ("run_shell", {}, False),
+        ("run_shell", {"write_paths": [PATH]}, False),
+        ("run_shell", {"write_paths": []}, True),
+        ("run_shell", {"write_paths": ["ledger/notes.md"]}, True),
+    ],
+)
+def test_a_later_effect_cannot_reuse_selectors_after_losing_the_test_body(tool, arguments, kept):
+    initial = file_exchange()
+    first, issued = projected(initial)
+    call = AIMessage(content="", tool_calls=[{"id": "next", "name": tool, "args": arguments}])
+    receipt = ToolMessage(
+        name=tool,
+        tool_call_id="next",
+        content="{}",
+        additional_kwargs={
+            "zeek_tool_observation": {
+                "tool": tool,
+                "run_id": "run",
+                "generation": 1,
+                "invocation_id": "one",
+            },
+            "zeek_tool_preview": {"truncated": True},
+        },
+    )
+    current, available = projected([*initial, call, receipt])
+    assert current[:2] == first
+    assert available == (issued if kept else {})
+
+
+def test_only_a_verified_replacement_can_issue_selectors_after_an_unknown_write():
+    initial = file_exchange()
+    old = projected(initial)[1]
+    removed = file_exchange(name="delete_file", token="b")
+    edit = file_exchange(
+        SOURCE.replace("test_booking", "test_update"),
+        name="edit_file",
+        token="c",
+        args={
+            "edits": [{"old_text": "test_booking", "new_text": "test_update"}],
+            "expected_digest": content_digest(SOURCE.encode()),
+        },
+    )
+    hidden = [*initial, *removed, *edit]
+    assert not projected(hidden)[1]
+    read = file_exchange(SOURCE.replace("test_booking", "test_update"), name="read_file", token="d")
+    row = json.loads(read[-1].content)
+    read[-1].content = json.dumps(
+        {**row, "start_line": 1, "text": SOURCE.replace("test_booking", "test_update")}
+    )
+    _, current = projected([*hidden, *read])
+    assert current and current.keys().isdisjoint(old)
