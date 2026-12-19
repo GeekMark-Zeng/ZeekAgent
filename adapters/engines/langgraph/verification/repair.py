@@ -33,13 +33,15 @@ from zeekagent.adapters.engines.langgraph.conversation_guidance import (
 )
 from zeekagent.adapters.engines.langgraph.execution.api.graph_budgets import invoke_agent
 from zeekagent.adapters.engines.langgraph.execution.api.run_inputs import RunInputService
+from zeekagent.adapters.engines.langgraph.verification.primary_provenance import (
+    dispatched_workspace,
+)
 from zeekagent.adapters.engines.langgraph.verification.verification_graph import VerificationState
 from zeekagent.adapters.engines.langgraph.verification.verification_handoff import (
     repair_check_sources,
     repair_reports,
 )
 from zeekagent.adapters.engines.langgraph.verification.verification_sources import assigned_sources
-from zeekagent.adapters.storage.api.delivery_context import RunDeliveryQueries
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.resources.prompts.conversation import LANGUAGE_GUIDANCE
 from zeekagent.verification.primary_requirements import closure_requirements
@@ -96,14 +98,8 @@ class RepairRunner:
         handoff: dict[str, Any] = {}
         if plan := state.get("primary_review_plan"):
             handoff["review_plan"] = plan
-        if sources:
-            binding = await RunDeliveryQueries(self.parent.journal.database).registered_workspace(
-                self.parent.run
-            )
-            if binding and binding.get("dispatch_receipt"):
-                handoff["registered_workspace"] = {
-                    key: binding[key] for key in ("name", "work_item_id", "dispatch_receipt")
-                }
+        if sources and (binding := await dispatched_workspace(self.parent)):
+            handoff["registered_workspace"] = binding
         assignment = (
             (
                 "This is the final main-agent verification after the task's two independent "

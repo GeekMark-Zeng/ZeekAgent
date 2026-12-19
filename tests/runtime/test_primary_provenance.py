@@ -12,13 +12,22 @@ from zeekagent.adapters.engines.langgraph.agent.internal.tasks.pipeline_snapshot
 )
 from zeekagent.adapters.engines.langgraph.verification.primary_provenance import recorded_scope
 from zeekagent.adapters.engines.langgraph.verification.primary_scope import collection_scope
+from zeekagent.adapters.storage.api.delivery_context import RunDeliveryQueries
+from zeekagent.adapters.storage.api.execution_tables import attempts, invocations
 from zeekagent.adapters.storage.api.operation_tables import operations
+from zeekagent.adapters.storage.api.tables import events
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.task_constraints import TaskConstraintState
 
 
 async def collect(
-    monkeypatch, *, occupied=False, changed_capture=False, denied=False, projected=False
+    monkeypatch,
+    *,
+    occupied=False,
+    changed_capture=False,
+    denied=False,
+    projected=False,
+    managed=False,
 ):
     import zeekagent.adapters.engines.langgraph.agent.internal.tasks.task_scope_guard as guard
     from zeekagent.adapters.engines.langgraph.agent.internal.tasks import (
@@ -43,6 +52,9 @@ async def collect(
         from zeekagent.domain.errors import ErrorCode, ServiceError
 
         parent.authorize.side_effect = ServiceError(ErrorCode.PERMISSION_DENIED, "Denied.", 403)
+    if managed:
+        parent.run.execution_limit = SimpleNamespace(source_passages_verified=True)
+        parent.journal = SimpleNamespace(database=None)
     current = manifest(**{"demo/app.py": "source"})
     files = {"demo/prior.py": "original"} if occupied else {}
     before = manifest(**files).model_copy(update={"directories": ("demo", "other")})
@@ -106,6 +118,25 @@ async def test_main_collection_can_observe_the_same_empty_start_as_the_reviewer(
     assert "other" not in str(facts)
 
 
+@pytest.mark.parametrize("delivered", [True, False])
+async def test_review_start_only_identifies_a_delivered_workspace_without_host_paths(
+    monkeypatch, delivered
+):
+    binding = {"name": "Project", "work_item_id": "ticket", "root_path": "/private"}
+    if delivered:
+        binding["dispatch_receipt"] = {"coordinator_instruction": "delivered"}
+    monkeypatch.setattr(RunDeliveryQueries, "registered_workspace", AsyncMock(return_value=binding))
+    start = (await collect(monkeypatch, managed=True))["task_start"]
+    if delivered:
+        assert start["registered_workspace"] == {
+            "name": "Project",
+            "work_item_id": "ticket",
+            "dispatch_receipt": binding["dispatch_receipt"],
+        }
+    else:
+        assert "registered_workspace" not in start
+
+
 @pytest.mark.parametrize("missing", ["occupied", "changed_capture", "denied", "projected"])
 async def test_main_does_not_advertise_an_unconfirmed_starting_observation(monkeypatch, missing):
     facts = await collect(monkeypatch, **{missing: True})
@@ -143,6 +174,14 @@ def ledger_item(name, path, action):
         "replaced_parent",
         "shell",
         "unscoped",
+        "reads",
+        "outside_read",
+        "unpaired_read",
+        "wrong_generation",
+        "wrong_call",
+        "foreign_session",
+        "unknown_tool",
+        "no_events",
     ],
 )
 async def test_operation_counts_require_the_entire_recorded_scope(defect):
@@ -197,6 +236,56 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
     try:
         async with engine.begin() as conn:
             await conn.run_sync(operations.create)
+            for table in (attempts, invocations, events):
+                await conn.run_sync(table.create)
+            if defect in {
+                "reads",
+                "outside_read",
+                "unpaired_read",
+                "wrong_generation",
+                "wrong_call",
+                "foreign_session",
+                "unknown_tool",
+                "no_events",
+            }:
+                common = dict(
+                    run_id="run",
+                    version=1,
+                    ordinal=1,
+                    execution_key="read",
+                    status="succeeded",
+                    snapshot_json={},
+                    created_at="start",
+                    updated_at="end",
+                )
+                await conn.execute(invocations.insert().values(id="inv", generation=1, **common))
+                await conn.execute(
+                    attempts.insert().values(
+                        id="attempt", invocation_id="inv", kind="tool", attempt_number=1, **common
+                    )
+                )
+                for status in ("running", "succeeded"):
+                    if defect == "no_events" or defect == "unpaired_read" and status == "running":
+                        continue
+                    await conn.execute(
+                        events.insert().values(
+                            epoch="epoch",
+                            event_id=status,
+                            type="tool.execution",
+                            run_id="run",
+                            invocation_id="inv",
+                            attempt_id="attempt",
+                            committed_at="now",
+                            session_id="other" if defect == "foreign_session" else "session",
+                            generation=2 if defect == "wrong_generation" else 1,
+                            payload_json={
+                                "tool_name": "custom" if defect == "unknown_tool" else "read_file",
+                                "tool_call_id": status if defect == "wrong_call" else "read",
+                                "status": status,
+                                "input": {"path": "other/x" if defect == "outside_read" else path},
+                            },
+                        )
+                    )
             for row in (edit, test):
                 await conn.execute(
                     operations.insert().values(
@@ -211,7 +300,7 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
                 )
         parent = SimpleNamespace(
             configuration=SimpleNamespace(workspace_id="workspace"),
-            run=SimpleNamespace(id="run", generation=1),
+            run=SimpleNamespace(id="run", generation=1, session_id="session"),
             journal=SimpleNamespace(database=SimpleNamespace(engine=engine)),
             copy=AsyncMock(
                 return_value=SimpleNamespace(
@@ -219,8 +308,20 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
                 )
             ),
         )
-        assert await recorded_scope(parent, {"demo"}) == (
-            None if defect else {"file_edits": 1, "snapshot_validations": 1}
-        )
+        edits = {"file_edits": 1, "snapshot_validations": 1}
+        expected = None if defect else edits
+        if defect == "reads":
+            expected = {**edits, "file_reads": 1, "directory_listings": 0, "content_searches": 0}
+        elif defect in {
+            "outside_read",
+            "unpaired_read",
+            "wrong_generation",
+            "wrong_call",
+            "foreign_session",
+            "unknown_tool",
+            "no_events",
+        }:
+            expected = edits
+        assert await recorded_scope(parent, {"demo"}) == expected
     finally:
         await engine.dispose()

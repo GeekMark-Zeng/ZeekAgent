@@ -6,6 +6,7 @@ from zeekagent.adapters.engines.langgraph.verification.verification_delta import
     initial_subtrees,
     review_start,
 )
+from zeekagent.adapters.storage.api.delivery_context import RunDeliveryQueries
 from zeekagent.adapters.storage.api.verification_history import operation_scope_counts
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
@@ -19,6 +20,17 @@ if TYPE_CHECKING:
     )
 
 
+async def dispatched_workspace(parent: "FileToolMiddleware") -> dict[str, Any] | None:
+    """Expose the same verified dispatch to review and repair, without the host location."""
+    limit = getattr(parent.run, "execution_limit", None)
+    if not limit or not limit.source_passages_verified:
+        return None
+    binding = await RunDeliveryQueries(parent.journal.database).registered_workspace(parent.run)
+    if not binding or not binding.get("dispatch_receipt"):
+        return None
+    return {key: binding[key] for key in ("name", "work_item_id", "dispatch_receipt")}
+
+
 async def recorded_scope(parent: "FileToolMiddleware", roots: set[str]) -> dict[str, int] | None:
     copy = await parent.copy()
     if copy is None or copy.workspace_id != parent.configuration.workspace_id:
@@ -28,6 +40,7 @@ async def recorded_scope(parent: "FileToolMiddleware", roots: set[str]) -> dict[
             connection,
             run_id=parent.run.id,
             generation=parent.run.generation,
+            session_id=parent.run.session_id,
             copy=copy,
             roots=roots,
         )
@@ -113,11 +126,16 @@ async def with_recorded_operations(
             if exc.code == ErrorCode.PERMISSION_DENIED:
                 return None if require_listing else start
             raise
+    if workspace := await dispatched_workspace(parent):
+        start["registered_workspace"] = workspace
     counts = await recorded_scope(parent, roots)
     if counts:
+        targets = "edit targets and validation inputs"
+        if "file_reads" in counts:
+            targets = "edit targets, validation inputs, direct file reads, listings and searches"
         start["recorded_operations"] = {
             **counts,
-            "scope": "All recorded edit targets and validation inputs of this run are inside "
+            "scope": f"All recorded {targets} of this run are inside "
             "these subtrees. Counts do not establish test success, all reads or acceptance.",
         }
     return start

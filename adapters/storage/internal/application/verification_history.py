@@ -3,12 +3,13 @@
 from collections.abc import Collection
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from zeekagent.adapters.storage.internal.persistence.execution_tables import invocations
+from zeekagent.adapters.storage.internal.persistence.execution_tables import attempts, invocations
 from zeekagent.adapters.storage.internal.persistence.operation_tables import operations
 from zeekagent.adapters.storage.internal.persistence.process_tables import processes
+from zeekagent.adapters.storage.internal.persistence.tables import events
 from zeekagent.adapters.storage.internal.persistence.working_copy_tables import file_snapshots
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.operations import Operation
@@ -121,11 +122,108 @@ def _operation_kind(operation: Operation, roots: set[str]) -> str | None:
     return None
 
 
+_READ_TOOLS = {
+    "read_file": "file_reads",
+    "list_directory": "directory_listings",
+    "search_content": "content_searches",
+}
+_OTHER_TOOLS = {
+    "read_artifact",
+    "search_tools",
+    "report_to_coordinator",
+    "write_file",
+    "edit_file",
+    "run_validation",
+}
+
+
+async def _read_counts(
+    connection: AsyncConnection, run_id: str, generation: int, session_id: str, roots: set[str]
+) -> dict[str, int]:
+    """Only attribute paired, successful workspace reads. Never export paths or result bodies."""
+    a, e, i = attempts.c, events.c, invocations.c
+    expected = await connection.scalar(
+        select(func.count()).select_from(attempts).where(a.run_id == run_id, a.kind == "tool")
+    )
+    if not expected:
+        return {}
+    payload = e.payload_json
+    statement = (
+        select(
+            e.attempt_id,
+            e.invocation_id,
+            e.session_id,
+            e.generation,
+            a.run_id,
+            a.invocation_id,
+            a.kind,
+            a.status,
+            i.run_id,
+            i.generation,
+            payload["tool_name"].as_string(),
+            payload["tool_call_id"].as_string(),
+            payload["status"].as_string(),
+            payload["input"]["path"].as_string(),
+        )
+        .select_from(
+            events.outerjoin(attempts, e.attempt_id == a.id).outerjoin(
+                invocations, e.invocation_id == i.id
+            )
+        )
+        .where(e.run_id == run_id, e.type == "tool.execution")
+        .order_by(e.sequence)
+    )
+    counts = dict.fromkeys(_READ_TOOLS.values(), 0)
+    pending: dict[str, tuple[str, str, str | None]] = {}
+    settled: set[str] = set()
+    async with connection.stream(statement) as records:
+        async for row in records.yield_per(128):
+            attempt, invocation, session, revision = row[:4]
+            if (session, revision) != (session_id, generation) or row[4:10] != (
+                run_id,
+                invocation,
+                "tool",
+                "succeeded",
+                run_id,
+                generation,
+            ):
+                return {}
+            tool, call, status, path = row[10:]
+            if (
+                not call
+                or attempt in settled
+                or tool not in _READ_TOOLS
+                and tool not in _OTHER_TOOLS
+            ):
+                return {}
+            identity = (tool, call, path)
+            if status == "running" and attempt not in pending:
+                pending[attempt] = identity
+                continue
+            if status != "succeeded" or pending.pop(attempt, None) != identity:
+                return {}
+            settled.add(attempt)
+            if tool in _READ_TOOLS:
+                try:
+                    if (
+                        not isinstance(path, str)
+                        or validate_snapshot_path(path).split("/")[0] not in roots
+                    ):
+                        return {}
+                except ValueError:
+                    return {}
+                counts[_READ_TOOLS[tool]] += 1
+    if pending or len(settled) != expected or not any(counts.values()):
+        return {}
+    return counts
+
+
 async def operation_scope_counts(
     connection: AsyncConnection,
     *,
     run_id: str,
     generation: int,
+    session_id: str,
     copy: WorkingCopy,
     roots: set[str],
 ) -> dict[str, int] | None:
@@ -157,4 +255,7 @@ async def operation_scope_counts(
             if not kind:
                 return None
             counts[kind] += 1
-    return counts if counts["file_edits"] else None
+    if not counts["file_edits"]:
+        return None
+    counts.update(await _read_counts(connection, run_id, generation, session_id, roots))
+    return counts
