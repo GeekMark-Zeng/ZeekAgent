@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # What counts as verified?
@@ -25,6 +25,22 @@ reviewed: 2026-12-19
 [CLI evidence](../../core/verification/cli_transaction_evidence.py) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, local lists may grow through `+=`, `append` or `extend` with a literal sequence. A builder can iterate over `**options` with a single extension per iteration. Reflective access to local bindings invalidates this proof. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
 
 On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This keeps short-lived launches associated with the correct test. The main collector can compare test sources it edited successfully in this session, run generation and working copy. Access requires matching invocation, read permission on the original path, snapshot, pre- or post-edit file ID and digest. General binary files remain unavailable. Missing source references remain gaps. An incomplete report retains any outstanding mandatory independent review reason.
+
+### Closing an ordinary task
+
+```mermaid
+flowchart TD
+  A[Both ordinary reviews used] --> B[Main repair and current evidence collection]
+  B -->|Self-verification allowed and fully supported| C[Formal pass]
+  B -->|Fresh independent decision or assigned source gap| D{Single read-only closing review}
+  D -->|All current evidence passes the original checks| C
+  D -->|Failed or still unsupported| E[Keep gaps and checkpoint]
+  B -->|Ineligible for final review| E
+```
+
+[Closing review](../../adapters/engines/langgraph/verification/final_review.py) applies only to automatic acceptance with isolated execution. Two distinct independent model reviews must have finished for this development, run and generation. A failed main verdict cannot request another decision. The repair must require independent review of a new snapshot, or the main report must identify a gap against the assigned original. The service checks the current policy revision, workspace, fixed inputs and read scope. One closing task can start once. Replay preserves its identity. This does not enable Goal or grant development access. The review consumes model usage.
+
+In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
 ### Expensive measurements
 

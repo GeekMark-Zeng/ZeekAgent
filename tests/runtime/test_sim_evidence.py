@@ -51,6 +51,14 @@ async def original_review(*, fault=None, compact=True, attribution=None, inline=
         for item in original["acceptance_items"]:
             item["dependency_paths"] = original["dependency_paths"]
         del original["dependency_paths"]
+    if fault in {"inline_passages", "missing_passage", "long_map", "dual_map"}:
+        one["source_passage_ids"] = ["p1", "p3"]
+        two["source_passage_ids"] = ["p2"] if fault != "missing_passage" else ["p3"]
+        if fault == "long_map":
+            for i, item in enumerate((one, two)):
+                item["evidence"] = str(i) * 2450
+        if fault == "dual_map":
+            original["source_bindings"] = [[], [1], [0]]
     if fault == "direct":
         original["acceptance_items"].append({**one, "requirement": source})
     if fault in {"blocked", "failed"}:
@@ -95,7 +103,10 @@ async def original_review(*, fault=None, compact=True, attribution=None, inline=
             )
         elif len(calls) == 1:
             value = original
-        elif inline is not None and not actual.tools:
+        elif (
+            inline is not None
+            or fault in {"inline_passages", "missing_passage", "long_map", "dual_map"}
+        ) and not actual.tools:
             pytest.fail("The entire report was requested again instead of checking its citations.")
         elif actual.tools[0]["function"]["name"] == "AssignedSourcePatch":
             value = {"source_bindings": attribution or [[], []]}
@@ -441,3 +452,20 @@ async def test_one_scoped_patch_can_attribute_repaired_scenarios_without_changin
         assert len(calls) == (2 if case == "unmapped" else 3) and result["status"] == "blocked"
         if case != "wrong-assertion":
             assert result["acceptance_items"][0]["scenario"]["observed"] == row["evidence"]
+
+
+@pytest.mark.parametrize("fault", ["inline_passages", "missing_passage", "long_map", "dual_map"])
+async def test_report_items_keep_the_original_passage_to_observation_links(fault):
+    value, calls, key, _ = await original_review(fault=fault, attribution=[[0], [1], [0]])
+    assert len(calls) == 1
+    if fault in {"missing_passage", "dual_map"}:
+        assert value["status"] == "blocked"
+        return
+    assert value["status"] == "passed"
+    first, second, aggregate = value["acceptance_items"]
+    assert aggregate["criterion_id"] == key
+    assert "p1=1; p2=2; p3=1" in aggregate["evidence"]
+    assert "source_passage_ids" not in first
+    if fault == "long_map":
+        assert first["evidence"] == "0" * 2450 and second["evidence"] == "1" * 2450
+        assert len(aggregate["evidence"]) <= 4096

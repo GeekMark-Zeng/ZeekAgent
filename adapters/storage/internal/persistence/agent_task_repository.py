@@ -390,7 +390,7 @@ class AgentTaskRepository:
             if review_cost(task) > review_cost(previous) or (
                 task.execution_epoch > previous.execution_epoch and review_cost(task)
             ):
-                await require_review_admission(connection, task)
+                await require_review_admission(connection, task, previous=previous)
             await connection.execute(
                 update(agent_tasks)
                 .where(agent_tasks.c.id == identifier, agent_tasks.c.revision == revision)

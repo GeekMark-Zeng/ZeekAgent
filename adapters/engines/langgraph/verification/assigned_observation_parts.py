@@ -100,7 +100,9 @@ def combine_source_map(
     if any(not row or len(row) != len(set(row)) for row in bindings):
         raise ValueError("Each passage needs its own distinct, supporting observations.")
     indices = dict.fromkeys(i for row in bindings for i in row)
-    return _compose(criterion_id, requirement, [(i, None) for i in indices], observed)
+    return _compose(
+        criterion_id, requirement, [(i, None) for i in indices], observed, bindings=bindings
+    )
 
 
 def _compose(
@@ -108,6 +110,8 @@ def _compose(
     requirement: str,
     selections: list[tuple[int, str | None]],
     observed: list[AcceptanceEvidence],
+    *,
+    bindings: list[list[int]] | None = None,
 ) -> AcceptanceEvidence:
     sources: dict[int, AcceptanceEvidence] = {}
     evidence = []
@@ -130,6 +134,18 @@ def _compose(
     processes = sorted({pid for item in sources.values() for pid in item.process_ids})
     if not processes:
         raise ValueError("A composed development result requires executed evidence.")
+    text = "\n".join(dict.fromkeys(evidence))
+    if bindings:
+        links = "; ".join(
+            f"p{number}=" + ",".join(str(i + 1) for i in row)
+            for number, row in enumerate(bindings, 1)
+        )
+        header = "Passage to observation: " + links
+        # The complete cited observations remain in this same validated report.
+        # Never truncate their text or change a citation to fit the aggregate field.
+        text = header + "\n" + text
+        if len(text) > 4096:
+            text = header + "\nSee the full observations in this report (one-based)."
     return AcceptanceEvidence(
         criterion_id=criterion_id,
         requirement=requirement,
@@ -138,7 +154,7 @@ def _compose(
         else "blocked"
         if "blocked" in statuses
         else "passed",
-        evidence="\n".join(dict.fromkeys(evidence)),
+        evidence=text,
         dependency_paths=sorted(
             {path for item in sources.values() for path in item.dependency_paths}
         ),

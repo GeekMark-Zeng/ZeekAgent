@@ -63,6 +63,7 @@ from zeekagent.adapters.engines.langgraph.verification.report_scenario_patch imp
 from zeekagent.adapters.engines.langgraph.verification.sim_observations import (
     explicit_gap,
     index_observations,
+    observation_bindings,
     offer_observations,
 )
 from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
@@ -354,11 +355,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                     # into a regenerated array. A declared lack of proof is irreversible.
                     if attempt and not explicit_gap(inline_source):
                         inline_source = None
-                    if "source_bindings" in candidate:
-                        candidate = dict(candidate)
-                        submitted = {"source_bindings": candidate.pop("source_bindings")}
-                        if not attempt or explicit_gap(submitted):
-                            inline_source = submitted
+                    if explicit_gap(candidate):
+                        inline_source = {"source_bindings": candidate["source_bindings"]}
+                    field = self.schema["properties"]["source_bindings"]
+                    candidate, submitted = observation_bindings(candidate, field["minItems"])
+                    if submitted is not None and (not attempt or explicit_gap(submitted)):
+                        inline_source = submitted
                 candidate = observations(candidate)
             if patch_schema is GoalCriterionPatch:
                 return criteria.patch(candidate)

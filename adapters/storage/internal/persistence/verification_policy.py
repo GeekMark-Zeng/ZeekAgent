@@ -1,5 +1,10 @@
 """Atomic independent-review admission uses the existing task and development ledger."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -61,8 +66,132 @@ async def review_usage(
     return int(await connection.scalar(query) or 0)
 
 
+@dataclass(frozen=True)
+class FinalReview:
+    development: str
+    run: str
+    generation: int
+    revision: int
+    workspace: str
+    snapshot: str
+    digest: str
+    check: str
+
+
+_final: ContextVar[FinalReview | None] = ContextVar("fixed_final_review", default=None)
+
+
+@contextmanager
+def final_review_scope(grant: FinalReview) -> Iterator[None]:
+    """Only the scheduler may reserve the fixed-input final check, never a task argument."""
+    token = _final.set(grant)
+    try:
+        yield
+    finally:
+        _final.reset(token)
+
+
+async def _final_allowed(
+    connection: AsyncConnection,
+    task: AgentTask,
+    development: Development,
+    previous: AgentTask | None,
+) -> bool:
+    from zeekagent.adapters.storage.internal.persistence.working_copy_tables import file_snapshots
+
+    policy = development.verification_policy
+    if (
+        not policy
+        or policy.strategy != "standard"
+        or development.status in {"completed", "cancelled"}
+        or not task.logical_key.startswith(f"verify:closing:{policy.revision}:sha256:")
+        or task.managed_by != "verification"
+        or task.contract.purpose != "verification"
+        or task.contract.writable_paths
+        or not task.contract.read_paths
+        or not task.baseline_snapshot_id
+        or task.command_check is not None
+        or not await current_policy_execution(connection, development, task.run_id)
+    ):
+        return False
+    if previous is not None:
+        # A persisted reservation can start once, including after a scheduler restart.
+        return (
+            previous.status == "queued"
+            and previous.execution_epoch == 0
+            and task.status == "running"
+            and task.execution_epoch == 1
+            and previous.run_id == task.run_id
+            and previous.generation == task.generation
+            and previous.logical_key == task.logical_key
+            and previous.contract == task.contract
+            and previous.baseline_snapshot_id == task.baseline_snapshot_id
+        )
+    grant = _final.get()
+    if grant is None or task.execution_epoch != 0 or task.status != "queued":
+        return False
+    if grant != FinalReview(
+        task.development_id,
+        task.run_id,
+        task.generation,
+        policy.revision,
+        grant.workspace,
+        task.baseline_snapshot_id,
+        grant.digest,
+        task.contract.title,
+    ):
+        return False
+    from zeekagent.adapters.storage.internal.persistence.run_repository import run_record, run_row
+
+    active = run_record(await run_row(connection, grant.run))
+    if (
+        active.generation != grant.generation
+        or active.development_id != development.id
+        or active.session_id != development.session_id
+        or active.status != "running"
+    ):
+        return False
+    recorded = await connection.scalar(
+        select(file_snapshots.c.snapshot_json["manifest"]["digest"].as_string()).where(
+            file_snapshots.c.id == grant.snapshot,
+            file_snapshots.c.workspace_id == grant.workspace,
+        )
+    )
+    if not recorded or recorded != grant.digest:
+        return False
+    a = agent_tasks.c
+    data = a.snapshot_json
+    prior = await connection.scalars(
+        select(data).where(
+            a.development_id == task.development_id,
+            a.run_id == task.run_id,
+            data["generation"].as_integer() == task.generation,
+            data["managed_by"].as_string() == "verification",
+            data["status"].as_string() == "succeeded",
+            data["execution_epoch"].as_integer() == 1,
+            data["verification_strategy"].as_string() == "standard",
+            data["contract"]["purpose"].as_string() == "verification",
+            data["contract"]["title"].as_string() == grant.check,
+            data["command_check"].as_string().is_(None),
+        )
+    )
+    # Two settled model reviews, not retries, user-created tasks or module reservations.
+    invocations = set()
+    for value in prior:
+        reviewed = AgentTask.model_validate(value)
+        if (
+            reviewed.logical_key.startswith("verify:sha256:")
+            and reviewed.invocation_id
+            and reviewed.invocation_id == reviewed.result.get("invocation_id")
+            and reviewed.result.get("structured_result")
+            and not reviewed.contract.writable_paths
+        ):
+            invocations.add(reviewed.invocation_id)
+    return len(invocations) == STANDARD_REVIEW_LIMIT
+
+
 async def require_review_admission(
-    connection: AsyncConnection, task: AgentTask
+    connection: AsyncConnection, task: AgentTask, *, previous: AgentTask | None = None
 ) -> VerificationPolicy | None:
     cost = review_cost(task)
     if not cost:
@@ -72,7 +201,15 @@ async def require_review_admission(
     if policy is None or policy.strategy == "goal":
         return policy
     used = await review_usage(connection, task.development_id, exclude_task_id=task.id)
-    if used + cost > STANDARD_REVIEW_LIMIT:
+    final = task.logical_key.startswith("verify:closing:")
+    if (
+        final
+        and used == STANDARD_REVIEW_LIMIT
+        and cost == 1
+        and await _final_allowed(connection, task, development, previous)
+    ):
+        return policy
+    if final or used + cost > STANDARD_REVIEW_LIMIT:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "This task has used its two independent reviews. Preserve existing evidence and "

@@ -189,3 +189,21 @@ async def test_next_explicit_turn_can_select_goal_for_the_same_task_with_a_targe
                 ),
             )
     assert error.value.status_code == 412
+
+
+async def test_a_task_key_cannot_reserve_the_closing_review(assigned):
+    tasks, parent = assigned
+    await tasks.create("first", review(), parent.run_id, 1)
+    await tasks.create("second", review(), parent.run_id, 1)
+    with pytest.raises(ServiceError) as denied:
+        await tasks.create(
+            "verify:closing:1:sha256:" + "a" * 64,
+            review(),
+            parent.run_id,
+            1,
+            managed_by="verification",
+            baseline_snapshot_id="snapshot_untrusted",
+        )
+    assert denied.value.details["reason"] == "independent_review_limit"
+    async with tasks.database.engine.connect() as connection:
+        assert await review_usage(connection, parent.development_id) == 2

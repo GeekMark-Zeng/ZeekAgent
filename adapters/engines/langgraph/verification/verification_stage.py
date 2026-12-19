@@ -154,7 +154,6 @@ class VerificationStage:
             recovery_reports,
         )
         from zeekagent.adapters.engines.langgraph.verification.primary_scope import (
-            MANDATORY_REVIEW_REASONS,
             incomplete_report_reasons,
             latest_reviewed_snapshot,
         )
@@ -169,6 +168,7 @@ class VerificationStage:
             requires_execution,
         )
 
+        previous_state = state
         automatic = self.settings.automatic and not self.settings.checks
         # A source-only inspection can close directly in repair. Executed evidence and
         # frozen behavior contracts already have a dedicated structured collection stage.
@@ -347,21 +347,10 @@ class VerificationStage:
                 "verification_executor": "main",
             }
         result = {"messages": messages, "reports": reports, "snapshot": snapshot}
-        if evidence is None and MANDATORY_REVIEW_REASONS.intersection(reasons):
-            result["pending_review"] = {
-                "reasons": reasons,
-                "digest": snapshot["digest"],
-                "capture_config_digest": snapshot["capture_config_digest"],
-                "input_paths": snapshot.get("input_paths"),
-                "observations": collected.observations
-                if collected
-                and collected.envelope
-                and all(
-                    collected.envelope.get("snapshot", {}).get(key) == snapshot.get(key)
-                    for key in ("digest", "capture_config_digest", "input_paths")
-                )
-                else [],
-            }
+        if evidence is None:
+            from zeekagent.adapters.engines.langgraph.verification.final_review import finish_review
+
+            return await finish_review(self, previous_state, result, changed, reasons, collected)
         return result
 
     async def baseline(self) -> dict[str, Any] | None:
@@ -413,6 +402,7 @@ class VerificationStage:
                     "verification_selection": state.get("verification_selection", {}),
                     "verification_executor": "main"
                     if state.get("main_finalized")
+                    and self.verification_route.get("executor") != "independent_final"
                     else "command"
                     if all(check.get("executor") == "command" for check in state["checks"])
                     else "independent",
@@ -441,7 +431,13 @@ class VerificationStage:
         else:
             await self.parent.journal.phase(self.parent.run.id, self.parent.run.generation, summary)
 
-    async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]:
+    async def check(
+        self,
+        check: VerificationCheck,
+        state: VerificationState,
+        *,
+        final_revision: int | None = None,
+    ) -> dict[str, Any]:
         from zeekagent.adapters.engines.langgraph.agent.internal.planning.steering_tasks import (
             acceptance_revision,
         )
@@ -508,7 +504,7 @@ class VerificationStage:
         )
         assert self.parent.observer.parent_attempt_id is not None
         call = FileMutationCall(
-            "verify:" + key,
+            (f"verify:closing:{final_revision}:" if final_revision else "verify:") + key,
             tool_call_id="verify:" + check.name,
             attempt_id=self.parent.observer.parent_attempt_id,
         )
