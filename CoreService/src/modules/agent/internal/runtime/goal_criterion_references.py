@@ -322,7 +322,7 @@ class GoalCriterionGuard:
                     ]
                 }
             )
-            incomplete = self.incomplete(declared_gap=True)
+            incomplete = self.incomplete(gap=source_patch)
             assert incomplete is not None
             return incomplete
         if (
@@ -421,7 +421,7 @@ class GoalCriterionGuard:
         patch = AssignedSourcePatch.model_validate(candidate)
         if any(not row for row in patch.source_bindings):
             # An explicit gap must never be filled by a guess or another formatting attempt.
-            unresolved = self.incomplete()
+            unresolved = self.incomplete(gap=patch.model_dump())
             assert unresolved is not None
             return unresolved
         items = self.original.acceptance_items
@@ -466,19 +466,36 @@ class GoalCriterionGuard:
             ],
         }
 
-    def incomplete(self, *, declared_gap: bool = False) -> VerificationReport | None:
+    def incomplete(self, *, gap: dict[str, Any] | None = None) -> VerificationReport | None:
         if self.original is None:
             return None
         items = list(self.original.acceptance_items)
         for identifier, requirement in self.missing.items():
             if len(items) == 64:
                 break
+            evidence = "No existing observation was bound to this required outcome."
+            if gap and self.assigned == {identifier}:
+                # Locate missing excerpts without inferring support from neighboring rows.
+                passages = source_passages(requirement)
+                rows = gap.get("source_bindings")
+                if isinstance(rows, list) and len(rows) == len(passages):
+                    missing = [i for i, row in enumerate(rows) if row == []]
+                    if missing:
+                        positions = ", ".join(f"passage {i + 1}" for i in missing)
+                        excerpts = json.dumps(
+                            [passages[i][:200] for i in missing], ensure_ascii=False
+                        )
+                        evidence = (
+                            f"Unbound {positions}. Ordered excerpts (quoted data): {excerpts}"[
+                                :4096
+                            ]
+                        )
             items.append(
                 AcceptanceEvidence(
                     criterion_id=identifier,
                     requirement=requirement,
                     status="blocked",
-                    evidence="No existing observation was bound to this required outcome.",
+                    evidence=evidence,
                     dependency_paths=[],
                     process_ids=[],
                 )
@@ -492,7 +509,7 @@ class GoalCriterionGuard:
                     self.original.summary
                     + (
                         "\nThe reviewer reported a gap in the assigned source evidence."
-                        if declared_gap
+                        if gap
                         else "\nRequirement binding remains unresolved after "
                         "bounded formatting retries: " + " | ".join(self.missing.values())
                     )

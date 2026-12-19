@@ -244,6 +244,23 @@ async def test_uncertain_coverage_requires_an_explicit_binding_and_keeps_the_gap
     assert [t["function"]["name"] for t in calls[1].tools] == [correction]
 
 
+@pytest.mark.parametrize("inline", [True, False])
+async def test_explicit_source_gap_preserves_the_unbound_passage_for_recovery(inline):
+    mapping = [[0], [], [1]]
+    result, calls, _, source = await original_review(
+        fault="gap" if inline else None,
+        inline=mapping if inline else None,
+        attribution=None if inline else mapping,
+    )
+    assigned = [item for item in result["acceptance_items"] if item["requirement"] == source]
+    assert result["status"] == "blocked" and len(assigned) == 1
+    assert assigned[0]["status"] == "blocked" and not assigned[0]["process_ids"]
+    assert "passage 2" in assigned[0]["evidence"]
+    assert ("Keep the audit trail." if inline else "Cancel it.") in assigned[0]["evidence"]
+    assert "passage 1" not in assigned[0]["evidence"]
+    assert len(calls) == (1 if inline else 2)
+
+
 async def test_citation_only_correction_retains_exact_observations_without_resending_raw_logs():
     _, calls, _, source = await original_review(fault="gap")
     text = "\n".join(m.text for m in calls[1].messages)
