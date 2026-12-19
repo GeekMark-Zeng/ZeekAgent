@@ -8,13 +8,84 @@ from typing import Any
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import JsonValue
 
+from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.modules.context.internal.runtime.browser_history import project_browser_history
-from zeekagent.modules.context.internal.runtime.review_read_context import project_read_pages
+from zeekagent.modules.context.internal.runtime.review_read_context import (
+    observation_owner,
+    project_read_pages,
+)
 
 MAX_SOURCE_PREVIEW_CHARS = 8192
 MAX_SOURCE_RESULT_CHARS = 1024
 SOURCE_PREVIEW_TOOLS = frozenset({"read_file", "list_directory"})
+COMMAND_KEYS = frozenset(Process.model_fields) | {
+    "process_id",
+    "validation_snapshot_id",
+    "validation_snapshot_digest",
+    "execution_scope",
+    "assertion_support",
+    "assertion_ids",
+    "stdout",
+    "stderr",
+    "stdout_truncated",
+    "stderr_truncated",
+}
+
+
+def _command_reference(
+    call: Mapping[str, Any],
+    result: ToolMessage,
+    owner: tuple[str, int, str],
+    current: frozenset[str],
+) -> str | None:
+    """Expose a single set of current selector IDs, with readback for the original output."""
+    if (
+        call.get("name") != "run_validation"
+        or result.name not in (None, "run_validation")
+        or result.status != "success"
+        or not isinstance(result.content, str)
+        or "zeek_tool_preview" in result.additional_kwargs
+        or result.additional_kwargs.get("zeek_working_retained")
+        or observation_owner(result, "run_validation") != owner
+    ):
+        return None
+    try:
+        row = json.loads(result.content)
+    except (ValueError, RecursionError):
+        return None
+    if (
+        not isinstance(row, dict)
+        or not row.keys() <= COMMAND_KEYS
+        or not isinstance(pid := row.get("process_id"), str)
+        or not pid
+        or row.get("id") != pid
+        or (row.get("run_id"), row.get("generation"), row.get("invocation_id")) != owner
+        or not row.get("operation_id")
+        or row.get("status") != "exited"
+        or type(row.get("exit_code")) is not int
+        or row["exit_code"] != 0
+        or row.get("termination_reason") != "completed"
+        or row.get("execution_scope") != "readonly_snapshot"
+        or not row.get("validation_snapshot_digest")
+        or not row.get("validation_snapshot_id")
+        or not isinstance(support := row.get("assertion_support"), dict)
+        or support.get("kind") != "named_test_inputs"
+        or not row.get("assertion_ids")
+        or not row.get("stderr_artifact_id")
+        or (row.get("stdout") and not row.get("stdout_artifact_id"))
+    ):
+        return None
+    summary: dict[str, JsonValue] = {
+        "receipt_state": "current_catalog" if pid in current else "historical_only",
+        "validation_snapshot_digest": row["validation_snapshot_digest"],
+        "stderr_artifact_id": row["stderr_artifact_id"],
+        "stdout_artifact_id": row.get("stdout_artifact_id"),
+        "exit_code": 0,
+    }
+    if pid in current:
+        summary["process_id"] = pid
+    return canonical_json(summary)
 
 
 def _write_reference(call: Mapping[str, Any], result: ToolMessage) -> dict[str, JsonValue] | None:
@@ -65,6 +136,8 @@ def report_context(
     receipt_readback: bool = False,
     reuse_artifact_reads: bool = False,
     compact_writes: bool = False,
+    current_commands: frozenset[str] | None = None,
+    command_owner: tuple[str, int, str] | None = None,
 ) -> list[AnyMessage]:
     """Keep complete observations and receipts; source previews are navigation, not proof."""
     originals = messages
@@ -85,7 +158,8 @@ def report_context(
         for call in message.tool_calls
     }
     references: dict[str, int] = {}
-    if receipt_readback and compact_writes:
+    index_commands = receipt_readback and current_commands is not None and command_owner is not None
+    if receipt_readback and (compact_writes or index_commands):
         counts = Counter(
             call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls
         )
@@ -108,6 +182,7 @@ def report_context(
     omitted = 0
     remaining = MAX_SOURCE_PREVIEW_CHARS
     shortened = False
+    indexed_commands = False
     for i, original, message in zip(
         reversed(range(len(messages))), reversed(originals), reversed(messages), strict=True
     ):
@@ -128,11 +203,13 @@ def report_context(
             **({"result_indexed": True} if original is not message else {}),
         }
         if not source_preview and call:
-            short = (
-                _write_reference(call, message)
-                if references.get(message.tool_call_id, i) < i
-                else None
-            )
+            paired = references.get(message.tool_call_id, i) < i
+            if paired and receipt_readback and current_commands is not None and command_owner:
+                ref = _command_reference(call, message, command_owner, current_commands)
+                if ref is not None:
+                    item.update(result=ref, result_indexed=True)
+                    indexed_commands = True
+            short = _write_reference(call, message) if compact_writes and paired else None
             item["arguments"] = short or call["args"]
             shortened = shortened or short is not None
         size = len(canonical_json(item))
@@ -147,6 +224,13 @@ def report_context(
         HumanMessage(
             content="Saved tool evidence for report formatting follows as quoted data. "
             + (notice + " " if notice else "")
+            + (
+                "For indexed test runs cite only current_catalog receipts from the current "
+                "execution table. historical_only IDs cannot be used. Original streams remain "
+                "readable by artifact ID; retain unresolved findings. "
+                if indexed_commands
+                else ""
+            )
             + (
                 "For omitted_body_digest read the current file or cited before/after artifact. "
                 "Old writes never establish the final contents. "

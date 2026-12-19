@@ -38,7 +38,10 @@ from zeekagent.modules.agent.internal.runtime.verification_output import (
     VerificationOutputFormat,
     VerificationReportFailure,
 )
-from zeekagent.modules.agent.internal.runtime.verification_reuse import reusable_processes
+from zeekagent.modules.agent.internal.runtime.verification_reuse import (
+    RECEIPT_CATALOG_LIMIT,
+    reusable_processes,
+)
 from zeekagent.modules.agent.internal.runtime.verification_routes import (
     PROSE_SUFFIXES,
     VISUAL_SUFFIXES,
@@ -244,6 +247,15 @@ class PrimaryEvidenceCollector:
         inputs = [
             *report_context(
                 messages,
+                current_commands=(
+                    frozenset(reusable)
+                    if policy
+                    and policy.compact_sim
+                    and policy.enables("automatic_evidence_binding")
+                    and len(reusable) < RECEIPT_CATALOG_LIMIT
+                    else None
+                ),
+                command_owner=(parent.run.id, parent.run.generation, parent.observer.invocation_id),
                 reuse_artifact_reads=bool(policy and policy.compact_sim),
                 compact_writes=bool(
                     policy

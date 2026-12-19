@@ -278,7 +278,7 @@ def record_observation(message: ToolMessage, operation: Any, invocation: str) ->
         message.content = canonical_json(value)
 
 
-def allow_assertion_ids(schema: dict[str, Any]) -> None:
+def allow_assertion_ids(schema: dict[str, Any], *, fixed: EvidenceIndex | None = None) -> None:
     """Only shorten the wire reference. Persisted and validated reports keep full assertions."""
     report = schema["$defs"].get("VerificationReport", schema)
     if "process_ids" in report.get("required", []):
@@ -289,7 +289,12 @@ def allow_assertion_ids(schema: dict[str, Any]) -> None:
         )
     definition = schema["$defs"]["BehaviorScenario"]["properties"]["assertions"]
     definition["items"] = {
-        "anyOf": [definition["items"], {"type": "string", "pattern": "^E[a-f0-9]{12}$"}]
+        "anyOf": [
+            definition["items"],
+            {"type": "string", "enum": sorted(fixed.references)}
+            if fixed and fixed.references
+            else {"type": "string", "pattern": "^E[a-f0-9]{12}$"},
+        ]
     }
     definition["description"] = (
         "Use full references or copy the matching E codes from issued_evidence or your own "

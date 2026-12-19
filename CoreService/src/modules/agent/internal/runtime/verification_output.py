@@ -385,11 +385,19 @@ class ReportOutputFormat(StructuredOutputFormat):
                             )
                         if self.command_inputs is not None:
                             await assertions.classify(self.command_inputs)
-                        raise InvalidVerificationReport(
-                            "Correct only the listed malformed assertion references. "
-                            "All other original facts and valid references are retained."
-                        ) from None
-                    raise
+                        blocked = (
+                            assertions.block_unselectable()
+                            if self.compact_sim and self.receipt_lookup and issued_index
+                            else None
+                        )
+                        if blocked is None:
+                            raise InvalidVerificationReport(
+                                "Correct only the listed malformed assertion references. "
+                                "All other original facts and valid references are retained."
+                            ) from None
+                        validated = blocked
+                    else:
+                        raise
                 validated = self.retained_outcome(validated, anchors, attempt)
             if isinstance(validated, VerificationReport):
                 if references is not None and (reason := await references.check(validated)):
@@ -972,7 +980,12 @@ class VerificationOutputFormat(ReportOutputFormat):
 
             compact_report_help(self.schema)
         if evidence_index is not None:
-            allow_assertion_ids(self.schema)
+            allow_assertion_ids(
+                self.schema,
+                fixed=evidence_index
+                if compact_sim and report_name == "PrimaryVerificationReport"
+                else None,
+            )
             if compact_sim and review_context and managed_review_handoff and receipt_lookup:
                 self.recheck = ReviewObservations.from_scope(review_context, evidence_index)
                 self.recheck.offer(self.schema)

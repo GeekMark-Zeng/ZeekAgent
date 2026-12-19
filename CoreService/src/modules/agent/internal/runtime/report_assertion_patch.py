@@ -323,6 +323,33 @@ class ReportAssertionGuard:
         self.pending = False
         return report
 
+    def block_unselectable(self) -> VerificationReport | None:
+        """With no legal receipt for any site a model can only remove the references."""
+        if not self.pending or self.original is None or not self.sites or self.confirmations:
+            return None
+        rows = self.original["acceptance_items"]
+        if any(
+            self._allowed(site, rows[site[0]])["allowed_process_references"] for site in self.sites
+        ):
+            return None
+        if self.original.get("status") == "passed" and not any(
+            all((i, k) in self.sites for k in range(len(rows[i]["scenario"]["assertions"])))
+            for i, _ in self.sites
+        ):
+            # Do not infer a pass from silently discarding part of the proposed proof.
+            return None
+        return self._remove_pending()
+
+    def _remove_pending(self) -> VerificationReport:
+        return self.patch(
+            {
+                "replacements": [
+                    {"item_index": i, "assertion_index": j, "reference": None}
+                    for i, j in sorted(self.sites - self.corrected.keys())
+                ]
+            }
+        )
+
     def incomplete(self) -> VerificationReport | None:
         """Keep the captured facts usable after bounded formatter failure, never grant a pass."""
         if self.original is None:
@@ -331,14 +358,7 @@ class ReportAssertionGuard:
         # malformed. Only pending sites need the conservative fallback.
         pending = self.sites - self.corrected.keys()
         affected = {index for index, _ in pending}
-        report = self.patch(
-            {
-                "replacements": [
-                    {"item_index": i, "assertion_index": j, "reference": None}
-                    for i, j in sorted(pending)
-                ]
-            }
-        )
+        report = self._remove_pending()
         items = [
             item.model_copy(
                 update={
