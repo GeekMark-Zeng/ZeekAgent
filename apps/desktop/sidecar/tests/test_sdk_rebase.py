@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import venv
 from importlib.resources import files
 from filelock import FileLock, Timeout
@@ -81,7 +82,36 @@ class RebaseTests(unittest.TestCase):
         self.assertEqual(rebase(self.data), 0)
         self.assertEqual(self.config.read_bytes(), original)
 
-    def test_rejects_a_python_version_change_without_altering_the_environment(self):
+    def set_patch_version(self, delta):
+        major, minor, micro = sys.version_info[:3]
+        version = f"{major}.{minor}.{micro + delta}"
+        self.config.write_text(self.config.read_text().replace(sys.version.split()[0], version))
+
+    def test_rebinds_an_older_patch_release_once_with_the_same_locked_packages(self):
+        self.set_patch_version(-1)
+        manifest = self.manifest.read_bytes()
+        self.assertEqual(rebase(self.data), 1)
+        self.assertEqual(self.probe().returncode, 0)
+        self.assertIn(f"version = {sys.version.split()[0]}", self.config.read_text())
+        self.assertEqual(self.manifest.read_bytes(), manifest)
+        self.assertEqual(self.marker.read_text(encoding="utf-8"), "existing dependency bytes")
+        self.assertEqual(rebase(self.data), 0)
+
+    def test_rolls_back_a_failed_patch_release_probe(self):
+        self.set_patch_version(-1)
+        original = self.config.read_bytes()
+        with patch.object(subprocess, "run", side_effect=TimeoutError), self.assertRaises(TimeoutError):
+            rebase(self.data)
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_rejects_a_patch_downgrade(self):
+        self.set_patch_version(1)
+        original = self.config.read_bytes()
+        with self.assertRaisesRegex(ValueError, "version"):
+            rebase(self.data)
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_rejects_a_python_minor_version_change_without_altering_the_environment(self):
         self.config.write_text(self.config.read_text().replace(sys.version.split()[0], "3.11.0"))
         original = self.config.read_bytes()
         with self.assertRaisesRegex(ValueError, "version"):

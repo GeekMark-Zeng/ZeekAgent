@@ -40,7 +40,7 @@ reviewed: 2026-12-19
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-19 | da35b7a1434d |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-19 | 37673aeb1319 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |
-| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-19 | 5244f168eedc |
+| [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-19 | 5983051006f0 |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |
 
 ## implementation/core-service

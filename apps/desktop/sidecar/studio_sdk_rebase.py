@@ -1,7 +1,9 @@
 """Rebind desktop-owned SDK environments when the bundled Python moves."""
 
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -62,11 +64,18 @@ def rebase_desktop_sdks(data_dir: Path) -> int:
                 values = dict(line.split("=", 1) for line in lines if "=" in line)
                 values = {key.strip(): value.strip() for key, value in values.items()}
                 previous = Path(values.get("home", "")).resolve()
-                if previous == current or not desktop_home(previous):
+                version = values.get("version", "")
+                current_version = sys.version.split()[0]
+                if not desktop_home(previous) or (previous == current and version == current_version):
                     continue
-                if values.get("version") != sys.version.split()[0]:
+                # Reuse locked CPython wheels only on the same ABI, never on a downgrade.
+                if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                    raise ValueError("Invalid SDK Python version.")
+                release = tuple(map(int, version.split(".")))
+                if release[:2] != sys.version_info[:2] or release[2] > sys.version_info.micro:
                     raise ValueError("SDK Python version changed. Reinstall its locked environment explicitly.")
-                changes = {"home": str(current), "executable": str(current / "python.exe"),
+                require_plain_ancestors(executable)
+                changes = {"home": str(current), "version": current_version, "executable": str(current / "python.exe"),
                            "command": f'{current / "python.exe"} -m venv --without-pip {config.parent}'}
                 updated = []
                 for line in lines:
@@ -74,10 +83,16 @@ def rebase_desktop_sdks(data_dir: Path) -> int:
                     updated.append(f"{key} = {changes[key]}" if key in changes else line)
                 replace_config(config, ("\n".join(updated) + "\n").encode("utf-8"))
                 try:
-                    result = subprocess.run([str(executable), "-I", "-c", "import sys; print(sys.base_prefix)"],
-                                            capture_output=True, text=True, timeout=10,
-                                            creationflags=subprocess.CREATE_NO_WINDOW)
-                    if result.returncode or Path(result.stdout.strip()).resolve() != current:
+                    probe = (
+                        "import json,sys; "
+                        "print(json.dumps([sys.base_prefix, sys.version.split()[0], sys.implementation.cache_tag]))"
+                    )
+                    result = subprocess.run(
+                        [str(executable), "-I", "-S", "-c", probe],
+                        capture_output=True, text=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW,
+                    )
+                    expected = [str(current), current_version, sys.implementation.cache_tag]
+                    if result.returncode or json.loads(result.stdout) != expected:
                         raise ValueError("The relocated SDK interpreter did not validate.")
                 except Exception:
                     replace_config(config, original)

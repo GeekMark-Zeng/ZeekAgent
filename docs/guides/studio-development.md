@@ -42,4 +42,6 @@ React and CSS hot reload in dev. Restart after changing the desktop host, preloa
 
 **Database changes.** When a revision or framework changes, follow [the offline migration checklist](recovery.md) for the existing development profile. Keep migration out of app startup.
 
+**Existing model SDKs.** After moving the repository, Studio can rebind a desktop-owned virtual environment to the same Python release or a newer patch in the same minor series. Under exclusive service and SDK locks it checks the installation identity and platform, replaces only `pyvenv.cfg`, then probes the isolated interpreter. A failed probe restores the original file. A downgrade or a change of minor version requires explicit installation of the locked environment. Do not delete the development database to repair an SDK.
+
 **Distribute.** Look under `.dev/studio-client/releases/electron`. Ship the entire unpacked directory or installer. Verify the package, third-party notices and signing status before distribution. A successful local build does not establish release signing.
