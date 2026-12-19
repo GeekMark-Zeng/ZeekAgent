@@ -65,6 +65,9 @@ _visible_runs = (
     )
 )
 _visible_run = _visible_runs.where(tables.runs.c.id == bindparam("run_id"))
+visible_run_snapshots = _visible_runs.with_only_columns(
+    tables.runs.c.id, tables.runs.c.snapshot_json
+).subquery()
 
 
 class RunInputBoundary(NamedTuple):

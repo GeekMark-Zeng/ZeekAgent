@@ -11,7 +11,7 @@ from typing import Any
 from weakref import WeakValueDictionary
 
 from pydantic import JsonValue
-from sqlalchemy import String, Table, cast, insert, select, update
+from sqlalchemy import String, Table, bindparam, cast, func, insert, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -41,7 +41,7 @@ def expected_version(if_match: str | None) -> int:
     return int(if_match[1:-1])
 
 
-def event_values(draft: EventDraft, epoch: str, timestamp: datetime) -> dict[str, Any]:
+def event_values(draft: EventDraft, epoch: str | None, timestamp: datetime) -> dict[str, Any]:
     return dict(
         **draft.model_dump(mode="json", exclude={"payload"}),
         event_id=new_id("evt"),
@@ -49,6 +49,29 @@ def event_values(draft: EventDraft, epoch: str, timestamp: datetime) -> dict[str
         payload_json=draft.payload,
         committed_at=timestamp.isoformat(),
     )
+
+
+def _first_event_statement() -> Any:
+    # Read the epoch in the INSERT itself. Never cache it across transactions or restores.
+    columns = [column for column in tables.events.c if column.name != "sequence"]
+    meta = tables.service_meta.c
+    source = select(
+        *(
+            func.json_extract(meta.value_json, "$")
+            if column.name == "epoch"
+            else bindparam("event_" + column.name, type_=column.type)
+            for column in columns
+        )
+    ).where(meta.key == "event_epoch", func.json_type(meta.value_json) == "text")
+    return (
+        insert(tables.events)
+        .from_select(columns, source)
+        .returning(tables.events.c.sequence, tables.events.c.epoch)
+    )
+
+
+_FIRST_EVENT = _first_event_statement()
+_NEXT_EVENT = insert(tables.events).returning(tables.events.c.sequence)
 
 
 class Transaction:
@@ -99,16 +122,20 @@ class Transaction:
         )
 
     async def append_event(self, draft: EventDraft) -> StoredEvent:
-        epoch = await self.event_epoch()
         timestamp = utc_now()
-        values = event_values(draft, epoch, timestamp)
-        result = await self.connection.execute(
-            insert(tables.events).values(**values).returning(tables.events.c.sequence)
-        )
+        values = event_values(draft, self._event_epoch, timestamp)
+        if self._event_epoch is None:
+            params = {"event_" + k: v for k, v in values.items() if k != "epoch"}
+            row = (await self.connection.execute(_FIRST_EVENT, params)).one_or_none()
+            if row is None:
+                raise RuntimeError("The database epoch is unavailable.")
+            sequence, self._event_epoch = row
+        else:
+            sequence = (await self.connection.execute(_NEXT_EVENT, values)).scalar_one()
         self.event_changes.record(draft)
         return StoredEvent(
             **draft.model_dump(),
-            sequence=int(result.scalar_one()),
+            sequence=int(sequence),
             event_id=values["event_id"],
             timestamp=timestamp,
         )

@@ -1,6 +1,8 @@
 """Cancellation must not strand a native SQLite checkpoint write transaction."""
 
 import asyncio
+import sqlite3
+import threading
 
 import pytest
 from langgraph.checkpoint.base import empty_checkpoint
@@ -11,15 +13,13 @@ from zeekagent.config import AppSettings
 
 
 @pytest.mark.parametrize("operation", ["checkpoint", "writes", "delete"])
-async def test_cancelled_checkpoint_commit_releases_database_writer(
-    tmp_path, monkeypatch, operation
-):
+async def test_cancelled_checkpoint_commit_releases_database_writer(tmp_path, operation):
     connections = Connections(AppSettings(data_dir=tmp_path, sqlite_busy_timeout_ms=100))
     await connections.open()
     try:
         saver = connections.saver
-        entered, release = asyncio.Event(), asyncio.Event()
-        original = saver.conn.commit
+        entered, release = asyncio.Event(), threading.Event()
+        loop = asyncio.get_running_loop()
         checkpoint = empty_checkpoint()
         checkpoint["channel_values"] = {"source": "preserved checkpoint bytes" * 1000}
         config = {"configurable": {"thread_id": "cancellation", "checkpoint_ns": ""}}
@@ -27,12 +27,12 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
         if operation != "checkpoint":
             config = await saver.aput(config, checkpoint, metadata, {})
 
-        async def delayed_commit():
-            entered.set()
-            await release.wait()
-            await original()
+        def delay_commit(statement):
+            if statement == "COMMIT":
+                loop.call_soon_threadsafe(entered.set)
+                release.wait(5)
 
-        monkeypatch.setattr(saver.conn, "commit", delayed_commit)
+        await saver.conn.set_trace_callback(delay_commit)
         task = asyncio.create_task(
             saver.aput(config, checkpoint, metadata, {})
             if operation == "checkpoint"
@@ -40,12 +40,16 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
             if operation == "writes"
             else saver.adelete_thread("cancellation")
         )
-        await asyncio.wait_for(entered.wait(), 2)
-        task.cancel()
-        await asyncio.sleep(0)
-        release.set()
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            task.cancel()
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
         with pytest.raises(asyncio.CancelledError):
             await task
+        await saver.conn.set_trace_callback(None)
         async with connections.business.transaction() as transaction:
             await transaction.connection.execute(text("CREATE TABLE writer_probe (id INTEGER)"))
         saved = await saver.aget_tuple(
@@ -61,25 +65,25 @@ async def test_cancelled_checkpoint_commit_releases_database_writer(
         await connections.close()
 
 
-async def test_failed_native_commit_rolls_back_before_next_writer(tmp_path, monkeypatch):
+async def test_failed_native_commit_rolls_back_before_next_writer(tmp_path):
     connections = Connections(AppSettings(data_dir=tmp_path, sqlite_busy_timeout_ms=100))
     await connections.open()
     try:
         saver = connections.saver
-        original = saver.conn.commit
 
-        async def failed_commit():
-            raise OSError("Commit unavailable")
+        def deny_commit(action, arg1, *_):
+            if action == sqlite3.SQLITE_TRANSACTION and arg1 == "COMMIT":
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
 
-        monkeypatch.setattr(saver.conn, "commit", failed_commit)
+        await saver.conn.set_authorizer(deny_commit)
         config = {"configurable": {"thread_id": "failed", "checkpoint_ns": ""}}
         checkpoint = empty_checkpoint()
         checkpoint["channel_values"] = {"source": "not committed" * 1000}
-        with pytest.raises(OSError, match="Commit unavailable"):
-            await saver.aput(
-                config, checkpoint, {"source": "input", "step": -1, "parents": {}}, {}
-            )
-        monkeypatch.setattr(saver.conn, "commit", original)
+        with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+            await saver.aput(config, checkpoint, {"source": "input", "step": -1, "parents": {}}, {})
+        await saver.conn.set_authorizer(None)
+        assert not saver.conn.in_transaction
         async with connections.business.transaction() as transaction:
             await transaction.connection.execute(text("CREATE TABLE writer_probe (id INTEGER)"))
         assert await saver.aget_tuple(config) is None

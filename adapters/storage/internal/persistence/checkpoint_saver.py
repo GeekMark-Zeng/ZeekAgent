@@ -33,7 +33,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
     async def _settle[T](
         self, work: Callable[[sqlite3.Connection], T], *, lease: TaskLease | None = None
     ) -> T:
-        def apply(db: sqlite3.Connection) -> T:
+        def mutate(db: sqlite3.Connection) -> T:
             if lease is not None:
                 # Keep admission and mutation in one transaction on the same worker.
                 db.execute("BEGIN IMMEDIATE").close()
@@ -48,6 +48,17 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
                     raise fenced_worker_error()
             return work(db)
 
+        def apply(db: sqlite3.Connection) -> T:
+            # Settle the transaction on its owning thread before waking the loop.
+            # No other writer can enter between the lease check, mutation and commit.
+            try:
+                result = mutate(db)
+                db.commit()
+                return result
+            except BaseException:
+                db.rollback()
+                raise
+
         async def perform() -> T:
             await self.setup()
             if lease is not None and self._business is None:
@@ -58,13 +69,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
                 else nullcontext()
             )
             async with guard, self._mutation_lock, self.lock:
-                try:
-                    result = await checkpoint_io(self.conn, apply)
-                    await self.conn.commit()
-                    return result
-                except BaseException:
-                    await self.conn.rollback()
-                    raise
+                return await checkpoint_io(self.conn, apply)
 
         return await complete_cleanup(perform())
 

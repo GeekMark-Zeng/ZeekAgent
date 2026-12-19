@@ -18,12 +18,10 @@ from zeekagent.adapters.storage.internal.application.tool_streams import (
 from zeekagent.adapters.storage.internal.persistence import execution_tables as tables
 from zeekagent.adapters.storage.internal.persistence.conversation_tables import messages
 from zeekagent.adapters.storage.internal.persistence.execution_repository import (
+    attempt_context,
     execution_event,
-    get_attempt,
-    get_invocation,
 )
 from zeekagent.adapters.storage.internal.persistence.history_queries import latest_message
-from zeekagent.adapters.storage.internal.persistence.run_repository import run_record, run_row
 from zeekagent.adapters.storage.internal.persistence.transactions import Database, Transaction
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -78,10 +76,7 @@ class MessageStreams:
             )
             if previous is not None:
                 return await latest_message(transaction.connection, previous)
-            attempt = await get_attempt(transaction.connection, attempt_id)
-            assert attempt.invocation_id is not None
-            invocation = await get_invocation(transaction.connection, attempt.invocation_id)
-            run = run_record(await run_row(transaction.connection, attempt.run_id))
+            attempt, invocation, run = await attempt_context(transaction.connection, attempt_id)
             require_running(run, invocation.generation)
             if attempt.kind != "model" or attempt.status != "running":
                 raise ServiceError(
@@ -129,10 +124,7 @@ class MessageStreams:
         async with self.database.transaction() as transaction:
             row = await stream_row(transaction, attempt_id)
             message = await latest_message(transaction.connection, row["message_id"])
-            attempt = await get_attempt(transaction.connection, attempt_id)
-            assert attempt.invocation_id is not None
-            invocation = await get_invocation(transaction.connection, attempt.invocation_id)
-            run = run_record(await run_row(transaction.connection, attempt.run_id))
+            attempt, invocation, run = await attempt_context(transaction.connection, attempt_id)
             cursors = {
                 key: BlockCursor.model_validate(value) for key, value in row["blocks_json"].items()
             }
@@ -230,16 +222,13 @@ class MessageStreams:
             message = await latest_message(transaction.connection, row["message_id"])
             if message.status != "streaming":
                 return message
-            attempt = await get_attempt(transaction.connection, attempt_id)
+            attempt, invocation, run = await attempt_context(transaction.connection, attempt_id)
             if attempt.status == "running":
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "Finish the model attempt before sealing its message.",
                     409,
                 )
-            assert attempt.invocation_id is not None
-            invocation = await get_invocation(transaction.connection, attempt.invocation_id)
-            run = run_record(await run_row(transaction.connection, attempt.run_id))
             blocks = (
                 message.content_blocks
                 if final_blocks is None

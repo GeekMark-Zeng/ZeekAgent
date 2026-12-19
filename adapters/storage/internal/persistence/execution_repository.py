@@ -3,10 +3,14 @@
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import Select, Table, func, or_, select
+from sqlalchemy import Select, Table, bindparam, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.adapters.storage.internal.persistence import execution_tables as tables
+from zeekagent.adapters.storage.internal.persistence.run_repository import (
+    run_row,
+    visible_run_snapshots,
+)
 from zeekagent.adapters.storage.internal.persistence.transactions import Transaction
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, EventName
@@ -36,6 +40,44 @@ async def get_invocation(connection: AsyncConnection, resource_id: str) -> Invoc
 
 async def get_attempt(connection: AsyncConnection, resource_id: str) -> Attempt:
     return Attempt.model_validate(await snapshot(connection, tables.attempts, resource_id))
+
+
+_attempt_context = (
+    select(
+        tables.attempts.c.snapshot_json,
+        tables.invocations.c.snapshot_json,
+        visible_run_snapshots.c.snapshot_json,
+    )
+    .join_from(tables.attempts, tables.invocations)
+    .join(visible_run_snapshots, visible_run_snapshots.c.id == tables.attempts.c.run_id)
+    .where(
+        tables.attempts.c.id == bindparam("attempt_id"),
+        tables.invocations.c.run_id == tables.attempts.c.run_id,
+    )
+)
+
+
+async def attempt_context(
+    connection: AsyncConnection, attempt_id: str
+) -> tuple[Attempt, Invocation, Run]:
+    """Load a stream's current owner and visible run in a single transaction-local read."""
+    row = (await connection.execute(_attempt_context, {"attempt_id": attempt_id})).one_or_none()
+    if row is None:
+        # Keep the original missing resource errors for hidden runs and deleted sessions.
+        missing = await get_attempt(connection, attempt_id)
+        await run_row(connection, missing.run_id)
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Execution resource not found.", 404)
+    attempt = Attempt.model_validate(row[0])
+    invocation = Invocation.model_validate(row[1])
+    run = Run.model_validate(row[2])
+    if (
+        attempt.id != attempt_id
+        or attempt.invocation_id != invocation.id
+        or attempt.run_id != invocation.run_id
+        or invocation.run_id != run.id
+    ):
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Inconsistent stream ownership.", 409)
+    return attempt, invocation, run
 
 
 async def next_ordinal(transaction: Transaction, table: Table, run_id: str) -> int:

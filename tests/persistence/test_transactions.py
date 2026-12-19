@@ -341,6 +341,23 @@ async def test_cas_rejects_a_stale_version_without_overwriting_the_new_value(dat
         ) == {"value": 2}
 
 
+@pytest.mark.parametrize("invalid", [None, 3])
+async def test_first_event_cannot_publish_without_a_text_epoch(database: Database, invalid):
+    async with database.transaction() as tx:
+        meta = tables.service_meta
+        match = meta.c.key == "event_epoch"
+        await tx.connection.execute(
+            delete(meta).where(match)
+            if invalid is None
+            else meta.update().where(match).values(value_json=invalid)
+        )
+        count = select(func.count()).select_from(tables.events)
+        before = await tx.connection.scalar(count)
+        with pytest.raises(RuntimeError, match="epoch"):
+            await tx.append_event(EventDraft(type="configuration.changed", payload={}))
+        assert await tx.connection.scalar(count) == before
+
+
 async def test_event_sequence_is_not_reused_after_history_deletion(database: Database):
     draft = EventDraft(type="configuration.changed", payload={"resource_kind": "service"})
     async with database.transaction() as transaction:
