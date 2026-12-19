@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A missing policy on an older execution means legacy behavior, not new defaults.",
+  "properties": {
+    "disabled": {
+      "default": [],
+      "items": {
+        "enum": [
+          "sim_harness",
+          "compact_prompts",
+          "dynamic_tools",
+          "working_context",
+          "resource_feedback",
+          "automatic_evidence_binding",
+          "simplified_execution"
+        ],
+        "type": "string"
+      },
+      "title": "Disabled",
+      "type": "array"
+    },
+    "mode": {
+      "enum": [
+        "standard",
+        "sim"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "draft",
+        "workspace",
+        "user",
+        "default"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "version": {
+      "default": 1,
+      "enum": [
+        1,
+        2
+      ],
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "mode",
+    "source"
+  ],
+  "title": "HarnessPolicy",
+  "type": "object"
+}

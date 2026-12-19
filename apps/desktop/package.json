@@ -1,0 +1,5 @@
+{
+  "name": "@zeekagent/desktop",
+  "private": true,
+  "type": "module"
+}

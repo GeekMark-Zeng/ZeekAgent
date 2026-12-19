@@ -1,0 +1,383 @@
+{
+  "$defs": {
+    "AcceptanceEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_id": {
+          "anyOf": [
+            {
+              "enum": [
+                "input_types",
+                "entity_identity",
+                "relationship_integrity",
+                "accepted_transition",
+                "failure_recovery",
+                "saved_backup_recovery",
+                "independent_composition"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage Id"
+        },
+        "criterion_id": {
+          "anyOf": [
+            {
+              "pattern": "^criterion:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Copy the service-issued criterion identity when rechecking an existing Goal requirement. Keep the original requirement; update only its evidence and result.",
+          "title": "Criterion Id"
+        },
+        "dependency_paths": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 256,
+          "title": "Dependency Paths",
+          "type": "array"
+        },
+        "evidence": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "evidence_kind": {
+          "default": "execution",
+          "description": "Use inspection only for source/documentation observations. Required behavioral outcomes need execution. An explicitly permitted inapplicable coverage dimension needs concrete inspected source paths and an explanation, never a nominal passing test.",
+          "enum": [
+            "execution",
+            "inspection"
+          ],
+          "title": "Evidence Kind",
+          "type": "string"
+        },
+        "failure_origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "product",
+                "test_harness"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For a failed item only: product means required behavior is defective; test_harness means observed fixture, selector or probe code is wrong and has not established a product defect. Explain the concrete diagnosis in evidence. Unknown origins retain conservative source-repair routing. This never grants a pass or waives the requirement; corrected evidence must still be independently assessed.",
+          "title": "Failure Origin"
+        },
+        "obligation_id": {
+          "anyOf": [
+            {
+              "pattern": "^test-change:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Copy the service-supplied regression obligation ID when accounting for an existing test change. Explain removed/disabled behavior and the current replacement assertions in evidence; cite their test paths and matching executed receipts.",
+          "title": "Obligation Id"
+        },
+        "process_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Process Ids",
+          "type": "array"
+        },
+        "requirement": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Requirement",
+          "type": "string"
+        },
+        "scenario": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BehaviorScenario"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requirement",
+        "status",
+        "evidence",
+        "dependency_paths"
+      ],
+      "title": "AcceptanceEvidence",
+      "type": "object"
+    },
+    "AssertionReference": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "browser_step": {
+              "type": "null"
+            },
+            "test_name": {
+              "type": "string"
+            },
+            "test_path": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "test_path",
+            "test_name"
+          ]
+        },
+        {
+          "properties": {
+            "browser_step": {
+              "type": "integer"
+            },
+            "test_name": {
+              "type": "null"
+            },
+            "test_path": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "browser_step"
+          ]
+        }
+      ],
+      "properties": {
+        "browser_step": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Zero-based index in the recorded run_browser calls array, pointing to an actual browser_verify_* assertion, not evaluate, snapshot or screenshot. Reuse a valid existing step; a new execution is not required just to label old evidence.",
+          "title": "Browser Step"
+        },
+        "process_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Process Id",
+          "type": "string"
+        },
+        "test_name": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact test or assertion name in that source; inspect actual execution output to confirm it ran. A command exit code alone does not establish this assertion.",
+          "title": "Test Name"
+        },
+        "test_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For a command receipt, the executed test source within its input snapshot.",
+          "title": "Test Path"
+        }
+      },
+      "required": [
+        "process_id"
+      ],
+      "title": "AssertionReference",
+      "type": "object"
+    },
+    "BehaviorScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "assertions": {
+          "items": {
+            "$ref": "#/$defs/AssertionReference"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Assertions",
+          "type": "array"
+        },
+        "given": {
+          "description": "Concrete input and prior state, including boundary values.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Given",
+          "type": "string"
+        },
+        "observed": {
+          "description": "Actual values and outcome from the cited execution.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Observed",
+          "type": "string"
+        },
+        "oracle": {
+          "description": "Why the expected result follows from the public contract or business invariant; do not derive the expected value by calling the implementation being checked.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Oracle",
+          "type": "string"
+        },
+        "then": {
+          "description": "Expected observable result, derived from the requirement.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Then",
+          "type": "string"
+        },
+        "when": {
+          "description": "Actual entry point and ordered downstream actions exercised.",
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "When",
+          "type": "string"
+        }
+      },
+      "required": [
+        "given",
+        "when",
+        "then",
+        "observed",
+        "oracle",
+        "assertions"
+      ],
+      "title": "BehaviorScenario",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "acceptance_items": {
+      "description": "Evidence for distinct required outcomes. Keep each item's actual dependencies and cited process IDs so unaffected evidence can be reused after a focused repair. Describe each requirement's evidence once, without duplicating the full summary. This refines one report and does not request additional agents or test layers.",
+      "items": {
+        "$ref": "#/$defs/AcceptanceEvidence"
+      },
+      "maxItems": 64,
+      "title": "Acceptance Items",
+      "type": "array"
+    },
+    "affected_paths": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 256,
+      "title": "Affected Paths",
+      "type": "array"
+    },
+    "dependency_paths": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 1024,
+      "title": "Dependency Paths",
+      "type": "array"
+    },
+    "findings": {
+      "description": "Actionable gaps in required outcomes, with concrete evidence and affected paths. Keep completed coverage in acceptance_items and non-blocking limitations in summary, not in this repair list. Do not invent a defect to populate findings.",
+      "items": {
+        "maxLength": 32768,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Findings",
+      "type": "array"
+    },
+    "process_ids": {
+      "description": "Managed process receipts supporting this verdict. For passed, cite only successful completed checks. Explain superseded harness failures in summary, not as passing evidence. Never omit an unresolved relevant failure to claim success.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 256,
+      "title": "Process Ids",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "passed",
+        "failed",
+        "blocked",
+        "skipped"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "summary": {
+      "description": "Concise coordinator verdict and material coverage limits, separate from user_answer. Put requirement-specific evidence in acceptance_items and actionable defects in findings; do not repeat their full inventories, logs or source text here.",
+      "maxLength": 32768,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "user_answer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A brief natural answer for the user, in their conversational language. Explain this assignment's result and concrete remaining limitation in a few sentences; do not claim overall delivery. Keep machine identifiers, receipt inventories and detailed findings in the other report fields. This answer is presentation, never acceptance evidence.",
+      "title": "User Answer"
+    }
+  },
+  "required": [
+    "status",
+    "summary",
+    "findings",
+    "affected_paths",
+    "dependency_paths",
+    "process_ids"
+  ],
+  "title": "VerificationReport",
+  "type": "object"
+}

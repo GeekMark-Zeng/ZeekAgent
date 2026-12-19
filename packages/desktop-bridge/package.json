@@ -1,0 +1,5 @@
+{
+  "name": "@zeekagent/desktop-bridge",
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Host-issued workspace authority retained by the Run across changes of management.",
+  "properties": {
+    "allowed_model_routes": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Allowed Model Routes"
+    },
+    "authorized_permission": {
+      "anyOf": [
+        {
+          "enum": [
+            "workspace_readonly",
+            "workspace_full",
+            "full"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Authorized Permission"
+    },
+    "development_history_only": {
+      "default": false,
+      "title": "Development History Only",
+      "type": "boolean"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "mandate_id": {
+      "minLength": 1,
+      "title": "Mandate Id",
+      "type": "string"
+    },
+    "mandate_revision": {
+      "minimum": 1,
+      "title": "Mandate Revision",
+      "type": "integer"
+    },
+    "permission_epoch": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Permission Epoch",
+      "type": "integer"
+    },
+    "permission_level": {
+      "enum": [
+        "workspace_readonly",
+        "workspace_full",
+        "full"
+      ],
+      "title": "Permission Level",
+      "type": "string"
+    },
+    "source_passages_verified": {
+      "default": false,
+      "title": "Source Passages Verified",
+      "type": "boolean"
+    },
+    "work_item_id": {
+      "minLength": 1,
+      "title": "Work Item Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "work_item_id",
+    "mandate_id",
+    "mandate_revision",
+    "permission_level"
+  ],
+  "title": "RunExecutionLimit",
+  "type": "object"
+}

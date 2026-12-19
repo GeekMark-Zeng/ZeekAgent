@@ -1,0 +1,22 @@
+---
+status: historical
+reviewed: 2026-12-19
+---
+
+# Studio integration checks
+
+[简体中文](implementation.zh-CN.md) · [Handbook](../../../README.md)
+
+| Change | Verified behavior |
+| --- | --- |
+| Root workspace | Studio, desktop, client core and IPC have separate owners. Type checks, sandboxed preload builds, message and browser bridge regressions passed. |
+| Six-stage verification | Production Studio opened existing conversations. The packaged desktop started in an isolated profile and shut down its service cleanly after the provenance fix. |
+| SDK ownership | Generated bindings and validators live with the transport contract. Screens and the trusted host import the same files. |
+| Runtime adapter | The host resolves service, browser, SDK, monitoring and maintenance commands from trusted application resources. |
+| Client core | Stream recovery, projections and cache consume injected transport functions. React owns subscriptions only for the mounted view. |
+| Contract inputs | Generation and service compatibility checks read the same root contracts. |
+| Root entry | A clean isolated development profile opened in Electron. Settings loaded and the service shut down with the window. |
+| Reference generation | Both language versions derive operation and field names from the same schema. |
+| Documentation isolation | The sealed replay inputs and provider baseline live beside the tests. Deleting retired articles no longer changes those inputs. |
+
+See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

@@ -1,4 +1,16 @@
 # Auto detect text files and perform LF normalization
 * text=auto
-Docs/** text=auto eol=lf
-Docs/**/*.png binary
+docs/** text=auto eol=lf
+docs/**/*.png binary
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+apps/desktop/** text=auto eol=lf

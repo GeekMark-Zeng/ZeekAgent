@@ -1,0 +1,5 @@
+{
+  "name": "@zeekagent/client-sdk",
+  "private": true,
+  "type": "module"
+}

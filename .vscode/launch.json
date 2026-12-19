@@ -12,15 +12,15 @@
       "name": "Studio: Desktop",
       "type": "node",
       "request": "launch",
-      "cwd": "${workspaceFolder}/StudioClient",
-      "program": "${workspaceFolder}/StudioClient/scripts/start-desktop.mjs",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/tooling/development/start-desktop.mjs",
       "args": ["--debug"],
       "env": {
         "STUDIO_DEBUGPY": "${extensionInstallFolder:ms-python.debugpy}/bundled/libs/debugpy",
         "ELECTRON_RUN_AS_NODE": null
       },
       "autoAttachChildProcesses": true,
-      "outFiles": ["${workspaceFolder}/StudioClient/dist-desktop/*.cjs"],
+      "outFiles": ["${workspaceFolder}/dist-desktop/*.cjs"],
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
       "outputCapture": "std",
       "serverReadyAction": {
@@ -39,7 +39,7 @@
       "port": 9222,
       "timeout": 60000,
       "urlFilter": "http://localhost:1420/*",
-      "webRoot": "${workspaceFolder}/StudioClient",
+      "webRoot": "${workspaceFolder}/apps/studio",
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
       "presentation": { "hidden": true }
     },
@@ -50,12 +50,68 @@
       "listen": { "host": "127.0.0.1", "port": 5678 },
       "pathMappings": [
         {
-          "localRoot": "${workspaceFolder}/CoreService/src",
-          "remoteRoot": "${workspaceFolder}/StudioClient/desktop-resources/core-runtime/Lib/site-packages/zeekagent"
+          "localRoot": "${workspaceFolder}/core/coordination",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/coordination"
         },
         {
-          "localRoot": "${workspaceFolder}/StudioClient/sidecar",
-          "remoteRoot": "${workspaceFolder}/StudioClient/desktop-resources/core-runtime"
+          "localRoot": "${workspaceFolder}/core/verification",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/verification"
+        },
+        {
+          "localRoot": "${workspaceFolder}/evals",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/evaluation"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/workflows",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/workflows"
+        },
+        {
+          "localRoot": "${workspaceFolder}/harnesses",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/harnesses"
+        },
+        {
+          "localRoot": "${workspaceFolder}/resources",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/resources"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/security",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/security"
+        },
+        {
+          "localRoot": "${workspaceFolder}/adapters",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/adapters"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/context",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/context"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/domain",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/domain"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/kernel",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/kernel"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/memory",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/memory"
+        },
+        {
+          "localRoot": "${workspaceFolder}/core/ports",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/ports"
+        },
+        {
+          "localRoot": "${workspaceFolder}/apps/cli",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent/cli"
+        },
+        {
+          "localRoot": "${workspaceFolder}/apps/server/zeekagent",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime/Lib/site-packages/zeekagent"
+        },
+        {
+          "localRoot": "${workspaceFolder}/apps/desktop/sidecar",
+          "remoteRoot": "${workspaceFolder}/desktop-resources/core-runtime"
         }
       ],
       "justMyCode": false,

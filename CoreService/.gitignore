@@ -1,3 +1,0 @@
-# Project-local dependency bootstrap, managed Python, and uv cache
-.tools/
-.uv-cache/

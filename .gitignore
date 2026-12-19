@@ -7,7 +7,7 @@ venv/
 __pypackages__/
 
 # Packaging and build outputs
-build/
+/build/
 dist/
 .eggs/
 *.egg-info/
@@ -15,10 +15,10 @@ dist/
 
 # JavaScript dependencies and package-manager caches
 node_modules/
-/CoreService/src/builtin/browser_sdk/host.exe
-/CoreService/src/builtin/browser_sdk/host-build.json
-/CoreService/src/builtin/browser_sdk/node.exe
-/CoreService/src/builtin/browser_sdk/*-LICENSE.txt
+/resources/browser_sdk/host.exe
+/resources/browser_sdk/host-build.json
+/resources/browser_sdk/node.exe
+/resources/browser_sdk/*-LICENSE.txt
 .npm-cache/
 
 # Test, coverage, and analysis output
@@ -70,3 +70,10 @@ Desktop.ini
 !**/.vscode/launch.json
 
 # Keep uv.lock, shared .zeek configuration, and project documents trackable.
+
+/dist-desktop/
+/desktop-resources/
+.validation/
+
+.tools/
+.uv-cache/

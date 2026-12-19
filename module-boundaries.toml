@@ -1,0 +1,65 @@
+# Cross-module calls use api/ or a consumer-owned port. Only service assembly uses bootstrap.
+# These are in-process dependency rules, not a replacement for runtime authorization.
+[modules]
+coordination = ["context", "memory", "storage", "ports"]
+agent = ["workflows", "security", "context", "memory", "execution", "capabilities", "storage", "ports"]
+context = ["security", "memory", "execution", "capabilities", "storage", "ports"]
+memory = ["execution", "capabilities", "storage", "ports"]
+workflows = ["security", "ports"]
+security = ["ports"]
+execution = ["workflows", "security", "capabilities", "storage", "ports"]
+capabilities = ["ports"]
+storage = ["capabilities", "ports"]
+service = ["security", "workflows", "coordination", "agent", "context", "memory", "execution", "capabilities", "storage", "ports"]
+ports = []
+
+[capabilities]
+models = ["filesystem", "processes"]
+browser = ["filesystem", "processes"]
+mcp = ["processes", "network"]
+filesystem = ["processes"]
+processes = ["network"]
+network = []
+
+[tests]
+coordination = ["tests/modules/test_hyperagent_coordination.py"]
+agent = [
+    "tests/runtime/test_zeek_agent.py", "tests/runtime/test_delivery_stage.py",
+    "tests/runtime/test_agent_task_coordinator.py",
+]
+context = [
+    "tests/runtime/test_context.py", "tests/api/test_session_context_window.py",
+    "tests/runtime/test_context_provenance.py",
+]
+memory = [
+    "tests/api/test_memories.py", "tests/api/test_memory_replacements.py",
+    "tests/api/test_memory_retrieval.py", "tests/modules/test_memory_port.py",
+]
+workflows = ["tests/runtime/test_workflow_factory.py"]
+security = ["tests/security"]
+execution = [
+    "tests/security", "tests/runtime/test_invalid_tool_recovery.py", "tests/api/test_operations.py",
+]
+capabilities = [
+    "tests/integration/test_models.py", "tests/integration/test_file_reads.py",
+    "tests/integration/test_native_browser_sdk.py",
+]
+"capabilities.models" = [
+    "tests/integration/test_models.py", "tests/modules/test_credential_port.py",
+]
+"capabilities.browser" = ["tests/integration/test_native_browser_sdk.py"]
+"capabilities.mcp" = [
+    "tests/integration/test_mcp_session.py", "tests/integration/test_mcp_transports.py",
+    "tests/integration/test_mcp_notifications.py",
+]
+"capabilities.network" = [
+    "tests/integration/test_web_transport.py", "tests/integration/test_web_search.py",
+]
+"capabilities.filesystem" = ["tests/integration/test_file_reads.py"]
+"capabilities.processes" = ["tests/integration/test_native_process.py"]
+storage = ["tests/persistence"]
+service = [
+    "tests/api/test_service.py", "tests/api/test_field_contracts.py",
+    "tests/modules/test_desktop_entrypoints.py",
+]
+ports = ["tests/modules", "tests/domain"]

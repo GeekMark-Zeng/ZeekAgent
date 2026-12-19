@@ -1,0 +1,20 @@
+"""Public exports for integrations.package_installation."""
+
+from zeekagent.adapters.filesystem.api.installation_paths import (
+    require_plain_ancestors as require_plain_ancestors,
+)
+from zeekagent.adapters.filesystem.internal.integrations.package_installation import (
+    environment_python as environment_python,
+)
+from zeekagent.adapters.filesystem.internal.integrations.package_installation import (
+    prepare_content as prepare_content,
+)
+from zeekagent.adapters.filesystem.internal.integrations.package_installation import (
+    prepare_dependency_environment as prepare_dependency_environment,
+)
+from zeekagent.adapters.filesystem.internal.integrations.package_installation import (
+    prepare_environment as prepare_environment,
+)
+from zeekagent.adapters.filesystem.internal.integrations.package_installation import (
+    publish_content as publish_content,
+)

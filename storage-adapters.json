@@ -1,0 +1,1104 @@
+{
+  "reason": "Existing transaction adapters retained without splitting their atomic operations. New consumers must use typed repository operations.",
+  "imports": {
+    "adapters/engines/runtime/agent/internal/application/agents.py": [
+      "sqlalchemy:insert",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
+    ],
+    "adapters/engines/runtime/agent/internal/application/agent_dependencies.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/agent_tasks.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/async_run_waits.py": [
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/checkpoints.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.tables:service_meta",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/agent/internal/application/development_candidates.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:Integer,String,column,func,literal_column,table",
+      "zeekagent.adapters.storage.api.development_tables:development_executions"
+    ],
+    "adapters/engines/runtime/agent/internal/application/development_completion.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.development_tables:developments",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/development_routing.py": [
+      "sqlalchemy:or_"
+    ],
+    "adapters/engines/runtime/agent/internal/application/development_verification.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.development_tables:development_executions",
+      "zeekagent.adapters.storage.api.run_tables:runs"
+    ],
+    "adapters/engines/runtime/agent/internal/application/fork_boundaries.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/fork_grants.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.approval_tables:grants",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/plugin_workflows.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.installation_tables:plugin_components,plugin_installations",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.workflow_tables:workflow_versions"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/replays.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.replay_tables:replay_previews",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/replay_files.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/replay_inputs.py": [
+      "sqlalchemy:or_,select",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/resume_signals.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs,run_questions",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/runs.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:working_copies"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/run_change_views.py": [
+      "sqlalchemy:String,exists,func,or_,select",
+      "sqlalchemy:cast",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.run_tables:runs"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/run_collections.py": [
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/run_continuations.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/run_retries.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/run_snapshots.py": [
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/session_activity.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/terminal_continuation.py": [
+      "sqlalchemy:or_,select,update",
+      "zeekagent.adapters.storage.api.development_tables:development_executions",
+      "zeekagent.adapters.storage.api.fork_tables:copy_snapshot_cursors",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/runtime/agent/internal/application/workflows.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint",
+      "zeekagent.adapters.storage.api.workflow_tables:workflow_versions"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/workflow_debug.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.debug_tables:workflow_debug",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/runtime/agent/internal/application/workflow_replay_inputs.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:message_versions,messages,turns",
+      "zeekagent.adapters.storage.api.replay_tables:replay_previews",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/workflow_runs.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/workflow_state_edits.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.debug_tables:workflow_edits",
+      "zeekagent.adapters.storage.api.run_tables:run_questions",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction,request_fingerprint"
+    ],
+    "adapters/engines/langgraph/agent/internal/application/workflow_versions.py": [
+      "sqlalchemy:func,or_,select",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.workflow_tables:workflow_versions"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/agent_invocation.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.execution_tables:attempts"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/agent_task_coordinator.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/agent_task_recovery.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/agent_task_tools.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/browser_tools.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/change_publication.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/command_publication.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/command_review.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/command_snapshots.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.development_tables:development_file_reservations,developments",
+      "zeekagent.adapters.storage.api.file_ownership_tables:development_baselines",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/delivery_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.conversation_tables:messages,sessions",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/planning/development_baseline.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.development_tables:development_file_reservations",
+      "zeekagent.adapters.storage.api.file_ownership_tables:development_baselines",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/git_tools.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.change_tables:workspace_job_owners",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.process_tables:processes"
+    ],
+    "adapters/engines/langgraph/agent/internal/planning/intent.py": [
+      "zeekagent.adapters.storage.api.conversation_tables:messages"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/mcp_tools.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.mcp_tables:mcp_connections,mcp_tools"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/memory_tools.py": [
+      "zeekagent.adapters.storage.api.conversation_tables:messages"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/module_checks.py": [
+      "sqlalchemy:or_,select",
+      "zeekagent.adapters.storage.api.agent_task_lease_tables:agent_task_leases",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/module_check_recovery.py": [
+      "sqlalchemy:or_,select",
+      "zeekagent.adapters.storage.api.agent_task_lease_tables:agent_task_leases",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/module_pipeline_guard.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/module_snapshots.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/pipeline_snapshots.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/publication_files.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins"
+    ],
+    "adapters/engines/langgraph/agent/internal/delivery/receipt_inputs.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/regression_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes"
+    ],
+    "adapters/engines/langgraph/replay.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/requested_tasks.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages,turns",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/verification/review_progress.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.context_tables:contexts",
+      "zeekagent.adapters.storage.api.execution_tables:attempts,invocations,usage_records",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/verification/review_sources.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.context_tables:contexts",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/scoped_commands.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/shell_network.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/shell_tools.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "adapters/engines/langgraph/agent/internal/planning/steering_intent.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/agent/internal/planning/steering_tasks.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_checkpoint_handoff.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_constraint_intent.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.run_tables:run_questions"
+    ],
+    "adapters/engines/runtime/agent/internal/tasks/task_constraint_paths.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_delivery.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_failures.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_file_policy.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:delete,insert,select,update",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.development_tables:developments",
+      "zeekagent.adapters.storage.api.file_ownership_tables:development_baselines,file_ownership",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_images.py": [
+      "sqlalchemy:or_,select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages,session_messages,turns"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_input_admission.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_publication.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.file_ownership_tables:file_ownership",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/runtime/agent/internal/tasks/task_results.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/agent/internal/tasks/task_workspace.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/validation_failures.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages",
+      "zeekagent.adapters.storage.api.execution_tables:invocations"
+    ],
+    "adapters/engines/langgraph/verification/validation_tools.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/verification_evidence.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/verification_handoff.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/verification_reuse.py": [
+      "sqlalchemy:and_,or_,select,true",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/verification/verification_summary.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages"
+    ],
+    "adapters/engines/langgraph/agent/internal/tools/web_tools.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals"
+    ],
+    "adapters/engines/langgraph/workflows/workflow_events.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/workflows/workflow_guidance.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/workflows/workflow_snapshot_inputs.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "sqlalchemy:update",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/context/internal/application/compression_capture.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.context_tables:contexts",
+      "zeekagent.adapters.storage.api.conversation_tables:session_messages,sessions",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/context/internal/application/context_artifacts.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins"
+    ],
+    "adapters/engines/runtime/context/internal/application/context_clear.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.context_tables:contexts",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/context/internal/application/context_window.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/context/internal/application/large_compression_capture.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/langgraph/context/internal/application/manual_compression.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.compression_tables:compression_previews",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs",
+      "zeekagent.adapters.storage.api.summary_tables:context_summaries",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/context/internal/runtime/context.py": [
+      "sqlalchemy:func,select",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/context/internal/runtime/history_preflight.py": [
+      "sqlalchemy:LargeBinary,cast,func,select"
+    ],
+    "adapters/engines/langgraph/context/internal/runtime/manual_summary.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/context/internal/runtime/run_delivery_context.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/approvals.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/application/approval_editing.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/authorizations.py": [
+      "sqlalchemy:func,insert,or_,select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.oauth_tables:authorizations",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/changesets.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.change_tables:change_files,changesets",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/change_previews.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/command_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "adapters/engines/runtime/execution/internal/application/container_runtime.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/application/credentials.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.credential_tables:credentials",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/embedding_tests.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/external_file_receipts.py": [
+      "sqlalchemy:insert",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/application/file_change_notifications.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.run_tables:runs",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/file_mutations.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/file_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/git_operations.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/grants.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.approval_tables:grants",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.tables:service_meta",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/job_approvals.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/mcp_connections.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.mcp_tables:mcp_connections,mcp_tools",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/mcp_container.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:working_copies"
+    ],
+    "adapters/engines/runtime/execution/internal/application/mcp_servers.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.mcp_tables:mcp_connections",
+      "zeekagent.adapters.storage.api.oauth_tables:authorizations",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/model_discovery.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.discovery_tables:discoveries",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/operations.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:operation_resolutions,operations,retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/operation_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/output_rates.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/application/plugins.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.installation_tables:plugin_components,plugin_installations",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/processes.py": [
+      "sqlalchemy:func,insert,select",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/application/providers.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.discovery_tables:discoveries",
+      "zeekagent.adapters.storage.api.provider_tables:providers",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
+    ],
+    "adapters/engines/runtime/execution/internal/application/provider_dependencies.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions,workspaces",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/provider_tests.py": [
+      "zeekagent.adapters.storage.api.transactions:MutationResult"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/publication_receipts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "adapters/engines/runtime/execution/internal/application/resources.py": [
+      "sqlalchemy.exc:IntegrityError",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/run_inputs.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/application/run_preparation.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy.ext.asyncio:AsyncConnection"
+    ],
+    "adapters/engines/runtime/execution/internal/application/session_workspace.py": [
+      "sqlalchemy.engine:RowMapping",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/application/skills.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/tool_artifacts.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins"
+    ],
+    "adapters/engines/runtime/execution/internal/application/workflow_conversion.py": [
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/working_copies.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "adapters/engines/langgraph/execution/internal/application/workspace_files.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions,workspaces",
+      "zeekagent.adapters.storage.api.transactions:Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/agent_catalog.py": [
+      "sqlalchemy.engine:RowMapping",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/mcp_bindings.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.mcp_tables:mcp_tools"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/mcp_catalog.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/model_selection.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/mutations.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/pending_installations.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.installation_tables:installation_plans",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/plugin_integrity.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.installation_tables:installation_plans,plugin_components,plugin_installations",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/provider_catalog.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.provider_tables:provider_versions,providers",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/runtime.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.summary_tables:context_summaries",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/skill_catalog.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/workflow_catalog.py": [
+      "sqlalchemy.engine:RowMapping",
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "adapters/engines/runtime/execution/internal/configuration/workflow_tools.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/runtime/execution/internal/integrations/oauth_storage.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.oauth_tables:oauth_credentials"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/agent_policy.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/agent_task_lease_gate.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/artifact_tools.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.run_tables:runs"
+    ],
+    "adapters/engines/runtime/execution/internal/runtime/development_evidence.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs"
+    ],
+    "adapters/engines/runtime/execution/internal/runtime/development_locks.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/external_reads.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/external_writes.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "adapters/engines/runtime/execution/internal/runtime/job_failure_diagnostics.py": [
+      "sqlalchemy.exc:DBAPIError"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/native_tool_errors.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/output_measurement.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/policy.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.configuration_tables:configuration_mutations",
+      "zeekagent.adapters.storage.api.provider_tables:providers",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/review_dispatch.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/structured_messages.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/task_artifact_scope.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/execution/internal/runtime/user_decisions.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:messages",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.run_tables:run_inputs,run_questions",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "adapters/engines/langgraph/memory/internal/application/import_memories.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.memory_tables:memory_mutations",
+      "zeekagent.adapters.storage.api.transactions:MutationResult"
+    ],
+    "adapters/engines/langgraph/memory/internal/application/memories.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:insert,or_,select,text",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions,workspaces",
+      "zeekagent.adapters.storage.api.memory_tables:memory_catalog,memory_suppressions",
+      "zeekagent.adapters.storage.api.tables:service_meta",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "adapters/engines/langgraph/memory/internal/application/memory_extraction.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/api/agent_task_routes.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "apps/server/zeekagent/service/internal/api/dependencies.py": [
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,expected_version"
+    ],
+    "apps/server/zeekagent/service/internal/api/development_routes.py": [
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/api/workspace_file_events.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "apps/server/zeekagent/service/internal/application/blob_retention.py": [
+      "sqlalchemy.ext.asyncio:AsyncConnection",
+      "sqlalchemy:JSON,func,select,true",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.process_tables:processes",
+      "zeekagent.adapters.storage.api.tables:metadata",
+      "zeekagent.adapters.storage.api.transactions:Database",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "apps/server/zeekagent/service/internal/application/catalogs.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.provider_tables:providers",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/checkpoint_retention.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:delete,func,literal,select",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.development_tables:developments",
+      "zeekagent.adapters.storage.api.operation_tables:operations,retention_pins",
+      "zeekagent.adapters.storage.api.replay_tables:replay_previews",
+      "zeekagent.adapters.storage.api.run_tables:config_snapshots,runs",
+      "zeekagent.adapters.storage.api.tables:service_meta",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "apps/server/zeekagent/service/internal/application/commands.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:grants",
+      "zeekagent.adapters.storage.api.conversation_tables:session_messages",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/database_maintenance.py": [
+      "sqlalchemy:text"
+    ],
+    "apps/server/zeekagent/service/internal/application/execution_recovery.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.approval_tables:approvals",
+      "zeekagent.adapters.storage.api.operation_tables:operations"
+    ],
+    "apps/server/zeekagent/service/internal/application/exports.py": [
+      "sqlalchemy:insert",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/forks.py": [
+      "sqlalchemy:insert,select,tuple_",
+      "zeekagent.adapters.storage.api.conversation_tables:message_versions,session_messages,sessions",
+      "zeekagent.adapters.storage.api.fork_tables:fork_anchors,fork_previews",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:working_copies"
+    ],
+    "apps/server/zeekagent/service/internal/application/fork_previews.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:func,select",
+      "zeekagent.adapters.storage.api.conversation_tables:message_versions,messages,session_messages,sessions",
+      "zeekagent.adapters.storage.api.execution_tables:invocations",
+      "zeekagent.adapters.storage.api.fork_tables:fork_anchors,fork_previews",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots,working_copies"
+    ],
+    "apps/server/zeekagent/service/internal/application/import_declarations.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/index_rebuild.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/installations.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.installation_tables:installation_plans",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/installation_plans.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.installation_tables:installation_plans,plugin_installations",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/package_components.py": [
+      "sqlalchemy:insert",
+      "zeekagent.adapters.storage.api.installation_tables:plugin_components,plugin_installations",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog,resource_versions",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/resource_lifecycle.py": [
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions,workspaces",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_blob_cleanup.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_catalog_cleanup.py": [
+      "sqlalchemy:delete,select,update",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.working_copy_tables:file_snapshots"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_cleanup_batches.py": [
+      "sqlalchemy.sql.elements:ColumnElement",
+      "sqlalchemy:Table,delete,select,tuple_,update",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.tables:events,metadata",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_cleanup_inventory.py": [
+      "sqlalchemy.sql.elements:ColumnElement",
+      "sqlalchemy:Table,func,or_,select,update",
+      "sqlalchemy:tuple_",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.tables:events,metadata",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_purge.py": [
+      "sqlalchemy:delete,select,update",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_starts.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_titles.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.transactions:Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/session_trees.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.transactions:Database,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/settings.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.settings_tables:read_settings_view,settings_views",
+      "zeekagent.adapters.storage.api.tables:idempotency",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction,request_fingerprint"
+    ],
+    "apps/server/zeekagent/service/internal/application/share_previews.py": [
+      "sqlalchemy:insert,select,update",
+      "zeekagent.adapters.storage.api.share_tables:share_previews",
+      "zeekagent.adapters.storage.api.transactions:Database,MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/task_cache_cleanup.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces"
+    ],
+    "apps/server/zeekagent/service/internal/application/task_cache_retention.py": [
+      "sqlalchemy:select",
+      "zeekagent.adapters.storage.api.agent_task_lease_tables:agent_task_leases",
+      "zeekagent.adapters.storage.api.agent_task_tables:agent_tasks",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "apps/server/zeekagent/service/internal/application/workflow_drafting.py": [
+      "sqlalchemy.dialects.sqlite:insert",
+      "sqlalchemy:select,update",
+      "zeekagent.adapters.storage.api.conversation_tables:session_messages",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/workspace_change_views.py": [
+      "zeekagent.adapters.storage.api.transactions:Database"
+    ],
+    "apps/server/zeekagent/service/internal/application/workspace_export.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.conversation_tables:session_messages,sessions,turns,workspaces",
+      "zeekagent.adapters.storage.api.memory_tables:memory_catalog",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.resource_tables:resource_catalog",
+      "zeekagent.adapters.storage.api.run_tables:runs",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/workspace_import.py": [
+      "sqlalchemy:insert,select",
+      "zeekagent.adapters.storage.api.artifact_tables:artifacts",
+      "zeekagent.adapters.storage.api.conversation_tables:workspaces",
+      "zeekagent.adapters.storage.api.operation_tables:retention_pins",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction"
+    ],
+    "apps/server/zeekagent/service/internal/application/workspace_locations.py": [
+      "sqlalchemy.exc:IntegrityError",
+      "sqlalchemy:func,select",
+      "zeekagent.adapters.storage.api.conversation_tables:sessions,workspaces",
+      "zeekagent.adapters.storage.api.job_tables:jobs",
+      "zeekagent.adapters.storage.api.operation_tables:operations",
+      "zeekagent.adapters.storage.api.transactions:MutationResult,Transaction",
+      "zeekagent.adapters.storage.api.working_copy_tables:working_copies"
+    ]
+  }
+}

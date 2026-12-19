@@ -1,6 +1,6 @@
 # ZeekAgent
 
-[简体中文](README.zh-CN.md) · [First task](Docs/guides/studio-client.md) · [Handbook](Docs/README.md) · [Architecture](Docs/architecture/system.md) · [API](Docs/reference/api/api-reference.md)
+[简体中文](README.zh-CN.md) · [First task](docs/guides/studio-client.md) · [Handbook](docs/README.md) · [Architecture](docs/architecture/system.md) · [API](docs/reference/api/api-reference.md)
 
 **A desktop coding assistant for work that spans repositories.**
 
@@ -8,7 +8,7 @@ Ask a question in one project or give HyperAgent a release check that spans seve
 
 **Run `npm start` at the repository root.** On a fresh checkout, run `npm run setup` first.
 
-![Studio showing a cache strategy comparison and the workspace file tree](Docs/assets/workbench.png)
+![Studio showing a cache strategy comparison and the workspace file tree](docs/assets/workbench.png)
 
 *Studio with example project data. The table compares two cache strategies in the demo.*
 
@@ -33,13 +33,13 @@ Workspace data lives on this machine. A remote model can receive your prompt and
 
 | When you want to… | Use |
 | --- | --- |
-| Fix a bug in one repository | A [workspace session](Docs/guides/studio-client.md) with tools, terminal results and a browser |
-| Check that the API and the UI agree | [HyperAgent](Docs/guides/hyperagent.md) to delegate, track blockers and return to each source |
-| Compare revisions | [Changes and checkpoints](Docs/guides/review.md) to inspect one step or a whole task |
-| Ask for stronger evidence | [Goal verification](Docs/architecture/verification.md) and its independent checks |
-| Reuse a procedure | [Workflows, agents and skills](Docs/guides/automation.md) |
+| Fix a bug in one repository | A [workspace session](docs/guides/studio-client.md) with tools, terminal results and a browser |
+| Check that the API and the UI agree | [HyperAgent](docs/guides/hyperagent.md) to delegate, track blockers and return to each source |
+| Compare revisions | [Changes and checkpoints](docs/guides/review.md) to inspect one step or a whole task |
+| Ask for stronger evidence | [Goal verification](docs/architecture/verification.md) and its independent checks |
+| Reuse a procedure | [Workflows, agents and skills](docs/guides/automation.md) |
 
-![Reviewing changes to keyboard shortcuts and saved data side by side](Docs/assets/diff.png)
+![Reviewing changes to keyboard shortcuts and saved data side by side](docs/assets/diff.png)
 
 ## Develop from the root
 
@@ -51,4 +51,4 @@ Workspace data lives on this machine. A remote model can receive your prompt and
 | `npm run core:setup` · `npm run core:dev` | Set up and run a separate local service |
 | `npm run check:docs` | Validate both languages, links and catalogs |
 
-See [build and packaging](Docs/guides/studio-development.md), [offline tests](Docs/verification/README.md) and the [repository map](Docs/overview/project-structure.md).
+See [build and packaging](docs/guides/studio-development.md), [offline tests](docs/verification/README.md) and the [repository map](docs/overview/project-structure.md).

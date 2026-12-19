@@ -1,0 +1,44 @@
+appId: dev.zeekagent.studio
+productName: ZeekAgent Studio
+executableName: zeekagent-studio
+asar: true
+nativeModules:
+  npmRebuild: false
+electronDist: node_modules/electron/dist
+directories:
+  buildResources: apps/desktop/build-resources
+  output: .dev/studio-client/releases/electron
+fileOptions:
+  files:
+    - dist/**
+    - dist-desktop/**
+    - apps/desktop/build-resources/icon.ico
+    - package.json
+    - '!**/*.map'
+    - '!node_modules/**'
+  extraResources:
+    - from: desktop-resources/THIRD_PARTY_NOTICES.txt
+      to: THIRD_PARTY_NOTICES.txt
+    - from: desktop-resources/core-runtime
+      to: core-runtime
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: apps/desktop/build-resources/icon.ico
+nsis:
+  include: apps/desktop/build-resources/installer.nsh
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  artifactName: ZeekAgent-Studio-${version}-${arch}-setup.${ext}
+afterExtract: tooling/packaging/prepare-electron-dist.mjs
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true

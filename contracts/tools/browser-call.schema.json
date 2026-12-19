@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arguments": {
+      "additionalProperties": true,
+      "description": "Parameters for this action. For browser_verify_expression, put function and optional expected inside this arguments object, never beside tool. A returned object needs an explicit expected value; without expected the function must return boolean true.",
+      "examples": [
+        {
+          "expected": {
+            "title": "Task Board"
+          },
+          "function": "() => ({title:document.title})"
+        }
+      ],
+      "title": "Arguments",
+      "type": "object"
+    },
+    "requirement": {
+      "default": "",
+      "maxLength": 256,
+      "title": "Requirement",
+      "type": "string"
+    },
+    "tool": {
+      "description": "Action name. Use the tool field, with action parameters inside arguments.",
+      "pattern": "^browser_[a-z_]+$",
+      "title": "Tool",
+      "type": "string"
+    }
+  },
+  "required": [
+    "tool"
+  ],
+  "title": "BrowserCall",
+  "type": "object"
+}

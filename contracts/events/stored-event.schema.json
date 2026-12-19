@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attempt_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Attempt Id"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "generation": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generation"
+    },
+    "invocation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Invocation Id"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Id"
+    },
+    "payload": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Payload",
+      "type": "object"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 1,
+      "title": "Sequence",
+      "type": "integer"
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Session Id"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "turn_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Turn Id"
+    },
+    "type": {
+      "enum": [
+        "run.created",
+        "run.status",
+        "run.finished",
+        "run.recovery.changed",
+        "attempt.started",
+        "attempt.finished",
+        "message.delta",
+        "reasoning.delta",
+        "message.completed",
+        "message.failed",
+        "tool_call.delta",
+        "tool.execution",
+        "subagent.event",
+        "workflow.node",
+        "phase.change",
+        "approval.request",
+        "approval.resolved",
+        "input.request",
+        "input.accepted",
+        "input.applied",
+        "checkpoint.confirmed",
+        "recovery.required",
+        "token.usage",
+        "context.changed",
+        "context.compressed",
+        "memory.changed",
+        "changeset.changed",
+        "files.changed",
+        "artifact.created",
+        "job.status",
+        "process.status",
+        "process.output",
+        "mcp.status",
+        "configuration.changed",
+        "hyper.context.recorded",
+        "hyper.dispatch.changed",
+        "hyper.objective.changed",
+        "hyper.input.changed",
+        "hyper.conversation.changed",
+        "hyper.task.changed",
+        "hyper.notification.published",
+        "hyper.notification.changed"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "payload",
+    "event_id",
+    "sequence",
+    "timestamp"
+  ],
+  "title": "StoredEvent",
+  "type": "object"
+}

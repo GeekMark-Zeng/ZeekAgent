@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "rootDir": ".",
+    "composite": true,
+    "tsBuildInfoFile": "../.dev/studio-client/cache/client-core.tsbuildinfo"
+  },
+  "include": ["client-core/**/*.ts", "client-sdk/**/*.ts", "client-sdk/**/*.json"]
+}

@@ -1,2 +1,0 @@
-include build_backend.py
-recursive-include src/vendor/ripgrep *

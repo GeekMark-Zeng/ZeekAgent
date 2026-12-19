@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A read boundary for invalidation only, never a signed replay cursor.",
+  "properties": {
+    "database_epoch": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Database Epoch",
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 0,
+      "title": "Sequence",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "database_epoch",
+    "sequence"
+  ],
+  "title": "EventPosition",
+  "type": "object"
+}

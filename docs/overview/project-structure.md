@@ -1,0 +1,55 @@
+---
+status: current
+reviewed: 2026-12-19
+---
+
+# Repository map
+
+[简体中文](project-structure.zh-CN.md) · [Handbook](../README.md)
+
+Run `npm start` from the root. Use `npm run setup` for the first desktop installation and `npm run core:setup` for Python development. npm workspaces and Python use their respective root lockfiles.
+
+~~~mermaid
+flowchart LR
+  UI[Studio] --> Client[client-core]
+  Client --> SDK[client-sdk]
+  UI --> Bridge[desktop-bridge]
+  Bridge --> Host[Electron]
+  Host -->|HTTP / SSE| Server[Server]
+  CLI[CLI] --> Server
+  Server --> Engine[Engine adapter]
+  Engine --> Kernel[Kernel]
+  Engine --> Policy[Harness]
+  Engine --> Review[Verification]
+  Engine --> Store[Storage]
+  Contracts[Contracts] -.-> SDK
+  Contracts -.-> Server
+~~~
+
+| Path | Responsibility |
+| --- | --- |
+| [apps/studio](../../apps/studio/) | React views and local UI state |
+| [apps/desktop](../../apps/desktop/) | Electron host, sandboxed preload, service supervision and isolated browser |
+| [apps/server](../../apps/server/) | Service composition, HTTP, event streams and startup settings |
+| [apps/cli](../../apps/cli/) | Command line, offline database maintenance and SDK management |
+| [packages/client-core](../../packages/client-core/) | Caching, stream updates, pagination and reconnection |
+| [packages/client-sdk](../../packages/client-sdk/) | Service protocol, generated types and request validators |
+| [packages/desktop-bridge](../../packages/desktop-bridge/) | Renderer access to the controlled host interface |
+| [packages/design-system](../../packages/design-system/) | Shared controls, icons, translations and theme tokens |
+| [contracts](../../contracts/) | OpenAPI, events, runtime, IPC, tool inputs and evidence schemas |
+| [core](../../core/) | Domain types, scheduling, cancellation, security, coordination, context, memory, review and workflow rules |
+| [harnesses](../../harnesses/) | Standard and minimal strategies select from admitted capabilities |
+| [adapters](../../adapters/) | Engine, persistence, model, browser, file, process, network and MCP implementations |
+| [resources](../../resources/) | Roles, skills, prompts, sample workflows, provider and native assets |
+| [tests](../../tests/) | Contract, module, integration, compatibility, end-to-end and load tests |
+| [evals](../../evals/) | Isolated scenarios, runners and independent scoring |
+| [tooling](../../tooling/) | Development commands, builds, packaging, code generation and dependency checks |
+| [experiments](../../experiments/) | Standalone design experiments excluded from builds |
+
+### Changing an implementation
+
+- **UI**　Keep [client state](../../packages/client-core/) and [IPC contracts](../../contracts/ipc/) independent of the renderer. Only the trusted host connects directly to the service.
+- **Engine**　Implement the [run ports](../../core/ports/api/run_lifecycle.py). The [kernel](../../core/kernel/lifecycle.py) drives each step. Exercise obsolete generations, waits, cancellation, unknown effects and checkpoint recovery. Keep evidence tied to current inputs.
+- **Language**　Freeze the protocol and behavioral tests first. `npm run check:contracts` compares generated types and JSON Schema. `npm run check:architecture` checks dependencies and registered transaction access.
+
+[Build and debug](../guides/studio-development.md) · [Verification](../verification/README.md) · [Local files](../guides/development-artifacts.md)
