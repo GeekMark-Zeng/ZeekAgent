@@ -141,6 +141,14 @@ function reportSentences(value: string) {
   let start = 0;
   for (const { 0: token, index } of value.matchAll(boundaries)) {
     if (token.startsWith("\x60")) continue;
+    if (token === ";" || token === "\uff1b") {
+      // A short caveat often qualifies the preceding measurement or continues a list of limits.
+      const lead = value.slice(start, index).replace(/\x60[^\x60\n]+\x60/gu, "");
+      const tail = value.slice(index + 1, index + 111).split(/[\n\u3002\uff01\uff1f]|[.!?](?=\s|$)/u, 1)[0];
+      if (index - start + tail.length < summaryLimit / 2 && (limitation.test(lead) ||
+        (/\d/u.test(lead) && result.test(lead) &&
+          /\b(?:only|excludes?|excluding|without)\b|\u4e0d(?:\u542b|\u5305\u542b|\u8ba1)|\u4ec5/iu.test(tail)))) continue;
+    }
     const next = index + token.length;
     parts.push(value.slice(start, /[\n\uff0c\u3001]/u.test(token) ? index : next));
     start = next;
@@ -182,7 +190,7 @@ export function briefWorkspaceReport(value: string) {
   let remaining = summaryLimit;
   function include(index: number) {
     let sentence = sentences[index];
-    if (!sentence || keep.has(index)) return;
+    if (!sentence || keep.has(index) || [...keep].some(i => sentences[i] === sentence)) return;
     if (sentence.length + 3 > remaining) {
       // Drop a trailing example as a whole, never the measured outcome or any caveat.
       const withoutExample = sentence.replace(

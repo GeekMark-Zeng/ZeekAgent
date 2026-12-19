@@ -587,6 +587,23 @@ it("keeps sentences intact when condensing a long delivery into a conversational
   expect(bubble.textContent).not.toContain("Tests:");
 });
 
+it("keeps measurement scope and all parts of a short limitation together", async () => {
+  const label = "\u5df2\u5728\u5de5\u4f5c\u533a\u5185\u4ea4\u4ed8\u79bb\u7ebf\u5de5\u5177\u548c\u81ea\u52a8\u5316\u6d4b\u8bd5\u3002\n"
+    + "\u9a8c\u8bc1\u7ed3\u679c\uff1a14 \u9879\u529f\u80fd\u6d4b\u8bd5\u901a\u8fc7\u3002\u53e6\u6709\u5df2\u6838\u5bf9\u7684\u6d4b\u8bd5\u8bb0\u5f55\u3002".repeat(7)
+    + "\u5b9e\u6d4b\u541e\u5410\uff1a10000 \u6b21\u8017\u65f6 21.533 \u79d2\uff0c\u7ea6 464.41 \u6b21/\u79d2\uff1b\u5355\u8fdb\u7a0b\u6d4b\u91cf\uff0c\u4e0d\u542b CLI \u542f\u52a8\u5f00\u9500\u3002\n"
+    + "\u8fd0\u884c\u5165\u53e3\uff1a`app.py`\u3002\n"
+    + "\u5269\u4f59\u9650\u5236\uff1a\u65f6\u95f4\u4e0d\u542b\u65f6\u533a\uff1b\u5bfc\u51fa\u7684\u65e5\u5fd7\u4e0d\u80fd\u6062\u590d\u5e42\u7b49\u8868\uff1b\u4e0d\u652f\u6301\u591a\u673a\u5171\u4eab\u3002";
+  const update = { id: "limits", objective_id: "goal", state: "recorded", purpose: "workspace_report",
+    source: { kind: "workspace_report", id: "report", report_kind: "result", label } };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [update] : [] }));
+  mount(<ConversationMessages objective="goal" epoch="db" sent={0} />);
+  const bubble = (await screen.findByText(/464\.41/)).closest(".message.assistant")!;
+  expect(bubble.textContent).toContain("\u4e0d\u542b CLI \u542f\u52a8\u5f00\u9500");
+  expect(bubble.textContent).toContain("\u5bfc\u51fa\u7684\u65e5\u5fd7\u4e0d\u80fd\u6062\u590d\u5e42\u7b49\u8868");
+  expect(bubble.textContent).toContain("\u4e0d\u652f\u6301\u591a\u673a\u5171\u4eab");
+  expect(bubble.textContent).toContain("app.py");
+});
+
 it("keeps the requested rate, test count, entry and limits without splitting a receipt into prose", async () => {
   const label = "\u5df2\u5728\u672c\u5730\u5b8c\u6210\u79bb\u7ebf\u65e5\u7a0b\u5de5\u5177\u3001README \u548c\u81ea\u52a8\u5316\u6d4b\u8bd5\u3002"
     + "\u8fd0\u884c `python -m unittest -v test_schedule.py`\uff08cwd=project\uff1bprocess_id=process_123456789012345678901234567890ab\uff09\uff0c"
