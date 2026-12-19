@@ -1132,3 +1132,23 @@ it("shows each work item's own execution state beside the chat", async () => {
   expect(log.getByText("Check both projects.")).toBeTruthy();
   expect(log.queryByText("Waiting for approval")).toBeNull();
 });
+
+
+it("keeps the actual launch command alongside measurements and limitations in a short delivery", async () => {
+  renderSingleDelivery("sha256:original", [
+    "\u5df2\u5728 `sundial-1220a` \u4ea4\u4ed8\u79bb\u7ebf\u547d\u4ee4\u884c\u7cfb\u7edf\u3001\u4e2d\u6587 README \u548c\u81ea\u52a8\u5316\u6d4b\u8bd5\uff0c\u9a8c\u6536\u901a\u8fc7\u3002",
+    "",
+    "- **\u6d4b\u8bd5\uff1a**13 \u9879\u529f\u80fd\u6d4b\u8bd5\u901a\u8fc7\uff0c\u8986\u76d6\u8de8\u5929\u3001\u8fb9\u754c\u76f8\u63a5\u3001\u91cd\u542f\u91cd\u653e\u53ca\u53cc\u8fdb\u7a0b\u7ade\u4e89\u3002\u6539\u671f\u5931\u8d25\u524d\u540e\u7684\u5b8c\u6574\u9884\u7ea6\u5217\u8868\u4e00\u81f4\uff0c\u968f\u540e\u6709\u6548\u6539\u671f\u6210\u529f\u3002",
+    "- **\u541e\u5410\u91cf\uff1a**\u56fa\u5b9a\u79cd\u5b50 1220 \u4e0b\uff0c10,000 \u6b21\u9884\u7ea6\u5168\u90e8\u63d0\u4ea4\uff0c\u8017\u65f6 21.782 \u79d2\uff0c\u7ea6 **459.09 \u6b21/\u79d2**\u3002\u8fd9\u662f\u5355\u8fdb\u7a0b\u76f4\u63a5\u8c03\u7528\u5b9e\u73b0\u7684\u6d4b\u91cf\uff0c\u4e0d\u5305\u542b\u9010\u6b21\u542f\u52a8 CLI \u6216\u5e76\u53d1\u3002",
+    "- **\u8fd0\u884c\u5165\u53e3\uff1a**\u5728\u8be5\u5b50\u76ee\u5f55\u4e2d\u6267\u884c `python -B sundial.py --help`\u3002\u6d4b\u8bd5\u547d\u4ee4\u4e3a `python -B -m unittest -v test_sundial` \u548c `python -B -m unittest -v test_benchmark`\u3002",
+    "- **\u9650\u5236\uff1a**\u65f6\u95f4\u4e0d\u542b\u65f6\u533a\uff1b\u65e0\u8eab\u4efd\u8ba4\u8bc1\u6216\u56fe\u5f62\u754c\u9762\uff1b\u4e8b\u4ef6\u4e0e\u72b6\u6001\u4fdd\u5b58\u5728\u540c\u4e00\u6570\u636e\u5e93\u4e2d\uff0c\u4e0d\u6784\u6210\u72ec\u7acb\u5907\u4efd\uff1b\u5e76\u53d1\u4f9d\u8d56\u672c\u5730\u6587\u4ef6\u7cfb\u7edf\u7684 SQLite \u9501\u3002"
+  ].join("\n"));
+  await screen.findByText(/459\.09/);
+  const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
+  expect(bubble.textContent).toContain("sundial-1220a");
+  expect(bubble.textContent).toContain("python -B sundial.py --help");
+  expect(bubble.textContent).toContain("\u5355\u8fdb\u7a0b");
+  expect(bubble.textContent).toContain("13 ");
+  expect(bubble.textContent).toContain("SQLite");
+  expect(bubble.textContent).not.toContain("unittest");
+});

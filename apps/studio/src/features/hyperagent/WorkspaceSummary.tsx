@@ -187,21 +187,24 @@ export function briefWorkspaceReport(value: string) {
   // "failed" in a passing test's name does not describe the status of the task.
   const prose = sentences.map(part => part.replace(/\x60[^\x60\n]+\x60/gu, " "));
   const keep = new Set<number>();
+  const entryIndex = prose.findIndex((part, i) => entry.test(part) && sentences[i].includes("\x60"));
   let remaining = summaryLimit;
   function include(index: number) {
     let sentence = sentences[index];
     if (!sentence || keep.has(index) || [...keep].some(i => sentences[i] === sentence)) return;
-    if (sentence.length + 3 > remaining) {
+    // Measure the rendered sentence, including at most one paragraph separator.
+    const width = (part: string) => sentenceText(part).length + (keep.size ? 2 : 0);
+    if (width(sentence) > remaining) {
       // Drop a trailing example as a whole, never the measured outcome or any caveat.
       const withoutExample = sentence.replace(
         /((?:passed|\u901a\u8fc7)\s*\d+\/\d+)[,\uff0c]\s*(?:including|\u5305\u542b(?:\u547d\u540d)?\u6d4b\u8bd5)\s*\x60[^\x60\n]+\x60[.;\uff1b\u3002]?$/iu,
         "$1",
       );
-      if (withoutExample.length + 3 > remaining) return;
+      if (width(withoutExample) > remaining) return;
       sentence = sentences[index] = withoutExample;
     }
     keep.add(index);
-    remaining -= sentence.length + 3;
+    remaining -= width(sentence);
   }
   include(prose.findIndex(part => blocker.test(part)));
   include(prose.findIndex(part => recheckScope.test(part)));
@@ -212,7 +215,6 @@ export function briefWorkspaceReport(value: string) {
     if (detail.length < opening.length && detail.length <= summaryLimit / 2) sentences[0] = detail;
   }
   if (/^(?:fixed\b|(?:\u53d1\u73b0\u5e76|\u5df2)?\u4fee\u590d)/iu.test(opening)) include(0);
-  const entryIndex = prose.findIndex((part, i) => entry.test(part) && sentences[i].includes("\x60"));
   if (entryIndex >= 0) {
     const line = sentences[entryIndex];
     const firstPath = line.match(/^([^\x60]{0,60})(\x60[^\x60\n]+\x60)/u);
@@ -231,12 +233,26 @@ export function briefWorkspaceReport(value: string) {
       break;
     }
   }
+  // Reserve one short, explicitly labelled launch line alongside the summary.
+  // A version number in a directory name must not compete with a measured result.
+  const launch = sentences[entryIndex];
+  if (launch && launch.length <= 78 && !/\b(?:unittest|pytest|npm test|node --test)\b/iu.test(launch)) {
+    remaining += 80;
+    include(entryIndex);
+  }
   sentences.forEach((part, index) => {
-    if (/\d/.test(part) && /\/s\b|\/\u79d2|\u5b9e\u6d4b|\bmeasured\b/iu.test(part)) include(index);
+    if (/\d/.test(part) && /\/s\b|\/\u79d2|\u5b9e\u6d4b|\bmeasured\b/iu.test(part)) {
+      include(index);
+      const scope = prose[index + 1] ?? "";
+      if (keep.has(index) && scope.length <= 60 &&
+        /(?:\u5355\u8fdb\u7a0b|single[- ]process|exclud(?:es|ing)|\u4e0d\u5305\u542b).*(?:CLI|\u5e76\u53d1|concurren)/iu.test(scope)) {
+        include(index + 1);
+      }
+    }
   });
   // A partial example command must not crowd the actual test results out of the summary.
   sentences.forEach((part, index) => {
-    if (index !== entryIndex && /\d/.test(part) && result.test(part)) include(index);
+    if (index !== entryIndex && /\d/.test(prose[index]) && result.test(part)) include(index);
   });
   include(entryIndex);
   include(0);
