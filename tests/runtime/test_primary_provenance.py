@@ -16,6 +16,7 @@ from zeekagent.adapters.storage.api.delivery_context import RunDeliveryQueries
 from zeekagent.adapters.storage.api.execution_tables import attempts, invocations
 from zeekagent.adapters.storage.api.operation_tables import operations
 from zeekagent.adapters.storage.api.tables import events
+from zeekagent.adapters.storage.api.working_copy_tables import file_snapshots
 from zeekagent.domain.harness import HarnessPolicy
 from zeekagent.domain.task_constraints import TaskConstraintState
 
@@ -174,6 +175,16 @@ def ledger_item(name, path, action):
         "replaced_parent",
         "shell",
         "unscoped",
+        "isolated_root",
+        "root_shell",
+        "root_foreign_input",
+        "root_unbounded",
+        "root_stale_manifest",
+        "root_foreign_manifest",
+        "root_mismatched_target",
+        "failed_artifact",
+        "mismatched_artifact",
+        "failed_read",
         "reads",
         "outside_read",
         "unpaired_read",
@@ -232,13 +243,46 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
         test["normalized_action"]["tool"] = "run_shell"
     elif defect == "unscoped":
         test["normalized_action"]["arguments"].pop("input_paths")
+    root = defect == "isolated_root" or str(defect).startswith("root_")
+    digest = "sha256:" + "a" * 64
+    if root:
+        test["target"]["path"] = "."
+        validation = test["normalized_action"]
+        validation.update(
+            before_snapshot_id="snapshot", after_snapshot_id="snapshot", snapshot_digest=digest
+        )
+        if defect != "root_mismatched_target":
+            validation["arguments"]["cwd"] = "."
+        if defect == "root_shell":
+            validation["tool"] = "run_shell"
+        if defect == "root_foreign_input":
+            validation["closed_input_paths"].append("demo2/private.py")
+        if defect == "root_unbounded":
+            validation["arguments"].pop("input_paths")
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
         async with engine.begin() as conn:
             await conn.run_sync(operations.create)
+            if root:
+                await conn.run_sync(file_snapshots.create)
+                await conn.execute(
+                    file_snapshots.insert().values(
+                        id="snapshot",
+                        workspace_id="other" if defect == "root_foreign_manifest" else "workspace",
+                        created_at="start",
+                        snapshot_json={
+                            "manifest": {
+                                "digest": "wrong" if defect == "root_stale_manifest" else digest
+                            }
+                        },
+                    )
+                )
             for table in (attempts, invocations, events):
                 await conn.run_sync(table.create)
             if defect in {
+                "failed_artifact",
+                "mismatched_artifact",
+                "failed_read",
                 "reads",
                 "outside_read",
                 "unpaired_read",
@@ -286,6 +330,46 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
                             },
                         )
                     )
+                if defect in {"failed_artifact", "mismatched_artifact", "failed_read"}:
+                    await conn.execute(
+                        attempts.insert().values(
+                            id="failed",
+                            invocation_id="inv",
+                            kind="tool",
+                            attempt_number=1,
+                            **{
+                                **common,
+                                "execution_key": "failed",
+                                "ordinal": 2,
+                                "status": "failed",
+                            },
+                        )
+                    )
+                    for result in ("running", "failed"):
+                        artifact_id = result if defect == "mismatched_artifact" else "artifact_a"
+                        await conn.execute(
+                            events.insert().values(
+                                epoch="epoch",
+                                event_id="fail_" + result,
+                                type="tool.execution",
+                                run_id="run",
+                                invocation_id="inv",
+                                attempt_id="failed",
+                                committed_at="now",
+                                session_id="session",
+                                generation=1,
+                                payload_json={
+                                    "tool_name": "read_file"
+                                    if defect == "failed_read"
+                                    else "read_artifact",
+                                    "tool_call_id": "failed",
+                                    "status": result,
+                                    "input": {"path": path}
+                                    if defect == "failed_read"
+                                    else {"artifact_id": artifact_id},
+                                },
+                            )
+                        )
             for row in (edit, test):
                 await conn.execute(
                     operations.insert().values(
@@ -310,9 +394,15 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
         )
         edits = {"file_edits": 1, "snapshot_validations": 1}
         expected = None if defect else edits
-        if defect == "reads":
+        if defect == "isolated_root":
+            expected = {**edits, "isolated_root_validations": 1}
+        if defect in {"reads", "failed_artifact"}:
             expected = {**edits, "file_reads": 1, "directory_listings": 0, "content_searches": 0}
+            if defect == "failed_artifact":
+                expected["failed_artifact_reads"] = 1
         elif defect in {
+            "mismatched_artifact",
+            "failed_read",
             "outside_read",
             "unpaired_read",
             "wrong_generation",

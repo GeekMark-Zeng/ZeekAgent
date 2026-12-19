@@ -337,6 +337,35 @@ def _sibling_script(node: ast.expr, test_path: str) -> PurePosixPath | None:
     return None
 
 
+def _reflects_on_bindings(method: ast.FunctionDef) -> bool:
+    # A local list can escape without a syntactic read of its name.
+    return any(
+        (isinstance(node, ast.Name) and node.id in {"vars", "locals", "eval", "exec"})
+        or (isinstance(node, ast.Attribute) and node.attr in {"f_locals", "_getframe"})
+        for node in ast.walk(method)
+    )
+
+
+def _list_tail_receiver(statement: ast.AST) -> ast.Name | None:
+    """Recognize only a direct append to a local list or an extension by a literal sequence."""
+    if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):
+        return None
+    call = statement.value
+    if (
+        not isinstance(call.func, ast.Attribute)
+        or not isinstance(call.func.value, ast.Name)
+        or call.keywords
+        or len(call.args) != 1
+        or isinstance(call.args[0], ast.Starred)
+    ):
+        return None
+    if call.func.attr == "append" or (
+        call.func.attr == "extend" and isinstance(call.args[0], (ast.List, ast.Tuple))
+    ):
+        return call.func.value
+    return None
+
+
 def _command_prefixes(
     method: ast.FunctionDef, bindings: Counter[str]
 ) -> dict[ast.expr, list[ast.expr]]:
@@ -359,7 +388,7 @@ def _command_prefixes(
         and isinstance(target := stmt.targets[0], ast.Name)
         and bindings[target.id] == 1 + appends[target.id]
     }
-    if not prefixes:
+    if not prefixes or _reflects_on_bindings(method):
         return {}
     uses: dict[ast.Name, ast.expr] = {
         node.left: node
@@ -387,12 +416,22 @@ def _command_prefixes(
         }
     )
     diagnostics = _launch_diagnostics(method, uses)
+    # Exempt the receiver alone. Reads in the argument (including nested mutations)
+    # still invalidate the whole prefix, as do aliases and reassignments.
+    receivers = {
+        receiver
+        for node in ast.walk(method)
+        if (receiver := _list_tail_receiver(node))
+        and receiver.id in prefixes
+        and receiver.lineno > prefixes[receiver.id].lineno
+    }
     for node in ast.walk(method):
         if (
             isinstance(node, ast.Name)
             and isinstance(node.ctx, ast.Load)
             and node not in uses
             and node not in diagnostics
+            and node not in receivers
         ):
             prefixes.pop(node.id, None)
     # Do not allow a list to be passed to another helper, indexed, or rebound.
@@ -423,7 +462,7 @@ def _launch_diagnostics(method: ast.FunctionDef, uses: dict[ast.Name, ast.expr])
 
 def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
     """Accept one fresh list, optional literal list extensions and one final return."""
-    if not isinstance(last := method.body[-1], ast.Return):
+    if not isinstance(last := method.body[-1], ast.Return) or _reflects_on_bindings(method):
         return None
     if len(method.body) == 1 and isinstance(last.value, (ast.List, ast.Tuple)):
         return last.value.elts
@@ -438,6 +477,7 @@ def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
     ):
         return None
     name = last.value.id
+    receivers = set()
     for statement in method.body[1:-1]:
         if isinstance(statement, ast.If) and not statement.orelse and len(statement.body) == 1:
             statement = statement.body[0]
@@ -461,6 +501,10 @@ def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
             ):
                 return None
             statement = statement.body[0]
+        receiver = _list_tail_receiver(statement)
+        if receiver and receiver.id == name:
+            receivers.add(receiver)
+            continue
         if not (
             isinstance(statement, ast.AugAssign)
             and isinstance(statement.target, ast.Name)
@@ -476,6 +520,7 @@ def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
             and node.id == name
             and isinstance(node.ctx, ast.Load)
             and node is not last.value
+            and node not in receivers
         )
         for node in ast.walk(method)
     ):

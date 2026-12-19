@@ -40,6 +40,36 @@ def test_resolving_the_test_before_selecting_a_literal_sibling_is_the_same_entry
 
 
 @pytest.mark.parametrize(
+    "suffix, accepted",
+    [
+        ("args.append(value if cmd == 'day' else str(value))", True),
+        ("args.extend(['--date', value])", True),
+        ("args.insert(1, value)", False),
+        ("args.append(args.pop(1))", False),
+        ("args.append(locals()['args'].pop(1))", False),
+        ("args.extend([vars()['args'].pop(1)])", False),
+        ("args.extend(other(args))", False),
+        ("args.append(value); args[1] = value", False),
+        ("args.append(value); other = args", False),
+        ("args.append((args := [sys.executable, 'other.py']))", False),
+        ("args.append(value); args.clear()", False),
+    ],
+)
+def test_local_argv_list_methods_must_preserve_the_fixed_cli_entry(suffix, accepted):
+    helper = f"""    def call(self, cmd, value=None):
+        args = [sys.executable, '-B', ENTRY, '--db', self.db, cmd]
+        if value is not None:
+            {suffix}
+        return subprocess.run(args, capture_output=True)"""
+    value = witness(
+        helper=helper,
+        body="""        self.call('book', 'example')
+        result = self.call('day', '2026-12-19')""",
+    )
+    assert value == (("project/rooms.py", 2) if accepted else None)
+
+
+@pytest.mark.parametrize(
     "mutation", ["", "        args.pop()", "        forward(args)", "        args[1]='other.py'"]
 )
 def test_passive_failure_diagnostic_after_launch_preserves_an_unchanged_command(mutation):
@@ -63,6 +93,8 @@ def test_passive_failure_diagnostic_after_launch_preserves_an_unchanged_command(
     [
         "",
         "        args.reverse()",
+        "        args.append(args.pop(0))",
+        "        args.extend([args])",
         "        alias=args",
         "        if cmd: return ['other']",
         "        if (args := ['python', 'other.py']): args += ['--new']",
@@ -73,6 +105,7 @@ def test_returned_argv_can_append_options_but_cannot_switch_prefix(mutation):
     helper = f"""    def args(self, cmd, date=None):
         args = [sys.executable, '-B', ENTRY, cmd]
         if date is not None: args += ['--date', date]
+        args.append('--json')
 {mutation}
         return args"""
     value = witness(

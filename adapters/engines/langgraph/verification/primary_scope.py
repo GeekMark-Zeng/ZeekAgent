@@ -190,6 +190,42 @@ async def review_scope(
     return reasons, directory_boundary
 
 
+MANDATORY_REVIEW_REASONS = frozenset({"sensitive_behavior", "required_independent_review"})
+
+
+async def incomplete_report_reasons(
+    parent: "FileToolMiddleware",
+    state: "VerificationState",
+    snapshot: dict[str, Any],
+    changed: list[str],
+    manifests: tuple[FileManifest, FileManifest],
+) -> list[str]:
+    """An incomplete report cannot supersede an outstanding independent review."""
+    raw = state["intent"]
+    if "task_constraint" in raw:
+        from zeekagent.adapters.engines.langgraph.agent.internal.tasks import (
+            task_constraint_intent,
+        )
+
+        intent: IntentDecision = task_constraint_intent.ScopedIntentDecision.model_validate(raw)
+    else:
+        intent = IntentDecision.model_validate(raw)
+    if not intent.independent_verification and not intent.verification_risks:
+        return ["main_report_incomplete"]
+    reasons, _ = await review_scope(
+        parent,
+        intent,
+        snapshot,
+        changed,
+        manifests,
+        reviewed_snapshot=latest_reviewed_snapshot(state["reports"]),
+        prior_reports=state["reports"],
+        submission=None,
+        service_collection=True,
+    )
+    return ["main_report_incomplete", *(r for r in reasons if r in MANDATORY_REVIEW_REASONS)]
+
+
 def _supports_plan(parent: "FileToolMiddleware", changed: list[str]) -> bool:
     policy = parent.configuration.harness
     return bool(

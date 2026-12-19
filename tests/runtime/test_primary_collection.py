@@ -39,7 +39,8 @@ def outcome(status, path="guide.md"):
 
 
 @pytest.mark.parametrize(
-    "collected_status", ["passed", "blocked", "business_risk", "security_risk", "invalid_format"]
+    "collected_status",
+    ["passed", "blocked", "business_risk", "security_risk", "security_blocked", "invalid_format"],
 )
 async def test_main_finalization_collects_evidence_after_prose_without_a_third_review(
     execution, tmp_path, collected_status
@@ -60,7 +61,7 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
                     "verification_risks": ["data_integrity"]
                     if collected_status == "business_risk"
                     else ["isolation"]
-                    if collected_status == "security_risk"
+                    if collected_status.startswith("security_")
                     else [],
                 }
             )
@@ -71,6 +72,8 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
                 {"write_file", "run_browser", "run_validation", "spawn_agent_task"}
             )
             value = outcome("passed" if collected_status.endswith("risk") else collected_status)
+            if collected_status == "security_blocked":
+                value = outcome("blocked")
             if collected_status == "invalid_format":
                 value = {"invalid": "The report is not a valid outcome."}
             return (
@@ -115,7 +118,7 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         3
         if collected_status == "invalid_format"
         else 2
-        if collected_status in {"blocked", "business_risk"}
+        if collected_status in {"blocked", "business_risk", "security_blocked"}
         else 1
     )
     assert review_calls == 4
@@ -139,6 +142,10 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
             item["requirement"] for item in unresolved if item["status"] == "blocked"
         }
         assert verify.details["verification_route"]["gate_recovery_rounds"] == 1
+    if collected_status == "security_blocked":
+        assert "main_report_incomplete" in reasons
+        assert "sensitive_behavior" in reasons
+        assert "independent review" in verify.details["completion_reason"]
     if collected_status == "security_risk":
         assert "sensitive_behavior" in reasons
         assert "independent review" in verify.details["completion_reason"]
@@ -163,7 +170,7 @@ async def test_main_finalization_collects_evidence_after_prose_without_a_third_r
         "passed"
         if collected_status == "passed"
         else "blocked"
-        if collected_status in {"blocked", "business_risk"}
+        if collected_status in {"blocked", "business_risk", "security_blocked"}
         else "failed"
     )
     if collected_status == "passed":

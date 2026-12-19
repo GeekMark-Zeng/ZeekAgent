@@ -53,7 +53,9 @@ from zeekagent.adapters.engines.langgraph.verification.verification_reuse import
 )
 from zeekagent.adapters.engines.langgraph.verification.verification_sources import assigned_sources
 from zeekagent.adapters.storage.api.report_receipts import ReportReceiptQueries
+from zeekagent.adapters.storage.api.verification_history import edited_file_path
 from zeekagent.domain.acceptance_outcomes import AssignedOutcome, OutcomeRequirement
+from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
@@ -63,6 +65,7 @@ from zeekagent.domain.verification_routes import VerificationSubmission
 from zeekagent.verification.coverage_identity import issued_coverage
 from zeekagent.verification.outcome_coverage import execution_minimums
 from zeekagent.verification.primary_requirements import closure_requirements
+from zeekagent.verification.regression_coverage import is_test_source
 from zeekagent.verification.verification_routes import (
     PROSE_SUFFIXES,
     VISUAL_SUFFIXES,
@@ -72,6 +75,26 @@ COLLECTION_TOOLS = frozenset({"read_file", "read_artifact", "list_directory", "g
 
 
 class CollectionTools(FileToolMiddleware):
+    async def may_read_test_revision(self, artifact: Artifact) -> bool:
+        origin = artifact.origin
+        if (
+            self.read_view is not None
+            or origin.get("kind") != "snapshot"
+            or origin.get("snapshot_role") != "file"
+            or origin.get("session_id") != self.run.session_id
+            or origin.get("run_id") != self.run.id
+            or not any(tool.name == "read_file" for tool in self.tools)
+        ):
+            return False
+        copy = await self.copy()
+        if copy is None or copy.workspace_id != self.configuration.workspace_id:
+            return False
+        async with self.journal.database.engine.connect() as connection:
+            path = await edited_file_path(
+                connection, artifact, copy, self.observer.invocation_id, self.run.generation
+            )
+        return bool(path and is_test_source(path) and await self.may_read(path))
+
     async def may_read(self, path: str) -> bool:
         try:
             await self.authorize("read_file", {"path": path})

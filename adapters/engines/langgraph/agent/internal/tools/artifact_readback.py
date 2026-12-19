@@ -26,6 +26,7 @@ async def read_artifact_result(
         arguments,
         invocation_id=tools.observer.invocation_id,
         image_profile=binding.profile if binding is not None else None,
+        test_revision=getattr(tools, "may_read_test_revision", None),
     )
     image = result.pop("image", None)
     if not isinstance(image, dict):

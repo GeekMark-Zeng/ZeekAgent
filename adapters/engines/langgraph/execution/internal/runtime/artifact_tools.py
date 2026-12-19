@@ -1,5 +1,6 @@
 """Read immutable text and image evidence with session and task ownership checks."""
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from pydantic import JsonValue
@@ -109,6 +110,7 @@ async def read_artifact(
     *,
     invocation_id: str | None = None,
     image_profile: ModelProfile | None = None,
+    test_revision: Callable[[Artifact], Awaitable[bool]] | None = None,
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
     try:
@@ -159,6 +161,11 @@ async def read_artifact(
         artifact.media_type.startswith("text/")
         or artifact.media_type == "application/json"
         or (process_output and artifact.media_type == "application/octet-stream")
+        or (
+            artifact.media_type == "application/octet-stream"
+            and test_revision is not None
+            and await test_revision(artifact)
+        )
     ):
         raise ServiceError(
             ErrorCode.UNSUPPORTED_MEDIA_TYPE, "This artifact is not readable text.", 415

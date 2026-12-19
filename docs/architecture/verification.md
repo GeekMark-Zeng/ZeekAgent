@@ -22,7 +22,9 @@ reviewed: 2026-12-19
 4. Reuse a receipt only when its inputs, ownership, scope, environment and capture policy still match. Run missing checks after edits. Keep independent review where mandated.
 5. Report what passed, what remains uncertain and where the user can inspect the result.
 
-[CLI evidence](../../core/verification/cli_transaction_evidence.py) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, a command builder can iterate over `**options` with a single list extension per iteration. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
+[CLI evidence](../../core/verification/cli_transaction_evidence.py) connects test code and passing output to the requested entry and the matching read-only snapshot. After a fixed prefix, local lists may grow through `+=`, `append` or `extend` with a literal sequence. A builder can iterate over `**options` with a single extension per iteration. Reflective access to local bindings invalidates this proof. Rebinding or exposing the argument list, changing the entry, returning early or lacking a passing record disqualifies this proof.
+
+On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This keeps short-lived launches associated with the correct test. The main collector can compare test sources it edited successfully in this session, run generation and working copy. Access requires matching invocation, read permission on the original path, snapshot, pre- or post-edit file ID and digest. General binary files remain unavailable. Missing source references remain gaps. An incomplete report retains any outstanding mandatory independent review reason.
 
 ### Expensive measurements
 
@@ -32,7 +34,9 @@ Keep benchmarks separately runnable. For recognized unit tests in minimal mode, 
 
 The [initial inventory](../../adapters/engines/langgraph/verification/verification_delta.py) distinguishes `empty_captured_subtrees` (existing directories with no captured children) from `absent_from_capture` (no entry or descendants captured). Disclosure requires a matching subtree grant and the same capture policy. Resume derives observations from the original snapshot. Missing entries cannot establish physical absence or authorship.
 
-[Operation counts](../../adapters/storage/internal/application/verification_history.py) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Counts cannot replace executed evidence or independent review.
+[Operation counts](../../adapters/storage/internal/application/verification_history.py) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Validations started at the root of an isolated read-only snapshot are identified separately. They require the same snapshot ID before and after execution, a matching manifest digest in that workspace, and both declared and expanded inputs within scope. Counts cannot replace executed evidence or independent review.
+
+Review and repair share a delivered dispatch record limited to the workspace name, work item ID and delivery facts. Only authorized subtrees qualify. Direct file reads, listings and searches need matching start and successful completion events from the same session, generation and invocation, with matching paths. Missing, duplicate, out-of-scope or unknown calls suppress read counts. Paired failed artifact lookups with matching IDs are recorded separately. They neither count as workspace file reads nor erase unrelated verified reads. Edit targets and validation inputs retain their separate checks. These facts describe recorded tool activity. They cannot establish every internal process read or code authorship.
 
 ### Progress in chat
 

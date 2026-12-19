@@ -115,6 +115,48 @@ def test_separate_entries_and_unfinished_launches_do_not_inflate_restarts():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows validation job")
+async def test_short_cli_evidence_survives_a_delayed_handoff_to_the_event_loop(
+    tmp_path, monkeypatch
+):
+    from zeekagent.adapters.processes.internal.integrations.native_process import NativeProcess
+
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "book.py").write_text("print('saved')", encoding="utf-8")
+    (root / "test_store.py").write_text(
+        "import subprocess, sys, unittest\nfrom pathlib import Path\n"
+        "class Store(unittest.TestCase):\n"
+        "    def test_save(self):\n"
+        "        script = str(Path(__file__).with_name('book.py'))\n"
+        "        actual = subprocess.check_output([sys.executable, '-B', script])\n"
+        "        self.assertEqual(actual.strip(), b'saved')\n",
+        encoding="utf-8",
+    )
+    spawn = NativeProcess.__init__
+
+    def delayed_handoff(self, *args, **kwargs):
+        spawn(self, *args, **kwargs)
+        self.process.wait(timeout=5)
+
+    monkeypatch.setattr(NativeProcess, "__init__", delayed_handoff)
+
+    async def sink(name, data):
+        await asyncio.sleep(0)
+
+    result = await WorkspaceExecutor(
+        root, tmp_path / "service", read_only=True, observe_unittest=True
+    ).run(
+        [str(Path(sys.base_prefix) / "python.exe"), "-m", "unittest", "-v"],
+        root,
+        sink,
+        timeout_seconds=10,
+        max_output_bytes=4096,
+    )
+    assert result.exit_code == 0
+    assert result.launches == ((NAME, "book.py", 1),)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows validation job")
 @pytest.mark.parametrize("case", ["unsupported", "stop", "timeout", "limit", "spoof"])
 async def test_optional_observation_cannot_change_isolation_or_lifetime(
     tmp_path, monkeypatch, case

@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from io import BufferedReader
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from typing import TYPE_CHECKING, Literal, cast
 
 from zeekagent.adapters.processes.internal.integrations.process_flags import (
@@ -90,6 +90,7 @@ class NativeProcess:
         *,
         duplex: bool = False,
         monitor: "ValidationMonitor | None" = None,
+        validation_stream: "_ValidationStream | None" = None,
     ) -> None:
         if not argv or any("\x00" in value for value in [*argv, str(cwd), *env, *env.values()]):
             raise ValueError("Command arguments and environment must be nonempty and NUL-free.")
@@ -100,6 +101,7 @@ class NativeProcess:
             raise ValueError("The native launch description exceeds its limit.")
         self.job: WindowsJob | None = None
         self.monitor = monitor
+        self.validation_stream = validation_stream
         self.closed = False
         self.terminated = False
         self.command_exit_code: int | None = None
@@ -140,6 +142,11 @@ class NativeProcess:
                 self.job = WindowsJob(self.process.pid)
                 if monitor:
                     monitor.attach(self.job.handle, self.process.pid)
+            if validation_stream is not None:
+                # The guard is still waiting for its launch request. A fast child may
+                # finish before this worker can hand the process back to the loop.
+                assert self.process.stderr is not None
+                validation_stream.start(cast(BufferedReader, self.process.stderr))
             assert self.process.stdin is not None
             # The trusted guard cannot launch user code until tree ownership is established.
             self.process.stdin.write(payload)
@@ -185,6 +192,8 @@ class NativeProcess:
             for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
                 if stream is not None:
                     stream.close()
+            if self.validation_stream:
+                self.validation_stream.join()
             if self.monitor:
                 self.monitor.close()
             if self.job is not None:
@@ -205,6 +214,17 @@ class _ValidationStream:
         self.lock = Lock()
         self.pending = bytearray()
         self.done = False
+        self.thread: Thread | None = None
+        self.error: Exception | None = None
+
+    def start(self, stream: BufferedReader) -> None:
+        reader = Thread(target=self.pump, args=(stream,), name="validation-stderr", daemon=True)
+        reader.start()
+        self.thread = reader
+
+    def join(self) -> None:
+        if self.thread is not None:
+            self.thread.join()
 
     def pump(self, stream: BufferedReader) -> None:
         try:
@@ -217,6 +237,8 @@ class _ValidationStream:
                     self.loop.call_soon_threadsafe(self.ready.set)
                 if self.monitor.cursor > self.limit:
                     return
+        except Exception as error:
+            self.error = error
         finally:
             with self.lock:
                 self.done = True
@@ -229,6 +251,8 @@ class _ValidationStream:
             with self.lock:
                 if self.done:
                     self.ready.set()
+                    if not self.pending and self.error:
+                        raise self.error
                 if self.pending or self.done:
                     data = bytes(self.pending)
                     self.pending.clear()
@@ -255,9 +279,15 @@ class NativeExecutor:
             or max_output_bytes < 1
         ):
             raise ValueError("Timeout and output limits must be positive.")
+        pending = _ValidationStream(monitor, max_output_bytes) if monitor else None
         spawn = asyncio.create_task(
             asyncio.to_thread(
-                NativeProcess, argv, cwd, env or process_environment(), monitor=monitor
+                NativeProcess,
+                argv,
+                cwd,
+                env or process_environment(),
+                monitor=monitor,
+                validation_stream=pending,
             )
         )
         try:
@@ -268,7 +298,6 @@ class NativeExecutor:
             raise
         buffers = {"stdout": bytearray(), "stderr": bytearray()}
         total = 0
-        pending = _ValidationStream(monitor, max_output_bytes) if monitor else None
 
         async def drain(name: StreamName, stream: BufferedReader) -> None:
             nonlocal total
@@ -292,8 +321,6 @@ class NativeExecutor:
             asyncio.create_task(drain("stdout", cast(BufferedReader, child.process.stdout))),
             asyncio.create_task(drain("stderr", err)),
         ]
-        if pending:
-            readers.append(asyncio.create_task(asyncio.to_thread(pending.pump, err)))
         reason: TerminationReason = "completed"
         try:
             if started is not None:

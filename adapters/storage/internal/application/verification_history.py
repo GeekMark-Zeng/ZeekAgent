@@ -3,7 +3,7 @@
 from collections.abc import Collection
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.adapters.storage.internal.persistence.execution_tables import attempts, invocations
@@ -11,17 +11,80 @@ from zeekagent.adapters.storage.internal.persistence.operation_tables import ope
 from zeekagent.adapters.storage.internal.persistence.process_tables import processes
 from zeekagent.adapters.storage.internal.persistence.tables import events
 from zeekagent.adapters.storage.internal.persistence.working_copy_tables import file_snapshots
+from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.working_copies import WorkingCopy
 
 
-async def review_input_history(
+async def edited_file_path(
     connection: AsyncConnection,
-    workspace_id: str | None,
-    snapshot_ids: Collection[str | None],
-    invocation_ids: Collection[str],
-) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    artifact: Artifact,
+    copy: WorkingCopy,
+    invocation_id: str,
+    generation: int,
+) -> str | None:
+    """Bind an immutable file to the exact side of an owned, settled text edit."""
+    op = operations.c
+    result = op.snapshot_json["result"]
+    run_id = artifact.origin.get("run_id")
+    statement = select(op.snapshot_json).where(
+        op.run_id == run_id,
+        op.status == "succeeded",
+        op.snapshot_json["invocation_id"].as_string() == invocation_id,
+        or_(
+            result["before_file_artifact_id"].as_string() == artifact.id,
+            result["after_file_artifact_id"].as_string() == artifact.id,
+        ),
+    )
+    for value in (await connection.scalars(statement)).all():
+        operation = Operation.model_validate(value)
+        receipt = operation.result
+        if not isinstance(receipt, dict):
+            continue
+        action = operation.normalized_action
+        path = operation.target.get("path")
+        if (
+            operation.generation != generation
+            or operation.run_id != run_id
+            or operation.status != "succeeded"
+            or operation.execution_context.working_copy_id != copy.id
+            or operation.target.get("workspace_id") != copy.workspace_id
+            or operation.target.get("root_path") != copy.root_path
+            or action.get("tool") not in ("edit_file", "write_file")
+            or not isinstance(path, str)
+            or receipt.get("operation_id") != operation.id
+            or receipt.get("path") != path
+            or receipt.get("status") != "succeeded"
+        ):
+            continue
+        changes = action.get("changes")
+        if not isinstance(changes, list):
+            continue
+        for side in ("before", "after"):
+            snapshot = action.get(side + "_snapshot_id")
+            if (
+                snapshot
+                and snapshot
+                == receipt.get(side + "_snapshot_id")
+                == artifact.origin.get("snapshot_id")
+                and receipt.get(side + "_file_artifact_id") == artifact.id
+                and any(
+                    isinstance(change, dict)
+                    and change.get("path") == path
+                    and change.get("old_path") in (None, path)
+                    and change.get("binary") is False
+                    and change.get(side + "_hash") == artifact.digest
+                    for change in changes
+                )
+            ):
+                return validate_snapshot_path(path)
+    return None
+
+
+async def _snapshot_digests(
+    connection: AsyncConnection, workspace_id: str | None, snapshot_ids: Collection[str | None]
+) -> list[tuple[str, str]]:
     rows = (
         await connection.execute(
             select(
@@ -33,6 +96,16 @@ async def review_input_history(
             )
         )
     ).all()
+    return [(row[0], row[1]) for row in rows]
+
+
+async def review_input_history(
+    connection: AsyncConnection,
+    workspace_id: str | None,
+    snapshot_ids: Collection[str | None],
+    invocation_ids: Collection[str],
+) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    snapshots = await _snapshot_digests(connection, workspace_id, snapshot_ids)
     started = (
         await connection.execute(
             select(invocations.c.id, invocations.c.created_at).where(
@@ -40,7 +113,7 @@ async def review_input_history(
             )
         )
     ).all()
-    return [(row[0], row[1]) for row in rows], {str(row[0]): str(row[1]) for row in started}
+    return snapshots, {str(row[0]): str(row[1]) for row in started}
 
 
 async def settled_probe_history(
@@ -76,7 +149,8 @@ def _operation_kind(operation: Operation, roots: set[str]) -> str | None:
     action = operation.normalized_action
     target = operation.target.get("path")
     arguments = action.get("arguments")
-    if not isinstance(arguments, dict) or not inside(target):
+    isolated_root = action.get("tool") == "run_validation" and target == "."
+    if not isinstance(arguments, dict) or not (inside(target) or isolated_root):
         return None
     if action.get("tool") in ("write_file", "edit_file") and isinstance(target, str):
         changes = action.get("changes")
@@ -118,7 +192,7 @@ def _operation_kind(operation: Operation, roots: set[str]) -> str | None:
             for paths in (arguments.get("input_paths"), action.get("closed_input_paths"))
         )
     ):
-        return "snapshot_validations"
+        return "isolated_root_validations" if isolated_root else "snapshot_validations"
     return None
 
 
@@ -164,6 +238,8 @@ async def _read_counts(
             payload["tool_call_id"].as_string(),
             payload["status"].as_string(),
             payload["input"]["path"].as_string(),
+            payload["input"]["artifact_id"].as_string(),
+            payload["operation_id"].as_string(),
         )
         .select_from(
             events.outerjoin(attempts, e.attempt_id == a.id).outerjoin(
@@ -174,21 +250,32 @@ async def _read_counts(
         .order_by(e.sequence)
     )
     counts = dict.fromkeys(_READ_TOOLS.values(), 0)
-    pending: dict[str, tuple[str, str, str | None]] = {}
+    pending: dict[str, tuple[str, str, str | None, str | None]] = {}
     settled: set[str] = set()
     async with connection.stream(statement) as records:
         async for row in records.yield_per(128):
             attempt, invocation, session, revision = row[:4]
+            tool, call, status, path, artifact, operation = row[10:]
+            # An unsuccessful artifact lookup never read a workspace file. Preserve
+            # the failure separately and still require an exact pair for the attempt.
+            failed_lookup = (
+                tool == "read_artifact"
+                and row[7] == "failed"
+                and isinstance(artifact, str)
+                and bool(artifact)
+                and path is None
+                and operation is None
+            )
+            terminal = "failed" if failed_lookup else "succeeded"
             if (session, revision) != (session_id, generation) or row[4:10] != (
                 run_id,
                 invocation,
                 "tool",
-                "succeeded",
+                terminal,
                 run_id,
                 generation,
             ):
                 return {}
-            tool, call, status, path = row[10:]
             if (
                 not call
                 or attempt in settled
@@ -196,13 +283,15 @@ async def _read_counts(
                 and tool not in _OTHER_TOOLS
             ):
                 return {}
-            identity = (tool, call, path)
+            identity = (tool, call, path, artifact)
             if status == "running" and attempt not in pending:
                 pending[attempt] = identity
                 continue
-            if status != "succeeded" or pending.pop(attempt, None) != identity:
+            if status != terminal or pending.pop(attempt, None) != identity:
                 return {}
             settled.add(attempt)
+            if failed_lookup:
+                counts["failed_artifact_reads"] = counts.get("failed_artifact_reads", 0) + 1
             if tool in _READ_TOOLS:
                 try:
                     if (
@@ -213,7 +302,7 @@ async def _read_counts(
                 except ValueError:
                     return {}
                 counts[_READ_TOOLS[tool]] += 1
-    if pending or len(settled) != expected or not any(counts.values()):
+    if pending or len(settled) != expected or not any(counts[k] for k in _READ_TOOLS.values()):
         return {}
     return counts
 
@@ -229,6 +318,7 @@ async def operation_scope_counts(
 ) -> dict[str, int] | None:
     """Report counts only for a complete, single-copy journal inside the authorized roots."""
     counts = {"file_edits": 0, "snapshot_validations": 0}
+    isolated: dict[str, str] = {}
     statement = select(operations.c.status, operations.c.snapshot_json).where(
         operations.c.run_id == run_id
     )
@@ -254,7 +344,28 @@ async def operation_scope_counts(
             kind = _operation_kind(op, roots)
             if not kind:
                 return None
+            if kind == "isolated_root_validations":
+                # A projected root is not a live workspace cwd. Verify both closed
+                # input lists above and bind the actual immutable manifest below.
+                action = op.normalized_action
+                key = action.get("before_snapshot_id")
+                digest = action.get("snapshot_digest")
+                if (
+                    not isinstance(key, str)
+                    or not key
+                    or key != action.get("after_snapshot_id")
+                    or not isinstance(digest, str)
+                    or not digest
+                    or isolated.setdefault(key, digest) != digest
+                ):
+                    return None
+                counts[kind] = counts.get(kind, 0) + 1
+                kind = "snapshot_validations"
             counts[kind] += 1
+    if isolated:
+        snapshots = await _snapshot_digests(connection, copy.workspace_id, isolated.keys())
+        if dict(snapshots) != isolated:
+            return None
     if not counts["file_edits"]:
         return None
     counts.update(await _read_counts(connection, run_id, generation, session_id, roots))

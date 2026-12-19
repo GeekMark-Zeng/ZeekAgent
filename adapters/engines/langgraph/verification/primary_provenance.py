@@ -133,10 +133,17 @@ async def with_recorded_operations(
         targets = "edit targets and validation inputs"
         if "file_reads" in counts:
             targets = "edit targets, validation inputs, direct file reads, listings and searches"
+        projection = (
+            " Some commands started at the root of an isolated read-only snapshot "
+            "with only scoped inputs."
+            if counts.get("isolated_root_validations")
+            else ""
+        )
         start["recorded_operations"] = {
             **counts,
             "scope": f"All recorded {targets} of this run are inside "
-            "these subtrees. Counts do not establish test success, all reads or acceptance.",
+            f"these subtrees.{projection} "
+            "Counts do not establish test success, all reads or acceptance.",
         }
     return start
 

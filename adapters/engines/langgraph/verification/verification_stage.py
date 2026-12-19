@@ -154,6 +154,8 @@ class VerificationStage:
             recovery_reports,
         )
         from zeekagent.adapters.engines.langgraph.verification.primary_scope import (
+            MANDATORY_REVIEW_REASONS,
+            incomplete_report_reasons,
             latest_reviewed_snapshot,
         )
         from zeekagent.adapters.engines.langgraph.verification.primary_verification import (
@@ -282,7 +284,9 @@ class VerificationStage:
             with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair(state)
         if collected is not None and collected.envelope is None:
-            reasons = ["main_report_incomplete"]
+            reasons = await incomplete_report_reasons(
+                self.parent, state, snapshot, changed, (before, after)
+            )
         self.verification_route = {
             "executor": "main",
             "reasons": reasons or ["review_limit_main_closure"],
@@ -343,9 +347,7 @@ class VerificationStage:
                 "verification_executor": "main",
             }
         result = {"messages": messages, "reports": reports, "snapshot": snapshot}
-        if evidence is None and {"sensitive_behavior", "required_independent_review"}.intersection(
-            reasons
-        ):
+        if evidence is None and MANDATORY_REVIEW_REASONS.intersection(reasons):
             result["pending_review"] = {
                 "reasons": reasons,
                 "digest": snapshot["digest"],
