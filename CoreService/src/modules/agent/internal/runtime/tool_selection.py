@@ -46,6 +46,9 @@ SHELL = re.compile(
 OUTPUT_TOOLS = frozenset(
     {"run_browser", "run_shell", "run_validation", "get_process", "web_fetch", "web_search"}
 )
+WORKSPACE_TOOLS = frozenset(
+    {"list_directory", "read_file", "write_file", "edit_file", "run_validation"}
+)
 BROWSER = re.compile(
     r"\b(browser|playwright|chromium|viewport|webkit|responsive|website|html|frontend|page|ui)\b"
     r"|\u6d4f\u89c8\u5668|\u7a84\u5c4f|\u7f51\u9875|\u54cd\u5e94\u5f0f|\u524d\u7aef|\u89c6\u53e3"
@@ -222,6 +225,14 @@ async def select_tools(
             selected.discard("run_shell")
         if "read_artifact" in names and not (
             recent & OUTPUT_TOOLS
+            # Group readback with the first local exchange in a verified development
+            # task. This does not add tools outside the currently permitted catalog.
+            or (
+                policy.compact_sim
+                and "run_validation" in names
+                and intent.get("needs_verification")
+                and recent & WORKSPACE_TOOLS
+            )
             or "artifact" in text.casefold()
             or primary_report_owner() is not None
             or needs_readback(source, request)

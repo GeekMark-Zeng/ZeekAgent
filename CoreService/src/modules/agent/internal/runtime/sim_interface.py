@@ -17,7 +17,10 @@ from zeekagent.modules.agent.internal.runtime.sim_revisions import (
 )
 from zeekagent.modules.agent.internal.runtime.sim_test_sets import SuiteOffers, selection
 from zeekagent.modules.agent.internal.runtime.sim_tools import HELP
-from zeekagent.modules.agent.internal.runtime.tool_selection import recent_selection
+from zeekagent.modules.agent.internal.runtime.tool_selection import (
+    WORKSPACE_TOOLS,
+    recent_selection,
+)
 from zeekagent.modules.execution.api.model_observer import ModelObserver, ModelToolView
 from zeekagent.modules.execution.api.write_history import replace_calls
 
@@ -95,21 +98,22 @@ def _run_schema(tools: dict[str, BaseTool]) -> tuple[str, dict[str, Any]]:
 
 
 def _public_tool(
-    alias: str, tools: dict[str, BaseTool], *, revisions: bool = False, test_sets: bool = False
+    alias: str, tools: dict[str, BaseTool], *, local_references: bool = False
 ) -> BaseTool:
     first = next(iter(tools.values()))
     if alias in ("write", "edit"):
-        if revisions:
+        if local_references:
             schema = convert_to_openai_tool(first)["function"]["parameters"]
             return first.model_copy(update={"name": alias, "args_schema": offer_revisions(schema)})
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
-    if alias == "run" and test_sets and "run_validation" in tools:
+    if alias == "run" and local_references and "run_validation" in tools:
         field = {
             "type": "string",
-            "description": "Use the latest test_sets.quick while editing or test_sets.benchmark "
-            "after fixes instead of program/argv. Runs named unittest methods in the test "
-            "directory. Defaults to that subtree. Quick omits measurements.",
+            "pattern": "^(quick|benchmark):[0-9a-f]{16}$",
+            "description": "Only from a current file result, instead of program/argv: "
+            "test_sets.quick skips measurements, test_sets.benchmark runs them after fixes. "
+            "Defaults to the test directory subtree.",
         }
         schema = {**schema, "properties": {**schema["properties"], "test_set": field}}
     return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
@@ -281,6 +285,7 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
             return await handler(request)
         routes = {name: tuple(tools) for name, tools in groups.items()}
         deferred = self.observer.discovery.get()
+        recent = recent_selection(list(request.messages), self.observer.invocation_id)
         # Wait for actual, restorable groups. The context projector must still see the
         # capability while computing them. Explicitly loaded tools keep their lifetime.
         defer_context = (
@@ -291,8 +296,7 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
                 d.code == "working_context" and d.details.get("groups")
                 for d in self.observer.context_diagnostics
             )
-            and "manage_context"
-            not in recent_selection(list(request.messages), self.observer.invocation_id)
+            and "manage_context" not in recent
         )
         messages = request.messages
         revisions: RevisionMap = {}
@@ -307,9 +311,13 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
                 suites=offers,
             )
         suites = offers.commands() if offers else {}
+        # Publish parameter shapes together once local work begins. Only the actual
+        # request-local maps below can resolve a reference, including after restore.
+        local = ("write" in routes or "edit" in routes) and bool(
+            revisions or recent & WORKSPACE_TOOLS
+        )
         projected: list[BaseTool | dict[str, Any]] = [
-            _public_tool(name, tools, revisions=bool(revisions), test_sets=bool(suites))
-            for name, tools in groups.items()
+            _public_tool(name, tools, local_references=local) for name, tools in groups.items()
         ]
         for tool in request.tools:
             if isinstance(tool, BaseTool) and tool.name not in ALIASES:
