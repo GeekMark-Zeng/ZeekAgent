@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.modules.agent.internal.runtime.verification_evidence import (
     accepted_child_invocations,
@@ -27,6 +28,34 @@ def has_reviewed_outcome(entry: dict[str, Any]) -> bool:
             )
         )
     )
+
+
+def recovery_reports(
+    reports: dict[str, dict[str, Any]],
+    checks: list[dict[str, Any]],
+    rejected: VerificationReport | None,
+    snapshot: dict[str, Any],
+    invocation: str,
+) -> dict[str, dict[str, Any]]:
+    """Keep reviewed obligations when current feedback occupies their check slot."""
+    if rejected is None:
+        return reports
+    result = dict(reports)
+    for check in checks:
+        name = check["name"]
+        prior = reports.get(name)
+        if prior and has_reviewed_outcome(prior):
+            key = f"historical:{prior['invocation_id']}:{name}"
+            result[key] = {**prior, "name": key, "historical": True}
+        result[name] = {
+            "name": name,
+            "report": rejected.model_dump(mode="json"),
+            "snapshot": snapshot,
+            "verification_executor": "main",
+            "invocation_id": invocation,
+            "check_digest": content_digest(check),
+        }
+    return result
 
 
 async def primary_review_history(

@@ -48,6 +48,7 @@ class PrimaryEvidenceDecision:
     evidence: dict[str, Any] | None = None
     reasons: list[str] = field(default_factory=list)
     rejected_report: VerificationReport | None = None
+    collection_gap: dict[str, Any] = field(default_factory=dict)
 
 
 def latest_submission(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -275,14 +276,34 @@ async def primary_evidence(
     report = submission.report
     if report is None:
         return PrimaryEvidenceDecision(reasons=["missing_main_report"])
+
+    def gap(reason: str, **details: list[str]) -> PrimaryEvidenceDecision:
+        # This recovery runs only after all authority and independent review checks.
+        policy = parent.configuration.harness
+        allow = (
+            submission_envelope is not None
+            and policy
+            and policy.compact_sim
+            and policy.enables("automatic_evidence_binding")
+            and reviewed_snapshot
+        )
+        return PrimaryEvidenceDecision(
+            reasons=[reason],
+            collection_gap={"reason": reason, "snapshot": snapshot, **details} if allow else {},
+        )
+
     if prior_reports:
-        if missing_primary_requirements(report, prior_reports):
-            return PrimaryEvidenceDecision(reasons=["prior_requirements_missing_from_main_closure"])
+        if missing := missing_primary_requirements(report, prior_reports):
+            return gap("prior_requirements_missing_from_main_closure", missing_requirements=missing)
     current_paths = {item.path for item in after.files}
     declared = set(report.dependency_paths) | set(report.affected_paths)
     covered = set().union(*(set(item.dependency_paths) for item in report.acceptance_items))
     if not declared <= current_paths or not set(changed) <= covered:
-        return PrimaryEvidenceDecision(reasons=["uncovered_changed_inputs"])
+        return gap(
+            "uncovered_changed_inputs",
+            missing_dependencies=sorted(set(changed) - covered),
+            unavailable_paths=sorted(declared - current_paths),
+        )
     check = VerificationCheck(
         name="acceptance",
         stage="review",
@@ -305,12 +326,14 @@ async def primary_evidence(
     candidates = await reusable_processes(
         parent, snapshot, identifiers=frozenset(report.process_ids)
     )
-    if report.process_ids and any(
-        identifier not in candidates
-        or candidates[identifier].get("execution_scope") != "readonly_snapshot"
+    unavailable = [
+        identifier
         for identifier in report.process_ids
-    ):
-        return PrimaryEvidenceDecision(reasons=["missing_scoped_process_evidence"])
+        if identifier not in candidates
+        or candidates[identifier].get("execution_scope") != "readonly_snapshot"
+    ]
+    if unavailable:
+        return gap("missing_scoped_process_evidence", unavailable_process_ids=unavailable)
     sources = await assigned_sources(parent)
     report, receipts = await validate_receipts(
         parent.journal.database,
@@ -339,8 +362,10 @@ async def primary_evidence(
     report = require_source_evidence(report, sources, inspections)
     if report.status != "passed":
         return PrimaryEvidenceDecision(reasons=["main_receipts_invalid"], rejected_report=report)
-    if check.requires_process and missing_execution_inputs(changed, after, candidates):
-        return PrimaryEvidenceDecision(reasons=["unexecuted_changed_inputs"])
+    if check.requires_process and (
+        unexecuted := missing_execution_inputs(changed, after, candidates)
+    ):
+        return gap("unexecuted_changed_inputs", missing_inputs=unexecuted)
     if requires_rendered_evidence(submission, changed) and not has_rendered_evidence(candidates):
         return PrimaryEvidenceDecision(reasons=["missing_rendered_evidence"])
     observed, _ = await observed_dependencies(

@@ -128,6 +128,7 @@ class VerificationStage:
     async def finalize(self, state: VerificationState) -> dict[str, Any]:
         from zeekagent.modules.agent.internal.runtime.primary_review_history import (
             primary_review_history,
+            recovery_reports,
         )
         from zeekagent.modules.agent.internal.runtime.primary_scope import latest_reviewed_snapshot
         from zeekagent.modules.agent.internal.runtime.primary_verification import (
@@ -221,7 +222,7 @@ class VerificationStage:
                 )
             )
             evidence, reasons = decision.evidence, decision.reasons
-            gap = collected.execution_gap
+            gap = collected.execution_gap or decision.collection_gap
             if gap and any(
                 gap["snapshot"].get(key) != snapshot.get(key)
                 for key in ("digest", "capture_config_digest", "input_paths")
@@ -233,21 +234,13 @@ class VerificationStage:
             # Return the actual judgment once through the existing repair authority.
             # An empty format-failure report has no concrete obligation to repair.
             # Independent admission limits and all snapshot/permission gates remain.
-            current_reports = {
-                **state["reports"],
-                **{
-                    check["name"]: {
-                        "name": check["name"],
-                        "report": decision.rejected_report.model_dump(mode="json"),
-                        "snapshot": snapshot,
-                        "verification_executor": "main",
-                        "invocation_id": self.parent.observer.invocation_id,
-                        "check_digest": content_digest(check),
-                    }
-                    for check in state["checks"]
-                    if decision.rejected_report is not None
-                },
-            }
+            current_reports = recovery_reports(
+                state["reports"],
+                state["checks"],
+                decision.rejected_report,
+                snapshot,
+                self.parent.observer.invocation_id,
+            )
             gate_recovery_rounds += 1
             state = {
                 **state,
@@ -269,7 +262,11 @@ class VerificationStage:
             "snapshot_digest": snapshot["digest"],
             "gate_recovery_rounds": gate_recovery_rounds,
             **(
-                {"preflight_gap": state["primary_execution_gap"]}
+                {
+                    "collection_gap"
+                    if state["primary_execution_gap"].get("reason")
+                    else "preflight_gap": state["primary_execution_gap"]
+                }
                 if state.get("primary_execution_gap")
                 else {}
             ),
