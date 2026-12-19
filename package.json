@@ -1,0 +1,32 @@
+{
+  "name": "zeekagent",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix StudioClient ci && npm --prefix StudioClient run setup:electron",
+    "start": "npm run desktop:dev",
+    "dev": "npm run desktop:dev",
+    "desktop:dev": "npm --prefix StudioClient run desktop:dev --",
+    "desktop:run": "npm --prefix StudioClient run desktop:run --",
+    "desktop:pack": "npm --prefix StudioClient run desktop:pack --",
+    "desktop:build": "npm --prefix StudioClient run desktop:build --",
+    "prepare:sidecar": "npm --prefix StudioClient run prepare:sidecar --",
+    "build": "npm --prefix StudioClient run build --",
+    "typecheck": "npm --prefix StudioClient run typecheck --",
+    "test": "npm --prefix StudioClient run test --",
+    "check:locales": "npm --prefix StudioClient run check:locales --",
+    "contracts": "npm --prefix StudioClient run contracts --",
+    "check:contracts": "npm --prefix StudioClient run check:contracts --",
+    "test:contracts": "npm --prefix StudioClient run test:contracts --",
+    "test:docs": "npm --prefix StudioClient run test:docs --",
+    "docs:index": "npm --prefix StudioClient run docs:index --",
+    "check:docs": "npm --prefix StudioClient run check:docs --",
+    "test:build": "npm --prefix StudioClient run test:build --",
+    "test:desktop-live": "npm --prefix StudioClient run test:desktop-live --",
+    "test:windows-package": "npm --prefix StudioClient run test:windows-package --",
+    "core:setup": "node scripts/core.mjs setup",
+    "core:dev": "node scripts/core.mjs serve",
+    "core:test": "node scripts/core.mjs test",
+    "core:cli": "node scripts/core.mjs cli",
+    "test:entry": "node --test scripts/entry.test.mjs"
+  }
+}
