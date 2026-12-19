@@ -107,6 +107,20 @@ def _public_tool(
             return first.model_copy(update={"name": alias, "args_schema": offer_revisions(schema)})
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
+    if alias == "run" and "run_validation" in tools:
+        from zeekagent.modules.agent.internal.runtime.verification_context import (
+            active_repair_checks,
+        )
+
+        fields = dict(schema["properties"])
+        fields.pop("remeasure", None)
+        if active_repair_checks():
+            fields["remeasure"] = {
+                "type": "boolean",
+                "description": "Force a fresh sample. Identical isolated unittest benchmark "
+                "commands can otherwise return the original successful measurement during repair.",
+            }
+        schema = {**schema, "properties": fields}
     if alias == "run" and local_references and "run_validation" in tools:
         field = {
             "type": "string",

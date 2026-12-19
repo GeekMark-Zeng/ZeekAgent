@@ -76,6 +76,10 @@ class ValidationInput(CommandInput):
     timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] | None = None
 
 
+class SimValidationInput(ValidationInput):
+    remeasure: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+
+
 class ValidationTools:
     permission_tool = "run_validation"
 
@@ -120,6 +124,7 @@ class ValidationTools:
         call: FileMutationCall,
         *,
         fixed_snapshot_id: str | None = None,
+        remeasure: bool = False,
     ) -> dict[str, JsonValue]:
         request = ValidationInput.model_validate(args)
         tools = self.tools
@@ -287,6 +292,26 @@ class ValidationTools:
                 _, verification_capture_digest = await PipelineSnapshots(
                     tools
                 ).capture_configuration(copy.workspace_id)
+                if (
+                    not remeasure
+                    and fixed_snapshot_id is None
+                    and scoped is not None
+                    and self.permission_tool == "run_validation"
+                    and tools.configuration.harness
+                    and tools.configuration.harness.compact_sim
+                    and tools.configuration.task_binding is None
+                    and verification_capture_digest == snapshot["capture_config_digest"]
+                ):
+                    from zeekagent.modules.agent.internal.runtime.sim_measurements import (
+                        retained_measurement,
+                    )
+
+                    retained = await retained_measurement(
+                        tools, snapshot, arguments, digest(), environment
+                    )
+                    if retained is not None:
+                        await self.authorize(arguments)
+                        return retained
                 previous = await self.service.operations.register(
                     call.logical_key,
                     {

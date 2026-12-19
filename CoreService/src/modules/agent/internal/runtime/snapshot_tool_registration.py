@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.modules.agent.internal.runtime.validation_tools import (
     VALIDATION_DESCRIPTION,
+    SimValidationInput,
     ValidationInput,
     ValidationTools,
 )
@@ -22,6 +23,8 @@ def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
     )
 
     validation = ValidationTools(tools)
+    policy = tools.configuration.harness
+    command_schema = SimValidationInput if policy and policy.compact_sim else ValidationInput
 
     async def run_validation(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
         copy = await tools.copy()
@@ -29,13 +32,15 @@ def register_snapshot_tools(tools: "FileToolMiddleware") -> None:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "Validation requires a prepared workspace.", 403
             )
-        return await validation.execute(arguments, copy, tools.files, call)
+        options = dict(arguments)
+        fresh = options.pop("remeasure", False)
+        return await validation.execute(options, copy, tools.files, call, remeasure=fresh)
 
     async def run_browser(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
         return await execute_browser(tools, arguments)
 
     for name, description, schema, handler in (
-        ("run_validation", VALIDATION_DESCRIPTION, ValidationInput, run_validation),
+        ("run_validation", VALIDATION_DESCRIPTION, command_schema, run_validation),
         ("run_browser", BROWSER_DESCRIPTION, BrowserScenarioInput, run_browser),
     ):
         tools.catalog.register(
