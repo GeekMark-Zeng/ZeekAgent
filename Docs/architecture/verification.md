@@ -26,6 +26,12 @@ reviewed: 2026-12-19
 
 Keep benchmarks separately runnable. For recognized unit tests in minimal mode, `test_sets.quick` omits measurement and `test_sets.benchmark` selects it. During automatic repair an identical isolated Python unittest measurement can return its existing successful receipt. Check `reused_measurement` and `new_process_started`. Request `remeasure=true` for a fresh sample. Mixed runs, changed input, failed receipts and independent review retain their own execution paths.
 
+### Starting directories and operation scope
+
+The [initial inventory](../../CoreService/src/modules/agent/internal/verification/verification_delta.py) distinguishes `empty_captured_subtrees` (existing directories with no captured children) from `absent_from_capture` (no entry or descendants captured). Disclosure requires a matching subtree grant and the same capture policy. Resume derives observations from the original snapshot. Missing entries cannot establish physical absence or authorship.
+
+[Operation counts](../../CoreService/src/modules/storage/internal/application/verification_history.py) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Counts cannot replace executed evidence or independent review.
+
 ### Progress in chat
 
 [Milestones](../../CoreService/src/modules/storage/internal/persistence/hyperagent/milestones.py) use persisted phase changes. The service checks the active assignment and emits a count for the first qualifying check, investigation or repair per generation. Notifications never supply a passing verdict. Explicit workspace reports and evidence-backed delivery remain separate.

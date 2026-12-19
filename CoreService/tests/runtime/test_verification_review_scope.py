@@ -147,13 +147,16 @@ async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_ob
     assert all(task.managed_by == "verification" for task in tasks)
 
 
-@pytest.mark.parametrize("occupied", [False, True])
-async def test_repair_review_knows_which_assigned_tree_started_empty(execution, tmp_path, occupied):
+@pytest.mark.parametrize("initial_tree", ["empty", "occupied", "absent"])
+async def test_repair_review_knows_which_assigned_tree_started_empty(
+    execution, tmp_path, initial_tree
+):
     session = await configure(execution, tmp_path, max_repairs=1)
     project = tmp_path / "project"
-    (project / "delivery").mkdir()
+    if initial_tree != "absent":
+        (project / "delivery").mkdir()
     (project / "unassigned").mkdir()
-    if occupied:
+    if initial_tree == "occupied":
         (project / "delivery" / "existing.md").write_text("pre-existing")
     path = "delivery/guide.md"
     revisions = iter(
@@ -192,8 +195,16 @@ async def test_repair_review_knows_which_assigned_tree_started_empty(execution, 
     assert followup["before"] == initial["after"]
     for context in (initial, followup):
         assert "unassigned" not in json.dumps(context)
-        if occupied:
+        if initial_tree == "occupied":
             assert "task_start" not in context
+        elif initial_tree == "absent":
+            observation = context["task_start"]
+            assert observation["snapshot"] == initial["before"]
+            assert observation["absent_from_capture"] == ["delivery"]
+            assert "empty_captured_subtrees" not in observation
+            assert observation["recorded_operations"]["file_edits"] == (
+                1 if context is initial else 2
+            )
         else:
             assert context["task_start"]["snapshot"] == initial["before"]
             assert context["task_start"]["empty_captured_subtrees"] == ["delivery"]

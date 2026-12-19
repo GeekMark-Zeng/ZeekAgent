@@ -25,7 +25,7 @@ reviewed: 2026-12-19
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-19 | fb5cb7e799e2 |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 290864976a2e |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-19 | 081149ba00d3 |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-19 | a2af557909ce |
 
 ## guides
 

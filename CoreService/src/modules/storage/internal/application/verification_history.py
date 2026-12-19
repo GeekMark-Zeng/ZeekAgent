@@ -77,18 +77,35 @@ def _operation_kind(operation: Operation, roots: set[str]) -> str | None:
     arguments = action.get("arguments")
     if not isinstance(arguments, dict) or not inside(target):
         return None
-    if action.get("tool") in ("write_file", "edit_file"):
+    if action.get("tool") in ("write_file", "edit_file") and isinstance(target, str):
         changes = action.get("changes")
+
+        def scoped_change(item: object) -> bool:
+            if not isinstance(item, dict):
+                return False
+            path = item.get("path")
+            if path == target:
+                return item.get("old_path") in (None, target)
+            # A first write can materialize its missing ancestors in the same receipt.
+            after = item.get("after_state")
+            return (
+                action.get("tool") == "write_file"
+                and isinstance(path, str)
+                and inside(path)
+                and target.startswith(path + "/")
+                and item.get("kind") == "add"
+                and item.get("old_path") is None
+                and item.get("before_state") is None
+                and item.get("before_hash") is None
+                and isinstance(after, dict)
+                and after.get("kind") == "directory"
+            )
+
         if (
             arguments.get("path") == target
             and isinstance(changes, list)
-            and changes
-            and all(
-                isinstance(item, dict)
-                and item.get("path") == target
-                and item.get("old_path") in (None, target)
-                for item in changes
-            )
+            and all(scoped_change(item) for item in changes)
+            and any(isinstance(item, dict) and item.get("path") == target for item in changes)
         ):
             return "file_edits"
     if (

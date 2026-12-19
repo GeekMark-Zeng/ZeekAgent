@@ -26,6 +26,12 @@ reviewed: 2026-12-19
 
 让基准可以单独运行。对极简模式识别的测试，`test_sets.quick` 可跳过测量，`test_sets.benchmark` 选择基准。自动补查或补修中，相同的隔离 Python unittest 基准可返回原有成功回执。检查 `reused_measurement` 与 `new_process_started`。确需新样本时使用 `remeasure=true`。混合执行、输入变化、失败回执和独立复核保留各自的执行路径。
 
+### 起始目录与操作范围
+
+[初始快照](../../CoreService/src/modules/agent/internal/verification/verification_delta.py)区分两种情况。`empty_captured_subtrees` 表示目录存在且没有捕获到子项。`absent_from_capture` 表示没有捕获到该路径或后代。仅向有对应子树授权的复核者提供，要求捕获策略一致。续跑从原始快照重新计算。缺少路径不能证明磁盘上没有文件，也不能证明原创性。
+
+[操作统计](../../CoreService/src/modules/storage/internal/application/verification_history.py)允许一次写入顺带创建其直属路径上的父目录。仍须有目标文件本身的记录。工作区根目录 Shell、未知效果、跨副本记录和越界输入都不能获得完整范围统计。统计不能代替执行证据或独立复核。
+
 ### 对话中的进展
 
 [阶段消息](../../CoreService/src/modules/storage/internal/persistence/hyperagent/milestones.py)来自已保存的阶段变化。服务核对当前派工归属，在每个运行代次首次满足核验、补查或修正条件时发送对应数量。通知本身不能作为通过证据。工作区主动汇报和正式交付分别处理。

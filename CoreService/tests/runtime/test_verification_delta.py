@@ -17,7 +17,7 @@ def trees(tmp_path, before, after):
 
 def test_starting_scope_needs_a_real_directory_without_captured_descendants(tmp_path):
     from zeekagent.modules.agent.internal.verification.verification_delta import (
-        empty_starting_trees,
+        initial_subtrees,
     )
 
     _, baseline, _ = trees(tmp_path, {"Lib/code.py": b"original"}, {})
@@ -26,7 +26,7 @@ def test_starting_scope_needs_a_real_directory_without_captured_descendants(tmp_
         directories=("lib", "docs", "docs/empty", "new", "untouched"),
     )
     changed = ["docs/a.txt", "absent/foo", "lib/doc", "new/guide.md", "top-level"]
-    assert empty_starting_trees(manifest, changed) == ["new"]
+    assert initial_subtrees(manifest, changed) == (["new"], ["absent"])
 
 
 @pytest.mark.parametrize("policy, kind", [("different", "subtree"), ("original", "file")])
@@ -126,3 +126,13 @@ def test_static_scope_guidance_preserves_explicit_execution_requirements():
     assert "requiring a lint command, browser or other execution remain binding" in guidance
     assert "missing required evidence for those instructions must be blocked" in guidance
     assert "retained_process_ids in the service-provided contract context" in guidance
+
+
+def test_missing_subtree_observation_is_limited_to_the_reviewers_grant():
+    from zeekagent.modules.agent.internal.verification.verification_delta import review_start
+
+    baseline = {"capture_config_digest": "original", "snapshot_id": "s0", "digest": "first"}
+    paths = [{"kind": "file", "path": "other/x"}, {"kind": "subtree", "path": "new"}]
+    fact = review_start(baseline, baseline, [], paths, ["new", "other"])
+    assert fact["absent_from_capture"] == ["new"]
+    assert "other" not in str(fact)

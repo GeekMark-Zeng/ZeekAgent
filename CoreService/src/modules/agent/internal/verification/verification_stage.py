@@ -29,7 +29,10 @@ from zeekagent.modules.agent.internal.verification.cli_transaction_evidence impo
     assigned_cli_entry,
 )
 from zeekagent.modules.agent.internal.verification.coverage_identity import coverage_context
-from zeekagent.modules.agent.internal.verification.primary_provenance import reviewer_start
+from zeekagent.modules.agent.internal.verification.primary_provenance import (
+    record_start,
+    reviewer_start,
+)
 from zeekagent.modules.agent.internal.verification.regression_coverage import (
     validate_regression_coverage,
 )
@@ -46,7 +49,6 @@ from zeekagent.modules.agent.internal.verification.verification_context import (
     verification_repair_scope,
 )
 from zeekagent.modules.agent.internal.verification.verification_delta import (
-    empty_starting_trees,
     evidence_instructions,
     parse_review_context,
     review_context,
@@ -1405,10 +1407,7 @@ class VerificationStage:
             )
         elif state.get("verification_status") == "continuing":
             initial["reports"] = state.get("verification_evidence", {}).get("checks", {})
-        # A resumed cursor cannot supply its own provenance. Reuse the verified inventory.
-        initial["empty_starting_trees"] = (
-            empty_starting_trees(before, changed) if initial["baseline"] == baseline else []
-        )
+        record_start(initial, baseline, snapshot, before, changed)
         if policy.get("strategy") == "goal" and self.settings.max_repairs == 3:
             self.max_repairs = initial["repairs"] + bool(self.settings.max_repairs)
         limit = verification_step_limit(len(checks), self.settings.max_repairs)

@@ -134,6 +134,9 @@ def ledger_item(name, path, action):
         "traversal",
         "other_generation",
         "moved_file",
+        "unrelated_directory",
+        "parent_only",
+        "replaced_parent",
         "shell",
         "unscoped",
     ],
@@ -169,6 +172,19 @@ async def test_operation_counts_require_the_entire_recorded_scope(defect):
         test["generation"] = 2
     elif defect == "moved_file":
         edit["normalized_action"]["changes"][0]["old_path"] = "outside/app.py"
+    elif defect in ("unrelated_directory", "parent_only", "replaced_parent"):
+        action = edit["normalized_action"]
+        action["tool"] = "write_file"
+        if defect == "parent_only":
+            action["changes"].clear()
+        action["changes"].append(
+            {
+                "kind": "add",
+                "path": "demo/unrelated" if defect == "unrelated_directory" else "demo",
+                "before_state": {"kind": "file"} if defect == "replaced_parent" else None,
+                "after_state": {"kind": "directory"},
+            }
+        )
     elif defect == "shell":
         test["normalized_action"]["tool"] = "run_shell"
     elif defect == "unscoped":

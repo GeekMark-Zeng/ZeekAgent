@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.modules.agent.internal.verification.verification_delta import (
-    empty_starting_trees,
+    initial_subtrees,
     review_start,
 )
 from zeekagent.modules.storage.api.verification_history import operation_scope_counts
@@ -38,9 +38,10 @@ async def primary_start(
 ) -> dict[str, Any] | None:
     from zeekagent.modules.agent.internal.tasks.task_scope_guard import current_scope
 
-    known = state.get("empty_starting_trees")
+    known = state.get("empty_starting_trees", [])
+    missing = state.get("absent_starting_trees", [])
     if (
-        not known
+        not (known or missing)
         or state["baseline"].get("input_paths") is not None
         or current.get("input_paths") is not None
         or parent.read_view is not None
@@ -49,18 +50,20 @@ async def primary_start(
         or not any(tool.name == "list_directory" for tool in parent.tools)
     ):
         return None
-    empty = set(known).intersection(empty_starting_trees(before, changed))
-    if not empty:
+    present, absent = initial_subtrees(before, changed)
+    empty = set(known).intersection(present)
+    unseen = set(missing).intersection(absent)
+    if not empty and not unseen:
         return None
     scope = await current_scope(parent)
     if not scope or scope.pending or not scope.restrictions:
         return None
     grants = [
         {"kind": "subtree", "path": root}
-        for root in sorted(empty)
+        for root in sorted(empty | unseen)
         if scope.permits(root, "create", recursive=True, fold_exclusions=True)
     ]
-    start = review_start(state["baseline"], current, sorted(empty), grants)
+    start = review_start(state["baseline"], current, sorted(empty), grants, sorted(unseen))
     if not start:
         return None
     return await with_recorded_operations(parent, start, require_listing=True)
@@ -70,7 +73,11 @@ async def reviewer_start(
     parent: "FileToolMiddleware", state: "VerificationState", read_paths: list[dict[str, str]]
 ) -> dict[str, Any] | None:
     start = review_start(
-        state["baseline"], state["snapshot"], state.get("empty_starting_trees", []), read_paths
+        state["baseline"],
+        state["snapshot"],
+        state.get("empty_starting_trees", []),
+        read_paths,
+        state.get("absent_starting_trees", []),
     )
     if (
         not start
@@ -90,14 +97,17 @@ async def with_recorded_operations(
     parent: "FileToolMiddleware", start: dict[str, Any], *, require_listing: bool
 ) -> dict[str, Any] | None:
     """Only enrich verified roots. Existing reviewer grants can still show the initial tree."""
-    for path in start["empty_captured_subtrees"]:
+    roots = set(start.get("empty_captured_subtrees", [])) | set(
+        start.get("absent_from_capture", [])
+    )
+    for path in sorted(roots):
         try:
             await parent.authorize("list_directory", {"path": path})
         except ServiceError as exc:
             if exc.code == ErrorCode.PERMISSION_DENIED:
                 return None if require_listing else start
             raise
-    counts = await recorded_scope(parent, set(start["empty_captured_subtrees"]))
+    counts = await recorded_scope(parent, roots)
     if counts:
         start["recorded_operations"] = {
             **counts,
@@ -105,3 +115,21 @@ async def with_recorded_operations(
             "these subtrees. Counts do not establish test success, all reads or acceptance.",
         }
     return start
+
+
+def record_start(
+    initial: "VerificationState",
+    baseline: dict[str, Any],
+    snapshot: dict[str, Any],
+    before: FileManifest,
+    changed: list[str],
+) -> None:
+    # A resumed cursor cannot supply its own provenance. Reuse the verified inventory.
+    full = (
+        initial["baseline"] == baseline
+        and baseline.get("input_paths") is None
+        and snapshot.get("input_paths") is None
+    )
+    initial["empty_starting_trees"], initial["absent_starting_trees"] = (
+        initial_subtrees(before, changed) if full else ([], [])
+    )
