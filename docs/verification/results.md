@@ -1,11 +1,41 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # A meeting-room booking system
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md)
+
+## Automatic closure in ordinary mode · 2026-12-20
+
+**Formal verification passed 20/20 and HyperAgent closed the objective.** A new conversation in the Windows production build `4fc3b38` dispatched the [original task](../../evals/scenarios/meeting-room.json) to an empty `sundial-1220a` directory in ZeekTest. Only the directory name changed. Both roles used OpenAI `gpt-6.1-terra` with minimal execution in the workspace, workspace write access and ordinary verification. One workspace confirmation, one message, one objective and one work order. No follow-up prompts, manual retries or previous scores were used. The original workspace defaults were restored after the execution settings were frozen.
+
+| Metric | 1219g | 1220a |
+| --- | ---: | ---: |
+| Submission to workspace completion | 13m43s | 10m05s |
+| Successful tool requests | 59/61 | 42/42 |
+| Successful child process exits | 11/14 | 8/10 |
+| Repeated reads of the same source and range | 6/33 | 0/17 |
+| Formal repair phases | 3 | 0 |
+| Workspace model requests | 50 | 35 |
+| Tokens including coordination | 1,410,339 | 862,554 |
+| Cached workspace input | 33.19% | 17.26% |
+| Formal acceptance | 18/21 | 20/20 |
+
+Elapsed time fell by 26.5% and token usage by 38.8%. Cache share declined by 15.93 percentage points. Workspace usage was 860,640 tokens and coordination used 1,914. The two runs produced different programs and check sets. This single pair cannot establish causation. Although the formal repair phase was skipped, one evidence recovery strengthened the rescheduling test and updated the README. A test and an additional probe each encountered Windows cleanup errors from unclosed SQLite connections. Both were corrected automatically. A successful tool request does not guarantee a zero process exit code.
+
+### Evidence behind the verdict
+
+- **First independent review.** 18/19. Passages 1, 2 and 8 had no assigned observations and remained blocked. Dispatch, initial inventory and recorded scope were visible in the initial context. The combined correction form omitted these structured facts, dependency paths and the summary. Post-run fixes retain them in that form and citation-only corrections. Previously empty references remain invalid.
+- **Second independent review.** 20/20. The reviewer cited the original assignment as one item. The validated record includes the directory, four files and two execution receipts. The full report has three receipts and one source inspection. This live run completed before the additional closing review was needed. It used a direct citation for the final original rather than the new per-item passage IDs. Offline regressions exercised passage references, rejection of gaps, admission after two reviews and refusal by the final reviewer.
+- **Client.** Without refreshing, Studio reported four edited files around second 282 and one outstanding check around second 392. Delivery arrived around second 606. Navigation worked in both directions. The latest of 16 checkpoints showed 20 passes. The original condensed reply omitted the launch command. The fix reserves a short launch line, keeps measurement scope and excludes version digits in code spans from test result detection.
+- **Independent audit.** All 13 functional tests, 1,100 operations with as many retries, 110 day queries, 50 independent process races and a four-table restart comparison passed. Fullwidth and Arabic-Indic years were rejected. The last possible date was queryable. No separate edits to the project were needed.
+- **Benchmark.** Seed 1220, all 10,000 bookings committed. Runs took 21.301, 21.332 and 21.782 seconds. Source changed before the second. The third reused the same closed inputs but the model explicitly requested `remeasure=true`. The last rate was 459.09 bookings/s, consistent across README, receipt and final message. This measures single-process implementation and SQLite commit time, excluding CLI startup and concurrency. This sample used default SQLite journaling. The previous sample used WAL and `synchronous=NORMAL`. These rates cannot measure ZeekAgent performance.
+
+Run `python -B sundial.py --help` in the project directory for usage. Post-run changes were checked locally with preserved records, with no further paid requests. See the [acceptance rules](../architecture/verification.md).
+
+The final build `a2594ac` passed four package checks, 16 sidecar tests and type checking of 1,639 source files. A read-only replay preserved all 19 observations from the first review and confirmed the four delivered files matched the accepted snapshot. After restarting Studio, the same conversation showed the entry point and the measured result together.
 
 ## Shared storage and acceptance evidence · 2026-12-19
 
