@@ -38,6 +38,21 @@ async function document(root, path, title, status = "current", body = "") {
   return target;
 }
 
+test("bilingual catalogs reject missing translations and check both repository landing pages", async (t) => {
+  const root = await fixture(t);
+  await writeFile(join(root, "README.md"), "[Guide](Docs/start.md)");
+  await writeFile(join(root, "README.zh-CN.md"), "[Guide](Docs/start.zh-CN.md)");
+  await document(root, "start.md", "Start");
+  await assert.rejects(runDocumentationIndex(root), /start.zh-CN.md/);
+  await document(root, "start.zh-CN.md", "Localized guide");
+  await runDocumentationIndex(root);
+  const zh = await readFile(join(root, "Docs/INDEX.zh-CN.md"), "utf8");
+  assert.match(zh, /Localized guide/);
+  assert.doesNotMatch(zh, /\[Start\]/);
+  await writeFile(join(root, "README.zh-CN.md"), "![Image](absent.png)");
+  await assert.rejects(runDocumentationIndex(root, { check: true }), /absent.png/);
+});
+
 test("expired documents appear only in the separate archive catalog", async (t) => {
   const root = await fixture(t);
   await document(root, "execution.md", "Execution policy");

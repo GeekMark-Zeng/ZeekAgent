@@ -1,0 +1,41 @@
+---
+status: current
+reviewed: 2026-12-19
+---
+
+# Coordinate several workspaces
+
+[简体中文](hyperagent.zh-CN.md) · [Handbook](../README.md)
+
+Use a workspace session for a change confined to one project. Use HyperAgent when you want to discuss a plan, delegate or combine work. A conversation can contain several goals with separate acceptance records.
+
+~~~mermaid
+flowchart LR
+  U[One request] --> H[HyperAgent]
+  H --> A[API workspace]
+  H --> B[Web workspace]
+  A --> C[Findings with links]
+  B --> C
+  C --> H
+~~~
+
+### Try a read-only release check
+
+> Have API check the order response and Web check the checkout page. Keep both read-only. Report any field mismatches and show where each side reads or writes the field.
+
+Register the two folders first. Check **Task settings** beside the composer. Permission and Goal choices apply to new tasks. A follow-up keeps its existing scope. Confirm the exact folder when several names match.
+
+| Message | Expected route |
+| --- | --- |
+| What would option two cost? | Discussion |
+| Follow up on this task and check empty orders. | Append to the same goal, even after delivery |
+| Continue. | Clarify if the intended action is ambiguous |
+| Start a separate task for exports. | New goal |
+
+Right-click a message to reply to it. Click the quote to return. A quote gives context without expanding permissions.
+
+### Read progress
+
+A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
+
+Independent work may run concurrently within capacity and workspace limits. Dependent work waits for its input. An ordinary execution summary can contain unfinished work. Check [formal acceptance](../architecture/verification.md) for an explicit review, Goal or a handoff.

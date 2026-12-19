@@ -10,7 +10,7 @@ import {
   rm,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
 async function fixture(t) {
@@ -24,6 +24,7 @@ async function fixture(t) {
   const script = join(studio, "scripts/generate-contracts.mjs");
   await mkdir(join(studio, "scripts"), { recursive: true });
   await mkdir(join(docs, "openapi"), { recursive: true });
+  await writeFile(join(docs, "schema-notes.zh-CN.json"), JSON.stringify({ "State | outcome": "\u72b6\u6001\u4e0e\u7ed3\u679c" }));
   await copyFile(
     new URL("../scripts/generate-contracts.mjs", import.meta.url),
     script,
@@ -77,22 +78,18 @@ test("contract generation writes the operation catalog into centralized document
   assert.equal(checked.status, 0, checked.stderr);
 });
 
-test("generated model references resolve annotations in the separate archive", async (t) => {
-  const { docs } = await fixture(t);
-  const archived = resolve(
-    docs,
-    "../../archive/history/contracts/api-models-annotated.md",
-  );
-  await mkdir(dirname(archived), { recursive: true });
-  await writeFile(archived, "# Historical annotations\n");
-  const body = await readFile(join(docs, "api-models.md"), "utf8");
-  const target = body.match(/\[historical evidence\]\(([^)]+)\)/)?.[1];
-  assert.ok(
-    target,
-    "The generated reference must identify its archived evidence.",
-  );
-  assert.equal(resolve(docs, target), archived);
-  await access(resolve(docs, target));
+test("both reference languages link to their counterpart and contain the same contract", async (t) => {
+  const { docs, run } = await fixture(t);
+  for (const name of ["api-models", "operations"]) {
+    const english = await readFile(join(docs, name + ".md"), "utf8");
+    const chinese = await readFile(join(docs, name + ".zh-CN.md"), "utf8");
+    assert.ok(english.includes("(" + name + ".zh-CN.md)"));
+    assert.ok(chinese.includes("(" + name + ".md)"));
+    assert.doesNotMatch(english + chinese, /archive\//);
+    assert.match(chinese, /[\u4e00-\u9fff]/);
+  }
+  await writeFile(join(docs, "operations.zh-CN.md"), "Out of date");
+  assert.notEqual(run("--check").status, 0);
 });
 
 test("contract generation still detects changes in the authoritative API contract", async (t) => {
@@ -136,6 +133,9 @@ test("model documentation includes contract fields and detects generated referen
   assert.match(body, /\| generation \| no \|/);
   assert.match(body, /State \\\| outcome/);
   assert.match(body, /minimum.*1/);
+  const localized = await readFile(join(docs, "api-models.zh-CN.md"), "utf8");
+  assert.match(localized, /\u72b6\u6001\u4e0e\u7ed3\u679c/);
+  assert.match(localized, /minimum.*1/);
   await writeFile(reference, body.replace("State", "Changed"));
   const checked = run("--check");
   assert.notEqual(checked.status, 0);

@@ -7,6 +7,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = resolve(root, "../Docs/reference/api/openapi/openapi.json");
 const raw = await readFile(source, "utf8");
 const spec = JSON.parse(raw);
+const translations = JSON.parse(await readFile(resolve(root, "../Docs/reference/api/schema-notes.zh-CN.json"), "utf8"));
+function description(source, zh) {
+  if (!zh || !source) return source;
+  const translated = Object.hasOwn(translations, source) && translations[source];
+  if (typeof translated !== "string" || !translated.trim())
+    throw new Error(`Missing Chinese API description: ${source.slice(0, 100)}`);
+  return translated;
+}
 const check = process.argv.includes("--check");
 const changed = [];
 async function output(name, content) {
@@ -181,8 +189,6 @@ await output(
     })
     .join("\n")}\n}\nexport type OperationId = keyof Operations;\n`,
 );
-const coverage = `---\nstatus: current\nreviewed: 2026-10-28\n---\n\n# CoreService HTTP operation inventory\n\nGenerated from OpenAPI ${spec.info.version}; ${operations.length} operations, ${Object.keys(spec.paths).length} paths, ${schemas.length} models.\n\nThis catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).\n\n| Operation | Method | Path | Group |\n|---|---|---|---|\n${operations.map((o) => `| <a id="${o.id.toLowerCase()}"></a>${o.id} | ${o.method} | \`${o.path}\` | ${o.group} |`).join("\n")}\n`;
-await output("../Docs/reference/api/operations.md", coverage);
 function tableText(value) {
   return String(value).replaceAll("|", "\\|").replace(/\r?\n/g, " ");
 }
@@ -213,45 +219,56 @@ function fieldNotes(schema) {
   }
   return tableText(notes.join("; "));
 }
-const modelReference = [
-  "---",
-  "status: current",
-  "reviewed: 2026-10-28",
-  "---",
-  "",
-  "# CoreService API model reference",
-  "",
-  `Generated from OpenAPI ${spec.info.version}; ${schemas.length} models. Do not edit this generated reference.`,
-  "",
-  'Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.',
-  "",
-  "Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../archive/history/contracts/api-models-annotated.md).",
-  "",
-];
-for (const [name, schema] of schemas) {
-  modelReference.push(`## ${name}`, "");
-  if (schema.description) modelReference.push(schema.description, "");
-  if (!schema.properties) {
-    modelReference.push(`Type: \`${tableText(typeOf(schema))}\`.`, "");
-    continue;
+function directory(name, title, zh, entries, key, render) {
+  const locale = zh ? "[English](" + name + ".md)" : "[\u7b80\u4f53\u4e2d\u6587](" + name + ".zh-CN.md)";
+  const guide = zh ? "[\u63a5\u53e3\u6307\u5357](api-reference.zh-CN.md)" : "[API guide](api-reference.md)";
+  const lines = ["---", "status: current", "reviewed: 2026-12-19", "---", "", "# " + title, "",
+    locale + " \u00b7 " + guide + " \u00b7 [OpenAPI " + spec.info.version + "](openapi/openapi.json)", "",
+    zh ? "\u70b9\u51fb\u5c55\u5f00\u3002\u5b57\u6bb5\u540d\u3001\u7c7b\u578b\u548c\u7ea6\u675f\u952e\u4e0e\u673a\u5668\u5951\u7ea6\u4e00\u81f4\uff0c\u5b8c\u6574\u6761\u4ef6\u89c1 OpenAPI\u3002"
+      : "Expand a group below. See the OpenAPI contract for complete conditions.", ""];
+  for (const [label, group] of Object.entries(Object.groupBy(entries, key))) {
+    lines.push(`<details>\n<summary>${label} \u00b7 ${group.length}</summary>\n`);
+    render(lines, group);
+    lines.push("", "</details>", "");
   }
-  modelReference.push(
-    `Additional properties: ${json(schema.additionalProperties ?? true)}. Conditional definitions: ${["allOf", "oneOf", "anyOf", "if", "dependentSchemas"].filter((key) => Object.hasOwn(schema, key)).join(", ") || "none"}.`,
-    "",
-    "| Field | Required | Type | Description / constraints |",
-    "|---|---|---|---|",
-  );
-  for (const [field, value] of Object.entries(schema.properties)) {
-    modelReference.push(
-      `| ${tableText(field)} | ${schema.required?.includes(field) ? "yes" : "no"} | \`${tableText(typeOf(value))}\` | ${fieldNotes(value)} |`,
-    );
-  }
-  modelReference.push("");
+  return output("../Docs/reference/api/" + name + (zh ? ".zh-CN.md" : ".md"), lines.join("\n"));
 }
-await output(
-  "../Docs/reference/api/api-models.md",
-  modelReference.join("\n").trimEnd() + "\n",
-);
+
+for (const zh of [false, true]) {
+  const routes = Object.keys(spec.paths).length;
+  const title = zh ? `HTTP \u63a5\u53e3 \u00b7 ${operations.length} \u4e2a\u64cd\u4f5c \u00b7 ${routes} \u6761\u8def\u5f84`
+    : `HTTP \u00b7 ${operations.length} operations \u00b7 ${routes} paths`;
+  await directory("operations", title, zh, operations, o => o.group, (lines, group) => {
+    lines.push(zh ? "| \u64cd\u4f5c | \u65b9\u6cd5 | \u8def\u5f84 |" : "| Operation | Method | Path |", "|---|---|---|");
+    for (const o of group) {
+      lines.push(`| <a id="${o.id.toLowerCase()}"></a>${o.id} | ${o.method} | \`${o.path}\` |`);
+    }
+  });
+  const heading = zh ? `\u5b57\u6bb5\u7d22\u5f15 \u00b7 ${schemas.length} \u4e2a\u6a21\u578b` : `Fields \u00b7 ${schemas.length} models`;
+  await directory("api-models", heading, zh, schemas, ([name]) => name[0].toUpperCase(), (lines, group) => {
+    for (const [name, schema] of group) {
+      lines.push(`## ${name}`, "");
+      if (schema.description) lines.push(description(schema.description, zh), "");
+      if (!schema.properties) {
+        lines.push((zh ? "\u7c7b\u578b " : "Type ") + "\x60" + tableText(typeOf(schema)) + "\x60", "");
+        continue;
+      }
+      const extra = json(schema.additionalProperties ?? true);
+      const conditions = ["allOf", "oneOf", "anyOf", "if", "dependentSchemas"].filter(k => Object.hasOwn(schema, k));
+      lines.push(zh ? `\u989d\u5916\u5c5e\u6027 \`${extra}\` \u00b7 \u6761\u4ef6 ${conditions.join(", ") || "\u65e0"}`
+        : `Additional properties \`${extra}\` \u00b7 Conditions ${conditions.join(", ") || "none"}`, "",
+        zh ? "| \u5b57\u6bb5 | \u5fc5\u586b | \u7c7b\u578b | \u8bf4\u660e\u4e0e\u7ea6\u675f |" : "| Field | Required | Type | Description and constraints |",
+        "|---|---|---|---|");
+      for (const [field, value] of Object.entries(schema.properties)) {
+        const required = schema.required?.includes(field);
+        const marker = zh ? (required ? "\u662f" : "\u5426") : (required ? "yes" : "no");
+        const notes = fieldNotes({ ...value, description: description(value.description, zh) });
+        lines.push(`| ${tableText(field)} | ${marker} | \`${tableText(typeOf(value))}\` | ${notes} |`);
+      }
+      lines.push("");
+    }
+  });
+}
 if (changed.length)
   throw new Error(`Generated contract drift: ${changed.join(", ")}`);
 console.log(

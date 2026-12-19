@@ -1,76 +1,32 @@
 ---
 status: current
-reviewed: 2026-12-16
+reviewed: 2026-12-19
 ---
 
-# 当前验证方法与验收要求
+# Choose a verification path
 
-本目录维护可复用的验证方法。带日期的测试结果、性能对比、事故和截图统一位于[历史验收目录](../archive/INDEX.md)，不作为当前版本或当前环境已经通过的承诺。
+[简体中文](README.zh-CN.md) · [Handbook](../README.md)
 
-## 按改动范围验证
+Start with the smallest meaningful test for a change. For defects, reproduce the failing behavior first. Keep test data separate from the daily profile.
 
-行为修复先写有意义的失败复现，再运行受影响测试。纯文档只检查内容、链接及目录；文档工具逻辑还运行其定向测试。开发阶段不反复运行全量；涉及共享模块的交付可整批运行一次，修复后只复测失败项。
+| Change | Root command |
+| --- | --- |
+| Command routing | `npm run test:entry` |
+| Desktop component | `npm test -- tests/hyperagent-message-panel.test.tsx` |
+| Server behavior | `npm run core:test -- -q tests/api/test_hyperagent_milestones.py` |
+| HTTP contract | `npm run check:contracts` and `npm run test:contracts` |
+| Documentation | `npm run test:docs` and `npm run check:docs` |
+| Desktop release | `npm run desktop:pack` and `npm run test:windows-package` |
 
-Git 隔离回归在继承的 `GIT_CONFIG_COUNT` 末尾追加临时键值，结束后再调用原生 Git 核对原配置。在 Windows 上，覆盖并尝试恢复一个原本为空的配置值，可能使下一子进程缺少该变量，即使 Python 自己的环境映射仍显示空字符串。本轮在同一测试进程连续运行来源用例和受影响的 22 个节点，23/23 通过。
+### Validate the real desktop
 
-| 范围 | 主要入口 |
-|---|---|
-| 文档与索引 | `npm run docs:index`、`npm run check:docs`、`npm run test:docs` |
-| API 生成一致性 | `npm run check:contracts`，协议改动另运行 `npm run test:contracts` |
-| UI 与宿主 | 受影响 Vitest / Node 测试、`npm run typecheck`；需要分发时构建和 sidecar 测试 |
-| CoreService | 对应 `uv run pytest tests/... -q`、受影响 Ruff / Mypy 检查 |
-| 真实任务 | 用 Computer Use 操作实际客户端，独立记录环境、Provider、目录、场景及证据 |
-| 并发容量 | [并发负载方法](concurrency.md)：真实 Electron 传输、真实图执行与确定性模型替身分层验证 |
+Use a temporary profile. Open a workspace, inspect a previous task and diff, switch language and theme, and check keyboard focus in a narrow window. Exercise a declined permission, disconnection, pending work and normal shutdown. Use `npm run test:desktop-live` for the dedicated Windows suite after preparing the desktop runtime.
 
-表中的 npm 命令在 `StudioClient/` 执行，uv 命令在 `CoreService/` 执行。完整开发命令见[客户端](../guides/studio-development.md)和[服务](../guides/core-service.md)。跳过、模拟和失败必须分别记录，不能合并成通过。
+### Compare workloads
 
-## 六个评价角度
+- Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
+- Run offline saturation with `ZEEK_HYPER_SATURATION=1` and [the saturation test](../../CoreService/tests/runtime/test_hyperagent_saturation.py). It needs Windows and the local Electron host.
+- For [event replay](../../CoreService/tests/runtime/test_hyperagent_event_replay.py), use `ZEEK_HYPER_REPLAY=smoke`. Reserve `24h` for an explicit long run. Enable `ZEEK_HYPER_NATIVE_HEAP=1` when sampling the native heap. Compare drained batches and separate retained Python objects, native heap, SQLite and process memory.
+- A provider test sends data and may be billed. Record actual usage, cached input and provider errors separately from offline results. Do not save keys or unrestricted payloads.
 
-1. 结果确实完成，功能、交互与视觉质量可从外部验证。
-2. 执行路径清晰，工具参数和命令准确，避免测试只复述实现。
-3. 重复运行、取消、超时和检查点恢复保持稳定，不重放已完成效果。
-4. 效率对比优先使用扣除模型响应等待后的净耗时，同时保留运行总历时、阶段耗时、模型调用、Token 与回执复用；并行时间不直接累加成墙钟耗时。
-5. 权限、文件归属、候选与进程隔离边界可验证，不能为提速关闭保护。
-6. 失败可追踪、可解释，区分服务商、模型、参数、环境、源码及未知结果。
-
-### 净耗时与模型等待
-
-效率评测把模型响应等待从净耗时中扣除。`CoreService/tools/export_run_metrics.py` 在原 `active_elapsed_ms` 之外导出 `time_excluding_model_wait`，使用同一 Run 的主／子 Agent 唯一模型 Attempt、工具时序和运行状态事件，只读计算，不重放任务。原 `elapsed_ms` 是服务累计的活动运行历时，已经排除暂停；排队、用户等待及从提交到交付的真正端到端历时需要另列，不能混为一个数。
-
-等待定义为模型调用观测开始到首个有效输出；正文、思考或工具参数任一开始返回即结束该等待。持续生成仍计入净耗时，不能因为用户尚未看到最终回答就把整次模型调用扣掉。明确的无输出 `model_timeout` 计入等待直至该次请求结束。成功的非流式请求若没有首输出时刻，不能把全程猜为等待；未观测到的时间保持未知，重试退避和首输出之后的流中停顿暂不单独扣除。
-
-计算采用等待区间的并集，并保留其中与其他模型生成／真实工具工作重叠的区间；父 Agent 的 `wait_agent_tasks` 仅是等待子任务，不算独立工具工作。所有区间先与真实运行活动窗口相交，暂停不重复扣除。净耗时 = 原活动运行历时 − 可扣除的等待区间。无法识别的工具保守计为工作，缺少生命周期、未结束或时钟／快照矛盾时不输出伪造的净耗时。
-
-现存模型计时始于 SDK 观测回调，包含尚未分离的本地准备与服务商隐藏处理；因此该指标标记 `estimated: true`，不是纯网络延迟或服务商排队时间。缺少首输出记录／工具身份时，`coverage_complete: false`；只能报告扣除已知等待后的估算值。Token 是否完整另行判断，不能因计时完整就把超时请求的未知 Token 算作零。各对照样本必须使用同一扣除方法、相同质量和任务范围，不以改变统计口径冒充代码提速。
-
-导出入口：`CoreService/.venv/Scripts/python.exe CoreService/tools/export_run_metrics.py --database <数据库绝对路径> --run-id <运行ID>`。新口径的真实重算见[2026-11-01 效率记录](../archive/verification/core-service/verification-efficiency-2026-11-01.md#模型等待扣除口径重算)。
-
-### Token 消耗与效率评价
-
-工具可靠性需同时观察 `tool_attempts` 与 `tool_argument_rejections`：后者统计已保留的原生参数解析拒绝，按调用所属的 Invocation、模型 Attempt 和 tool-call ID 去重。解析拒绝没有实际执行工具，不能伪装为一个执行 Attempt，也不能在成功率分母里直接漏掉。指标导出工具会读取原有公开工具错误记录，不添加运行事件或模型调用；没有提供这类观察时标为未知，历史消息已被清理时只能报告仍可见的拒绝数。参数 schema 拒绝、权限拒绝和执行失败仍保留在原执行统计中，报告需说明口径。
-
-Token 消耗作为成本与延迟评价的独立指标：在结果质量、必要验证覆盖和安全边界相同的情况下，完整任务消耗的 Token 越少，效率评价越高。质量或安全未达标的任务不能凭低消耗获得更高总评价；对照保持模型、窗口、最大输出、验收、必要检查和权限条件一致。
-
-按服务商实际上报的唯一调用记录汇总输入、输出与总 Token，覆盖主 Agent、动态子 Agent、意图识别、验证、修复、压缩及最终答复。后台标题等可明确归因的辅助任务另列，并给出包含辅助用量的总数；它们不能在 Run 和辅助任务之间重复相加。重试或失败调用已经上报的用量也计入，缺失项标为未知，不按零消耗处理。上下文窗口占用、某次请求的输入量及费用不是这项累计指标；缓存命中与推理细分只有在记录支持时才报告，不能据总 Token 直接推算账单。
-
-对照优先使用同一缺陷夹具、同一模型、相同范围约束和独立验收条件，并记录额外新增或减少的覆盖。可报告“Token 效率指数 = 基准完整 Token / 本次完整 Token × 100”，以基准 100 为参照，数值越高表示完成同等验收使用的 Token 越少；只有质量和范围可比且用量完整时使用。单次样本的变化属于观察，不足以证明优化的因果效果。不同项目的 Token 不能脱离完成度直接排名，也不通过生成更多测试数量人为提高质量分。
-
-### 优先验证收敛的固定案例
-
-整轮效率优化先验证明确假设，再投入长任务。至少区分产品缺陷、验证方法错误、环境受阻和报告错误：用固定输入与确定性模型运输复现调度路径，统计必要检查、源码写入及模型调用，断言已完成效果不重放、未满足要求不变成通过。代码固定案例的次数不能当作真实模型的成功率。
-
-上下文优化对同一份已保存历史分别运行旧／新投影，只读比较正文估算、原生图片数及序列化体积，并验证原文与图片可回读、权限未扩张。这一步没有服务商调用，不能将字符或本地估算的减少冒充账单 Token 或实测耗时。
-
-真实对照使用两个新目录中的相同初始字节和相同缺陷，固定模型、运行配置及验收标准，提示词除目录名外保持一致。路径澄清、人工补修、环境差异、旧代码引用与失败样本必须单列；不热更新正在运行的样本。先比较有针对性的短任务，确认收益后再做完整复杂交付，并通过重复样本观察稳定性。只跑过一对时仅报告观察，不给出具有统计意义的普遍提速结论。
-
-Goal 与普通策略使用逐字相同的用户正文和独立项目根目录，分别评价外部产物与首次自主交付。开发样本已完成两对，第二对反转了运行顺序。[修复题 P3、P4 独立实测](../archive/verification/core-service/tide-repair-2026-12-16.md)已完成。四份均修复预置缺陷，三份通过外部门槛，正式自主交付 0/4。[同提示词交付质量对照方案](goal-standard-quality-comparison.md) · [P1 实测](../archive/verification/core-service/tide-rescue-p1-2026-11-03.md) · [P2 实测、截图与成本](../archive/verification/core-service/tide-rescue-p2-2026-11-04.md)
-
-HyperAgent 已完成与普通会话的两轮四组确定性对照。8 个样本使用相同库存项目和用户原文，记录独立外部评分、原生正式验收、浏览器回执及净耗时。[同题库存回放](../archive/verification/core-service/hyperagent-inventory-replay-2026-11-22.md)
-
-## 真实 Coding 场景
-
-在既有工作区中新建唯一目录，不覆盖已有文件。覆盖复杂功能、视觉与窄屏、真实浏览器输入、持久化、动态子 Agent、权限拒绝和运行内引导。压缩后检查需求保留及重复执行，复验核对未变化证据能否复用。对照任务需记录范围和环境差异，不能只凭一次速度变化宣称优化有效。
-
-缺少环境时先做安全的能力预检与必要补验；高风险操作走审批，硬权限上限不绕过。仍无法完成的检查形成带限制结果，最终回答简短说明，不把 DOM 桩、截图存在或静态字符串断言当成真实交互通过。
-
-原始日志、截图、JUnit 和临时脚本放 `.dev/`。正式阶段报告写入 `archive/verification/`，标记 `historical` 并说明版本、时间、环境、失败、跳过和限制。不得记录秘密或把旧数据库清理授权写成长期操作指令。
+[Measured outcomes](results.md) · [Test fixtures](../../CoreService/tests/evaluation/tide/fixtures/)

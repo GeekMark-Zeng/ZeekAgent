@@ -1,83 +1,32 @@
 ---
 status: current
-reviewed: 2026-12-16
+reviewed: 2026-12-19
 ---
 
-# 文档目录与维护规则
+# Maintain the handbook
 
-正式项目说明统一放在根目录 `Docs/`。现行正文解释源码已有行为，计划只说明尚未实现的事项；被替代内容和日期限定的证据集中放入一个归档目录。
+[简体中文](STRUCTURE.zh-CN.md) · [Handbook](README.md)
 
-```text
-Docs/
-├── README.md                   文档中心
-├── START_HERE.md               按阅读目的组织的当前入口
-├── INDEX.md                    自动生成的现行文档与计划目录
-├── STRUCTURE.md                本规则
-├── overview/                   当前能力与项目结构
-├── design/                     当前架构、执行边界和品牌规范
-├── guides/                     使用、开发、部署和运维
-├── implementation/             当前源码机制，按服务和客户端分类
-├── reference/                  API、IPC、第三方依赖及机器契约
-├── verification/               当前验收方法与要求，不存放阶段结果
-├── roadmap/                    现行路线决策、范围与来源
-└── archive/
-    ├── INDEX.md                独立的历史与过期文档目录
-    ├── legacy-documentation-home.md
-    ├── design/                 已替代的设计、讨论和调查
-    ├── guides/                 旧使用说明
-    ├── implementation/         已替代的实现说明
-    ├── reference/              旧契约解说与证据
-    ├── roadmap/                已完成或被替代的计划
-    ├── verification/           有日期边界的验收、事故和截图
-    └── history/                原时间线、实施日志和历史台账
-```
+| Destination | Content |
+| --- | --- |
+| `guides/` | Procedures, prerequisites and checks |
+| `architecture/` | Component boundaries and execution rules |
+| `reference/` | API sources, generated reference, IPC and dependencies |
+| `verification/` | How to reproduce checks and interpret samples |
+| `roadmap/` | Decisions with stable identifiers |
+| `assets/` | Reviewed screenshots with example data |
 
-## 状态与权威性
+### Update a page
 
-每篇文章必须带 `status`、`reviewed: YYYY-MM-DD` front matter 和一级标题。`reviewed` 是本页内容最后核对的日期，不是所有功能重新测试的日期。
+1. Pair `topic.md` in English with `topic.zh-CN.md` in Simplified Chinese in the same folder. Match scope and examples. Link directly to the other version and to the localized handbook.
+2. Give each page one H1 and front matter with `status` and `reviewed`. Use `current` or `planned` for active pages and an ISO date. Keep only relevant supporting records under `archive/`.
+3. Prefer a short example, diagram or decision table. Replace outdated instructions. Keep test inputs with tests and temporary logs out of published material.
+4. Update machine sources first for generated pages. Regenerate and validate from the root.
 
-| 状态 | 允许位置 | 含义 |
-|---|---|---|
-| `current` | `archive/` 以外 | 与当前源码一致、持续维护的说明 |
-| `planned` | `archive/` 以外 | 尚未实施的明确计划，正文不得当作当前能力 |
-| `historical` | 仅 `archive/` | 某时点的讨论、调查、实施或测试证据 |
-| `expired` | 仅 `archive/` | 已被替代的行为说明、设计或计划 |
-
-源码决定实际行为；`reference/api/openapi/` 的机器规范与源码通过契约检查核对。操作目录与字段参考从该规范生成，不人工维护第二套字段全集。历史文档的“当前”“待实施”只代表其形成时点，不能覆盖现行指南。历史验收不能自动转化为新版本或不同机器的验收通过结论。
-
-## 修改和归档
-
-- 功能变更直接更新相应现行正文，不向使用手册追加带日期的实施流水账。
-- 被替代的文章迁入 `archive/`，保留可追溯内容，修正相对链接，注明归档身份；不能只改状态却留在当前目录。
-- 阶段验收、事故、性能对比和实施日志放在 `archive/verification/` 或 `archive/history/`。当前 `verification/` 只维护可重复使用的验收方法。
-- 当前入口只能把现行文章当作操作依据。确需引用旧证据时，链接必须明确写为历史记录；不把归档方案作为待实施路线。
-- 计划完成后归档原计划，当前设计和实现另行维护；保留计划状态的旧文章不能掩盖已经实现或撤回的事实。
-- 正式资源跟随所属文档归档。临时截图、日志、测试数据库和一次性脚本放在被忽略的 `.dev/`；不提交本机敏感数据。
-- 使用仓库相对链接，文本按 LF 保存。移动文档后同时修正根入口、目录指令和受影响链接。
-
-## Markdown 排版
-
-120 列限制只约束非 Markdown 源码。Markdown 的一个逻辑段落保持在同一源码行，由阅读器按可用宽度换行；不要为满足源码列宽把普通段落、列表项说明或链接说明拆成多行。不同段落仍使用空行分隔，不能把标题、列表或引用合并成正文。
-
-代码围栏、Mermaid、命令示例、缩进代码、表格行、显式 Markdown 换行和有意义的引用层次保留原结构。表格必须带表头和分隔行；文件路径较长时优先使用简短、含模块身份的链接标签，链接目标指向真实源码，不使用拆开的路径或迁移前的模糊短路径。
-
-归档文章的排版可以修复，但不重写当时的版本、结论、测试数量和限制，也不因重新排版修改它的历史核对日期。当前文章的源码位置、默认值或边界变更则应重新核对并更新 `reviewed`。
-
-## 自动检查
-
-在 `StudioClient/` 中运行：
-
-```sh
+~~~powershell
 npm run docs:index
 npm run check:docs
-npm run test:docs
 npm run check:contracts
-```
+~~~
 
-`docs:index` 检查所有源文档的状态、日期、目录归属与仓库内相对链接，同时生成当前和归档两个目录。两篇已收录的 Markdown 之间使用文件名加章节锚点时，会核对井号标题、同名标题序号和显式锚点。围栏示例里的标题不可用作目标。移动章节时同步调整现行和归档引用。纯页内跳转及索引外源码的片段不在此项检查中。`check:docs` 检查两个目录的文章集合和 LF 归一化内容指纹，任何一侧漂移都失败。符号链接不能用作目录写入目标，链接也不能越出仓库。
-
-目录检查不能自动证明正文与源码语义一致。维护者仍须核对真实入口、参数、阶段、版本、安全与恢复边界。指纹只保证索引和正文同步，不代表功能已经验收。
-
-## 保留在原位置的文件
-
-根 `README.md` 仅作简短入口。`AGENTS.md` 是按目录加载的维护指令，内置 `SKILL.md` 是运行时资源，供应商许可、依赖锁及测试夹具具有加载或法律用途；这些保留在代码要求的位置，不作为分散的项目指南。
+Keep machine-readable schemas, legal texts and agent instruction files in their native format. Do not translate path segments, request keys or identifiers inside code examples.

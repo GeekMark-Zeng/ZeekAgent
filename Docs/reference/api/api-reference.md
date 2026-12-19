@@ -1,35 +1,34 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-19
 ---
 
-# CoreService API 使用约定
+# CoreService HTTP API
 
-服务通过本机回环 HTTP 和 SSE 提供接口。完整路径、参数、模型与响应见[OpenAPI](openapi/openapi.json)、[操作目录](operations.md)、[字段目录](api-models.md)；本文解释调用和恢复约定，不复制一套字段全集。
+[简体中文](api-reference.zh-CN.md) · [Handbook](../../README.md)
 
-## 连接与请求
+[Operations](operations.md) · [Field index](api-models.md) · [Event stream](api-events.md) · [OpenAPI files](openapi/README.md)
 
-- 使用 `/api/v1/health`、`/readyz` 和 `/api/v1/capabilities` 检查服务及能力。运行时 `/openapi.json` 由真实路由生成。
-- 浏览器来源必须显式配置精确 allowed origin；原生本机客户端与浏览器的来源检查不同。不要为调试开放任意来源或非回环绑定。
-- 创建及有幂等要求的请求使用稳定 `Idempotency-Key`。修改资源按操作要求提交 `If-Match` 和当前修订、执行代次；不能遇到冲突便猜测新值重发。
-- 请求模型拒绝未知字段。错误代码、字段路径和可恢复条件是客户端反馈依据，HTTP 成功也可能只表示后台请求已接受。
+Start a [standalone instance](../../guides/core-service.md) for integration work. Use the URL of the active instance. The following reads do not create tasks.
 
-## 会话与运行
+~~~powershell
+$base = 'http://127.0.0.1:8765'
+Invoke-RestMethod "$base/readyz"
+Invoke-RestMethod "$base/api/v1/health"
+Invoke-RestMethod "$base/api/v1/capabilities"
+$schema = Invoke-RestMethod "$base/openapi.json"
+$schema.info
+~~~
 
-创建会话可携带首条输入并接收 Run 和后台标题任务身份；后续轮次、运行内引导及排队使用各自公开接口。[执行选项](single-execution.md)说明新任务的 `harness_mode`、权限及恢复关系。
+### Build a request
 
-运行、任务、Invocation、操作和检查点是不同身份。读取运行快照取得一致状态，通过[SSE](api-events.md)接收增量；不要仅从最后一条消息或动画推断结束。子 Agent 监督接口见[异步任务](async-agent-tasks.md)。
+| Step | Contract to check |
+| --- | --- |
+| Find an operation | Match the operation ID, method, route and path parameters. |
+| Read a resource | Retain the returned version and ETag where supplied. |
+| Submit a mutation | Supply required `If-Match` or `Idempotency-Key` headers, current revision and execution generation. |
+| Reconnect | Read the current snapshot and continue from its cursor. |
 
-## 恢复与写入
+Keep an idempotency key for retries of the same logical request and payload. If versions conflict, inspect the updated state. Resolve a timeout against the accepted operation before submitting another write. Keep request IDs for diagnostics. Read the operation's declared response schema for error details and retry instructions.
 
-SSE 重连复用事件游标；游标过期时先读取快照，再从其游标继续。重复事件按身份去重，旧代次不能覆盖当前状态。
-
-网络请求结果不确定时，保留同一请求体、幂等键及操作身份，先查询已持久化状态。检查点恢复复用已完成操作的回执；已失败、被取消或结果未知必须区别处理，不能统一新建运行以“重试”。
-
-核对未知结果时，可从原会话与 Run 的 `unknown-operations` 分页读取待处理操作。列表只有操作身份、工具、登记时间和版本依据。打开某项时提交原代次、操作版本、动作摘要与数据库代次，服务确认它仍待核对后才返回原参数。提交人的处理决定、证据附件和说明沿用 `resolveOperation`。从此入口发起的决定应带 `database_epoch`，服务在证据准备、幂等重放和最终写入前核对数据库代次。[操作接口](operations.md)
-
-列表的 `has_running_operations` 为真时，仍有属于本运行的操作或原生进程尚未结束。已核对的变化可通过 `run.recovery.changed` 订阅。该事件只传操作身份、状态和版本依据。实际继续执行须另外使用原 Run 版本、代次及已确认的检查点，服务端会再次检查当前操作和进程。[恢复事件](api-events.md)
-
-文件归属、候选接收、权限审批、验证回执和交付授权由服务执行。客户端不能凭 `succeeded`、模型摘要或退出码自行标记整个任务通过。带限制交付与完整验证通过有不同含义。
-
-数据库格式和工具内部图版本不等于 HTTP API 版本；当前来源与生成命令见[契约维护](openapi/README.md)，存储边界见[存储与恢复](../../implementation/core-service/storage-and-recovery.md)。
+The service is local and single-user. Keep model credentials in the provider configuration. Use a separate data directory for integration tests.

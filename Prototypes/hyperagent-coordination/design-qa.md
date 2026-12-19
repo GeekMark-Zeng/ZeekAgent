@@ -1,29 +1,14 @@
-# HyperAgent 会话 Demo 验收
+# Check the interaction demo
 
-在内置浏览器中，用当前 StudioClient 的会话标题、消息和输入组件渲染一份只读样例，再打开独立 Demo 的生产构建。两侧使用同一句中文请求、同一界面字体和相同的 1280 × 720 视口。参照图的右栏留空，只用于比较左侧原组件。所有项目名、工单和模型绑定均为演示数据。[客户端原组件样例](media/session-reference.jpg) · [新版桌面](media/desktop.jpg)
+[简体中文](design-qa.zh-CN.md)
 
-## 与当前客户端对齐的细节
+[Demo](README.md) · [Example conversations](content.md)
 
-| 核对项 | 原组件实测 | 新版 Demo 实测 |
-| --- | --- | --- |
-| 面板结构 | 顶栏高 44 px，会话标题栏高 38 px | 同高。目标面包屑横跨两栏，协调对话和工作区状态各有标题 |
-| 用户请求 | 气泡左上角约 (232, 165)，宽 520 px，圆角 8 px，正文 14 px | 位置、宽度、填色和字号一致。时间和复制按钮在气泡下方 |
-| 回复正文 | 左边缘 x = 79 px，正文直接排在会话背景上 | 正文起点一致。协调回复下方用调度塔署名，涉及模型调用时附上该轮实际模型 |
-| 固定输入区 | 左上角 (57, 579)，输入框高 112 px，其中文字区高 74 px | 位置与高度一致。18 行草稿自动增长到约 250 px 并在内部滚动，缩短后回到 74 px |
-| 模型与发送 | 模型和纸飞机靠右，发送按钮为 31 × 29 px。模型菜单宽 260 px | 发送按钮和菜单同尺寸。桌面菜单左边缘对齐模型按钮，窄屏菜单在视口边缘内留 8 px |
-| 选择器与焦点 | 搜索获焦，按提供方分组，选中项有勾选标记 | 可按名称或提供方搜索，方向键与 Enter 可选择，Esc 关闭并回到模型按钮 |
+| View | Check |
+| --- | --- |
+| [Desktop](media/desktop.jpg) | The conversation stays on the left and task status on the right. |
+| [Narrow layout](media/narrow-status.jpg) | Open the task panel and return to the same conversation. |
+| [Model picker](media/model-menu.jpg) | Search by name, choose a model and verify keyboard focus returns. |
+| [Clarification](media/clarification.jpg) | Resolve an ambiguous recipient before routing the request. |
 
-首次并排检查时，分工卡片把首条消息向上挤了 18 px，模型菜单也偏向触发按钮左侧。收紧分工卡片的上下间距、对齐快捷提示行，并采用客户端的菜单定位方式后，再次测量得到上述结果。[模型菜单](media/model-menu.jpg)
-
-## 浏览器交互结果
-
-- **输入与定位**　Shift + Enter 换行，Enter 发送。使用左侧刻度回到较早请求后，「跳到最新消息」可以返回最新回复。
-- **模型与派工**　在搜索框输入「云端」，用键盘选中 DeepSeek Chat，再发送「让网关核对回调」。旧回复保留 Qwen3-32B，新回复显示 DeepSeek Chat，网关工单的当前执行模型仍是 Zeek Coder。
-- **自然语言澄清**　在新目标中输入「让支付项目核对退款」，看到支付主线、支付实验的路径与近期工作，右栏显示零张工单。文字回复「支付主线」后，仅 payment-core 登记原要求。初始目标已占用五个执行名额，新工单显示「待名额」。[澄清画面](media/clarification.jpg)
-- **窄屏与主题**　在 390 × 844 视口，页面没有横向溢出，模型菜单的边界为 x = 122 至 382。状态抽屉打开时焦点落在关闭按钮，Esc 关闭后回到原入口。窄屏通过「更多目标操作」可找到演示说明。检查了深、浅两种主题，浏览器没有记录脚本错误或警告。[窄屏工单面板](media/narrow-status.jpg)
-
-## 验证范围
-
-18 项协调行为测试覆盖自然语言分派、别名澄清、权限与配置边界、五席共享调度、依赖、审批和汇报合并。5 项会话界面测试覆盖模型搜索与键盘回焦、桌面及窄屏菜单位置、复制原文、多行输入伸缩和历史定位。Vite 生产构建生成本地预览和单文件离线版。正式客户端和服务端集成仍按各自的设计实施。[客户端 UI 设计](../../Docs/design/studio-client/hyperagent-ui.md) · [核心服务设计](../../Docs/design/architecture/hyperagent.md)
-
-final result: passed
+Run `npm test` for the local interaction checks. Use the real client for service behavior, access decisions and recovery.

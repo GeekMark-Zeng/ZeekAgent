@@ -1,32 +1,19 @@
-# HyperAgent 协调台交互 Demo
+# HyperAgent interaction prototype
 
-协调台的布局、交互和客户端验收要求见 [HyperAgent UI 设计](../../Docs/design/studio-client/hyperagent-ui.md)。模块、服务合同和运行时边界见 [HyperAgent 核心服务设计与实施方案](../../Docs/design/architecture/hyperagent.md)。
+[简体中文](README.zh-CN.md)
 
-左侧对话始终发给 HyperAgent。用户用日常语言提出目标、指定一个或多个承接方、补充总体要求或回答追问。右侧工单展示分派给谁、收到什么指令、为什么等待和何时交付。调度塔是全局协调者的标识，在导航、面包屑和回复署名处使用。演示中的项目、模型、执行和审批均为本地样例。
+[Return to ZeekAgent](../../README.md) · [Production guide](../../Docs/guides/hyperagent.md)
 
-会话面板沿用当前 ZeekAgent 的排布。用户气泡下方可复制原文，左侧刻度可定位到某次要求。底部输入区随草稿增长，支持 Enter 发送、Shift + Enter 换行。点击纸飞机左侧的模型名称可搜索协调模型并查看当前选择。调度塔采用随包内嵌的 [Lucide Tower Control](https://github.com/lucide-icons/lucide/blob/0.468.0/icons/tower-control.svg)。
+This independent Vite app uses local examples. The left panel chats with HyperAgent and the right panel shows workspace status. Selecting a status row does not retarget the composer.
 
-## 试用路径
+Try asking the gateway to check callbacks. Change the coordinator model, then inspect the workspace task's own model. Try an ambiguous workspace name and check the clarification. Local interactions do not authorize work in the desktop application.
 
-1. 在「支付链路联合验收」中将协调模型从「跟随用户默认」切换到 DeepSeek Chat，说「让网关核对回调」。新回复显示 DeepSeek Chat，旧回复仍显示 Qwen3-32B。打开右侧 api-gateway，当前执行模型仍是 Zeek Coder。
-2. 说「让网关下一轮用 DeepSeek Chat，权限改为只读」。同一工单分别显示当前模型、下一轮模型和已收紧的权限。「协调模型」适用于所有目标，选择会保存在本机浏览器。
-3. 新建目标，说「让支付项目核对退款」。HyperAgent 在对话中列出支付主线和支付实验的目录及近期工作，此时工单数为零。回复「支付主线」，右侧出现一张保留原要求「核对退款」的工单。也可以直接说「让网关和支付主线核对回调」，或用分句给两个工作区交代不同事项。
-4. 在初始目标里，用云端协调模型说「让账单审计核对退款手续费」。样例账单资料仅可经本地路由处理，原输入会保留。改选本地模型后点击「重试原要求」。这项模型决策和右侧「读取脱敏样本」的原审批是两件事。
-5. 说「目前进度如何」查看统计，或「最终汇总请写明版本」补充总体要求。右侧展开任意工单或切换筛选只改变视图。审批通过后「推进一步」展示多个目标共享五个名额、排队补位、前置交付和汇报合并。窄屏通过「展开状态面板」查看工单。
+| Inside this directory | Result |
+| --- | --- |
+| `npm ci` and `npm run dev` | Install locked dependencies and open the local preview |
+| `npm test` | Run routing and session tests |
+| `npm run build` and `npm run test:sites` | Build and check the independent demo |
 
-## 与原生方案对应的能力
+The demo uses [Lucide Tower Control](https://github.com/lucide-icons/lucide/blob/0.468.0/icons/tower-control.svg). The production client uses its own current branding.
 
-| 能力 | 演示入口与可观察结果 | 核心服务章节 | UI 设计 |
-| --- | --- | --- | --- |
-| 协调者身份与模型 | 导航、面包屑和回复署名共用调度塔。输入区选择用户级绑定，需要模型的模拟回复保留当轮模型，受限来源可以原输入重试 | 3.3、5.2.1、6.6 | [模型与设置](../../Docs/design/studio-client/hyperagent-ui.md#模型与设置) |
-| 自然语言分派与分歧处理 | 同一输入框处理名称、已确认别名、登记路径、多方分工、总体要求、进度查询与澄清。对话展示只读候选，用户用文字确认。右侧回执可定位原工单 | 6.5、7.1–7.6 | [协调对话与工作区定位](../../Docs/design/studio-client/hyperagent-ui.md#协调对话与工作区定位) |
-| 工作区执行配置与权限 | 工单展示本轮／下轮执行模型和有效权限。可用文字指定下一轮模型或收紧权限，扩大授权需回原工作区处理 | 8.2–8.6 | [模型与设置](../../Docs/design/studio-client/hyperagent-ui.md#模型与设置) |
-| 指挥、双向汇报与容量 | 十个工作区样例、全局五席、暂停与继续派工、待办审批、等待依赖、阶段／总体汇报、逐条回执与模拟会话 | 5.6–5.8、9、11 | [工单状态与控制](../../Docs/design/studio-client/hyperagent-ui.md#工单状态与控制)、[通知与原会话联动](../../Docs/design/studio-client/hyperagent-ui.md#通知与原会话联动) |
-| 目录注册、会话归属及托管控制 | 「演示说明 → 查看能力与演示范围」展示指定目录注册／复用、独立会话与接续、停止和解除托管的具体例子。真实目录、会话及运行归属由宿主核验 | 4.4、6.2、7.4、8.3 | [协调对话与工作区定位](../../Docs/design/studio-client/hyperagent-ui.md#协调对话与工作区定位)、[工单状态与控制](../../Docs/design/studio-client/hyperagent-ui.md#工单状态与控制) |
-| 上下文、记忆、交接与恢复 | 同一入口展示来源查询、记忆纠正／遗忘、按版本交接、联调验收失效及重启回放的示例。工单推进可观察既有联调结果随上游新要求重新等待 | 6.6–6.10、8.4、9.1–9.7、10 | [协调依据与记忆](../../Docs/design/studio-client/hyperagent-ui.md#协调依据与记忆) |
-
-演示用有限的示例词汇和虚构目录重放上述交互，不调用模型 API。自然语言超出可识别范围时会追问，需原生宿主的操作会说明范围。正式系统使用受限协调模型和服务端版本校验，工作区 Agent 执行实际项目工作。GitHub 和通讯软件属于未来路线。
-
-## 运行与验证
-
-构建后可用浏览器打开[单文件离线版](dist/offline/index.html)。在本目录运行 `npm ci`、`npm run build` 可重建该文件与本地站点，`npm run dev` 启动开发预览。主题、分栏宽度和协调模型是本机浏览器偏好，刷新恢复演示工单。行为验证运行 `npm test`。[浏览器验收与截图](design-qa.md)
+[Example conversations](content.md) · [Interaction checks](design-qa.md)
