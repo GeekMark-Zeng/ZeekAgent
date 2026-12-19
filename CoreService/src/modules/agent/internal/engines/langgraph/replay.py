@@ -23,7 +23,7 @@ from zeekagent.modules.storage.api.replay_inputs import read_preview as read_pre
 from zeekagent.modules.storage.api.transactions import Database
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 async def configure_replay_observer(

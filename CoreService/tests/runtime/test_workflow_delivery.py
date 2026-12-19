@@ -200,7 +200,9 @@ async def test_tool_accompanying_progress_is_published_once_with_its_actual_tool
 async def test_checkpoint_resume_does_not_regenerate_or_duplicate_the_saved_reply(
     execution, tmp_path, monkeypatch, after_commit
 ):
-    from zeekagent.modules.agent.internal.runtime import agent_execution as agent_execution
+    from zeekagent.modules.agent.internal.engines.langgraph import (
+        agent_execution as agent_execution,
+    )
 
     session = await configure(execution, tmp_path, checks=[])
     original = agent_execution.publish_saved_reply

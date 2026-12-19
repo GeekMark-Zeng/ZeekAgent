@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import AgentExecution
 from zeekagent.modules.agent.internal.harnesses.conversation_guidance import (
     user_reply_middleware,
 )
@@ -24,7 +25,6 @@ from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
 from zeekagent.modules.agent.internal.harnesses.prompt_composer import (
     system_prompt as system_prompt,
 )
-from zeekagent.modules.agent.internal.runtime.agent_runtime import AgentExecution
 from zeekagent.modules.agent.internal.runtime.coordination_progress import (
     CoordinationProgress,
     CoordinationProgressState,

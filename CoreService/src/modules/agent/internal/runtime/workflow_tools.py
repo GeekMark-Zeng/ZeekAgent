@@ -15,8 +15,8 @@ from zeekagent.domain.workflow_resources import (
     WorkflowRunBinding,
     WorkflowVersion,
 )
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
 from zeekagent.modules.agent.internal.runtime.task_results import InvocationOutcome
 from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext

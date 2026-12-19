@@ -72,7 +72,8 @@ async def failed_run(execution, monkeypatch, tmp_path):
     model = fail_then_resume(execution, monkeypatch, write=True)
     # A non-transient failure is terminal, while retaining the native checkpoint.
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.driver.transient_model_error", lambda error: False
+        "zeekagent.modules.agent.internal.engines.langgraph.driver.transient_model_error",
+        lambda error: False,
     )
     accepted = await accept(runs, session)
     await driver.execute(await runs.claim("original"))

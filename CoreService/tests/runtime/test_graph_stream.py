@@ -18,7 +18,7 @@ from tests.api.test_events import app as app
 from tests.api.test_events import seed_run
 from tests.integrations.test_models import STREAMS, binding
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.runtime.event_projection import GraphEventProjection
 from zeekagent.modules.execution.internal.runtime.model_observer import ModelObserver

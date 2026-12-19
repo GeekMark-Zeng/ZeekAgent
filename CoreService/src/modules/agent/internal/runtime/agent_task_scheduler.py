@@ -21,8 +21,8 @@ from zeekagent.modules.storage.api.agent_task_repository import task_route
 from zeekagent.modules.storage.api.run_queue import recovery_run_ids
 
 if TYPE_CHECKING:
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
     from zeekagent.modules.agent.internal.runtime.agent_task_tools import AgentTaskTools
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
 
 logger = logging.getLogger(__name__)
 MAX_COORDINATION_FAILURES = 3

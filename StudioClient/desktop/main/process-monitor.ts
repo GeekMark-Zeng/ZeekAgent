@@ -1,5 +1,6 @@
+import { bundledRuntime } from "../runtime/bundled";
 import { spawn } from "node:child_process";
-import { join, dirname } from "node:path";
+import { dirname } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
@@ -14,12 +15,11 @@ export function startProcessMonitor(
     await new Promise<void>((resolve, reject) => {
       // Electron waits for registered subprocesses during native window teardown.
       // Own only the short launcher; the independent watcher owns its own lifetime.
+      const adapter = bundledRuntime(runtime);
       const child = spawn(
-        join(runtime, "python.exe"),
+        adapter.executable,
         [
-          "-I",
-          "-u",
-          join(runtime, "studio_monitor.py"),
+          ...adapter.monitor,
           "--pid",
           String(process.pid),
           "--log",

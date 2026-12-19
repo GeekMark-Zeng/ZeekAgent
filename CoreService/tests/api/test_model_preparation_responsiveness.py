@@ -10,7 +10,7 @@ from tests.api.test_provider_tests import service as service
 from tests.api.test_provider_tests import submit, wait_job
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
-from zeekagent.modules.agent.internal.runtime import driver
+from zeekagent.modules.agent.internal.engines.langgraph import driver
 
 
 async def test_run_status_can_be_read_while_the_execution_graph_is_being_compiled(

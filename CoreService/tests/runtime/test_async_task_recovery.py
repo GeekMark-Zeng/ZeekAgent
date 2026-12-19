@@ -12,7 +12,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.domain.runs import RunCancel
-from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 from zeekagent.modules.service.internal.runtime.dispatcher import RunDispatcher
 from zeekagent.modules.storage.internal.persistence.agent_task_leases import TaskLeaseStore
 from zeekagent.modules.storage.internal.persistence.agent_task_repository import AgentTaskRepository

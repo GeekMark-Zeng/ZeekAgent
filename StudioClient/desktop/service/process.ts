@@ -1,7 +1,8 @@
+import { bundledRuntime } from "../runtime/bundled";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { open, mkdir, stat, rename, rm } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ServicePaths } from "./paths";
@@ -37,13 +38,8 @@ export class OwnedService {
     timeout = 60000,
     debugpy?: string,
   ) {
-    const python = join(paths.runtime, "python.exe");
-    for (const path of [
-      python,
-      join(paths.runtime, "studio_supervisor.py"),
-      join(paths.runtime, "studio_sdk_rebase.py"),
-      join(paths.runtime, "studio_core.py"),
-    ]) {
+    const runtime = bundledRuntime(paths.runtime);
+    for (const path of runtime.serviceFiles) {
       if (!(await stat(path).catch(() => null))?.isFile())
         throw failure(
           "sidecar_missing",
@@ -62,12 +58,9 @@ export class OwnedService {
     const log = await open(paths.logPath, "a");
     const nonce = randomUUID();
     const child = spawn(
-      python,
+      runtime.executable,
       [
-        "-I",
-        "-u",
-        join(paths.runtime, "studio_supervisor.py"),
-        "service",
+        ...runtime.service,
         "--data-dir",
         paths.dataDir,
         "--nonce",
@@ -78,7 +71,7 @@ export class OwnedService {
         cwd: paths.dataDir,
         windowsHide: true,
         stdio: ["pipe", "pipe", log.fd],
-        env: { ...process.env, PYTHONFAULTHANDLER: "1" },
+        env: { ...process.env, ...runtime.serviceEnvironment },
       },
     ) as ChildProcessWithoutNullStreams;
     child.stdin.on("error", () => {});
@@ -249,15 +242,11 @@ export class OwnedService {
     } catch (error) {
       await temporary.shutdown();
       if (error instanceof ServiceError) {
-        const quote = (path: string) => "'" + path.replaceAll("'", "''") + "'";
         error.detail.details = {
           log_path: paths.logPath,
           data_dir: paths.dataDir,
           ...(maintenanceAction && {
-            maintenance_command: [
-              "&", quote(python), "-I -m zeekagent database --data-dir",
-              quote(paths.dataDir), maintenanceAction,
-            ].join(" "),
+            maintenance_command: runtime.maintenance(paths.dataDir, maintenanceAction),
           }),
         };
       }

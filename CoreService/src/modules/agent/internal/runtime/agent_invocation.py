@@ -25,13 +25,13 @@ from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.subagent_events import SubagentInvocationEventPayload
 from zeekagent.domain.task_reports import DeliveryReport
 from zeekagent.domain.verification import VerificationReport
-from zeekagent.modules.agent.internal.runtime.agent_execution import system_prompt
-from zeekagent.modules.agent.internal.runtime.continuation import restore_tool_owners
+from zeekagent.modules.agent.internal.engines.langgraph.agent_execution import system_prompt
+from zeekagent.modules.agent.internal.engines.langgraph.continuation import restore_tool_owners
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
 )
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.task_failures import (
     TaskFailureBoundary,
     settle_failed_task,
@@ -92,7 +92,7 @@ from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.modules.storage.api.run_context import RunContextQueries
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 class WorkerState(AgentState[Any]):
@@ -159,7 +159,9 @@ class ObservedAgentInvocation:
             )
 
     async def restore(self, observer: ModelObserver) -> None:
-        from zeekagent.modules.agent.internal.runtime.continuation import invocation_messages
+        from zeekagent.modules.agent.internal.engines.langgraph.continuation import (
+            invocation_messages,
+        )
 
         saver = self.driver.connections.saver
         assert saver is not None

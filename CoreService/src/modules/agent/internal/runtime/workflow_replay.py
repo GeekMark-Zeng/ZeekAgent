@@ -23,7 +23,7 @@ from zeekagent.modules.storage.api.jobs import JobService
 from zeekagent.modules.storage.api.replay_inputs import read_preview
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 async def start_workflow_replay(

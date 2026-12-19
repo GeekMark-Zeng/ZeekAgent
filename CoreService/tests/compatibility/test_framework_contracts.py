@@ -17,7 +17,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.store.sqlite import AsyncSqliteStore
 from langgraph.types import Command, interrupt
 
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 
 pytestmark = pytest.mark.compatibility
 

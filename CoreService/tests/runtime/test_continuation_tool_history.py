@@ -17,7 +17,7 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.modules.agent.internal.application.run_collections import RunCollectionService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
-from zeekagent.modules.agent.internal.runtime.continuation import invocation_messages
+from zeekagent.modules.agent.internal.engines.langgraph.continuation import invocation_messages
 from zeekagent.modules.execution.internal.application.run_inputs import RunInputService
 from zeekagent.modules.storage.internal.application.contexts import ContextService
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads

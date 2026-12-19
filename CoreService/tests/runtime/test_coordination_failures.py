@@ -245,7 +245,7 @@ async def test_sealing_graph_rolls_back_if_a_model_attempt_is_still_active(execu
 async def test_resource_cleanup_preserves_the_primary_failure_and_requires_recovery(
     execution, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+    from zeekagent.modules.agent.internal.engines.langgraph import driver as driver_module
 
     runs, driver, session, requests, *_ = execution
     accepted = await accept(runs, session)

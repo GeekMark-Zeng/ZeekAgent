@@ -32,7 +32,7 @@ from zeekagent.modules.storage.api.task_constraints import read_scope, scope_id
 async def test_native_workspace_snapshot_can_finish_while_the_primary_model_is_opening(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+    from zeekagent.modules.agent.internal.engines.langgraph import driver as driver_module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -75,7 +75,7 @@ async def test_native_workspace_snapshot_can_finish_while_the_primary_model_is_o
 async def test_model_open_failure_joins_inflight_workspace_capture(
     execution, tmp_path, monkeypatch
 ):
-    from zeekagent.modules.agent.internal.runtime import driver as driver_module
+    from zeekagent.modules.agent.internal.engines.langgraph import driver as driver_module
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

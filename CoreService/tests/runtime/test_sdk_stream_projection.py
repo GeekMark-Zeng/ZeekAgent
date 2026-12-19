@@ -15,7 +15,7 @@ from tests.integrations.test_sdk_models import selected_runtime
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_graph_stream import assistant_messages
 from tests.runtime.test_graph_stream import observed as observed
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.storage.internal.application.execution_reads import ExecutionReads
 

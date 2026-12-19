@@ -222,8 +222,10 @@ class WorkflowGraphFactory:
         output_schema: dict[str, Any],
     ) -> Runnable[Any, Any]:
         if isinstance(node, AgentNode):
-            from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
-            from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
+            from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import ZeekRuntime
+            from zeekagent.modules.agent.internal.engines.langgraph.zeek_agent import (
+                create_zeek_agent,
+            )
 
             runtime = ZeekRuntime()
             component = create_zeek_agent(

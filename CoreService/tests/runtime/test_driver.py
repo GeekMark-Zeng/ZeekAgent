@@ -15,7 +15,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.modules.agent.internal.application.runs import RunService
-from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.execution.internal.application.credentials import CredentialService
 from zeekagent.modules.execution.internal.application.resources import ResourceService

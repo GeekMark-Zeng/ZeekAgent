@@ -1,5 +1,5 @@
+import { bundledRuntime } from "../runtime/bundled";
 import { spawn } from "node:child_process";
-import { join } from "node:path";
 import { stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import catalog from "../../src/contracts/provider-support.json";
@@ -76,8 +76,8 @@ export async function providerRuntime(
       "SDK setup cancelled. No provider was created by the installer.",
     );
   if (signal.aborted) throw cancellation();
-  const supervisor = join(paths.runtime, "studio_supervisor.py");
-  const installed = await stat(supervisor).catch(() => null);
+  const runtime = bundledRuntime(paths.runtime);
+  const installed = await stat(runtime.supervisor).catch(() => null);
   if (signal.aborted) throw cancellation();
   if (!installed?.isFile())
     throw failure(
@@ -86,10 +86,7 @@ export async function providerRuntime(
     );
   return await new Promise<Record<string, unknown>>((resolve, reject) => {
     const args = [
-      "-I",
-      "-u",
-      supervisor,
-      "sdk",
+      ...runtime.sdk,
       "--data-dir",
       paths.dataDir,
       "--nonce",
@@ -100,7 +97,7 @@ export async function providerRuntime(
       request.integration_id,
     ];
     if (request.proxy_env) args.push("--proxy-env", request.proxy_env);
-    const child = spawn(join(paths.runtime, "python.exe"), args, {
+    const child = spawn(runtime.executable, args, {
       cwd: paths.dataDir,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],

@@ -28,7 +28,7 @@ from zeekagent.modules.execution.api.mcp_bindings import permits
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 class WorkflowAgentRunner(ObservedAgentInvocation):
@@ -252,13 +252,15 @@ class WorkflowAgentRunner(ObservedAgentInvocation):
         from langchain_core.messages import AIMessage
 
         from zeekagent.domain.pipeline import IntentDecision, PipelineSettings
-        from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
-        from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
+        from zeekagent.modules.agent.internal.engines.langgraph.agent_execution import (
+            prepare_agent_execution,
+        )
+        from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import ZeekRuntime
+        from zeekagent.modules.agent.internal.engines.langgraph.zeek_agent import create_zeek_agent
         from zeekagent.modules.agent.internal.runtime.intent import IntentStage
         from zeekagent.modules.agent.internal.runtime.task_constraint_intent import (
             ScopeResolutionMiddleware,
         )
-        from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
         from zeekagent.modules.agent.internal.verification.repair import RepairRunner
         from zeekagent.modules.agent.internal.verification.verification_execution import (
             VerificationExecutionRunner,

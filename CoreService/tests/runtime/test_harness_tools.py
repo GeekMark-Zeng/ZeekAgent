@@ -450,7 +450,7 @@ async def test_direct_project_with_a_local_web_entry_uses_the_task_specific_brow
 async def test_restored_tool_owner_retains_the_exact_advertisement(execution, tmp_path):
     from types import SimpleNamespace
 
-    from zeekagent.modules.agent.internal.runtime.continuation import restore_tool_owners
+    from zeekagent.modules.agent.internal.engines.langgraph.continuation import restore_tool_owners
 
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")

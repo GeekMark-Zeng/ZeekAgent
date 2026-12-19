@@ -17,7 +17,7 @@ from zeekagent.modules.agent.internal.runtime.workflow_mcp import WorkflowMcpRun
 from zeekagent.modules.execution.api.model_scope import ModelCallScope
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 @dataclass

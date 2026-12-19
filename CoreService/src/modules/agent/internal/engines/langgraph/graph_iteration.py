@@ -15,6 +15,7 @@ from langsmith import tracing_context
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.kernel.control import (
     ExecutionControl,
     IterationExit,
@@ -22,7 +23,6 @@ from zeekagent.modules.agent.internal.kernel.control import (
     monitor,
 )
 from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.workflow_values import WorkflowTerminated
 from zeekagent.modules.contracts.api.cleanup import complete_cleanup
 from zeekagent.modules.execution.api.failure_diagnostics import (
@@ -38,7 +38,7 @@ from zeekagent.modules.execution.api.workflow_questions import publish_questions
 from zeekagent.modules.storage.api.execution import AttemptOutcome, GraphAttempt, InvocationOutcome
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 type Graph = CompiledStateGraph[Any, Any, Any, Any]
 

@@ -19,20 +19,23 @@ from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.modules.agent.api.runs import RunService
 from zeekagent.modules.agent.internal.application.run_continuations import RunContinuationService
 from zeekagent.modules.agent.internal.application.workflow_versions import WorkflowVersionService
+from zeekagent.modules.agent.internal.engines.langgraph.agent_execution import (
+    prepare_agent_execution,
+)
+from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import ZeekRuntime
+from zeekagent.modules.agent.internal.engines.langgraph.continuation import restore_observer
+from zeekagent.modules.agent.internal.engines.langgraph.graph_iteration import (
+    GraphIteration,
+)
+from zeekagent.modules.agent.internal.engines.langgraph.zeek_agent import create_zeek_agent
 from zeekagent.modules.agent.internal.kernel.control import ExecutionControl, IterationExit
 from zeekagent.modules.agent.internal.kernel.lifecycle import execute_claim
 from zeekagent.modules.agent.internal.kernel.run_control_poll import RunControlPoll
 from zeekagent.modules.agent.internal.kernel.startup_timings import StartupTimings
-from zeekagent.modules.agent.internal.runtime.agent_execution import prepare_agent_execution
-from zeekagent.modules.agent.internal.runtime.agent_runtime import ZeekRuntime
-from zeekagent.modules.agent.internal.runtime.continuation import restore_observer
 from zeekagent.modules.agent.internal.runtime.development_baseline import prepare_main_baseline
 from zeekagent.modules.agent.internal.runtime.file_tools import (
     FileContextMiddleware,
     FileToolMiddleware,
-)
-from zeekagent.modules.agent.internal.runtime.graph_iteration import (
-    GraphIteration,
 )
 from zeekagent.modules.agent.internal.runtime.intent import IntentStage
 from zeekagent.modules.agent.internal.runtime.intent_preparation import preparing_intent
@@ -42,7 +45,6 @@ from zeekagent.modules.agent.internal.runtime.requested_tasks import (
     requested_task_set,
 )
 from zeekagent.modules.agent.internal.runtime.task_executor import TaskExecutor
-from zeekagent.modules.agent.internal.runtime.zeek_agent import create_zeek_agent
 from zeekagent.modules.agent.internal.verification.assembly import assemble_verification
 from zeekagent.modules.agent.internal.verification.verification_baseline import steered_baseline
 from zeekagent.modules.capabilities.models.api.models import (
@@ -167,7 +169,7 @@ class RunDriver:
                     "The workflow runtime is unavailable.",
                     503,
                 )
-            from zeekagent.modules.agent.internal.runtime.workflow_driver import (
+            from zeekagent.modules.agent.internal.engines.langgraph.workflow_driver import (
                 WorkflowIteration,
             )
 
@@ -436,7 +438,7 @@ class AgentIteration(GraphIteration):
         return assembler, middleware
 
     async def run_graph(self, resources: AsyncExitStack) -> None:
-        from zeekagent.modules.agent.internal.runtime.replay import (
+        from zeekagent.modules.agent.internal.engines.langgraph.replay import (
             configure_replay_observer,
             replay_start,
         )

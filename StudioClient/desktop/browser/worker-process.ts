@@ -1,3 +1,4 @@
+import { bundledRuntime } from "../runtime/bundled";
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type Socket } from "node:net";
@@ -7,15 +8,15 @@ import type { StudioWindow } from "../main/window";
 import { BrowserWorkerPipe } from "./worker-pipe";
 
 export interface BrowserWorkerRuntime {
-  python: string;
+  executable: string;
+  flags: readonly string[];
   supervisor: string;
   developmentApp?: string;
 }
 
 export function installedBrowserWorker(runtime: string): BrowserWorkerRuntime {
   return {
-    python: join(runtime, "python.exe"),
-    supervisor: join(runtime, "studio_browser_worker.py"),
+    ...bundledRuntime(runtime).browser,
     developmentApp: process.defaultApp ? __filename : undefined,
   };
 }
@@ -41,7 +42,7 @@ export async function launchBrowserWorker(
   // Without an override, both processes follow Windows as the window moves between displays.
   const scale = Number(app.commandLine.getSwitchValue("force-device-scale-factor"));
   const args = [
-    "-I", "-u", runtime.supervisor, "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
+    ...runtime.flags, runtime.supervisor, "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
     "--profile", profile,
     ...(Number.isFinite(scale) && scale > 0 ? ["--device-scale-factor", String(scale)] : []),
     ...(runtime.developmentApp ? ["--development-app", runtime.developmentApp] : []),
@@ -83,7 +84,7 @@ export async function launchBrowserWorker(
     server.once("error", fail);
     server.listen(path, () => { server.removeListener("error", fail); resolve(); });
   });
-  const child = spawn(runtime.python, args, {
+  const child = spawn(runtime.executable, args, {
     env: { ...workerEnvironment(), ZEEK_BROWSER_PIPE: path, ZEEK_BROWSER_TICKET: ticket.toString("hex") },
     stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
   });

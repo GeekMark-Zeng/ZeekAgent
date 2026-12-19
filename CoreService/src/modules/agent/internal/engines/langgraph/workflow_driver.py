@@ -13,9 +13,9 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.modules.agent.internal.application.workflow_debug import WorkflowDebugService
+from zeekagent.modules.agent.internal.engines.langgraph.graph_iteration import GraphIteration
 from zeekagent.modules.agent.internal.kernel.control import IterationExit
 from zeekagent.modules.agent.internal.runtime.file_tools import FileToolMiddleware
-from zeekagent.modules.agent.internal.runtime.graph_iteration import GraphIteration
 from zeekagent.modules.agent.internal.runtime.workflow_context import WorkflowExecutionContext
 from zeekagent.modules.agent.internal.runtime.workflow_events import WorkflowEvents
 from zeekagent.modules.execution.api.event_projection import GraphEventProjection
@@ -23,7 +23,7 @@ from zeekagent.modules.execution.api.model_observer import ModelObserver
 from zeekagent.modules.storage.api.continuation_queue import read_continuation
 
 if TYPE_CHECKING:
-    from zeekagent.modules.agent.internal.runtime.driver import RunDriver
+    from zeekagent.modules.agent.internal.engines.langgraph.driver import RunDriver
 
 
 class WorkflowIteration(GraphIteration):

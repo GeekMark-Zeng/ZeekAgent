@@ -9,8 +9,8 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send
 
 from zeekagent.domain.agents import AgentBinding
-from zeekagent.modules.agent.internal.runtime.agent_execution import MainState
-from zeekagent.modules.agent.internal.runtime.agent_runtime import (
+from zeekagent.modules.agent.internal.engines.langgraph.agent_execution import MainState
+from zeekagent.modules.agent.internal.engines.langgraph.agent_runtime import (
     AgentRunContext,
     ZeekRuntime,
     admission_error,

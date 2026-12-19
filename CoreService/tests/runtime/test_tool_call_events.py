@@ -13,8 +13,8 @@ from tests.runtime.test_graph_stream import assistant_messages, graph
 from tests.runtime.test_graph_stream import observed as observed
 from tests.runtime.tool_call_protocols import ARGUMENTS, GatedToolStream
 from zeekagent.modules.agent.internal.application.run_snapshots import RunSnapshotService
+from zeekagent.modules.agent.internal.engines.langgraph.graph_stream import stream_graph
 from zeekagent.modules.agent.internal.runtime.delivery_stage import WorkflowStageMiddleware
-from zeekagent.modules.agent.internal.runtime.graph_stream import stream_graph
 from zeekagent.modules.capabilities.models.internal.integrations.models import ModelFactory
 from zeekagent.modules.storage.internal.persistence.event_log import EventScope
 

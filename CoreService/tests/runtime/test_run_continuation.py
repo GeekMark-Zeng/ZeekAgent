@@ -64,7 +64,8 @@ def fail_then_resume(execution, monkeypatch, *, write=False):
         return middleware
 
     monkeypatch.setattr(
-        "zeekagent.modules.agent.internal.runtime.driver.model_retry_middleware", without_retries
+        "zeekagent.modules.agent.internal.engines.langgraph.driver.model_retry_middleware",
+        without_retries,
     )
     return state
 
