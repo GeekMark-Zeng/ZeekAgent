@@ -54,7 +54,7 @@ from zeekagent.modules.agent.internal.runtime.verification_sources import assign
 from zeekagent.modules.context.api.context_compression_middleware import (
     ContextCompressionMiddleware,
 )
-from zeekagent.modules.context.api.report_context import report_context
+from zeekagent.modules.context.api.report_context import current_file_reads, report_context
 from zeekagent.modules.context.api.run_delivery_context import RunDeliveryContext
 from zeekagent.modules.execution.api.graph_budgets import invoke_agent
 from zeekagent.modules.storage.api.report_receipts import ReportReceiptQueries
@@ -63,6 +63,15 @@ COLLECTION_TOOLS = frozenset({"read_file", "read_artifact", "list_directory", "g
 
 
 class CollectionTools(FileToolMiddleware):
+    async def may_read(self, path: str) -> bool:
+        try:
+            await self.authorize("read_file", {"path": path})
+        except ServiceError as exc:
+            if exc.code == ErrorCode.PERMISSION_DENIED:
+                return False
+            raise
+        return True
+
     async def authorize(
         self, name: str, arguments: dict[str, Any], *, publication_owner: Any = None
     ) -> None:
@@ -253,6 +262,22 @@ class PrimaryEvidenceCollector:
             judgments = canonical_json(
                 cast(JsonValue, {"checks": state["checks"], "reports": state["reports"]})
             )
+        owner = (parent.run.id, parent.run.generation, parent.observer.invocation_id)
+        reads = {}
+        if (
+            policy
+            and policy.compact_sim
+            and policy.enables("automatic_evidence_binding")
+            and "read_file" in permissions.agent.allowed_tools
+            and any(tool.name == "read_file" for tool in tools.tools)
+        ):
+            paths = set(changed)
+            reads = await current_file_reads(
+                messages,
+                owner,
+                {item.path: item.digest for item in after.files if item.path in paths},
+                tools.may_read,
+            )
         inputs = [
             *report_context(
                 messages,
@@ -264,7 +289,8 @@ class PrimaryEvidenceCollector:
                     and len(reusable) < RECEIPT_CATALOG_LIMIT
                     else None
                 ),
-                command_owner=(parent.run.id, parent.run.generation, parent.observer.invocation_id),
+                command_owner=owner,
+                current_reads=reads,
                 reuse_artifact_reads=bool(policy and policy.compact_sim),
                 compact_writes=bool(
                     policy

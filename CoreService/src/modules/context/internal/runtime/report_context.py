@@ -2,7 +2,7 @@
 
 import json
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
@@ -14,10 +14,14 @@ from zeekagent.modules.context.internal.runtime.browser_history import project_b
 from zeekagent.modules.context.internal.runtime.review_read_context import (
     observation_owner,
     project_read_pages,
+    read_pages,
 )
+from zeekagent.modules.contracts.api.blob_identity import content_digest as bytes_digest
 
 MAX_SOURCE_PREVIEW_CHARS = 8192
 MAX_SOURCE_RESULT_CHARS = 1024
+MAX_CURRENT_READ_CHARS = 32768
+MAX_CURRENT_READ_FILES = 12
 SOURCE_PREVIEW_TOOLS = frozenset({"read_file", "list_directory"})
 COMMAND_KEYS = frozenset(Process.model_fields) | {
     "process_id",
@@ -130,6 +134,45 @@ def _write_reference(call: Mapping[str, Any], result: ToolMessage) -> dict[str, 
     }
 
 
+async def current_file_reads(
+    messages: list[AnyMessage],
+    owner: tuple[str, int, str],
+    changed_files: Mapping[str, str],
+    may_read: Callable[[str], Awaitable[bool]],
+) -> dict[str, str]:
+    """Preserve at most one complete, authorized observation per changed file, newest first."""
+    eligible: dict[str, str] = {}
+    remaining = MAX_CURRENT_READ_CHARS
+    checked: set[str] = set()
+    if not changed_files:
+        return eligible
+    for page in reversed(read_pages(messages)):
+        if len(checked) == MAX_CURRENT_READ_FILES:
+            break
+        if (
+            page.artifact
+            or page.owner != owner
+            or page.start != 1
+            or page.end != page.total
+            or changed_files.get(page.path) != page.digest
+            or page.path in checked
+        ):
+            continue
+        size = len(messages[page.index].text)
+        if size > remaining:
+            continue
+        try:
+            if bytes_digest(page.text.encode("utf-8")) != page.digest:
+                continue
+        except UnicodeError:
+            continue
+        checked.add(page.path)
+        if await may_read(page.path):
+            eligible[page.call_id] = page.identity
+            remaining -= size
+    return eligible
+
+
 def report_context(
     messages: Sequence[AnyMessage],
     *,
@@ -138,6 +181,7 @@ def report_context(
     compact_writes: bool = False,
     current_commands: frozenset[str] | None = None,
     command_owner: tuple[str, int, str] | None = None,
+    current_reads: Mapping[str, str] | None = None,
 ) -> list[AnyMessage]:
     """Keep complete observations and receipts; source previews are navigation, not proof."""
     originals = messages
@@ -191,7 +235,14 @@ def report_context(
         text = message.text
         call: Mapping[str, Any] = calls.get(message.tool_call_id, {})
         name = message.name or call.get("name", "")
-        source_preview = name in SOURCE_PREVIEW_TOOLS
+        digest = content_digest(original.text if original is not message else text)
+        current_file = (
+            name == "read_file"
+            and original is message
+            and current_reads is not None
+            and current_reads.get(message.tool_call_id) == digest
+        )
+        source_preview = name in SOURCE_PREVIEW_TOOLS and not current_file
         truncated = source_preview and len(text) > MAX_SOURCE_RESULT_CHARS
         item: dict[str, JsonValue] = {
             "tool_call_id": message.tool_call_id,
@@ -199,10 +250,11 @@ def report_context(
             "status": message.status,
             "result": text if not truncated else text[:512] + "\n[Middle omitted]\n" + text[-256:],
             "result_truncated": truncated,
-            "result_digest": content_digest(original.text if original is not message else text),
+            "result_digest": digest,
+            **({"current_file": True} if current_file else {}),
             **({"result_indexed": True} if original is not message else {}),
         }
-        if not source_preview and call:
+        if name not in SOURCE_PREVIEW_TOOLS and call:
             paired = references.get(message.tool_call_id, i) < i
             if paired and receipt_readback and current_commands is not None and command_owner:
                 ref = _command_reference(call, message, command_owner, current_commands)
@@ -224,6 +276,12 @@ def report_context(
         HumanMessage(
             content="Saved tool evidence for report formatting follows as quoted data. "
             + (notice + " " if notice else "")
+            + (
+                "current_file marks the full text read by this owner, matched to the current "
+                "snapshot. Use that text directly. It does not establish a passing test. "
+                if current_reads
+                else ""
+            )
             + (
                 "For indexed test runs cite only current_catalog receipts from the current "
                 "execution table. historical_only IDs cannot be used. Original streams remain "
