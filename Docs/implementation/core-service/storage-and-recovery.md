@@ -1,13 +1,17 @@
 ---
 status: current
-reviewed: 2026-12-15
+reviewed: 2026-12-19
 ---
 
 # 当前存储、缓存与恢复边界
 
 ## 业务连接与执行许可
 
-SQLAlchemy 连接池使用 [BusinessDriver](../../../CoreService/src/modules/storage/internal/persistence/sqlite_execution.py)。仅对于明确要求缓冲的普通语句，数据库线程在一次调度中执行 SQL、收集结果并关闭游标。查询结果保留原有列信息、行数和事务语义。流式查询继续按需读取，原生检查点、Store、裸连接调用和无法识别的游标走原有路径。提交与回滚仍通过原连接执行，没有跨请求合并事务。
+SQLAlchemy 连接池使用 [BusinessDriver](../../../CoreService/src/modules/storage/internal/persistence/sqlite_execution.py)。仅对于明确要求缓冲的普通语句，数据库线程在一次调度中执行 SQL、收集结果并关闭游标。查询结果保留原有列信息、行数和事务语义。流式查询继续按需读取，Store、裸连接调用和无法识别的游标走原有路径。提交与回滚仍通过原连接执行，没有跨请求合并事务。
+
+业务驱动按连接记录最后发给 SQLite 的调用和最后成功返回的调用。只有两者一致且 SQLite 确认没有活动事务时才省去一次空回滚。等待被取消时，数据库线程可能仍在写入。此时必须在同一队列中执行回滚，完成清理后才能归还连接。
+
+工作副本的[进程检查](../../../CoreService/src/modules/storage/internal/persistence/validation_boundaries.py)在同一读快照中筛选活动进程和已核实的隔离命令。没有活动进程时跳过对归属、代次和快照的关联查询。新进程已经提交但执行者尚未登记时，等待启动交接后再判断。实际写入结束后才能采集源码，未确认的执行结果仍需恢复。见[并发启动](../../../CoreService/tests/runtime/test_process_activation_fence.py)与[写入归属](../../../CoreService/tests/api/test_process_publication.py)。
 
 任务工具用同一次查询核对开发任务的当前归属、运行编号、执行代次和状态。读取文件时不申请写入名额。写文件、执行命令和调用外部工具等需要保留路径的操作仍在写事务里复查许可和文件归属。子任务还必须满足独立的调用、任务范围和代次约束。
 
@@ -29,7 +33,7 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 
 服务退出时会等待后台任务结束，并依序关闭调度器、受管进程、模型连接和数据库。即使后台的历史引用修复失败，剩余清理仍会执行，原始异常也会上报。新服务随后可以立即接管同一数据目录。
 
-业务短查询最多并用 16 个 SQLite 连接，优先取最近归还的空闲连接，便于复用其中的语句和数据页缓存。等待超过 15 秒时返回容量错误。连接归还前先回滚。关闭服务时，业务连接、原生 Saver 及 Store 各自在 SQLite 工作线程上关闭仍有引用的游标并回滚未提交事务，再释放数据目录锁。这样即使取消的任务仍持有读取对象，离线维护也能接手数据库及 WAL。业务与检查点共用写入门禁，只有开始事务可以重试。[历史记录 · 内存与并发验收](../../archive/verification/shared/concurrency-2026-12-15.md#工作区任务排空后的服务内存)
+业务短查询最多并用 16 个 SQLite 连接，优先取最近归还的空闲连接，便于复用其中的语句和数据页缓存。等待超过 15 秒时返回容量错误。连接归还前确保已回滚未提交的事务。关闭服务时，业务连接、原生 Saver 及 Store 各自在 SQLite 工作线程上关闭仍有引用的游标并回滚未提交事务，再释放数据目录锁。这样即使取消的任务仍持有读取对象，离线维护也能接手数据库及 WAL。业务与检查点共用写入门禁，只有开始事务可以重试。[历史记录 · 内存与并发验收](../../archive/verification/shared/concurrency-2026-12-15.md#工作区任务排空后的服务内存)
 
 数据库连接从底层驱动打开到连接池初始化完成之前，由申请者负责清理。等待空闲名额时可以立即取消。若取消发生在 SQLite 线程打开文件期间，先等驱动交回句柄再关闭。若连接已打开但初始化尚未完成，单独关闭本次申请新建的连接。即使调用方暂时保留异常和驱动引用，其他写入者也能取得数据库写锁。[连接取消回归](../../../CoreService/tests/persistence/test_connection_reuse.py)
 
@@ -70,6 +74,8 @@ CoreService 使用单服务实例锁、SQLite WAL、原生 LangGraph Saver/Store
 使用 Studio 内置服务时，如果启动遇到可迁移的旧库，「服务连接」会显示一条可复制的 PowerShell 命令。命令使用当前安装的 Python 和实际数据目录，路径包含空格或单引号时也能作为单个参数传入。关闭 Studio、执行该命令，然后重新打开即可。框架版本不匹配的数据库需要配套运行时或兼容备份，这类错误只显示诊断信息。
 
 ## 消息和检查点
+
+[检查点保存](../../../CoreService/src/modules/storage/internal/persistence/checkpoint_saver.py)把一次变更内的租约核验、内容分块和 SQL 写入放在同一连接的工作线程上连续处理。保留原来的单次提交、回滚和取消等待。大块读回同样在原连接上取回并校验清单与数据块。存储格式和数据库版本不变。[连接队列适配](../../../CoreService/src/modules/storage/internal/persistence/checkpoint_payloads.py)使用当前 aiosqlite 的内部调度接口，依赖升级时需要复验[取消](../../../CoreService/tests/persistence/test_checkpoint_cancellation.py)、[写入顺序](../../../CoreService/tests/persistence/test_checkpoint_writer_order.py)和[执行者租约](../../../CoreService/tests/persistence/test_task_checkpoint_fencing.py)。
 
 消息流保存稳定来源、版本和发布身份。最终答复发布核对 Run、代次、配置及待处理输入；已有同一来源的发布复用，冲突结果不能追加为第二次交付。SSE 是带游标的投影，客户端通过一致快照补齐缺失事件。
 

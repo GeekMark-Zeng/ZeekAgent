@@ -23,7 +23,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-19 | 85fed7ed3ada |
+| [双模式执行与工作上下文](design/architecture/adaptive-harness.md) | current | 2026-12-19 | 0df3afc6b16a |
 | [工作区 Agent 执行与安全边界](design/architecture/agent-execution.md) | current | 2026-12-17 | 68246b6b5a4c |
 | [CoreService 模块职责与通信标准](design/architecture/core-service-modules.md) | current | 2026-12-16 | 3b175307dc92 |
 | [HyperAgent 会话、派工与交付](design/architecture/hyperagent.md) | current | 2026-12-16 | ecd1848ab47c |
@@ -72,7 +72,7 @@ Only current documentation and explicitly planned work are listed here. Supersed
 | [设置分层、作用域与恢复](implementation/core-service/settings-inheritance.md) | current | 2026-11-22 | dd2399b7c61f |
 | [工作区执行内核与策略冻结](implementation/core-service/single-execution.md) | current | 2026-12-18 | a9e7fdb685e7 |
 | [运行内补充要求：理解、回应与目标修订](implementation/core-service/steering-revision.md) | current | 2026-12-15 | 922109a3558b |
-| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-15 | 6e3142a0c975 |
+| [当前存储、缓存与恢复边界](implementation/core-service/storage-and-recovery.md) | current | 2026-12-19 | 1c017c575d57 |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-12-15 | 07b29243415b |
 | [用户任务约束与恢复](implementation/core-service/task-constraints.md) | current | 2026-10-31 | b1b6cf1c6e77 |
 | [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-12-15 | c19b09764a08 |

@@ -1,7 +1,8 @@
 """Transactional payload references shared by live storage and offline compaction."""
 
-import asyncio
-from typing import Any
+import sqlite3
+from collections.abc import Awaitable, Callable
+from contextlib import closing
 
 import aiosqlite
 
@@ -82,37 +83,51 @@ def collection_statements(limit: int = 512) -> list[str]:
     ]
 
 
-async def persist_payload(conn: aiosqlite.Connection, value: EncodedPayload) -> None:
-    async with conn.execute(
-        "SELECT 1 FROM zeek_checkpoint_payloads WHERE digest = ?", (value.digest,)
+async def checkpoint_io[T](
+    conn: aiosqlite.Connection, operation: Callable[[sqlite3.Connection], T]
+) -> T:
+    """Use one turn of the same connection queue, including its cancellation ordering."""
+    # aiosqlite exposes only single SQL statements publicly. Keep the driver-specific
+    # dispatch here. The handle is used exclusively by its own worker, never the loop.
+    submit: Callable[..., Awaitable[T]] = conn._execute
+    return await submit(operation, conn._conn)
+
+
+def persist_payload(conn: sqlite3.Connection, value: EncodedPayload) -> None:
+    with closing(
+        conn.execute("SELECT 1 FROM zeek_checkpoint_payloads WHERE digest = ?", (value.digest,))
     ) as cursor:
-        if await cursor.fetchone():
+        if cursor.fetchone():
             return
-    await conn.executemany(CHUNK_INSERT, value.chunks)
-    await conn.execute(PAYLOAD_INSERT, (value.digest, value.manifest))
-    await conn.executemany(PART_INSERT, [(value.digest, item[0]) for item in value.chunks])
+    conn.executemany(CHUNK_INSERT, value.chunks).close()
+    conn.execute(PAYLOAD_INSERT, (value.digest, value.manifest)).close()
+    conn.executemany(PART_INSERT, [(value.digest, item[0]) for item in value.chunks]).close()
 
 
-async def store_payload(conn: aiosqlite.Connection, typed: tuple[str, bytes]) -> tuple[str, bytes]:
+def store_payload(conn: sqlite3.Connection, typed: tuple[str, bytes]) -> tuple[str, bytes]:
     kind, raw = typed
     if kind == STORAGE_TYPE:
         raise ValueError("Checkpoint storage type is reserved")
     if len(raw) < 2048:
         return typed
-    value = await asyncio.to_thread(encode_payload, kind, raw)
-    await persist_payload(conn, value)
+    value = encode_payload(kind, raw)
+    persist_payload(conn, value)
     return STORAGE_TYPE, value.digest
 
 
 async def load_payload(conn: aiosqlite.Connection, kind: str, raw: bytes) -> tuple[str, bytes]:
     if kind != STORAGE_TYPE:
         return kind, raw
-    async with conn.execute(
-        "SELECT manifest FROM zeek_checkpoint_payloads WHERE digest = ?", (raw,)
-    ) as cursor:
-        row = await cursor.fetchone()
-    if row is None:
-        raise ValueError("Checkpoint payload is missing; recovery was not replayed.")
-    async with conn.execute(CHUNKS_SELECT, (raw,)) as cursor:
-        chunks: list[Any] = list(await cursor.fetchall())
-    return await asyncio.to_thread(decode_payload, raw, row[0], chunks)
+
+    def hydrate(db: sqlite3.Connection) -> tuple[str, bytes]:
+        with closing(
+            db.execute("SELECT manifest FROM zeek_checkpoint_payloads WHERE digest = ?", (raw,))
+        ) as cursor:
+            row = cursor.fetchone()
+        if row is None:
+            raise ValueError("Checkpoint payload is missing; recovery was not replayed.")
+        with closing(db.execute(CHUNKS_SELECT, (raw,))) as cursor:
+            chunks = cursor.fetchall()
+        return decode_payload(raw, row[0], chunks)
+
+    return await checkpoint_io(conn, hydrate)

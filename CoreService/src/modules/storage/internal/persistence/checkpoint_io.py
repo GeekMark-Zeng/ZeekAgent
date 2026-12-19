@@ -5,6 +5,7 @@ ManagedSqliteSaver owns the writer lock, fencing and cancellation settlement.
 """
 
 import json
+import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -155,15 +156,16 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             async for row in cursor:
                 yield await self._load_tuple(row)
 
-    async def _put_payload(
+    def _put_payload(
         self,
+        db: sqlite3.Connection,
         config: RunnableConfig,
         checkpoint: Checkpoint,
         metadata: CheckpointMetadata,
     ) -> RunnableConfig:
         values = config["configurable"]
-        kind, blob = await store_payload(self.conn, self.serde.dumps_typed(checkpoint))
-        await self.conn.execute(
+        kind, blob = store_payload(db, self.serde.dumps_typed(checkpoint))
+        db.execute(
             "INSERT INTO checkpoints (thread_id, checkpoint_ns, checkpoint_id, "
             "parent_checkpoint_id, type, checkpoint, metadata) VALUES (?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT (thread_id, checkpoint_ns, checkpoint_id) DO UPDATE SET "
@@ -180,8 +182,7 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
                     "utf-8", "ignore"
                 ),
             ),
-        )
-        await self.conn.commit()
+        ).close()
         return {
             "configurable": {
                 "thread_id": values["thread_id"],
@@ -190,8 +191,9 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             }
         }
 
-    async def _write_payloads(
+    def _write_payloads(
         self,
+        db: sqlite3.Connection,
         config: RunnableConfig,
         writes: Sequence[tuple[str, Any]],
         task_id: str,
@@ -211,7 +213,7 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
         )
         parameters = []
         for index, (channel, value) in enumerate(writes):
-            kind, blob = await store_payload(self.conn, self.serde.dumps_typed(value))
+            kind, blob = store_payload(db, self.serde.dumps_typed(value))
             parameters.append(
                 (
                     str(values["thread_id"]),
@@ -225,15 +227,13 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
                     task_path,
                 ),
             )
-        await self.conn.executemany(query, parameters)
-        await self.conn.commit()
+        db.executemany(query, parameters).close()
 
-    async def _delete_payload_thread(self, thread_id: str) -> None:
-        await self.conn.execute("DELETE FROM checkpoints WHERE thread_id = ?", (str(thread_id),))
-        await self.conn.execute("DELETE FROM writes WHERE thread_id = ?", (str(thread_id),))
+    def _delete_payload_thread(self, db: sqlite3.Connection, thread_id: str) -> None:
+        db.execute("DELETE FROM checkpoints WHERE thread_id = ?", (str(thread_id),)).close()
+        db.execute("DELETE FROM writes WHERE thread_id = ?", (str(thread_id),)).close()
         for statement in collection_statements():
-            await self.conn.execute(statement)
-        await self.conn.commit()
+            db.execute(statement).close()
 
     async def aget_delta_channel_history(
         self, *, config: RunnableConfig, channels: Sequence[str]

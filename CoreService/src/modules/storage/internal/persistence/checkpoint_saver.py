@@ -1,8 +1,9 @@
 """Join native checkpoint transactions before propagating task cancellation."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
-from contextlib import nullcontext
+import sqlite3
+from collections.abc import Callable, Sequence
+from contextlib import closing, nullcontext
 from typing import Any
 
 import aiosqlite
@@ -16,6 +17,7 @@ from zeekagent.modules.storage.internal.persistence.agent_task_leases import (
     fenced_worker_error,
 )
 from zeekagent.modules.storage.internal.persistence.checkpoint_io import PayloadSqliteSaver
+from zeekagent.modules.storage.internal.persistence.checkpoint_payloads import checkpoint_io
 from zeekagent.modules.storage.internal.persistence.transactions import Database
 
 
@@ -29,8 +31,23 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         self._business = database
 
     async def _settle[T](
-        self, work: Callable[[], Awaitable[T]], *, lease: TaskLease | None = None
+        self, work: Callable[[sqlite3.Connection], T], *, lease: TaskLease | None = None
     ) -> T:
+        def apply(db: sqlite3.Connection) -> T:
+            if lease is not None:
+                # Keep admission and mutation in one transaction on the same worker.
+                db.execute("BEGIN IMMEDIATE").close()
+                with closing(
+                    db.execute(
+                        "SELECT owner, token FROM zeek_agent_task_leases WHERE task_id = ?",
+                        (lease.task_id,),
+                    )
+                ) as cursor:
+                    current = cursor.fetchone()
+                if current is None or tuple(current) != (lease.owner, lease.token):
+                    raise fenced_worker_error()
+            return work(db)
+
         async def perform() -> T:
             await self.setup()
             if lease is not None and self._business is None:
@@ -42,18 +59,9 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
             )
             async with guard, self._mutation_lock, self.lock:
                 try:
-                    if lease is not None:
-                        # The business ledger and native saver share one SQLite database.
-                        # Fence on this connection so ownership and checkpoint writes are atomic.
-                        await self.conn.execute("BEGIN IMMEDIATE")
-                        async with self.conn.execute(
-                            "SELECT owner, token FROM zeek_agent_task_leases WHERE task_id = ?",
-                            (lease.task_id,),
-                        ) as cursor:
-                            current = await cursor.fetchone()
-                        if current is None or tuple(current) != (lease.owner, lease.token):
-                            raise fenced_worker_error()
-                    return await work()
+                    result = await checkpoint_io(self.conn, apply)
+                    await self.conn.commit()
+                    return result
                 except BaseException:
                     await self.conn.rollback()
                     raise
@@ -67,7 +75,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         metadata: CheckpointMetadata,
         new_versions: ChannelVersions,
     ) -> RunnableConfig:
-        return await self._settle(lambda: self._put_payload(config, checkpoint, metadata))
+        return await self._settle(lambda db: self._put_payload(db, config, checkpoint, metadata))
 
     async def aput_writes(
         self,
@@ -76,7 +84,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         task_id: str,
         task_path: str = "",
     ) -> None:
-        await self._settle(lambda: self._write_payloads(config, writes, task_id, task_path))
+        await self._settle(lambda db: self._write_payloads(db, config, writes, task_id, task_path))
 
     async def aput_fenced(
         self,
@@ -87,7 +95,7 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         new_versions: ChannelVersions,
     ) -> RunnableConfig:
         return await self._settle(
-            lambda: self._put_payload(config, checkpoint, metadata), lease=lease
+            lambda db: self._put_payload(db, config, checkpoint, metadata), lease=lease
         )
 
     async def aput_writes_fenced(
@@ -99,8 +107,8 @@ class ManagedSqliteSaver(PayloadSqliteSaver):
         task_path: str = "",
     ) -> None:
         await self._settle(
-            lambda: self._write_payloads(config, writes, task_id, task_path), lease=lease
+            lambda db: self._write_payloads(db, config, writes, task_id, task_path), lease=lease
         )
 
     async def adelete_thread(self, thread_id: str) -> None:
-        await self._settle(lambda: self._delete_payload_thread(thread_id))
+        await self._settle(lambda db: self._delete_payload_thread(db, thread_id))

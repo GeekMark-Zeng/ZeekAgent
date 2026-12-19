@@ -1,7 +1,7 @@
 """Execute a buffered SQLAlchemy statement in one turn on its owning SQLite thread."""
 
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 from typing import Any, Self
 
@@ -91,6 +91,28 @@ class BusinessDriver(aiosqlite.Connection):
 
         super().__init__(open_database, iter_chunk_size=64)
         self._handle: sqlite3.Connection | None = None
+        self._submitted = self._settled = 0
+
+    async def _execute(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        # A cancelled await does not cancel its SQLite worker call. Only a completed
+        # turn on that same FIFO proves all earlier statements have returned.
+        self._submitted += 1
+        turn = self._submitted
+        submit: Callable[..., Awaitable[Any]] = super()._execute
+        result = await submit(fn, *args, **kwargs)
+        self._settled = turn
+        return result
+
+    async def rollback(self) -> None:
+        # SQLAlchemy also resets a connection after pure reads or an explicit commit.
+        # Skip only a definite no-op, never a queued write or an actual transaction.
+        if (
+            self._handle is not None
+            and self._submitted == self._settled
+            and not self.in_transaction
+        ):
+            return
+        await super().rollback()
 
     @contextmanager
     async def cursor(self) -> aiosqlite.Cursor:
