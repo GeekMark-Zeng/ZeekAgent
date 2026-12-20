@@ -1,5 +1,7 @@
 """Reuse only a matching, successful measurement in a single main invocation."""
 
+from collections.abc import Callable
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from pydantic import JsonValue
@@ -32,11 +34,32 @@ def measurement_only(arguments: dict[str, Any]) -> bool:
     )
 
 
+def _compatible_request(row: dict[str, Any], requested: dict[str, Any]) -> bool:
+    original = row.get("arguments")
+    if original == requested:
+        return True
+    if not isinstance(original, dict):
+        return False
+    old, new = original.get("timeout_seconds"), requested.get("timeout_seconds")
+    if (
+        type(old) is not int
+        or type(new) is not int
+        or {**original, "timeout_seconds": new} != requested
+    ):
+        return False
+    try:
+        start = datetime.fromisoformat(row["started_at"])
+        finish = datetime.fromisoformat(row["finished_at"])
+        return 0 < (finish - start).total_seconds() < min(old, new)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 async def retained_measurement(
     tools: "FileToolMiddleware",
     snapshot: dict[str, Any],
     arguments: dict[str, Any],
-    digest: str,
+    digest: Callable[[int | None], str],
     environment: str,
     *,
     policy_digest: str,
@@ -47,11 +70,12 @@ async def retained_measurement(
     process_id = await ReportReceiptQueries(tools.journal.database, tools.run.id).latest_validation(
         tools.run.generation,
         tools.observer.invocation_id,
-        digest,
+        digest(None),
         snapshot["digest"],
         environment,
         view_digest=snapshot["capture_config_digest"],
         policy_digest=policy_digest,
+        with_timeout=digest if type(arguments.get("timeout_seconds")) is int else None,
     )
     if not process_id or process_id == fresh_after:
         return None
@@ -67,7 +91,7 @@ async def retained_measurement(
     if (
         not row
         or row.get("exit_code") != 0
-        or row.get("arguments") != arguments
+        or not _compatible_request(row, arguments)
         or row.get("invocation_id") != tools.observer.invocation_id
         or not (row.get("assertion_support") or {}).get("observed_candidates")
     ):

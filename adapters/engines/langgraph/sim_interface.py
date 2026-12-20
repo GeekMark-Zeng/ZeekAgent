@@ -111,7 +111,13 @@ def _public_tool(
             return first.model_copy(update={"name": alias, "args_schema": offer_revisions(schema)})
         return first.model_copy(update={"name": alias})
     help_text, schema = _read_schema(tools) if alias == "read" else _run_schema(tools)
-    if alias == "run" and "run_validation" in tools:
+    if alias == "run" and not local_references and "remeasure" in schema["properties"]:
+        # Replay compatibility accepts a legacy flag, but a new client can only
+        # request a fresh sample after a local command exposes an actual ID.
+        fields = dict(schema["properties"])
+        fields.pop("remeasure")
+        schema = {**schema, "properties": fields}
+    if alias == "run" and local_references and "run_validation" in tools:
         fields = dict(schema["properties"])
         fields["remeasure"] = {
             "type": "string",
@@ -119,16 +125,14 @@ def _public_tool(
             "description": "Identical scoped unittest benchmarks reuse the last successful sample. "
             "Only for a required additional independent measurement, cite its latest process_id.",
         }
-        schema = {**schema, "properties": fields}
-    if alias == "run" and local_references and "run_validation" in tools:
-        field = {
+        fields["test_set"] = {
             "type": "string",
             "pattern": "^(quick|benchmark):[0-9a-f]{16}$",
             "description": "Only from a current file result, instead of program/argv: "
             "test_sets.quick skips measurements, test_sets.benchmark runs them after fixes. "
             "Defaults to the test directory subtree.",
         }
-        schema = {**schema, "properties": {**schema["properties"], "test_set": field}}
+        schema = {**schema, "properties": fields}
     return first.model_copy(update={"name": alias, "description": help_text, "args_schema": schema})
 
 
@@ -181,6 +185,16 @@ def _target(
         if not isinstance(mode, str) or mode not in RUN:
             return alias, args
         name = RUN[mode]
+        # A loaded shell exposes write_paths on the shared tool. An explicit
+        # empty list is redundant only for a scoped, read-only validation.
+        if (
+            name == "run_validation"
+            and name in allowed
+            and isinstance(args.get("input_paths"), list)
+            and args["input_paths"]
+            and args.get("write_paths") == []
+        ):
+            del args["write_paths"]
         if "test_set" in args:
             selected = selection(args, suites or {})
             if name != "run_validation" or not selected:

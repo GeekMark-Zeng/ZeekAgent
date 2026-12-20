@@ -28,6 +28,10 @@ from zeekagent.verification.verification_context import (
         "foreign",
         "changed_policy",
         "stale_id",
+        "deadline",
+        "argv",
+        "over_deadline",
+        "unknown_duration",
     ],
 )
 async def test_reuse_requires_a_successful_unchanged_dedicated_measurement(
@@ -46,6 +50,8 @@ async def test_reuse_requires_a_successful_unchanged_dedicated_measurement(
         "argv": ["-B", "-m", "unittest", "-v", module],
         "input_paths": [path],
     }
+    if variant in {"deadline", "over_deadline", "unknown_duration"}:
+        command["timeout_seconds"] = 600
     if variant == "mixed":
         command["argv"].append("test_checks")
         command["input_paths"].append("test_checks.py")
@@ -71,8 +77,28 @@ async def test_reuse_requires_a_successful_unchanged_dedicated_measurement(
 
         monkeypatch.setattr(validation_tools, "candidate_snapshot", projected)
 
+    if variant in {"over_deadline", "unknown_duration"}:
+        from zeekagent.adapters.engines.langgraph.verification import sim_measurements
+
+        original = sim_measurements.reusable_processes
+
+        async def timed(*args, **kwargs):
+            rows = await original(*args, **kwargs)
+            for row in rows.values():
+                row["started_at"] = "2026-01-01T02:00:00Z"
+                row["finished_at"] = (
+                    None if variant == "unknown_duration" else "2026-01-01T02:03:01Z"
+                )
+            return rows
+
+        monkeypatch.setattr(sim_measurements, "reusable_processes", timed)
+
     def second(payload):
         prior = next((r["process_id"] for r in replies(payload) if r.get("process_id")), None)
+        if variant in {"deadline", "over_deadline", "unknown_duration"}:
+            return [("run", dict(command, timeout_seconds=180))]
+        if variant == "argv":
+            return [("run", dict(command, argv=["-B", "-m", "unittest", "--verbose", module]))]
         if variant == "legacy_flag":
             return [("run", dict(command, remeasure=True))]
         if variant in {"fresh", "targeted", "stale_id"}:
@@ -123,6 +149,7 @@ async def test_reuse_requires_a_successful_unchanged_dedicated_measurement(
     assert first["exit_code"] == last["exit_code"] == (1 if variant == "failed" else 0)
     repeated = variant in {
         "unchanged",
+        "deadline",
         "documentation",
         "legacy_flag",
         "foreign",

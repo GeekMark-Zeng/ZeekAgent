@@ -48,21 +48,27 @@ Minimal mode derives a few test cases from successful Python writes visible in t
 
 | Observed operation | What the developer can check |
 | --- | --- |
-| Digit matching or returning raw date strings | Whether equivalent spellings break ordering, lookup or persistence |
+| Digit matching, raw dates or direct JSON field access | Whether equivalent spellings break lookup or missing fields cause partial writes |
 | Integer bounds, type checks or floating-point comparisons | Integer neighbors derived from each comparator, booleans, non-finite values and valid inputs |
 | Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
 
 [Case generation](../../core/verification/input_probes.py) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/engines/langgraph/verification/evidence_readiness.py) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
 
+A launcher declaring `*args` can return `prefix + list(args)`. This form requires unmodified positional arguments, an unshadowed built-in, a protected prefix and actual native launch records for that test and entry. The count cannot exceed the reachable calls or the recorded launches. Read-only validation drops an empty `write_paths` list only with explicit nonempty inputs. It never drops a requested write or falls back to a workspace shell.
+
 ### Expensive measurements
 
 Keep benchmarks separately runnable. For recognized tests in minimal mode, `test_sets.quick` skips measurement and `test_sets.benchmark` selects it. The same main invocation can reuse a successful standalone Python unittest benchmark during implementation, evidence recovery or repair. This still requires current permission, matching generation, command, timeout, environment, closed inputs and valid observed assertions. Isolated view and verification policy must each match their own recorded digest. Mixed suites, independent reviewers, changed inputs and failed or missing receipts do not qualify.
+
+When only explicit timeout values differ, the original request digest must match after reconstructing it with the recorded timeout. The process must have finished within both limits. Lookup considers up to 32 recent records for the same inputs and environment. Missing records, unknown duration or excessive elapsed time require execution. The newest failure cannot be skipped. Recovery still compares the original arguments exactly and never rewrites the deadline.
 
 When `reused_measurement=true` and `new_process_started=false`, the process ID identifies the original measurement. Count it only once. To request another sample, pass the latest sample’s `process_id` in `remeasure`. An older reference or legacy boolean cannot force a repeat of the same valid measurement.
 
 ### Starting directories and operation scope
 
 The [initial inventory](../../adapters/engines/langgraph/verification/verification_delta.py) distinguishes `empty_captured_subtrees` (existing directories with no captured children) from `absent_from_capture` (no entry or descendants captured). Disclosure requires a matching subtree grant and the same capture policy. Resume derives observations from the original snapshot. Missing entries cannot establish physical absence or authorship.
+
+For initially empty directories, `created_and_traced_files` counts files newly written in the run with a verified chain through the reviewed snapshot. The first write binds text to the receipt digest, subsequent changes match prior digests and the final paths and contents must match the captured manifest exactly. A copy, broken chain or directory absent from capture withholds the fact. This supports a clean build requirement. Explicit originality requirements need independent assessment.
 
 [Operation counts](../../adapters/storage/internal/application/verification_history.py) allow a single write to create its own ancestor directories. A receipt for the target file remains mandatory. Root-level shells, unknown effects, foreign copies and out-of-scope inputs prevent complete scope counts. Validations started at the root of an isolated read-only snapshot are identified separately. They require the same snapshot ID before and after execution, a matching manifest digest in that workspace, and both declared and expanded inputs within scope. Counts cannot replace executed evidence or independent review.
 

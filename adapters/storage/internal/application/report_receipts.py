@@ -1,5 +1,6 @@
 """Read-only availability of claimed receipts and their pinned inputs within one session."""
 
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -27,42 +28,53 @@ class ReportReceiptQueries:
         *,
         view_digest: str,
         policy_digest: str,
+        with_timeout: Callable[[int], str] | None = None,
     ) -> str | None:
         # The latest matching request is authoritative, including failed or unresolved attempts.
         o, p = operations.c, processes.c
         action = o.snapshot_json["normalized_action"]
-        async with self._database.engine.connect() as conn:
-            found = (
-                await conn.execute(
-                    select(
-                        p.id,
-                        action["capture_config_digest"].as_string(),
-                        action["verification_capture_config_digest"].as_string(),
-                    )
-                    .select_from(
-                        operations.outerjoin(
-                            processes, (p.operation_id == o.id) & (p.run_id == self._run_id)
-                        )
-                    )
-                    .where(
-                        o.run_id == self._run_id,
-                        o.snapshot_json["generation"].as_integer() == generation,
-                        o.snapshot_json["invocation_id"].as_string() == invocation,
-                        action["tool"].as_string() == "run_validation",
-                        action["request_digest"].as_string() == digest,
-                        action["snapshot_digest"].as_string() == snapshot_digest,
-                        action["environment_digest"].as_string() == environment,
-                    )
-                    .order_by(o.snapshot_json["created_at"].as_string().desc(), o.id.desc())
-                    .limit(1)
+        query = (
+            select(
+                p.id,
+                action["capture_config_digest"].as_string(),
+                action["verification_capture_config_digest"].as_string(),
+                action["request_digest"].as_string(),
+                action["arguments"]["timeout_seconds"].as_integer(),
+            )
+            .select_from(
+                operations.outerjoin(
+                    processes, (p.operation_id == o.id) & (p.run_id == self._run_id)
                 )
-            ).first()
-        # A changed view or policy invalidates the latest sample. Never look past
-        # it for an older compatible row, including after a failed measurement.
-        if found is None or found[1:] != (view_digest, policy_digest):
-            return None
-        identifier = found[0]
-        return identifier if isinstance(identifier, str) else None
+            )
+            .where(
+                o.run_id == self._run_id,
+                o.snapshot_json["generation"].as_integer() == generation,
+                o.snapshot_json["invocation_id"].as_string() == invocation,
+                action["tool"].as_string() == "run_validation",
+                action["snapshot_digest"].as_string() == snapshot_digest,
+                action["environment_digest"].as_string() == environment,
+            )
+            .order_by(o.snapshot_json["created_at"].as_string().desc(), o.id.desc())
+        )
+        if with_timeout is None:
+            query = query.where(action["request_digest"].as_string() == digest)
+        # Bound the search to the recent window. A miss requires real execution.
+        async with self._database.engine.connect() as conn:
+            candidates = (await conn.execute(query.limit(32 if with_timeout else 1))).all()
+        for identifier, view, policy, recorded, deadline in candidates:
+            if recorded != digest and not (
+                with_timeout
+                and type(deadline) is int
+                and deadline > 0
+                and with_timeout(deadline) == recorded
+            ):
+                continue
+            # Do not look past the newest matching attempt, even on a changed
+            # policy, failed process or an operation with no receipt.
+            if (view, policy) != (view_digest, policy_digest):
+                return None
+            return identifier if isinstance(identifier, str) else None
+        return None
 
     async def command_inputs(self, identifiers: frozenset[str]) -> dict[str, list[str]]:
         """Classify citations without exposing commands, output or other sessions' files."""

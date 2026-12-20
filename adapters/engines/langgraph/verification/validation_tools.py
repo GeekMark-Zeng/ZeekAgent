@@ -61,6 +61,8 @@ VALIDATION_DESCRIPTION = (
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
     "For Python tempfile, omit dir= to use private scratch. The bundled Windows interpreter "
     "rejects temporary files inside the read-only source tree. "
+    "Close SQLite connections explicitly before temporary directory cleanup on Windows. "
+    "A connection context alone only ends the transaction. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
     ' Prefer the project\'s documented test entry, e.g. {"program":"node",'
@@ -178,13 +180,17 @@ class ValidationTools:
             else await asyncio.to_thread(shell_command, ShellInput.model_validate(arguments))
         )
 
-        def digest() -> str:
+        def digest(prior_timeout: int | None = None) -> str:
+            # Operation replay always uses the original request. Only measurement
+            # lookup can reconstitute its identity with a recorded explicit deadline.
             return content_digest(
                 {
-                    "arguments": arguments,
+                    "arguments": arguments
+                    if prior_timeout is None
+                    else {**arguments, "timeout_seconds": prior_timeout},
                     "argv": [str(item) for item in argv],
                     "root": copy.root_path,
-                    "timeout_seconds": timeout,
+                    "timeout_seconds": prior_timeout if prior_timeout is not None else timeout,
                     "scope": "readonly_snapshot",
                 }
             )
@@ -331,7 +337,7 @@ class ValidationTools:
                         tools,
                         snapshot,
                         arguments,
-                        digest(),
+                        digest,
                         environment,
                         policy_digest=verification_capture_digest,
                         fresh_after=remeasure if isinstance(remeasure, str) else None,

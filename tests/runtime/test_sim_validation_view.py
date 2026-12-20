@@ -84,3 +84,23 @@ async def test_sim_discovery_only_sees_its_complete_subtree_on_disk(execution, t
     (receipt,) = replies(calls[-1])
     assert receipt["execution_scope"] == "readonly_snapshot" and receipt["exit_code"] == 0, receipt
     assert "Book.test_view" in receipt["stderr"]
+
+
+@pytest.mark.parametrize("writes", [[], ["file.txt"], None, "", False])
+def test_only_empty_write_list_is_redundant_in_explicitly_scoped_validation(writes):
+    args = {"program": "python", "argv": ["-m", "unittest", "-v"], "input_paths": ["src"]}
+    original = {**args, "write_paths": writes}
+    native = decode(original, ("run_validation", "run_shell"))
+    assert native.tool_calls[0]["name"] == "run_validation"
+    expected = args if writes == [] else original
+    assert native.tool_calls[0]["args"] == expected
+    assert public_history([native])[0].tool_calls[0]["args"] == expected
+
+
+def test_an_empty_write_declaration_cannot_choose_or_expand_an_execution_scope():
+    args = {"program": "python", "argv": ["-c", "pass"], "write_paths": []}
+    shell = decode({**args, "target": "workspace"}, ("run_validation", "run_shell"))
+    assert shell.tool_calls[0]["name"] == "run_shell"
+    assert shell.tool_calls[0]["args"] == args
+    assert decode(args).tool_calls[0]["args"] == args
+    assert decode(args, ("run_shell",)).tool_calls[0]["name"] != "run_shell"

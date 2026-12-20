@@ -88,20 +88,86 @@ def _raw_iso_inputs(call: ast.Call) -> list[str]:
     return []
 
 
-def _handles_overflow(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+def _handles(node: ast.AST, parents: dict[ast.AST, ast.AST], errors: set[str]) -> bool:
     while node in parents:
         child, node = node, parents[node]
         if isinstance(node, _SCOPE):
             break
         if isinstance(node, ast.Try) and child in node.body:
             for handler in node.handlers:
-                if handler.type is None or any(
-                    isinstance(t, ast.Name)
-                    and t.id in {"ArithmeticError", "OverflowError", "Exception", "BaseException"}
-                    for t in ast.walk(handler.type)
+                if any(
+                    isinstance(n, ast.Raise)
+                    and (n.exc is None or isinstance(n.exc, ast.Name) and n.exc.id == handler.name)
+                    for n in ast.walk(handler)
                 ):
+                    continue
+                if handler.type is None:
+                    return True
+                caught = {t.id for t in ast.walk(handler.type) if isinstance(t, ast.Name)}
+                if caught.intersection({"Exception", "BaseException"}):
+                    return True
+                if "ArithmeticError" in caught:
+                    caught.add("OverflowError")
+                if "LookupError" in caught:
+                    caught.add("KeyError")
+                errors.difference_update(caught)
+                if not errors:
                     return True
     return False
+
+
+def _decodes_json(value: ast.expr) -> bool:
+    return (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Attribute)
+        and isinstance(value.func.value, ast.Name)
+        and value.func.value.id == "json"
+        and value.func.attr in {"loads", "load"}
+        and not value.keywords
+    )
+
+
+def _decoded_lookups(nodes: list[ast.AST], parents: dict[ast.AST, ast.AST]) -> Iterator[Probe]:
+    """Only follow a direct access or a single local assignment. No project data is quoted."""
+    assigned: dict[str, list[ast.Name]] = {}
+    guarded: set[str] = set()
+    for node in nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            assigned.setdefault(node.id, []).append(node)
+        if isinstance(node, ast.Compare):
+            for op, target in zip(node.ops, node.comparators, strict=True):
+                if isinstance(op, (ast.In, ast.NotIn)) and isinstance(target, ast.Name):
+                    guarded.add(target.id)
+    decoded = {}
+    for name, writes in assigned.items():
+        if len(writes) != 1 or name in guarded:
+            continue
+        stmt = parents[writes[0]]
+        if isinstance(stmt, ast.Assign) and _decodes_json(stmt.value):
+            decoded[name] = stmt.lineno
+    for node in nodes:
+        if not (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.ctx, ast.Load)
+            and isinstance(node.slice, ast.Constant)
+            and isinstance(node.slice.value, str)
+        ):
+            continue
+        source = node.value
+        if not (
+            _decodes_json(source)
+            or (isinstance(source, ast.Name) and decoded.get(source.id, node.lineno) < node.lineno)
+        ):
+            continue
+        if not _handles(node, parents, {"KeyError", "TypeError"}):
+            yield {
+                "kind": "decoded_shape",
+                "line": node.lineno,
+                "inputs": [{}, [], None],
+                "check": "Valid JSON can lack required fields or have the wrong shape. "
+                "Check clean rejection, rollback with no partial output and the next valid call.",
+            }
+            return
 
 
 def _scope_probes(
@@ -110,6 +176,8 @@ def _scope_probes(
     nodes = list(_block(root))
     calls = [node for node in nodes if isinstance(node, ast.Call)]
     methods = {_name(c.func) for c in calls}
+    if not tests and methods.intersection({"loads", "load"}):
+        yield from _decoded_lookups(nodes, parents)
     comparisons = any(isinstance(n, ast.Compare) for n in nodes)
     returned = {
         n.value.id for n in nodes if isinstance(n, ast.Return) and isinstance(n.value, ast.Name)
@@ -255,7 +323,7 @@ def _scope_probes(
             name == "timedelta"
             and isinstance(parents.get(node), ast.BinOp)
             and methods.intersection({"fromisoformat", "strptime", "date", "datetime"})
-            and not _handles_overflow(node, parents)
+            and not _handles(node, parents, {"OverflowError"})
         ):
             yield {
                 "kind": "date_limit",

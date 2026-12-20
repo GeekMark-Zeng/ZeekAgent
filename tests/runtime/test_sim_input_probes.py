@@ -58,6 +58,11 @@ async def test_development_receives_an_alias_pair_before_the_first_test(executio
         ("return date.fromisoformat(units).isoformat()", None),
         (
             "try:\n        return date.fromisoformat(units) + timedelta(days=1)\n"
+            "    except (ValueError, OverflowError):\n        raise ValueError('unsupported date')",
+            None,
+        ),
+        (
+            "try:\n        return date.fromisoformat(units) + timedelta(days=1)\n"
             "    except (ValueError, OverflowError):\n        return None",
             None,
         ),
@@ -163,3 +168,39 @@ def test_an_unrelated_edit_does_not_repeat_an_existing_boundary_example():
     view, _ = projected(messages)
     assert "input_probes" in view[1].text
     assert "input_probes" not in view[-1].text
+
+
+@pytest.mark.parametrize(
+    "body,risk",
+    [
+        ("doc = json.loads(text)\n    return doc['tag']", True),
+        ("return json.loads(text)['tag']", True),
+        ("for item in records:\n        doc = json.loads(item)\n        use(doc['data'])", True),
+        ("doc = json.loads(text)\n    return doc", False),
+        (
+            "try:\n        return json.loads(text)['tag']\n"
+            "    except Exception:\n        rollback()\n        raise",
+            True,
+        ),
+        ("doc = json.loads(text)\n    doc = validated(doc)\n    return doc['tag']", False),
+        (
+            "doc = json.loads(text)\n    if not isinstance(doc, dict) or 'tag' not in doc:\n"
+            "        return None\n    return doc['tag']",
+            False,
+        ),
+        (
+            "try:\n        return json.loads(text)['tag']\n"
+            "    except (KeyError, TypeError, ValueError):\n        return None",
+            False,
+        ),
+    ],
+)
+def test_decoded_structure_needs_shape_validation_before_direct_lookup(body, risk):
+    source = "import json\ndef extract(text):\n    " + body + "\n"
+    view, _ = projected(file_exchange(source, path="extract.py"))
+    probes = json.loads(view[-1].text).get("input_probes", [])
+    if risk:
+        assert probes[0]["kind"] == "decoded_shape"
+        assert probes[0]["inputs"] == [{}, [], None]
+    else:
+        assert not probes
