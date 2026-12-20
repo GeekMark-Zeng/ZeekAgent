@@ -71,6 +71,27 @@ async def close(
     if failure == "expired":
         first.acceptance_items[0].process_ids = ["process_" + "1" * 32]
         first.process_ids = list(first.acceptance_items[0].process_ids)
+    if failure == "full":
+        first.acceptance_items.extend(
+            first.acceptance_items[0].model_copy(
+                update={"requirement": f"Additional observation {number}."}
+            )
+            for number in range(63)
+        )
+    if failure in {"assigned", "full"}:
+        from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+
+        text = "Echo the current contents of file.txt and verify the output."
+        source = AssignedOutcome("original", 0, len(text), text)
+        monkeypatch.setattr(
+            "zeekagent.adapters.engines.langgraph.verification.primary_verification.assigned_sources",
+            AsyncMock(return_value=[source]),
+        )
+        proposal.acceptance_items.append(
+            proposal.acceptance_items[0].model_copy(
+                update={"criterion_id": source.criterion_id, "requirement": text}
+            )
+        )
     current = first.model_dump(mode="json")
     envelope = {
         "run_id": parent.run.id,
@@ -265,3 +286,109 @@ async def test_closing_reason_fits_a_full_unresolved_report_without_losing_the_o
     assert report.status == "blocked" and "submission_scope_changed" in report.summary
     assert report.summary.startswith("Evidence missing.")
     assert report.acceptance_items[0].requirement == "Echo the current contents of file.txt"
+
+
+@pytest.mark.parametrize("corrected", [True, False])
+async def test_unbound_original_returns_to_read_only_collection_and_still_requires_the_real_source(
+    execution, tmp_path, monkeypatch, corrected
+):
+    calls, attempts, route, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="assigned", review="gap", corrected=corrected
+    )
+    assert not calls
+    assert attempts == 2 and route["collection_gap"]["missing_criteria"]
+    assert final["status"] == ("passed" if corrected else "blocked")
+    bound = [item for item in final["acceptance_items"] if item.get("criterion_id")]
+    assert len(bound) == 1 and bound[0]["status"] == final["status"]
+
+
+@pytest.mark.parametrize(
+    "case", ["bound_gap", "unrelated", "mixed", "stale_scope", "goal", "no_admission"]
+)
+async def test_closing_review_only_follows_a_current_verified_original_gap(monkeypatch, case):
+    from zeekagent.adapters.engines.langgraph.verification import final_review
+    from zeekagent.domain.acceptance_outcomes import AssignedOutcome
+
+    text = "Echo a result after reopening."
+    source = AssignedOutcome("input", 0, len(text), text)
+    monkeypatch.setattr(final_review, "assigned_sources", AsyncMock(return_value=[source]))
+    snapshot = {"digest": "current", "snapshot_id": "copy", "capture_config_digest": "tools"}
+    previous = {
+        "reports": {
+            "acceptance": {
+                "invocation_id": "second",
+                "configuration_digest": "configuration",
+                "snapshot": snapshot,
+            }
+        },
+        "checks": [
+            VerificationCheck(name="acceptance", stage="review", instructions="Check.").model_dump(
+                mode="json"
+            )
+        ],
+    }
+    current = outcome("blocked")
+    current["acceptance_items"][0]["criterion_id"] = (
+        "criterion:" + "f" * 64 if case == "unrelated" else source.criterion_id
+    )
+    stage = SimpleNamespace(
+        settings=VerificationSettings(),
+        parent=SimpleNamespace(
+            run=SimpleNamespace(config_digest="configuration", id="run", generation=5),
+            configuration=SimpleNamespace(
+                task_scope_required=True,
+                development_id="development",
+                workspace_id="workspace",
+                workflow_parent=None,
+                replay_preview_id=None,
+            ),
+        ),
+        policy=AsyncMock(
+            return_value={
+                "strategy": "goal" if case == "goal" else "standard",
+                "admissions_used": 1 if case == "no_admission" else 2,
+                "revision": 4,
+            }
+        ),
+        check=AsyncMock(return_value={"invocation_id": "final", "report": current}),
+        verification_route={},
+    )
+    proposed = VerificationReport.model_validate(outcome("passed"))
+    envelope = {
+        "snapshot": {**snapshot, "digest": "expired"} if case == "stale_scope" else snapshot
+    }
+    if case == "mixed":
+        proposed = VerificationReport.model_validate(current)
+        proposed.acceptance_items.append(
+            proposed.acceptance_items[0].model_copy(
+                update={"status": "failed", "criterion_id": None}
+            )
+        )
+        envelope = None
+    result = await final_review.finish_review(
+        stage,
+        previous,
+        {"messages": [], "snapshot": snapshot, "reports": {"acceptance": {"report": current}}},
+        ["tool.py"],
+        ["assigned_source_gap"],
+        PrimaryCollection([], proposed, envelope),
+        missing_criteria=(current["acceptance_items"][0]["criterion_id"],),
+    )
+    assert stage.check.await_count == int(case == "bound_gap")
+    assert result["reports"]["acceptance"]["report"]["status"] == "blocked"
+    if case == "bound_gap":
+        assert stage.check.await_args.kwargs["final_revision"] == 4
+        assert result["reports"]["acceptance"]["invocation_id"] == "final"
+
+
+async def test_original_gap_survives_when_the_report_already_has_the_maximum_number_of_items(
+    execution, tmp_path, monkeypatch
+):
+    calls, attempts, route, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="full", review="gap"
+    )
+    assert not calls
+    assert attempts == 2 and len(route["collection_gap"]["missing_criteria"]) == 1
+    report = VerificationReport.model_validate(final)
+    assert len(report.acceptance_items) == 64
+    assert report.status == "blocked" and "assigned_source_gap" in route["reasons"]

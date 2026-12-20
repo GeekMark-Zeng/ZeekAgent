@@ -10,6 +10,7 @@ from tests.runtime.test_retained_review_handoff import reviewed_task
 from zeekagent.adapters.engines.langgraph.verification.primary_review_history import (
     has_reviewed_outcome,
     primary_review_history,
+    recovery_reports,
 )
 from zeekagent.adapters.engines.langgraph.verification.verification_reuse import reusable_processes
 from zeekagent.adapters.storage.api.operation_tables import operations
@@ -157,3 +158,51 @@ def test_mixed_review_requires_an_independent_observed_outcome(defect):
         },
     }
     assert has_reviewed_outcome(entry) is (defect is None)
+
+
+@pytest.mark.parametrize("receipt", [None, "foreign", "failed", "verified"])
+def test_rejected_claims_cannot_establish_an_independent_review_without_admitted_receipts(receipt):
+    observed = {
+        "process_id": "other" if receipt == "foreign" else "claimed",
+        "status": "exited",
+        "termination_reason": "completed",
+        "exit_code": 1 if receipt == "failed" else 0,
+    }
+    entry = {
+        "invocation_id": "independent",
+        "failure": {"error": {"code": "verification_evidence_invalid"}},
+        "receipts": [observed] if receipt else [],
+        "report": {
+            "status": "blocked",
+            "acceptance_items": [
+                {"status": "passed", "process_ids": ["claimed"]},
+                {"status": "blocked", "process_ids": []},
+            ],
+        },
+    }
+    assert has_reviewed_outcome(entry) is (receipt == "verified")
+
+
+def test_unobserved_required_outcome_survives_rejected_closure_without_review_credit():
+    from tests.runtime.test_primary_collection import outcome
+    from zeekagent.adapters.engines.langgraph.verification.primary_scope import (
+        latest_reviewed_snapshot,
+    )
+    from zeekagent.domain.verification import VerificationReport
+    from zeekagent.verification.primary_requirements import missing_primary_requirements
+
+    previous = outcome("blocked")
+    previous["acceptance_items"][0]["requirement"] = "Reopen after failure."
+    reports = {
+        "acceptance": {
+            "invocation_id": "blocked-review",
+            "report": previous,
+            "snapshot": {"digest": "first"},
+        }
+    }
+    rejected = VerificationReport.model_validate(outcome("blocked"))
+    current = recovery_reports(
+        reports, [{"name": "acceptance"}], rejected, {"digest": "same"}, "main"
+    )
+    assert latest_reviewed_snapshot(current) is None
+    assert missing_primary_requirements(rejected, current) == ["Reopen after failure."]

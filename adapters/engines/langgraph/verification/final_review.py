@@ -30,6 +30,8 @@ async def finish_review(
     changed: list[str],
     reasons: list[str],
     collected: "PrimaryCollection | None",
+    *,
+    missing_criteria: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     snapshot = result["snapshot"]
     keys = ("digest", "capture_config_digest", "input_paths")
@@ -57,6 +59,7 @@ async def finish_review(
         or len(previous["checks"]) != 1
         or not collected
         or collected.report.status == "failed"
+        or any(item.status == "failed" for item in collected.report.acceptance_items)
     ):
         return result
     check = VerificationCheck.model_validate(previous["checks"][0])
@@ -78,6 +81,13 @@ async def finish_review(
         for item in collected.report.acceptance_items
         if item.criterion_id and item.status == "blocked"
     }
+    if (
+        "assigned_source_gap" in reasons
+        and collected.envelope
+        and all(collected.envelope.get("snapshot", {}).get(k) == snapshot.get(k) for k in keys)
+    ):
+        # A proposed pass can lack service-required bindings even when all 64 slots are used.
+        missing.update(missing_criteria)
     unbound = bool(
         missing and any(source.criterion_id in missing for source in await assigned_sources(parent))
     )

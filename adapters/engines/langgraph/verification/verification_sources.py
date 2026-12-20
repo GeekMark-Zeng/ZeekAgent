@@ -117,7 +117,11 @@ def review_criteria(
 
 
 def require_source_evidence(
-    report: VerificationReport, sources: list[AssignedOutcome], inspections: dict[str, list[str]]
+    report: VerificationReport,
+    sources: list[AssignedOutcome],
+    inspections: dict[str, list[str]],
+    *,
+    missing_criteria: list[str] | None = None,
 ) -> VerificationReport:
     if report.status != "passed" or not sources:
         return report
@@ -170,6 +174,9 @@ def require_source_evidence(
             missing.append(source)
     if not missing:
         return report
+    # The bounded display report can already be full. Retain all service gaps independently.
+    if missing_criteria is not None:
+        missing_criteria.extend(source.criterion_id for source in missing)
     reason = "Current evidence has not been bound to the assigned original outcome."
     items = list(report.acceptance_items)
     for s in missing[: max(0, 64 - len(items))]:

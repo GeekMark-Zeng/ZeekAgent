@@ -185,13 +185,15 @@ def collect_before_repair(state: dict[str, Any]) -> bool:
 
 def report_binding_gap(gap: dict[str, Any]) -> bool:
     """Recognize only service-computed omissions; stale or absent executions may need work."""
-    return bool(
-        gap.get("reason") == "prior_requirements_missing_from_main_closure"
-        and gap.get("missing_requirements")
-        or gap.get("reason") == "uncovered_changed_inputs"
-        and gap.get("missing_dependencies")
-        and not gap.get("unavailable_paths")
-    )
+    match gap.get("reason"):
+        case "prior_requirements_missing_from_main_closure":
+            return bool(gap.get("missing_requirements"))
+        case "assigned_source_gap":
+            return bool(gap.get("missing_criteria"))
+        case "uncovered_changed_inputs":
+            return bool(gap.get("missing_dependencies") and not gap.get("unavailable_paths"))
+        case _:
+            return False
 
 
 def unchanged_review_blocker(item: dict[str, Any], *, source_read: bool) -> bool:

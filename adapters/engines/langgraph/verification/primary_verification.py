@@ -371,7 +371,12 @@ async def primary_evidence(
         manifest=after,
         intent=state["intent"],
     )
-    report = require_source_evidence(report, sources, inspections)
+    missing_ids: list[str] = []
+    report = require_source_evidence(report, sources, inspections, missing_criteria=missing_ids)
+    if missing_ids:
+        blocked = gap("assigned_source_gap", missing_criteria=missing_ids)
+        blocked.rejected_report = report
+        return blocked
     if report.status != "passed":
         return PrimaryEvidenceDecision(reasons=["main_receipts_invalid"], rejected_report=report)
     if check.requires_process and (

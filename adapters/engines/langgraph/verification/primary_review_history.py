@@ -19,17 +19,29 @@ if TYPE_CHECKING:
 def has_reviewed_outcome(entry: dict[str, Any]) -> bool:
     """A mixed blocked review can contain real observations, never automatic acceptance."""
     report = entry.get("report", {})
-    return bool(
-        entry.get("invocation_id")
-        and entry.get("verification_executor") != "main"
-        and (
-            report.get("status") in {"passed", "failed"}
-            or any(
-                item.get("status") in {"passed", "failed"} and item.get("process_ids")
-                for item in report.get("acceptance_items", [])
-            )
-        )
-    )
+    if not entry.get("invocation_id") or entry.get("verification_executor") == "main":
+        return False
+    if report.get("status") in {"passed", "failed"} and not entry.get("failure"):
+        return True
+    # A rejected claim may still carry the model's requested IDs. Only service-admitted
+    # receipts establish an observation. Restored history has already passed the
+    # original ownership, snapshot and execution checks in primary_review_history.
+    admitted = {
+        record["process_id"]: record.get("exit_code")
+        for record in entry.get("receipts", [])
+        if record.get("status") == "exited" and record.get("termination_reason") == "completed"
+    }
+    for item in report.get("acceptance_items", []):
+        ids = item.get("process_ids", [])
+        if not ids or item.get("status") not in {"passed", "failed"}:
+            continue
+        if "receipts" not in entry and not entry.get("failure"):
+            return True
+        if all(
+            pid in admitted and (item["status"] == "failed" or admitted[pid] == 0) for pid in ids
+        ):
+            return True
+    return False
 
 
 def recovery_reports(
@@ -46,8 +58,11 @@ def recovery_reports(
     for check in checks:
         name = check["name"]
         prior = reports.get(name)
-        if prior and has_reviewed_outcome(prior):
-            key = f"historical:{prior['invocation_id']}:{name}"
+        if prior and (
+            has_reviewed_outcome(prior) or prior.get("report", {}).get("acceptance_items")
+        ):
+            # Preserve obligations even when there was no admissible independent observation.
+            key = f"historical:{prior.get('invocation_id') or 'unattributed'}:{name}"
             result[key] = {**prior, "name": key, "historical": True}
         result[name] = {
             "name": name,

@@ -331,7 +331,15 @@ class VerificationStage:
         if evidence is None:
             from zeekagent.adapters.engines.langgraph.verification.final_review import finish_review
 
-            return await finish_review(self, previous_state, result, changed, reasons, collected)
+            return await finish_review(
+                self,
+                previous_state,
+                result,
+                changed,
+                reasons,
+                collected,
+                missing_criteria=tuple(decision.collection_gap.get("missing_criteria", ())),
+            )
         return result
 
     async def baseline(self) -> dict[str, Any] | None:

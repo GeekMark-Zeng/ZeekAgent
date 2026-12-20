@@ -176,7 +176,7 @@ class PrimaryEvidenceCollector:
         ):
             facts["missing_bindings"] = {
                 key: gap[key]
-                for key in ("missing_requirements", "missing_dependencies")
+                for key in ("missing_requirements", "missing_dependencies", "missing_criteria")
                 if gap.get(key)
             }
         scope_context = (
