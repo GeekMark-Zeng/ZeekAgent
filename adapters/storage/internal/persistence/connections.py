@@ -168,7 +168,17 @@ class Connections:
                     )
                 )
             )
-            self.saver = ManagedSqliteSaver(saver_connection)
+            listing_reader = await complete_cleanup(
+                self._stack.enter_async_context(
+                    aiosqlite.connect(
+                        self.database.absolute().as_uri() + "?mode=ro",
+                        uri=True,
+                        factory=TransactionClosingConnection,
+                        timeout=self.settings.sqlite_busy_timeout_ms / 1000,
+                    )
+                )
+            )
+            self.saver = ManagedSqliteSaver(saver_connection, listing_reader=listing_reader)
             store = ManagedSqliteStore(store_connection)
             self.store = store
             self._stack.push_async_callback(store.close_worker)

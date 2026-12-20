@@ -4,6 +4,7 @@ Keep LangGraph configuration, metadata, write indices and parent chains intact.
 ManagedSqliteSaver owns the writer lock, fencing and cancellation settlement.
 """
 
+import asyncio
 import json
 import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
@@ -11,6 +12,7 @@ from contextlib import asynccontextmanager
 from importlib.metadata import version
 from typing import Any, cast
 
+import aiosqlite
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import (
     WRITES_IDX_MAP,
@@ -22,6 +24,7 @@ from langgraph.checkpoint.base import (
     get_checkpoint_id,
     get_checkpoint_metadata,
 )
+from langgraph.checkpoint.serde.base import SerializerProtocol
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.checkpoint.sqlite.utils import search_where
 
@@ -38,6 +41,22 @@ from zeekagent.ports.api.cleanup import complete_cleanup
 
 
 class PayloadSqliteSaver(AsyncSqliteSaver):
+    def __init__(
+        self,
+        conn: aiosqlite.Connection,
+        *,
+        serde: SerializerProtocol | None = None,
+        listing_reader: aiosqlite.Connection | None = None,
+    ):
+        super().__init__(conn, serde=serde)
+        # A streaming consumer can stop at any yield. The service provides a separate
+        # read-only WAL connection so the writer never waits for that consumer.
+        self._listing = (
+            (listing_reader, asyncio.Lock())
+            if listing_reader is not None and listing_reader is not conn
+            else (conn, self.lock)
+        )
+
     async def setup(self) -> None:
         if getattr(self, "_payloads_ready", False):
             return
@@ -56,20 +75,23 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             self._payloads_ready = True
 
     @asynccontextmanager
-    async def _snapshot(self) -> AsyncIterator[None]:
+    async def _snapshot(self, *, listing: bool = False) -> AsyncIterator[aiosqlite.Connection]:
         await self.setup()
-        async with self.lock:
+        reader, lock = self._listing if listing else (self.conn, self.lock)
+        async with lock:
             try:
-                await self.conn.execute("BEGIN")
-                yield
+                await reader.execute("BEGIN")
+                yield reader
             finally:
-                await complete_cleanup(self.conn.rollback())
+                await complete_cleanup(reader.rollback())
 
-    async def _load_tuple(self, row: Sequence[Any]) -> CheckpointTuple:
+    async def _load_tuple(
+        self, reader: aiosqlite.Connection, row: Sequence[Any]
+    ) -> CheckpointTuple:
         thread, namespace, identifier, parent, kind, blob, metadata = row
         key = (thread, namespace, identifier)
-        checkpoint = self.serde.loads_typed(await load_payload(self.conn, kind, blob))
-        async with self.conn.execute(
+        checkpoint = self.serde.loads_typed(await load_payload(reader, kind, blob))
+        async with reader.execute(
             "SELECT task_id, channel, type, value FROM writes "
             "WHERE thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ? "
             "ORDER BY task_path, task_id, idx",
@@ -77,7 +99,7 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
         ) as cursor:
             rows = await cursor.fetchall()
         writes = [
-            (task, channel, self.serde.loads_typed(await load_payload(self.conn, tag, value)))
+            (task, channel, self.serde.loads_typed(await load_payload(reader, tag, value)))
             for task, channel, tag, value in rows
         ]
         return CheckpointTuple(
@@ -115,12 +137,12 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             params.append(identifier)
         else:
             query += " ORDER BY checkpoint_id DESC LIMIT 1"
-        async with self._snapshot():
-            async with self.conn.execute(query, params) as cursor:
+        async with self._snapshot() as reader:
+            async with reader.execute(query, params) as cursor:
                 row = await cursor.fetchone()
             if row is None:
                 return None
-            saved = await self._load_tuple(row)
+            saved = await self._load_tuple(reader, row)
             return saved._replace(config=config) if identifier else saved
 
     async def alist(
@@ -139,9 +161,9 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
         if limit is not None:
             query += " LIMIT ?"
             params = (*params, limit)
-        async with self._snapshot(), self.conn.execute(query, params) as cursor:
+        async with self._snapshot(listing=True) as reader, reader.execute(query, params) as cursor:
             async for row in cursor:
-                yield await self._load_tuple(row)
+                yield await self._load_tuple(reader, row)
 
     async def namespace_heads(self, thread_id: str) -> AsyncGenerator[CheckpointTuple, None]:
         """Select the latest IDs through the native key before reading any payloads."""
@@ -152,9 +174,12 @@ class PayloadSqliteSaver(AsyncSqliteSaver):
             "c.type, c.checkpoint, c.metadata FROM heads JOIN checkpoints AS c "
             "USING (thread_id, checkpoint_ns, checkpoint_id) ORDER BY c.checkpoint_id DESC"
         )
-        async with self._snapshot(), self.conn.execute(query, (thread_id,)) as cursor:
+        async with (
+            self._snapshot(listing=True) as reader,
+            reader.execute(query, (thread_id,)) as cursor,
+        ):
             async for row in cursor:
-                yield await self._load_tuple(row)
+                yield await self._load_tuple(reader, row)
 
     def _put_payload(
         self,

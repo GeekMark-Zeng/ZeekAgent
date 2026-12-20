@@ -22,8 +22,14 @@ from zeekagent.ports.api.cleanup import complete_cleanup
 
 
 class ManagedSqliteSaver(PayloadSqliteSaver):
-    def __init__(self, conn: aiosqlite.Connection, *, serde: SerializerProtocol | None = None):
-        super().__init__(conn, serde=serde)
+    def __init__(
+        self,
+        conn: aiosqlite.Connection,
+        *,
+        serde: SerializerProtocol | None = None,
+        listing_reader: aiosqlite.Connection | None = None,
+    ):
+        super().__init__(conn, serde=serde, listing_reader=listing_reader)
         self._mutation_lock = asyncio.Lock()
         self._business: Database | None = None
 

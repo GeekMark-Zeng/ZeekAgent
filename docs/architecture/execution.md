@@ -45,6 +45,8 @@ A file revision reference resolves only against the current request's verified f
 
 A new instruction can change the task revision. Recheck assumptions and keep the receipts of completed effects. On resumption reconcile outstanding operations, then resume from the matching generation and checkpoint. Keep unknown effects pending.
 
+[Checkpoint history](../../adapters/storage/internal/persistence/checkpoint_io.py) uses one read-only SQLite connection per running service. A list and its pending writes use a single WAL snapshot until the reader finishes or closes it. A slow reader cannot hold the checkpoint writer while the client inspects a row. Business writes and native checkpoint commits still share the same ordering, lease checks and rollback rules.
+
 [Runtime sources](../../adapters/engines/langgraph/) · [Tool permissions](tools.md)
 
 ### Tool results and prompt caching
