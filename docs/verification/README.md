@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # Choose a verification path
@@ -20,7 +20,7 @@ Start with the smallest meaningful test for a change. For defects, reproduce the
 
 ### Validate the real desktop
 
-Use a temporary profile. Open a workspace, inspect a previous task and diff, switch language and theme, and check keyboard focus in a narrow window. Exercise a declined permission, disconnection, pending work and normal shutdown. Use `npm run test:desktop-live` for the dedicated Windows suite after preparing the desktop runtime.
+Use a temporary profile. Open a workspace, inspect a previous task and diff, switch language and theme, and check keyboard focus in a narrow window. Exercise a declined permission, disconnection, pending work and normal shutdown. Use `npm run test:desktop-live` for the dedicated Windows suite after preparing the desktop runtime. It checks that the window hides within 500 ms, a second launch cannot reopen a closing window, and the local service shuts down and storage flushes.
 
 ### Compare workloads
 

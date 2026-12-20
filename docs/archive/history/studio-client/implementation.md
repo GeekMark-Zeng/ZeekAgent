@@ -20,5 +20,6 @@ reviewed: 2026-12-20
 | Documentation isolation | The sealed replay inputs and provider baseline live beside the tests. Deleting retired articles no longer changes those inputs. |
 | 2026-12-20 · Verification updates | A single-workspace reply explains the required check state. Tested legacy fallback, source session links, archive visibility, unchanged model request count and API compatibility. |
 | 2026-12-20 · File selection | Reproduced a switch to the first file on scope changes. Ran 58 checks covering delivery links, partial lists, missing paths and the diff view. |
+| 2026-12-20 · Shutdown order | Observed the same quit event after the desktop host registered. Three runs passed the 500 ms hide check, second-launch guard, service exit and storage flush. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

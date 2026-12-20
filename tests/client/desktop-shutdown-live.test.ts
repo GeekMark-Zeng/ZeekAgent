@@ -33,7 +33,7 @@ app.on("before-quit", () => {
   }
 });
 require(${JSON.stringify(resolve("dist-desktop/main.cjs"))});
-app.on("before-quit", () => {
+function observeShutdown() {
   if (!clicked || result.visibleWhileStopping !== undefined) return;
   const window = BaseWindow.getAllWindows()[0];
   result.visibleWhileStopping = window.isVisible();
@@ -42,13 +42,16 @@ app.on("before-quit", () => {
   result.visibleAfterSecondInstance = window.isVisible();
   save();
   setTimeout(() => app.quit(), 10);
-});
+}
 const ready = setInterval(() => {
   try {
     const window = BaseWindow.getAllWindows()[0];
     if (!window || !window.isVisible() || !readFileSync(diagnostic, "utf8").includes('"event":"service_ready"'))
       return;
     clearInterval(ready);
+    // The main entry imports the Studio host asynchronously. Observe its before-quit
+    // handler in the same event turn, after it has registered and before clicking.
+    app.once("before-quit", observeShutdown);
     window.once("hide", () => { result.hideMs = performance.now() - began; save(); });
     clicked = true;
     began = performance.now();

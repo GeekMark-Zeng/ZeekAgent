@@ -87,5 +87,5 @@ reviewed: 2026-12-20
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-19 | bc6cd74164b1 |
+| [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-20 | fb636eb87bb2 |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | 17209dbd563d |
