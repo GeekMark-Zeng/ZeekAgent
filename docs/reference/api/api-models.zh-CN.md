@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # 字段索引 · 546 个模型
 
-[English](api-models.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
+[English](api-models.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.188](../../../contracts/api/openapi/openapi.json)
 
 点击展开。字段名、类型和约束键与机器契约一致，完整条件见 OpenAPI。
 
@@ -2133,6 +2133,7 @@ reviewed: 2026-12-19
 | session_id | 是 | `string \| null` |  |
 | status | 是 | `"completed" \| "failed" \| "incomplete"` |  |
 | verification_status | 否 | `"completed" \| "incomplete" \| "not_applicable" \| null` | 原始工作区答复的核验状态。旧摘要或无回执时省略。 |
+| verification_issue | 否 | `"failed" \| "blocked" \| "stale" \| null` | 工作区回复对应的必要检查未通过、受阻或已失效。会话不可见、原因不明或没有记录时省略。 |
 
 ## HyperNotification
 

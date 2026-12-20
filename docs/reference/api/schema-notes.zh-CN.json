@@ -22,6 +22,7 @@
   "Includes unsettled work that still holds a slot.": "包含尚未结算且仍占用名额的工作。",
   "Capacity for additional managed admissions under both limits.": "同时满足两项上限时还可接收的受管工作量。",
   "Later original input that added this recipient to the existing plan.": "将该接收方加入既有计划的后续原始输入。",
+  "Current required check blocking the recorded workspace reply. Omitted when hidden, unclassified or unavailable.": "工作区回复对应的必要检查未通过、受阻或已失效。会话不可见、原因不明或没有记录时省略。",
   "Verification on the original workspace reply. Omitted for legacy summaries or absent receipts.": "原始工作区答复的核验状态。旧摘要或无回执时省略。",
   "Version-bound excerpts for the conversation when requested.": "按需提供绑定到具体版本的会话摘录。",
   "Recorded outcomes of ordinary work item execution. Formal acceptance is tracked separately.": "普通工单的执行结果。正式验收另行跟踪。",

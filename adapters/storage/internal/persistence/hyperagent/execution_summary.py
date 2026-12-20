@@ -14,6 +14,7 @@ from zeekagent.adapters.storage.internal.persistence.hyperagent.execution_activi
 )
 from zeekagent.adapters.storage.internal.persistence.hyperagent.execution_report import (
     reply_receipt,
+    verification_checks,
 )
 from zeekagent.adapters.storage.internal.persistence.hyperagent.handoff_validity import (
     stale_execution_input,
@@ -36,11 +37,24 @@ from zeekagent.adapters.storage.internal.persistence.hyperagent.tables import (
 )
 from zeekagent.adapters.storage.internal.persistence.run_tables import runs
 from zeekagent.adapters.storage.internal.persistence.transactions import Transaction, database_epoch
-from zeekagent.domain.hyper_notifications import HyperExecutionResult
+from zeekagent.domain.hyper_notifications import HyperExecutionResult, VerificationIssue
+from zeekagent.domain.hyper_tasks import HyperCheckSummary
 from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.domain.serialization import content_digest, utc_now
 
 EXECUTION_SUMMARY = "execution_summary"
+
+
+def verification_issue(checks: list[HyperCheckSummary]) -> VerificationIssue | None:
+    """Describe only the service check state of an incomplete, confirmed reply."""
+    states = {check.status for check in checks if check.required}
+    if "failed" in states:
+        return "failed"
+    if "stale" in states:
+        return "stale"
+    if "blocked" in states or "missing" in states:
+        return "blocked"
+    return None
 
 
 async def publish_execution_summary(tx: Transaction, goal: str) -> None:
@@ -167,6 +181,7 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
     for row in rows:
         status: Literal["completed", "failed", "incomplete"] = "incomplete"
         verification = None
+        issue = None
         if row.intent != "stopped" and row.management_state == "managed":
             if row.status == "failed":
                 status = "failed"
@@ -175,6 +190,9 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
                 if reply is not None and not reply.user_ended:
                     status = "completed"
                     verification = reply.verification_status
+                    if verification == "incomplete" and row.linked_session:
+                        _, checks = await verification_checks(conn, row.id, row.workspace_id)
+                        issue = verification_issue(checks)
         results.append(
             HyperExecutionResult(
                 task_id=row.task_id,
@@ -183,6 +201,7 @@ async def publish_execution_summary(tx: Transaction, goal: str) -> None:
                 session_id=row.linked_session,
                 status=status,
                 verification_status=verification,
+                verification_issue=issue,
             ).model_dump(mode="json")
         )
 

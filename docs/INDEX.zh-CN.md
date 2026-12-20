@@ -35,7 +35,7 @@ reviewed: 2026-12-20
 | [管理下一轮输入的内容](guides/context.zh-CN.md) | 现行 | 2026-12-19 | 359b1181ecfd |
 | [单独运行 CoreService](guides/core-service.zh-CN.md) | 现行 | 2026-12-19 | 7287e500b519 |
 | [查找数据和日志](guides/development-artifacts.zh-CN.md) | 现行 | 2026-12-19 | 0a1a3890c449 |
-| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-19 | 41890f4ae4fc |
+| [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-19 | 8dcf6efab2a3 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-19 | da35b7a1434d |
 | [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-19 | 37673aeb1319 |
@@ -67,9 +67,9 @@ reviewed: 2026-12-20
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
 | [订阅事件](reference/api/api-events.zh-CN.md) | 现行 | 2026-12-19 | a1594dad0df5 |
-| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | 6854f112d7b8 |
+| [字段索引 · 546 个模型](reference/api/api-models.zh-CN.md) | 现行 | 2026-12-19 | e9bc0000d0d6 |
 | [CoreService HTTP 接口](reference/api/api-reference.zh-CN.md) | 现行 | 2026-12-19 | bf13d0149270 |
-| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 9237cd77b75e |
+| [HTTP 接口 · 243 个操作 · 196 条路径](reference/api/operations.zh-CN.md) | 现行 | 2026-12-19 | 94886f8225d1 |
 
 ## reference/api/openapi
 

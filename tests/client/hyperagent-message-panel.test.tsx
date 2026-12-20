@@ -483,6 +483,24 @@ it("explains an open single-workspace result without presenting a completion cou
   expect(log.queryByText("1 completed")).toBeNull();
 });
 
+it.each([
+  ["failed", "The workspace replied, but some required checks failed."],
+  ["blocked", "The workspace replied, but I still need evidence for some requirements."],
+  ["stale", "Some verification results are out of date. The current version still needs checking."],
+])("explains a recorded %s check without claiming delivery or requesting details", async (issue, reply) => {
+  const incomplete = { ...settledRooms, execution_summary: [
+    { ...settledRooms.execution_summary[0], verification_status: "incomplete", verification_issue: issue },
+  ] };
+  bridge.request.mockImplementation(async op => ok({ items: op === "listHyperNotifications" ? [incomplete] : [] }));
+  mount(<ConversationMessages objective="rooms" epoch="db" sent={0}
+    detail={{ id: "rooms", closure: "open", input_revision: 1 }} />);
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText(reply)).toBeTruthy();
+  expect(log.getByRole("button", { name: "Open workspace conversation · Rooms" })).toBeTruthy();
+  expect(log.queryByText("1 completed")).toBeNull();
+  expect(bridge.request.mock.calls.some(([op]) => op === "getHyperTask")).toBe(false);
+});
+
 it("does not let another revision or a partial result disappear behind an earlier delivery", async () => {
   const incomplete = { ...settledRooms, id: "incomplete", execution_summary: [
     { ...settledRooms.execution_summary[0], verification_status: "incomplete" },

@@ -130,9 +130,14 @@ function ExecutionUpdate({ row, open }: { row: RecordValue; open: boolean }) {
   const results = records(row.execution_summary);
   const unverified = results.filter(result => result.verification_status === "incomplete");
   if (open && results.length === 1 && unverified[0]?.status === "completed" && unverified[0].session_id) {
+    const issue = unverified[0].verification_issue;
+    const message = issue === "failed" ? t("The workspace replied, but some required checks failed.")
+      : issue === "blocked" ? t("The workspace replied, but I still need evidence for some requirements.")
+      : issue === "stale" ? t("Some verification results are out of date. The current version still needs checking.")
+      : t("I received the workspace result, but it hasn't passed formal verification yet.");
     return <CoordinatorReply id={`notice-${text(row.id)}`} sentAt={text(row.published_at)}>
       <div className="markdown-body hyper-reply-excerpt">
-        <p>{t("I received the workspace result, but it hasn't passed formal verification yet.")}</p>
+        <p>{message}</p>
       </div>
       <WorkspaceSessionLinks sources={results} />
     </CoordinatorReply>;

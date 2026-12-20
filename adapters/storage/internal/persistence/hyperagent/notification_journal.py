@@ -333,7 +333,9 @@ class NotificationJournal:
                         "execution_summary": [
                             result
                             if (result.workspace_id, result.session_id) in visible_sessions
-                            else result.model_copy(update={"session_id": None})
+                            else result.model_copy(
+                                update={"session_id": None, "verification_issue": None}
+                            )
                             for result in execution_summaries.get(row.id, [])
                         ],
                         "source_count": (row.members or 0)

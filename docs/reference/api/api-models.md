@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # Fields · 546 models
 
-[简体中文](api-models.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
+[简体中文](api-models.zh-CN.md) · [API guide](api-reference.md) · [OpenAPI 1.0.0-rc.188](../../../contracts/api/openapi/openapi.json)
 
 Expand a group below. See the OpenAPI contract for complete conditions.
 
@@ -2133,6 +2133,7 @@ Additional properties `false` · Conditions none
 | session_id | yes | `string \| null` |  |
 | status | yes | `"completed" \| "failed" \| "incomplete"` |  |
 | verification_status | no | `"completed" \| "incomplete" \| "not_applicable" \| null` | Verification on the original workspace reply. Omitted for legacy summaries or absent receipts. |
+| verification_issue | no | `"failed" \| "blocked" \| "stale" \| null` | Current required check blocking the recorded workspace reply. Omitted when hidden, unclassified or unavailable. |
 
 ## HyperNotification
 

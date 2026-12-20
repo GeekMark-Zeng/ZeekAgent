@@ -47,6 +47,9 @@ class HyperNotificationSource(StrictModel):
     count: PositiveInt | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+VerificationIssue = Literal["failed", "blocked", "stale"]
+
+
 class HyperExecutionResult(StrictModel):
     task_id: str
     workspace_id: str
@@ -54,6 +57,9 @@ class HyperExecutionResult(StrictModel):
     session_id: str | None
     status: Literal["completed", "failed", "incomplete"]
     verification_status: Literal["completed", "incomplete", "not_applicable"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    verification_issue: VerificationIssue | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
 

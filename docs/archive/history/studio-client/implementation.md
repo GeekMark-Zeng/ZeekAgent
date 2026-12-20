@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # Studio integration checks
@@ -18,5 +18,6 @@ reviewed: 2026-12-19
 | Root entry | A clean isolated development profile opened in Electron. Settings loaded and the service shut down with the window. |
 | Reference generation | Both language versions derive operation and field names from the same schema. |
 | Documentation isolation | The sealed replay inputs and provider baseline live beside the tests. Deleting retired articles no longer changes those inputs. |
+| 2026-12-20 · Verification updates | A single-workspace reply explains the required check state. Tested legacy fallback, source session links, archive visibility, unchanged model request count and API compatibility. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

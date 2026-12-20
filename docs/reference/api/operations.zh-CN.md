@@ -5,7 +5,7 @@ reviewed: 2026-12-19
 
 # HTTP 接口 · 243 个操作 · 196 条路径
 
-[English](operations.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.187](../../../contracts/api/openapi/openapi.json)
+[English](operations.md) · [接口指南](api-reference.zh-CN.md) · [OpenAPI 1.0.0-rc.188](../../../contracts/api/openapi/openapi.json)
 
 点击展开。字段名、类型和约束键与机器契约一致，完整条件见 OpenAPI。
 

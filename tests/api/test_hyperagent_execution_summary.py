@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx2
+import pytest
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_hyperagent_dispatch import (
@@ -79,6 +80,7 @@ async def test_normal_execution_summary_is_available_before_formal_acceptance(tm
             "session_id": item["session_id"],
             "status": "completed",
             "verification_status": "incomplete",
+            "verification_issue": "blocked",
         }
         assert (await page(client, **filters))["items"] == received
         ordinary = (await page(client, objective_id=goal))["items"]
@@ -98,6 +100,7 @@ async def test_normal_execution_summary_is_available_before_formal_acceptance(tm
         assert historic["id"] == notice["id"]
         assert historic["execution_summary"][0]["session_id"] is None
         assert historic["execution_summary"][0]["verification_status"] == "incomplete"
+        assert "verification_issue" not in historic["execution_summary"][0]
 
 
 async def test_execution_summary_distinguishes_failure_and_stopping_before_dispatch(tmp_path):
@@ -176,3 +179,26 @@ async def test_execution_summary_distinguishes_failure_and_stopping_before_dispa
         assert notice["execution_summary"][-1]["session_id"] is None
         detail = (await client.get(f"{ROOT}/objectives/{goal}")).json()
         assert detail["closure"] == "open" and not detail.get("completion")
+
+
+@pytest.mark.parametrize(
+    "required,issue",
+    [
+        (["passed"], None),
+        (["missing"], "blocked"),
+        (["blocked", "stale"], "stale"),
+        (["failed", "stale"], "failed"),
+    ],
+)
+def test_summary_prioritizes_current_required_failures_and_ignores_optional_checks(required, issue):
+    from zeekagent.adapters.storage.internal.persistence.hyperagent.execution_summary import (
+        verification_issue,
+    )
+    from zeekagent.domain.hyper_tasks import HyperCheckSummary
+
+    checks = [
+        HyperCheckSummary(name=str(index), status=state, required=True)
+        for index, state in enumerate(required)
+    ]
+    checks.append(HyperCheckSummary(name="optional", status="failed", required=False))
+    assert verification_issue(checks) == issue

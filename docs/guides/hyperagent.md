@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # Coordinate several workspaces
@@ -41,3 +41,5 @@ Right-click a message to reply to it. Click the quote to return. A quote gives c
 A changed-file check, an evidence gap being investigated or a repair can generate a short update without a model request. Click the workspace link to inspect the original exchange. Optional progress excerpts have a separate preference. Required approvals stay in the source session.
 
 Independent work may run concurrently within capacity and workspace limits. Dependent work waits for its input. An ordinary execution summary can contain unfinished work. Check [formal acceptance](../architecture/verification.md) for an explicit review, Goal or a handoff.
+
+For an open, ordinary goal with one workspace, the reply distinguishes failed checks, missing evidence and stale results. Select the workspace name for the original answer. Older summaries without a recorded reason show only that verification is incomplete. Archiving the session or workspace hides the link and the reason.

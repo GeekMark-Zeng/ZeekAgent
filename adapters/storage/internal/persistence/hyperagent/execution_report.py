@@ -283,7 +283,23 @@ async def execution_report(
     for kind, identifier, version, label in await connection.execute(pending.order_by("id")):
         subjects = result.questions if kind == "question" else result.approvals
         subjects.append(HyperPendingSubject(id=identifier, version=version, label=label))
-    params = {"source_run": run.id}
+    result.verification_snapshot_id, result.checks = await verification_checks(
+        connection, run.id, task.workspace_id
+    )
+    result.delivery, recorded = await reply_receipt(connection, run)
+    if result.delivery is None:
+        if recorded:
+            result.delivery_gap = "unverified_answer"
+        elif run.status == "succeeded":
+            result.delivery_gap = "missing_receipt"
+    return result
+
+
+async def verification_checks(
+    connection: AsyncConnection, run_id: str, workspace_id: str
+) -> tuple[str | None, list[HyperCheckSummary]]:
+    """Project only the current generation's check states, never observations or model prose."""
+    params = {"source_run": run_id}
     verification = (
         await connection.execute(
             select(
@@ -293,7 +309,7 @@ async def execution_report(
                     file_snapshots,
                     and_(
                         file_snapshots.c.id == _meta["snapshot"]["snapshot_id"].as_string(),
-                        file_snapshots.c.workspace_id == task.workspace_id,
+                        file_snapshots.c.workspace_id == workspace_id,
                     ),
                 )
             ),
@@ -301,7 +317,6 @@ async def execution_report(
         )
     ).first()
     if verification is not None:
-        result.verification_snapshot_id = verification.snapshot
         required = (
             {name for name in verification.required if isinstance(name, str)}
             if isinstance(verification.required, list)
@@ -319,11 +334,5 @@ async def execution_report(
             )
         for name in required - checks.keys():
             checks[name] = HyperCheckSummary(name=name, required=True, status="missing")
-        result.checks = [checks[name] for name in sorted(checks)]
-    result.delivery, recorded = await reply_receipt(connection, run)
-    if result.delivery is None:
-        if recorded:
-            result.delivery_gap = "unverified_answer"
-        elif run.status == "succeeded":
-            result.delivery_gap = "missing_receipt"
-    return result
+        return verification.snapshot, [checks[name] for name in sorted(checks)]
+    return None, []
