@@ -87,6 +87,8 @@ const testResult = new RegExp(
 );
 const testLocation = /\u5728\s*\x60?[\w./-]+\x60?\s*\u65b0\u589e\s+\x60?test_[\w.]+\x60?\s*[:\uff1a]/u;
 
+const measurementScope =
+  /(?:\u5355\u8fdb\u7a0b|single[- ]process|exclud(?:es?|ing)|\u4e0d(?:\u5305)?\u542b).*(?:CLI|\u5e76\u53d1|concurren)/iu;
 const recheckScope = /\b(?:not (?:rerun|rechecked)|did not (?:rerun|repeat))\b|\u672a(?:\u91cd\u8dd1|\u590d\u6d4b|\u91cd\u590d\u6267\u884c)/iu;
 const targetedRun = new RegExp(
   "((?:\u5b9a\u5411|\u4e13\u9879)(?:\u5b9e\u9645)?(?:\u6267\u884c|\u91cd\u8dd1|\u590d\u6d4b))" +
@@ -244,8 +246,7 @@ export function briefWorkspaceReport(value: string) {
     if (/\d/.test(part) && /\/s\b|\/\u79d2|\u5b9e\u6d4b|\bmeasured\b/iu.test(part)) {
       include(index);
       const scope = prose[index + 1] ?? "";
-      if (keep.has(index) && scope.length <= 60 &&
-        /(?:\u5355\u8fdb\u7a0b|single[- ]process|exclud(?:es|ing)|\u4e0d\u5305\u542b).*(?:CLI|\u5e76\u53d1|concurren)/iu.test(scope)) {
+      if (keep.has(index) && scope.length <= 60 && measurementScope.test(scope)) {
         include(index + 1);
       }
     }

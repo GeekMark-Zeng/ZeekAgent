@@ -1152,3 +1152,16 @@ it("keeps the actual launch command alongside measurements and limitations in a 
   expect(bubble.textContent).toContain("SQLite");
   expect(bubble.textContent).not.toContain("unittest");
 });
+
+it("keeps the storage-only qualifier next to the booking rate in a condensed reply", async () => {
+  renderSingleDelivery("sha256:original", [
+    "\u5df2\u5728 `calendar` \u4ea4\u4ed8\u79bb\u7ebf\u4f1a\u8bae\u5ba4\u9884\u7ea6\u7a0b\u5e8f\u3001\u4e2d\u6587 README \u548c\u81ea\u52a8\u5316\u6d4b\u8bd5\u3002\u7a0b\u5e8f\u5165\u53e3\u4e3a `main.py`\uff0c\u5177\u4f53\u7528\u6cd5\u89c1 README\u3002",
+    "\u5f53\u524d\u5feb\u7167\u7684 13 \u9879 CLI \u529f\u80fd\u6d4b\u8bd5\u6536\u636e\u663e\u793a\u901a\u8fc7\uff0c\u8986\u76d6\u8de8\u5929\u3001\u8fb9\u754c\u76f8\u63a5\u3001\u91cd\u542f\u91cd\u653e\u548c\u7ade\u4e89\u3002",
+    "- \u56fa\u5b9a\u79cd\u5b50 `1220`\uff1a10,000 \u7b14\u6210\u529f\u9884\u7ea6\u8017\u65f6 **2.274 \u79d2**\uff0c\u7ea6 **4,397.28 \u7b14/\u79d2**\u3002\u8fd9\u662f WAL/NORMAL \u914d\u7f6e\u4e0b\u7684\u5b58\u50a8\u5c42\u6d4b\u91cf\uff0c\u4e0d\u542b CLI \u542f\u52a8\u5f00\u9500\u3002",
+    "- \u5728\u76ee\u5f55\u5185\u8fd0\u884c\u6d4b\u8bd5\uff1a`python -B -m unittest -v test_calendar` \u548c `python -B -m unittest -v test_benchmark`\u3002",
+    "- \u5269\u4f59\u9650\u5236\uff1a\u4e0d\u652f\u6301\u65f6\u533a\u8f6c\u6362\u6216\u8de8\u6570\u636e\u5e93\u4e8b\u4ef6\u5bfc\u5165\u3002",
+  ].join("\n"));
+  await screen.findByText(/4,397\.28/);
+  const bubble = screen.getByRole("log").querySelector('[data-message-id="delivery-delivered"]')!;
+  expect(bubble.textContent).toMatch(/4,397\.28.*WAL\/NORMAL.*\u4e0d\u542b CLI/u);
+});
