@@ -5,7 +5,7 @@ reviewed: 2026-12-20
 
 # A meeting-room booking system
 
-[简体中文](results.zh-CN.md) · [Handbook](../README.md)
+[简体中文](results.zh-CN.md) · [Handbook](../README.md) · [Stability and evidence replay](stability.md)
 
 ## First delivery and error recovery · 2026-12-20
 

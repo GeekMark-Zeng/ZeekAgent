@@ -44,4 +44,4 @@ $run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
 npm.cmd run core:test -- -q -s --basetemp=$run tests/runtime/test_hyperagent_event_replay.py
 ```
 
-[Measured outcomes](results.md) · [Test fixtures](../../tests/evaluation/tide/fixtures/)
+[Windows stability](stability.md) · [Meeting-room results](results.md) · [Test fixtures](../../tests/evaluation/tide/fixtures/)

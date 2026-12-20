@@ -5,7 +5,7 @@ reviewed: 2026-12-20
 
 # 会议室预约系统实测
 
-[English](results.md) · [使用手册](../README.zh-CN.md)
+[English](results.md) · [使用手册](../README.zh-CN.md) · [稳定性与证据回放](stability.zh-CN.md)
 
 ## 首次交付与异常恢复 · 2026-12-20
 
