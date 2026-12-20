@@ -237,3 +237,15 @@ async def test_optional_preferences_do_not_trigger_another_quality_loop(strategy
     assert result["status"] == "completed"
     assert result["reports"]["optional"]["report"]["status"] == "failed"
     assert backend.finalizations == backend.repairs == 0
+
+
+async def test_two_independent_failures_do_not_reset_an_exhausted_product_repair_limit():
+    async def check(backend, selected, state):
+        return report("failed")
+
+    backend = PolicyBackend(check, "standard")
+    backend.max_repairs = 1
+    state = await execute(backend, [("review", "review")])
+    assert backend.calls == ["review", "review"] and backend.repairs == 1
+    assert backend.finalizations == 0 and state["status"] == "incomplete"
+    assert state["reports"]["review"]["report"]["status"] == "failed"

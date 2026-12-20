@@ -508,6 +508,8 @@ def build_verification_graph(
             current_policy.get("strategy") == "standard"
             and current_policy.get("admissions_used", 0) >= 2
         ):
+            if state["status"] == "failed" and state["repairs"] >= backend.max_repairs:
+                return "pause"
             return "main_verify"
         if state["status"] == "unstable" and state["stabilization"] < MAX_STABILIZATION_PASSES:
             return "select_pending"

@@ -230,6 +230,12 @@ async def test_two_independent_findings_close_only_with_allowed_current_evidence
     assert verified == {1, 2, 3}
     assert reports == [latest["process_id"]]
     phase = next(phase for phase in reversed(run.phases) if phase.phase == "verify")
+    # Finalization must report the second actual correction in its durable phase history.
+    assert phase.iteration == 2
+    assert [(f.iteration, f.status) for f in run.phases if f.phase == "fix"] == [
+        (1, "completed"),
+        (2, "completed"),
+    ]
     if require_fresh:
         assert len(final_checks) == 1 and final_checks[0] != reports[0]
         assert phase.status == ("failed" if decline else "completed"), phase.details.get(

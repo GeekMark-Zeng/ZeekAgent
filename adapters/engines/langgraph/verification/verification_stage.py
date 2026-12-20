@@ -199,12 +199,14 @@ class VerificationStage:
             state = {**state, "reports": {**history, **state["reports"]}}
         messages = state["messages"]
         collected = None
+        repairs = state["repairs"]
         evidence_first = bool(
             self.settings.max_repairs and collect_report and collect_before_repair(dict(state))
         )
-        if self.settings.max_repairs and not evidence_first:
+        if not evidence_first and repairs < self.max_repairs:
             with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair({**state, "main_finalization": True})
+            repairs += 1
         snapshot = await self.capture()
         changed, before, after = await self.snapshots.difference(state["baseline"], snapshot)
         changed = await self.task_changes(changed)
@@ -269,6 +271,8 @@ class VerificationStage:
             # Missing references can be corrected in the existing read-only slot.
             # Keep real execution gaps and demonstrated defects on the repair path.
             rebind = evidence_first and report_binding_gap(gap)
+            if not rebind and repairs >= self.max_repairs:
+                break
             current_reports = recovery_reports(
                 state["reports"],
                 state["checks"],
@@ -283,13 +287,14 @@ class VerificationStage:
                 "snapshot": snapshot,
                 "changed_paths": changed,
                 "messages": messages,
-                "repairs": state["repairs"] + int(not evidence_first),
+                "repairs": repairs,
                 "main_finalization": True,
                 "primary_execution_gap": gap,
             }
             if not rebind:
                 with primary_finalization_scope(collect_report=collect_report):
                     messages = await self.repair(state)
+                repairs += 1
         if collected is not None and collected.envelope is None:
             reasons = await incomplete_report_reasons(
                 self.parent, state, snapshot, changed, (before, after)
@@ -327,7 +332,12 @@ class VerificationStage:
             decision.rejected_report,
             reasons,
         )
-        result = {"messages": messages, "reports": reports, "snapshot": snapshot}
+        result = {
+            "messages": messages,
+            "reports": reports,
+            "snapshot": snapshot,
+            "repairs": repairs,
+        }
         if evidence is None:
             from zeekagent.adapters.engines.langgraph.verification.final_review import finish_review
 

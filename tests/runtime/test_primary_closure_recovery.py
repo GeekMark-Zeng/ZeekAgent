@@ -27,7 +27,15 @@ from zeekagent.verification.primary_requirements import (
 
 
 async def close(
-    execution, tmp_path, monkeypatch, *, failure, mode="sim", corrected=False, review="defect"
+    execution,
+    tmp_path,
+    monkeypatch,
+    *,
+    failure,
+    mode="sim",
+    corrected=False,
+    review="defect",
+    limit=3,
 ):
     parent, snapshot, pid, _, task, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     parent.configuration = parent.configuration.model_copy(
@@ -138,7 +146,7 @@ async def close(
     collected = AsyncMock(side_effect=[PrimaryCollection([], first, envelope), second])
     stage = VerificationStage(
         SimpleNamespace(parent=parent, tasks=None),
-        VerificationSettings(max_repairs=3),
+        VerificationSettings(max_repairs=limit),
         repair,
         collect=collected,
     )
@@ -172,6 +180,8 @@ async def close(
             ],
         }
     )
+    assert len(calls) <= limit
+    assert result["repairs"] == len(calls)
     return (
         calls,
         collected.await_count,
@@ -392,3 +402,14 @@ async def test_original_gap_survives_when_the_report_already_has_the_maximum_num
     report = VerificationReport.model_validate(final)
     assert len(report.acceptance_items) == 64
     assert report.status == "blocked" and "assigned_source_gap" in route["reasons"]
+
+
+async def test_one_permitted_repair_cannot_be_used_twice_by_final_evidence_collection(
+    execution, tmp_path, monkeypatch
+):
+    calls, attempts, route, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="expired", corrected=True, limit=1
+    )
+    assert len(calls) == attempts == 1
+    assert route["reasons"] == ["missing_scoped_process_evidence"]
+    assert final["status"] != "passed"
