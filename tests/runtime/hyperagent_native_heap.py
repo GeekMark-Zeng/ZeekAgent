@@ -59,6 +59,19 @@ class NativeHeapProbe:
         )
         kernel.K32GetProcessMemoryInfo.restype = wintypes.BOOL
         self.kernel = kernel
+        # Query the SQLite library already loaded in this process. Never load another
+        # copy just to measure it. Static builds may not expose a DLL handle.
+        kernel.GetModuleHandleW.argtypes = (wintypes.LPCWSTR,)
+        kernel.GetModuleHandleW.restype = wintypes.HMODULE
+        module = kernel.GetModuleHandleW("sqlite3.dll")
+        self.sqlite_memory = None
+        if module:
+            self.sqlite_memory = getattr(
+                ctypes.CDLL("sqlite3.dll", handle=module), "sqlite3_memory_used", None
+            )
+            if self.sqlite_memory is not None:
+                self.sqlite_memory.argtypes = ()
+                self.sqlite_memory.restype = ctypes.c_int64
 
     def sample(self):
         for _ in range(3):
@@ -97,6 +110,7 @@ class NativeHeapProbe:
             "DefaultCommittedBytes": default_committed,
             "PrivateUsage": process.private_usage,
             "PythonAllocatedBlocks": sys.getallocatedblocks(),
+            "SQLiteBytes": self.sqlite_memory() if self.sqlite_memory is not None else None,
         }
 
     def release_unused_pages(self) -> None:

@@ -30,7 +30,18 @@ Run `npm run eval:load` at the root for one offline 24-way Windows test. Each ru
 
 - Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
 - Run offline saturation with `ZEEK_HYPER_SATURATION=1` and [the saturation test](../../tests/benchmarks/test_hyperagent_saturation.py). It needs Windows and the local Electron host.
-- For [event replay](../../tests/runtime/test_hyperagent_event_replay.py), use `ZEEK_HYPER_REPLAY=smoke`. Reserve `24h` for an explicit long run. Enable `ZEEK_HYPER_NATIVE_HEAP=1` when sampling the native heap. Compare drained batches and separate retained Python objects, native heap, SQLite and process memory.
+- For [event replay](../../tests/runtime/test_hyperagent_event_replay.py), set `ZEEK_HYPER_REPLAY` to `smoke` for two boards or `burst` for 40 consecutive boards. The latter restarts after 20, checks database integrity after each stop and records browser cleanup. Only `24h` can qualify long-term resource use. Enable `ZEEK_HYPER_NATIVE_HEAP=1` to compare live allocations and committed heap space. The SQLite counter covers the loaded process and can be unavailable on static builds.
 - A provider test sends data and may be billed. Record actual usage, cached input and provider errors separately from offline results. Do not save keys or unrestricted payloads.
+
+### Reproduce the 400-work-order replay
+
+Use a fresh PowerShell session at the repository root. Each board dispatches ten real work orders with a deterministic local model and a paired Electron browser. The journal under the new temporary directory includes the restart, resource samples and final status. Always choose a new test directory because pytest clears its base directory.
+
+```powershell
+$env:ZEEK_HYPER_REPLAY = 'burst'
+$env:ZEEK_HYPER_NATIVE_HEAP = '1'
+$run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
+npm.cmd run core:test -- -q -s --basetemp=$run tests/runtime/test_hyperagent_event_replay.py
+```
 
 [Measured outcomes](results.md) · [Test fixtures](../../tests/evaluation/tide/fixtures/)

@@ -72,18 +72,25 @@ def test_a_late_step_without_a_clear_trend_needs_review(tmp_path):
     assert result["processes"]["service"]["private_memory"]["trend"] == "inconclusive"
 
 
-def test_smoke_reports_its_finished_boards_separately_from_resource_qualification(tmp_path):
-    path = tmp_path / "smoke.jsonl"
-    rows = [
-        {"event": "start", "monotonic_s": 1, "profile": "smoke"},
-        {"event": "board", "cycle": 0, "monotonic_s": 15},
-        {"event": "board", "cycle": 1, "monotonic_s": 39},
-        {"event": "complete", "boards": 2, "seconds": 40, "monotonic_s": 41},
-    ]
+@pytest.mark.parametrize("profile,boards", [("smoke", 2), ("burst", 40)])
+def test_short_replays_report_finished_boards_without_resource_qualification(
+    tmp_path, profile, boards
+):
+    path = tmp_path / "sample.jsonl"
+    rows = [{"event": "start", "monotonic_s": 1, "profile": profile}]
+    rows.extend({"event": "board", "cycle": i, "monotonic_s": 15 * (i + 1)} for i in range(boards))
+    rows.append(
+        {
+            "event": "complete",
+            "boards": boards,
+            "seconds": 15 * boards,
+            "monotonic_s": 15 * boards + 1,
+        }
+    )
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     result = assess_replay(path)
     assert result["status"] == "not_applicable" and result["workload_complete"]
-    assert result["boards"] == 2 and not result["processes"]
+    assert result["boards"] == boards and not result["processes"]
 
 
 def test_live_journal_and_unfinished_write_cannot_issue_release_verdict(tmp_path):

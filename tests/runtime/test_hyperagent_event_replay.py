@@ -171,11 +171,13 @@ async def observe_idle(root, calls, seconds):
 
 
 @pytest.mark.skipif(
-    sys.platform != "win32" or os.environ.get("ZEEK_HYPER_REPLAY") not in {"smoke", "24h"},
+    sys.platform != "win32" or os.environ.get("ZEEK_HYPER_REPLAY") not in {"smoke", "burst", "24h"},
     reason="Explicit native Electron and SQLite endurance replay",
 )
 async def test_wall_clock_replay_converges_across_storage_provider_and_browser_delays(tmp_path):
-    long = os.environ["ZEEK_HYPER_REPLAY"] == "24h"
+    profile = os.environ["ZEEK_HYPER_REPLAY"]
+    long = profile == "24h"
+    boards_per_phase = 20 if profile == "burst" else 1
     heap = NativeHeapProbe() if os.environ.get("ZEEK_HYPER_NATIVE_HEAP") == "1" else None
     started = monotonic()
     cycle = 0
@@ -187,7 +189,7 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
         tmp_path,
         "start",
         pid=os.getpid(),
-        profile="24h" if long else "smoke",
+        profile=profile,
         resource_scope="browser_job_tree",
         service_heap_sampling=heap is not None,
     )
@@ -251,11 +253,15 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                             if heap is not None:
                                 resources["service_heap"] = heap.sample()
                             sample(tmp_path, "memory", boards=cycle, **resources)
-                            if cycle == 1:
+                            if cycle == 1 or (profile == "burst" and cycle % boards_per_phase == 0):
                                 await observe_idle(tmp_path, calls, 600 if long else 1)
                             calls.clear()
+                            if not long:
+                                if cycle == (phase + 1) * boards_per_phase:
+                                    break
+                                continue
                             deadline = started + (6 if phase == 0 else 24) * 3600
-                            if not long or monotonic() >= deadline:
+                            if monotonic() >= deadline:
                                 break
                             await asyncio.sleep(
                                 max(0, min(deadline, beginning + 300) - monotonic())
@@ -275,11 +281,28 @@ async def test_wall_clock_replay_converges_across_storage_provider_and_browser_d
                         )
                 cleanup = json.loads((tmp_path / f"browser-{phase}" / "cleanup.json").read_text())
                 assert cleanup["remaining"] == 0 and cleanup["studioAlive"]
-    assert cycle >= (240 if long else 2)
-    assert not long or monotonic() - started >= 24 * 3600
+                if profile == "burst":
+                    with closing(
+                        sqlite3.connect((tmp_path / "zeek.db").as_uri() + "?mode=ro", uri=True)
+                    ) as retained:
+                        assert retained.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+                        assert not retained.execute("PRAGMA foreign_key_check").fetchone()
+                    sample(
+                        tmp_path,
+                        "released",
+                        boards=cycle,
+                        browser_processes=cleanup["remaining"],
+                        service_heap=heap.sample() if heap else None,
+                    )
+    if long:
+        assert cycle >= 240 and monotonic() - started >= 24 * 3600
+    else:
+        assert cycle == 2 * boards_per_phase
     sample(tmp_path, "complete", boards=cycle, seconds=round(monotonic() - started, 2))
     resources = assess_replay(tmp_path / "replay.jsonl")
     assert resources["resource_scope"] == "browser_job_tree"
     sample(tmp_path, "resource_assessment", **resources)
     if long:
         assert resources["status"] == "passed", resources
+    else:
+        assert resources["status"] == "not_applicable" and resources["workload_complete"]

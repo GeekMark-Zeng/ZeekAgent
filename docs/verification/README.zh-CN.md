@@ -30,7 +30,18 @@ reviewed: 2026-12-20
 
 - 保持模型、提示词、权限、验收要求、并发数和超时不变。使用独立工作区，单独记录人工干预。
 - 离线满载测试使用 `ZEEK_HYPER_SATURATION=1` 和[满载测试文件](../../tests/benchmarks/test_hyperagent_saturation.py)。需要 Windows 和本机 Electron 宿主。
-- [事件回放](../../tests/runtime/test_hyperagent_event_replay.py)短测使用 `ZEEK_HYPER_REPLAY=smoke`。需要全天长跑时才选 `24h`。采样原生堆时设置 `ZEEK_HYPER_NATIVE_HEAP=1`。按排空后的批次对比，区分 Python 保留对象、原生堆、SQLite 和进程内存。
+- [事件回放](../../tests/runtime/test_hyperagent_event_replay.py)提供两种短测。将 `ZEEK_HYPER_REPLAY` 设为 `smoke` 时跑 2 轮，设为 `burst` 时连续跑 40 轮。后者在第 20 轮重启，每次停机后检查数据库完整性和浏览器进程回收。只有 `24h` 可以评定长期资源趋势。设置 `ZEEK_HYPER_NATIVE_HEAP=1` 可对比原生堆的已分配量与已提交量。SQLite 单独统计整个进程的占用，静态链接时可能没有该项。
 - 服务商测试会传出数据并可能计费。实际用量、缓存读取和服务商错误与离线结果分开记录。不要保存密钥或未限制范围的请求正文。
+
+### 复现 400 张工单的回放
+
+在仓库根目录新开 PowerShell。每轮派发 10 张工单，模型由本地脚本模拟，实际使用配对的 Electron 浏览器。临时目录中的日志记录了重启、资源采样和最终状态。pytest 会清空指定的测试目录，须每次新建。
+
+```powershell
+$env:ZEEK_HYPER_REPLAY = 'burst'
+$env:ZEEK_HYPER_NATIVE_HEAP = '1'
+$run = Join-Path $env:TEMP ('zeek-replay-' + [guid]::NewGuid())
+npm.cmd run core:test -- -q -s --basetemp=$run tests/runtime/test_hyperagent_event_replay.py
+```
 
 [实测结果](results.zh-CN.md) · [测试数据](../../tests/evaluation/tide/fixtures/)
