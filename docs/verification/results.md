@@ -7,6 +7,43 @@ reviewed: 2026-12-20
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md)
 
+## Benchmark reuse and input caching · 2026-12-20
+
+**The first review passed 13/16. One automatic repair brought the second review to 18/18 and the objective closed automatically.** The Windows build at `d72744a` ran via `npm run desktop:run`. A fresh ZeekTest conversation used the [original prompt](../../evals/scenarios/meeting-room.json) with only the empty directory name changed to `sundial-1220b`. Both roles used OpenAI `gpt-6.1-terra`, with minimal workspace execution, workspace write access and ordinary verification. One message, one workspace confirmation and one work order. No follow-up guidance or manual retry. Workspace defaults were restored after the task configuration was frozen.
+
+| Metric | 1219g | 1220a | 1220b |
+| --- | ---: | ---: | ---: |
+| Submission to workspace completion | 13m43s | 10m05s | 9m56s |
+| Successful tool requests | 59/61 | 42/42 | 36/37 |
+| Successful child process exits | 11/14 | 8/10 | 9/10 |
+| Repeated reads of the same source and range | 6/33 | 0/17 | 0/9 |
+| Formal repair phases | 3 | 0 | 1 |
+| Workspace model requests | 50 | 35 | 35 |
+| Tokens including coordination | 1,410,339 | 862,554 | 694,297 |
+| Workspace input cache hit rate | 33.19% | 17.26% | 71.14% |
+| Uncached workspace input | 911,851 | 686,728 | 191,160 |
+| Final verification | 18/21 | 20/20 | 18/18 |
+
+Compared with 1220a, elapsed time fell by 9.3 seconds, total tokens by 19.5% and uncached input by 72.2%. The workspace used 662,472 input tokens, including 471,312 cache reads, and 29,977 output tokens. Coordination added 1,848. Using unrounded rates, the gain was 53.89 percentage points, about 4.02 from the stage mix and 49.87 from changes within stages. The programs, checks and workloads varied across runs. These numbers describe this sample only.
+
+### Why the previous cache hit rate fell from 33.19% to 17.26%
+
+Rates are weighted by workspace input tokens. Applying the 1219g rates to the 1220a input mix gives 22.74%. In that order of decomposition, the mix accounts for about 10.45 percentage points of the decline. Verification, with about 60% hits, fell from 14 requests to 6 and from 503,424 input tokens to 132,014. Changes within stages account for another 5.49 points, primarily repair falling from 21.91% to 9.69%. Uncached input actually fell from 911,851 to 686,728.
+
+Fourteen implementation requests in 1220a each read just 2,224 cached tokens. A temporary note after tool results shifted the default write boundary to an ending that the next request would replace. Following the [OpenAI caching guide](https://developers.openai.com/api/docs/guides/prompt-caching), the adapter now also marks complete tool batches. Cached prefixes reached 25,502 tokens during implementation and the stage hit rate rose from 10.32% to 80.13%. This comparison cannot identify provider routing or eviction for each miss. Token ratios alone do not measure cost.
+
+### Why the same benchmark ran twice
+
+Of three measurements in 1220a, the second followed a source change. The third had the same closed inputs, command and environment as the second. Reuse used to require a repair phase and equality between two different identities, the isolated view and verification policy. A boolean `remeasure=true` also bypassed reuse. The new path matches each identity to its own prior value, checks the latest receipt and rechecks permission. An additional sample must name the latest process. Read-only lookup in the final build found two input groups in those three records and rejected a change to either identity. [Isolated execution tests](../../tests/runtime/test_sim_measurement_reuse.py) check actual process suppression.
+
+Both 1220b samples used seed 1220 and completed 10,000 bookings, in 2.301 and 2.274 seconds. Source code and the timeout argument changed before the second sample. Redundant executions fell from one to zero. No identical main-task request triggered suppression in this run. Independent review cited the applicable benchmark receipts. The final 4,397.28 bookings/s covers storage transactions under WAL and `synchronous=NORMAL`, excluding CLI startup. The SQLite settings differed from 1220a, so this throughput difference cannot be attributed to the agent.
+
+### Review and desktop checks
+
+- **First review**　The real CLI accepted both Arabic-Indic and ASCII years. Text comparison allowed double booking and missed records in daily queries, affecting three checks. The work order restricted date digits to ASCII and added regression coverage. Review also exercised storage failure and retry. The final item matching the whole prompt cites four paths and two process receipts. The report cites three distinct receipts. All four files match the reviewed snapshot. There was one report reference correction. The follow-up in 1220a did not enter a formal repair phase.
+- **Errors and independent checks**　An open SQLite connection prevented cleanup on Windows. The agent fixed it and also corrected a digest after a missing character caused the write to be rejected. A separate copy passed 13 functional tests, 1,100 operations and as many idempotent retries, 110 daily queries, 50 two-process races and a four-table comparison after restart. Replay rebuilt rooms and bookings while retaining request records. Both fullwidth and Arabic-Indic years were rejected. Daily queries for `9999-12-31` are explicitly unsupported. Existing malformed dates require manual remediation.
+- **Desktop delivery**　Progress, repair and final messages appeared at about 306, 403 and 596 seconds without refreshing. The link opened the workspace session with 12 checkpoints and 18 final passes. The summary dropped the exclusion of CLI startup. After client fix `12dab62`, a rebuilt client showed that qualification in the original conversation without another model call. The README carried the parallel execution description from the first sample into the second. The latter actually started after functional tests finished. Only that sentence changed in the corrected delivery archive. The original verification files and records remain intact.
+
 ## Automatic closure in ordinary mode · 2026-12-20
 
 **Formal verification passed 20/20 and HyperAgent closed the objective.** A new conversation in the Windows production build `4fc3b38` dispatched the [original task](../../evals/scenarios/meeting-room.json) to an empty `sundial-1220a` directory in ZeekTest. Only the directory name changed. Both roles used OpenAI `gpt-6.1-terra` with minimal execution in the workspace, workspace write access and ordinary verification. One workspace confirmation, one message, one objective and one work order. No follow-up prompts, manual retries or previous scores were used. The original workspace defaults were restored after the execution settings were frozen.
