@@ -359,8 +359,13 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    assert report_calls == 3
+    # The first response is malformed. Its correction supplies no command receipt.
+    assert report_calls == 2
     verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.details["verification_policy"]["admissions_used"] == 1
+    assert verify.details["verification_selection"]["checks"] == {
+        "tests": "unchanged_recovery_evidence"
+    }
     result = verify.details["reports"]["tests"]["report"]
     assert result["status"] == "blocked"
     assert "process receipt" in result["summary"]

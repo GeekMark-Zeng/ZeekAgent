@@ -25,12 +25,12 @@ from zeekagent.ports.api.protection import MAX_STRATEGY_RECOVERIES
 from zeekagent.verification.behavior_coverage import coverage_checks
 from zeekagent.verification.verification_items import collected_report
 from zeekagent.verification.verification_recovery import (
+    SOURCE_INSPECTION_TOOLS,
     harness_only_failures,
     pending_recovery_keys,
     recovery_keys,
-    report_protocol_failure,
     specialist_only_failures,
-    unobserved_source_failure,
+    unchanged_review_blocker,
 )
 from zeekagent.verification.verification_selection import expanded_checks
 
@@ -209,12 +209,8 @@ def build_verification_graph(
                     "unchanged_recovery_evidence"
                     if unchanged_recovery
                     and check.executor == "worker"
-                    and (
-                        report.status == "blocked"
-                        and not previous.get("failure")
-                        or report_protocol_failure(previous)
-                        or state.get("recovery_added_tool_result") is False
-                        and unobserved_source_failure(previous)
+                    and unchanged_review_blocker(
+                        previous, source_read=state.get("recovery_added_tool_result") is not False
                     )
                     and await evidence_current(previous, snapshot)
                     else "previous_failed"
@@ -430,7 +426,11 @@ def build_verification_graph(
         return {
             "messages": messages,
             "recovery_added_tool_result": any(
-                isinstance(m, ToolMessage) and m.tool_call_id not in previous for m in messages
+                isinstance(m, ToolMessage)
+                and m.tool_call_id not in previous
+                and m.status == "success"
+                and m.name in SOURCE_INSPECTION_TOOLS
+                for m in messages
             ),
             # Capture at assessment, not after an interrupted recovery has already produced effects.
             "recovery_observation": state.get("review_observation"),

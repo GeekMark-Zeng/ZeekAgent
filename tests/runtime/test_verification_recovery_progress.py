@@ -166,3 +166,77 @@ async def test_rejected_follow_up_report_cannot_restart_source_repairs_for_a_ret
     assert backend.calls == ["review", "review"]
     assert state["status"] == "incomplete"
     assert state["reports"]["review"]["report"]["acceptance_items"][0]["status"] == "failed"
+
+
+@pytest.mark.parametrize("strategy", ["standard", "goal"])
+@pytest.mark.parametrize("change", ["none", "report", "receipt", "environment", "source"])
+async def test_rejected_pass_needs_new_inputs_before_another_independent_judgment(strategy, change):
+    backend = EvidenceBackend(change, strategy)
+    check, recover = backend.check, backend.recover
+
+    async def rejected(selected, state):
+        item = await check(selected, state)
+        if item["report"]["status"] == "blocked":
+            item["failure"] = {
+                "structured_result": report(),
+                "error": {
+                    "code": "verification_evidence_invalid",
+                    "details": {"reason": "unsupported_verdict", "process_ids": ["original"]},
+                },
+            }
+        return item
+
+    async def resolve(state):
+        messages = await recover(state)
+        if change == "report":
+            return [
+                *messages,
+                ToolMessage(content="Sent.", name="report_to_coordinator", tool_call_id="notice"),
+            ]
+        return messages
+
+    backend.check, backend.recover = rejected, resolve
+    state = await execute(backend, [("review", "review")])
+    if state["status"] == "continuing":
+        state = await build_verification_graph(backend).ainvoke(state)
+    changed = change in {"receipt", "environment", "source"}
+    assert backend.calls == ["review"] * (2 if changed else 1)
+    assert state["status"] == ("completed" if changed else "incomplete")
+    assert backend.recovered
+    assert backend.finalizations == backend.repairs == 0
+
+
+@pytest.mark.parametrize("kind", ["failed_read", "report", "directory", "new_read"])
+async def test_only_a_successful_read_can_change_an_unobserved_source_gap(kind):
+    backend = EvidenceBackend(change="read", strategy="standard")
+    check = backend.check
+
+    async def rejected(selected, state):
+        item = await check(selected, state)
+        if item["report"]["status"] == "blocked":
+            item["failure"] = {
+                "error": {
+                    "code": "verification_evidence_invalid",
+                    "details": {"reason": "unsupported_verdict", "unobserved_source": True},
+                }
+            }
+        return item
+
+    async def recover(state):
+        backend.recovered = True
+        return [
+            *state["messages"],
+            ToolMessage(
+                name={"report": "report_to_coordinator", "directory": "list_directory"}.get(
+                    kind, "read_file"
+                ),
+                content="Unchanged file",
+                status="error" if kind == "failed_read" else "success",
+                tool_call_id="read-1",
+            ),
+        ]
+
+    backend.check, backend.recover = rejected, recover
+    state = await execute(backend, [("review", "review")])
+    assert state["status"] == ("completed" if kind == "new_read" else "incomplete")
+    assert len(backend.calls) == (2 if kind == "new_read" else 1)

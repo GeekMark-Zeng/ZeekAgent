@@ -18,6 +18,7 @@ from zeekagent.domain.verification import VerificationReport, inspection_key
 from zeekagent.ports.api.blob_identity import content_digest
 from zeekagent.ports.api.snapshots import BlobReader
 from zeekagent.verification.direct_intent import literal_document
+from zeekagent.verification.verification_recovery import SOURCE_INSPECTION_TOOLS
 
 if TYPE_CHECKING:
     from zeekagent.adapters.engines.langgraph.agent.internal.tools.file_tools import (
@@ -58,7 +59,7 @@ def inspected_paths(
     for block in blocks:
         if (
             block.type != "tool_result"
-            or block.tool_name not in {"read_file", "search_content", "read_artifact"}
+            or block.tool_name not in SOURCE_INSPECTION_TOOLS
             or not isinstance(block.data, dict)
             or block.data.get("status") != "success"
             or not block.text
@@ -208,7 +209,7 @@ async def verify_inspections(
             parent.journal.database,
             parent.run.session_id,
             invocation_id,
-            {"read_file", "search_content", "read_artifact"},
+            set(SOURCE_INSPECTION_TOOLS),
         )
         if messages:
             store = parent.mutations.writes.store

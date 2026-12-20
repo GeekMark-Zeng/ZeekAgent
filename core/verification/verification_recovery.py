@@ -7,6 +7,8 @@ from zeekagent.ports.api.protection import (
     MAX_STRATEGY_RECOVERIES as MAX_STRATEGY_RECOVERIES,
 )
 
+SOURCE_INSPECTION_TOOLS = frozenset({"read_file", "search_content", "read_artifact"})
+
 SIM_RECOVERY = (
     "The failed reviewer did not establish a product defect. Inspect prior errors, assertions "
     "and receipts before changing the approach. Never edit sources just to format a report. "
@@ -151,18 +153,24 @@ def specialist_only_failures(state: dict[str, Any]) -> bool:
     return bool(failed) and all(item.get("failure") for item in failed)
 
 
-def report_protocol_failure(item: dict[str, Any]) -> bool:
-    return bool(
-        (item.get("failure") or {}).get("error", {}).get("code") == "verification_report_invalid"
-    )
-
-
-def unobserved_source_failure(item: dict[str, Any]) -> bool:
-    error = (item.get("failure") or {}).get("error") or {}
-    return (
-        error.get("code") == "verification_evidence_invalid"
-        and (error.get("details") or {}).get("unobserved_source") is True
-    )
+def unchanged_review_blocker(item: dict[str, Any], *, source_read: bool) -> bool:
+    """Only repeat a service-rejected decision with evidence that can affect it."""
+    if item.get("stale"):
+        return False
+    failure = item.get("failure")
+    blocked = item.get("report", {}).get("status") == "blocked"
+    if not failure:
+        return blocked
+    issue = failure.get("error") or {}
+    if issue.get("code") == "verification_report_invalid":
+        return True
+    if not blocked or issue.get("code") != "verification_evidence_invalid":
+        # Infrastructure failures can be transient even with identical inputs.
+        return False
+    details = issue.get("details") or {}
+    if details.get("unobserved_source") is True:
+        return not source_read
+    return details.get("reason") == "unsupported_verdict"
 
 
 def recovery_keys(state: dict[str, Any]) -> list[str]:

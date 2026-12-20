@@ -11,6 +11,7 @@ from zeekagent.adapters.engines.langgraph.execution.api.response_completion impo
     output_truncated,
     usable_response,
 )
+from zeekagent.verification.verification_recovery import SOURCE_INSPECTION_TOOLS
 
 
 def inspection_verdict_request(
@@ -18,9 +19,7 @@ def inspection_verdict_request(
 ) -> ModelRequest[Any] | None:
     """An empty post-read turn has no verdict to format. Ask once on the original observations."""
     if usable_response(response) or not any(
-        isinstance(m, ToolMessage)
-        and m.name in {"read_file", "search_content", "read_artifact"}
-        and m.status == "success"
+        isinstance(m, ToolMessage) and m.name in SOURCE_INSPECTION_TOOLS and m.status == "success"
         for m in request.messages
     ):
         return None
