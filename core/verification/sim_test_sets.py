@@ -7,6 +7,8 @@ from pathlib import PurePath, PurePosixPath
 from typing import Any
 
 from zeekagent.ports.api.blob_identity import content_digest
+from zeekagent.verification.input_probes import Probe, input_probes
+from zeekagent.verification.regression_coverage import is_test_source
 
 MEASURE = re.compile(r"(?:^|_)(?:bench(?:mark)?s?|throughput|load_test|performance)(?:_|$)", re.I)
 MAX_SOURCE = 256 * 1024
@@ -112,6 +114,8 @@ def _material(
 class SuiteOffers:
     """Ephemeral selectors only. The durable call is a normal, fully authorized validation."""
 
+    probe_cache: dict[tuple[str, bool], list[Probe]] = field(default_factory=dict)
+    reported: dict[PurePath, list[Probe]] = field(default_factory=dict)
     bodies: dict[PurePath, tuple[str, str]] = field(default_factory=dict)
     current: dict[PurePath, dict[str, dict[str, Any]]] = field(default_factory=dict)
     scopes: dict[str, list[str]] = field(default_factory=dict)
@@ -121,12 +125,14 @@ class SuiteOffers:
         paths = args.get("write_paths") if name == "run_shell" else [args.get("path")]
         if not isinstance(paths, list) or not all(isinstance(p, str) and p for p in paths):
             self.bodies.clear()
+            self.reported.clear()
             self.current.clear()
             return
         roots = [PurePath(p) for p in paths]
         for path in tuple(self.bodies):
             if any(path.is_relative_to(root) for root in roots):
                 self.current.pop(path, None)
+                self.reported.pop(path, None)
                 del self.bodies[path]
 
     def validated(self, inputs: list[str], assertions: Any, invocation: str) -> None:
@@ -154,23 +160,47 @@ class SuiteOffers:
             del self.scopes[pid]
         return affected[-4:]
 
+    def _new_probes(self, path: PurePath, digest: str, text: str) -> list[Probe]:
+        # Cross-call memoization never decides visibility. Only earlier visible
+        # writes in this projection can suppress a repeated example.
+        identity = digest, is_test_source(path.as_posix())
+        if identity not in self.probe_cache:
+            if len(self.probe_cache) >= 64:
+                self.probe_cache.pop(next(iter(self.probe_cache)))
+            self.probe_cache[identity] = input_probes(text, tests=identity[1])
+        current = self.probe_cache[identity]
+        previous = self.reported.get(path, [])
+        self.reported[path] = current
+        return [
+            probe
+            for probe in current
+            if not any(
+                old["kind"] == probe["kind"] and old.get("inputs") == probe.get("inputs")
+                for old in previous
+            )
+        ]
+
     def observe(self, path: str, name: str, args: dict[str, Any], row: dict[str, Any]) -> None:
         key = PurePath(path)
         previous = self.bodies.pop(key, None)
         self.current.pop(key, None)
         file = PurePosixPath(path)
-        if (
-            file.parent == PurePosixPath(".")
-            or file.suffix != ".py"
-            or not file.stem.startswith("test_")
-            or not file.stem.isidentifier()
-            or any(c in path for c in "*?[]")
-        ):
+        if file.suffix != ".py" or any(c in path for c in "*?[]"):
             return
         text = _material(previous, name, args, row)
         if text is None:
+            self.reported.pop(key, None)
             return
         self.bodies[key] = row["digest"], text
+        if name != "read_file" and row["digest"] != args.get("expected_digest"):
+            if findings := self._new_probes(key, row["digest"], text):
+                row["input_probes"] = findings
+        if (
+            file.parent == PurePosixPath(".")
+            or not file.stem.startswith("test_")
+            or not file.stem.isidentifier()
+        ):
+            return
         groups = _groups(file.stem, text)
         if not groups:
             return

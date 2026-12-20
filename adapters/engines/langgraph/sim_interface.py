@@ -25,6 +25,7 @@ from zeekagent.adapters.engines.langgraph.verification.sim_revisions import (
 )
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.harnesses.minimal import WORKSPACE_TOOLS
+from zeekagent.verification.input_probes import Probe
 from zeekagent.verification.sim_test_sets import SuiteOffers, selection
 
 READ = {"path": "read_file", "directory": "list_directory", "artifact_id": "read_artifact"}
@@ -275,6 +276,7 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
     def __init__(self, observer: ModelObserver, run_id: str, generation: int):
         self.observer = observer
         self.run_id, self.generation = run_id, generation
+        self._probes: dict[tuple[str, bool], list[Probe]] = {}
 
     async def awrap_model_call(
         self,
@@ -312,7 +314,11 @@ class SimInterface(AgentMiddleware[AgentState[Any], Any]):
         )
         messages = request.messages
         revisions: RevisionMap = {}
-        offers = SuiteOffers() if "run_validation" in routes.get("run", ()) else None
+        offers = (
+            SuiteOffers(probe_cache=self._probes)
+            if "run_validation" in routes.get("run", ())
+            else None
+        )
         if "edit" in routes or "write" in routes:
             messages, revisions = await asyncio.to_thread(
                 project_revisions,

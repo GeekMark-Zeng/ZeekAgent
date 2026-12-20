@@ -42,6 +42,18 @@ flowchart TD
 
 In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
+### Checking inputs before delivery
+
+Minimal mode derives a few test cases from successful Python writes visible in the current invocation. Only complete versions matching their recorded digest qualify. Edits are reconstructed from a known base or skipped. Each source gets at most four kinds of observations with line numbers and inputs where available. Moving a line alone does not repeat the example. Only analysis results are memoized within the execution instance. Recovery reconstructs them from visible receipts.
+
+| Observed operation | What the developer can check |
+| --- | --- |
+| Digit matching or returning raw date strings | Whether equivalent spellings break ordering, lookup or persistence |
+| Integer bounds, type checks or floating-point comparisons | Integer neighbors derived from each comparator, booleans, non-finite values and valid inputs |
+| Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
+
+[Case generation](../../core/verification/input_probes.py) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/engines/langgraph/verification/evidence_readiness.py) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
+
 ### Expensive measurements
 
 Keep benchmarks separately runnable. For recognized tests in minimal mode, `test_sets.quick` skips measurement and `test_sets.benchmark` selects it. The same main invocation can reuse a successful standalone Python unittest benchmark during implementation, evidence recovery or repair. This still requires current permission, matching generation, command, timeout, environment, closed inputs and valid observed assertions. Isolated view and verification policy must each match their own recorded digest. Mixed suites, independent reviewers, changed inputs and failed or missing receipts do not qualify.

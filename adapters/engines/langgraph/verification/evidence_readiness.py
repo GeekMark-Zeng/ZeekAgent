@@ -284,6 +284,45 @@ def _processes(body: ast.FunctionDef) -> bool:
     )
 
 
+def _checks_recovery(intent: dict[str, Any] | None) -> bool:
+    return bool(
+        {"data_integrity", "recovery"}.intersection((intent or {}).get("verification_risks", []))
+    )
+
+
+def _failure_followed_by_check(body: ast.FunctionDef) -> bool:
+    """Look for rejection and a later observation in the same executed test.
+
+    Syntax only suggests where to look. The reviewer must still examine the
+    effect, the next operation and persistence with the actual execution.
+    """
+    failure_end: int | None = None
+    for statement in body.body:
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for node in ast.walk(statement):
+            rejected = False
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                method = node.func.attr
+                if not method.startswith("assert"):
+                    continue
+                rejected = method.startswith("assertRaises") or method == "assertFalse"
+                if method in {"assertEqual", "assertIs"}:
+                    rejected = any(
+                        isinstance(arg, ast.Constant) and arg.value is False
+                        for arg in node.args[:2]
+                    )
+            elif isinstance(node, ast.Assert):
+                rejected = isinstance(node.test, ast.UnaryOp) and isinstance(node.test.op, ast.Not)
+            else:
+                continue
+            if not rejected and failure_end is not None and node.lineno > failure_end:
+                return True
+            if rejected:
+                failure_end = statement.end_lineno or statement.lineno
+    return False
+
+
 def readiness_gaps(
     request: str,
     changed: list[str],
@@ -326,9 +365,11 @@ def readiness_gaps(
         gaps.update(_numbers(request, files, outputs))
     if _requires_browser(request, intent):
         gaps.update(_browser(request, rows, actions, intent or {}))
-    if not any(check.search(request) for check in (RESTART, RACE, ATOMIC)):
+    recovery = _checks_recovery(intent)
+    if not recovery and not any(check.search(request) for check in (RESTART, RACE, ATOMIC)):
         return gaps
     tests: dict[str, set[str]] = {}
+    recovery_checked = False
     restart = False
     race = False
     probes = 0
@@ -348,6 +389,8 @@ def readiness_gaps(
             for name, method in _executed_bodies(script, names).items():
                 segment = "\n".join(lines[method.lineno - 1 : method.end_lineno])
                 tests.setdefault(path, set()).add(segment)
+                if recovery and not recovery_checked:
+                    recovery_checked = _failure_followed_by_check(method)
                 if RACE.search(request) and not race:
                     race = _processes(method)
                 if (
@@ -369,6 +412,12 @@ def readiness_gaps(
                     )
                     if witness and witness[1] >= 2:
                         restart = True
+    if recovery and tests and not recovery_checked:
+        gaps["failure_transition"] = (
+            "No executed named Python test was recognized with rejection followed by a check. "
+            "For a failed write, check prior state after reopening and then a valid retry. "
+            "Reuse an equivalent current test if the syntax was not recognized."
+        )
     if RESTART.search(request) and entry and not restart:
         gaps["process_restart"] = (
             "No named test with separate launches of the real CLI was located. "
@@ -444,7 +493,10 @@ async def check_readiness(
             and msg.additional_kwargs.get("zeek_turn_id") == parent.run.turn_id
             and not msg.additional_kwargs.get("zeek_runtime_context")
         )
-        needs_tests = any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE))
+        needs_tests = any(expr.search(text) for expr in (MEASURE, RESTART, ATOMIC, RACE)) or (
+            _checks_recovery(state.get("intent"))
+            and any(p.endswith(".py") and is_test_source(p) for p in changed)
+        )
         needs_receipts = needs_tests or _requires_browser(text, state.get("intent"))
         needs_sources = needs_tests or _requires_key_identity(text)
         if needs_sources or needs_receipts:

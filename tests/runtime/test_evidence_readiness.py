@@ -234,3 +234,37 @@ def test_an_unexecuted_parallel_method_cannot_cover_a_serial_test():
         ),
     )
     assert "process_competition" in gaps
+
+
+@pytest.mark.parametrize(
+    "assertions,expected",
+    [
+        ("self.assertFalse(apply(bad))", True),
+        ("self.assertFalse(apply(bad))\n        self.assertFalse(apply(worse))", True),
+        ("self.assertNotEqual(a, b)\n        self.assertEqual(a, before)", True),
+        ("self.assertFalse(apply(bad))\n        self.assertEqual(load(), before)", False),
+        (
+            "with self.assertRaises(ValueError):\n            apply(bad)\n"
+            "        self.assertTrue(apply(good))",
+            False,
+        ),
+        ("self.assertTrue(apply(good))", True),
+    ],
+)
+def test_recovery_readiness_only_uses_the_current_executed_failure_path(assertions, expected):
+    body = (
+        "class Checks:\n"
+        "    def test_replay(self):\n        " + assertions + "\n"
+        "    def test_skipped(self):\n"
+        "        self.assertFalse(apply(bad))\n        self.assertTrue(apply(good))\n"
+    )
+    gaps = readiness_gaps(
+        "Update a local ledger.",
+        INPUTS,
+        {TEST: body},
+        {"p": {"id": "p", "status": "exited", "termination_reason": "completed", "exit_code": 0}},
+        {"p": ACTION},
+        {"p": LOG},
+        intent={"verification_risks": ["recovery"]},
+    )
+    assert ("failure_transition" in gaps) is expected
