@@ -202,7 +202,14 @@ async def test_global_question_points_to_the_exact_original_and_disappears_after
 
 @pytest.mark.parametrize(
     "receipt_kind",
-    ["legacy", "different_digest", "earlier_generation", "different_grant", "old_check"],
+    [
+        "legacy",
+        "different_digest",
+        "earlier_generation",
+        "different_grant",
+        "old_check",
+        "empty_checks",
+    ],
 )
 async def test_only_the_owned_generation_and_published_content_can_supply_an_answer_reference(
     tmp_path, receipt_kind
@@ -245,7 +252,9 @@ async def test_only_the_owned_generation_and_published_content_can_supply_an_ans
                         "generation": saved["generation"],
                         "status": "completed",
                         "details": {
-                            "reports": {"browser": "obsolete"},
+                            "reports": {}
+                            if receipt_kind == "empty_checks"
+                            else {"browser": "obsolete"},
                             "required_checks": ["browser"],
                         },
                     }
@@ -258,7 +267,7 @@ async def test_only_the_owned_generation_and_published_content_can_supply_an_ans
         timeline = await client.get(path + "/instructions", params={"include_replies": True})
         assert timeline.status_code == 200, timeline.text
         (instruction,) = timeline.json()["items"]
-        if receipt_kind in {"legacy", "old_check"}:
+        if receipt_kind in {"legacy", "old_check", "empty_checks"}:
             assert instruction["reply"]["message_digest"] == original["message_digest"]
         else:
             assert "reply" not in instruction
@@ -269,7 +278,7 @@ async def test_only_the_owned_generation_and_published_content_can_supply_an_ans
                 None,
                 None,
             )
-        elif receipt_kind == "old_check":
+        elif receipt_kind in {"old_check", "empty_checks"}:
             assert execution["checks"] == [
                 {"name": "browser", "required": True, "status": "missing"}
             ]

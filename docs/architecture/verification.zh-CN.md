@@ -95,4 +95,6 @@ flowchart TD
 
 [阶段消息](../../adapters/storage/internal/persistence/hyperagent/milestones.py)来自已保存的阶段变化。服务核对当前派工归属，在每个运行代次首次满足核验、补查或修正条件时发送对应数量。通知本身不能作为通过证据。工作区主动汇报和正式交付分别处理。
 
+[工作区结果](../../adapters/storage/internal/persistence/hyperagent/execution_report.py)在同一次查询中核对运行代次、会话归属和检查记录。工作区与会话归属不匹配时，不返回快照 ID、检查项名称或状态。快照或检查缺失都不能作为通过依据。
+
 [实测示例](../verification/results.zh-CN.md) · [验收逻辑](../../core/verification/outcome_coverage.py)

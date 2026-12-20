@@ -25,6 +25,7 @@ from zeekagent.adapters.storage.internal.persistence.conversation_tables import 
     message_versions,
     messages,
     session_messages,
+    sessions,
 )
 from zeekagent.adapters.storage.internal.persistence.development_tables import (
     development_executions,
@@ -62,7 +63,7 @@ def matches_work_item_assignment(
 def latest_phase(name: str) -> Subquery:
     phases = func.json_each(runs.c.snapshot_json, "$.phases").table_valued("key", "value")
     return (
-        select(phases.c.value.label("phase"))
+        select(phases.c.value.label("phase"), runs.c.session_id)
         .select_from(runs.join(phases, true()))
         .where(
             runs.c.id == bindparam("source_run"),
@@ -100,15 +101,29 @@ _checks = func.json_each(_verification.c.phase, "$.details.reports").table_value
 )
 _entry = type_coerce(case((_checks.c.type == "object", _checks.c.value), else_="{}"), JSON)
 _meta = type_coerce(_verification.c.phase, JSON)["details"]
+# Resolve the current phase, owning workspace and check states in the same read.
+# A missing retained snapshot must not hide a required check in its own workspace.
 _check_rows = (
     select(
+        _meta["required_checks"].label("required_names"),
+        file_snapshots.c.id.label("snapshot"),
         _checks.c.key.label("name"),
         _entry["required"].as_boolean().label("required"),
         _entry["stale"].as_boolean().label("stale"),
         _entry["report"]["status"].as_string().label("status"),
     )
-    .select_from(_verification.join(_checks, true()))
-    .where(func.typeof(_checks.c.key) == "text")
+    .select_from(
+        _verification.join(sessions, sessions.c.id == _verification.c.session_id)
+        .outerjoin(
+            file_snapshots,
+            and_(
+                file_snapshots.c.id == _meta["snapshot"]["snapshot_id"].as_string(),
+                file_snapshots.c.workspace_id == sessions.c.workspace_id,
+            ),
+        )
+        .outerjoin(_checks, func.typeof(_checks.c.key) == "text")
+    )
+    .where(sessions.c.workspace_id == bindparam("owner_workspace"), sessions.c.deleted_at.is_(None))
 )
 
 
@@ -233,11 +248,14 @@ async def execution_report(
                     .label("checkpoint"),
                     runs.c.snapshot_json["checkpoint_sync"].as_string().label("sync"),
                 )
+                .join(sessions, sessions.c.id == runs.c.session_id)
                 .join(development_executions, development_executions.c.run_id == runs.c.id)
                 .join(developments, developments.c.id == development_executions.c.development_id)
                 .where(
                     runs.c.id == task.run_id,
                     runs.c.session_id == task.session_id,
+                    sessions.c.workspace_id == task.workspace_id,
+                    sessions.c.deleted_at.is_(None),
                     developments.c.id == task.development_id,
                     developments.c.session_id == task.session_id,
                 )
@@ -299,40 +317,26 @@ async def verification_checks(
     connection: AsyncConnection, run_id: str, workspace_id: str
 ) -> tuple[str | None, list[HyperCheckSummary]]:
     """Project only the current generation's check states, never observations or model prose."""
-    params = {"source_run": run_id}
-    verification = (
-        await connection.execute(
-            select(
-                _meta["required_checks"].label("required"), file_snapshots.c.id.label("snapshot")
-            ).select_from(
-                _verification.outerjoin(
-                    file_snapshots,
-                    and_(
-                        file_snapshots.c.id == _meta["snapshot"]["snapshot_id"].as_string(),
-                        file_snapshots.c.workspace_id == workspace_id,
-                    ),
-                )
-            ),
-            params,
+    params = {"source_run": run_id, "owner_workspace": workspace_id}
+    rows = (await connection.execute(_check_rows, params)).all()
+    if not rows:
+        return None, []
+    names = rows[0].required_names
+    required = (
+        {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
+    )
+    checks = {}
+    for entry in rows:
+        if entry.name is None:
+            continue
+        status = "stale" if entry.stale else entry.status
+        checks[entry.name] = HyperCheckSummary(
+            name=entry.name,
+            required=entry.name in required or entry.required is not False,
+            status=cast(Any, status)
+            if status in {"passed", "failed", "blocked", "skipped", "stale"}
+            else "missing",
         )
-    ).first()
-    if verification is not None:
-        required = (
-            {name for name in verification.required if isinstance(name, str)}
-            if isinstance(verification.required, list)
-            else set()
-        )
-        checks = {}
-        for entry in await connection.execute(_check_rows, params):
-            status = "stale" if entry.stale else entry.status
-            checks[entry.name] = HyperCheckSummary(
-                name=entry.name,
-                required=entry.name in required or entry.required is not False,
-                status=cast(Any, status)
-                if status in {"passed", "failed", "blocked", "skipped", "stale"}
-                else "missing",
-            )
-        for name in required - checks.keys():
-            checks[name] = HyperCheckSummary(name=name, required=True, status="missing")
-        return verification.snapshot, [checks[name] for name in sorted(checks)]
-    return None, []
+    for name in required - checks.keys():
+        checks[name] = HyperCheckSummary(name=name, required=True, status="missing")
+    return rows[0].snapshot, [checks[name] for name in sorted(checks)]

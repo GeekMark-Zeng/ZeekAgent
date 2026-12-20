@@ -95,4 +95,6 @@ Review and repair share a delivered dispatch record limited to the workspace nam
 
 [Milestones](../../adapters/storage/internal/persistence/hyperagent/milestones.py) use persisted phase changes. The service checks the active assignment and emits a count for the first qualifying check, investigation or repair per generation. Notifications never supply a passing verdict. Explicit workspace reports and evidence-backed delivery remain separate.
 
+A [workspace result](../../adapters/storage/internal/persistence/hyperagent/execution_report.py) reads the current run generation, its session owner and the recorded checks in one query. If the requested workspace does not own the session, it receives neither a snapshot ID nor any check names or statuses. A missing snapshot or an absent check cannot count as a pass.
+
 [Measured example](../verification/results.md) · [Acceptance code](../../core/verification/outcome_coverage.py)

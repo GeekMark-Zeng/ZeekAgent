@@ -202,3 +202,27 @@ def test_summary_prioritizes_current_required_failures_and_ignores_optional_chec
     ]
     checks.append(HyperCheckSummary(name="optional", status="failed", required=False))
     assert verification_issue(checks) == issue
+
+
+async def test_workspace_check_projection_rejects_a_run_from_another_workspace(tmp_path):
+    from tests.api.test_hyperagent_delivery_summary import deliveries
+    from zeekagent.adapters.storage.internal.persistence.hyperagent.execution_report import (
+        verification_checks,
+    )
+
+    async with deliveries(tmp_path) as (app, client, _, _, work, *_):
+        owner, other = work
+        database = app.state.connections.business
+        for task in work:
+            await wait_status(client, task["run_id"], "succeeded", database=database)
+        async with database.engine.connect() as connection:
+            snapshot, checks = await verification_checks(
+                connection, owner["run_id"], owner["workspace_id"]
+            )
+            assert snapshot and checks
+            assert await verification_checks(
+                connection, owner["run_id"], other["workspace_id"]
+            ) == (
+                None,
+                [],
+            )
