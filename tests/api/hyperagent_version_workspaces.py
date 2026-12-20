@@ -149,7 +149,7 @@ class VersionedWorkspaces:
         label = "Dock ledger 73" if self.edition == 1 else "East quay 94"
         if side == 0:
             yield from write_owned("edition.txt", label)
-            local = yield check("node", ["check.cjs"], inputs)
+            local = yield check("node", ["check.cjs"], inputs, mode=None)
         elif side == 1:
             adopted = label
             if self.reads_data:
@@ -170,13 +170,13 @@ class VersionedWorkspaces:
                 )
             )
             yield from write_owned("ledger.py", code)
-            local = yield check("python", ["api_check.py"], inputs)
+            local = yield check("python", ["api_check.py"], inputs, mode=None)
         else:
             grant, code = yield from receive()
             assert code.startswith("LABEL = " + json.dumps(label))
             yield from write_owned("service.py", code)
             yield from write_owned("index.html", PAGE.replace("Dock ledger 73", label))
-            local = yield check("node", ["page-check.cjs"], inputs)
+            local = yield check("node", ["page-check.cjs"], inputs, mode=None)
         assert local.get("exit_code") == 0, local
         evidence = {self.requirements[side]: local["process_id"]}
         if side == 2:
