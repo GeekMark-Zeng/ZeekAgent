@@ -14,10 +14,24 @@ from zeekagent.verification.verification_context import (
 
 @pytest.mark.parametrize(
     "variant",
-    ["unchanged", "edited", "fresh", "ordinary", "mixed", "failed", "documentation", "development"],
+    [
+        "unchanged",
+        "edited",
+        "fresh",
+        "ordinary",
+        "mixed",
+        "failed",
+        "documentation",
+        "development",
+        "legacy_flag",
+        "targeted",
+        "foreign",
+        "changed_policy",
+        "stale_id",
+    ],
 )
-async def test_repair_only_reuses_a_successful_unchanged_dedicated_measurement(
-    execution, tmp_path, variant
+async def test_reuse_requires_a_successful_unchanged_dedicated_measurement(
+    execution, tmp_path, variant, monkeypatch
 ):
     session = await workspace_session(execution, tmp_path / "project")
     module = "test_checks" if variant == "ordinary" else "test_benchmark"
@@ -36,7 +50,41 @@ async def test_repair_only_reuses_a_successful_unchanged_dedicated_measurement(
         command["argv"].append("test_checks")
         command["input_paths"].append("test_checks.py")
     writes = [[("write", {"path": p, "content": content})] for p in command["input_paths"]]
-    second = dict(command, remeasure=True) if variant == "fresh" else command
+    if variant in {"foreign", "changed_policy"}:
+        # Model an isolated working view with a separate identity from the verification policy.
+        from zeekagent.adapters.engines.langgraph.verification import validation_tools
+        from zeekagent.domain.serialization import content_digest
+
+        snapshot = validation_tools.candidate_snapshot
+        snapshots = []
+
+        async def projected(*args, **kwargs):
+            value = await snapshot(*args, **kwargs)
+            identity = content_digest(
+                {
+                    "view": "stable_main_and_accepted_dependencies",
+                    "revision": len(snapshots) if variant == "changed_policy" else 0,
+                }
+            )
+            snapshots.append(identity)
+            return {**value, "integrated": False, "capture_config_digest": identity}
+
+        monkeypatch.setattr(validation_tools, "candidate_snapshot", projected)
+
+    def second(payload):
+        prior = next((r["process_id"] for r in replies(payload) if r.get("process_id")), None)
+        if variant == "legacy_flag":
+            return [("run", dict(command, remeasure=True))]
+        if variant in {"fresh", "targeted", "stale_id"}:
+            return [
+                (
+                    "run",
+                    dict(
+                        command, remeasure=prior if variant != "stale_id" else "process_" + "a" * 32
+                    ),
+                )
+            ]
+        return [("run", command)]
 
     def change(payload):
         digest = replies(payload)[0]["digest"]
@@ -59,13 +107,27 @@ async def test_repair_only_reuses_a_successful_unchanged_dedicated_measurement(
                     if variant == "documentation"
                     else []
                 ),
-                [("run", second)],
+                second,
+                *([second] if variant == "targeted" else []),
             ],
         )
     checks = [row for row in replies(calls[-1]) if "process_id" in row]
+    if variant == "targeted":
+        assert len(checks) == 3
+        assert checks[0]["process_id"] != checks[1]["process_id"]
+        assert checks[1]["process_id"] == checks[2]["process_id"]
+        assert checks[2]["reused_measurement"] and not checks[2]["new_process_started"]
+        return
     assert len(checks) == 2, replies(calls[-1])[-1]
     first, last = checks
     assert first["exit_code"] == last["exit_code"] == (1 if variant == "failed" else 0)
-    repeated = variant in {"unchanged", "documentation"}
+    repeated = variant in {
+        "unchanged",
+        "documentation",
+        "legacy_flag",
+        "foreign",
+        "stale_id",
+        "development",
+    }
     assert (first["process_id"] == last["process_id"]) == repeated
     assert last.get("reused_measurement", False) == repeated

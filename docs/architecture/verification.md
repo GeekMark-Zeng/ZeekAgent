@@ -44,7 +44,9 @@ In minimal mode, observations can carry `source_passage_ids` directly. The servi
 
 ### Expensive measurements
 
-Keep benchmarks separately runnable. For recognized unit tests in minimal mode, `test_sets.quick` omits measurement and `test_sets.benchmark` selects it. During automatic repair an identical isolated Python unittest measurement can return its existing successful receipt. Check `reused_measurement` and `new_process_started`. Request `remeasure=true` for a fresh sample. Mixed runs, changed input, failed receipts and independent review retain their own execution paths.
+Keep benchmarks separately runnable. For recognized tests in minimal mode, `test_sets.quick` skips measurement and `test_sets.benchmark` selects it. The same main invocation can reuse a successful standalone Python unittest benchmark during implementation, evidence recovery or repair. This still requires current permission, matching generation, command, timeout, environment, closed inputs and valid observed assertions. Isolated view and verification policy must each match their own recorded digest. Mixed suites, independent reviewers, changed inputs and failed or missing receipts do not qualify.
+
+When `reused_measurement=true` and `new_process_started=false`, the process ID identifies the original measurement. Count it only once. To request another sample, pass the latest sample’s `process_id` in `remeasure`. An older reference or legacy boolean cannot force a repeat of the same valid measurement.
 
 ### Starting directories and operation scope
 

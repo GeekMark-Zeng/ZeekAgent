@@ -22,10 +22,10 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Execution and context](architecture/execution.md) | current | 2026-12-19 | ba9692aa5071 |
+| [Execution and context](architecture/execution.md) | current | 2026-12-20 | 1a87cff08e71 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | 42ce8e0c6d38 |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | 92b9d72b7b37 |
 
 ## guides
 

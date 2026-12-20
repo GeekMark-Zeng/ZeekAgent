@@ -18,31 +18,51 @@ class ReportReceiptQueries:
         self._run_id = run_id
 
     async def latest_validation(
-        self, generation: int, invocation: str, digest: str, snapshot_digest: str, environment: str
+        self,
+        generation: int,
+        invocation: str,
+        digest: str,
+        snapshot_digest: str,
+        environment: str,
+        *,
+        view_digest: str,
+        policy_digest: str,
     ) -> str | None:
         # The latest matching request is authoritative, including failed or unresolved attempts.
         o, p = operations.c, processes.c
         action = o.snapshot_json["normalized_action"]
         async with self._database.engine.connect() as conn:
-            return await conn.scalar(
-                select(p.id)
-                .select_from(
-                    operations.outerjoin(
-                        processes, (p.operation_id == o.id) & (p.run_id == self._run_id)
+            found = (
+                await conn.execute(
+                    select(
+                        p.id,
+                        action["capture_config_digest"].as_string(),
+                        action["verification_capture_config_digest"].as_string(),
                     )
+                    .select_from(
+                        operations.outerjoin(
+                            processes, (p.operation_id == o.id) & (p.run_id == self._run_id)
+                        )
+                    )
+                    .where(
+                        o.run_id == self._run_id,
+                        o.snapshot_json["generation"].as_integer() == generation,
+                        o.snapshot_json["invocation_id"].as_string() == invocation,
+                        action["tool"].as_string() == "run_validation",
+                        action["request_digest"].as_string() == digest,
+                        action["snapshot_digest"].as_string() == snapshot_digest,
+                        action["environment_digest"].as_string() == environment,
+                    )
+                    .order_by(o.snapshot_json["created_at"].as_string().desc(), o.id.desc())
+                    .limit(1)
                 )
-                .where(
-                    o.run_id == self._run_id,
-                    o.snapshot_json["generation"].as_integer() == generation,
-                    o.snapshot_json["invocation_id"].as_string() == invocation,
-                    action["tool"].as_string() == "run_validation",
-                    action["request_digest"].as_string() == digest,
-                    action["snapshot_digest"].as_string() == snapshot_digest,
-                    action["environment_digest"].as_string() == environment,
-                )
-                .order_by(o.snapshot_json["created_at"].as_string().desc(), o.id.desc())
-                .limit(1)
-            )
+            ).first()
+        # A changed view or policy invalidates the latest sample. Never look past
+        # it for an older compatible row, including after a failed measurement.
+        if found is None or found[1:] != (view_digest, policy_digest):
+            return None
+        identifier = found[0]
+        return identifier if isinstance(identifier, str) else None
 
     async def command_inputs(self, identifiers: frozenset[str]) -> dict[str, list[str]]:
         """Classify citations without exposing commands, output or other sessions' files."""

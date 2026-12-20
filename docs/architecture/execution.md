@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-12-19
+reviewed: 2026-12-20
 ---
 
 # Execution and context
@@ -46,3 +46,9 @@ A file revision reference resolves only against the current request's verified f
 A new instruction can change the task revision. Recheck assumptions and keep the receipts of completed effects. On resumption reconcile outstanding operations, then resume from the matching generation and checkpoint. Keep unknown effects pending.
 
 [Runtime sources](../../adapters/engines/langgraph/) · [Tool permissions](tools.md)
+
+### Tool results and prompt caching
+
+Project inventory and resource hints belong to one request. If the only cache write includes that transient tail, identical tool results earlier in the conversation may have no reusable endpoint after the hint disappears. The [OpenAI prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) describes automatic lookup boundaries and explicit breakpoints.
+
+The [OpenAI adapter](../../adapters/models/internal/integrations/openai_model.py) handles the official Responses endpoint for matching GPT-5.6 through 5.9 and GPT-6 family requests without a custom cache policy. When a runtime hint ends the request, the outgoing copy marks the final text of each completed tool batch. Retention, storage settings, tool permissions, message history and checkpoints stay unchanged. Other protocols and compatible endpoints are unaffected. Use provider-reported cached and uncached input by phase. Fewer review requests can lower the overall ratio even when the development prefix stays stable.

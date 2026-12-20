@@ -22,10 +22,10 @@ reviewed: 2026-12-20
 
 | 文档 | 状态 | 复核日期 | SHA-256 |
 |---|---|---|---|
-| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-19 | 51c95db84889 |
+| [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-20 | f343052b40ca |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 9734d27c89a6 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-20 | 5ab69e4e2584 |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-20 | c3fe1f87e608 |
 
 ## guides
 

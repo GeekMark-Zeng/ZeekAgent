@@ -1,4 +1,4 @@
-"""Reuse only a matching, successful measurement in the owner's automatic repair."""
+"""Reuse only a matching, successful measurement in a single main invocation."""
 
 from typing import TYPE_CHECKING, Any
 
@@ -7,7 +7,6 @@ from pydantic import JsonValue
 from zeekagent.adapters.engines.langgraph.verification.verification_reuse import reusable_processes
 from zeekagent.adapters.storage.api.report_receipts import ReportReceiptQueries
 from zeekagent.verification.sim_test_sets import MEASURE
-from zeekagent.verification.verification_context import active_repair_checks
 
 if TYPE_CHECKING:
     from zeekagent.adapters.engines.langgraph.agent.internal.tools.file_tools import (
@@ -39,16 +38,31 @@ async def retained_measurement(
     arguments: dict[str, Any],
     digest: str,
     environment: str,
+    *,
+    policy_digest: str,
+    fresh_after: str | None,
 ) -> dict[str, JsonValue] | None:
-    if not active_repair_checks() or not measurement_only(arguments):
+    if not measurement_only(arguments):
         return None
     process_id = await ReportReceiptQueries(tools.journal.database, tools.run.id).latest_validation(
-        tools.run.generation, tools.observer.invocation_id, digest, snapshot["digest"], environment
+        tools.run.generation,
+        tools.observer.invocation_id,
+        digest,
+        snapshot["digest"],
+        environment,
+        view_digest=snapshot["capture_config_digest"],
+        policy_digest=policy_digest,
     )
-    if not process_id:
+    if not process_id or process_id == fresh_after:
         return None
     # Use the same checks as formal acceptance, including immutable input and receipt integrity.
-    entries = await reusable_processes(tools, snapshot, identifiers=frozenset({process_id}))
+    # The journal matched both the isolated view and the verification policy.
+    # Formal evidence checks take the latter, alongside the actual closed input bytes.
+    entries = await reusable_processes(
+        tools,
+        {**snapshot, "capture_config_digest": policy_digest},
+        identifiers=frozenset({process_id}),
+    )
     row = entries.get(process_id)
     if (
         not row

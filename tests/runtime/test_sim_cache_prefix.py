@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.integration.test_models import binding, responses_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
@@ -12,8 +14,9 @@ from tests.runtime.tool_call_protocols import tool_frames
 from zeekagent.domain.runs import TurnCreate
 
 
+@pytest.mark.parametrize("official", [False, True])
 async def test_responses_reuses_the_development_prefix_across_edits_and_validations(
-    execution, tmp_path
+    execution, tmp_path, official
 ):
     runs, driver, *_ = execution
     driver.settings.working_copies.include = [
@@ -26,6 +29,10 @@ async def test_responses_reuses_the_development_prefix_across_edits_and_validati
     definitions = json.loads(config.read_text(encoding="utf-8"))
     provider = binding("openai_responses").provider.model_dump(mode="json")
     provider["model_profiles"][0]["context_window_tokens"] = 128000
+    if official:
+        provider["base_url"] = "https://api.openai.com/v1"
+    provider["model_profiles"][0]["name"] = "gpt-6.1-terra"
+    definitions["settings"]["default_model_ref"] = "test/gpt-6.1-terra"
     definitions["providers"]["test"]["definition"] = provider
     config.write_text(json.dumps(definitions), encoding="utf-8")
     project = tmp_path / "project"
@@ -68,7 +75,7 @@ async def test_responses_reuses_the_development_prefix_across_edits_and_validati
                 for x in reversed(payload["input"])
                 if x["type"] == "function_call_output"
             )
-            step = step(json.loads(output))
+            step = step(json.loads(output[0]["text"] if isinstance(output, list) else output))
         name, args = step
         frames = tool_frames("openai_responses", name=name, parts=[json.dumps(args)])
         return "".join(frames).replace("call_one", f"call_{index}").replace("fc_one", f"fc_{index}")
@@ -97,3 +104,14 @@ async def test_responses_reuses_the_development_prefix_across_edits_and_validati
         end = len(earlier["input"]) - 1
         assert earlier["input"][:end] == later["input"][:end]
         assert earlier["tools"] == later["tools"]
+
+        # A common prefix can be read only if an earlier request wrote its endpoint.
+        boundary = earlier["input"][end - 1]
+        assert boundary["type"] == "function_call_output"
+        if official:
+            assert isinstance(boundary["output"], list), (
+                "Only the transient final user message is cached"
+            )
+            assert boundary["output"][-1]["prompt_cache_breakpoint"] == {"mode": "explicit"}
+        else:
+            assert "prompt_cache_breakpoint" not in json.dumps(earlier)

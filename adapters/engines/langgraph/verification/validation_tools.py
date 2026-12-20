@@ -89,7 +89,11 @@ class ValidationInput(CommandInput):
 
 
 class SimValidationInput(ValidationInput):
-    remeasure: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+    # Booleans can still occur in an older persisted tool call.
+    remeasure: (
+        Annotated[str, Field(pattern=r"^process_[0-9a-f]{32}$")]
+        | Annotated[bool, Field(strict=True)]
+    ) = Field(default=False, exclude_if=lambda value: not value)
 
 
 class ValidationTools:
@@ -136,7 +140,7 @@ class ValidationTools:
         call: FileMutationCall,
         *,
         fixed_snapshot_id: str | None = None,
-        remeasure: bool = False,
+        remeasure: bool | str = False,
     ) -> dict[str, JsonValue]:
         request = ValidationInput.model_validate(args)
         tools = self.tools
@@ -307,21 +311,30 @@ class ValidationTools:
                     tools
                 ).capture_configuration(copy.workspace_id)
                 if (
-                    not remeasure
-                    and fixed_snapshot_id is None
+                    fixed_snapshot_id is None
                     and scoped is not None
                     and self.permission_tool == "run_validation"
                     and tools.configuration.harness
                     and tools.configuration.harness.compact_sim
                     and tools.configuration.task_binding is None
-                    and verification_capture_digest == snapshot["capture_config_digest"]
+                    and tools.read_view is None
+                    and (
+                        verification_capture_digest == snapshot["capture_config_digest"]
+                        or snapshot.get("integrated") is False
+                    )
                 ):
                     from zeekagent.adapters.engines.langgraph.verification.sim_measurements import (
                         retained_measurement,
                     )
 
                     retained = await retained_measurement(
-                        tools, snapshot, arguments, digest(), environment
+                        tools,
+                        snapshot,
+                        arguments,
+                        digest(),
+                        environment,
+                        policy_digest=verification_capture_digest,
+                        fresh_after=remeasure if isinstance(remeasure, str) else None,
                     )
                     if retained is not None:
                         await self.authorize(arguments)

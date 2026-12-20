@@ -44,7 +44,9 @@ flowchart TD
 
 ### 耗时基准
 
-让基准可以单独运行。对极简模式识别的测试，`test_sets.quick` 可跳过测量，`test_sets.benchmark` 选择基准。自动补查或补修中，相同的隔离 Python unittest 基准可返回原有成功回执。检查 `reused_measurement` 与 `new_process_started`。确需新样本时使用 `remeasure=true`。混合执行、输入变化、失败回执和独立复核保留各自的执行路径。
+基准应能单独运行。对极简模式识别的测试，`test_sets.quick` 跳过测量，`test_sets.benchmark` 选择基准。同一主任务调用在开发、补查或补修时可以复用已成功执行的独立 Python unittest 基准。复用仍需核对实时权限、运行代次、命令、超时、环境、封闭输入和当前有效断言。隔离视图与验收策略分别匹配原回执的对应摘要。混合测试、独立复核、输入变化及失败或缺失的回执不适用。
+
+返回 `reused_measurement=true`、`new_process_started=false` 时，进程 ID 指向原始测量，不能重复计数。确需额外样本时，将最新样本的 `process_id` 传给 `remeasure`。引用旧样本或旧式布尔值不能强制再次运行同一有效测量。
 
 ### 起始目录与操作范围
 

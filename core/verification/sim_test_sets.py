@@ -204,7 +204,8 @@ def selection(args: dict[str, Any], issued: dict[str, dict[str, Any]]) -> dict[s
     if (
         not isinstance(code, str)
         or code not in issued
-        or args.keys() - {"test_set", "input_paths", "cwd", "timeout_seconds", "program"}
+        or args.keys()
+        - {"test_set", "input_paths", "cwd", "timeout_seconds", "program", "remeasure"}
     ):
         return None
     command = issued[code]
