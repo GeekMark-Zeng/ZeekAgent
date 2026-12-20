@@ -257,3 +257,43 @@ def test_a_cli_witness_needs_one_unambiguous_passing_execution(owner, extra, adm
         output=f"test_booking ({owner})\r\nConfirm stored entry. ... ok{extra}",
     )
     assert result == (("project/rooms.py", 1) if admit else None)
+
+
+@pytest.mark.parametrize(
+    "setup,between",
+    [
+        ("", "self.launch = replacement"),
+        ("", "setattr(self, 'launch', replacement)"),
+        ("", "self = replacement"),
+        ("", "return"),
+        ("", "if self.cached: return"),
+        ("    def setUp(self):\n        self.launch = replacement", "pass"),
+    ],
+)
+def test_shadowed_helpers_and_unreachable_assertions_cannot_prove_a_restart(setup, between):
+    assert (
+        witness(
+            setup=setup,
+            helper="""    def launch(self):
+        return subprocess.run([sys.executable, ENTRY])""",
+            body=f"""        self.launch()
+        {between}
+        result = self.launch()""",
+        )
+        is None
+    )
+
+
+def test_a_single_observed_launch_cannot_be_inflated_by_two_static_calls():
+    from unittest.mock import Mock
+
+    from zeekagent.verification.cli_transaction_evidence import LaunchProof
+
+    proof = Mock(spec=LaunchProof)
+    proof.count.return_value = 1
+    result = witness(
+        body="""        subprocess.run([sys.executable, ENTRY, 'write'])
+        result = subprocess.run([sys.executable, ENTRY, 'read'])""",
+        proof=proof,
+    )
+    assert result == ("project/rooms.py", 1)

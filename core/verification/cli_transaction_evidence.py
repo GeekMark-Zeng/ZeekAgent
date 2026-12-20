@@ -708,8 +708,9 @@ def _matches_entry(
     )
 
 
-def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]:
+def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> Iterator[ast.stmt]:
     """Follow a single unconditional stdlib scratch-directory scope, never arbitrary contexts."""
+    statements = method.body
     if native_tempfile and len(method.body) == 1 and isinstance(scope := method.body[0], ast.With):
         if len(scope.items) == 1:
             manager = scope.items[0].context_expr
@@ -720,8 +721,40 @@ def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]
                 and isinstance(manager.func.value, ast.Name)
                 and manager.func.value.id == "tempfile"
             ):
-                return scope.body
-    return method.body
+                statements = scope.body
+    for statement in statements:
+        yield statement
+        # A successful test can return before the following assertion or second launch.
+        # A nested helper's own return never exits the enclosing test.
+        if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and any(
+            isinstance(node, ast.Return) for node in ast.walk(statement)
+        ):
+            return
+
+
+def _stable_methods(tree: ast.Module, owner: ast.ClassDef) -> dict[str, ast.FunctionDef]:
+    """Only follow self.method calls that still refer to the analyzed definition."""
+    functions = [node for node in owner.body if isinstance(node, ast.FunctionDef)]
+    counts = Counter(node.name for node in functions)
+    methods = {node.name: node for node in functions if counts[node.name] == 1}
+    for statement in owner.body:
+        if isinstance(statement, ast.FunctionDef):
+            continue
+        for node in ast.walk(statement):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+                methods.pop(node.id, None)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            methods.pop(node.attr, None)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"setattr", "delattr"}
+        ):
+            if len(node.args) < 2 or not isinstance(node.args[1], ast.Constant):
+                return {}
+            methods.pop(node.args[1].value, None)
+    return methods
 
 
 class UnittestIndex:
@@ -768,10 +801,12 @@ def _witness(
     count = lookup(short) if lookup else 0
     # Runtime evidence can resolve a dynamic entry, never replace a reachable,
     # unmocked launch and business assertion in this same test.
-    if proof and count < 2 and (actual := proof.count(entry, canonical)) > count:
-        observed = analyze(entry, path, source, owner, True)
-        if observed:
-            count = max(count, min(actual, observed(short)))
+    if proof and (actual := proof.count(entry, canonical)):
+        if actual > count:
+            observed = analyze(entry, path, source, owner, True)
+            if observed:
+                count = max(count, observed(short))
+        count = min(count, actual)
     return (entry, count) if count else None
 
 
@@ -821,7 +856,7 @@ def _class_launches(
     classes = [s for s in tree.body if isinstance(s, ast.ClassDef) and s.name == owner]
     if len(classes) != 1 or classes[0].decorator_list:
         return None
-    methods = {m.name: m for m in classes[0].body if isinstance(m, ast.FunctionDef)}
+    methods = _stable_methods(tree, classes[0])
     counts: dict[ast.FunctionDef, int] = {}
     protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
     builders = _argv_builders(tree, methods, defined, protected, witnessed)
@@ -880,7 +915,7 @@ def _class_launches(
                     continue
                 func = call.func
                 if isinstance(func.value, ast.Name) and func.value.id == "self":
-                    if func.attr in methods:
+                    if bound and func.attr in methods:
                         total += launches(methods[func.attr], visiting | {method})
                 elif (
                     isinstance(func.value, ast.Name)
@@ -894,8 +929,6 @@ def _class_launches(
                     and not any(k.arg in {None, "shell", "executable"} for k in call.keywords)
                 ):
                     total += 1
-            if isinstance(stmt, ast.Return):
-                break
         counts[method] = min(2, total)
         return counts[method]
 
