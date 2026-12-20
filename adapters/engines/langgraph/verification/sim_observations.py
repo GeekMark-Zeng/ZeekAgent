@@ -161,6 +161,7 @@ def citation_start(facts: Any) -> dict[str, Any]:
     counts = project(
         facts.get("recorded_operations"),
         "file_edits",
+        "created_and_traced_files",
         "file_reads",
         "directory_listings",
         "content_searches",

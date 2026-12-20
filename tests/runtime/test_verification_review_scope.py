@@ -205,6 +205,7 @@ async def test_repair_review_knows_which_assigned_tree_started_empty(
             observation = context["task_start"]
             assert observation["snapshot"] == initial["before"]
             assert observation["absent_from_capture"] == ["delivery"]
+            assert "created_and_traced_files" not in observation["recorded_operations"]
             assert "empty_captured_subtrees" not in observation
             assert observation["recorded_operations"]["file_edits"] == (
                 1 if context is initial else 2
@@ -215,6 +216,8 @@ async def test_repair_review_knows_which_assigned_tree_started_empty(
             recorded = context["task_start"]["recorded_operations"]
             assert recorded["file_edits"] == (1 if context is initial else 2)
             assert recorded["snapshot_validations"] == 0
+            assert recorded["created_and_traced_files"] == 1
+            assert "directly" in recorded["scope"]
             assert "all reads" in recorded["scope"]
 
 

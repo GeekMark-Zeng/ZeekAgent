@@ -15,6 +15,7 @@ from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.ports.api.blob_identity import content_digest
 
 
 async def edited_file_path(
@@ -307,6 +308,54 @@ async def _read_counts(
     return counts
 
 
+def _trace_write(op: Operation, versions: dict[str, str]) -> bool:
+    """Link a direct file creation and subsequent known revisions to their receipts."""
+    path = op.target.get("path")
+    action = op.normalized_action
+    args = action.get("arguments")
+    changes = action.get("changes")
+    receipt = op.result
+    if (
+        not isinstance(path, str)
+        or not isinstance(args, dict)
+        or not isinstance(changes, list)
+        or not isinstance(receipt, dict)
+        or receipt.get("operation_id") != op.id
+        or receipt.get("path") != path
+        or receipt.get("status") != "succeeded"
+        or args.get("source_path") is not None
+        or args.get("source_digest") is not None
+    ):
+        return False
+    matches = [c for c in changes if isinstance(c, dict) and c.get("path") == path]
+    if len(matches) != 1:
+        return False
+    change = matches[0]
+    previous = versions.get(path)
+    digest = receipt.get("digest")
+    if (
+        not isinstance(digest, str)
+        or change.get("after_hash") != digest
+        or change.get("before_hash") != previous
+        or args.get("expected_digest") != previous
+        or change.get("kind") != ("modify" if previous else "add")
+    ):
+        return False
+    if action.get("tool") == "write_file":
+        content = args.get("content")
+        if not isinstance(content, str) or args.get("encoding", "utf-8") != "utf-8":
+            return False
+        try:
+            if content_digest(content.encode("utf-8")) != digest:
+                return False
+        except UnicodeError:
+            return False
+    elif not previous or not args.get("edits"):
+        return False
+    versions[path] = digest
+    return True
+
+
 async def operation_scope_counts(
     connection: AsyncConnection,
     *,
@@ -315,12 +364,16 @@ async def operation_scope_counts(
     session_id: str,
     copy: WorkingCopy,
     roots: set[str],
+    current_files: dict[str, str] | None = None,
 ) -> dict[str, int] | None:
     """Report counts only for a complete, single-copy journal inside the authorized roots."""
     counts = {"file_edits": 0, "snapshot_validations": 0}
     isolated: dict[str, str] = {}
-    statement = select(operations.c.status, operations.c.snapshot_json).where(
-        operations.c.run_id == run_id
+    traced: dict[str, str] | None = {} if current_files else None
+    statement = (
+        select(operations.c.status, operations.c.snapshot_json)
+        .where(operations.c.run_id == run_id)
+        .order_by(operations.c.snapshot_json["created_at"].as_string(), operations.c.id)
     )
     async with connection.stream(statement) as records:
         async for status, row in records.yield_per(32):
@@ -344,6 +397,8 @@ async def operation_scope_counts(
             kind = _operation_kind(op, roots)
             if not kind:
                 return None
+            if kind == "file_edits" and traced is not None and not _trace_write(op, traced):
+                traced = None
             if kind == "isolated_root_validations":
                 # A projected root is not a live workspace cwd. Verify both closed
                 # input lists above and bind the actual immutable manifest below.
@@ -368,5 +423,7 @@ async def operation_scope_counts(
             return None
     if not counts["file_edits"]:
         return None
+    if traced and traced == current_files:
+        counts["created_and_traced_files"] = len(traced)
     counts.update(await _read_counts(connection, run_id, generation, session_id, roots))
     return counts

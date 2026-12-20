@@ -31,7 +31,9 @@ async def dispatched_workspace(parent: "FileToolMiddleware") -> dict[str, Any] |
     return {key: binding[key] for key in ("name", "work_item_id", "dispatch_receipt")}
 
 
-async def recorded_scope(parent: "FileToolMiddleware", roots: set[str]) -> dict[str, int] | None:
+async def recorded_scope(
+    parent: "FileToolMiddleware", roots: set[str], current_files: dict[str, str] | None = None
+) -> dict[str, int] | None:
     copy = await parent.copy()
     if copy is None or copy.workspace_id != parent.configuration.workspace_id:
         return None
@@ -43,6 +45,7 @@ async def recorded_scope(parent: "FileToolMiddleware", roots: set[str]) -> dict[
             session_id=parent.run.session_id,
             copy=copy,
             roots=roots,
+            current_files=current_files,
         )
 
 
@@ -50,6 +53,7 @@ async def primary_start(
     parent: "FileToolMiddleware",
     state: "VerificationState",
     before: FileManifest,
+    after: FileManifest,
     current: dict[str, Any],
     changed: list[str],
 ) -> dict[str, Any] | None:
@@ -85,11 +89,14 @@ async def primary_start(
     start = review_start(state["baseline"], current, sorted(empty), grants, sorted(unseen))
     if not start:
         return None
-    return await with_recorded_operations(parent, start, require_listing=True)
+    return await with_recorded_operations(parent, start, after, require_listing=True)
 
 
 async def reviewer_start(
-    parent: "FileToolMiddleware", state: "VerificationState", read_paths: list[dict[str, str]]
+    parent: "FileToolMiddleware",
+    state: "VerificationState",
+    read_paths: list[dict[str, str]],
+    after: FileManifest,
 ) -> dict[str, Any] | None:
     start = review_start(
         state["baseline"],
@@ -109,11 +116,15 @@ async def reviewer_start(
         or not any(tool.name == "list_directory" for tool in parent.tools)
     ):
         return start
-    return await with_recorded_operations(parent, start, require_listing=False)
+    return await with_recorded_operations(parent, start, after, require_listing=False)
 
 
 async def with_recorded_operations(
-    parent: "FileToolMiddleware", start: dict[str, Any], *, require_listing: bool
+    parent: "FileToolMiddleware",
+    start: dict[str, Any],
+    after: FileManifest,
+    *,
+    require_listing: bool,
 ) -> dict[str, Any] | None:
     """Only enrich verified roots. Existing reviewer grants can still show the initial tree."""
     roots = set(start.get("empty_captured_subtrees", [])) | set(
@@ -128,7 +139,12 @@ async def with_recorded_operations(
             raise
     if workspace := await dispatched_workspace(parent):
         start["registered_workspace"] = workspace
-    counts = await recorded_scope(parent, roots)
+    current_files = (
+        {item.path: item.digest for item in after.files if item.path.partition("/")[0] in roots}
+        if roots and not start.get("absent_from_capture")
+        else None
+    )
+    counts = await recorded_scope(parent, roots, current_files)
     if counts:
         targets = "edit targets and validation inputs"
         if "file_reads" in counts:
@@ -139,6 +155,13 @@ async def with_recorded_operations(
             if counts.get("isolated_root_validations")
             else ""
         )
+        if counts.get("created_and_traced_files"):
+            projection += (
+                " Every captured file under the initially empty roots was created directly "
+                "from supplied text in this run. Subsequent edits link by digest to the "
+                "reviewed bytes. This supports a fresh build within the requested scope. "
+                "Evaluate any explicit originality requirement separately."
+            )
         start["recorded_operations"] = {
             **counts,
             "scope": f"All recorded {targets} of this run are inside "

@@ -5,7 +5,7 @@ import pytest
 from zeekagent.verification.cli_transaction_evidence import unittest_witness
 
 
-def witness(setup="", helper="", body=""):
+def witness(setup="", helper="", body="", *, proof=None):
     source = f"""import subprocess, sys, unittest
 from pathlib import Path
 ENTRY = str(Path(__file__).resolve().with_name('rooms.py'))
@@ -29,6 +29,7 @@ class Suite(unittest.TestCase):
             "argv": ["python", "-B", "-m", "unittest", "-v", "test_rooms"],
             "closed_input_paths": ["project/rooms.py", "project/test_rooms.py"],
         },
+        proof=proof,
     )
 
 
@@ -183,3 +184,43 @@ def test_custom_attribute_access_cannot_claim_the_literal_in_setup():
     def setUp(self):
         self.base = [sys.executable, ENTRY]"""
     assert witness(setup=setup, body="        result = subprocess.run(self.base + ['day'])") is None
+
+
+@pytest.mark.parametrize(
+    "suffix,setup,observed,count",
+    [
+        ("cmd + list(rest)", "", 2, 2),
+        ("cmd + list(rest)", "", 1, 1),
+        ("cmd + list(rest)", "", 0, 0),
+        ("cmd + list(rest)", "list = proxy", 2, 0),
+        ("cmd + list(rest)", "rest = replacement", 2, 0),
+        ("cmd + list(rest)", "cmd[1] = other", 2, 0),
+        ("cmd + list(rest)", "leak(cmd)", 2, 0),
+        ("cmd + list(rest)", "cmd += [locals()]", 2, 0),
+        ("cmd + list(cmd)", "", 2, 0),
+        ("cmd + dynamic(rest)", "", 2, 0),
+        ("list(rest) + cmd", "", 2, 0),
+        ("cmd + list(rest) if key else []", "", 2, 0),
+    ],
+)
+def test_forwarded_options_preserve_only_the_proven_launch_count(suffix, setup, observed, count):
+    from unittest.mock import Mock
+
+    from zeekagent.verification.cli_transaction_evidence import LaunchProof
+
+    helper = f"""    def command(self, action, key=None, *rest):
+        cmd = [sys.executable, '-B', ENTRY, action]
+        if key is not None: cmd += ['--key', key]
+        {setup}
+        return {suffix}
+    def call(self, action, *args):
+        return subprocess.run(self.command(action, None, *args))"""
+    proof = Mock(spec=LaunchProof)
+    proof.count.return_value = observed
+    value = witness(
+        helper=helper,
+        body="""        self.call('save', '--name', 'x')
+        result = self.call('load', '--name', 'x')""",
+        proof=proof if observed else None,
+    )
+    assert value == (("project/rooms.py", count) if count else None)

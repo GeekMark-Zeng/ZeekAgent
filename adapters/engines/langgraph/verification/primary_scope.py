@@ -306,7 +306,7 @@ async def collection_scope(
     facts = await _review_plan(parent, state, snapshot, changed, manifests)
     if not facts:
         return {}
-    if start := await primary_start(parent, state, manifests[0], snapshot, changed):
+    if start := await primary_start(parent, state, manifests[0], manifests[1], snapshot, changed):
         facts["task_start"] = start
     # A truncated catalog cannot disprove coverage. Admission rechecks all cited IDs.
     if facts["fresh_independent_review_required"] or len(candidates) >= RECEIPT_CATALOG_LIMIT:

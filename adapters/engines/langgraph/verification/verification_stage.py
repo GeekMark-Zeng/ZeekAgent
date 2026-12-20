@@ -626,7 +626,9 @@ class VerificationStage:
                 same_requirements=previous is None
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
                 input_paths=source_paths,
-                task_start=await reviewer_start(self.parent, state, read_paths or []),
+                start_facts=lambda after: reviewer_start(
+                    self.parent, state, read_paths or [], after
+                ),
                 change_paths=sorted(
                     set(state["changed_paths"])
                     | set((previous or {}).get("report", {}).get("dependency_paths", []))

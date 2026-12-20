@@ -3,6 +3,7 @@
 import asyncio
 import difflib
 import json
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from zeekagent.adapters.engines.langgraph.agent.internal.tasks.pipeline_snapshots import (
@@ -288,7 +289,7 @@ async def review_context(
     same_requirements: bool = True,
     input_paths: list[str] | None = None,
     change_paths: list[str] | None = None,
-    task_start: dict[str, Any] | None = None,
+    start_facts: Callable[[FileManifest], Awaitable[dict[str, Any] | None]] | None = None,
     max_inline_chars: int = INLINE_CONTEXT_CHARS,
 ) -> str:
     snapshots = PipelineSnapshots(parent)
@@ -321,6 +322,7 @@ async def review_context(
         and same_policy
         else []
     )
+    task_start = await start_facts(right) if start_facts else None
     obligations = regression_obligations(delta_left, delta_right)
     value: dict[str, Any] = {
         "review_mode": "follow_up" if previous_report is not None else "initial",

@@ -460,23 +460,52 @@ def _launch_diagnostics(method: ast.FunctionDef, uses: dict[ast.Name, ast.expr])
     }
 
 
-def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
+def _returned_prefix(
+    method: ast.FunctionDef, *, observed: bool = False, list_shadowed: bool = False
+) -> list[ast.expr] | None:
     """Accept one fresh list, optional literal list extensions and one final return."""
     if not isinstance(last := method.body[-1], ast.Return) or _reflects_on_bindings(method):
         return None
     if len(method.body) == 1 and isinstance(last.value, (ast.List, ast.Tuple)):
         return last.value.elts
+    returned = last.value
+    if isinstance(returned, ast.BinOp):
+        # A tuple of positional arguments can only add a tail to this fresh list.
+        # Require matching native launch records even when the prefix is literal.
+        suffix = returned.right
+        rest = method.args.vararg
+        if not (
+            observed
+            and not list_shadowed
+            and isinstance(returned.op, ast.Add)
+            and isinstance(suffix, ast.Call)
+            and isinstance(suffix.func, ast.Name)
+            and suffix.func.id == "list"
+            and not suffix.keywords
+            and len(suffix.args) == 1
+            and isinstance(suffix.args[0], ast.Name)
+            and rest is not None
+            and suffix.args[0].id == rest.arg
+            and not any(
+                isinstance(node, ast.Name)
+                and node.id == rest.arg
+                and not isinstance(node.ctx, ast.Load)
+                for node in ast.walk(method)
+            )
+        ):
+            return None
+        returned = returned.left
     first = method.body[0]
     if not (
-        isinstance(last.value, ast.Name)
+        isinstance(returned, ast.Name)
         and isinstance(first, ast.Assign)
         and len(first.targets) == 1
         and isinstance(first.targets[0], ast.Name)
-        and first.targets[0].id == last.value.id
+        and first.targets[0].id == returned.id
         and isinstance(first.value, ast.List)
     ):
         return None
-    name = last.value.id
+    name = returned.id
     receivers = set()
     for statement in method.body[1:-1]:
         if isinstance(statement, ast.If) and not statement.orelse and len(statement.body) == 1:
@@ -519,7 +548,7 @@ def _returned_prefix(method: ast.FunctionDef) -> list[ast.expr] | None:
             isinstance(node, ast.Name)
             and node.id == name
             and isinstance(node.ctx, ast.Load)
-            and node is not last.value
+            and node is not returned
             and node not in receivers
         )
         for node in ast.walk(method)
@@ -533,16 +562,20 @@ def _argv_builders(
     methods: dict[str, ast.FunctionDef],
     defined: Counter[str],
     protected: set[str],
+    witnessed: bool,
 ) -> dict[str, list[ast.expr]]:
     """Only inline a fresh, unconditional argv literal from an unmodified instance method."""
     candidates = {}
+    list_shadowed = bool(defined["list"] or defined["*"])
     for name, method in methods.items():
         positional = method.args.posonlyargs + method.args.args
         if (
             method.decorator_list
             or not positional
             or positional[0].arg != "self"
-            or not (prefix := _returned_prefix(method))
+            or not (
+                prefix := _returned_prefix(method, observed=witnessed, list_shadowed=list_shadowed)
+            )
             or len(prefix) < 2
         ):
             continue
@@ -810,7 +843,7 @@ def _class_launches(
     methods = {m.name: m for m in classes[0].body if isinstance(m, ast.FunctionDef)}
     counts: dict[ast.FunctionDef, int] = {}
     protected = {"subprocess", "sys", "str", "Path", *variables, *interpreters}
-    builders = _argv_builders(tree, methods, defined, protected)
+    builders = _argv_builders(tree, methods, defined, protected, witnessed)
     fixtures = _fixture_prefixes(tree, classes[0], defined, protected)
     native_tempfile = (
         defined["tempfile"] == 1
