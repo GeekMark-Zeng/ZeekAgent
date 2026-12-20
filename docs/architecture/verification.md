@@ -26,19 +26,38 @@ reviewed: 2026-12-20
 
 On Windows the validation runner starts draining stderr after securing process-tree ownership and before releasing the command. This keeps short-lived launches associated with the correct test. The main collector can compare test sources it edited successfully in this session, run generation and working copy. Access requires matching invocation, read permission on the original path, snapshot, pre- or post-edit file ID and digest. General binary files remain unavailable. Missing source references remain gaps. An incomplete report retains any outstanding mandatory independent review reason.
 
+A launcher declaring `*args` can return `prefix + list(args)`. This form requires unmodified positional arguments, an unshadowed built-in, a protected prefix and actual native launch records for that test and entry. The count cannot exceed the reachable calls or the recorded launches. Read-only validation drops an empty `write_paths` list only with explicit nonempty inputs. It never drops a requested write or falls back to a workspace shell.
+
+The [unittest parser](../../core/domain/unittest_results.py) supplies method identities to suggestions, readiness checks, formal verification and Windows launch records. For example, `test_save (orders.Store)` and `test_save (orders.Store.test_save)` identify the same method. If it appears twice in one receipt, even with one skip, it is ambiguous. Launch calls and assertions must be reachable and the test helper must retain its original binding. A single recorded launch cannot prove a restart.
+
+### When another review is useful
+
+The [scheduler](../../adapters/engines/langgraph/verification/verification_graph.py) compares snapshots, capture configuration, check definitions, policy revisions and execution records across recovery. Both ordinary and Goal workflows allow a focused follow-up. If recovery adds no information after a rejected verdict, the gap stays open. A successful content read within scope can trigger another source review. Directory listings, failed reads and progress updates do not count as reading source content. Transient service failures retain their recovery route.
+
 ### Closing an ordinary task
 
 ```mermaid
 flowchart TD
-  A[Both ordinary reviews used] --> B[Main repair and current evidence collection]
-  B -->|Self-verification allowed and fully supported| C[Formal pass]
-  B -->|Fresh independent decision or assigned source gap| D{Single read-only closing review}
-  D -->|All current evidence passes the original checks| C
-  D -->|Failed or still unsupported| E[Keep gaps and checkpoint]
-  B -->|Ineligible for final review| E
+  A[Both ordinary reviews used] --> B{Current gap}
+  B -->|Confirmed defect| C[Repair within the remaining limit]
+  B -->|Evidence or citation only| D[Collect current evidence read-only]
+  C --> D
+  D -->|Self-verification allowed and fully supported| E[Pass]
+  D -->|New snapshot needing review or assigned source gap| F[At most one read-only closing review]
+  F -->|All original checks pass| E
+  F -->|Still unresolved| G[Retain gaps and checkpoint]
+  B -->|No further repair allowed| G
+  D -->|Ineligible for closure| G
 ```
 
-[Closing review](../../adapters/engines/langgraph/verification/final_review.py) applies only to automatic acceptance with isolated execution. Two distinct independent model reviews must have finished for this development, run and generation. A failed main verdict cannot request another decision. The repair must require independent review of a new snapshot, or the main report must identify a gap against the assigned original. The service checks the current policy revision, workspace, fixed inputs and read scope. One closing task can start once. Replay preserves its identity. This does not enable Goal or grant development access. The review consumes model usage.
+| During closure | Handling |
+| --- | --- |
+| Observations omit an original passage, a retained requirement or a changed file | Minimal mode can correct the references in read-only collection. The full gate still applies. |
+| Execution receipts are unavailable | Return the gap to controlled repair within the same limit. |
+| Confirmed failures and unverified items coexist | Keep the failed finding. A closing review cannot overturn it. |
+| A report already contains 64 items | Carry missing original IDs separately without removing observations. |
+
+[Closing review](../../adapters/engines/langgraph/verification/final_review.py) applies only to automatic acceptance with isolated execution. Two independent model reviews must already have finished for the same development, run and generation. The service checks the policy revision, workspace, immutable inputs and read scope. Replay retains the task identity. A closing review uses model capacity and cannot enable Goal or grant development access. The recorded repair count includes actual repairs and excludes read-only citation fixes.
 
 In minimal mode, observations can carry `source_passage_ids` directly. The service converts these IDs into a validated citation table. For example, `p3=1,2` links the third original passage to the first and second observations together. Long evidence stays in the original items with only the index in the aggregate. Empty references, invalid citations or missing execution receipts cannot establish a complete pass.
 
@@ -53,8 +72,6 @@ Minimal mode derives a few test cases from successful Python writes visible in t
 | Date arithmetic, transactions or connection cleanup | Overflow at extremes, commits after exceptions, resource release and the next valid operation |
 
 [Case generation](../../core/verification/input_probes.py) examines limited syntax without running project code or project-supplied regular expressions. It cannot decide whether the contract requires normalization or rejection. Actual verification still uses authorized tools. For data integrity or recovery work, the [readiness check](../../adapters/engines/langgraph/verification/evidence_readiness.py) also examines current passing named Python tests. When no observation following rejection is recognized, the existing single readiness pass can flag the gap. Static hints do not count as assertions or change independent review and formal admission.
-
-A launcher declaring `*args` can return `prefix + list(args)`. This form requires unmodified positional arguments, an unshadowed built-in, a protected prefix and actual native launch records for that test and entry. The count cannot exceed the reachable calls or the recorded launches. Read-only validation drops an empty `write_paths` list only with explicit nonempty inputs. It never drops a requested write or falls back to a workspace shell.
 
 ### Expensive measurements
 

@@ -25,7 +25,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Execution and context](architecture/execution.md) | current | 2026-12-20 | 1a87cff08e71 |
 | [How Studio runs a task](architecture/system.md) | current | 2026-12-19 | 458813738c85 |
 | [Tool access and isolation](architecture/tools.md) | current | 2026-12-19 | e1677ae6f191 |
-| [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | d87ddf9ca11d |
+| [What counts as verified?](architecture/verification.md) | current | 2026-12-20 | dba6960a52f9 |
 
 ## guides
 
@@ -38,7 +38,7 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 | [Coordinate several workspaces](guides/hyperagent.md) | current | 2026-12-20 | a4f12b6aa09b |
 | [Connect a model](guides/providers-and-models.md) | current | 2026-12-19 | 24538ce2f690 |
 | [Protect and recover data](guides/recovery.md) | current | 2026-12-19 | be46256a9fa7 |
-| [Review a change](guides/review.md) | current | 2026-12-19 | 691d01d8ac9b |
+| [Review a change](guides/review.md) | current | 2026-12-20 | 8020b5516120 |
 | [Your first workspace session](guides/studio-client.md) | current | 2026-12-19 | d88229b2d8a2 |
 | [Build and debug Studio](guides/studio-development.md) | current | 2026-12-19 | b3e54b98147c |
 | [Troubleshoot a blocked task](guides/troubleshooting.md) | current | 2026-12-19 | 325fbcd8f81b |

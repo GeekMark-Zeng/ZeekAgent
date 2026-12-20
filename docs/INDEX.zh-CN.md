@@ -25,7 +25,7 @@ reviewed: 2026-12-20
 | [执行与上下文](architecture/execution.zh-CN.md) | 现行 | 2026-12-20 | f343052b40ca |
 | [一条消息如何变成任务](architecture/system.zh-CN.md) | 现行 | 2026-12-19 | 9734d27c89a6 |
 | [工具权限与隔离](architecture/tools.zh-CN.md) | 现行 | 2026-12-19 | 8be532101430 |
-| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-20 | e7cf8d54ca8c |
+| [怎样判断验收是否通过](architecture/verification.zh-CN.md) | 现行 | 2026-12-20 | dc3d49716b1e |
 
 ## guides
 
@@ -38,7 +38,7 @@ reviewed: 2026-12-20
 | [协调多个工作区](guides/hyperagent.zh-CN.md) | 现行 | 2026-12-20 | 0833063aa12e |
 | [连接模型](guides/providers-and-models.zh-CN.md) | 现行 | 2026-12-19 | 8dcf6efab2a3 |
 | [数据保护与恢复](guides/recovery.zh-CN.md) | 现行 | 2026-12-19 | da35b7a1434d |
-| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-19 | 37673aeb1319 |
+| [审查一次变更](guides/review.zh-CN.md) | 现行 | 2026-12-20 | dde47163def0 |
 | [第一次工作区会话](guides/studio-client.zh-CN.md) | 现行 | 2026-12-19 | 3e9d82e465eb |
 | [构建与调试 Studio](guides/studio-development.zh-CN.md) | 现行 | 2026-12-19 | 5983051006f0 |
 | [任务卡住时怎么查](guides/troubleshooting.zh-CN.md) | 现行 | 2026-12-19 | c07108f44ee3 |

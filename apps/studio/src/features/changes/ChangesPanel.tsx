@@ -42,12 +42,17 @@ function checkpointSelection(
   desiredPath = "",
 ) {
   const paths = checkpointPaths(row);
+  const pathCount = checkpointPathCount(row);
   return {
     sessionId,
     runId: text(row.source_run_id),
     checkpointId: savedId(row),
-    pathCount: checkpointPathCount(row),
-    path: paths.includes(desiredPath) ? desiredPath : (paths[0] ?? ""),
+    pathCount,
+    // A preview can omit the requested path. Only fetch a diff once its presence is confirmed.
+    path:
+      desiredPath && (paths.includes(desiredPath) || pathCount > paths.length)
+        ? desiredPath
+        : (paths[0] ?? ""),
     files: paths.map((path) => ({ path })),
   };
 }
@@ -79,6 +84,7 @@ export function ChangesPanel({
     runId: string;
     byCheckpoint: boolean;
     lastPoint?: string;
+    preferredPath?: string;
   }>();
   const currentAnchor = anchor?.sessionId === sessionId ? anchor : undefined;
   const source = delivery ? "agent" : browsingSource;
@@ -138,15 +144,16 @@ export function ChangesPanel({
   const defaultPoint =
     points.find((row) => savedId(row) === currentAnchor?.lastPoint) ??
     points[0];
-  const checkpoint = useMemo(
+  const preferredPath =
+    currentAnchor?.runId === taskId ? currentAnchor.preferredPath : undefined;
+  const point = useMemo(
     () =>
       externalPoint ??
       (byCheckpoint && defaultPoint
-        ? checkpointSelection(sessionId, defaultPoint)
+        ? checkpointSelection(sessionId, defaultPoint, preferredPath)
         : undefined),
-    [externalPoint, byCheckpoint, defaultPoint, sessionId],
+    [externalPoint, byCheckpoint, defaultPoint, sessionId, preferredPath],
   );
-  const target = byCheckpoint ? checkpoint : delivery;
   const copyId = text(session.working_copy_id);
   const copy = useQuery(
     "getWorkingCopy",
@@ -154,15 +161,20 @@ export function ChangesPanel({
     latestTask && !!copyId && visible,
   );
   const inventory = useCheckpointDetails(
-    checkpoint,
-    checkpoint && checkpoint.files.length < checkpoint.pathCount
-      ? "paths"
-      : undefined,
+    point,
+    point && point.files.length < point.pathCount ? "paths" : undefined,
   );
-  const files =
-    inventory.data?.paths.map((path) => ({ path }) as RecordValue) ??
-    target?.files ??
-    (byCheckpoint ? [] : overview.files);
+  const checkpoint = useMemo(() => {
+    if (!point || !inventory.data) return point;
+    const { paths } = inventory.data;
+    return {
+      ...point,
+      files: paths.map((path): RecordValue => ({ path })),
+      path: paths.includes(point.path) ? point.path : (paths[0] ?? ""),
+    };
+  }, [point, inventory.data]);
+  const target = byCheckpoint ? checkpoint : delivery;
+  const files = target?.files ?? (byCheckpoint ? [] : overview.files);
   const selected = target
     ? target.path
       ? files.find((file) => file.path === target.path)
@@ -186,6 +198,7 @@ export function ChangesPanel({
       runId: taskId,
       byCheckpoint: next,
       lastPoint: checkpoint?.checkpointId ?? currentAnchor?.lastPoint,
+      preferredPath: text(selected?.path),
     });
     if (selected) setSelection(`agent:${taskId}:${changeFileKey(selected)}`);
     if (delivery) setChange(undefined);

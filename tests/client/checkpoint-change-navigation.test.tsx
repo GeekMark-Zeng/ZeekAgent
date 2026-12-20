@@ -51,7 +51,7 @@ function setup(
   initial?: DeliveryChange,
   timeline = false,
   hasNetChanges = true,
-  pages: { newest: RecordValue[]; older: RecordValue[] } = {
+  pages: { newest: RecordValue[]; older: RecordValue[]; paths?: string[] } = {
     newest: first.items,
     older: [earlier],
   },
@@ -69,6 +69,18 @@ function setup(
       data = options.query?.cursor
         ? { snapshot_cursor: "frozen", next_cursor: null, items: pages.older }
         : newest;
+    if (op === "getCheckpointDetails" && pages.paths) {
+      data = {
+        session_id: options.path.session_id,
+        source_run_id: options.query.run_id,
+        checkpoint_id: options.path.checkpoint_id,
+        section: options.query.section,
+        total: pages.paths.length,
+        paths: pages.paths,
+        items: [],
+        next_offset: null,
+      };
+    }
     if (op === "getSessionFileChanges") data = hasNetChanges ? latest : null;
     if (op === "getRunChanges")
       data = { ...latest, run_id: options.path.run_id };
@@ -173,6 +185,68 @@ afterEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
 });
+
+it.each([
+  {
+    source: "delivery",
+    preview: ["old.js", "shared.js"],
+    paths: ["old.js", "shared.js"],
+    selected: "shared.js",
+  },
+  {
+    source: "task",
+    preview: ["old.js"],
+    paths: ["old.js", "shared.js"],
+    selected: "shared.js",
+  },
+  {
+    source: "task",
+    preview: ["old.js"],
+    paths: ["old.js", "different.js"],
+    selected: "old.js",
+  },
+])(
+  "opens only $selected when switching from $source to a checkpoint with $paths",
+  async ({ source, preview, paths, selected }) => {
+    setup(
+      source === "delivery"
+        ? {
+            runId: "task",
+            messageId: "delivered",
+            path: "shared.js",
+            files: latest.files,
+          }
+        : undefined,
+      false,
+      true,
+      { newest: [{ ...earlier, changed_paths: preview }], older: [], paths },
+    );
+    if (source === "task") {
+      fireEvent.click(screen.getByRole("tab", { name: "Latest task" }));
+      fireEvent.click(
+        await screen.findByRole("treeitem", { name: "shared.js" }),
+      );
+    }
+    await screen.findByRole("treeitem", { name: "shared.js", selected: true });
+    fireEvent.click(screen.getByRole("radio", { name: "By checkpoint" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("region", { name: "File diff" }).textContent,
+      ).toContain("+old-save"),
+    );
+    expect(
+      screen.getByRole("treeitem", { name: selected, selected: true }),
+    ).toBeTruthy();
+    const requested = bridge.request.mock.calls
+      .filter(
+        ([op, options]) =>
+          op === "getRunChangeDiff" &&
+          options.query?.checkpoint_id === "old-save",
+      )
+      .map(([, options]) => options.query.path);
+    expect(requested).toEqual([selected]);
+  },
+);
 
 it("selects a checkpoint of the displayed task and switches back to the whole run", async () => {
   setup();
