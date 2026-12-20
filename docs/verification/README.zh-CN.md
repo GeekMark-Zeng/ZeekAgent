@@ -24,7 +24,9 @@ reviewed: 2026-12-20
 
 ### 对比负载
 
-从根目录执行 `npm run eval:load`，在 Windows 本机运行一次离线 24 并发测试。执行 `npm run eval:room -- sundial-0123a` 只输出固定任务文本，不发送消息。每次换用新目录，并在桌面端单独确认模型和模式。
+从根目录执行 `npm run eval:load`，在 Windows 本机运行一次离线 24 并发测试。每轮在代码仓库外新建独立的临时目录，退出时自动清理，避免共享 pytest 临时目录的锁和权限影响测试。
+
+执行 `npm run eval:room -- sundial-0123a` 只输出固定任务文本，不发送消息。每次换用新目录，并在桌面端单独确认模型和模式。
 
 - 保持模型、提示词、权限、验收要求、并发数和超时不变。使用独立工作区，单独记录人工干预。
 - 离线满载测试使用 `ZEEK_HYPER_SATURATION=1` 和[满载测试文件](../../tests/benchmarks/test_hyperagent_saturation.py)。需要 Windows 和本机 Electron 宿主。

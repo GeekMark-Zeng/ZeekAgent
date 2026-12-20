@@ -87,5 +87,5 @@ Run `npm run docs:index` to regenerate. Digests use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Choose a verification path](verification/README.md) | current | 2026-12-20 | 05915cd6b60d |
+| [Choose a verification path](verification/README.md) | current | 2026-12-20 | 2cd02532457f |
 | [A meeting-room booking system](verification/results.md) | current | 2026-12-20 | 30c4ae6a3ea1 |

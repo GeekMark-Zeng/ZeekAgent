@@ -24,7 +24,9 @@ Use a temporary profile. Open a workspace, inspect a previous task and diff, swi
 
 ### Compare workloads
 
-Run `npm run eval:load` at the root for one offline 24-way Windows test. `npm run eval:room -- sundial-0123a` only prints the fixed prompt. It does not submit a task. Choose a fresh directory for every run and verify model and mode in Studio.
+Run `npm run eval:load` at the root for one offline 24-way Windows test. Each run creates a private temporary working directory outside the checkout and removes it on exit. This avoids inheriting locks or permissions from a shared pytest directory.
+
+`npm run eval:room -- sundial-0123a` only prints the fixed prompt. It does not submit a task. Choose a fresh directory for every run and verify model and mode in Studio.
 
 - Keep the model, prompt, permission, acceptance requirements, worker count and timeouts fixed. Use independent workspaces. Keep manual interventions separate.
 - Run offline saturation with `ZEEK_HYPER_SATURATION=1` and [the saturation test](../../tests/benchmarks/test_hyperagent_saturation.py). It needs Windows and the local Electron host.
