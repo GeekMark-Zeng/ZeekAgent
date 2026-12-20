@@ -7,6 +7,45 @@ reviewed: 2026-12-20
 
 [简体中文](results.zh-CN.md) · [Handbook](../README.md)
 
+## First delivery and error recovery · 2026-12-20
+
+**The live task scored 11/17 on its first formal review and 11/19 at the end. The objective remained open.** The first independent reviewer submitted 17 passing items. The service failed to recognize how the tests constructed CLI arguments and blocked six items. A read-only replay after the fix produced 17/17 on the first report's coverage check. This did not grant a new formal pass.
+
+Windows build `7c4f72d` ran via `npm run desktop:run`. A new conversation used the [original request](../../evals/scenarios/meeting-room.json) in an empty ZeekTest directory, changing only its name to `sundial-1220c`. Both roles used OpenAI `gpt-6.1-terra`. The workspace used minimal execution, workspace write access and ordinary verification. One workspace confirmation, one message, one objective and one work order. Workspace defaults were restored once the task configuration was frozen. No follow-up prompt or manual retry.
+
+| Metric | 1220a | 1220b | 1220c |
+| --- | ---: | ---: | ---: |
+| Submission to workspace completion | 10m05s | 9m56s | 13m42s |
+| First formal review | 18/19 | 13/16 | 11/17 |
+| Final formal review | 20/20 | 18/18 | 11/19 |
+| Formal repair phases | 0 | 1 | 2 |
+| Successful tool requests | 42/42 | 36/37 | 52/53 |
+| Successful child process exits | 8/10 | 9/10 | 6/7 |
+| Repeated reads of the same source and range | 0/17 | 0/9 | 8/32 |
+| Workspace model requests | 35 | 35 | 39 |
+| Tokens including coordination | 862,554 | 694,297 | 1,000,004 |
+| Workspace input cache hit rate | 17.26% | 71.14% | 49.63% |
+| Uncached workspace input | 686,728 | 191,160 | 479,050 |
+
+### Time and quality
+
+- **Implementation**　Independent review started at 201 seconds, down from 306. All ten initial CLI tests passed, covering non-ASCII years, leap day, capacity limits, same-key retry after refusal and replay after restart. The first draft used ISO parsing. A single sample cannot establish which generated suggestions the model used.
+- **Verification**　The first review ended at 329 seconds, leaving about 493 seconds of follow-up, repair and delivery. Implementation input fell from 335,622 tokens to 107,057. Review and repair input combined rose from 293,209 to 792,948. Workspace input was 951,144, including 472,094 cached tokens. Output was 46,961 and coordination added 1,899. Total time and tokens rose by 38.0% and 44.0% respectively. Test breakdown, programs and external load varied across runs.
+- **Automatic handling**　The first fault probe left a SQLite connection open and Windows cleanup failed. The reviewer corrected it and ran the probe again. The workspace added a named rollback test for failed writes. All 11 functional tests passed. One read-only tool request included an empty write list and was rejected before the model corrected it. The client displayed progress, follow-up and the final unverified status without a refresh. The session opened with 16 checkpoints.
+- **Benchmark**　Both samples completed 10,000 bookings with seed 1220 in 2.423 and 2.872 seconds. The latter measured 3,481.78 bookings/s for application and SQLite transactions only. Closed inputs were identical, but the explicit timeout changed from 600 to 180 seconds and caused an extra measurement. Isolated regression checks now cover reuse within both deadlines and execution when the duration is excessive or unknown.
+
+### Sealed report replay and independent checks
+
+| Original report | Original coverage | Coverage after fix | Remaining issues |
+| --- | ---: | ---: | --- |
+| First independent review | 11/17 | 17/17 | None |
+| Automatic follow-up | 10/17 | 16/17 | First source passage unbound |
+| Closing review | 11/19 | 17/19 | Reviewer withheld the fresh build claim and overall source requirement |
+
+Final package `1645b59` replayed original snapshots, successful processes, complete stderr records and original reports. Forwarded positional arguments qualify only with matching native launch records and a protected prefix. Withholding launch proof still gives 11/17 on the first report. File tracing confirmed four direct creations and one edit. A mismatched digest or omitted file invalidated the complete trace. The last two reports retained their reviewers' reservations. No scores were rewritten and no additional model calls were made. See [verification architecture](../architecture/verification.md).
+
+A separate copy passed 11 tests, 1,100 operations and as many retries, 110 daily queries, 50 two-process races and a four-table comparison after replay. Fullwidth, Arabic-Indic and mixed years were rejected. A storage failure left all four tables intact and the same key succeeded exactly once on retry. An additional damaged-log check exposed an uncaught exception for missing fields. The corrected archive adds shape validation and a rollback regression. It passed 12 tests and the independent checks. The original directory retains the live sample without this patch.
+
 ## Benchmark reuse and input caching · 2026-12-20
 
 **The first review passed 13/16. One automatic repair brought the second review to 18/18 and the objective closed automatically.** The Windows build at `d72744a` ran via `npm run desktop:run`. A fresh ZeekTest conversation used the [original prompt](../../evals/scenarios/meeting-room.json) with only the empty directory name changed to `sundial-1220b`. Both roles used OpenAI `gpt-6.1-terra`, with minimal workspace execution, workspace write access and ordinary verification. One message, one workspace confirmation and one work order. No follow-up guidance or manual retry. Workspace defaults were restored after the task configuration was frozen.
