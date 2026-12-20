@@ -753,7 +753,8 @@ def _stable_methods(tree: ast.Module, owner: ast.ClassDef) -> dict[str, ast.Func
         ):
             if len(node.args) < 2 or not isinstance(node.args[1], ast.Constant):
                 return {}
-            methods.pop(node.args[1].value, None)
+            if isinstance(name := node.args[1].value, str):
+                methods.pop(name, None)
     return methods
 
 
