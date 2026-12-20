@@ -5,7 +5,14 @@ import pytest
 from zeekagent.verification.cli_transaction_evidence import unittest_witness
 
 
-def witness(setup="", helper="", body="", *, proof=None):
+def witness(
+    setup="",
+    helper="",
+    body="",
+    *,
+    proof=None,
+    output="test_booking (test_rooms.Suite.test_booking) ... ok",
+):
     source = f"""import subprocess, sys, unittest
 from pathlib import Path
 ENTRY = str(Path(__file__).resolve().with_name('rooms.py'))
@@ -22,7 +29,7 @@ class Suite(unittest.TestCase):
         "project/test_rooms.py",
         "test_rooms.Suite.test_booking",
         source,
-        "test_booking (test_rooms.Suite.test_booking) ... ok",
+        output,
         {
             "tool": "run_validation",
             "execution_scope": "readonly_snapshot",
@@ -224,3 +231,29 @@ def test_forwarded_options_preserve_only_the_proven_launch_count(suffix, setup, 
         proof=proof if observed else None,
     )
     assert value == (("project/rooms.py", count) if count else None)
+
+
+@pytest.mark.parametrize(
+    "owner,extra,admit",
+    [
+        ("test_rooms.Suite", "", True),
+        (
+            "test_rooms.Suite.test_booking",
+            "\ntest_booking (test_rooms.Suite) ... skipped 'offline'",
+            False,
+        ),
+        (
+            "test_rooms.Suite.test_booking",
+            "\ntest_booking (test_rooms.Suite.test_booking) ... ok",
+            False,
+        ),
+        ("test_rooms.Suite.test_other", "", False),
+        ("test_rooms..Suite.test_booking", "", False),
+    ],
+)
+def test_a_cli_witness_needs_one_unambiguous_passing_execution(owner, extra, admit):
+    result = witness(
+        body="        result = subprocess.run([sys.executable, ENTRY])",
+        output=f"test_booking ({owner})\r\nConfirm stored entry. ... ok{extra}",
+    )
+    assert result == (("project/rooms.py", 1) if admit else None)

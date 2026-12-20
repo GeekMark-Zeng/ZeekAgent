@@ -1,17 +1,12 @@
 """Correlate owned child launches with complete successful verbose unittest intervals."""
 
-import re
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import PureWindowsPath
 
-# The stderr cursor may be between unittest's title and the progress dots.
-_TEST = re.compile(
-    rb"^(test_\w+) \(([\w.]+)\)(?:\r*\n(?!test_\w+ \()[^\r\n]{1,1024})?"
-    rb"( \.\.\. )([^\r\n]*)\r*$",
-    re.MULTILINE,
-)
+from zeekagent.domain.unittest_results import passing_unittest_spans
+
 MAX_CHILDREN = 1024
 Launches = tuple[tuple[str, str, int], ...]
 
@@ -82,24 +77,12 @@ class LaunchIntervals:
             key=lambda row: row[1],
         )
         positions = [start for _, start, _ in spans]
-        methods: Counter[str] = Counter()
         counts: Counter[tuple[str, str]] = Counter()
-        for match in _TEST.finditer(stderr):
-            if len(match[2]) > 256:
+        for owner, (left, right) in passing_unittest_spans(stderr).items():
+            if len(owner) > 256:
                 continue
-            method, owner = match[1].decode("ascii"), match[2].decode("ascii")
-            if not owner.endswith("." + method):
-                continue
-            methods[owner] += 1
-            if match[4] != b"ok":
-                continue
-            left, right = match.span(3)
             for i in range(bisect_left(positions, left), bisect_right(positions, right)):
                 path, start, end = spans[i]
                 if start <= end <= right:
                     counts[owner, path] += 1
-        return tuple(
-            (name, path, min(2, count))
-            for (name, path), count in sorted(counts.items())
-            if methods[name] == 1
-        )
+        return tuple((name, path, min(2, count)) for (name, path), count in sorted(counts.items()))

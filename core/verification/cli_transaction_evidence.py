@@ -14,6 +14,7 @@ from zeekagent.domain.acceptance_outcomes import AssignedOutcome
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.processes import Process, validation_launch_ref
+from zeekagent.domain.unittest_results import passing_unittest_spans
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.ports.api.snapshots import SnapshotWriter
 
@@ -34,12 +35,6 @@ _UI = re.compile(
     r"\b(?:browser|webpage|HTML|desktop UI|front[- ]end|web UI)\b|\u6d4f\u89c8\u5668"
     r"|\u7f51\u9875|\u56fe\u5f62\u754c\u9762",
     re.I,
-)
-_RESULT = re.compile(r"^(?P<name>test_\w+) \((?P<owner>[\w.]+)\) \.\.\. ok\s*$", re.M)
-# unittest emits the optional short description on a separate line. Matching
-# an executed method does not grant a native transaction witness.
-_DESCRIBED = re.compile(
-    r"^(test_\w+ \([\w.]+\))\r*\n(?!test_\w+ \()[^\r\n]{1,1024} \.\.\. ok\r*$", re.M
 )
 Witnesses = dict[tuple[str, str, str], tuple[str, int]]
 
@@ -152,20 +147,10 @@ def observed_unittests(
         or not isinstance(log, str)
     ):
         return []
-    sources: dict[str, list[str]] = {}
-    for path in tests:
-        file = PurePosixPath(path)
-        if file.suffix == ".py":
-            sources.setdefault(file.stem, []).append(path)
     result = []
-    for match in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", log)):
-        name = match["owner"]
-        parts = name.split(".")
-        if len(parts) < 3 or parts[-1] != match["name"] or len(name) > 256:
-            continue
-        paths = sources.get(parts[-3], [])
-        if len(paths) == 1 and len(paths[0]) <= 256:
-            result.append({"process_id": pid, "test_path": paths[0], "test_name": name})
+    for path, name in _executed_methods(tests, log.encode("utf-8", "replace")):
+        if len(path) <= 256 and len(name) <= 256:
+            result.append({"process_id": pid, "test_path": path, "test_name": name})
             if len(result) == 16:
                 break
     return result
@@ -739,25 +724,37 @@ def _test_body(method: ast.FunctionDef, native_tempfile: bool) -> list[ast.stmt]
     return method.body
 
 
+class UnittestIndex:
+    """Resolve a single receipt once across multiple preflight probes."""
+
+    def __init__(self, action: Mapping[str, Any], log: str) -> None:
+        paths = action.get("closed_input_paths") or []
+        self.names = _method_index(paths, log.encode("utf-8", "replace"))
+        self.analyze = lru_cache(maxsize=2)(_class_launches)
+
+
 def unittest_witness(
     entry: str,
     path: str,
     name: str,
     source: str,
-    output: str,
+    output: str | UnittestIndex,
     action: Mapping[str, Any],
     *,
     proof: LaunchProof | None = None,
 ) -> tuple[str, int] | None:
-    return _witness(entry, path, name, source, output, action, _class_launches, proof)
+    index = UnittestIndex(action, output) if isinstance(output, str) else output
+    canonical = index.names.get((path, name))
+    if not canonical:
+        return None
+    return _witness(entry, path, canonical, source, action, index.analyze, proof)
 
 
 def _witness(
     entry: str,
     path: str,
-    name: str,
+    canonical: str,
     source: str,
-    output: str,
     action: Mapping[str, Any],
     analyze: Callable[[str, str, str, str, bool], Callable[[str], int] | None],
     proof: LaunchProof | None,
@@ -765,23 +762,7 @@ def _witness(
     closed = action.get("closed_input_paths") or []
     if _unittest_args(action) is None or entry not in closed or path not in closed:
         return None
-    stem = PurePosixPath(path).stem
-    short = name.rsplit(".", 1)[-1]
-    owners = {
-        m["owner"]
-        for m in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", output))
-        if m["name"] == short
-        and len(m["owner"].split(".")) >= 3
-        and m["owner"].split(".")[-3] == stem
-        and m["owner"].split(".")[-1] == short
-        and name in {short, m["owner"], ".".join(m["owner"].split(".")[-2:])}
-    }
-    if (
-        len(owners) != 1
-        or sum(PurePosixPath(p).name == PurePosixPath(path).name for p in closed) != 1
-    ):
-        return None
-    canonical = owners.pop()
+    short = canonical.rsplit(".", 1)[-1]
     owner = canonical.split(".")[-2]
     lookup = analyze(entry, path, source, owner, False)
     count = lookup(short) if lookup else 0
@@ -939,27 +920,26 @@ def _verbose_unittest(action: Mapping[str, Any]) -> bool:
     return args is not None and any(arg == "--verbose" or re.fullmatch("-v+", arg) for arg in args)
 
 
-def _method_index(paths: Sequence[str], log: str) -> dict[tuple[str, str], str | None]:
-    """Index the full receipt, not the small list of suggestions sent to the model."""
+def _executed_methods(paths: Sequence[str], log: bytes) -> Iterator[tuple[str, str]]:
     modules: dict[str, list[str]] = {}
     for path in paths:
         file = PurePosixPath(path)
         if file.suffix == ".py":
             modules.setdefault(file.stem, []).append(path)
+    for full in passing_unittest_spans(log):
+        candidates = modules.get(full.rsplit(".", 3)[-3], [])
+        if len(candidates) == 1:
+            yield candidates[0], full
+
+
+def _method_index(paths: Sequence[str], log: bytes) -> dict[tuple[str, str], str | None]:
+    """Index the full receipt, not the small list of suggestions sent to the model."""
     names: dict[tuple[str, str], str | None] = {}
-    for match in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", log)):
-        owner, method = match["owner"], match["name"]
-        # Older unittest versions print the qualified class without the method.
-        full = owner if owner.endswith("." + method) else f"{owner}.{method}"
+    for path, full in _executed_methods(paths, log):
         parts = full.rsplit(".", 3)
-        if len(parts) < 3 or len(full) > 2048:
-            continue
-        module, cls = parts[-3:-1]
-        candidates = modules.get(module, [])
-        if len(candidates) != 1:
-            continue
+        module, cls, method = parts[-3:]
         for alias in {full, method, f"{cls}.{method}", f"{module}.{method}", ".".join(parts[-3:])}:
-            key = candidates[0], alias
+            key = path, alias
             names[key] = full if names.get(key, full) == full else None
     return names
 
@@ -1048,7 +1028,6 @@ async def command_evidence(
         p.id: p for p in records if (p.id in native_ids or p.id in verbose) and p.stderr_artifact_id
     }
     metadata = await queries.command_test_inputs(frozenset(wanted))
-    output: dict[str, str] = {}
     launches: dict[str, LaunchProof] = {}
     for pid, (_, log) in metadata.items():
         origin, process = log.get("origin", {}), wanted[pid]
@@ -1066,18 +1045,13 @@ async def command_evidence(
             data = await asyncio.to_thread(store.blobs.read, log["digest"], log["byte_length"])
         except (OSError, ValueError, ServiceError):
             continue
-        stderr = data.decode("utf-8", "replace")
-        if pid in verbose:
-            indexes[pid] = await asyncio.to_thread(
-                _method_index, actions[pid].get("closed_input_paths") or [], stderr
-            )
+        indexes[pid] = await asyncio.to_thread(
+            _method_index, actions[pid].get("closed_input_paths") or [], data
+        )
         if pid in native_ids:
             if proof := launch_proof(process, log["digest"], origin, actions[pid]):
                 launches[pid] = proof
-            output[pid] = "\n".join(
-                m[0] for m in _RESULT.finditer(_DESCRIBED.sub(r"\1 ... ok", stderr))
-            )
-    report = _bind_methods(report, indexes)
+    report = _bind_methods(report, {pid: indexes[pid] for pid in verbose})
     if not entry:
         return report, {}
     results: Witnesses = {}
@@ -1086,8 +1060,10 @@ async def command_evidence(
     analyze = lru_cache(maxsize=2 if launches else 1)(_class_launches)
     for pid, path, name in sorted(refs, key=lambda ref: (ref[1], ref[2], ref[0])):
         snapshot = actions[pid].get("before_snapshot_id")
+        canonical = indexes.get(pid, {}).get((path, name))
         if (
-            pid not in output
+            not canonical
+            or (pid, path, canonical) in results
             or not isinstance(snapshot, str)
             or snapshot != actions[pid].get("after_snapshot_id")
         ):
@@ -1100,19 +1076,15 @@ async def command_evidence(
                 files[snapshot, path] = raw.decode("utf-8-sig")
             except (OSError, ValueError, ServiceError):
                 continue
-        canonical = indexes[pid].get((path, name)) if pid in indexes else name
-        if not canonical or (pid, path, canonical) in results:
-            continue
         if witness := await asyncio.to_thread(
             _witness,
             entry,
             path,
             canonical,
             files[snapshot, path],
-            output[pid],
             actions[pid],
             analyze,
             launches.get(pid),
         ):
-            results[pid, path, canonical] = witness
+            results[pid, path, canonical if pid in verbose else name] = witness
     return report, results

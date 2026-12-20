@@ -18,7 +18,7 @@ from zeekagent.ports.api.snapshots import SnapshotWriter
 from zeekagent.verification.browser_interactions import touch_request
 from zeekagent.verification.cli_transaction_evidence import (
     LaunchProof,
-    _method_index,
+    UnittestIndex,
     assigned_cli_entry,
     unittest_witness,
 )
@@ -376,11 +376,9 @@ def readiness_gaps(
     entry = assigned_cli_entry([AssignedOutcome("input", 0, len(request), request)], changed)
     for pid in rows:
         action = actions.get(pid, {})
-        log = logs.get(pid, "")
-        paths = action.get("closed_input_paths") or []
-        methods = _method_index(paths, log)
+        log = UnittestIndex(action, logs.get(pid, ""))
         executed: dict[str, set[str]] = {}
-        for (path, _), name in methods.items():
+        for (path, _), name in log.names.items():
             if name and path in files:
                 executed.setdefault(path, set()).add(name)
         for path, names in executed.items():

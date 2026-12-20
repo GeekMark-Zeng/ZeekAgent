@@ -214,3 +214,15 @@ async def test_optional_observation_cannot_change_isolation_or_lifetime(
     assert result.launches == () and not (root / "blocked.txt").exists()
     (monitor,) = monitors
     assert monitor.port is None and (not monitor.thread or not monitor.thread.is_alive())
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_launch_binding_uses_one_identity_for_class_and_method_output(duplicate):
+    title = "test_save (demo.test_store.Store)"
+    log = (title + "\r\nVerify one commit. ... ok\r\n").encode()
+    job = LaunchIntervals(ROOT)
+    job.started(1, ["python", ENTRY], log.index(b" ..."))
+    job.exited(1, log.index(b"ok"))
+    if duplicate:
+        log += b"test_save (demo.test_store.Store.test_save) ... skipped 'other'\r\n"
+    assert job.resolve(log) == (() if duplicate else (("demo." + NAME, "book.py", 1),))

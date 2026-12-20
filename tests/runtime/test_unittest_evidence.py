@@ -65,9 +65,9 @@ async def test_agent_receives_the_same_scoped_assertion_ids_as_review(
     }
 
 
-async def checked_receipt(execution, tmp_path, monkeypatch, names):
+async def checked_receipt(execution, tmp_path, monkeypatch, names, *, log=LOG):
     parent, snapshot = await validation_run(
-        execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=LOG
+        execution, tmp_path, monkeypatch, input_paths=["file.txt", "test_room.py"], unittest_log=log
     )
     candidates = await reusable_processes(parent, snapshot)
     (pid,) = candidates
@@ -130,3 +130,36 @@ async def test_ambiguous_skipped_or_missing_method_cannot_pass(
     report = await checked_receipt(execution, tmp_path, monkeypatch, [name])
     assert report.status == "blocked"
     assert report.acceptance_items[0].status == "blocked"
+
+
+@pytest.mark.parametrize("last", ["ok", "skipped 'environment'", "FAIL"])
+async def test_duplicate_result_cannot_authorize_a_named_assertion(
+    execution, tmp_path, monkeypatch, last
+):
+    log = LOG + f"test_book (test_room.Rooms) ... {last}\n".encode()
+    report = await checked_receipt(execution, tmp_path, monkeypatch, [BOOK], log=log)
+    assert report.status == "blocked"
+    assert report.acceptance_items[0].status == "blocked"
+
+
+def test_executed_method_suggestions_omit_conflicts_before_applying_the_display_limit():
+    from zeekagent.verification.cli_transaction_evidence import observed_unittests
+
+    results = observed_unittests(
+        {
+            "tool": "run_validation",
+            "execution_scope": "readonly_snapshot",
+            "argv": ["python", "-m", "unittest", "-v"],
+        },
+        {
+            "id": "receipt",
+            "exit_code": 0,
+            "stderr": "test_save (orders.test_store.Store.test_save) ... ok\n"
+            + "".join(f"test_{number} (orders.test_store.Store) ... ok\n" for number in range(18))
+            + "test_save (orders.test_store.Store) ... skipped 'offline'\n",
+        },
+        ["orders/test_store.py"],
+    )
+    assert [value["test_name"] for value in results] == [
+        f"orders.test_store.Store.test_{i}" for i in range(16)
+    ]
