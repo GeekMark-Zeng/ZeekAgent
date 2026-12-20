@@ -105,7 +105,11 @@ from zeekagent.verification.verification_items import (
     collect_dependencies,
     omitted_goal_outcomes,
 )
-from zeekagent.verification.verification_recovery import recovery_keys
+from zeekagent.verification.verification_recovery import (
+    collect_before_repair,
+    recovery_keys,
+    report_binding_gap,
+)
 from zeekagent.verification.verification_selection import select_checks
 
 if TYPE_CHECKING:
@@ -150,6 +154,7 @@ class VerificationStage:
 
     async def finalize(self, state: VerificationState) -> dict[str, Any]:
         from zeekagent.adapters.engines.langgraph.verification.primary_review_history import (
+            closure_reports,
             primary_review_history,
             recovery_reports,
         )
@@ -194,7 +199,10 @@ class VerificationStage:
             state = {**state, "reports": {**history, **state["reports"]}}
         messages = state["messages"]
         collected = None
-        if self.settings.max_repairs:
+        evidence_first = bool(
+            self.settings.max_repairs and collect_report and collect_before_repair(dict(state))
+        )
+        if self.settings.max_repairs and not evidence_first:
             with primary_finalization_scope(collect_report=collect_report):
                 messages = await self.repair({**state, "main_finalization": True})
         snapshot = await self.capture()
@@ -210,7 +218,6 @@ class VerificationStage:
                 (before, after),
                 reviewed_snapshot=reviewed,
                 prior_reports=state["reports"],
-                submission_envelope=collected.envelope if collected else None,
             )
             if automatic
             else PrimaryEvidenceDecision(reasons=["project_independent_checks"])
@@ -259,10 +266,9 @@ class VerificationStage:
                 break
             if (decision.rejected_report is None and not gap) or collection_round:
                 break
-            # Both collection and admission can identify missing current evidence.
-            # Return the actual judgment once through the existing repair authority.
-            # An empty format-failure report has no concrete obligation to repair.
-            # Independent admission limits and all snapshot/permission gates remain.
+            # Missing references can be corrected in the existing read-only slot.
+            # Keep real execution gaps and demonstrated defects on the repair path.
+            rebind = evidence_first and report_binding_gap(gap)
             current_reports = recovery_reports(
                 state["reports"],
                 state["checks"],
@@ -277,12 +283,13 @@ class VerificationStage:
                 "snapshot": snapshot,
                 "changed_paths": changed,
                 "messages": messages,
-                "repairs": state["repairs"] + 1,
+                "repairs": state["repairs"] + int(not evidence_first),
                 "main_finalization": True,
                 "primary_execution_gap": gap,
             }
-            with primary_finalization_scope(collect_report=collect_report):
-                messages = await self.repair(state)
+            if not rebind:
+                with primary_finalization_scope(collect_report=collect_report):
+                    messages = await self.repair(state)
         if collected is not None and collected.envelope is None:
             reasons = await incomplete_report_reasons(
                 self.parent, state, snapshot, changed, (before, after)
@@ -292,6 +299,7 @@ class VerificationStage:
             "reasons": reasons or ["review_limit_main_closure"],
             "snapshot_digest": snapshot["digest"],
             "gate_recovery_rounds": gate_recovery_rounds,
+            **({"evidence_first": True} if evidence_first else {}),
             **(
                 {
                     "collection_gap"
@@ -310,42 +318,15 @@ class VerificationStage:
                 else {}
             ),
         }
-        reports = {}
-        for check in state["checks"]:
-            previous = state["reports"].get(check["name"], {})
-            unresolved = previous.get("report", {})
-            if decision.rejected_report is not None:
-                unresolved = decision.rejected_report.model_dump(mode="json")
-                previous = {**previous, "snapshot": snapshot}
-            closure_reason = (
-                "Main verification could not close all requirements: "
-                + ", ".join(reasons)
-                + ". Progress and evidence are preserved."
-            )
-            if unresolved.get("status") in {"failed", "blocked"}:
-                fallback = {
-                    **unresolved,
-                    "summary": unresolved["summary"] + " " + closure_reason,
-                }
-            else:
-                fallback = VerificationReport(
-                    status="blocked",
-                    summary=closure_reason,
-                    findings=[],
-                    affected_paths=changed,
-                    dependency_paths=[],
-                    process_ids=[],
-                ).model_dump(mode="json")
-            report = evidence if evidence is not None else {**previous, "report": fallback}
-            reports[check["name"]] = {
-                **report,
-                "name": check["name"],
-                "snapshot": snapshot
-                if evidence is not None
-                else previous.get("snapshot", snapshot),
-                "check_digest": content_digest(check),
-                "verification_executor": "main",
-            }
+        reports = closure_reports(
+            state["checks"],
+            state["reports"],
+            snapshot,
+            changed,
+            evidence,
+            decision.rejected_report,
+            reasons,
+        )
         result = {"messages": messages, "reports": reports, "snapshot": snapshot}
         if evidence is None:
             from zeekagent.adapters.engines.langgraph.verification.final_review import finish_review

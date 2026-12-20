@@ -66,6 +66,7 @@ from zeekagent.verification.coverage_identity import issued_coverage
 from zeekagent.verification.outcome_coverage import execution_minimums
 from zeekagent.verification.primary_requirements import closure_requirements
 from zeekagent.verification.regression_coverage import is_test_source
+from zeekagent.verification.verification_recovery import report_binding_gap
 from zeekagent.verification.verification_routes import (
     PROSE_SUFFIXES,
     VISUAL_SUFFIXES,
@@ -168,6 +169,16 @@ class PrimaryEvidenceCollector:
             return PrimaryCollection(
                 messages, report, None, execution_gap={**facts, "snapshot": snapshot}
             )
+        gap = state.get("primary_execution_gap", {})
+        if report_binding_gap(gap) and all(
+            gap.get("snapshot", {}).get(key) == snapshot.get(key)
+            for key in ("digest", "capture_config_digest", "input_paths")
+        ):
+            facts["missing_bindings"] = {
+                key: gap[key]
+                for key in ("missing_requirements", "missing_dependencies")
+                if gap.get(key)
+            }
         scope_context = (
             "\nService review scope for this snapshot. The service determines if a further "
             "independent judgment is mandatory. Assess the current evidence for every "

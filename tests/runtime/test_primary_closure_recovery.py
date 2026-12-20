@@ -26,7 +26,9 @@ from zeekagent.verification.primary_requirements import (
 )
 
 
-async def close(execution, tmp_path, monkeypatch, *, failure, mode="sim", corrected=False):
+async def close(
+    execution, tmp_path, monkeypatch, *, failure, mode="sim", corrected=False, review="defect"
+):
     parent, snapshot, pid, _, task, _ = await reviewed_task(execution, tmp_path, monkeypatch)
     parent.configuration = parent.configuration.model_copy(
         update={"harness": HarnessPolicy.select(mode, {}, {}, ())}
@@ -51,6 +53,18 @@ async def close(execution, tmp_path, monkeypatch, *, failure, mode="sim", correc
         "invocation_id": task.invocation_id,
         "verification_executor": "independent",
     }
+    if review != "defect":
+        independent.status = "blocked"
+        independent.findings = []
+        independent.acceptance_items[0].status = "failed" if review == "mixed" else "passed"
+        independent.summary = "The original requirement has not been fully bound."
+        if review == "full_summary":
+            independent.summary = "Evidence missing. ".ljust(32768, "x")
+        previous["report"] = independent.model_dump(mode="json")
+        if review == "stale":
+            previous["stale"] = True
+        if review == "execution_request":
+            previous["execution_requests"] = [{"id": "pending"}]
     first = proposal.model_copy(deep=True)
     if failure == "omitted":
         first.acceptance_items[0].requirement = "Inspect the project folder."
@@ -129,7 +143,10 @@ async def close(execution, tmp_path, monkeypatch, *, failure, mode="sim", correc
             "stabilization": 0,
             "checks": [
                 VerificationCheck(
-                    name="acceptance", stage="review", instructions="Review current behavior."
+                    name="acceptance",
+                    stage="review",
+                    requires_process=True,
+                    instructions="Review current behavior.",
                 ).model_dump(mode="json")
             ],
         }
@@ -196,3 +213,55 @@ async def test_a_scope_rejection_is_not_a_missing_citation_or_an_execution_reque
     )
     assert attempts == len(calls) == 1
     assert route["gate_recovery_rounds"] == 0 and final["status"] != "passed"
+
+
+@pytest.mark.parametrize("review", ["gap", "mixed", "stale", "execution_request"])
+async def test_only_an_evidence_blocker_starts_with_read_only_collection(
+    execution, tmp_path, monkeypatch, review
+):
+    calls, attempts, _, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure=None, review=review
+    )
+    assert len(calls) == (0 if review == "gap" else 1)
+    assert attempts == 1
+    assert final["status"] == "passed"
+    assert final["process_ids"]
+
+
+@pytest.mark.parametrize("corrected", [True, False])
+async def test_a_missing_binding_returns_to_the_read_only_collector_without_a_product_repair(
+    execution, tmp_path, monkeypatch, corrected
+):
+    calls, attempts, route, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="omitted", review="gap", corrected=corrected
+    )
+    assert not calls
+    assert attempts == 2
+    assert route["collection_gap"]["missing_requirements"] == [
+        "Echo the current contents of file.txt"
+    ]
+    assert route["gate_recovery_rounds"] == 1
+    assert final["status"] == ("passed" if corrected else "blocked")
+
+
+async def test_unavailable_execution_after_collection_still_reaches_the_first_repair(
+    execution, tmp_path, monkeypatch
+):
+    calls, attempts, _, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="expired", review="gap", corrected=True
+    )
+    assert len(calls) == 1 and calls[0]["repairs"] == 0
+    assert calls[0]["primary_execution_gap"]["unavailable_process_ids"]
+    assert attempts == 2 and final["status"] == "passed"
+
+
+async def test_closing_reason_fits_a_full_unresolved_report_without_losing_the_obligation(
+    execution, tmp_path, monkeypatch
+):
+    _, _, _, final, _, _ = await close(
+        execution, tmp_path, monkeypatch, failure="foreign", review="full_summary"
+    )
+    report = VerificationReport.model_validate(final)
+    assert report.status == "blocked" and "submission_scope_changed" in report.summary
+    assert report.summary.startswith("Evidence missing.")
+    assert report.acceptance_items[0].requirement == "Echo the current contents of file.txt"

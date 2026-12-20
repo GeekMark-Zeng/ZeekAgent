@@ -130,3 +130,53 @@ async def primary_review_history(
                 "configuration_digest": parent.run.config_digest,
             }
     return dict(sorted(history.items(), key=lambda item: (item[1]["review_started_at"], item[0])))
+
+
+def closure_reports(
+    checks: list[dict[str, Any]],
+    prior: dict[str, dict[str, Any]],
+    snapshot: dict[str, Any],
+    changed: list[str],
+    evidence: dict[str, Any] | None,
+    rejected: VerificationReport | None,
+    reasons: list[str],
+) -> dict[str, dict[str, Any]]:
+    """Only admitted evidence can replace a blocked or failed independent result."""
+    reports = {}
+    reason = (
+        "Main verification could not close all requirements: "
+        + ", ".join(reasons)
+        + ". Progress and evidence are preserved."
+    )[:32768]
+    for check in checks:
+        report = evidence
+        if report is None:
+            previous = prior.get(check["name"], {})
+            unresolved = previous.get("report", {})
+            if rejected is not None:
+                unresolved = rejected.model_dump(mode="json")
+                previous = {**previous, "snapshot": snapshot}
+            if unresolved.get("status") in {"failed", "blocked"}:
+                prefix = unresolved["summary"][: max(0, 32767 - len(reason))]
+                fallback = {
+                    **unresolved,
+                    "summary": prefix + " " + reason if prefix else reason,
+                }
+            else:
+                fallback = VerificationReport(
+                    status="blocked",
+                    summary=reason,
+                    findings=[],
+                    affected_paths=changed,
+                    dependency_paths=[],
+                    process_ids=[],
+                ).model_dump(mode="json")
+            report = {**previous, "report": fallback}
+        reports[check["name"]] = {
+            **report,
+            "name": check["name"],
+            "snapshot": snapshot if evidence is not None else report.get("snapshot", snapshot),
+            "check_digest": content_digest(check),
+            "verification_executor": "main",
+        }
+    return reports

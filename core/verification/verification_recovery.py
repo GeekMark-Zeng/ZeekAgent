@@ -153,12 +153,53 @@ def specialist_only_failures(state: dict[str, Any]) -> bool:
     return bool(failed) and all(item.get("failure") for item in failed)
 
 
+def collect_before_repair(state: dict[str, Any]) -> bool:
+    """A current blocked judgment alone does not warrant changing the product."""
+    if state.get("status") != "blocked":
+        return False
+    snapshot = state["snapshot"]
+    blocked = False
+    for check in state["checks"]:
+        if not check.get("enabled", True) or not check.get("required", True):
+            continue
+        entry = state["reports"].get(check["name"], {})
+        report = entry.get("report", {})
+        if (
+            check.get("executor", "worker") != "worker"
+            or not entry.get("invocation_id")
+            or entry.get("verification_executor") == "main"
+            or entry.get("execution_requests")
+            or entry.get("stale")
+            or any(
+                entry.get("snapshot", {}).get(key) != snapshot.get(key)
+                for key in ("digest", "capture_config_digest", "input_paths")
+            )
+            or report.get("status") not in {"passed", "blocked"}
+            or report.get("findings")
+            or any(item.get("status") == "failed" for item in report.get("acceptance_items", []))
+        ):
+            return False
+        blocked |= report.get("status") == "blocked"
+    return blocked
+
+
+def report_binding_gap(gap: dict[str, Any]) -> bool:
+    """Recognize only service-computed omissions; stale or absent executions may need work."""
+    return bool(
+        gap.get("reason") == "prior_requirements_missing_from_main_closure"
+        and gap.get("missing_requirements")
+        or gap.get("reason") == "uncovered_changed_inputs"
+        and gap.get("missing_dependencies")
+        and not gap.get("unavailable_paths")
+    )
+
+
 def unchanged_review_blocker(item: dict[str, Any], *, source_read: bool) -> bool:
     """Only repeat a service-rejected decision with evidence that can affect it."""
     if item.get("stale"):
         return False
     failure = item.get("failure")
-    blocked = item.get("report", {}).get("status") == "blocked"
+    blocked: bool = item.get("report", {}).get("status") == "blocked"
     if not failure:
         return blocked
     issue = failure.get("error") or {}
