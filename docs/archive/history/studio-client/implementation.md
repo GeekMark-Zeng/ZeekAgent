@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-12-20
+reviewed: 2026-12-22
 ---
 
 # Studio integration checks
@@ -21,5 +21,6 @@ reviewed: 2026-12-20
 | 2026-12-20 · Verification updates | A single-workspace reply explains the required check state. Tested legacy fallback, source session links, archive visibility, unchanged model request count and API compatibility. |
 | 2026-12-20 · File selection | Reproduced a switch to the first file on scope changes. Ran 58 checks covering delivery links, partial lists, missing paths and the diff view. |
 | 2026-12-20 · Shutdown order | Observed the same quit event after the desktop host registered. Three runs passed the 500 ms hide check, second-launch guard, service exit and storage flush. |
+| 2026-12-22 · Native browser candidate | The existing BrowserHost and WorkerPipe paired with the isolated Rust server and native worker. Windows checks covered touch, refresh, screenshots, isolated storage and loss of the owning test window. A lost receipt stayed unknown. The production launcher is unchanged. |
 
 See the [build guide](../../../guides/studio-development.md) and [sample results](../../../verification/results.md).

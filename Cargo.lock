@@ -2532,8 +2532,32 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
+ "zeekagent-browser",
  "zeekagent-domain",
+ "zeekagent-sandbox",
+ "zeekagent-security",
  "zeekagent-storage",
+]
+
+[[package]]
+name = "zeekagent-browser"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.4.4",
+ "hex",
+ "jsonschema",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "zeekagent-sandbox",
+ "zeekagent-security",
+ "zeroize",
 ]
 
 [[package]]
@@ -2623,6 +2647,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-scheduler"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
 name = "zeekagent-security"
 version = "0.1.0"
 dependencies = [
@@ -2635,10 +2666,12 @@ name = "zeekagent-server"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "hex",
  "serde_json",
  "tokio",
  "zeekagent-api",
  "zeekagent-storage",
+ "zeroize",
 ]
 
 [[package]]

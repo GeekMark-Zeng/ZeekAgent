@@ -1,0 +1,24 @@
+[package]
+name = "zeekagent-browser"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+getrandom = "0.4"
+hex.workspace = true
+jsonschema = { version = "0.37", default-features = false }
+percent-encoding = "2"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle = "2.6"
+thiserror.workspace = true
+tokio.workspace = true
+zeekagent-sandbox = { path = "../../sandbox/native" }
+zeekagent-security = { path = "../../../core/security/native" }
+zeroize = "1"
+
+[dev-dependencies]
+tempfile.workspace = true

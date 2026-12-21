@@ -82,7 +82,7 @@ fn limits(data: &Value) -> Result<()> {
     Ok(())
 }
 
-fn parse_json(bytes: &[u8]) -> Result<Value> {
+pub(super) fn parse_json(bytes: &[u8]) -> Result<Value> {
     let invalid = || Error::invalid("The request body is not valid JSON.");
     let raw = std::str::from_utf8(bytes).map_err(|_| invalid())?;
     let value = strict_json(raw).map_err(|_| invalid())?;
@@ -94,11 +94,15 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
     let headers = request.headers();
     let path = request.uri().path().to_string();
     let method = request.method().clone();
-    if method == Method::OPTIONS && headers.contains_key(header::ACCESS_CONTROL_REQUEST_METHOD) {
-        return access::preflight(headers);
-    }
     if *app.stop.borrow() {
         return Err(Error::unavailable());
+    }
+    if path.starts_with("/api/v1/browser-hosts/") || path.starts_with("/api/v1/browser-executions/")
+    {
+        return super::browser::dispatch(app, request).await;
+    }
+    if method == Method::OPTIONS && headers.contains_key(header::ACCESS_CONTROL_REQUEST_METHOD) {
+        return access::preflight(headers);
     }
     if method == Method::GET {
         match path.as_str() {

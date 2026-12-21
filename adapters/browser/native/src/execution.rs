@@ -1,0 +1,405 @@
+use std::future::Future;
+use std::io;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tokio::sync::{Semaphore, mpsc, watch};
+use zeekagent_security::{Authority, AuthorizedAction, Binding, Effect, ProposedAction, Targets};
+
+use crate::flow::Flow;
+use crate::host::nonce;
+use crate::receipts::{self, Admission, Completed, Delivery, Frame};
+use crate::{Capability, Error, Host, Result, Scenario};
+
+pub type JournalResult<'a, T> = Pin<Box<dyn Future<Output = io::Result<T>> + Send + 'a>>;
+
+/// Stored before dispatch and before acknowledging every browser action. A
+/// pending Started entry after a crash must be reconciled, never resubmitted.
+#[derive(Clone, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Entry {
+    Started {
+        execution_id: String,
+        owner: Value,
+        workspace_id: String,
+        database_generation: u64,
+        permission_revision: u64,
+        action_fingerprint: String,
+        input_digest: String,
+        scenario: Box<Scenario>,
+        host: Box<Capability>,
+    },
+    NotStarted {
+        execution_id: String,
+    },
+    Checkpoint {
+        execution_id: String,
+        checkpoint: Value,
+    },
+    Finished {
+        execution_id: String,
+        passed: bool,
+        report: Value,
+    },
+    Unknown {
+        execution_id: String,
+    },
+}
+
+pub struct Artifact {
+    pub execution_id: String,
+    pub filename: String,
+    pub media_type: String,
+    pub digest: String,
+    pub data: Vec<u8>,
+}
+
+/// Each journal is scoped to the operation being executed. Implementations
+/// persist through the service writer or fail. Neither the page nor the
+/// model can supply the artifact identity or a grant.
+pub trait BrowserJournal: Send + Sync + 'static {
+    fn authority(&self) -> JournalResult<'_, Authority>;
+    fn persist(&self, entry: Entry) -> JournalResult<'_, ()>;
+    fn publish(&self, artifact: Artifact) -> JournalResult<'_, String>;
+}
+
+#[derive(Debug)]
+pub struct Verification {
+    pub passed: bool,
+    pub report: Value,
+}
+
+type ReadResource = dyn Fn(&Binding, &str) -> Result<Vec<u8>> + Send + Sync;
+type CheckOwner = dyn Fn(&Binding) -> Result<()> + Send + Sync;
+
+pub struct Prepared {
+    host: Host,
+    epoch: String,
+    action: ProposedAction,
+    capability: Capability,
+    digest: String,
+    scenario: Scenario,
+    check_owner: Box<CheckOwner>,
+    read: Arc<ReadResource>,
+    output_limit: usize,
+}
+
+impl Host {
+    #[cfg(windows)]
+    pub fn prepare(
+        &self,
+        inputs: zeekagent_sandbox::FrozenInputs,
+        scenario: Scenario,
+        output_limit: usize,
+    ) -> Result<Prepared> {
+        if output_limit == 0 {
+            return Err(Error::Invalid);
+        }
+        let (epoch, capability) = self.provider()?;
+        let manifest = inputs.manifest();
+        let file = |name: &str| {
+            manifest
+                .files
+                .binary_search_by(|f| f.path.as_str().cmp(name))
+                .is_ok()
+        };
+        if !file(scenario.entry_path())
+            || scenario.input_paths().iter().any(|path| {
+                path != "." && !file(path) && manifest.directories.binary_search(path).is_err()
+            })
+            || manifest
+                .files
+                .iter()
+                .any(|file| !scenario.declares(&file.path))
+        {
+            return Err(Error::Denied);
+        }
+        let canonical = serde_json::to_vec(&(
+            "paired-browser-v1",
+            inputs.workspace_id(),
+            inputs.workspace_identity(),
+            inputs.digest(),
+            &scenario,
+            capability.fingerprint(),
+            output_limit,
+        ))
+        .map_err(|_| Error::Invalid)?;
+        let action = ProposedAction {
+            workspace_id: inputs.workspace_id().into(),
+            tool: "run_browser".into(),
+            effect: Effect::WorkspaceCommand { read_only: true },
+            targets: Targets::AllInside,
+            high_risk: false,
+            fingerprint: Sha256::digest(&canonical).into(),
+        };
+        let owner = inputs.clone();
+        Ok(Prepared {
+            host: self.clone(),
+            epoch,
+            capability,
+            scenario,
+            output_limit,
+            action,
+            digest: inputs.digest().to_owned(),
+            check_owner: Box::new(move |binding| {
+                owner
+                    .check_owner(binding, "run_browser")
+                    .map_err(|_| Error::Denied)
+            }),
+            read: Arc::new(move |binding, path| {
+                inputs
+                    .browser_resource(binding, path)
+                    .map_err(|_| Error::Denied)
+            }),
+        })
+    }
+}
+
+impl Prepared {
+    pub fn action(&self) -> &ProposedAction {
+        &self.action
+    }
+
+    pub async fn run(
+        self,
+        grant: AuthorizedAction,
+        journal: Arc<dyn BrowserJournal>,
+        mut stop: watch::Receiver<bool>,
+    ) -> Result<Verification> {
+        grant
+            .check_proposal(&self.action)
+            .map_err(|_| Error::Denied)?;
+        (self.check_owner)(grant.binding())?;
+        let id = nonce()?;
+        let (sender, receiver) = mpsc::channel(2);
+        let (revoked, mut cancelled) = watch::channel(false);
+        let job = Arc::new(Job {
+            id: id.clone(),
+            grant,
+            journal: journal.clone(),
+            stop: stop.clone(),
+            read: self.read,
+            scenario: self.scenario,
+            action: self.action,
+            revoked,
+            queue: Mutex::new(Admission::new(sender)),
+            page: AtomicBool::new(false),
+            entry: AtomicBool::new(false),
+            resources: Semaphore::new(16),
+        });
+        job.current().await?;
+        let owner = job.grant.binding();
+        journal
+            .persist(Entry::Started {
+                execution_id: id.clone(),
+                owner: job.owner(),
+                workspace_id: owner.workspace_id.clone(),
+                database_generation: owner.database_generation,
+                permission_revision: owner.permission_revision,
+                input_digest: self.digest,
+                scenario: Box::new(job.scenario.clone()),
+                host: Box::new(self.capability.clone()),
+                action_fingerprint: hex::encode(job.action.fingerprint),
+            })
+            .await
+            .map_err(|_| Error::Unknown)?;
+        // Move the sole grant into this job. Keep verifying it at each action
+        // boundary until the final durable acknowledgement retires the lease.
+        let admission = job
+            .current()
+            .await
+            .and_then(|()| self.host.dispatch(&self.epoch, job.clone()));
+        if let Err(cause) = admission {
+            journal
+                .persist(Entry::NotStarted { execution_id: id })
+                .await
+                .map_err(|_| Error::Unknown)?;
+            return Err(cause);
+        }
+        let mut ticket = Ticket {
+            host: self.host,
+            epoch: self.epoch,
+            job: job.clone(),
+            terminal: None,
+        };
+        let result = tokio::select! {
+            biased;
+            _ = cancelled.wait_for(|revoked| *revoked) => Err(Error::Unknown),
+            _ = stop.wait_for(|requested| *requested) => Err(Error::Unknown),
+            _ = tokio::time::sleep(job.scenario.timeout()) => Err(Error::Unknown),
+            outcome = job.drive(receiver,self.capability,self.output_limit) => outcome,
+        };
+        if let Ok((outcome, terminal)) = result {
+            ticket.terminal = Some(terminal);
+            return Ok(outcome);
+        }
+        drop(ticket);
+        // The Started entry remains recoverable if even this transaction fails.
+        let _ = journal.persist(Entry::Unknown { execution_id: id }).await;
+        Err(Error::Unknown)
+    }
+}
+
+struct Ticket {
+    host: Host,
+    epoch: String,
+    job: Arc<Job>,
+    terminal: Option<Completed>,
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        self.host
+            .retire(&self.epoch, &self.job, self.terminal.take());
+    }
+}
+
+pub(crate) struct Job {
+    pub id: String,
+    pub scenario: Scenario,
+    pub journal: Arc<dyn BrowserJournal>,
+    grant: AuthorizedAction,
+    action: ProposedAction,
+    stop: watch::Receiver<bool>,
+    revoked: watch::Sender<bool>,
+    queue: Mutex<Admission>,
+    page: AtomicBool,
+    entry: AtomicBool,
+    resources: Semaphore,
+    read: Arc<ReadResource>,
+}
+
+impl Job {
+    fn owner(&self) -> Value {
+        let owner = self.grant.binding();
+        json!({
+            "session_id":owner.session_id,"run_id":owner.run_id,
+            "operation_id":owner.operation_id,"generation":owner.run_generation,
+        })
+    }
+
+    pub fn announcement(&self) -> Value {
+        let mut event = self.owner();
+        event["kind"] = json!("available");
+        event["execution_id"] = json!(self.id);
+        event
+    }
+
+    pub fn revoke(&self) {
+        self.revoked.send_replace(true);
+        self.resources.close();
+    }
+
+    pub async fn current(&self) -> Result<()> {
+        let live = self.journal.authority().await.map_err(|_| Error::Denied);
+        if *self.revoked.borrow() || *self.stop.borrow() || self.stop.has_changed().is_err() {
+            return Err(Error::Denied);
+        }
+        if !live.is_ok_and(|authority| self.grant.verify(&authority, &self.action).is_ok()) {
+            self.revoke();
+            return Err(Error::Denied);
+        }
+        Ok(())
+    }
+
+    pub async fn claim(&self, attempt: &str) -> Result<Value> {
+        self.current().await?;
+        self.queue
+            .lock()
+            .map_err(|_| Error::Denied)?
+            .claim(attempt)?;
+        Ok(json!({"execution_id":self.id,"owner":self.owner(),"scenario":self.scenario}))
+    }
+
+    pub async fn decline(&self, attempt: &str) -> Result<Value> {
+        self.current().await?;
+        let waiter = self
+            .queue
+            .lock()
+            .map_err(|_| Error::Denied)?
+            .decline(attempt)?;
+        receipts::receive(waiter).await
+    }
+
+    pub async fn submit(&self, frame: Frame) -> Result<Value> {
+        self.current().await?;
+        let waiter = self
+            .queue
+            .lock()
+            .map_err(|_| Error::Denied)?
+            .submit(frame)?;
+        receipts::receive(waiter).await
+    }
+
+    pub fn entered(&self) -> bool {
+        self.entry.load(Ordering::Acquire)
+    }
+
+    pub async fn resource(&self, path: &str) -> Result<Vec<u8>> {
+        if !self.page.load(Ordering::Acquire) || !self.scenario.declares(path) {
+            return Err(Error::Denied);
+        }
+        let _slot = self.resources.acquire().await.map_err(|_| Error::Denied)?;
+        self.current().await?;
+        let read = self.read.clone();
+        let owner = self.grant.binding().clone();
+        let entry = path == self.scenario.entry_path();
+        let path = path.to_owned();
+        let data = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            tokio::task::spawn_blocking(move || read(&owner, &path)),
+        )
+        .await
+        .map_err(|_| Error::Denied)?
+        .map_err(|_| Error::Denied)??;
+        self.current().await?;
+        if entry {
+            self.entry.store(true, Ordering::Release);
+        }
+        Ok(data)
+    }
+
+    async fn drive(
+        &self,
+        mut receiver: mpsc::Receiver<Delivery>,
+        capability: Capability,
+        output_limit: usize,
+    ) -> Result<(Verification, Completed)> {
+        let mut flow = Flow::new(capability, output_limit);
+        while let Some(delivery) = receiver.recv().await {
+            self.current().await?;
+            let frame = &delivery.frame;
+            let (ack, checkpoint, terminal) = flow.apply(self, frame).await?;
+            self.journal
+                .persist(Entry::Checkpoint {
+                    execution_id: self.id.clone(),
+                    checkpoint,
+                })
+                .await
+                .map_err(|_| Error::Unknown)?;
+            self.current().await?;
+            if terminal {
+                let result = flow.finish()?;
+                self.journal
+                    .persist(Entry::Finished {
+                        execution_id: self.id.clone(),
+                        passed: result.passed,
+                        report: result.report.clone(),
+                    })
+                    .await
+                    .map_err(|_| Error::Unknown)?;
+                self.current().await?;
+                return Ok((result, delivery.terminal(&self.id, ack)));
+            }
+            if frame.kind == "intent" {
+                self.page.store(true, Ordering::Release);
+            }
+            delivery.acknowledge(ack);
+        }
+        Err(Error::Unknown)
+    }
+}

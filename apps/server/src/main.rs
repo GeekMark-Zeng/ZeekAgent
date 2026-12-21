@@ -10,8 +10,9 @@ use std::{
 
 use clap::Parser;
 use serde_json::json;
-use zeekagent_api::Server;
+use zeekagent_api::{BrowserHost, Server};
 use zeekagent_storage::{Error, Result};
+use zeroize::Zeroizing;
 
 #[derive(Parser)]
 #[command(
@@ -35,13 +36,14 @@ struct Options {
     surface: bool,
 }
 
-fn pair() -> Result<()> {
-    let mut input = Vec::new();
+fn pair() -> Result<BrowserHost> {
+    let mut input = Zeroizing::new(Vec::with_capacity(256));
     std::io::stdin()
         .lock()
         .take(256)
         .read_until(b'\n', &mut input)
         .map_err(|_| Error::unavailable())?;
+    let mut key = Zeroizing::new([0u8; 32]);
     let valid = input
         .strip_suffix(b"\n")
         .and_then(|line| {
@@ -54,10 +56,10 @@ fn pair() -> Result<()> {
                 && secret
                     .iter()
                     .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+                && hex::decode_to_slice(secret, &mut *key).is_ok()
         });
-    input.fill(0);
     if valid {
-        Ok(())
+        Ok(BrowserHost::new(Some(*key)))
     } else {
         Err(Error::invalid("Missing private pairing."))
     }
@@ -99,7 +101,7 @@ async fn start(options: Options) -> Result<()> {
             .parse()
             .map_err(|_| Error::invalid("Invalid loopback host."))?
     };
-    let managed = if let Some(nonce) = &options.nonce {
+    let (browser, managed) = if let Some(nonce) = &options.nonce {
         if options.host != "127.0.0.1"
             || options.port != 0
             || !options.origins.is_empty()
@@ -111,17 +113,17 @@ async fn start(options: Options) -> Result<()> {
         {
             return Err(Error::invalid("Invalid managed startup."));
         }
-        pair()?;
-        Some(control()?)
+        (pair()?, Some(control()?))
     } else {
-        None
+        (BrowserHost::new(None), None)
     };
-    let server = Server::bind(
+    let server = Server::bind_paired(
         SocketAddr::new(ip, options.port),
         options
             .data_dir
             .ok_or_else(|| Error::invalid("A data directory is required."))?,
         options.origins,
+        browser,
     )
     .await?;
     announce(

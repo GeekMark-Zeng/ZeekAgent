@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 #[cfg(windows)]
-mod owner;
+use zeekagent_supervisor::owner;
 #[cfg(windows)]
 mod protocol;
 #[cfg(windows)]

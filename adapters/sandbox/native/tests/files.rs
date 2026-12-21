@@ -866,3 +866,28 @@ fn blob_publishing_cannot_cross_a_database_restore_boundary() {
     let result = frozen.visit_files(&owner, |_, _| panic!("Unexpected content"));
     assert!(matches!(result, Err(Error::Denied(Denial::Changed))));
 }
+
+#[test]
+fn a_directory_stays_pinned_through_the_last_authority_check() {
+    let base = tempfile::tempdir().unwrap();
+    let folder = base.path().join("docs");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("real.txt"), "verified").unwrap();
+    let prepared = files(base.path())
+        .prepare_read("docs", FileRead::Directory { limit: 10 })
+        .unwrap();
+    let grant = allow(prepared.action());
+    let result = prepared
+        .read(grant, || {
+            if fs::rename(&folder, base.path().join("old")).is_ok() {
+                fs::create_dir(&folder)?;
+                fs::write(folder.join("unapproved.txt"), "swapped")?;
+            }
+            live()
+        })
+        .unwrap();
+    let FileResult::Directory { entries, .. } = result else {
+        panic!("expected a directory")
+    };
+    assert_eq!(entries[0].path, "docs/real.txt");
+}

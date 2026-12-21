@@ -6,6 +6,8 @@ publish.workspace = true
 
 [dependencies]
 clap.workspace = true
+hex.workspace = true
+zeroize = "1"
 serde_json.workspace = true
 tokio.workspace = true
 zeekagent-api.workspace = true

@@ -102,8 +102,10 @@ export class BrowserHost {
         digest.update(name + "\0").update(await readFile(join(this.root, name)));
       const loaded = createRequire(join(this.root, "package.json"));
       const hostDigest = createHash("sha256").update(await readFile(__filename));
-      if (this.workerRuntime)
-        hostDigest.update("\0studio_browser_worker.py\0").update(await readFile(this.workerRuntime.supervisor));
+      if (this.workerRuntime) {
+        const entry = this.workerRuntime.native ? "zeekagent-browser-worker.exe" : "studio_browser_worker.py";
+        hostDigest.update("\0" + entry + "\0").update(await readFile(this.workerRuntime.supervisor));
+      }
       const pair = await pairBrowser(client, key, {
         protocol: 1,
         electron: process.versions.electron,

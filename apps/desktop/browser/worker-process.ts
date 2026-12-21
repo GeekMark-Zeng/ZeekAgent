@@ -12,6 +12,20 @@ export interface BrowserWorkerRuntime {
   flags: readonly string[];
   supervisor: string;
   developmentApp?: string;
+  native?: true;
+}
+
+// Candidate builds select this entry from their trusted resource directory.
+// No page, profile or service response can select the supervisor executable.
+export function nativeBrowserWorker(directory: string): BrowserWorkerRuntime {
+  const executable = join(directory, "zeekagent-browser-worker.exe");
+  return {
+    executable,
+    flags: [],
+    native: true,
+    supervisor: executable,
+    developmentApp: process.defaultApp ? __filename : undefined,
+  };
 }
 
 export function installedBrowserWorker(runtime: string): BrowserWorkerRuntime {
@@ -42,7 +56,8 @@ export async function launchBrowserWorker(
   // Without an override, both processes follow Windows as the window moves between displays.
   const scale = Number(app.commandLine.getSwitchValue("force-device-scale-factor"));
   const args = [
-    ...runtime.flags, runtime.supervisor, "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
+    ...runtime.flags, ...(runtime.native ? [] : [runtime.supervisor]),
+    "--owner", window.getNativeWindowHandle().readBigUInt64LE().toString(),
     "--profile", profile,
     ...(Number.isFinite(scale) && scale > 0 ? ["--device-scale-factor", String(scale)] : []),
     ...(runtime.developmentApp ? ["--development-app", runtime.developmentApp] : []),

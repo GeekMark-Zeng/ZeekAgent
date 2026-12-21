@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod access;
+mod browser;
 mod catalog;
 mod files;
 mod stream;
@@ -15,6 +16,7 @@ use axum::{Router, extract::DefaultBodyLimit};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
+pub use zeekagent_browser::Host as BrowserHost;
 use zeekagent_domain::{Call, Reply};
 use zeekagent_storage::{
     Error, Result, Store, artifacts,
@@ -56,11 +58,21 @@ pub struct Server {
     released: tokio::sync::oneshot::Receiver<()>,
 }
 
+/// Resources for the composition root. No mutable application state or
+/// authority can be obtained by the HTTP client through this type.
+pub struct Resources {
+    pub store: Arc<Store>,
+    pub browser: BrowserHost,
+    pub settings: Value,
+    pub shutdown: watch::Receiver<bool>,
+}
+
 struct App {
     address: SocketAddr,
     origins: Vec<String>,
     catalog: Catalog,
     store: Arc<Store>,
+    browser: BrowserHost,
     running: Value,
     stop: watch::Sender<bool>,
     // Dropped after the store reference, including on detached HTTP connection tasks.
@@ -69,6 +81,15 @@ struct App {
 
 impl Server {
     pub async fn bind(address: SocketAddr, data: PathBuf, origins: Vec<String>) -> Result<Self> {
+        Self::bind_paired(address, data, origins, BrowserHost::new(None)).await
+    }
+
+    pub async fn bind_paired(
+        address: SocketAddr,
+        data: PathBuf,
+        origins: Vec<String>,
+        browser: BrowserHost,
+    ) -> Result<Self> {
         if !address.ip().is_loopback() || !origins.iter().all(|s| access::valid_origin(s)) {
             return Err(Error::invalid(
                 "Expected a local listener and exact local origins.",
@@ -97,6 +118,7 @@ impl Server {
             address,
             origins,
             store: Arc::new(store),
+            browser,
             catalog,
             running,
             stop,
@@ -114,29 +136,73 @@ impl Server {
         self.address
     }
 
+    pub fn resources(&self) -> Resources {
+        Resources {
+            store: self.app.store.clone(),
+            browser: self.app.browser.clone(),
+            settings: self.app.running.clone(),
+            shutdown: self.app.stop.subscribe(),
+        }
+    }
+
     pub async fn serve(self, shutdown: impl Future<Output = ()> + Send + 'static) -> Result<()> {
+        let mut stopped = self.app.stop.subscribe();
+        self.serve_with(shutdown, async move {
+            let _ = stopped.wait_for(|stop| *stop).await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Wait for both the dispatcher and transport before dropping storage.
+    /// A failed dispatcher closes admission instead of leaving a healthy idle endpoint.
+    pub async fn serve_with(
+        self,
+        shutdown: impl Future<Output = ()> + Send + 'static,
+        workers: impl Future<Output = Result<()>> + Send + 'static,
+    ) -> Result<()> {
         let app = self.app;
         let router = Router::new()
             .fallback(transport::handle)
             .layer(DefaultBodyLimit::max(artifacts::UPLOAD_LIMIT))
             .with_state(app.clone());
         let signal = app.stop.clone();
-        let result = axum::serve(
-            self.listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(async move {
-            shutdown.await;
-            signal.send_replace(true);
-        })
-        .await;
+        let browser = app.browser.clone();
+        let mut failed = signal.subscribe();
+        let finally = signal.clone();
+        let end_workers = signal.clone();
+        let http = async move {
+            let result = axum::serve(
+                self.listener,
+                router.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(async move {
+                tokio::select! {
+                    _=shutdown=>{},
+                    _=failed.wait_for(|stop| *stop)=>{},
+                }
+                signal.send_replace(true);
+                browser.shutdown();
+            })
+            .await;
+            finally.send_replace(true);
+            result
+        };
+        let background = async move {
+            let result = workers.await;
+            end_workers.send_replace(true);
+            result
+        };
+        let (result, executed) = tokio::join!(http, background);
         // Axum may have observed the last connection closing while its task
         // still owns the router. Wait for the actual final borrower to drop.
         let store = app.store.clone();
+        app.browser.shutdown();
         drop(app);
         let _ = self.released.await;
         let store = Arc::try_unwrap(store).map_err(|_| Error::outstanding())?;
         store.shutdown().await?;
+        executed?;
         result.map_err(|_| Error::unavailable())
     }
 }

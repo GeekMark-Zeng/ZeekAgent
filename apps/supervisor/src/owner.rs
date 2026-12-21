@@ -11,7 +11,8 @@ use std::ptr::null;
 use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TYPE_PIPE, GetFileType,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE, FILE_TYPE_PIPE,
+    GetFileType,
 };
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -20,7 +21,12 @@ use windows_sys::Win32::System::JobObjects::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-use crate::protocol::invalid;
+fn invalid() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "Invalid private supervisor resource.",
+    )
+}
 
 /// Call once in the supervisor process, before launching anything. The OS releases the
 /// sole non-inheritable handle at ExitProcess, including on a forced desktop shutdown.
@@ -36,6 +42,12 @@ pub fn own_tree() -> io::Result<OwnedHandle> {
             return Err(io::Error::last_os_error());
         }
     }
+    own_process_tree()
+}
+
+/// Assign the current trusted supervisor before creating any descendants.
+/// The service entry additionally requires its private parent pipe.
+pub fn own_process_tree() -> io::Result<OwnedHandle> {
     // SAFETY: null attributes and name produce a new private, non-inheritable job.
     let raw = unsafe { CreateJobObjectW(null(), null()) };
     if raw.is_null() {
@@ -88,8 +100,9 @@ fn location(path: &Path, guards: &mut Vec<File>) -> io::Result<()> {
     }
     let parents: Vec<_> = path.ancestors().filter(|p| p.parent().is_some()).collect();
     for part in parents.into_iter().rev() {
+        // Attribute-only access does not deny a concurrent directory rename.
         let dir = OpenOptions::new()
-            .access_mode(FILE_READ_ATTRIBUTES)
+            .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
             .open(part)?;
@@ -131,5 +144,44 @@ impl Resources {
             root,
             _guards: guards,
         })
+    }
+}
+
+/// Keep the actual parent image, optional development entry and isolated
+/// Chromium profile stable until Windows has retired their worker.
+pub struct BrowserFiles(Vec<File>);
+
+impl BrowserFiles {
+    pub fn open(image: &Path, profile: &Path, development: Option<&Path>) -> io::Result<Self> {
+        if profile.file_name() != Some("profile".as_ref()) {
+            return Err(invalid());
+        }
+        let mut pinned = Self(Vec::new());
+        location(profile, &mut pinned.0)?;
+        if profile.read_dir()?.next().is_some() {
+            return Err(invalid());
+        }
+        for source in [Some(image), development].into_iter().flatten() {
+            location(source.parent().ok_or_else(invalid)?, &mut pinned.0)?;
+            let filename = source
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or_else(invalid)?;
+            if filename.ends_with(['.', ' ']) || filename.contains(':') {
+                return Err(invalid());
+            }
+            let file = OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .share_mode(FILE_SHARE_READ)
+                .open(source)?;
+            let metadata = file.metadata()?;
+            if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            {
+                return Err(invalid());
+            }
+            pinned.0.push(file);
+        }
+        Ok(pinned)
     }
 }
