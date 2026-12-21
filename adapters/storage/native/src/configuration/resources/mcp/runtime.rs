@@ -16,8 +16,21 @@ use zeroize::Zeroizing;
 pub(crate) struct McpSessions(
     Mutex<BTreeMap<String, Arc<Live>>>,
     tokio::sync::Notify,
-    #[cfg(windows)] pub(super) std::sync::OnceLock<zeekagent_sandbox::Sandbox>,
+    #[cfg(windows)] pub(in crate::configuration) std::sync::OnceLock<zeekagent_sandbox::Sandbox>,
+    std::sync::OnceLock<std::net::SocketAddr>,
 );
+
+/// A request header, workspace document or provider response cannot select
+/// a callback listener. Only the host can register its own bound endpoint.
+pub fn install_address(store: &Store, address: std::net::SocketAddr) -> Result<()> {
+    if !address.ip().is_loopback() || address.port() == 0 {
+        return Err(forbidden());
+    }
+    if *store.mcp.address().get_or_init(|| address) != address {
+        return Err(conflict());
+    }
+    Ok(())
+}
 
 #[cfg(windows)]
 pub fn install_mcp_sandbox(store: &Store, sandbox: zeekagent_sandbox::Sandbox) -> Result<()> {
@@ -37,6 +50,16 @@ pub(super) struct Live {
 }
 
 impl McpSessions {
+    pub(super) fn address(&self) -> &std::sync::OnceLock<std::net::SocketAddr> {
+        #[cfg(windows)]
+        {
+            &self.3
+        }
+        #[cfg(not(windows))]
+        {
+            &self.2
+        }
+    }
     pub(super) fn find(&self, id: &str, job: &str) -> Result<Arc<Live>> {
         self.0
             .lock()

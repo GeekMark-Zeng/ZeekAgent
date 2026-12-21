@@ -55,36 +55,6 @@ fn put(db: &Connection, lease: &Lease, prior: &Constraints, next: &Constraints) 
     Ok(())
 }
 
-pub fn track_instruction(db: &Connection, req: &Call, lease: &Lease, message: &str) -> Result<u64> {
-    execution::validate_lease(db, req, lease)?;
-    if !db
-        .prepare_cached(
-            "SELECT 1 FROM zeek_messages WHERE id=? AND role='user' AND owner_session_id=?
-          AND turn_id=? AND status='completed'",
-        )?
-        .exists([message, &lease.session_id, &lease.turn_id])?
-    {
-        return Err(forbidden());
-    }
-    let prior = constraints(db, lease)?;
-    if prior
-        .inputs
-        .iter()
-        .any(|item| item.id == message && item.run_id == lease.run_id)
-    {
-        return Ok(prior.revision);
-    }
-    let mut next = prior.clone();
-    next.append(core_task::Source {
-        kind: core_task::SourceKind::UserExcerpt,
-        id: message.into(),
-        run_id: lease.run_id.clone(),
-    })
-    .map_err(translate)?;
-    put(db, lease, &prior, &next)?;
-    Ok(next.revision)
-}
-
 pub fn decide_constraint(
     db: &Connection,
     req: &Call,
@@ -102,30 +72,45 @@ pub fn decide_constraint(
     Ok(next)
 }
 
-/// Only materialized user messages on this turn may change task boundaries.
-/// Tool output, examples, and coordinator instructions are never user grants.
+/// The initial turn and every applied steering entry are already durable
+/// identities. Reopening a legacy development must not count their message
+/// projections as additional grants. A coordinator's excerpt keeps its own ID.
 pub fn track_inputs(db: &Connection, req: &Call, lease: &Lease) -> Result<Constraints> {
+    use core_task::SourceKind::*;
     execution::validate_lease(db, req, lease)?;
     let mut prior = constraints(db, lease)?;
-    let mut query = db.prepare_cached(
-        "SELECT id FROM zeek_messages WHERE owner_session_id=? AND turn_id=? AND role='user'
-          AND status='completed' AND invocation_id IS NULL AND attempt_id IS NULL ORDER BY rowid",
-    )?;
-    let seen = prior
+    let mut query=db.prepare_cached(
+        "SELECT m.id,i.id,coalesce(json_extract(m.content_json,'$[0].data.kind'),''),
+            json_array_length(m.source_ids)
+         FROM zeek_messages m LEFT JOIN zeek_run_inputs i
+           ON i.id=json_extract(m.source_ids,'$[0]') AND i.run_id=?3 AND i.status='applied'
+         WHERE m.owner_session_id=?1 AND m.turn_id=?2 AND m.role='user'
+           AND m.status='completed' AND m.invocation_id IS NULL AND m.attempt_id IS NULL ORDER BY m.rowid")?;
+    let mut rows = query.query(params![lease.session_id, lease.turn_id, lease.run_id])?;
+    let mut seen = prior
         .inputs
         .iter()
         .map(|s| s.id.clone())
         .collect::<BTreeSet<_>>();
-    for row in query.query_map([&lease.session_id, &lease.turn_id], |r| {
-        r.get::<_, String>(0)
-    })? {
-        let id = row?;
-        if seen.contains(&id) {
+    let mut initial = true;
+    while let Some(row) = rows.next()? {
+        let msg: String = row.get(0)?;
+        let origin: Option<String> = row.get(1)?;
+        let excerpt = row.get::<_, String>(2)? == "coordination_source_excerpt";
+        let (kind, id) = if let Some(id) = origin {
+            (Input, id)
+        } else if initial && !excerpt && row.get::<_, u64>(3)? == 0 {
+            initial = false;
+            (Turn, lease.turn_id.clone())
+        } else {
+            (UserExcerpt, msg.clone())
+        };
+        if seen.contains(&msg) || !seen.insert(id.clone()) {
             continue;
         }
         let mut next = prior.clone();
         next.append(core_task::Source {
-            kind: core_task::SourceKind::UserExcerpt,
+            kind,
             id,
             run_id: lease.run_id.clone(),
         })
@@ -136,47 +121,63 @@ pub fn track_inputs(db: &Connection, req: &Call, lease: &Lease) -> Result<Constr
     Ok(prior)
 }
 
+fn original(db: &Connection, lease: &Lease, source: &core_task::Source) -> Result<Value> {
+    let (turn,revision):(String,i64)=db.prepare_cached(
+        "SELECT r.turn_id,r.generation FROM zeek_runs r JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
+          WHERE r.id=?1 AND r.session_id=?2 AND (r.id=?3
+            OR r.turn_id=?4 OR json_extract(c.snapshot_json,'$.development_id')=?5)"
+    )?.query_row(params![source.run_id,lease.session_id,lease.run_id,lease.turn_id,identity(lease)],
+        |r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or_else(forbidden)?;
+    let id = &source.id;
+    match source.kind {
+        core_task::SourceKind::Turn if turn == *id => {
+            let raw: String = db
+                .prepare_cached("SELECT input_json FROM zeek_turns WHERE id=? AND session_id=?")?
+                .query_row([id, &lease.session_id], |r| r.get(0))
+                .optional()?
+                .ok_or_else(forbidden)?;
+            Ok(
+                zeekagent_domain::strict_json(&raw).map_err(|_| conflict())?["content_blocks"]
+                    .clone(),
+            )
+        }
+        core_task::SourceKind::Input => {
+            let raw:String=db.prepare_cached("SELECT snapshot_json FROM zeek_run_inputs
+              WHERE id=? AND run_id=? AND status='applied' AND json_extract(snapshot_json,'$.status')=status
+                AND json_extract(snapshot_json,'$.id')=id AND json_extract(snapshot_json,'$.run_id')=run_id
+                AND json_extract(snapshot_json,'$.version')=version
+                AND json_extract(snapshot_json,'$.applied_generation') BETWEEN 1 AND ?")?
+                .query_row(params![id,source.run_id,revision],|r|r.get(0)).optional()?.ok_or_else(forbidden)?;
+            Ok(zeekagent_domain::strict_json(&raw).map_err(|_|conflict())?["input"]["content_blocks"].clone())
+        }
+        core_task::SourceKind::UserExcerpt => {
+            let(raw,hash):(String,String)=db.prepare_cached(
+                "SELECT content_json,content_digest FROM zeek_messages
+                 WHERE id=? AND role='user' AND owner_session_id=? AND turn_id=? AND status='completed'
+                  AND invocation_id IS NULL AND attempt_id IS NULL")?
+               .query_row([id,&lease.session_id,&turn],|r|Ok((r.get(0)?,r.get(1)?)))
+               .optional()?.ok_or_else(forbidden)?;
+            let blocks = zeekagent_domain::strict_json(&raw).map_err(|_| conflict())?;
+            if digest(&blocks) != hash {
+                return Err(conflict());
+            }
+            Ok(blocks)
+        }
+        _ => Err(forbidden()),
+    }
+}
+
 pub fn pending_sources(
     db: &Connection,
     lease: &Lease,
     prior: &Constraints,
 ) -> Result<std::collections::BTreeMap<String, String>> {
-    if prior.scope_id != identity(lease) {
+    if prior.scope_id != identity(lease) || prior != &constraints(db, lease)? {
         return Err(forbidden());
     }
     let mut sources = std::collections::BTreeMap::new();
-    for entry in prior
-        .inputs
-        .iter()
-        .rev()
-        .take(prior.sequence.saturating_sub(prior.processed) as usize)
-    {
-        if entry.kind != core_task::SourceKind::UserExcerpt {
-            return Err(forbidden());
-        }
-        let (raw, hash): (String, String) = db
-            .prepare_cached(
-                "SELECT m.content_json,m.content_digest FROM zeek_messages m JOIN zeek_runs r
-                ON r.id=?3 AND r.turn_id=m.turn_id AND r.session_id=m.owner_session_id
-                JOIN zeek_config_snapshots t ON t.id=r.config_snapshot_id
-                WHERE m.id=?1 AND m.role='user' AND m.owner_session_id=?2 AND m.status='completed'
-                AND m.invocation_id IS NULL AND m.attempt_id IS NULL
-                AND (r.id=?4 OR json_extract(t.snapshot_json,'$.development_id')=?5)",
-            )?
-            .query_row(
-                [
-                    &entry.id,
-                    &lease.session_id,
-                    &entry.run_id,
-                    &lease.run_id,
-                    &prior.scope_id,
-                ],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )?;
-        let blocks: Value = serde_json::from_str(&raw)?;
-        if digest(&blocks) != hash {
-            return Err(conflict());
-        }
+    for entry in prior.inputs.iter().skip(prior.processed as usize) {
+        let blocks = original(db, lease, entry)?;
         let text = blocks
             .as_array()
             .ok_or_else(conflict)?
@@ -185,9 +186,95 @@ pub fn pending_sources(
             .filter_map(|b| b["text"].as_str())
             .collect::<Vec<_>>()
             .join("\n");
-        sources.insert(entry.id.clone(), text);
+        if sources.insert(entry.id.clone(), text).is_some() {
+            return Err(conflict());
+        }
     }
     Ok(sources)
+}
+
+/// An object is not a capability. Only a committed call can publish its
+/// result, and only the actor that made the call can expose private output.
+fn released_by(
+    db: &Connection,
+    lease: &Lease,
+    artifact: &str,
+    source: &Value,
+) -> Result<Option<String>> {
+    if source["session_id"] != lease.session_id
+        || source["run_id"] != lease.run_id
+        || source["generation"] != lease.generation
+        || source["purpose"] != "evidence"
+        || source.get("file_state").is_some()
+        || source.get("snapshot_id").is_some()
+    {
+        return Ok(None);
+    }
+    let Some(operation) = source["operation_id"].as_str() else {
+        return Ok(None);
+    };
+    let output = crate::effects::get(db, operation)?;
+    if !matches!(output["status"].as_str(), Some("failed" | "succeeded"))
+        || output["run_id"] != lease.run_id
+        || output["generation"] != lease.generation
+    {
+        return Ok(None);
+    }
+    let actor = field(&output, "invocation_id")?;
+    let released = db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_invocations i JOIN zeek_operations o
+             ON o.run_id=i.run_id AND o.generation=i.generation
+             AND json_extract(o.snapshot_json,'$.invocation_id')=i.id
+          WHERE o.id=? AND i.id=? AND i.run_id=? AND i.generation=?
+            AND EXISTS(SELECT 1 FROM json_tree(o.snapshot_json,'$.result')
+                WHERE type='text' AND value=?)",
+        )?
+        .exists(params![
+            operation,
+            actor,
+            lease.run_id,
+            lease.generation,
+            artifact
+        ])?;
+    Ok(released.then(|| actor.to_string()))
+}
+
+fn accepted_source(
+    db: &Connection,
+    lease: &Lease,
+    parent: &str,
+    actor: &str,
+) -> Result<Option<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT d.id FROM zeek_delegations d JOIN zeek_sessions s ON d.session_id=s.id
+           WHERE d.run_id=? AND d.generation=? AND d.parent_id=? AND d.invocation_id=? AND s.id=?
+             AND d.permission_revision=s.permission_revision AND d.status='accepted'
+             AND json_extract(d.snapshot_json,'$.status')='accepted' AND d.lease_token IS NULL",
+        )?
+        .query_row(
+            params![
+                lease.run_id,
+                lease.generation,
+                parent,
+                actor,
+                lease.session_id
+            ],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+fn referenced_input(db: &Connection, lease: &Lease, id: &str) -> Result<bool> {
+    Ok(db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_turns WHERE id=?1 AND session_id=?2 AND effective_run_id=?3 AND (
+              EXISTS(SELECT 1 FROM json_each(input_json,'$.attachments') WHERE value=?4)
+           OR EXISTS(SELECT 1 FROM json_each(input_json,'$.content_blocks')
+                       WHERE json_extract(value,'$.artifact_id')=?4))",
+        )?
+        .exists(params![lease.turn_id, lease.session_id, lease.run_id, id])?)
 }
 
 pub fn artifact_allowed(
@@ -196,6 +283,17 @@ pub fn artifact_allowed(
     actor: &str,
     artifact: &str,
 ) -> Result<bool> {
+    let item = crate::artifacts::get_for_session(db, artifact, &lease.session_id)?;
+    can_read_artifact(db, lease, actor, artifact, &item)
+}
+
+fn can_read_artifact(
+    db: &Connection,
+    lease: &Lease,
+    actor: &str,
+    artifact: &str,
+    item: &Value,
+) -> Result<bool> {
     let invocation = execution::get_invocation(db, actor)?;
     if invocation["run_id"] != lease.run_id
         || invocation["generation"] != lease.generation
@@ -203,18 +301,81 @@ pub fn artifact_allowed(
     {
         return Ok(false);
     }
-    if invocation["kind"] != "subagent" {
-        return Ok(true);
+    if item["status"] != "ready"
+        || item["id"] != artifact
+        || !configuration::allowed_tools(db, &lease.configuration)?.contains("read_artifact")
+    {
+        return Ok(false);
     }
-    let (task, binding, _) = verified_child(db, lease, actor)?;
-    let c = &task["contract"];
-    Ok(binding.tools.contains("read_artifact")
-        && (c["input_artifact_ids"]
+    if invocation["kind"] == "subagent" {
+        let (task, binding, _) = verified_child(db, lease, actor)?;
+        if !binding.tools.contains("read_artifact") {
+            return Ok(false);
+        }
+        let c = &task["contract"];
+        if c["input_artifact_ids"]
             .as_array()
-            .is_some_and(|a| a.iter().any(|v| v == artifact))
+            .is_some_and(|ids| ids.iter().any(|id| id == artifact))
             || c["images"]
                 .as_array()
-                .is_some_and(|a| a.iter().any(|v| v["artifact_id"] == artifact))))
+                .is_some_and(|images| images.iter().any(|v| v["artifact_id"] == artifact))
+        {
+            return Ok(true);
+        }
+        return Ok(released_by(db, lease, artifact, &item["origin"])?.as_deref() == Some(actor));
+    }
+    guard(db, lease, actor, "read_artifact")?;
+    if referenced_input(db, lease, artifact)? {
+        return Ok(true);
+    }
+    let Some(source) = released_by(db, lease, artifact, &item["origin"])? else {
+        return Ok(false);
+    };
+    Ok(source == actor
+        || invocation["kind"] == "main_agent"
+            && accepted_source(db, lease, actor, &source)?.is_some())
+}
+
+/// Do not keep a DB snapshot or write lease open during byte access. A
+/// concurrent cancellation or permission change also fences the return.
+pub async fn read_artifact(
+    store: &crate::Store,
+    lease: &std::sync::Arc<Lease>,
+    actor: &str,
+    artifact: &str,
+) -> Result<(Value, Vec<u8>)> {
+    let visible = || {
+        let owner = lease.clone();
+        let (actor, id) = (actor.to_owned(), artifact.to_owned());
+        let mut req = Call::new("readArtifact");
+        req.epoch = store.epoch().to_owned();
+        store.read(move |db| {
+            execution::validate_lease(db, &req, &owner)?;
+            let item = crate::artifacts::get_for_session(db, &id, &owner.session_id)?;
+            if !can_read_artifact(db, &owner, &actor, &id, &item)? {
+                return Err(forbidden());
+            }
+            Ok(item)
+        })
+    };
+    let item = visible().await?;
+    let root = store.directory().to_owned();
+    let (item, bytes) = tokio::task::spawn_blocking(move || {
+        let length = item["byte_length"].as_u64().ok_or_else(conflict)?;
+        let limit = if item["origin"]["kind"] == "upload" {
+            crate::artifacts::UPLOAD_LIMIT as u64
+        } else {
+            length
+        };
+        let bytes = crate::artifacts::load_blob(&root, field(&item, "digest")?, length, limit)?;
+        Ok::<_, Error>((item, bytes))
+    })
+    .await
+    .map_err(|_| Error::unavailable())??;
+    if visible().await? != item {
+        return Err(conflict());
+    }
+    Ok((item, bytes))
 }
 
 pub(super) fn live_parent(
@@ -239,6 +400,7 @@ pub(super) fn live_parent(
 fn admitted_files(
     db: &Connection,
     lease: &Lease,
+    parent: &str,
     contract: &TaskContract,
 ) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
     let input: String = db
@@ -258,19 +420,17 @@ fn admitted_files(
         .collect::<BTreeSet<_>>();
     let mut available = BTreeSet::new();
     for id in contract.input_artifact_ids.iter().chain(images.iter()) {
-        let artifact = crate::artifacts::get(db, id)?;
+        let artifact = crate::artifacts::get_for_session(db, id, &lease.session_id)?;
         let src = &artifact["origin"];
-        let allowed = images.contains(id)
+        let mut allowed = images.contains(id)
             || input["attachments"]
                 .as_array()
-                .is_some_and(|a| a.iter().any(|s| s == id))
-            || src["run_id"] == lease.run_id
-                && src["session_id"] == lease.session_id
-                && src["generation"] == lease.generation
-                && src["purpose"] == "evidence"
-                && src["operation_id"].is_string()
-                && src.get("file_state").is_none()
-                && src.get("snapshot_id").is_none();
+                .is_some_and(|a| a.iter().any(|s| s == id));
+        if !allowed && let Some(source) = released_by(db, lease, id, src)? {
+            allowed = source == parent
+                || accepted_source(db, lease, parent, &source)?
+                    .is_some_and(|dependency| contract.depends_on.contains(&dependency));
+        }
         if !allowed || artifact["status"] != "ready" {
             return Err(forbidden());
         }
@@ -330,7 +490,7 @@ pub(super) fn mandate(
     } else {
         None
     };
-    let (readable_artifacts, input_images) = admitted_files(db, lease, contract)?;
+    let (readable_artifacts, input_images) = admitted_files(db, lease, parent, contract)?;
     let policy = Policy {
         standard: true,
         enabled: true,
@@ -413,6 +573,12 @@ pub fn guard_keyed(
     }
     let state = constraints(db, lease)?;
     let mut limits = state.restrict(FileScope::default()).map_err(translate)?;
+    if actor["kind"] == "workflow" {
+        if tool.starts_with("mcp_tool_") && (state.pending() || !state.restrictions.is_empty()) {
+            return Err(forbidden());
+        }
+        return crate::workflows::guard(db, lease, invocation, tool, limits);
+    }
     if actor["kind"] == "command_check" {
         if !matches!(
             tool,

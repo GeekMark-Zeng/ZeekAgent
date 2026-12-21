@@ -128,6 +128,51 @@ async fn responses_detail_is_next_to_the_image_url() {
 }
 
 #[tokio::test]
+async fn a_retained_fork_uses_its_pinned_turn_after_the_parent_is_purged() {
+    let fixture = Session::create(true, "openai_chat").await.unwrap();
+    let child = fixture.lease.session_id.clone();
+    let mut req = Call::new("fork");
+    req.epoch = fixture.store.epoch().into();
+    fixture.store.write(move|db|{
+        db.execute("INSERT INTO zeek_sessions(id,version,created_at,updated_at,title,permission_level,execution_mode)
+            VALUES('source',1,?1,?1,'old','workspace_readonly','trusted_local')",[&req.now])?;
+        db.execute("UPDATE zeek_sessions SET parent_session_id='source' WHERE id=?",[&child])?;
+        db.execute("UPDATE zeek_session_messages SET ordinal=3 WHERE session_id=?",[&child])?;
+        for (ordinal,role,text) in [(1,"user","Retained question."),(2,"assistant","Retained answer.")]{
+            let source=conversations::append_message(db,&req,conversations::NewMessage{
+                session_id:"source",turn_id:None,invocation_id:None,attempt_id:None,role,agent_name:None,
+                status:"completed",blocks:vec![json!({"type":"text","text":text})],source_ids:vec![]})?;
+            let id=source["id"].as_str().unwrap();
+            db.execute("UPDATE zeek_message_versions SET snapshot_json=json_set(snapshot_json,'$.turn_id','retired')
+                WHERE message_id=?",[id])?;
+            db.execute("INSERT INTO zeek_session_messages(session_id,ordinal,message_id,inherited_from,frozen_version,
+                context_epoch) VALUES(?1,?2,?3,'source',1,0)",zeekagent_storage::rusqlite::params![child,ordinal,id])?;
+            db.execute("UPDATE zeek_messages SET version=2,content_json='[]' WHERE id=?",[id])?;
+        }
+        db.execute("DELETE FROM zeek_session_messages WHERE session_id='source'",[])?;
+        db.execute("UPDATE zeek_sessions SET deleted_at=?1,purged_at=?1 WHERE id='source'",[req.now])?;
+        Ok(())
+    }).await.unwrap();
+    let projected = fixture.project().await.unwrap();
+    assert!(
+        projected["messages"][0]
+            .to_string()
+            .contains("Retained question.")
+    );
+    assert!(
+        projected["messages"][1]
+            .to_string()
+            .contains("Retained answer.")
+    );
+    assert!(
+        projected["messages"][2]
+            .to_string()
+            .contains("Describe it.")
+    );
+    fixture.store.shutdown().await.unwrap();
+}
+
+#[tokio::test]
 async fn a_changed_attachment_scope_cannot_be_replayed_from_message_history() {
     let fixture = Session::create(true, "openai_chat").await.unwrap();
     fixture.store.write(|db|{
@@ -143,22 +188,29 @@ async fn a_changed_attachment_scope_cannot_be_replayed_from_message_history() {
 
 #[tokio::test]
 async fn a_legacy_attachment_is_only_projected_by_its_original_turn() {
-    let fixture = Session::create(true,"openai_chat").await.unwrap();
-    let file=artifacts::upload(&fixture.store,json!({"filename":"note.txt","session_id":fixture.lease.session_id}),
-        "note",b"Do not read the file until requested.".to_vec(),"text/plain".into()).await.unwrap();
-    let turn=fixture.lease.turn_id.clone();
-    let attached=json!([fixture.artifact["id"],file.body["id"]]).to_string();
+    let fixture = Session::create(true, "openai_chat").await.unwrap();
+    let file = artifacts::upload(
+        &fixture.store,
+        json!({"filename":"note.txt","session_id":fixture.lease.session_id}),
+        "note",
+        b"Do not read the file until requested.".to_vec(),
+        "text/plain".into(),
+    )
+    .await
+    .unwrap();
+    let turn = fixture.lease.turn_id.clone();
+    let attached = json!([fixture.artifact["id"], file.body["id"]]).to_string();
     fixture.store.write(move|db|{
         db.execute("UPDATE zeek_turns SET input_json=json_set(input_json,'$.attachments',json(?)) WHERE id=?",
             [attached,turn])?;
         Ok(())
     }).await.unwrap();
-    let body=fixture.project().await.unwrap();
-    let items=body["messages"][0]["content"].as_array().unwrap();
-    assert_eq!(items.len(),3);
-    let metadata:Value=serde_json::from_str(items[2]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(metadata["id"],file.body["id"]);
-    assert_eq!(metadata["name"],"note.txt");
+    let body = fixture.project().await.unwrap();
+    let items = body["messages"][0]["content"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    let metadata: Value = serde_json::from_str(items[2]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(metadata["id"], file.body["id"]);
+    assert_eq!(metadata["name"], "note.txt");
     assert!(!body.to_string().contains("Do not read"));
     fixture.store.shutdown().await.unwrap();
 }

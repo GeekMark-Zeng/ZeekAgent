@@ -133,18 +133,24 @@ fn permitted(agent: &Value, item: &Value) -> bool {
         })
 }
 
+pub(crate) struct Attachments {
+    pub selected: Vec<Value>,
+    pub available: Vec<Value>,
+    pub templates: Vec<Value>,
+}
+
 pub(crate) fn attach(
     db: &Connection,
     owner: Option<&str>,
     agent: &Value,
     input: &Value,
-) -> Result<(Vec<Value>, Vec<Value>)> {
+) -> Result<Attachments> {
     let mut selected = vec![];
+    let available = catalog::effective(catalog::load(db, "skill", owner)?.values());
     if let Some(ids) = input["selected_skill_ids"]
         .as_array()
         .filter(|items| !items.is_empty())
     {
-        let available = catalog::effective(catalog::load(db, "skill", owner)?.values());
         for id in ids {
             let item = available
                 .iter()
@@ -162,7 +168,51 @@ pub(crate) fn attach(
         binding["reference"] = json!(reference);
         tasks.push(binding);
     }
-    Ok((selected, tasks))
+    let available = available
+        .iter()
+        .filter(|row| row["enabled"] == true && permitted(agent, row))
+        .map(selection)
+        .collect();
+    Ok(Attachments {
+        selected,
+        available,
+        templates: tasks,
+    })
+}
+
+pub fn use_skill(
+    db: &Connection,
+    lease: &zeekagent_kernel::Lease,
+    reference: &str,
+) -> Result<Value> {
+    let frozen = &lease.configuration;
+    if !allowed_tools(db, frozen)?.contains("use_skill")
+        || frozen["workspace_id"] != json!(lease.workspace_id)
+    {
+        return Err(forbidden());
+    }
+    let allowed = frozen["available_skills"]
+        .as_array()
+        .ok_or_else(forbidden)?;
+    let mut options = skills(db, lease.workspace_id.as_deref())?
+        .into_iter()
+        .filter(|item| {
+            (item["id"] == reference
+                || item["definition"]["name"] == reference
+                || item["source"]["qualified_name"] == reference)
+                && allowed.contains(&selection(item))
+                && permitted(&frozen["agent_binding"], item)
+        });
+    let row = options.next().ok_or_else(Error::missing)?;
+    if options.next().is_some() {
+        return Err(conflict());
+    }
+    let id = field(&row, "id")?;
+    Ok(
+        json!({"zeek_skill_activation":{"id":id,"version":row["version"],"digest":row["source"]["digest"]},
+        "name":row["definition"]["name"],"content":row["definition"]["body"],"base_uri":format!("skill://{id}/"),
+        "resources":row["resource_paths"]}),
+    )
 }
 
 /// Selected skill text is read from the admitted revision. Resource paths are

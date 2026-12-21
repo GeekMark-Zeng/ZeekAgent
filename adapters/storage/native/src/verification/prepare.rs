@@ -105,11 +105,16 @@ pub fn requirements(
                 .map_err(|_| conflict())?;
         }
     }
+    if let Some(task) = lease.run["execution_limit"]["work_item_id"].as_str() {
+        for passage in &mut policy.passages {
+            passage.work_item_id = Some(task.into());
+        }
+    }
     Ok(policy)
 }
 
 fn strategy(db: &Connection, lease: &Lease) -> Result<(Strategy, u64)> {
-    let policy = &lease.configuration["verification_policy"];
+    let policy = &super::live_policy(db, lease)?;
     let version = policy["revision"]
         .as_u64()
         .filter(|&rev| rev > 0)

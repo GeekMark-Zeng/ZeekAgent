@@ -43,6 +43,14 @@ pub(super) fn ask(
     reason: &str,
 ) -> Result<()> {
     schema(input_schema)?;
+    if let Some(inner) = input_schema.get("x-zeek-workflow-resume-schema") {
+        if !run.config["workflow"].is_object() {
+            return Err(invalid(
+                "Only a workflow can request a structured decision.",
+            ));
+        }
+        schema(inner)?;
+    }
     let id = new_id("question");
     let question = json!({
        "id":id,"version":1,"created_at":req.now,"updated_at":req.now,
@@ -81,10 +89,30 @@ fn answer(
             "The question already has an answer or was superseded.",
         ));
     }
-    if !schema(&serde_json::from_str(&request)?)?.is_valid(data) {
+    let request: Value = serde_json::from_str(&request)?;
+    if !schema(&request)?.is_valid(data) {
         return Err(invalid(
             "The answer does not match the question input schema.",
         ));
+    }
+    if let Some(inner) = request.get("x-zeek-workflow-resume-schema") {
+        let rejected =
+            || invalid("The answer must contain one JSON decision matching the workflow schema.");
+        let block = &data["content_blocks"][0];
+        if !run.config["workflow"].is_object()
+            || !data["attachments"].as_array().is_some_and(Vec::is_empty)
+            || !data["content_blocks"]
+                .as_array()
+                .is_some_and(|items| items.len() == 1)
+            || block["type"] != "text"
+        {
+            return Err(rejected());
+        }
+        let text = block["text"].as_str().ok_or_else(rejected)?;
+        let value = zeekagent_domain::strict_json(text).map_err(|_| rejected())?;
+        if !schema(inner)?.is_valid(&value) {
+            return Err(rejected());
+        }
     }
     if db.execute(
         "UPDATE zeek_run_questions SET status='answer_received',input_id=?1,version=version+1,updated_at=?2,

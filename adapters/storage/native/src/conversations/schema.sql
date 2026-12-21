@@ -112,6 +112,7 @@ CREATE TABLE zeek_session_messages(
     message_id TEXT NOT NULL REFERENCES zeek_messages(id),
     inherited_from TEXT REFERENCES zeek_sessions(id),
     frozen_version INTEGER,
+    context_visible INTEGER NOT NULL DEFAULT 1 CHECK(context_visible IN (0,1)),
     context_epoch INTEGER NOT NULL DEFAULT 0,
     UNIQUE(session_id,ordinal),
     UNIQUE(session_id,message_id),
@@ -208,3 +209,107 @@ CREATE TABLE zeek_working_copies(
     capture_job_id TEXT,
     snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json))
 ) STRICT;
+
+-- Recovery of a cleanup never depends on rediscovering already removed parents.
+CREATE TABLE zeek_reclamations(
+    job_id TEXT PRIMARY KEY REFERENCES zeek_jobs(id),
+    session_id TEXT NOT NULL UNIQUE REFERENCES zeek_sessions(id),
+    phase INTEGER NOT NULL,
+    removed INTEGER NOT NULL DEFAULT 0,
+    shared INTEGER NOT NULL DEFAULT 0,
+    artifacts INTEGER NOT NULL DEFAULT 0,
+    snapshots INTEGER NOT NULL DEFAULT 0,
+    blobs INTEGER NOT NULL DEFAULT 0,
+    copies INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE zeek_reclamation_members(
+    job_id TEXT NOT NULL REFERENCES zeek_reclamations(job_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    id TEXT NOT NULL,
+    PRIMARY KEY(job_id,kind,id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX ix_reclamation_role ON zeek_reclamation_members(job_id,id);
+
+CREATE TABLE zeek_fork_anchors(
+    id TEXT PRIMARY KEY,
+    source_session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    message_id TEXT,
+    message_ordinal INTEGER NOT NULL,
+    message_version INTEGER,
+    snapshot_id TEXT NOT NULL REFERENCES zeek_snapshots(id),
+    exact INTEGER NOT NULL CHECK(exact IN (0,1)),
+    created_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX ix_fork_anchors_session ON zeek_fork_anchors(source_session_id,message_ordinal,id);
+CREATE TABLE zeek_copy_snapshot_cursors(
+    working_copy_id TEXT PRIMARY KEY REFERENCES zeek_working_copies(id),
+    effect_epoch INTEGER NOT NULL,
+    snapshot_epoch INTEGER,
+    snapshot_id TEXT REFERENCES zeek_snapshots(id)
+) STRICT;
+CREATE TABLE zeek_fork_previews(
+    id TEXT PRIMARY KEY,
+    source_session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    expires_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+) STRICT;
+CREATE INDEX ix_fork_previews_session ON zeek_fork_previews(source_session_id,expires_at);
+
+CREATE TABLE zeek_share_previews(
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    workspace_id TEXT REFERENCES zeek_workspaces(id),
+    snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+    job_id TEXT,
+    publish_request_json TEXT,
+    accepted_json TEXT
+) STRICT;
+CREATE INDEX ix_share_session ON zeek_share_previews(session_id);
+CREATE TABLE zeek_share_scopes(
+    preview_id TEXT PRIMARY KEY REFERENCES zeek_share_previews(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK(revision>0),
+    epoch TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE zeek_development_baselines(
+    development_id TEXT NOT NULL REFERENCES zeek_developments(id),
+    root_key TEXT NOT NULL,
+    snapshot_id TEXT NOT NULL REFERENCES zeek_snapshots(id),
+    PRIMARY KEY(development_id,root_key)
+) STRICT;
+CREATE TABLE zeek_changesets(
+    id TEXT PRIMARY KEY,
+    version INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    working_copy_id TEXT NOT NULL REFERENCES zeek_working_copies(id),
+    workspace_id TEXT NOT NULL REFERENCES zeek_workspaces(id),
+    session_id TEXT NOT NULL REFERENCES zeek_sessions(id),
+    snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json))
+) STRICT;
+CREATE INDEX ix_changesets_copy ON zeek_changesets(working_copy_id,created_at,id);
+CREATE TABLE zeek_changeset_files(
+    changeset_id TEXT NOT NULL REFERENCES zeek_changesets(id) ON DELETE CASCADE,
+    file_id TEXT NOT NULL,
+    ordinal INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+    PRIMARY KEY(changeset_id,file_id),
+    UNIQUE(changeset_id,ordinal)
+) STRICT;
+CREATE TRIGGER changeset_saved AFTER INSERT ON zeek_changesets BEGIN
+   INSERT INTO zeek_catalog_versions(kind,id,owner,relation,position,archived,deleted,body)
+   VALUES('changeset',NEW.id,NEW.working_copy_id,NEW.session_id,NEW.created_at,0,0,NEW.snapshot_json);
+END;
+CREATE TRIGGER changeset_removed AFTER DELETE ON zeek_changesets BEGIN
+   DELETE FROM zeek_catalog_versions WHERE kind='changeset' AND id=OLD.id;
+   UPDATE zeek_catalog_safety SET invalidation=invalidation+1;
+END;
+CREATE TABLE zeek_replay_previews(
+    id TEXT PRIMARY KEY,
+    source_run_id TEXT NOT NULL REFERENCES zeek_runs(id),
+    expires_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json))
+) STRICT;
+CREATE INDEX ix_replay_previews_run ON zeek_replay_previews(source_run_id);

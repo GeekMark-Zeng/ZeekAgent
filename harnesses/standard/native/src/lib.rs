@@ -10,6 +10,16 @@ pub const SYSTEM: &str =
 
 pub fn surface(available: BTreeSet<String>, loaded: &BTreeSet<String>) -> Surface {
     let mut selected = loaded.clone();
+    if available.contains("report_to_coordinator") {
+        selected.extend(
+            [
+                "report_to_coordinator",
+                "run_browser",
+                "submit_verification",
+            ]
+            .map(String::from),
+        );
+    }
     selected.extend(
         [
             "read_file",

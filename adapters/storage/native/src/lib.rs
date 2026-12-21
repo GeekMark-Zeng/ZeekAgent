@@ -3,6 +3,7 @@
 
 pub mod artifacts;
 pub mod configuration;
+pub mod context;
 pub mod conversations;
 mod cursor;
 pub mod delegations;
@@ -11,11 +12,14 @@ mod error;
 pub mod events;
 pub mod execution;
 pub mod history;
+pub mod hyper;
 pub mod inference;
+pub mod memory;
 mod profile;
 pub mod providers;
 pub mod settings;
 pub mod verification;
+pub mod workflows;
 
 pub fn visible_run(db: &rusqlite::Connection, id: &str) -> Result<()> {
     use rusqlite::OptionalExtension;
@@ -31,8 +35,11 @@ pub fn visible_run(db: &rusqlite::Connection, id: &str) -> Result<()> {
 pub fn visible_job(db: &rusqlite::Connection, id: &str) -> Result<()> {
     use rusqlite::OptionalExtension;
     let (run,session,workspace)=db.query_row(
-        "SELECT run_id,json_extract(payload_json,'$.session_id'),json_extract(payload_json,'$.workspace_id')
-         FROM zeek_jobs WHERE id=?",[id],
+        "SELECT run_id,CASE WHEN kind='session_delete' THEN NULL ELSE json_extract(payload_json,'$.session_id') END,
+            json_extract(payload_json,'$.workspace_id')
+         FROM zeek_jobs j WHERE id=? AND (kind<>'session_delete' OR (run_id IS NULL AND EXISTS(
+            SELECT 1 FROM zeek_sessions s WHERE s.id=json_extract(j.payload_json,'$.session_id')
+                AND s.deleted_at IS NOT NULL AND s.deletion_job_id=j.id)))",[id],
          |r|Ok((r.get::<_,Option<String>>(0)?,r.get::<_,Option<String>>(1)?,r.get::<_,Option<String>>(2)?))
     ).optional()?.ok_or_else(Error::missing)?;
     if let Some(run) = run {

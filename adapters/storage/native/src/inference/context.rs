@@ -200,7 +200,7 @@ pub fn actor_continuations(
     turns: &[Vec<ToolCall>],
 ) -> Result<Vec<Continuation>> {
     execution::validate_lease(db, req, lease)?;
-    let binding = run::run_binding(db, lease)?;
+    let binding = run::actor_binding(db, lease, invocation)?;
     let mut stmt=db.prepare_cached("SELECT t.id, c.attempt_id IS NOT NULL
         FROM zeek_attempts t JOIN zeek_invocations i ON i.id=t.invocation_id AND i.run_id=t.run_id
         LEFT JOIN zeek_provider_continuations c ON c.attempt_id=t.id
@@ -261,7 +261,11 @@ pub fn calls(blocks: &[Value]) -> Result<Vec<ToolCall>> {
 /// Selection is based on turn order, not append order. If a second turn is
 /// queued while the first is running, its input must not reach the first model.
 const HISTORY:&str="
-    SELECT v.snapshot_json,m.turn_id=?3,m.role,m.invocation_id,m.attempt_id,m.id,v.version,
+    WITH RECURSIVE ancestry(id) AS (
+        SELECT parent_session_id FROM zeek_sessions WHERE id=?1
+        UNION SELECT s.parent_session_id FROM zeek_sessions s JOIN ancestry a ON s.id=a.id
+    )
+    SELECT v.snapshot_json,(l.inherited_from IS NULL AND m.turn_id IS ?3),m.role,m.invocation_id,m.attempt_id,m.id,v.version,
        CASE WHEN m.role='user' AND m.owner_session_id=?1 AND t.session_id=?1
              AND l.inherited_from IS NULL AND l.frozen_version IS NULL
              AND m.source_ids=json_extract(v.snapshot_json,'$.source_ids')
@@ -281,12 +285,17 @@ const HISTORY:&str="
         END END
     FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
     JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=coalesce(l.frozen_version,m.version)
-    JOIN zeek_turns t ON t.id=m.turn_id JOIN zeek_turns active ON active.id=?3 AND active.session_id=?1
-    WHERE l.session_id=?1 AND l.context_epoch=?2 AND m.status='completed'
-      AND ((l.inherited_from IS NOT NULL AND l.frozen_version IS NOT NULL)
-           OR (m.owner_session_id=?1 AND (m.turn_id=?3 OR (t.ordinal<active.ordinal AND t.status='completed'))))
-      AND (m.role='user' OR (m.turn_id=?3 AND m.invocation_id=?4)
-        OR (m.turn_id<>?3 AND m.role='assistant'
+    LEFT JOIN zeek_turns t ON t.id=m.turn_id AND t.session_id=m.owner_session_id
+    JOIN zeek_turns active ON active.id=?3 AND active.session_id=?1
+    JOIN zeek_sessions child ON child.id=l.session_id
+    WHERE l.session_id=?1 AND l.context_epoch=?2 AND l.context_visible=1
+      AND m.owner_session_id=json_extract(v.snapshot_json,'$.session_id')
+      AND ((l.inherited_from=child.parent_session_id AND l.frozen_version IS NOT NULL
+            AND m.owner_session_id<>?1 AND m.owner_session_id IN (SELECT id FROM ancestry))
+           OR (l.inherited_from IS NULL AND l.frozen_version IS NULL AND m.status='completed'
+               AND m.owner_session_id=?1 AND (t.id=?3 OR (t.ordinal<active.ordinal AND t.status='completed'))))
+      AND (m.role='user' OR (l.inherited_from IS NULL AND m.turn_id=?3 AND m.invocation_id=?4)
+        OR (m.turn_id IS NOT ?3 AND m.role='assistant'
           AND NOT EXISTS(SELECT 1 FROM zeek_invocations i WHERE i.id=m.invocation_id AND i.parent_id IS NOT NULL)))
     ORDER BY l.ordinal";
 
@@ -356,7 +365,10 @@ pub async fn working_view(
             }
             let mut check = db.prepare_cached(
                 "SELECT 1 FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
-             WHERE l.session_id=? AND l.context_epoch=? AND l.message_id=? AND m.status='completed'
+             JOIN zeek_sessions s ON s.id=l.session_id
+             WHERE l.session_id=? AND l.context_epoch=? AND l.message_id=? AND l.context_visible=1
+               AND ((l.inherited_from IS NULL AND l.frozen_version IS NULL AND m.owner_session_id=l.session_id
+                     AND m.status='completed') OR (l.inherited_from=s.parent_session_id AND l.frozen_version IS NOT NULL))
                AND coalesce(l.frozen_version,m.version)=?",
             )?;
             for source in plan.groups.iter().flat_map(|(items, _)| items).filter(|s| {
@@ -373,7 +385,7 @@ pub async fn working_view(
                 }
             }
             for meta in plan.images.metadata.values() {
-                if artifacts::get(db, meta["id"].as_str().ok_or_else(conflict)?)? != *meta {
+                if artifacts::get_for_session(db, meta["id"].as_str().ok_or_else(conflict)?,&lease.session_id)? != *meta {
                     return Err(conflict());
                 }
             }
@@ -476,10 +488,10 @@ fn prepare(
                         )),
                         Some("artifact" | "image") => {
                             let ref_id = block["artifact_id"].as_str().ok_or_else(conflict)?;
-                            let meta = crate::artifacts::get(db, ref_id)?;
+                            let meta = artifacts::get_for_session(db, ref_id, &lease.session_id)?;
                             if meta["origin"]["session_id"]
                                 .as_str()
-                                .is_some_and(|v| v != lease.session_id)
+                                .is_some_and(|v| raw["session_id"] != v)
                                 || meta["status"] != "ready"
                                 || meta["origin"]["kind"] != "upload"
                                 || meta["origin"]["purpose"] != "message"

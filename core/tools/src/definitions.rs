@@ -23,6 +23,29 @@ pub(super) fn catalog() -> Vec<Entry> {
     });
     let mut entries = vec![
         Entry::new(
+            "report_to_coordinator",
+            "Report concrete progress, a result or a decision needed on this assignment. A report does not verify it.",
+            json!({"kind":{"type":"string","enum":["progress","result","needs_decision"]},
+                "summary":{"type":"string","minLength":1},
+                "workspace_purpose":{"type":["string","null"],"minLength":1,"maxLength":2048}}),
+            &["kind", "summary"],
+        ),
+        Entry::new(
+            "remember_memory",
+            "Save a durable preference or fact explicitly requested by the user. Quote this turn's request verbatim.",
+            json!({"content":{"type":"string","minLength":1,"maxLength":16384},
+                "category":{"type":"string","enum":["preference","structure","decision","constraint"]},
+                "scope":{"type":"string","enum":["current","workspace","user"]},
+                "source_quote":{"type":"string","minLength":1,"maxLength":4000},"never_forget":flag}),
+            &["content", "category", "source_quote"],
+        ),
+        Entry::new(
+            "use_skill",
+            "Load an available skill's complete instructions and resource paths. This grants no tool permissions.",
+            json!({"name":{"type":"string","minLength":1}}),
+            &["name"],
+        ),
+        Entry::new(
             "read_file",
             "Read UTF-8 from one-based lines. Use base64 with byte offsets for binary files.",
             json!({"path":path,"start_line":{"type":"integer","minimum":1},

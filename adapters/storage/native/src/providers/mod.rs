@@ -16,12 +16,14 @@ use sha2::{Digest, Sha256};
 
 use crate::{Call, Error, Reply, RequestKey, Result, Store};
 
+pub(crate) use access::load_embedding;
 pub use access::{load_binding, resolve_credential, verify_access};
-pub(crate) use files::{exported, synchronize};
+pub(crate) use files::{exported, relocate, synchronize};
 pub use jobs::{load_job_binding, publish_discovery};
 pub(crate) use legacy::restore_provider;
 pub(crate) use migration::{rewrites, stage_migration};
 pub(crate) use secrets::{McpCredential, verify_history_credentials};
+pub(crate) use secrets::{github_credential, resolve_github_token};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 

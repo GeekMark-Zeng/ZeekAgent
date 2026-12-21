@@ -40,8 +40,9 @@ fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
     let ordinal = value["ordinal"].as_u64().ok_or_else(invalid)?;
     let data = text(value, "entity_json")?;
     let digest = text(value, "digest")?;
+    let entity = parse(data)?;
     if !check_table(table)
-        || !parse(data)?.is_object()
+        || !entity.is_object()
         || hash(data) != digest
         || encoded(table, ordinal, data, digest)? != line
     {
@@ -52,6 +53,32 @@ fn entity(db: &Connection, line: &[u8], value: &Value) -> Result<()> {
          ON CONFLICT(table_name,ordinal) DO NOTHING",
     )?
     .execute(params![table, ordinal, data, digest])?;
+    if !table.starts_with("zeek_hyper_") && !table.starts_with("zeek_memory_") {
+        let mut owner = db.prepare_cached(
+            "INSERT OR IGNORE INTO zeek_history_owners(identity,table_name,ordinal)
+             VALUES(?,?,?)",
+        )?;
+        for key in [
+            "session_id",
+            "owner_session_id",
+            "run_id",
+            "job_id",
+            "operation_id",
+            "task_id",
+            "thread_id",
+            "message_id",
+            "attempt_id",
+            "invocation_id",
+            "working_copy_id",
+            "development_id",
+            "process_id",
+            "id",
+        ] {
+            if let Some(identifier) = entity[key].as_str().filter(|v| !v.is_empty()) {
+                owner.execute(params![identifier, table, ordinal])?;
+            }
+        }
+    }
     Ok(())
 }
 

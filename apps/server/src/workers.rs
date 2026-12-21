@@ -70,26 +70,60 @@ impl Queue for Jobs {
     }
     async fn execute(&self, lease: JobLease, mut stop: watch::Receiver<bool>) -> Result<()> {
         #[cfg(windows)]
-        if lease.kind == "working_copy" {
+        if lease.kind == "working_copy"
+            || (lease.kind == "fork" && lease.payload["working_copy_id"].is_string())
+        {
             return super::copies::execute(self.store.clone(), lease, stop).await;
         }
         let cancel = Cancellation::new();
         let owner = lease.clone();
         let check = self.watch_job(owner, &mut stop);
         let work = async {
+            if zeekagent_storage::conversations::JOB_KINDS.contains(&lease.kind.as_str()) {
+                let req = call(&self.store, "runSessionJob");
+                return zeekagent_storage::conversations::run_job(&self.store, req, lease, &cancel)
+                    .await;
+            }
             if lease.kind == "mcp_connection" {
                 let req = call(&self.store, "runMcpConnection");
                 return zeekagent_storage::configuration::mcp_job(&self.store, req, lease, &cancel)
                     .await;
+            }
+            if zeekagent_storage::memory::JOB_KINDS.contains(&lease.kind.as_str()) {
+                let _slot = if lease.kind == "index_rebuild"
+                    && lease.payload["index_name"] == "memory_keyword"
+                {
+                    None
+                } else {
+                    Some(
+                        self.models
+                            .acquire()
+                            .await
+                            .map_err(|_| Error::unavailable())?,
+                    )
+                };
+                return zeekagent_storage::memory::execute_job(
+                    self.store.clone(),
+                    lease,
+                    cancel.clone(),
+                )
+                .await
+                .map(|_| ());
             }
             let _slot = self
                 .models
                 .acquire()
                 .await
                 .map_err(|_| Error::unavailable())?;
-            inference::execute_job(self.store.clone(), lease, cancel.clone())
-                .await
-                .map(|_| ())
+            if inference::COORDINATION_JOBS.contains(&lease.kind.as_str()) {
+                inference::coordinate(self.store.clone(), lease, cancel.clone())
+                    .await
+                    .map(|_| ())
+            } else {
+                inference::execute_job(self.store.clone(), lease, cancel.clone())
+                    .await
+                    .map(|_| ())
+            }
         };
         tokio::pin!(work);
         tokio::select! {
@@ -155,6 +189,7 @@ pub async fn open(
         .and_then(|n| usize::try_from(n).ok())
         .ok_or_else(Error::unavailable)?;
     let models = Arc::new(Semaphore::new(capacity));
+    zeekagent_storage::memory::install_model_limiter(&store, models.clone())?;
     let run_capacity = settings["limits"]["concurrent_runs"]
         .as_u64()
         .and_then(|n| usize::try_from(n).ok())
@@ -177,11 +212,32 @@ pub async fn open(
         kinds: PROVIDER_JOBS,
     })];
     queues.push(Arc::new(Jobs {
+        store: store.clone(),
+        models: models.clone(),
+        changes: controls.clone(),
+        capacity,
+        kinds: inference::COORDINATION_JOBS,
+    }));
+    queues.push(Arc::new(Jobs {
+        store: store.clone(),
+        models: models.clone(),
+        changes: controls.clone(),
+        capacity,
+        kinds: zeekagent_storage::memory::JOB_KINDS,
+    }));
+    queues.push(Arc::new(Jobs {
         changes: controls.clone(),
         store: store.clone(),
         models: models.clone(),
         capacity: run_capacity,
         kinds: &["mcp_connection"],
+    }));
+    queues.push(Arc::new(Jobs {
+        changes: controls.clone(),
+        store: store.clone(),
+        models: models.clone(),
+        capacity: run_capacity,
+        kinds: zeekagent_storage::conversations::JOB_KINDS,
     }));
     #[cfg(windows)]
     queues.push(Arc::new(Jobs {
@@ -194,6 +250,13 @@ pub async fn open(
     Ok(async move {
         let (stopping, _) = watch::channel(*shutdown.borrow());
         let mut services = tokio::task::JoinSet::new();
+        let service = store.clone();
+        let close = stopping.subscribe();
+        services.spawn(async move {
+            zeekagent_storage::hyper::drive(service, close)
+                .await
+                .map_err(Fault::Store)
+        });
         let close = stopping.subscribe();
         services.spawn(async move {
             zeekagent_storage::configuration::watch_mcp(store, close)

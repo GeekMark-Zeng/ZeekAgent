@@ -11,12 +11,127 @@ pub(super) fn supported(kind: &str) -> bool {
             | "model_discovery"
             | "working_copy"
             | "session_title"
+            | "workflow_conversion"
+            | "session_delete"
+            | "fork"
+            | "changeset"
+            | "share"
+            | "export"
             | "mcp_connection"
+            | "memory_extraction"
+            | "index_rebuild"
+            | "installation"
             | "hyper_coordination"
             | "hyper_conversation"
             | "hyper_review"
             | "hyper_experience"
     )
+}
+
+pub(super) fn resource_matches(
+    kind: &str,
+    payload: &Value,
+    run: Option<&str>,
+    policy: &str,
+) -> bool {
+    let id = |key: &str| payload[key].as_str().is_some_and(|s| !s.trim().is_empty());
+    let standalone =
+        run.is_none() && payload["run_id"].is_null() && payload["session_id"].is_null();
+    match kind {
+        "changeset" => {
+            policy == "restart"
+                && run.is_none()
+                && id("session_id")
+                && id("workspace_id")
+                && id("working_copy_id")
+                && id("changeset_id")
+                && id("base_snapshot_id")
+                && id("proposal_snapshot_id")
+                && (payload["refresh_target_base"] == true) == id("refreshed_snapshot_id")
+        }
+        "workflow_conversion" => {
+            policy == "restart"
+                && run.is_none()
+                && payload["run_id"].is_null()
+                && id("session_id")
+                && id("source_digest")
+                && payload["permission_revision"].is_u64()
+                && payload["configuration"]["model_ref"].is_string()
+                && payload["configuration"]["workspace_id"] == payload["workspace_id"]
+                && payload["sources"]
+                    .as_array()
+                    .is_some_and(|rows| !rows.is_empty())
+                && matches!(payload["target"].as_str(), Some("graph" | "yaml"))
+        }
+        "export" => {
+            policy == "restart"
+                && run.is_none()
+                && id("artifact_id")
+                && id("session_id")
+                && payload["document"]["session"]["id"] == payload["session_id"]
+                && payload["document"]["session"]["workspace_id"] == payload["workspace_id"]
+                && matches!(
+                    payload["options"]["format"].as_str(),
+                    Some("json" | "html" | "markdown")
+                )
+        }
+        "share" => {
+            policy == "reconcile"
+                && run.is_none()
+                && id("session_id")
+                && id("credential_ref")
+                && payload["preview"]["files"].is_array()
+                && payload["credential_revision"].is_u64()
+        }
+        "fork" => {
+            policy == "restart"
+                && run.is_none()
+                && id("session_id")
+                && id("preview_id")
+                && payload["run_id"].is_null()
+                && ((payload["workspace_id"].is_null() && payload["working_copy_id"].is_null())
+                    || (id("workspace_id") && id("working_copy_id")))
+        }
+        "session_delete" => {
+            policy == "restart"
+                && run.is_none()
+                && id("session_id")
+                && payload["run_id"].is_null()
+                && payload["workspace_id"].is_null()
+        }
+        "memory_extraction" => {
+            policy == "restart"
+                && id("session_id")
+                && id("source_digest")
+                && run.is_some()
+                && run == payload["run_id"].as_str()
+                && payload["configuration"].is_object()
+                && payload["messages"].is_array()
+                && payload["sources"].is_array()
+        }
+        "index_rebuild" => {
+            policy == "restart"
+                && standalone
+                && matches!(
+                    payload["index_name"].as_str(),
+                    Some("memory_keyword" | "memory_semantic")
+                )
+                && ((payload["scope"] == "workspace" && id("workspace_id"))
+                    || (payload["scope"] == "user" && payload["workspace_id"].is_null()))
+                && (payload["sources"].is_null()
+                    || payload["sources"].as_array().is_some_and(|items| {
+                        items.iter().all(|v| {
+                            v.as_array().is_some_and(|p| p.len() == 2)
+                                && v[0].is_string()
+                                && v[1].as_u64().is_some_and(|version| version > 0)
+                        })
+                    }))
+        }
+        "installation" => {
+            policy == "restart" && standalone && id("plan_id") && id("approved_digest")
+        }
+        _ => true,
+    }
 }
 
 pub(super) fn hyper_matches(
@@ -52,7 +167,11 @@ pub(super) fn hyper_matches(
 
 pub(super) fn event(db: &Connection, req: &Call, snapshot: &Value, payload: &Value) -> Result<()> {
     let id = field(snapshot, "id")?;
-    super::copies::sync_job(db, req, snapshot, payload)?;
+    if snapshot["kind"] == "changeset" {
+        super::changesets::sync(db, req, snapshot, payload)?;
+    } else {
+        super::copies::sync_job(db, req, snapshot, payload)?;
+    }
     let mut fact = json!({
         "job_id":id,"kind":snapshot["kind"],"attempts":snapshot["attempts"],"updated_at":snapshot["updated_at"],
         "version":snapshot["version"],"status":snapshot["status"],"result_url":null
@@ -99,6 +218,7 @@ pub fn enqueue_job(
     if !payload.is_object()
         || !matches!(recovery_policy, "restart" | "reconcile")
         || !supported(kind)
+        || !resource_matches(kind, &payload, run_id, recovery_policy)
         || !hyper_matches(kind, &payload, run_id, None)
     {
         return Err(Error::invalid("Invalid job type or recovery policy."));
@@ -161,7 +281,19 @@ pub fn enqueue_job(
          SELECT ?1,1,?2,?2,coalesce(max(ordinal),0)+1,?3,'queued',?4,0,?5,?6,?7 FROM zeek_jobs",
         params![id,req.now,kind,run_id,recovery_policy,payload.to_string(),snapshot.to_string()]
     )?;
-    visible_job(db, &id)?;
+    if kind == "session_delete" {
+        if !db
+            .prepare_cached(
+                "SELECT 1 FROM zeek_sessions WHERE id=? AND deletion_job_id IS NULL
+            AND purged_at IS NULL",
+            )?
+            .exists([field(&payload, "session_id")?])?
+        {
+            return Err(conflict("The session already has a cleanup owner."));
+        }
+    } else {
+        visible_job(db, &id)?;
+    }
     event(db, req, &snapshot, &payload)?;
     Ok(
         json!({"job_id":id,"status":"queued","operation_id":null,"links":{"job":format!("/api/v1/jobs/{id}")}}),

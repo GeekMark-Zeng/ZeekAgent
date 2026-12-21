@@ -220,6 +220,10 @@ fn publication(db: &Connection, run_id: &str, version: &str) -> Result<Value> {
 }
 
 pub fn require_pass(db: &Connection, run_id: &str, version: &str) -> Result<()> {
+    passed_document(db, run_id, version).map(|_| ())
+}
+
+pub(crate) fn passed_document(db: &Connection, run_id: &str, version: &str) -> Result<Value> {
     let doc = publication(db, run_id, version)?;
     if doc["status"] != "passed"
         || doc["decision"]["next"] != "complete"
@@ -229,7 +233,7 @@ pub fn require_pass(db: &Connection, run_id: &str, version: &str) -> Result<()> 
     {
         return Err(conflict());
     }
-    Ok(())
+    Ok(doc)
 }
 
 pub fn markdown(db: &Connection, run_id: &str, version: &str) -> Result<String> {

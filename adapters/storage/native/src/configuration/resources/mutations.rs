@@ -42,6 +42,13 @@ fn existing<'a>(rows: &'a Entries, id: Option<&str>, req: &Call) -> Result<&'a E
 
 fn require_unused(db: &Connection, row: &Entry) -> Result<()> {
     let id = row.id();
+    crate::workflows::require_unused(db, &row.kind, id)?;
+    if row.kind == "mcp" {
+        let mut tools = db.prepare_cached("SELECT id FROM zeek_mcp_tools WHERE server_id=?")?;
+        for tool in tools.query_map([id], |r| r.get::<_, String>(0))? {
+            crate::workflows::require_unused(db, "mcp_tool", &tool?)?;
+        }
+    }
     let mut active = db.prepare_cached(
         "SELECT 1 FROM zeek_runs r JOIN zeek_config_snapshots c ON c.id=r.config_snapshot_id
          JOIN json_tree(c.snapshot_json) node ON node.key='id'
@@ -285,10 +292,18 @@ pub(super) async fn write(
             })
             .await;
     }
+    let removing = req
+        .operation
+        .starts_with("delete")
+        .then(|| id.clone())
+        .flatten();
     let (mut scope, items) = store
         .read(move |db| {
             let source = Scope::load(db, &root, owner.as_deref(), true)?;
             let prior = catalog::load(db, kind, owner.as_deref())?;
+            if let Some(id) = removing {
+                require_unused(db, prior.get(&id).ok_or_else(Error::missing)?)?;
+            }
             Ok((source, prior))
         })
         .await?;

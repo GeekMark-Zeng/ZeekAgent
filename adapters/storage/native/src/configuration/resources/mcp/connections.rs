@@ -268,3 +268,25 @@ pub(super) fn close(db: &Connection, req: &Call, server: &Value) -> Result<Reply
     save(db, req, version(server)?, &row, None)?;
     Ok(Reply::empty(204))
 }
+
+pub(crate) fn request_close_session(db: &Connection, req: &Call, session: &str) -> Result<()> {
+    if db.is_autocommit() {
+        return Err(conflict());
+    }
+    let entries = db
+        .prepare_cached(
+            "SELECT snapshot_json,server_version FROM zeek_mcp_connections
+        WHERE session_id=? AND status IN ('ready','idle','connecting')",
+        )?
+        .query_map([session], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (raw, revision) in entries {
+        let mut row: Value = serde_json::from_str(&raw)?;
+        next(req, &mut row)?;
+        row["status"] = json!("closing");
+        save(db, req, revision, &row, None)?;
+    }
+    Ok(())
+}

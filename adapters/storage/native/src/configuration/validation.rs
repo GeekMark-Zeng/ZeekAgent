@@ -37,8 +37,20 @@ fn collect(node: &Value, defs: &mut Value) -> Result<()> {
             }
         }
         Value::Object(map) => {
-            for item in map.values() {
-                collect(item, defs)?
+            for (keyword, item) in map {
+                match keyword.as_str() {
+                    // Literal instances can contain arbitrary keys, including
+                    // references belonging to a nested workflow document.
+                    "examples" | "example" | "default" | "enum" | "const" => (),
+                    // A property named "default" still contains a real schema.
+                    "properties" | "patternProperties" | "dependentSchemas" | "$defs"
+                    | "definitions" => {
+                        for schema in item.as_object().ok_or_else(Error::unavailable)?.values() {
+                            collect(schema, defs)?;
+                        }
+                    }
+                    _ => collect(item, defs)?,
+                }
             }
         }
         _ => (),
@@ -46,15 +58,19 @@ fn collect(node: &Value, defs: &mut Value) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn schema(name: &'static str) -> Result<Value> {
+    let schema = json!({"$ref":format!("#/components/schemas/{name}")});
+    let mut defs = json!({});
+    collect(&schema, &mut defs)?;
+    Ok(json!({"components":{"schemas":defs},"allOf":[schema]}))
+}
+
 fn contract(name: &'static str) -> Result<Arc<jsonschema::Validator>> {
     let mut cache = SCHEMAS.lock().map_err(|_| Error::unavailable())?;
     if let Some(v) = cache.get(name) {
         return Ok(v.clone());
     }
-    let schema = json!({"$ref":format!("#/components/schemas/{name}")});
-    let mut defs = json!({});
-    collect(&schema, &mut defs)?;
-    let check = json!({"components":{"schemas":defs},"allOf":[schema]});
+    let check = schema(name)?;
     let validator = Arc::new(
         jsonschema::options()
             .with_draft(jsonschema::Draft::Draft202012)
@@ -65,7 +81,7 @@ fn contract(name: &'static str) -> Result<Arc<jsonschema::Validator>> {
     Ok(validator)
 }
 
-pub(super) fn check(name: &'static str, value: &Value) -> Result<()> {
+pub(crate) fn check(name: &'static str, value: &Value) -> Result<()> {
     if !contract(name)?.is_valid(value) {
         return Err(invalid("The configuration does not satisfy its schema.")
             .details(json!({"schema":name})));

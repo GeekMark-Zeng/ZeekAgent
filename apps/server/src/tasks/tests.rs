@@ -185,6 +185,139 @@ async fn scope_decision_persists_across_two_calls_without_an_extra_model_exchang
     .await
 }
 
+struct WorkflowHost<'a>(&'a Store, AtomicUsize);
+
+impl TaskHost for WorkflowHost<'_> {
+    fn tools(&self, _: &Lease) -> BTreeSet<String> {
+        ["read_file", "write_file"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+    async fn snapshot(&self, _: Arc<Lease>) -> Result<String> {
+        panic!("A workflow model does not mint a private workspace.")
+    }
+    async fn generate(
+        &self,
+        lease: Arc<Lease>,
+        actor: &str,
+        request: &ModelRequest,
+        _: &str,
+        _: &Cancellation,
+    ) -> Result<ModelResponse> {
+        let id = actor.to_owned();
+        self.0
+            .read(move |db| {
+                let binding = zeekagent_storage::workflows::actor_binding(db, &lease, &id)?
+                    .ok_or_else(invalid)?;
+                assert_eq!(binding["model_ref"], "fixture/model");
+                assert!(delegations::guard(db, &lease, &id, "read_file").is_ok());
+                assert!(delegations::guard(db, &lease, &id, "write_file").is_err());
+                Ok(())
+            })
+            .await?;
+        assert_eq!(
+            request
+                .tools
+                .iter()
+                .map(|x| x.name.as_str())
+                .collect::<Vec<_>>(),
+            ["read_file"]
+        );
+        let attempt = self.1.fetch_add(1, Ordering::SeqCst);
+        let tool_calls = if attempt == 0 {
+            vec![ToolCall {
+                call_id: "no".into(),
+                name: "write_file".into(),
+                arguments: json!({"path":"test.txt","content":"denied"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            }]
+        } else {
+            assert!(matches!(
+                request.messages.last(),
+                Some(Message::Tool { failed: true, .. })
+            ));
+            vec![]
+        };
+        Ok(ModelResponse {
+            response_id: None,
+            text: json!({"text":"node result"}).to_string(),
+            reasoning_summary: String::new(),
+            usage: Default::default(),
+            completion: Completion::Completed { tool_calls },
+        })
+    }
+    async fn inspect(
+        &self,
+        _: Arc<Lease>,
+        _: &str,
+        _: &ToolCall,
+        _: &str,
+        _: &Cancellation,
+    ) -> Result<Value> {
+        panic!("The workflow must filter tools before calling the effect host.")
+    }
+}
+
+#[tokio::test]
+async fn workflow_dispatches_a_pinned_agent_and_rejects_undeclared_tools() {
+    use zeekagent_storage::{RequestKey, providers, workflows};
+    let dir = tempfile::tempdir().unwrap();
+    let database = Store::open(dir.path().join("profile")).await.unwrap();
+    let store = &database;
+    let outcome:Result<()>=async{
+        let mut provider=call(store,"createProvider");
+        provider.body=json!({"write_scope":{"scope":"user"},"enabled":true,"definition":{
+            "name":"fixture","protocol":"openai_chat","base_url":"http://127.0.0.1:1/v1",
+            "model_profiles":[{"name":"model","vision":false,"tool_calling":true,
+                "structured_output":false,"context_window_tokens":32000,"max_output_tokens":4096}]}})
+        ;
+        let key=RequestKey::new("POST","createProvider","provider",&provider)?;
+        providers::dispatch(store,provider,Some(key)).await?;
+        let now=call(store,"seed").now;
+        store.write(move|db|{
+            db.execute("INSERT INTO zeek_sessions(id,version,created_at,updated_at,title,permission_level,execution_mode)
+                VALUES('workflow',1,?1,?1,'Workflow','workspace_readonly','trusted_local')",[now])?;
+            Ok(())
+        }).await?;
+        let input=json!({"type":"object","properties":{"topic":{"type":"string"}},"required":["topic"]});
+        let output=json!({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]});
+        let mut create=call(store,"createWorkflow");
+        create.body=json!({"write_scope":{"scope":"user"},"enabled":true,"name":"Read","document":{
+            "schema_version":"zeek.workflow/1","id":"reader","version":"1","state_schema":{"type":"object"},
+            "initial_state":{},"input_schema":input,"output_schema":output,"entry":"read",
+            "nodes":{"read":{"type":"agent","agent_ref":"zeekagent","model_ref":"fixture/model",
+                "tools":["read_file"],"prompt":"Read the supplied value.","input_schema":input,
+                "output_schema":output,"bindings":{"topic":{"from":"/input/topic"}}}},
+            "edges":[{"from":"read","to":"END"}],"output_bindings":{"text":{"from":"/nodes/read/output/text"}}
+        }});
+        let key=RequestKey::new("POST","createWorkflow","create",&create)?;
+        let source=workflows::dispatch(store,create,Some(key)).await?.body;
+        let mut run=call(store,"runWorkflow");
+        run.path.insert("workflow_id".into(),source["id"].as_str().unwrap().into());
+        run.body=json!({"input":{"topic":"demo"},"session_id":"workflow","version_id":source["current_version_id"]});
+        let key=RequestKey::new("POST","runWorkflow","run",&run)?;
+        let accepted=workflows::dispatch(store,run,Some(key)).await?.body;
+        let req=call(store,"claim");
+        let owner=store.write(move|db|execution::claim(db,&req,"workflow",execution::Limits::new(5)))
+            .await?.ok_or_else(invalid)?;
+        assert_eq!(accepted["run_id"],owner.run_id);
+        let host=WorkflowHost(store,AtomicUsize::new(0));
+        workflow(&host,store,Arc::new(owner),&Cancellation::new()).await?;
+        assert_eq!(host.1.load(Ordering::SeqCst),2);
+        store.read(move|db|{
+            let status:String=db.query_row("SELECT status FROM zeek_runs WHERE id=?",
+                [accepted["run_id"].as_str()],|r|r.get(0))?;
+            assert_eq!(status,"succeeded");
+            Ok(())
+        }).await
+    }.await;
+    database.shutdown().await.unwrap();
+    outcome.unwrap()
+}
+
 #[tokio::test]
 async fn a_definitive_model_failure_seals_the_scope_invocation_with_writes_still_blocked() {
     workspace_mode("workspace_full","standard",false,async|fixture,owner,parent|{

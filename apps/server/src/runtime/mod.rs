@@ -108,10 +108,21 @@ impl Runs {
     }
 
     async fn run(&self, owner: Arc<Lease>, stop: &Cancellation) -> Result<()> {
+        #[cfg(windows)]
+        if owner.configuration["workflow"].is_object() {
+            return crate::tasks::workflow(self, &self.store, owner, stop).await;
+        }
         let frame = journal::open(&self.store, owner).await?;
         #[cfg(windows)]
         if frame.owner.configuration["harness"]["mode"] == "standard" {
             let source = frame.invocation.clone();
+            // Resolve a managed turn's action constraints before parallel
+            // planning. Child proposals must inherit the same write ceiling.
+            if frame.owner.run["execution_limit"].is_object() && frame.cursor.step() == Step::Model
+            {
+                crate::tasks::resolve_scope(self, &self.store, frame.owner.clone(), &source, stop)
+                    .await?;
+            }
             return crate::tasks::drive(
                 self,
                 &self.store,

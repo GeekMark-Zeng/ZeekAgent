@@ -30,6 +30,20 @@ pub(crate) trait TaskHost: Send + Sync {
         key: &str,
         cancel: &Cancellation,
     ) -> impl Future<Output = Result<Value>> + Send;
+    fn mcp(
+        &self,
+        _lease: Arc<Lease>,
+        _invocation: &str,
+        _request: &Value,
+        _key: &str,
+        _cancel: &Cancellation,
+    ) -> impl Future<Output = Result<Option<Value>>> + Send {
+        std::future::ready(Err(Error::new(
+            403,
+            "permission_denied",
+            "This workflow host has no authorized MCP connection.",
+        )))
+    }
 }
 
 fn invalid() -> Error {
@@ -41,7 +55,9 @@ fn invalid() -> Error {
 }
 
 mod scope;
+mod workflow;
 pub(crate) use scope::{needs_scope, resolve_scope};
+pub(crate) use workflow::workflow;
 mod children;
 #[cfg(test)]
 mod tests;

@@ -263,6 +263,12 @@ async fn invoke(
             json!({"running_settings":app.running,"service_limits":app.running["limits"]});
         return zeekagent_storage::configuration::dispatch(&app.store, call, key).await;
     }
+    if zeekagent_storage::workflows::OPERATIONS.contains(&call.operation.as_str()) {
+        return zeekagent_storage::workflows::dispatch(&app.store, call, key).await;
+    }
+    if zeekagent_storage::memory::OPERATIONS.contains(&call.operation.as_str()) {
+        return zeekagent_storage::memory::dispatch(&app.store, call, key).await;
+    }
     if zeekagent_storage::providers::OPERATIONS.contains(&call.operation.as_str()) {
         call.prepared = json!({"service_limits":app.running["limits"]});
         return zeekagent_storage::providers::dispatch(&app.store, call, key).await;
@@ -272,7 +278,7 @@ async fn invoke(
     if let Some(key) = key {
         let (call, key) = if matches!(
             call.operation.as_str(),
-            "createSessionFromMessage" | "createTurn"
+            "createSessionFromMessage" | "createTurn" | "retryTurn"
         ) {
             match zeekagent_storage::conversations::refresh_for_admission(&app.store, call, key)
                 .await?

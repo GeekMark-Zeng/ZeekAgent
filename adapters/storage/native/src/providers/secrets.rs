@@ -7,16 +7,40 @@ use zeekagent_credentials::{
 use super::{changed, credentials::NewCredential, forbidden, workspace};
 use crate::{Error, Result};
 
+pub(crate) fn github_credential(db: &Connection, id: &str, owner: Option<&str>) -> Result<i64> {
+    let value = Credential::require(db, id, Kind::GithubToken, owner)?;
+    i64::try_from(value.revision).map_err(|_| unavailable())
+}
+
+pub(crate) async fn resolve_github_token(
+    store: &crate::Store,
+    id: &str,
+    workspace: Option<&str>,
+    version: i64,
+) -> Result<zeroize::Zeroizing<String>> {
+    let id = id.to_string();
+    let workspace = workspace.map(String::from);
+    let record = store
+        .read(move |db| {
+            let current = Credential::require(db, &id, Kind::GithubToken, workspace.as_deref())?;
+            current.check_revision(version.try_into().map_err(|_| unavailable())?)?;
+            Ok(current)
+        })
+        .await?;
+    tokio::task::spawn_blocking(move || record.open()?.into_token().map_err(|_| unavailable()))
+        .await
+        .map_err(|_| unavailable())?
+}
+
 /// Activation-only check. Never called by history ingestion or startup.
 /// Avoid holding a write transaction while consulting the operating system.
 pub(crate) fn verify_history_credentials(db: &Connection) -> Result<()> {
     if !db.is_autocommit() {
         return Err(unavailable());
     }
-    let ids = db
-        .prepare_cached("SELECT id FROM zeek_credentials WHERE revoked_at IS NULL ORDER BY id")?
-        .query_map([], |row| row.get::<_, String>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let ids=db.prepare_cached("SELECT id FROM zeek_credentials WHERE revoked_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM zeek_detached_credentials d WHERE d.id=zeek_credentials.id) ORDER BY id")?
+        .query_map([],|row|row.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
     for id in ids {
         let item = Credential::load(db, &id).map_err(|_| unavailable())?;
         drop(item.open().map_err(|_| unavailable())?);
@@ -96,7 +120,9 @@ impl McpCredential {
 impl Credential {
     pub fn load(db: &Connection, id: &str) -> Result<Self> {
         let row = db.query_row(
-            "SELECT c.version,c.workspace_id,c.kind,c.revoked_at IS NOT NULL,c.snapshot_json,c.source,c.key_id,
+            "SELECT c.version,c.workspace_id,c.kind,
+                    c.revoked_at IS NOT NULL OR EXISTS(SELECT 1 FROM zeek_detached_credentials d WHERE d.id=c.id),
+                    c.snapshot_json,c.source,c.key_id,
                     c.env_var,c.ciphertext,c.format_version,ifnull(v.initialized,0),c.scope
              FROM zeek_credentials c LEFT JOIN zeek_credential_vault v ON v.key_id=c.key_id
              WHERE c.id=?",

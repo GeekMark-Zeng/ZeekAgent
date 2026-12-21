@@ -2,6 +2,7 @@
 //! credentials, task permissions or exemptions from current tool authorization.
 mod agents;
 mod catalog;
+mod completion;
 mod mcp;
 mod mutations;
 mod selection;
@@ -10,13 +11,15 @@ mod skills;
 pub(super) use agents::identity as agent_identity;
 pub(crate) use mcp::McpSessions;
 pub use mcp::bind_mcp;
+pub use mcp::install_address;
 #[cfg(windows)]
 pub use mcp::install_mcp_sandbox;
+pub(crate) use mcp::request_close_session;
 pub use mcp::watch_mcp;
 pub use mcp::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
 pub(super) use mcp::{prune as prune_mcp, recover as recover_mcp};
 pub(crate) use selection::attach;
-pub use selection::{allowed_tools, selected_skills, verify_selection};
+pub use selection::{allowed_tools, selected_skills, use_skill, verify_selection};
 
 use super::{
     Change, Scope, conflict, files, forbidden, invalid, journal, too_large, validation, yaml,
@@ -310,7 +313,27 @@ pub(super) fn publish(db: &Connection, req: &Call) -> Result<Reply> {
     mutations::publish(db, req)
 }
 
+pub(super) fn relocate(db: &Connection, req: &Call, workspace: &str) -> Result<()> {
+    for kind in ["agent", "skill", "mcp"] {
+        let entries = catalog::load(db, kind, Some(workspace))?;
+        for old in entries
+            .values()
+            .filter(|entry| entry.owner == workspace && !entry.deleted)
+        {
+            let mut row = old.clone();
+            row.deleted = true;
+            row.enabled = Some(false);
+            row.prepare(Some(old), &req.now)?;
+            row.publish(db, req)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if req.operation == "getCatalog" {
+        return completion::dispatch(store, req).await;
+    }
     if req.operation.contains("Mcp") && !req.operation.contains("McpServer") {
         return mcp::dispatch(store, req, key).await;
     }

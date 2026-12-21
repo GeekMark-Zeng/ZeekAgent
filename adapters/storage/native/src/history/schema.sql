@@ -27,6 +27,16 @@ CREATE TABLE zeek_history_graph(
     source BLOB NOT NULL
 ) STRICT;
 CREATE INDEX ix_history_graph_owner ON zeek_history_graph(owner,namespace,resource_id,kind);
+-- Resolve retired private rows without parsing an entire multi-gigabyte
+-- imported history while holding the writer.
+CREATE TABLE zeek_history_owners(
+    identity TEXT NOT NULL,
+    table_name TEXT NOT NULL,
+    ordinal INTEGER NOT NULL,
+    PRIMARY KEY(identity,table_name,ordinal),
+    FOREIGN KEY(table_name,ordinal) REFERENCES zeek_history_rows(table_name,ordinal) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX ix_history_owner_row ON zeek_history_owners(table_name,ordinal);
 CREATE TABLE zeek_history_objects(
     path TEXT PRIMARY KEY,
     size INTEGER NOT NULL CHECK(size>=0),

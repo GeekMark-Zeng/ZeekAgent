@@ -198,6 +198,7 @@ impl References {
 }
 
 pub(super) fn require_unused(db: &Connection, provider: &Provider) -> Result<()> {
+    crate::workflows::require_unused(db, "provider", &provider.id)?;
     let references = References::inspect(db, provider, None)?;
     if !references.blockers.is_empty() {
         return Err(conflict("Current resources still reference this provider.")

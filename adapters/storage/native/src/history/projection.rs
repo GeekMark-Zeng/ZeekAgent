@@ -33,6 +33,14 @@ const DIRECT: &[&str] = &[
     "zeek_messages",
     "zeek_message_versions",
     "zeek_session_messages",
+    "zeek_fork_anchors",
+    "zeek_copy_snapshot_cursors",
+    "zeek_fork_previews",
+    "zeek_share_previews",
+    "zeek_replay_previews",
+    "zeek_development_baselines",
+    "zeek_changesets",
+    "zeek_changeset_files",
     "zeek_invocations",
     "zeek_attempts",
     "zeek_message_streams",
@@ -54,7 +62,7 @@ const DIRECT: &[&str] = &[
 
 fn expression(table: &str, field: &str) -> Option<String> {
     match (table,field) {
-        ("zeek_sessions","permission_revision")|("zeek_session_messages","link_seq")
+        ("zeek_sessions","permission_revision")|("zeek_session_messages","link_seq"|"context_visible")
             |("zeek_message_versions","token_count")=>None,
         ("zeek_operations","created_at"|"updated_at"|"generation")=>
             Some(format!("json_extract(json_extract(entity_json,'$.snapshot_json'),'$.{field}')")),
@@ -325,14 +333,36 @@ pub(super) fn materialize(
             .map_err(|_| invalid().details(json!({"check":"legacy_table","table":table})))?;
     }
     idempotency(db)?;
+    db.execute("UPDATE zeek_sessions AS s SET context_revision=(
+         SELECT max(c.version) FROM zeek_contexts c WHERE c.session_id=s.id
+       ) WHERE EXISTS(SELECT 1 FROM zeek_contexts c WHERE c.session_id=s.id AND c.version>s.context_revision)",[])?;
+    // Old forks kept all visible rows. Only a verified parent link and
+    // immutable main-agent version may reenter an inherited model context.
+    if db.execute(
+        "UPDATE zeek_session_messages AS l SET context_visible=0 WHERE l.inherited_from IS NOT NULL
+          AND NOT EXISTS(
+            SELECT 1 FROM zeek_sessions s JOIN zeek_messages m ON m.id=l.message_id
+             JOIN zeek_message_versions v ON m.id=v.message_id AND v.version=l.frozen_version
+             JOIN zeek_retention_pins p ON p.owner_kind='session' AND p.owner_id=s.id
+                AND p.target_kind='message_version' AND p.target_id=m.id||':'||v.version
+             WHERE s.id=l.session_id AND s.parent_session_id=l.inherited_from
+               AND json_extract(v.snapshot_json,'$.id')=m.id
+               AND json_extract(v.snapshot_json,'$.session_id')=m.owner_session_id
+               AND json_extract(v.snapshot_json,'$.version')=l.frozen_version
+               AND (m.invocation_id IS NULL OR EXISTS(SELECT 1 FROM zeek_invocations i WHERE i.id=m.invocation_id))
+          )",[]
+    )?>0{blockers.insert("unverifiable_fork_context".into());}
+    db.execute("UPDATE zeek_session_messages SET context_visible=0 WHERE inherited_from IS NOT NULL
+        AND message_id IN (SELECT m.id FROM zeek_messages m JOIN zeek_invocations i ON m.invocation_id=i.id
+                            WHERE i.parent_id IS NOT NULL)",[])?;
     roots(db, manifest, profile, &mut blockers)?;
     blockers.extend(crate::configuration::import_history(db, profile)?);
     blockers.extend(crate::delegations::import_history(db)?);
+    blockers.extend(crate::workflows::import_history(db, profile)?);
+    blockers.extend(crate::memory::import_history(db)?);
     for (prefix, issue) in [
         ("zeek_hyper_", "coordination_history_requires_review"),
         ("zeek_workspace_purpose_", "purpose_history_requires_review"),
-        ("zeek_workflow_", "workflow_history_requires_review"),
-        ("zeek_memory_", "memory_history_requires_review"),
         ("zeek_plugin_", "plugin_history_requires_review"),
     ] {
         if manifest

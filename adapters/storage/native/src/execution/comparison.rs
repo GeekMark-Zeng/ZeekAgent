@@ -264,7 +264,10 @@ fn bounded(left: &[&str], right: &[&str]) -> bool {
     true
 }
 
-fn compare<'a, 'b>(a: &'b [&'a str], b: &'b [&'a str]) -> Option<TextDiff<'a, 'a, 'b, str>> {
+pub(super) fn compare<'a, 'b>(
+    a: &'b [&'a str],
+    b: &'b [&'a str],
+) -> Option<TextDiff<'a, 'a, 'b, str>> {
     if !bounded(a, b) {
         return None;
     }

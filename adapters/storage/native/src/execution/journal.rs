@@ -91,15 +91,19 @@ pub fn begin_invocation(
 ) -> Result<Registered> {
     let run = Run::leased(db, req, lease)?;
     run.current_authority(db)?;
+    let selected = if spec.kind == "workflow" && spec.parent_id.is_some() {
+        spec.model_ref == crate::workflows::expected_model(db, lease, &spec.execution_key)?
+    } else {
+        spec.model_ref
+            .as_ref()
+            .is_none_or(|model| run.config["model_ref"] == *model)
+    };
     if !key_valid(&spec.execution_key)
         || !matches!(
             spec.kind.as_str(),
             "main_agent" | "workflow" | "subagent" | "command_check"
         )
-        || spec
-            .model_ref
-            .as_ref()
-            .is_some_and(|m| run.config["model_ref"] != *m)
+        || !selected
     {
         return Err(Error::invalid("Invalid agent execution binding."));
     }
@@ -289,7 +293,10 @@ pub fn begin_attempt(
             .as_deref()
             .or_else(|| own["model_ref"].as_str())
             .ok_or_else(mismatch)?;
-        if run.config["model_ref"] != selected {
+        let pinned = crate::workflows::actor_binding(db, lease, &spec.invocation_id)?;
+        if pinned.as_ref().unwrap_or(&run.config)["model_ref"] != selected
+            || own["model_ref"] != selected
+        {
             return Err(mismatch());
         }
         Some(selected)

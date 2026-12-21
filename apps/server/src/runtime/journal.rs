@@ -37,7 +37,7 @@ fn phase(
 
 fn mandatory(db: &Connection, owner: &Lease) -> Result<bool> {
     let config = &owner.configuration;
-    let goal = config["verification_policy"]["strategy"] != "standard";
+    let goal = verification::live_policy(db, owner)?["strategy"] != "standard";
     let required: bool = db
         .prepare_cached(
             "SELECT json_array_length(snapshot_json,'$.acceptance_criteria')>0
@@ -114,7 +114,9 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
                         .map_err(|_| invalid())?
                 }
             };
-            cursor.formal |= formal;
+            if formal {
+                cursor.require_review();
+            }
             let mut frame = Frame {
                 owner,
                 invocation,
@@ -260,6 +262,11 @@ pub async fn deliver(
                 .is_none_or(|e| e.code == "dependency_conflict")
                 && boundary(db, &req, &mut frame)?
             {
+                save(db, &req, &frame)?;
+                return Ok(Some(frame));
+            }
+            if frame.cursor.step() == Step::Complete && mandatory(db, &frame.owner)? {
+                frame.cursor.require_review();
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
             }

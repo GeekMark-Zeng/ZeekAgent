@@ -18,12 +18,14 @@ members = [
     "core/delegation/native",
     "core/domain/native",
     "core/kernel/native",
+    "core/memory/native",
     "core/models",
     "core/runtime",
     "core/scheduler",
     "core/security/native",
     "core/tools",
     "core/verification/native",
+    "core/workflows/native",
     "harnesses/minimal/native",
     "harnesses/standard/native",
     "tooling/migration/native",
@@ -56,6 +58,7 @@ zeekagent-domain = { path = "core/domain/native" }
 zeekagent-context = { path = "core/context/native" }
 zeekagent-coordination = { path = "core/coordination/native" }
 zeekagent-kernel = { path = "core/kernel/native" }
+zeekagent-memory = { path = "core/memory/native" }
 zeekagent-tools = { path = "core/tools" }
 zeekagent-runtime = { path = "core/runtime" }
 zeekagent-minimal = { path = "harnesses/minimal/native" }
@@ -66,6 +69,7 @@ zeekagent-sandbox = { path = "adapters/sandbox/native" }
 zeekagent-processes = { path = "adapters/processes/native" }
 zeekagent-security = { path = "core/security/native" }
 zeekagent-verification = { path = "core/verification/native" }
+zeekagent-workflows = { path = "core/workflows/native" }
 zeekagent-delegation = { path = "core/delegation/native" }
 zeekagent-credentials = { path = "adapters/credentials/native" }
 zeekagent-mcp = { path = "adapters/mcp/native" }

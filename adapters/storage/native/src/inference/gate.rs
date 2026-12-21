@@ -179,7 +179,12 @@ impl Authority for Gate {
             Scope::Run { .. } => {
                 crate::configuration::refresh_resources(&self.store, workspace, None).await
             }
-            Scope::Job(job) if job.kind == "session_title" => {
+            Scope::Job(job)
+                if matches!(
+                    job.kind.as_str(),
+                    "session_title" | "memory_extraction" | "workflow_conversion"
+                ) =>
+            {
                 crate::configuration::refresh_resources(&self.store, workspace, None).await
             }
             _ => crate::configuration::refresh(&self.store, workspace).await,
@@ -201,7 +206,7 @@ impl Authority for Gate {
             scope.verify(db,&req)?;
             match &scope {
                 Scope::Run{lease,..}=>crate::configuration::verify_selection(db,&lease.configuration)?,
-                Scope::Job(job) if job.kind=="session_title"=>
+                Scope::Job(job) if matches!(job.kind.as_str(),"session_title"|"memory_extraction"|"workflow_conversion")=>
                     crate::configuration::verify_selection(db,&job.payload["configuration"])?,
                 _=>()
             }

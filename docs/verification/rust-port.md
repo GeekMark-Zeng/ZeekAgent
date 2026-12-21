@@ -105,3 +105,18 @@ With one main execution slot, two child tasks reached a test barrier concurrentl
 The [exporter](../../tooling/migration/profile_export.py) operates on isolated copies from `current-10` through `current-26`. The 25 export checks and 12 [cross-runtime cases](../../tooling/migration/native/tests/handoff.rs) cover every revision, answered questions, paused work, pending approvals and uncertain effects. Historical diffs still use sealed bytes after the workspace changes. Activation requires the reviewed digest and excludes unresolved effects.
 
 Cold backup and recovery passed five isolated checks, with three additional credential-binding checks. Restore rotates the database identity. Damaged archives and incorrect keys cannot replace live data. All rehearsals used disposable profiles. Daily storage remains on the original service.
+
+## G · Workspace and coordination execution
+
+### Runtime, storage and delivery
+
+A single isolated build passed 85 runtime, protocol and policy tests and 264 storage tests. One case initially failed because the isolated verification directory lacked the Windows executor. After staging the repository executable and checking its digest, the host rerun passed. The counts exclude three child processes spawned by workflow tests. Clippy checked all Rust workspace targets with warnings treated as errors.
+
+| Operation | Reproduction and verification |
+| --- | --- |
+| [Clear context](../../tests/compatibility/test_native_context.py) | Clear after dispatch. A late response stays with the original turn. The observed request remains accessible in history and the next request excludes the response. Deleting a recalled memory also prevents publishing a stale reply. |
+| [Dispatch and retry](../../tests/compatibility/test_native_coordination.py) | One transaction links a managed assignment, session, user message, permission ceiling and run. An explicit read-only request narrows a writable default. Retry replaces only the current run and leaves the earlier report bound to its original execution. |
+| Formal verification | Use the verifier’s source-to-observation mapping for both a standard submission with no model-supplied identifier and a Goal reviewer’s own reads. An unmatched quote remains blocked. Each valid closure has one final notification after restart. Stage and final notices add no model requests. |
+| Workflows and tools | Branches, types, approval and recovery are checked against the frozen version. A generated workflow remains a draft. Negative tests cover revocations, another assignment’s private results, invented file references and duplicate approvals. |
+
+These checks used local scripted responses, real SQLite and independent service processes. External model quality, cross-workspace handoffs and desktop cutover have separate acceptance criteria.

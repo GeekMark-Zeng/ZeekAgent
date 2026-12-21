@@ -1,10 +1,14 @@
 //! Transport authorization and reconciliation. The scheduler holds the model
 //! semaphore, never the SQLite writer, while waiting for the provider.
 pub mod context;
+mod coordination;
+pub use coordination::{COORDINATION_JOBS, coordinate};
 mod gate;
 mod jobs;
+pub(crate) mod memory;
 pub mod run;
 mod title;
+mod workflow;
 
 use std::sync::Arc;
 
@@ -55,6 +59,7 @@ pub fn usage(raw: &Usage) -> Value {
 #[derive(Clone)]
 enum Scope {
     Job(Arc<JobLease>),
+    Embedding(Arc<JobLease>, Arc<crate::memory::semantic::Batch>),
     Run {
         lease: Arc<Lease>,
         attempt_id: String,
@@ -65,28 +70,41 @@ enum Scope {
 impl Scope {
     fn owner(&self) -> Owner<'_> {
         match self {
-            Self::Job(l) => Owner::Job(l),
+            Self::Job(l) | Self::Embedding(l, _) => Owner::Job(l),
             Self::Run { lease, .. } => Owner::Run(lease),
         }
     }
     fn invocation(&self, op: &str) -> Result<Invocation> {
         let (session, generation) = match self {
-            Self::Job(lease) => (lease.job_id.clone(), lease.attempt),
+            Self::Job(lease) | Self::Embedding(lease, _) => (lease.job_id.clone(), lease.attempt),
             Self::Run { lease, .. } => (lease.session_id.clone(), lease.generation),
         };
         Ok(Invocation {
             session_id: Some(session),
-            workspace_id: self.owner().workspace().map(String::from),
+            workspace_id: match self {
+                Self::Embedding(..) => None,
+                _ => self.owner().workspace().map(String::from),
+            },
             operation_id: op.into(),
             generation: generation.try_into().map_err(|_| conflict())?,
         })
     }
     fn verify(&self, db: &Connection, req: &Call) -> Result<()> {
         match self {
+            Self::Embedding(_, batch) => batch.validate(db)?,
             Self::Job(l) => {
                 execution::validate_job_lease(db, req, l)?;
+                if l.kind == "memory_extraction" {
+                    crate::memory::jobs::verify_binding(db, l)?;
+                }
                 if l.kind == "session_title" {
                     title::binding(db, l)?;
+                }
+                if l.kind == "workflow_conversion" {
+                    workflow::binding(db, l)?;
+                }
+                if COORDINATION_JOBS.contains(&l.kind.as_str()) {
+                    crate::hyper::jobs::binding(db, l)?;
                 }
             }
             Self::Run {
@@ -101,6 +119,10 @@ impl Scope {
                        AND a.kind='model' AND a.status='running' AND i.status='running'"
                 )?.exists(params![attempt_id,lease.run_id,invocation_id,lease.generation])?{return Err(conflict());}
                 crate::delegations::verify_model(db, lease, invocation_id)?;
+                crate::memory::verify_recall(db, lease, attempt_id)?;
+                if lease.configuration["workflow"].is_object() {
+                    run::actor_binding(db, lease, invocation_id)?;
+                }
             }
         }
         Ok(())
@@ -112,13 +134,21 @@ impl Scope {
         binding: &Binding,
         purpose: Purpose,
     ) -> Result<Invocation> {
+        self.register_keyed(db, req, binding, purpose, "provider/job")
+    }
+    fn register_keyed(
+        &self,
+        db: &Connection,
+        req: &Call,
+        binding: &Binding,
+        purpose: Purpose,
+        key: &str,
+    ) -> Result<Invocation> {
         self.verify(db, req)?;
         let (key, invocation, context) = match self {
-            Self::Job(_) => (
-                "provider/job".to_string(),
-                None,
-                json!({"mode":"trusted_local"}),
-            ),
+            Self::Job(_) | Self::Embedding(..) => {
+                (key.to_string(), None, json!({"mode":"trusted_local"}))
+            }
             Self::Run {
                 lease,
                 attempt_id,

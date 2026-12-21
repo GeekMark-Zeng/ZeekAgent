@@ -108,7 +108,10 @@ pub fn capture_target(
     owner.validate(db, req, false)?;
     let permission = match owner {
         Owner::Run(lease) => Some(effective_permission(db, req, lease)?),
-        Owner::Job(job) if job.kind == "working_copy" && matches!(stage, CaptureStage::Current) => {
+        Owner::Job(job)
+            if matches!(job.kind.as_str(), "working_copy" | "fork")
+                && matches!(stage, CaptureStage::Current) =>
+        {
             return copy_target(db, req, job);
         }
         Owner::Job(job) if job.kind == "changeset" => None,
@@ -292,6 +295,15 @@ pub fn complete_capture(
         }
     } else {
         insert_snapshot(db, prepared)?;
+        if target.stage != "before" {
+            crate::conversations::forks::boundaries::confirm(
+                db,
+                &target.session_id,
+                &target.working_copy_id,
+                &target.snapshot_id,
+                &req.now,
+            )?;
+        }
         db.execute(
             "INSERT INTO zeek_capture_links(snapshot_id,working_copy_id,run_id,job_id,generation,operation_id,
                 stage,previous_id,owner_digest,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",

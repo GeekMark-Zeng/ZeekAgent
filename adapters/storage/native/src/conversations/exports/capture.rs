@@ -1,0 +1,159 @@
+//! Capture the bounded public record at one read snapshot. Never include
+//! private provider continuations, unrelated attempts or raw stream fragments.
+use std::collections::BTreeSet;
+
+use super::{limit, too_large};
+use crate::{
+    Call, Error, Result, artifacts,
+    conversations::{current, nonempty, parameter},
+};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+struct Reader {
+    remaining: u64,
+}
+
+impl Reader {
+    fn rows(&mut self, db: &Connection, sql: &str, session: &str) -> Result<Vec<Value>> {
+        let mut statement = db.prepare_cached(sql)?;
+        let mut rows = statement.query([session])?;
+        let mut values = vec![];
+        while let Some(item) = rows.next()? {
+            let raw = item
+                .get_ref(0)?
+                .as_str()
+                .map_err(|_| Error::unavailable())?;
+            self.remaining = self
+                .remaining
+                .checked_sub(raw.len() as u64)
+                .ok_or_else(too_large)?;
+            values.push(serde_json::from_str(raw)?);
+        }
+        Ok(values)
+    }
+}
+
+pub(super) fn collect(db: &Connection, req: &Call, options: &Value) -> Result<Value> {
+    let session = parameter(req, "session_id")?;
+    let model = current(db, "session", session)?;
+    let exports = crate::settings::read(db)?["exports"].clone();
+    let max = limit(&exports, "max_bytes")?;
+    let mut reader = Reader { remaining: max };
+    let detailed = options["include_subagent_details"] == true;
+    let images = options["include_images"] == true;
+    let documents = options["include_artifacts"] == true;
+    let format = nonempty(options, "format")?;
+    if !matches!(format, "markdown" | "json" | "html") {
+        return Err(Error::invalid("Invalid export format."));
+    }
+
+    let messages=reader.rows(db,
+        "SELECT v.snapshot_json FROM zeek_session_messages l
+           JOIN zeek_messages m ON m.id=l.message_id
+           JOIN zeek_message_versions v ON v.message_id=m.id AND v.version=coalesce(l.frozen_version,m.version)
+           WHERE l.session_id=? ORDER BY l.ordinal",session)?;
+    let mut refs = BTreeSet::new();
+    for message in &messages {
+        for block in message["content_blocks"]
+            .as_array()
+            .ok_or_else(Error::unavailable)?
+        {
+            if let Some(id) = block["artifact_id"].as_str() {
+                refs.insert(id.to_string());
+            }
+        }
+    }
+
+    let mut summaries = vec![];
+    let mut nested = BTreeSet::new();
+    let mut actors = reader.rows(
+        db,
+        "SELECT i.snapshot_json FROM zeek_invocations i JOIN zeek_runs r ON r.id=i.run_id
+         WHERE r.session_id=? ORDER BY i.created_at,i.ordinal",
+        session,
+    )?;
+    for invocation in &mut actors {
+        if let Some(ids) = invocation["artifact_ids"].as_array() {
+            refs.extend(ids.iter().filter_map(Value::as_str).map(str::to_owned));
+        }
+        if invocation["is_nested"] == true || !invocation["parent_id"].is_null() {
+            let id = nonempty(invocation, "id")?.to_string();
+            nested.insert(id.clone());
+            summaries.push(
+                json!({"invocation_id":id,"agent_ref":invocation["agent_ref"],
+                "status":invocation["status"],"summary":invocation["summary"]}),
+            );
+        }
+    }
+    // Inherited rows are already frozen. Do not join the parent session to
+    // reconstruct attempts or files created after the selected boundary.
+    let messages: Vec<Value> = messages
+        .into_iter()
+        .filter(|message| {
+            detailed
+                || message["invocation_id"]
+                    .as_str()
+                    .is_none_or(|id| !nested.contains(id))
+        })
+        .collect();
+    let mut document = json!({"schema_version":"1.0","captured_at":req.now,"session":model,
+        "messages":messages,"subagent_summaries":summaries});
+    if detailed {
+        document["invocations"] = Value::Array(actors);
+        document["attempts"] = Value::Array(reader.rows(
+            db,
+            "SELECT a.snapshot_json FROM zeek_attempts a JOIN zeek_runs r ON r.id=a.run_id
+                WHERE r.session_id=? ORDER BY a.created_at,a.ordinal",
+            session,
+        )?);
+        document["operations"] = Value::Array(reader.rows(
+            db,
+            "SELECT o.snapshot_json FROM zeek_operations o JOIN zeek_runs r ON r.id=o.run_id
+                WHERE r.session_id=? ORDER BY o.id",
+            session,
+        )?);
+    }
+    for row in db.prepare_cached(
+        "SELECT a.value FROM zeek_turns t,json_each(t.input_json,'$.attachments') a WHERE t.session_id=?1
+        UNION SELECT a.id FROM zeek_artifacts a
+         WHERE json_extract(a.snapshot_json,'$.origin.session_id')=?1
+           AND json_extract(a.snapshot_json,'$.origin.kind')='process'
+           AND json_extract(a.snapshot_json,'$.origin.complete')=1"
+    )?.query_map([session],|r|r.get::<_,String>(0))?{
+        refs.insert(row?);
+    }
+    let mut selected = vec![];
+    let mut excluded = vec![];
+    let mut total = 0u64;
+    for id in refs {
+        if !(images || documents) {
+            excluded.push(id);
+            continue;
+        }
+        let item = artifacts::get_for_session(db, &id, session)?;
+        let wanted = if nonempty(&item, "media_type")?.starts_with("image/") {
+            images
+        } else {
+            documents
+        };
+        if !wanted {
+            excluded.push(id);
+            continue;
+        }
+        let size = item["byte_length"]
+            .as_u64()
+            .ok_or_else(Error::unavailable)?;
+        total = total
+            .checked_add(size)
+            .filter(|n| *n <= max)
+            .ok_or_else(too_large)?;
+        selected.push(item);
+    }
+    Ok(
+        json!({"session_id":session,"workspace_id":model["workspace_id"],
+       "document":document,"options":{"format":format,"include_images":images,"include_artifacts":documents,
+         "include_subagent_details":detailed},"artifacts":selected,
+       "excluded_artifact_ids":excluded,"limits":exports}),
+    )
+}

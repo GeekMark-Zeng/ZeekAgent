@@ -1,0 +1,245 @@
+//! Coordination state is journaled separately from conversations in the
+//! workspace. Only a validated mandate can open a managed execution.
+use crate::{Call, Error, Reply, Result, emit, execution, new_id, providers, settings};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+use zeekagent_coordination::{Plan, directory::Workspace};
+
+mod config;
+mod conversations;
+mod delivery;
+mod directory;
+mod dispatch;
+pub(crate) mod jobs;
+mod notices;
+mod objectives;
+mod pages;
+mod planning;
+mod reports;
+mod tasks;
+pub(crate) use delivery::transition;
+pub(crate) use dispatch::{Assignment, bind_retry, retry_assignment};
+pub use dispatch::{drive, validate_mandate};
+use pages::{flag, page, query};
+pub use reports::submit as submit_report;
+
+pub const SCHEMA: &str = include_str!("schema.sql");
+pub const OPERATIONS: &[&str] = &[
+    "listHyperNotifications",
+    "markHyperNotificationRead",
+    "listHyperNotificationSources",
+    "listHyperTaskReports",
+    "getHyperLatestProgressReport",
+    "listHyperDeliveryOutcomes",
+    "listHyperWorkspaceActivity",
+    "listHyperTasks",
+    "getHyperTask",
+    "listHyperTaskInstructions",
+    "getHyperInstructionSource",
+    "listHyperTaskDependencies",
+    "getHyperAgent",
+    "updateHyperAgent",
+    "getHyperWorkspacePolicy",
+    "updateHyperWorkspacePolicy",
+    "getHyperNotificationPreferences",
+    "updateHyperNotificationPreferences",
+    "listHyperWorkspaces",
+    "listHyperAgents",
+    "listHyperConversations",
+    "getHyperConversation",
+    "deleteHyperConversation",
+    "listHyperConversationTurns",
+    "listHyperConversationInputs",
+    "retryHyperConversationTurn",
+    "markHyperConversationRead",
+    "listHyperObjectives",
+    "getHyperObjective",
+    "createHyperObjective",
+    "listHyperObjectiveInputs",
+    "submitHyperObjectiveInput",
+    "listHyperRequirements",
+    "getHyperObjectiveProgress",
+    "pauseHyperObjective",
+    "resumeHyperObjective",
+    "stopHyperObjective",
+];
+
+fn invalid(reason: &str) -> Error {
+    Error::new(
+        422,
+        "invalid_request",
+        "The coordination request is invalid.",
+    )
+    .details(json!({"reason":reason}))
+}
+fn conflict(reason: &str) -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "Coordination state changed. Refresh before continuing.",
+    )
+    .details(json!({"reason":reason}))
+}
+fn denied() -> Error {
+    Error::new(
+        403,
+        "permission_denied",
+        "The current coordination scope does not authorize this action.",
+    )
+}
+fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
+    v[k].as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| invalid("missing_field"))
+}
+fn version(req: &Call, current: i64) -> Result<()> {
+    if req.version != Some(current) {
+        return Err(Error::new(
+            412,
+            "version_conflict",
+            "The selected revision is no longer current.",
+        )
+        .details(json!({"current_version":current})));
+    }
+    Ok(())
+}
+fn path<'a>(req: &'a Call, key: &str) -> Result<&'a str> {
+    req.parameter(key).ok_or_else(Error::missing)
+}
+fn event(db: &Connection, req: &Call, name: &str, body: Value) -> Result<()> {
+    emit(db, req, name, body, json!({})).map(|_| ())
+}
+fn copy(doc: &Value, fields: &[&str]) -> Value {
+    let mut out = json!({});
+    for &key in fields {
+        if let Some(value) = doc.get(key) {
+            out[key] = value.clone();
+        }
+    }
+    out
+}
+fn compact(s: &str, max: usize) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(max)
+        .collect()
+}
+fn ok(value: Value) -> Reply {
+    Reply::json(200, value)
+}
+fn check_epoch(req: &Call) -> Result<()> {
+    let epoch = req.body["database_epoch"]
+        .as_str()
+        .or_else(|| query(req, "database_epoch"));
+    if Some(req.epoch.as_str()) != epoch {
+        return Err(conflict("database_epoch_changed"));
+    }
+    Ok(())
+}
+fn visible(db: &Connection, objective: &str) -> Result<String> {
+    db.prepare_cached(
+        "SELECT c.id FROM zeek_hyper_objectives g JOIN zeek_hyper_conversations c ON c.id=g.conversation_id
+         WHERE g.id=? AND c.deleted_at IS NULL"
+    )?.query_row([objective],|row|row.get(0)).optional()?.ok_or_else(Error::missing)
+}
+
+/// Retire the link once all execution effects have been reconciled. Keep the
+/// original delegation and its receipts, never transfer ownership to a peer.
+pub(crate) fn retire_session_bindings(
+    db: &Connection,
+    req: &Call,
+    sessions: &[String],
+) -> Result<()> {
+    if db.is_autocommit() {
+        return Err(Error::unavailable());
+    }
+    let rows = db
+        .prepare_cached(
+            "SELECT w.id,w.objective_id,w.run_id,w.version FROM zeek_hyper_work_items w
+         WHERE w.session_id IN (SELECT value FROM json_each(?)) AND w.management_state='managed'",
+        )?
+        .query_map([serde_json::to_string(sessions)?], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (task, goal, run, v) in rows {
+        if let Some(id) = run.as_deref() {
+            crate::effects::ensure_settled(db, Some(id), None)?;
+            if db
+                .prepare_cached(
+                    "SELECT 1 FROM zeek_runs WHERE id=?
+                AND status NOT IN ('cancelled','succeeded','failed')",
+                )?
+                .exists([id])?
+            {
+                return Err(conflict("execution_active"));
+            }
+        }
+        db.execute(
+            "UPDATE zeek_hyper_work_items SET management_state='source_retired',state='detached',
+            version=version+1 WHERE id=?",
+            [&task],
+        )?;
+        db.execute(
+            "UPDATE zeek_hyper_requirements SET state='evidence_stale'
+            WHERE owner_task_id=? AND state IN('local_verified','joint_verified')",
+            [&task],
+        )?;
+        event(
+            db,
+            req,
+            "hyper.task.changed",
+            json!({"objective_id":goal,"task_id":task,"source_version":v+1}),
+        )?;
+        objectives::changed(db, req, &goal)?;
+    }
+    Ok(())
+}
+pub fn handle(db: &Connection, req: &Call, limits: &Value) -> Result<Reply> {
+    if req.epoch.is_empty() {
+        return Err(Error::unavailable());
+    }
+    if !req.operation.starts_with("get") && !req.operation.starts_with("list") {
+        check_epoch(req)?;
+        if db.is_autocommit() {
+            return Err(Error::unavailable());
+        }
+    }
+    match req.operation.as_str() {
+        "getHyperAgent"
+        | "updateHyperAgent"
+        | "getHyperWorkspacePolicy"
+        | "updateHyperWorkspacePolicy"
+        | "getHyperNotificationPreferences"
+        | "updateHyperNotificationPreferences" => config::handle(db, req, limits),
+        "listHyperWorkspaces" | "listHyperAgents" => directory::handle(db, req),
+        "listHyperNotifications" | "listHyperNotificationSources" | "markHyperNotificationRead" => {
+            notices::handle(db, req)
+        }
+        "listHyperTaskReports"
+        | "getHyperLatestProgressReport"
+        | "listHyperDeliveryOutcomes"
+        | "listHyperWorkspaceActivity" => reports::handle(db, req),
+        "listHyperTasks"
+        | "getHyperTask"
+        | "listHyperTaskInstructions"
+        | "getHyperInstructionSource"
+        | "listHyperTaskDependencies" => tasks::handle(db, req),
+        "getHyperConversation"
+        | "listHyperConversations"
+        | "deleteHyperConversation"
+        | "listHyperConversationTurns"
+        | "listHyperConversationInputs"
+        | "retryHyperConversationTurn"
+        | "markHyperConversationRead" => conversations::handle(db, req),
+        "createHyperObjective" | "submitHyperObjectiveInput" => objectives::submit(db, req),
+        _ => objectives::handle(db, req),
+    }
+}

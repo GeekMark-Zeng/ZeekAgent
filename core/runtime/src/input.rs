@@ -16,6 +16,8 @@ pub struct Access {
     pub browser: bool,
     pub artifact: bool,
     pub coordinator: bool,
+    pub memory: bool,
+    pub skills: bool,
     pub review: bool,
     pub delegate: bool,
     pub extension_tools: zeekagent_tools::Extensions,
@@ -56,6 +58,8 @@ impl Access {
             (self.workspace && self.browser, "run_browser"),
             (self.artifact, "read_artifact"),
             (self.coordinator, "report_to_coordinator"),
+            (self.memory, "remember_memory"),
+            (self.skills, "use_skill"),
             (self.review, "submit_verification"),
         ] {
             if enabled {

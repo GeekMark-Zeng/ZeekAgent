@@ -44,6 +44,14 @@ impl Trial {
     }
 
     async fn write_candidate(&self, child: &Child) -> Result<String> {
+        Ok(self.perform_candidate(child, false).await?.0)
+    }
+
+    async fn perform_candidate(
+        &self,
+        child: &Child,
+        private_output: bool,
+    ) -> Result<(String, Option<String>)> {
         let tree = delegations::private_tree(&self.store, self.lease.clone(), child.invocation())
             .await?
             .unwrap();
@@ -76,6 +84,32 @@ impl Trial {
             CONTENT,
             4096,
         )?;
+        let private = if private_output {
+            let data = artifacts::prepare_output(
+                &self.store,
+                Owner::Run(&self.lease),
+                &operation,
+                "result.log",
+                "text/plain",
+                b"implementation notes",
+                4096,
+            )?;
+            Some(
+                self.apply(move |db, req, lease| {
+                    let result = artifacts::attach(
+                        db,
+                        req,
+                        Owner::Run(lease),
+                        &data,
+                        json!({"stream":"stdout"}),
+                    )?;
+                    Ok(result["id"].as_str().unwrap().to_owned())
+                })
+                .await?,
+            )
+        } else {
+            None
+        };
         let id = operation.clone();
         self.apply(move |db, req, lease| {
             effects::save_file_intent(
@@ -97,8 +131,12 @@ impl Trial {
         std::fs::write(tree.path.join(LEAF), CONTENT).unwrap();
         drop(tree);
         let id = operation.clone();
+        let receipt = private.clone();
         self.apply(move |db, req, lease| {
-            let value = effects::file_result(db, &id)?;
+            let mut value = effects::file_result(db, &id)?;
+            if let Some(attached) = receipt {
+                value["stdout_artifact_id"] = json!(attached);
+            }
             effects::settle(
                 db,
                 req,
@@ -111,8 +149,42 @@ impl Trial {
             Ok(())
         })
         .await?;
-        Ok(operation)
+        Ok((operation, private))
     }
+}
+
+#[tokio::test]
+async fn a_child_operation_output_cannot_be_laundered_as_an_unrelated_sibling_input() {
+    run(async |trial| {
+        let actor = trial.begin_child().await?;
+        let evidence = trial.perform_candidate(&actor, true).await?.1.unwrap();
+        let mut assignment = contract("independent.txt");
+        assignment.input_artifact_ids.push(evidence);
+        let failed = trial.assign("other", assignment).await.unwrap_err();
+        assert_eq!(failed.status, 403);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn artifact_reader_rechecks_private_ownership_after_resolving_the_operation() {
+    run(async |trial| {
+        let actor = trial.begin_child().await?;
+        let id = trial.perform_candidate(&actor, true).await?.1.unwrap();
+        let (_, bytes) =
+            delegations::read_artifact(&trial.store, &trial.lease, actor.invocation(), &id).await?;
+        assert_eq!(bytes, b"implementation notes");
+        assert_eq!(
+            delegations::read_artifact(&trial.store, &trial.lease, &trial.parent, &id)
+                .await
+                .unwrap_err()
+                .status,
+            403
+        );
+        Ok(())
+    })
+    .await
 }
 
 #[tokio::test]
@@ -136,6 +208,104 @@ async fn a_child_candidate_does_not_appear_as_a_published_main_change() {
             .await?;
         assert_eq!((count, events), (0, 0));
         Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn legacy_turn_and_steering_sources_rebind_without_recounting_materialized_messages() {
+    run(async |trial| {
+        let mut steer = command(&trial.store, "submitRunInput");
+        steer
+            .path
+            .insert("run_id".into(), trial.lease.run_id.clone());
+        steer.body = json!({"kind":"steer","expected_generation":trial.lease.generation,
+            "input":{"content_blocks":[{"type":"text","text":"Do not write the output."}]}});
+        trial
+            .apply(move |db, req, lease| {
+                steer.version = Some(db.query_row(
+                    "SELECT version FROM zeek_runs WHERE id=?",
+                    [&lease.run_id],
+                    |r| r.get(0),
+                )?);
+                execution::handle(db, &steer)?;
+                let boundary = execution::boundary(db, req, lease, true)?;
+                let lease = &boundary.lease;
+                let input = boundary.applied[0]["id"].as_str().unwrap();
+                let scope = lease.configuration["development_id"].as_str().unwrap();
+                let prior = json!({"scope_id":scope,"revision":3,"sequence":2,"processed":0,
+              "inputs":[{"kind":"turn","id":lease.turn_id,"run_id":lease.run_id},
+                        {"kind":"input","id":input,"run_id":lease.run_id}]});
+                db.execute(
+                    "INSERT INTO zeek_task_constraints(scope_id,session_id,snapshot_json)
+                VALUES(?,?,?)",
+                    [scope, &lease.session_id, &prior.to_string()],
+                )?;
+                let state = delegations::track_inputs(db, req, lease)?;
+                let sources = delegations::pending_sources(db, lease, &state)?;
+                assert_eq!(sources[&lease.turn_id], QUESTION);
+                assert_eq!(sources[input], "Do not write the output.");
+                assert_eq!(state.sequence, 2);
+                assert_eq!(state.revision, 3);
+                Ok(())
+            })
+            .await
+    })
+    .await
+}
+
+#[tokio::test]
+async fn live_goal_command_is_limited_to_the_selected_execution_and_policy_revision() {
+    use zeekagent_storage::{verification, workflows};
+    run(async |trial| {
+        let lease = &trial.lease;
+        let policy = lease.configuration["verification_policy"].clone();
+        let version = policy["revision"].as_i64().unwrap();
+        assert_eq!(policy["strategy"], "standard");
+        let submit = async |key: &str| {
+            let mut call = command(&trial.store, "executeCommand");
+            call.body = json!({"name":"goal","session_id":lease.session_id,
+                "args":{"action":"on","run_id":lease.run_id,
+                "expected_policy_revision":version,"expected_generation":lease.generation,
+                "development_id":lease.configuration["development_id"]}});
+            let key = RequestKey::new("POST", "executeCommand", key, &call)?;
+            workflows::dispatch(&trial.store, call, Some(key)).await
+        };
+        let first = submit("policy").await?;
+        assert_eq!(first.body["data"]["policy"]["strategy"], "goal");
+        assert_eq!(first.body["data"]["policy"]["revision"], version + 1);
+        assert_eq!(first, submit("policy").await?);
+        assert_eq!(submit("stale").await.unwrap_err().status, 412);
+        trial
+            .apply(move |db, req, lease| {
+                assert_eq!(
+                    verification::live_policy(db, lease)?,
+                    first.body["data"]["policy"]
+                );
+                assert_eq!(lease.configuration["verification_policy"], policy);
+                assert_eq!(
+                    verification::current_policy(
+                        db,
+                        &lease.run_id,
+                        lease.generation + 1,
+                        &lease.configuration
+                    )?,
+                    policy
+                );
+                assert!(
+                    execution::record_disposition(
+                        db,
+                        req,
+                        lease,
+                        "not_required",
+                        "main",
+                        json!({})
+                    )
+                    .is_err()
+                );
+                Ok(())
+            })
+            .await
     })
     .await
 }

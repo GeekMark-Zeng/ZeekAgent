@@ -62,6 +62,10 @@ pub(crate) fn list(conn: &Connection, req: &Call) -> Result<Reply> {
             "run"
         }
         "listSessionDevelopments" => return developments(conn, req),
+        "listChangeSets" => {
+            owner = Some(parameter(req, "copy_id")?);
+            "changeset"
+        }
         "listAttempts" | "listInvocations" | "listRunInputs" | "listRunQuestions" => {
             let run = parameter(req, "run_id")?;
             crate::visible_run(conn, run)?;

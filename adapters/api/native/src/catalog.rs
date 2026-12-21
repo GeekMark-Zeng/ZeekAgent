@@ -31,6 +31,14 @@ struct Parameter {
     schema: Value,
 }
 
+fn catalog_error(issue: &str, operation: &str) -> Error {
+    Error::new(
+        503,
+        "dependency_unavailable",
+        &format!("{issue} in the built-in API contract for {operation}."),
+    )
+}
+
 fn definition<'a>(doc: &'a Value, value: &'a Value) -> Result<&'a Value> {
     if let Some(pointer) = value["$ref"].as_str() {
         doc.pointer(pointer.strip_prefix('#').ok_or_else(Error::unavailable)?)
@@ -55,8 +63,36 @@ fn collect(doc: &Value, schema: &Value, defs: &mut Value) -> Result<()> {
     }
     match schema {
         Value::Object(map) => {
-            for field in map.values() {
-                collect(doc, field, defs)?;
+            for (name, field) in map {
+                // An example workflow contains a second schema with its own
+                // local references. Only actual subschemas belong to the API.
+                match name.as_str() {
+                    "properties" | "patternProperties" | "dependentSchemas" | "$defs"
+                    | "definitions" => {
+                        if let Some(fields) = field.as_object() {
+                            for entry in fields.values() {
+                                collect(doc, entry, defs)?;
+                            }
+                        }
+                    }
+                    "items"
+                    | "additionalProperties"
+                    | "additionalItems"
+                    | "propertyNames"
+                    | "allOf"
+                    | "anyOf"
+                    | "oneOf"
+                    | "not"
+                    | "if"
+                    | "then"
+                    | "else"
+                    | "contains"
+                    | "prefixItems"
+                    | "unevaluatedProperties"
+                    | "unevaluatedItems"
+                    | "contentSchema" => collect(doc, field, defs)?,
+                    _ => {}
+                }
             }
         }
         Value::Array(items) => {
@@ -85,7 +121,7 @@ impl Catalog {
         for list in registered {
             for id in *list {
                 if !required.insert(*id) {
-                    return Err(Error::unavailable());
+                    return Err(catalog_error("Duplicate operation", id));
                 }
             }
         }
@@ -145,7 +181,10 @@ impl Catalog {
                     if let Some(body) = entry.get("requestBody") {
                         let body = definition(&doc, body)?;
                         if let Some(schema) = body.pointer("/content/application~1json/schema") {
-                            operation.body = Some(compile(&doc, schema)?);
+                            operation.body =
+                                Some(compile(&doc, schema).map_err(|_| {
+                                    catalog_error("Unsupported request schema", id)
+                                })?);
                             operation.required = body["required"] == true;
                         }
                     }
@@ -159,8 +198,8 @@ impl Catalog {
                 .insert(path.clone(), routes)
                 .map_err(|_| Error::unavailable())?;
         }
-        if !required.is_empty() {
-            return Err(Error::unavailable());
+        if let Some(missing) = required.first() {
+            return Err(catalog_error("Contract operation not found", missing));
         }
         implemented.sort_unstable();
         doc["paths"] = public;

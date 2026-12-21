@@ -128,11 +128,7 @@ impl Actor {
 }
 
 fn mandate(db: &Connection, owner: &Lease) -> Result<FileScope> {
-    if !owner.run["execution_limit"].is_null() {
-        return Err(denied(
-            "The delegated mandate requires its own verified file scope.",
-        ));
-    }
+    zeekagent_storage::hyper::validate_mandate(db, &owner.run, &owner.configuration)?;
     delegations::constraints(db, owner)?
         .restrict(FileScope::default())
         .map_err(|_| denied("The current assignment no longer authorizes that file scope."))

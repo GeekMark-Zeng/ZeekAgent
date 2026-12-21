@@ -3,7 +3,12 @@ use crate::Store;
 use std::time::Duration;
 use zeekagent_models::client::{Cancellation, Client, ClientOptions, Failure, RequestError};
 
-pub const PROVIDER_JOBS: &[&str] = &["provider_test", "model_discovery", "session_title"];
+pub const PROVIDER_JOBS: &[&str] = &[
+    "provider_test",
+    "model_discovery",
+    "session_title",
+    "workflow_conversion",
+];
 
 pub(super) fn finish_failure(
     db: &Connection,
@@ -139,6 +144,9 @@ pub async fn execute_job(
     }
     if lease.kind == "session_title" {
         return super::title::execute(store, lease, cancel).await;
+    }
+    if lease.kind == "workflow_conversion" {
+        return super::workflow::execute(store, lease, cancel).await;
     }
     let lease = Arc::new(lease);
     let scope = Scope::Job(lease.clone());

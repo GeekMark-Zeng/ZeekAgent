@@ -39,9 +39,13 @@ const BASE_ROUTES: &[&str] = &[
     "getArtifactContent",
 ];
 
-fn registered() -> [&'static [&'static str]; 7] {
+fn registered() -> [&'static [&'static str]; 11] {
     [
         BASE_ROUTES,
+        zeekagent_storage::memory::OPERATIONS,
+        zeekagent_storage::workflows::OPERATIONS,
+        zeekagent_storage::hyper::OPERATIONS,
+        zeekagent_storage::context::OPERATIONS,
         zeekagent_storage::delegations::OPERATIONS,
         zeekagent_storage::configuration::OPERATIONS,
         conversations::OPERATIONS,
@@ -111,6 +115,7 @@ impl Server {
             .await
             .map_err(|_| Error::unavailable())??;
         let store = Store::open_with_origins(data, origins.clone()).await?;
+        zeekagent_storage::configuration::install_address(&store, address)?;
         zeekagent_storage::configuration::startup(&store).await?;
         let running = store.read(settings::read).await?;
         let origins = if origins.is_empty() {
@@ -222,7 +227,7 @@ fn prepare(db: &Connection, call: &mut Call, profile: &std::path::Path) -> Resul
     if conversations::OPERATIONS.contains(&call.operation.as_str()) {
         conversations::prepare(db, call)?;
         let path = match call.operation.as_str() {
-            "createWorkspace" => call.prepared["path"].as_str(),
+            "createWorkspace" | "reassociateWorkspace" => call.prepared["path"].as_str(),
             "patchSession" => call.prepared["root_path"].as_str(),
             "createSessionFromMessage" | "createTurn" => {
                 call.prepared["workspace"]["root_path"].as_str()
@@ -293,6 +298,12 @@ impl App {
                 Ok(Reply::json(200, row).version(version))
             }
             op if conversations::OPERATIONS.contains(&op) => conversations::handle(db, call),
+            op if zeekagent_storage::context::OPERATIONS.contains(&op) => {
+                zeekagent_storage::context::handle(db, call)
+            }
+            op if zeekagent_storage::hyper::OPERATIONS.contains(&op) => {
+                zeekagent_storage::hyper::handle(db, call, &self.running["limits"])
+            }
             op if execution::OPERATIONS.contains(&op) => execution::handle(db, call),
             op if zeekagent_storage::delegations::OPERATIONS.contains(&op) => {
                 zeekagent_storage::delegations::handle(db, call)

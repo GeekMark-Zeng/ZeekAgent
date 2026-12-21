@@ -2,15 +2,21 @@
 //! contracts and binds this call to a single database transaction.
 pub(crate) mod admission;
 pub(crate) mod catalog;
+mod cleanup;
 mod development;
+pub(crate) mod exports;
+pub(crate) mod forks;
 mod jobs;
+mod lifecycle;
 pub(crate) mod messages;
 pub(crate) mod pages;
+mod retirement;
 mod search;
 mod sessions;
 mod snapshot;
 pub(crate) mod workspaces;
 
+pub use jobs::{JOB_KINDS, run_job};
 pub use messages::{NewMessage, append_message};
 
 use rusqlite::{Connection, OptionalExtension};
@@ -33,6 +39,18 @@ pub const OPERATIONS: &[&str] = &[
     "getWorkspaceAvailability",
     "createSessionFromMessage",
     "getSession",
+    "previewFork",
+    "createFork",
+    "exportSession",
+    "previewShare",
+    "createShare",
+    "deleteSession",
+    "deleteWorkspace",
+    "reassociateWorkspace",
+    "getSessionTree",
+    "getSessionActivity",
+    "stopSession",
+    "abandonDevelopment",
     "patchSession",
     "listSessions",
     "getSessionTitleJob",
@@ -41,6 +59,7 @@ pub const OPERATIONS: &[&str] = &[
     "searchMessages",
     "getMessage",
     "createTurn",
+    "retryTurn",
     "listTurns",
     "getTurn",
     "listSessionRuns",
@@ -53,7 +72,12 @@ pub const OPERATIONS: &[&str] = &[
 /// assertions about directory identity, model bindings or ownership.
 pub fn prepare(conn: &Connection, req: &mut Call) -> Result<()> {
     req.prepared = match req.operation.as_str() {
-        "createWorkspace" => workspaces::inspect(nonempty(&req.body, "root_path")?)?,
+        "previewFork" => forks::prepare(conn, req)?,
+        "retryTurn" => crate::execution::replay::prepare_retry(conn, req)?,
+        "exportSession" | "previewShare" => exports::prepare(conn, req)?,
+        "createWorkspace" | "reassociateWorkspace" => {
+            workspaces::inspect(nonempty(&req.body, "root_path")?)?
+        }
         "getWorkspaceAvailability" => workspaces::availability(conn, req)?,
         "createSessionFromMessage" | "createTurn" => admission::prepare(conn, req)?,
         "patchSession" => sessions::prepare_patch(conn, req)?,
@@ -75,6 +99,14 @@ pub async fn refresh_for_admission(
                 return Ok(Err(reply));
             }
             let workspace = match req.operation.as_str() {
+                "retryTurn" => {
+                    let turn = current(db, "turn", parameter(&req, "turn_id")?)?;
+                    let id = nonempty(&turn, "session_id")?;
+                    require_session(db, id, true)?;
+                    current(db, "session", id)?["workspace_id"]
+                        .as_str()
+                        .map(str::to_owned)
+                }
                 "createSessionFromMessage" => req.body["workspace_id"].as_str().map(str::to_owned),
                 "createTurn" => {
                     let id = parameter(&req, "session_id")?;
@@ -101,6 +133,19 @@ pub fn handle(conn: &Connection, req: &Call) -> Result<Reply> {
     require_transaction(conn)?;
     match req.operation.as_str() {
         "createWorkspace" => workspaces::create(conn, req),
+        "previewFork" => forks::preview(conn, req),
+        "createFork" => forks::create(conn, req),
+        "retryTurn" => crate::execution::replay::retry(conn, req),
+        "exportSession" => exports::accept(conn, req),
+        "previewShare" => exports::preview(conn, req),
+        "createShare" => exports::share(conn, req),
+        "reassociateWorkspace" => workspaces::reassociate(conn, req),
+        "getSessionTree" => lifecycle::tree(conn, req),
+        "deleteSession" => retirement::session(conn, req),
+        "deleteWorkspace" => retirement::workspace(conn, req),
+        "getSessionActivity" => lifecycle::activity(conn, req),
+        "stopSession" => lifecycle::stop(conn, req),
+        "abandonDevelopment" => lifecycle::abandon(conn, req),
         "getWorkspace" => versioned(current(conn, "workspace", parameter(req, "workspace_id")?)?),
         "getWorkspaceAvailability" => workspaces::verified_availability(conn, req),
         "patchWorkspace" => workspaces::patch(conn, req),
@@ -287,6 +332,34 @@ pub(super) fn require_session(conn: &Connection, id: &str, writable: bool) -> Re
     }
     if let Some(ws) = workspace {
         require_workspace(conn, &ws, writable)?;
+    }
+    Ok(())
+}
+
+fn timestamp(text: &str) -> Result<time::OffsetDateTime> {
+    time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339)
+        .map_err(|_| Error::unavailable())
+}
+
+pub(crate) fn expires(req: &Call, seconds: i64) -> Result<String> {
+    timestamp(&req.now)?
+        .checked_add(time::Duration::seconds(seconds))
+        .ok_or_else(Error::unavailable)?
+        .format(&time::format_description::well_known::Rfc3339)
+        .map_err(|_| Error::unavailable())
+}
+
+fn expired() -> Error {
+    Error::new(
+        410,
+        "preview_expired",
+        "The preview expired. Request a fresh preview.",
+    )
+}
+
+pub(crate) fn fresh(req: &Call, preview: &Value) -> Result<()> {
+    if timestamp(nonempty(preview, "expires_at")?)? <= timestamp(&req.now)? {
+        return Err(expired());
     }
     Ok(())
 }

@@ -29,7 +29,14 @@ LEFT JOIN zeek_workspaces w ON w.id=s.workspace_id
 LEFT JOIN zeek_working_copies b ON b.id=s.working_copy_id AND b.workspace_id=w.id AND b.session_id=s.id
 CROSS JOIN active
 WHERE active.total<min(?1,(SELECT json_extract(body,'$.limits.concurrent_runs') FROM zeek_settings WHERE id=1))
-AND (json_type(r.snapshot_json,'$.execution_limit') IS NULL OR active.managed<?2)
+AND (json_type(r.snapshot_json,'$.execution_limit') IS NULL OR EXISTS (
+  SELECT 1 FROM zeek_hyper_config hc JOIN zeek_hyper_work_items hi ON hi.run_id=r.id
+  JOIN zeek_hyper_objectives ho ON ho.id=hi.objective_id
+  WHERE hc.enabled AND hc.dispatch_enabled AND active.managed<min(?2,hc.ceiling)
+    AND hi.management_state='managed' AND hi.intent='active' AND ho.intent='active'
+    AND hi.state='dispatched' AND ho.review_required=0
+    AND NOT EXISTS(SELECT 1 FROM zeek_hyper_intake WHERE workspace_id=hi.workspace_id AND intake='paused')
+))
 AND r.worker_owner IS NULL AND s.archived_at IS NULL AND s.deleted_at IS NULL
 AND NOT EXISTS (SELECT 1 FROM zeek_history_runs h WHERE h.run_id=r.id AND h.held=1)
 AND ((r.status='queued' AND k.run_id IS NULL AND s.active_run_id IS NULL AND t.status='queued' AND e.status='queued'
@@ -204,7 +211,7 @@ pub(super) fn confirm_disposition(
         crate::verification::require_pass(db, &run.id, source_id)?;
     }
     if decision=="not_required" &&
-       (run.config["verification_policy"]["strategy"]!="standard"
+       (crate::verification::current_policy(db,&run.id,run.generation,&run.config)?["strategy"]!="standard"
         || !run.snapshot["execution_limit"].is_null()
         || db.prepare_cached(
             "SELECT 1 FROM zeek_developments WHERE id=? AND json_array_length(snapshot_json,'$.acceptance_criteria')>0"

@@ -44,10 +44,12 @@ pub struct Store {
     writer: Writer,
     pub(crate) view: ReadView,
     pub(crate) mcp: crate::configuration::McpSessions,
+    pub(crate) memory_capacity: std::sync::OnceLock<Arc<Semaphore>>,
 }
 
 /// Scope-limited history tools can hold a reader without starting a writer,
 /// a worker, or an event publisher in the candidate directory.
+#[derive(Clone)]
 pub(crate) struct ReadView {
     readers: Arc<Readers>,
     epoch: String,
@@ -197,6 +199,9 @@ pub(crate) fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> 
         db.execute_batch(crate::inference::SCHEMA)?;
         db.execute_batch(crate::verification::SCHEMA)?;
         db.execute_batch(crate::delegations::SCHEMA)?;
+        db.execute_batch(crate::hyper::SCHEMA)?;
+        db.execute_batch(crate::workflows::SCHEMA)?;
+        db.execute_batch(crate::memory::SCHEMA)?;
         settings::initialize(db, origins)?;
         crate::configuration::initialize(db)?;
     }
@@ -245,6 +250,7 @@ impl Store {
             writer,
             view: ReadView::new(profile, epoch),
             mcp: Default::default(),
+            memory_capacity: Default::default(),
         })
     }
 

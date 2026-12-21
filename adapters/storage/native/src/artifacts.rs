@@ -1,4 +1,5 @@
 //! Immutable artifact files. Only a metadata commit makes prepared bytes addressable.
+pub(crate) mod blob_guard;
 
 use std::{
     fs::{self, File},
@@ -23,11 +24,48 @@ CREATE TABLE zeek_artifacts(
 ) STRICT;
 CREATE INDEX ix_zeek_artifacts_snapshot_id ON zeek_artifacts(json_extract(snapshot_json,'$.origin.snapshot_id'))
     WHERE json_extract(snapshot_json,'$.origin.snapshot_id') IS NOT NULL;
+CREATE INDEX ix_zeek_artifacts_digest ON zeek_artifacts(json_extract(snapshot_json,'$.digest'));
+CREATE INDEX ix_zeek_artifacts_session ON zeek_artifacts(json_extract(snapshot_json,'$.origin.session_id'));
 "#;
 
 pub const UPLOAD_LIMIT: usize = 16 * 1024 * 1024;
 
 pub fn get(conn: &Connection, id: &str) -> Result<Value> {
+    let metadata = raw(conn, id)?;
+    check_owner(conn, &metadata["origin"], false)?;
+    Ok(metadata)
+}
+
+/// A fork may read an exact, frozen attachment even after source retirement.
+/// A pin alone cannot authorize content from another session or a later turn.
+pub fn get_for_session(conn: &Connection, id: &str, session: &str) -> Result<Value> {
+    crate::conversations::require_session(conn, session, false)?;
+    let metadata = raw(conn, id)?;
+    let source = metadata["origin"]["session_id"].as_str();
+    if source.is_none_or(|owner| owner == session) {
+        check_owner(conn, &metadata["origin"], false)?;
+        return Ok(metadata);
+    }
+    if !conn
+        .prepare_cached(
+            "SELECT 1 FROM zeek_session_messages l
+           JOIN zeek_sessions s ON s.id=l.session_id AND s.parent_session_id=l.inherited_from
+           JOIN zeek_message_versions v ON v.message_id=l.message_id AND v.version=l.frozen_version
+           JOIN zeek_retention_pins p ON p.owner_kind='session' AND p.owner_id=l.session_id
+             AND p.target_kind='artifact' AND p.target_id=?1
+           WHERE l.session_id=?2 AND l.inherited_from IS NOT NULL
+             AND json_extract(v.snapshot_json,'$.session_id')=?3
+             AND EXISTS(SELECT 1 FROM json_each(v.snapshot_json,'$.content_blocks')
+                  WHERE json_extract(value,'$.artifact_id')=?1)",
+        )?
+        .exists(params![id, session, source])?
+    {
+        return Err(Error::missing());
+    }
+    Ok(metadata)
+}
+
+fn raw(conn: &Connection, id: &str) -> Result<Value> {
     let snapshot = conn
         .query_row(
             "SELECT snapshot_json FROM zeek_artifacts WHERE id=?",
@@ -40,7 +78,6 @@ pub fn get(conn: &Connection, id: &str) -> Result<Value> {
     if metadata["id"] != id || !metadata["origin"].is_object() {
         return Err(Error::unavailable());
     }
-    check_owner(conn, &metadata["origin"], false)?;
     Ok(metadata)
 }
 
@@ -128,15 +165,18 @@ fn filename(name: &str) -> Option<String> {
     }
 }
 
-fn blob_path(directory: &Path, hash: &str) -> Result<PathBuf> {
-    let name = hash
-        .strip_prefix("sha256:")
+fn blob_name(hash: &str) -> Result<&str> {
+    hash.strip_prefix("sha256:")
         .filter(|n| {
             n.len() == 64
                 && n.bytes()
                     .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
         })
-        .ok_or_else(Error::unavailable)?;
+        .ok_or_else(Error::unavailable)
+}
+
+fn blob_path(directory: &Path, hash: &str) -> Result<PathBuf> {
+    let name = blob_name(hash)?;
     let root = directory.join("blobs");
     plain(&root, true)?;
     Ok(root.join(name))
@@ -254,7 +294,7 @@ pub async fn upload(
         ));
     }
     let folder = store.directory().to_owned();
-    let (req,data)=tokio::task::spawn_blocking(move||{
+    let (req,data,folder,hold)=tokio::task::spawn_blocking(move||{
         let purpose=meta.get("purpose").and_then(Value::as_str).unwrap_or("message");
         if !matches!(purpose,"message"|"evidence"|"import") || meta["session_id"]=="" {
             return Err(Error::new(422,"invalid_request","Invalid upload metadata."));
@@ -265,7 +305,8 @@ pub async fn upload(
             "media_type":media_type(&data,&declared,purpose)?, "filename":meta["filename"],
             "purpose":purpose, "session_id":meta["session_id"], "digest":digest(&data),"byte_length":data.len()
         });
-        Ok((req,data))
+        let hold=blob_guard::Hold::publish(&folder,req.body["digest"].as_str().ok_or_else(Error::unavailable)?)?;
+        Ok((req,data,folder,hold))
     }).await.map_err(|_|Error::unavailable())??;
     let identity = RequestKey::new("POST", "/api/v1/artifacts", key, &req)?;
     store
@@ -281,7 +322,10 @@ pub async fn upload(
                     UPLOAD_LIMIT as u64,
                 )
             },
-            publish,
+            move |db, request| {
+                let _hold = hold;
+                publish(db, request)
+            },
         )
         .await
 }
@@ -316,6 +360,7 @@ fn publish(db: &Connection, req: &Call) -> Result<Reply> {
 /// An opaque, privately prepared output. The public origin is constructed
 /// inside the transaction from the matching job or run and operation.
 pub struct PreparedOutput {
+    _hold: blob_guard::Hold,
     id: String,
     epoch: String,
     owner_key: String,
@@ -372,8 +417,10 @@ pub fn prepare_output(
         .to_ascii_lowercase();
     let kind = media_type(data, &declared, "evidence")?.to_owned();
     let hash = digest(data);
+    let hold = blob_guard::Hold::publish(store.directory(), &hash)?;
     store_blob(store.directory(), &hash, data, max_bytes)?;
     Ok(PreparedOutput {
+        _hold: hold,
         id: new_id("artifact"),
         epoch: epoch.to_owned(),
         owner_key: owner.key(),

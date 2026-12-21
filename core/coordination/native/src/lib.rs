@@ -9,6 +9,21 @@ use zeekagent_verification::{portions, substantive};
 pub mod conversation;
 pub mod directory;
 
+/// Negative authority is monotonic. A planner paraphrase cannot upgrade the
+/// access specified in the original passage, even with a writable default.
+pub fn requires_read_only(source: &str) -> bool {
+    static RESTRICTION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"(?i)\b(?:read[- ]?only|without (?:any )?(?:writing|modifying|editing|changes)|",
+            r"(?:do not|don't|never|must not|no) (?:write|edit|modify|change|modifications?|writes?)|",
+            r"(?:require[sd]?|pending|wait for) (?:(?:my|explicit|user|prior|manual) )*approval)\b|",
+            r"\x{53ea}\x{8bfb}|(?:\x{4e0d}\x{8981}?|\x{7981}\x{6b62}|\x{4e0d}\x{5f97})",
+            r"(?:\x{4fee}\x{6539}|\x{5199}\x{5165}|\x{6539}\x{52a8})"
+        )).expect("static access restrictions")
+    });
+    RESTRICTION.is_match(source)
+}
+
 #[derive(thiserror::Error, Debug, Eq, PartialEq)]
 pub enum Invalid {
     #[error("invalid_planning_response")]

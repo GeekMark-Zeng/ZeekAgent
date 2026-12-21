@@ -193,10 +193,25 @@ mod publication;
 mod queue;
 pub(crate) use authority::check_action;
 pub use authority::verify_model;
-pub use authority::{artifact_allowed, pending_sources, track_inputs};
-pub use authority::{constraints, decide_constraint, guard, guard_keyed, track_instruction};
+pub use authority::{artifact_allowed, pending_sources, read_artifact, track_inputs};
+pub use authority::{constraints, decide_constraint, guard, guard_keyed};
 pub use mailbox::handle;
 pub(crate) use publication::verify_publication;
 pub use publication::{Publication, accept, prepare_accept, prepare_delivery};
 pub use queue::{Child, Outcome, child_checkpoint, child_messages, claim, settle, start};
 pub use queue::{child_active, child_input, recover};
+
+/// Record the shutdown intent while the session is still visible. A leased
+/// child must acknowledge termination. Never infer a result for unknown work.
+pub(crate) fn stop_session(db: &Connection, req: &Call, session: &str) -> Result<()> {
+    transaction(db, req)?;
+    let ids=db.prepare_cached(
+        "SELECT id FROM zeek_delegations WHERE session_id=? AND status IN ('queued','running','blocked')
+         ORDER BY ordinal"
+    )?.query_map([session],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in ids {
+        let mut task = get(db, &id)?;
+        mailbox::cancel(db, req, &mut task)?;
+    }
+    Ok(())
+}

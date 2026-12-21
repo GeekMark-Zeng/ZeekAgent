@@ -155,6 +155,19 @@ pub fn load_binding(db: &Connection, owner: Option<&str>, reference: &str) -> Re
     load_model(db, owner, reference, true)
 }
 
+/// Memory embeddings always use the user-selected provider. A project
+/// cannot redirect private queries to a like-named workspace provider.
+pub(crate) fn load_embedding(db: &Connection, reference: &str) -> Result<Binding> {
+    let binding = resolve(db, None, &selector(reference)?, None, false)?;
+    if binding.source().workspace_id.is_some() || binding.definition().embedding().is_none() {
+        return Err(unsupported(
+            "The selected user provider has no embedding profile.",
+        ));
+    }
+    validate_credentials(db, &binding, Purpose::Embedding)?;
+    Ok(binding)
+}
+
 pub(super) fn load_provider(db: &Connection, owner: Option<&str>, id: &str) -> Result<Binding> {
     workspace(db, owner, true)?;
     let target = resolve(db, owner, id, None, true)?;

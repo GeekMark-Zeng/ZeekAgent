@@ -7,6 +7,44 @@ use zeekagent_model_api::{ModelRequest, ModelResponse};
 use zeekagent_tools::{Mode, Surface};
 
 impl TaskHost for Runs {
+    async fn mcp(
+        &self,
+        lease: Arc<Lease>,
+        invocation: &str,
+        request: &Value,
+        key: &str,
+        cancel: &Cancellation,
+    ) -> Result<Option<Value>> {
+        let name = request["name"]
+            .as_str()
+            .filter(|name| name.starts_with("mcp_tool_"))
+            .ok_or_else(invalid)?;
+        let tool = Request {
+            name: name.into(),
+            arguments: request["arguments"].clone(),
+        };
+        let job = Job {
+            owner: lease.clone(),
+            invocation: invocation.into(),
+            key: key.into(),
+            read_only: false,
+        };
+        match self.dispatch(job, tool, cancel).await? {
+            Progress::Pending => Ok(None),
+            Progress::Skip(out) => Ok(Some(out.value)),
+            Progress::Finished(receipt) => {
+                let req = call(&self.store, "commitMcpNode");
+                let result=self.store.write(move|db|{
+                    let attempt=receipt.attempt.clone();
+                    let Some(out)=receipt.settle(db,&req,&lease)? else{return Ok(None);};
+                    let diagnostic=out.failed.then(||json!({"code":"tool_failed","message":"The MCP node did not succeed."}));
+                    execution::finish_attempt(db,&req,&lease,&attempt,if out.failed{"failed"}else{"succeeded"},None,diagnostic)?;
+                    Ok(Some(out.value))
+                }).await?;
+                result.map(Some).ok_or_else(Error::outstanding)
+            }
+        }
+    }
     fn tools(&self, lease: &Lease) -> BTreeSet<String> {
         let mut names = BTreeSet::new();
         let allowed = &lease.configuration["agent_binding"]["effective_tools"];
@@ -90,6 +128,7 @@ impl TaskHost for Runs {
                 }
                 match inv["kind"].as_str() {
                     Some("main_agent") if inv["parent_id"].is_null() => Ok(false),
+                    Some("workflow") if inv["parent_id"].is_string() => Ok(false),
                     Some("subagent") if inv["parent_id"].is_string() => {
                         let assignment: String = db.query_row(
                             "SELECT snapshot_json FROM zeek_delegations

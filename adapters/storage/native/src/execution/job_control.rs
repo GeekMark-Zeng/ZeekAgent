@@ -64,6 +64,45 @@ pub fn cancel_connection_job(
     Ok(())
 }
 
+/// A running worker owns its effects until acknowledged. Sending the stop
+/// signal never makes the workspace free by itself.
+pub(crate) fn stop_job(db: &Connection, req: &Call, id: &str) -> Result<()> {
+    transaction(db, req)?;
+    let mut row = record(db, id)?;
+    match row.snapshot["status"].as_str() {
+        Some("succeeded" | "failed" | "cancelled" | "cancelling" | "recovery_required") => {
+            return Ok(());
+        }
+        Some("queued" | "waiting_approval") if row.token.is_none() => {
+            effects::ensure_settled(db, None, Some(id))?;
+        }
+        Some("running") if row.token.is_some() => {}
+        _ => return Err(conflict("A job needs reconciliation before cancellation.")),
+    }
+    approvals::withdraw(
+        db,
+        req,
+        None,
+        Some(id),
+        json!({"job_id":id,"session_id":row.payload["session_id"]}),
+    )?;
+    row.snapshot["approval_ids"] = json!([]);
+    if row.token.is_none() {
+        release(db, req, row, "cancelled")?;
+    } else {
+        row.snapshot["status"] = json!("cancelling");
+        row.snapshot["version"] = json!(row.version.checked_add(1).ok_or_else(Error::unavailable)?);
+        row.snapshot["updated_at"] = json!(req.now);
+        if db.execute(
+            "UPDATE zeek_jobs SET version=version+1,status='cancelling',updated_at=?,snapshot_json=?
+               WHERE id=? AND status='running' AND worker_token=? AND version=?",
+            params![req.now,row.snapshot.to_string(),id,row.token,row.version]
+        )?!=1 {return Err(conflict("The job changed before cancellation."));}
+        event(db, req, &row.snapshot, &row.payload)?;
+    }
+    Ok(())
+}
+
 pub fn wait_job_approval(
     db: &Connection,
     req: &Call,

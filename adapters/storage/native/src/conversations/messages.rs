@@ -51,11 +51,17 @@ pub fn append_message(conn: &Connection, req: &Call, entry: NewMessage<'_>) -> R
         params![id,req.now,session,entry.turn_id,entry.invocation_id,entry.attempt_id,entry.role,
             entry.agent_name,blocks.to_string(),checksum,entry.status,serde_json::to_string(&entry.source_ids)?]
     )?;
+    // A clear affects later turns, even if an earlier provider reply or tool
+    // arrives afterwards. The first user message precedes its run admission.
     conn.execute(
         "INSERT INTO zeek_session_messages(session_id,ordinal,message_id,context_epoch)
          SELECT ?1,coalesce((SELECT max(ordinal) FROM zeek_session_messages WHERE session_id=?1),0)+1,
-                ?2,context_epoch FROM zeek_sessions WHERE id=?1",
-        [session,&id]
+                ?2,coalesce((SELECT json_extract(cfg.snapshot_json,'$.context_epoch')
+                     FROM zeek_turns t JOIN zeek_runs r ON r.id=t.effective_run_id AND r.session_id=t.session_id
+                     JOIN zeek_config_snapshots cfg ON cfg.id=r.config_snapshot_id
+                     WHERE t.id=?3 AND t.session_id=?1),s.context_epoch)
+         FROM zeek_sessions s WHERE s.id=?1",
+        params![session,id,entry.turn_id]
     )?;
     save_version(conn, &snapshot)?;
     Ok(snapshot)
@@ -130,6 +136,7 @@ pub(crate) fn save_version(conn: &Connection, snapshot: &Value) -> Result<()> {
         "INSERT INTO zeek_message_search(rowid,tokens) VALUES(?,?)",
         params![search_id, terms.join(" ")],
     )?;
+    super::forks::boundaries::message(conn, snapshot)?;
     Ok(())
 }
 

@@ -554,6 +554,7 @@ pub fn restore(
     }
     tx.execute("UPDATE zeek_events SET epoch=?", [&epoch])?;
     crate::configuration::relocate_profile(&tx, &target)?;
+    crate::workflows::relocate_profile(&tx, &target)?;
     header.files.remove(DATABASE);
     let report = json!({"format":"zeekagent.backup-review.v1","backup_sha256":expected,
         "epoch":epoch,"projection_sha256":review::digest(&tx)?,"contents":hash(serde_json::to_vec(&header.files)?),

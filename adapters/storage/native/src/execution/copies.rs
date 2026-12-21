@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 use zeekagent_security::PermissionLevel;
 #[path = "captures.rs"]
 mod captures;
+#[path = "snapshot_review.rs"]
+pub(crate) mod review;
 pub use captures::{CaptureStage, capture_target, complete_capture, verify_current_capture};
 
 use super::{JobLease, complete_job, conflict, field, validate_job_lease};
@@ -51,7 +53,7 @@ pub struct CopyTarget {
 
 pub fn copy_target(db: &Connection, req: &Call, lease: &JobLease) -> Result<CopyTarget> {
     validate_job_lease(db, req, lease)?;
-    if lease.kind != "working_copy" {
+    if !matches!(lease.kind.as_str(), "working_copy" | "fork") {
         return Err(mismatch());
     }
     let copy_id = field(&lease.payload, "working_copy_id")?;
@@ -106,6 +108,7 @@ struct Expected {
 }
 
 pub struct CopyReceiver {
+    holds: Vec<crate::artifacts::blob_guard::Hold>,
     target: CopyTarget,
     directory: PathBuf,
     pending: BTreeMap<String, Expected>,
@@ -116,6 +119,7 @@ pub struct CopyReceiver {
 }
 
 pub struct PreparedCopy {
+    _holds: Vec<crate::artifacts::blob_guard::Hold>,
     target: CopyTarget,
     metadata: Value,
     batches: Vec<String>,
@@ -183,6 +187,15 @@ fn limit(settings: &Value, key: &str) -> Result<u64> {
 pub fn prepare_copy(
     store: &Store,
     target: CopyTarget,
+    manifest: Value,
+    manifest_digest: &str,
+) -> Result<CopyReceiver> {
+    prepare_view(&store.view, target, manifest, manifest_digest)
+}
+
+pub(super) fn prepare_view(
+    store: &crate::store::ReadView,
+    target: CopyTarget,
     mut manifest: Value,
     manifest_digest: &str,
 ) -> Result<CopyReceiver> {
@@ -248,6 +261,7 @@ pub fn prepare_copy(
         return Err(mismatch());
     }
     Ok(CopyReceiver {
+        holds: Vec::new(),
         target,
         directory: store.directory().to_owned(),
         pending,
@@ -266,6 +280,12 @@ impl CopyReceiver {
         if expected.size != bytes.len() as u64 {
             return Err(mismatch());
         }
+        if !self.artifacts.contains_key(&expected.digest) {
+            self.holds.push(crate::artifacts::blob_guard::Hold::publish(
+                &self.directory,
+                &expected.digest,
+            )?);
+        }
         store_blob(&self.directory, &expected.digest, bytes, self.file_limit)?;
         self.artifacts
             .entry(expected.digest.clone())
@@ -281,6 +301,10 @@ impl CopyReceiver {
         for (digest, (_, size)) in &self.artifacts {
             load_blob(&self.directory, digest, *size, self.file_limit)?;
         }
+        self.holds.push(crate::artifacts::blob_guard::Hold::publish(
+            &self.directory,
+            &self.manifest_digest,
+        )?);
         store_blob(
             &self.directory,
             &self.manifest_digest,
@@ -325,6 +349,7 @@ impl CopyReceiver {
         }
         verified_root(&self.target)?;
         Ok(PreparedCopy {
+            _holds: self.holds,
             target: self.target,
             metadata,
             batches,
@@ -346,11 +371,31 @@ pub fn complete_copy(
         return Err(mismatch());
     }
     insert_snapshot(db, prepared)?;
+    crate::conversations::forks::boundaries::confirm(
+        db,
+        &target.session_id,
+        &target.working_copy_id,
+        &target.snapshot_id,
+        &req.now,
+    )?;
     db.execute(
         "INSERT INTO zeek_retention_pins(target_kind,target_id,owner_kind,owner_id,reason)
          VALUES('snapshot',?,'working_copy',?,'Working copy baseline')",
         [&target.snapshot_id, &target.working_copy_id],
     )?;
+    if lease.kind == "fork" {
+        return complete_job(
+            db,
+            req,
+            lease,
+            "succeeded",
+            json!({
+                "kind":"fork","session_id":target.session_id,"working_copy_id":target.working_copy_id,
+                "root_path":target.root_path,"projection_boundary":lease.payload["projection_boundary"]
+            }),
+            vec![],
+        );
+    }
     complete_job(
         db,
         req,
@@ -392,7 +437,8 @@ fn insert_snapshot(db: &Connection, prepared: &PreparedCopy) -> Result<()> {
 }
 
 pub(super) fn sync_job(db: &Connection, req: &Call, job: &Value, payload: &Value) -> Result<()> {
-    if job["kind"] != "working_copy" || job["version"] == 1 {
+    let fork = job["kind"] == "fork" && payload["working_copy_id"].is_string();
+    if (!fork && job["kind"] != "working_copy") || job["version"] == 1 {
         return Ok(());
     }
     let id = field(job, "id")?;
@@ -423,7 +469,7 @@ pub(super) fn sync_job(db: &Connection, req: &Call, job: &Value, payload: &Value
         "succeeded" => {
             let result = &job["result"];
             let base = field(&body, "base_snapshot_id")?;
-            if result["snapshot_id"] != base
+            if (!fork && result["snapshot_id"] != base)
                 || result["working_copy_id"] != key
                 || result["root_path"] != body["root_path"]
             {

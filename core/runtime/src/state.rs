@@ -117,6 +117,12 @@ impl Cursor {
     pub fn step(&self) -> Step {
         self.step
     }
+    pub fn require_review(&mut self) {
+        self.formal = true;
+        if self.step == Step::Complete {
+            self.step = Step::Review;
+        }
+    }
     pub fn cycle(&self) -> u64 {
         self.cycle
     }

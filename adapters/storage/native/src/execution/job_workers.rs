@@ -47,7 +47,7 @@ pub(super) fn record(db: &Connection, id: &str) -> Result<Record> {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
-                r.get(2)?,
+                r.get::<_, String>(2)?,
                 r.get(3)?,
                 r.get(4)?,
                 r.get(5)?,
@@ -62,6 +62,11 @@ pub(super) fn record(db: &Connection, id: &str) -> Result<Record> {
         &payload,
         snapshot["run_id"].as_str(),
         None,
+    ) || !super::jobs::resource_matches(
+        field(&snapshot, "kind")?,
+        &payload,
+        snapshot["run_id"].as_str(),
+        &raw.2,
     ) {
         return Err(lost());
     }
@@ -121,20 +126,27 @@ LEFT JOIN zeek_workspaces w ON w.id=coalesce(s.workspace_id,json_extract(j.paylo
 WHERE j.status='queued' AND j.kind IN (SELECT value FROM json_each(?1))
   AND NOT EXISTS (SELECT 1 FROM zeek_history_jobs h WHERE h.job_id=j.id AND h.held=1)
   AND (j.run_id IS NULL OR r.id IS NOT NULL)
-  AND (coalesce(r.session_id,json_extract(j.payload_json,'$.session_id')) IS NULL
+  AND (j.kind<>'session_delete' OR (j.run_id IS NULL AND s.id IS NOT NULL
+        AND s.deletion_job_id=j.id AND s.deleted_at IS NOT NULL AND s.purged_at IS NULL))
+  AND (j.kind='session_delete' OR coalesce(r.session_id,json_extract(j.payload_json,'$.session_id')) IS NULL
       OR (s.id IS NOT NULL AND s.deleted_at IS NULL AND s.archived_at IS NULL))
-  AND (coalesce(s.workspace_id,json_extract(j.payload_json,'$.workspace_id')) IS NULL
+  AND (j.kind='session_delete' OR coalesce(s.workspace_id,json_extract(j.payload_json,'$.workspace_id')) IS NULL
       OR (w.id IS NOT NULL AND w.deleted_at IS NULL AND w.archived_at IS NULL))
   AND NOT EXISTS (SELECT 1 FROM zeek_operations o WHERE o.job_id=j.id AND o.status IN ('running','unknown'))
   AND NOT EXISTS (SELECT 1 FROM zeek_processes p WHERE p.job_id=j.id AND p.status NOT IN ('exited','failed'))
   AND NOT EXISTS (SELECT 1 FROM zeek_approvals a WHERE a.job_id=j.id AND a.status='pending')
+  AND (j.kind<>'memory_extraction' OR (r.id=json_extract(j.payload_json,'$.run_id')
+      AND r.session_id=json_extract(j.payload_json,'$.session_id')))
   AND (j.kind<>'mcp_connection' OR (j.run_id IS NULL AND s.id IS NOT NULL
       AND s.workspace_id IS json_extract(j.payload_json,'$.workspace_id')))
-  AND (j.kind<>'working_copy' OR (
+  AND (j.kind<>'fork' OR s.workspace_id IS json_extract(j.payload_json,'$.workspace_id'))
+  AND (j.kind NOT IN ('fork','working_copy','changeset') OR (j.kind='fork' AND s.workspace_id IS NULL) OR (
       w.id=json_extract(j.payload_json,'$.workspace_id')
       AND s.working_copy_id=json_extract(j.payload_json,'$.working_copy_id')
-      AND EXISTS (SELECT 1 FROM zeek_working_copies b WHERE b.id=s.working_copy_id AND b.status='preparing'
-          AND b.session_id=s.id AND b.workspace_id=w.id AND b.job_id=j.id AND b.capture_job_id IS NULL)
+      AND EXISTS (SELECT 1 FROM zeek_working_copies b WHERE b.id=s.working_copy_id
+          AND b.session_id=s.id AND b.workspace_id=w.id AND b.capture_job_id IS NULL
+          AND ((j.kind='changeset' AND b.status='ready') OR
+               (j.kind<>'changeset' AND b.status='preparing' AND b.job_id=j.id)))
       AND NOT EXISTS (SELECT 1 FROM zeek_sessions peer WHERE peer.workspace_id=w.id AND peer.active_run_id IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM zeek_working_copies busy
           WHERE busy.workspace_id=w.id AND busy.capture_job_id IS NOT NULL)
@@ -231,6 +243,78 @@ fn result_matches(kind: &str, result: &Value, payload: &Value) -> bool {
         .as_array()
         .is_some_and(|ds| ds.iter().all(diagnostic));
     match kind {
+        "changeset" => result["changeset_id"] == payload["changeset_id"],
+        "workflow_conversion" => {
+            result["usage"].is_object()
+                && result["draft"]["requires_confirmation"] == true
+                && ((payload["target"] == "graph" && result["draft"]["document"].is_object())
+                    || (payload["target"] == "yaml" && result["draft"]["yaml"].is_string()))
+                && result["draft"]["diagnostics"]
+                    .as_array()
+                    .is_some_and(|items| {
+                        items.iter().all(diagnostic)
+                            && items.iter().any(|item| {
+                                item["code"] == "workflow_conversation_sources"
+                                    && item["details"]["source_digest"] == payload["source_digest"]
+                                    && item["details"]["sources"] == payload["sources"]
+                            })
+                    })
+        }
+        "export" => {
+            result["artifact_id"] == payload["artifact_id"]
+                && result["format"] == payload["options"]["format"]
+        }
+        "share" => {
+            result["gist_id"].is_string()
+                && result["gist_url"].is_string()
+                && result["visibility"] == payload["preview"]["visibility"]
+        }
+        "fork" => {
+            result["session_id"] == payload["session_id"]
+                && result["working_copy_id"] == payload["working_copy_id"]
+                && result["projection_boundary"] == payload["projection_boundary"]
+                && (result["root_path"].is_null() == payload["working_copy_id"].is_null())
+        }
+        "session_delete" => {
+            result["session_id"] == payload["session_id"]
+                && [
+                    "deleted_messages",
+                    "retained_shared_messages",
+                    "deleted_artifacts",
+                    "deleted_snapshots",
+                    "deleted_blobs",
+                    "deleted_working_copies",
+                ]
+                .iter()
+                .all(|&k| result[k].is_u64())
+        }
+        "memory_extraction" => {
+            result["source_digest"] == payload["source_digest"]
+                && result["memory_ids"]
+                    .as_array()
+                    .is_some_and(|ids| ids.iter().all(Value::is_string))
+                && result["usage"].is_object()
+                && valid_diagnostics
+        }
+        "index_rebuild" => {
+            result["index_name"] == payload["index_name"]
+                && result["scope"] == payload["scope"]
+                && result["workspace_id"] == payload["workspace_id"]
+                && result["items_indexed"].is_u64()
+                && result["items_skipped"].is_u64()
+                && result["usage"].is_object()
+                && valid_diagnostics
+        }
+        "installation" => {
+            matches!(result["resource_kind"].as_str(), Some("skill" | "plugin"))
+                && result["installed_resource_id"]
+                    .as_str()
+                    .is_some_and(|id| !id.is_empty())
+                && (result["environment_id"].is_null()
+                    || result["environment_id"]
+                        .as_str()
+                        .is_some_and(|id| !id.is_empty()))
+        }
         "hyper_coordination" | "hyper_conversation" | "hyper_review" | "hyper_experience" => {
             super::jobs::hyper_matches(kind, payload, None, Some(result))
         }
@@ -388,6 +472,28 @@ pub fn complete_job(
                 "session_id":lease.session_id,"job_id":lease.job_id
             }),
         )?;
+    }
+    if status=="succeeded" && lease.kind=="changeset" && !db.prepare_cached(
+        "SELECT 1 FROM zeek_changesets s JOIN zeek_working_copies c ON s.working_copy_id=c.id
+         WHERE s.id=? AND c.capture_job_id=? AND s.session_id=c.session_id AND s.workspace_id=c.workspace_id"
+    )?.exists([field(&result,"changeset_id")?,&lease.job_id])?{
+        return Err(conflict("The change set has not been published."));
+    }
+    if status=="succeeded" && lease.kind=="share" && !db.prepare_cached(
+        "SELECT 1 FROM zeek_operations WHERE job_id=? AND status='succeeded' AND logical_key='create-gist'
+             AND json_extract(snapshot_json,'$.result')=?"
+    )?.exists([&lease.job_id,&result.to_string()])?{
+        return Err(conflict("The remote publication is not confirmed."));
+    }
+    if status=="succeeded" && lease.kind=="export" && !db.prepare_cached(
+        "SELECT 1 FROM zeek_artifacts WHERE id=? AND json_extract(snapshot_json,'$.origin.job_id')=?"
+    )?.exists([field(&result,"artifact_id")?,&lease.job_id])?{
+        return Err(conflict("The export artifact has not been published."));
+    }
+    if status=="succeeded" && lease.kind=="session_delete" && !db.prepare_cached(
+        "SELECT 1 FROM zeek_sessions WHERE deletion_job_id=? AND purged_at IS NOT NULL AND deleted_at IS NOT NULL"
+    )?.exists([&lease.job_id])?{
+        return Err(conflict("The cleanup of this session has not finished."));
     }
     if status == "succeeded" && lease.kind == "session_title" {
         publish_title(db, req, lease, &row.payload, &result)?;

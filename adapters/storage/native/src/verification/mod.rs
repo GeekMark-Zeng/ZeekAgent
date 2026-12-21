@@ -8,12 +8,16 @@ pub use zeekagent_verification::{Assessment, Decision, Next, Requirements};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 mod evidence;
+mod policy;
 mod prepare;
 mod record;
 mod resolve;
 mod steps;
 pub use evidence::{bind_process, bind_read};
+pub(crate) use policy::goal_command;
+pub use policy::{current_policy, live_policy};
 pub use prepare::{FrozenReview, ReviewRequest, prepare, required_for_run, requirements};
+pub(crate) use record::passed_document;
 pub use record::{admit_repair, latest_decision, markdown, record, require_pass, review_admission};
 pub use resolve::{Evaluated, Materialized};
 pub use steps::{Reservation, Resume, reserve_step, settle_step, supersede};
@@ -53,7 +57,10 @@ fn current(db: &Connection, run: &str) -> Result<Option<Value>> {
          LEFT JOIN zeek_developments d ON d.id=json_extract(r.snapshot_json,'$.development_id')
          WHERE r.id=?1 AND v.permission_revision=s.permission_revision
            AND NOT EXISTS (SELECT 1 FROM zeek_candidate_inputs WHERE snapshot_id=v.snapshot_id)
-           AND v.policy_revision=coalesce(json_extract(c.snapshot_json,'$.verification_policy.revision'),0)
+           AND v.policy_revision=coalesce((SELECT max(p.revision) FROM zeek_policy_commands p
+                 WHERE p.run_id=r.id AND p.generation=r.generation AND p.development_id=d.id
+                  AND p.execution_epoch=json_extract(c.snapshot_json,'$.development_epoch')),
+                 json_extract(c.snapshot_json,'$.verification_policy.revision'),0)
            AND (d.id IS NULL OR (d.session_id=r.session_id
                AND json_extract(d.snapshot_json,'$.verification_policy.revision')=v.policy_revision))
            AND v.input_revision=(SELECT count(*) FROM zeek_run_inputs WHERE run_id=?1 AND status='applied')

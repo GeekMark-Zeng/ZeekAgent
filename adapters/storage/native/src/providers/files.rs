@@ -9,6 +9,36 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 use std::{collections::BTreeMap, path::Path};
 
+pub(crate) fn relocate(
+    db: &Connection,
+    req: &Call,
+    owner: &str,
+    root: &str,
+    epoch: i64,
+    changed_identity: bool,
+) -> Result<()> {
+    let ids = db
+        .prepare_cached("SELECT id FROM zeek_providers WHERE workspace_id=? AND deleted=0")?
+        .query_map([owner], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    db.execute(
+        "UPDATE zeek_providers SET root=?,activation_digest=NULL WHERE workspace_id=?",
+        params![root, owner],
+    )?;
+    for id in ids {
+        let prior = Provider::load(db, &id)?;
+        prior.write(db, req, true, false)?;
+    }
+    if changed_identity {
+        db.execute(
+            "INSERT OR IGNORE INTO zeek_detached_credentials(id,location_epoch)
+            SELECT id,? FROM zeek_credentials WHERE workspace_id=? AND revoked_at IS NULL",
+            params![epoch, owner],
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn synchronize(
     db: &Connection,
     req: &Call,

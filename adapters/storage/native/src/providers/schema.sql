@@ -55,3 +55,9 @@ CREATE TABLE zeek_credentials(
         (source='system_keyring' AND env_var IS NULL AND key_id IS NOT NULL AND ciphertext IS NOT NULL))
 ) STRICT;
 CREATE INDEX ix_zeek_credentials_workspace ON zeek_credentials(workspace_id);
+-- Preserve the old encrypted record without allowing a new physical
+-- workspace to inherit its capability merely by retaining the logical ID.
+CREATE TABLE zeek_detached_credentials(
+    id TEXT PRIMARY KEY REFERENCES zeek_credentials(id),
+    location_epoch INTEGER NOT NULL CHECK(location_epoch>0)
+) STRICT;

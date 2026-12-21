@@ -3,6 +3,7 @@
 mod approvals;
 mod change_record;
 mod changes;
+pub(crate) mod changesets;
 mod checkpoints;
 mod comparison;
 mod control;
@@ -18,6 +19,7 @@ pub(crate) mod legacy;
 mod metrics;
 mod queue;
 mod recovery;
+pub(crate) mod replay;
 mod runs;
 mod streams;
 mod usage;
@@ -25,7 +27,9 @@ mod usage;
 pub use change_record::{notify_changes, recorded_changes};
 pub(crate) use changes::inspect_changes;
 pub use changes::{CHANGE_READS, read_changes};
-pub use checkpoints::{checkpoint, save_checkpoint};
+pub use checkpoints::{
+    checkpoint, read_debug_checkpoint, replace_debug_checkpoint, save_checkpoint,
+};
 pub(crate) use comparison::ChangeDocuments;
 pub use control::{apply, recover, recover_worker, resume_approved};
 pub use copies::{
@@ -34,6 +38,7 @@ pub use copies::{
 };
 pub use git::{GIT_READS, GitRunner, read_git};
 pub use inputs::{Boundary, boundary};
+pub(crate) use job_control::stop_job;
 pub use job_control::{
     cancel_connection_job, recover_jobs, resume_approved_job, wait_job_approval,
 };
@@ -56,6 +61,10 @@ use serde_json::Value;
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 pub const OPERATIONS: &[&str] = &[
+    "listChangeSets",
+    "createChangeSet",
+    "getChangeSet",
+    "listChangeFiles",
     "listRunArtifacts",
     "getRunOutputRate",
     "getRunMetrics",
@@ -79,6 +88,9 @@ pub const OPERATIONS: &[&str] = &[
 
 pub fn handle(db: &Connection, req: &Call) -> Result<crate::Reply> {
     match req.operation.as_str() {
+        "listChangeSets" | "createChangeSet" | "getChangeSet" | "listChangeFiles" => {
+            changesets::handle(db, req)
+        }
         "listRunArtifacts" | "getRunMetrics" | "getRunOutputRate" => metrics::get(db, req),
         "listCheckpoints" => history::list(db, req),
         "getCheckpointDetails" => history::details(db, req),

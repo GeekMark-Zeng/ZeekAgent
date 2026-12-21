@@ -8,8 +8,10 @@ mod connections;
 mod runtime;
 mod stdio;
 mod tools;
+pub(crate) use connections::request_close_session;
 pub(super) use connections::server_changed;
 pub(crate) use runtime::McpSessions;
+pub use runtime::install_address;
 #[cfg(windows)]
 pub use runtime::install_mcp_sandbox;
 pub use runtime::mcp_job;

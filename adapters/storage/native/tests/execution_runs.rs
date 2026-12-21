@@ -4,16 +4,25 @@
 mod artifacts;
 #[path = "execution_runs/changes.rs"]
 mod changes;
+#[cfg(windows)]
+#[path = "execution_runs/changesets.rs"]
+mod changesets;
 #[path = "execution_runs/copies.rs"]
 mod copies;
+#[path = "execution_runs/exports.rs"]
+mod exports;
 #[path = "execution_runs/inputs.rs"]
 mod inputs;
 #[path = "execution_runs/journal.rs"]
 mod journal;
+#[path = "execution_runs/lifecycle.rs"]
+mod lifecycle;
 #[path = "execution_runs/metrics.rs"]
 mod metrics;
 #[path = "execution_runs/permissions.rs"]
 mod permissions;
+#[path = "execution_runs/replay.rs"]
+mod replay;
 #[path = "execution_runs/streams.rs"]
 mod streams;
 #[path = "execution_runs/titles.rs"]

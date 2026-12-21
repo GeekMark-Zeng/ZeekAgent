@@ -4,6 +4,7 @@ use crate::{Error, Result};
 use rusqlite::Connection;
 mod admission;
 mod approvals;
+pub(crate) use approvals::active as active_grant;
 mod catalog;
 mod files;
 pub(crate) mod job;
@@ -18,7 +19,9 @@ pub use ledger::{Outcome, Owner, Plan, digest, get, recover, register, registere
 pub const SCHEMA: &str = concat!(
     include_str!("schema.sql"),
     "\n",
-    include_str!("catalog.sql")
+    include_str!("catalog.sql"),
+    "\n",
+    include_str!("../conversations/forks/invalidate.sql")
 );
 pub const OPERATIONS: &[&str] = &[
     "listRunUnknownOperations",

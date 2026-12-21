@@ -6,6 +6,7 @@ mod history;
 mod journal;
 mod resources;
 mod validation;
+pub(crate) use validation::{check as validate_api, schema as api_schema};
 mod yaml;
 
 use crate::{Call, Error, Reply, RequestKey, Result, Store, providers, settings};
@@ -17,13 +18,15 @@ pub(crate) use files::{Change, Scope};
 pub(crate) use history::{import_history, relocate_profile};
 pub(crate) use resources::McpSessions;
 pub(crate) use resources::attach;
+pub use resources::install_address;
 #[cfg(windows)]
 pub use resources::install_mcp_sandbox;
+pub(crate) use resources::request_close_session;
 pub use resources::watch_mcp;
 pub use resources::{McpInvocation, invoke_mcp, mcp_extensions, mcp_job, prepare_mcp};
 pub use resources::{
     allowed_tools, bind_agent, bind_mcp, bind_template, refresh_resources, selected_skills, skills,
-    verify_selection,
+    use_skill, verify_selection,
 };
 pub(crate) use yaml::{encode as encode_yaml, parse as decode_yaml};
 pub const SCHEMA: &str = concat!(
@@ -53,6 +56,7 @@ pub const OPERATIONS: &[&str] = &[
     "patchSkill",
     "deleteSkill",
     "validateSkill",
+    "getCatalog",
     "listMcpServers",
     "getMcpServer",
     "createMcpServer",
@@ -91,7 +95,7 @@ fn too_large() -> Error {
 }
 
 fn writable(name: &str) -> bool {
-    if resources::WRITES.contains(&name) {
+    if resources::WRITES.contains(&name) || crate::workflows::WRITES.contains(&name) {
         return true;
     }
     matches!(
@@ -115,6 +119,50 @@ pub(crate) fn unlocked(db: &Connection, scope: &str) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn relocate_workspace(
+    db: &Connection,
+    req: &Call,
+    workspace: &str,
+    previous_identity: &serde_json::Value,
+) -> Result<()> {
+    if db.is_autocommit()
+        || !db
+            .prepare_cached("SELECT 1 FROM native_profile WHERE id=1 AND epoch=?")?
+            .exists([&req.epoch])?
+    {
+        return Err(conflict());
+    }
+    unlocked(db, workspace)?;
+    let (root,identity,epoch):(String,String,i64)=db.query_row(
+        "SELECT canonical_root,root_identity,location_epoch FROM zeek_workspaces WHERE id=? AND deleted_at IS NULL",
+        [workspace],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?)))?;
+    let changed = serde_json::from_str::<serde_json::Value>(&identity)? != *previous_identity;
+    if db
+        .prepare_cached(
+            "SELECT 1 FROM zeek_mcp_connections c JOIN zeek_sessions s ON s.id=c.session_id
+        WHERE s.workspace_id=? AND c.status NOT IN ('disconnected','failed')",
+        )?
+        .exists([workspace])?
+    {
+        return Err(conflict());
+    }
+    providers::relocate(db, req, workspace, &root, epoch, changed)?;
+    resources::relocate(db, req, workspace)?;
+    db.execute(
+        "DELETE FROM zeek_workspace_settings WHERE workspace_id=?",
+        [workspace],
+    )?;
+    db.execute(
+        "DELETE FROM zeek_configuration_sources WHERE scope=?",
+        [workspace],
+    )?;
+    db.execute(
+        "UPDATE zeek_workspaces SET configuration_version=configuration_version+1 WHERE id=?",
+        [workspace],
+    )?;
+    Ok(())
+}
+
 fn scopes(id: Option<&str>) -> BTreeSet<String> {
     std::iter::once(String::new())
         .chain(id.map(str::to_owned))
@@ -125,6 +173,32 @@ pub async fn startup(store: &Store) -> Result<()> {
     journal::recover(store).await?;
     resources::recover_mcp(store).await?;
     refresh(store, None).await
+}
+
+pub(crate) async fn publish_workflow(
+    store: &Store,
+    mut req: Call,
+    key: Option<RequestKey>,
+    changes: Vec<Change>,
+) -> Result<Reply> {
+    if !crate::workflows::WRITES.contains(&req.operation.as_str())
+        || !req.epoch.is_empty() && req.epoch != store.epoch()
+        || changes.is_empty()
+    {
+        return Err(conflict());
+    }
+    req.epoch = store.epoch().to_owned();
+    for item in &changes {
+        let folder = item.scope.file("workflows/");
+        let file = item.path.strip_prefix(&folder).ok_or_else(forbidden)?;
+        if file.contains(['/', '\\', ':'])
+            || !file.ends_with(".yaml") && !file.ends_with(".yml")
+            || item.scope.id != changes[0].scope.id
+        {
+            return Err(forbidden());
+        }
+    }
+    journal::commit(store, req, key, changes).await
 }
 
 pub async fn refresh(store: &Store, workspace_id: Option<&str>) -> Result<()> {
@@ -138,6 +212,9 @@ pub(crate) async fn refresh_provider_sources(store: &Store, ids: BTreeSet<String
 }
 
 fn apply(db: &Connection, req: &Call, revisions: &[document::Revision]) -> Result<Reply> {
+    if crate::workflows::WRITES.contains(&req.operation.as_str()) {
+        return crate::workflows::publish(db, req);
+    }
     if resources::WRITES.contains(&req.operation.as_str()) {
         return resources::publish(db, req);
     }
@@ -191,7 +268,8 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
     }
     req.epoch = store.epoch().to_owned();
     req.prepared = json!({"running_settings":req.prepared["running_settings"],"service_limits":req.prepared["service_limits"]});
-    if req.operation.contains("Agent")
+    if req.operation == "getCatalog"
+        || req.operation.contains("Agent")
         || req.operation.contains("Skill")
         || req.operation.contains("Mcp")
     {

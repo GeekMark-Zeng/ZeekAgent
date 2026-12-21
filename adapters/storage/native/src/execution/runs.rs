@@ -151,6 +151,7 @@ impl Run {
         {
             return Err(malformed());
         }
+        crate::hyper::validate_mandate(db, &self.snapshot, &self.config)?;
         if let Some(copy) = &self.copy {
             let identity:String=db.query_row(
                 "SELECT w.root_identity FROM zeek_working_copies c JOIN zeek_workspaces w ON w.id=c.workspace_id
@@ -163,6 +164,16 @@ impl Run {
             }
         } else if self.workspace.is_some() {
             return Err(malformed());
+        }
+        // A model-free workflow still needs a pinned graph and the same
+        // workspace authority. It cannot start a model attempt.
+        if self.config["workflow"].is_object()
+            && self.config.get("model_ref") == Some(&Value::Null)
+            && self.snapshot["workflow_version_id"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty())
+        {
+            return Ok(());
         }
         let selected = crate::providers::load_binding(
             db,
@@ -416,6 +427,12 @@ impl Run {
         }
         if self.status.terminal() {
             self.settle(db, req)?;
+            if self.status == Status::Succeeded {
+                crate::memory::extract_completed(db, req, &self.id)?;
+            }
+        }
+        if !self.snapshot["execution_limit"].is_null() && previous != self.status {
+            crate::hyper::transition(db, req, &self.snapshot, &self.config)?;
         }
         self.event(
             db,

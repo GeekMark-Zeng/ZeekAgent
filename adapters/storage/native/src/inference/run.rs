@@ -33,14 +33,23 @@ pub enum Reply {
 }
 
 pub fn run_binding(db: &Connection, lease: &Lease) -> Result<Binding> {
-    let model_ref = lease.configuration["model_ref"]
-        .as_str()
-        .ok_or_else(conflict)?;
+    configured_binding(db, lease, &lease.configuration)
+}
+
+pub(super) fn actor_binding(db: &Connection, lease: &Lease, actor: &str) -> Result<Binding> {
+    let pinned = crate::workflows::actor_binding(db, lease, actor)?;
+    if lease.configuration["workflow"].is_object() && pinned.is_none() {
+        return Err(conflict());
+    }
+    configured_binding(db, lease, pinned.as_ref().unwrap_or(&lease.configuration))
+}
+
+fn configured_binding(db: &Connection, lease: &Lease, cfg: &Value) -> Result<Binding> {
+    let model_ref = cfg["model_ref"].as_str().ok_or_else(conflict)?;
     let binding = providers::load_binding(db, lease.workspace_id.as_deref(), model_ref)?;
-    if lease.configuration["model_source_id"] != binding.source().id
-        || lease.configuration["model_revision"] != binding.source().version
-        || lease.configuration["model_binding_digest"]
-            != format!("sha256:{}", hex::encode(binding.fingerprint()))
+    if cfg["model_source_id"] != binding.source().id
+        || cfg["model_revision"] != binding.source().version
+        || cfg["model_binding_digest"] != format!("sha256:{}", hex::encode(binding.fingerprint()))
     {
         return Err(conflict());
     }
@@ -55,15 +64,13 @@ pub fn prepare_run(
     key: &str,
 ) -> Result<Prepared> {
     execution::validate_lease(db, req, &lease)?;
-    let binding = run_binding(db, &lease)?;
-    let model_ref = lease.configuration["model_ref"]
-        .as_str()
-        .ok_or_else(conflict)?;
+    let binding = actor_binding(db, &lease, invocation_id)?;
+    let model_ref = binding.model_ref().ok_or_else(conflict)?;
     let registration = begin_attempt(
         db,
         req,
         &lease,
-        &AttemptSpec::model(invocation_id, key, model_ref),
+        &AttemptSpec::model(invocation_id, key, &model_ref),
     )?;
     if !registration.created && registration.snapshot["status"] != "running" {
         return Err(Error::outstanding());
@@ -89,7 +96,7 @@ impl Prepared {
     pub fn attempt_id(&self) -> &str {
         match &self.scope {
             Scope::Run { attempt_id, .. } => attempt_id,
-            Scope::Job(_) => unreachable!(),
+            Scope::Job(_) | Scope::Embedding(..) => unreachable!(),
         }
     }
 
@@ -202,6 +209,7 @@ impl Pending {
                         "actual_model_ref":exchange.actual_model_ref}),
                 )?;
                 let error = if !self.sources_valid
+                    || crate::memory::verify_recall(db, lease, attempt).is_err()
                     || execution::validate_lease(db, req, lease).is_err()
                     || crate::configuration::verify_selection(db, &lease.configuration).is_err()
                     || !gate::authorized_at_delivery(

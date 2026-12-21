@@ -96,7 +96,8 @@ CREATE TRIGGER zeek_catalog_insert_session AFTER INSERT ON zeek_sessions BEGIN
     SELECT * FROM zeek_catalog_projection WHERE kind='session' AND id=NEW.id;
 END;
 CREATE TRIGGER zeek_catalog_change_session AFTER UPDATE ON zeek_sessions
-WHEN OLD.permission_revision=NEW.permission_revision BEGIN
+WHEN OLD.permission_revision=NEW.permission_revision AND
+    (OLD.context_revision=NEW.context_revision OR OLD.version<>NEW.version) BEGIN
     INSERT INTO zeek_catalog_versions(kind,id,owner,relation,position,archived,deleted,body)
     SELECT * FROM zeek_catalog_projection WHERE kind='session' AND id=NEW.id;
 END;

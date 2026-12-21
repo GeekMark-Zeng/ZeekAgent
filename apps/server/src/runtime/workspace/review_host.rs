@@ -121,13 +121,23 @@ impl Runs {
             .collect::<Vec<_>>();
         let actor = invocation.to_string();
         let req = call(&self.store, "admitChildModel");
+        let observed = zeekagent_storage::context::Capture::new(request)?;
         let record = key.to_owned();
         let (prepared, continuations) = self
             .store
             .write(move |db| {
                 delegations::verify_model(db, &owner, &actor)?;
                 let prior = context::actor_continuations(db, &req, &owner, &actor, &turns)?;
-                let prepared = inference::run::prepare_run(db, &req, owner, &actor, &record)?;
+                let prepared =
+                    inference::run::prepare_run(db, &req, owner.clone(), &actor, &record)?;
+                observed.record(
+                    db,
+                    &req,
+                    &owner,
+                    &actor,
+                    prepared.attempt_id(),
+                    prepared.model(),
+                )?;
                 Ok((prepared, prior))
             })
             .await?;
@@ -170,20 +180,10 @@ impl Runs {
             return Err(invalid());
         }
         if request.name == "read_artifact" {
-            let current = owner.clone();
-            let actor = invocation.to_string();
-            let artifact = request.arguments["artifact_id"]
-                .as_str()
-                .ok_or_else(invalid)?
-                .to_owned();
-            if !self
-                .store
-                .read(move |db| delegations::artifact_allowed(db, &current, &actor, &artifact))
+            return Ok(self
+                .artifact(&owner, invocation, &request.arguments)
                 .await?
-            {
-                return Ok(json!({"error":"The artifact is not part of this assignment."}));
-            }
-            return Ok(self.artifact(&owner, &request.arguments).await?.value);
+                .value);
         }
         let job = Job {
             owner: owner.clone(),

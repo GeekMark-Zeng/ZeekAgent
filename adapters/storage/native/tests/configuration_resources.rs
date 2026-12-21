@@ -332,3 +332,57 @@ async fn shared_skill_content_is_read_only_and_managed_overrides_are_explicit() 
     })
     .await
 }
+
+async fn catalog(store: &Store, kind: &str, cursor: Option<&str>) -> Result<Value> {
+    let mut req = Call::new("getCatalog");
+    req.path.insert("kind".into(), kind.into());
+    req.query.insert("limit".into(), "1".into());
+    if let Some(value) = cursor {
+        req.query.insert("cursor".into(), value.into());
+    }
+    Ok(configuration::dispatch(store, req, None).await?.body)
+}
+
+#[tokio::test]
+async fn catalog_pages_pin_resource_revisions_and_do_not_expose_another_kind() {
+    isolated(async |store, _| {
+        create(store, "createSkill", "first", skill()).await?;
+        let mut second = skill();
+        second["name"] = json!("zebra");
+        let row = create(store, "createSkill", "second", second).await?.body;
+        let first = catalog(store, "skills", None).await?;
+        assert_eq!(first["items"][0]["name"], "inspect");
+        assert_eq!(first["items"][0]["available"], true);
+        let next = first["next_cursor"].as_str().unwrap();
+        mutate(store, "patchSkill", &row, json!({"enabled":false})).await?;
+        let pinned = catalog(store, "skills", Some(next)).await?;
+        assert_eq!(pinned["items"][0]["name"], "zebra");
+        assert_eq!(pinned["items"][0]["available"], true);
+        assert!(catalog(store, "agents", Some(next)).await.is_err());
+        let live = catalog(store, "skills", None).await?;
+        let latest = catalog(store, "skills", live["next_cursor"].as_str()).await?;
+        assert_eq!(latest["items"][0]["available"], false);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn command_catalog_is_available_without_a_model_and_cannot_be_used_for_a_missing_session() {
+    isolated(async |store, _| {
+        let result = catalog(store, "commands", None).await?;
+        assert!(id(&result["items"][0]).starts_with("command:"));
+        let mut req = Call::new("getCatalog");
+        req.path.insert("kind".into(), "commands".into());
+        req.query.insert("session_id".into(), "gone".into());
+        assert_eq!(
+            configuration::dispatch(store, req, None)
+                .await
+                .unwrap_err()
+                .status,
+            404
+        );
+        Ok(())
+    })
+    .await
+}

@@ -1,0 +1,193 @@
+use super::*;
+use crate::execution::Lease;
+use sha2::{Digest, Sha256};
+use zeekagent_context::{View, estimate};
+use zeekagent_models::{Binding, Content, Message, ModelRequest, Parameter};
+
+/// Frame the actual projection, including tool definitions and image bytes.
+/// A durable context contains references and a digest, never another copy
+/// of the provider request, generated answers or opaque continuations.
+pub struct Capture {
+    messages: Vec<Value>,
+    memory: Vec<Value>,
+    digest: String,
+    system: u64,
+    tools: u64,
+    history: u64,
+}
+
+fn push(hash: &mut Sha256, bytes: &[u8]) {
+    hash.update((bytes.len() as u64).to_be_bytes());
+    hash.update(bytes);
+}
+
+fn parts(hash: &mut Sha256, data: &[Content]) {
+    hash.update((data.len() as u64).to_be_bytes());
+    for segment in data {
+        match segment {
+            Content::Text(value) => {
+                hash.update([0]);
+                push(hash, value.as_bytes())
+            }
+            Content::Image {
+                bytes,
+                media_type,
+                detail,
+            } => {
+                hash.update([1]);
+                push(hash, media_type.as_bytes());
+                push(hash, detail.explicit().unwrap_or("auto").as_bytes());
+                push(hash, bytes)
+            }
+        }
+    }
+}
+
+impl Capture {
+    pub fn new(request: &ModelRequest) -> Result<Self> {
+        let mut hash = Sha256::new();
+        push(&mut hash, b"zeek.native-input/1");
+        let mut history = 0u64;
+        let mut system = 0u64;
+        let mut tools = 0u64;
+        for msg in &request.messages {
+            let n = estimate(msg);
+            match msg {
+                Message::System(s) => {
+                    hash.update([0]);
+                    push(&mut hash, s.as_bytes());
+                    system = system.saturating_add(n)
+                }
+                Message::RuntimeContext(s) => {
+                    hash.update([1]);
+                    push(&mut hash, s.as_bytes());
+                    system = system.saturating_add(n)
+                }
+                Message::User(v) => {
+                    hash.update([2]);
+                    parts(&mut hash, v);
+                    history = history.saturating_add(n)
+                }
+                Message::Tool {
+                    call_id,
+                    content,
+                    failed,
+                } => {
+                    hash.update([3, u8::from(*failed)]);
+                    push(&mut hash, call_id.as_bytes());
+                    parts(&mut hash, content);
+                    history = history.saturating_add(n);
+                }
+                Message::Assistant { text, calls } => {
+                    hash.update([4]);
+                    push(&mut hash, text.as_bytes());
+                    hash.update((calls.len() as u64).to_be_bytes());
+                    for call in calls {
+                        push(&mut hash, call.call_id.as_bytes());
+                        push(&mut hash, call.name.as_bytes());
+                        push(&mut hash, &serde_json::to_vec(&call.arguments)?);
+                    }
+                    history = history.saturating_add(n);
+                }
+            }
+        }
+        for tool in &request.tools {
+            let schema = serde_json::to_vec(&tool.parameters)?;
+            hash.update([
+                5,
+                match tool.strict {
+                    Parameter::Omitted => 0,
+                    Parameter::Null => 1,
+                    Parameter::Value(false) => 2,
+                    Parameter::Value(true) => 3,
+                },
+            ]);
+            push(&mut hash, tool.name.as_bytes());
+            push(&mut hash, tool.description.as_bytes());
+            push(&mut hash, &schema);
+            let size = tool.name.len() + tool.description.len() + schema.len();
+            tools = tools.saturating_add((size as u64).div_ceil(3) + 12);
+        }
+        Ok(Self {
+            messages: Vec::new(),
+            memory: Vec::new(),
+            digest: format!("sha256:{:x}", hash.finalize()),
+            system,
+            tools,
+            history,
+        })
+    }
+    pub fn sources(mut self, view: &View, ids: &[String]) -> Result<Self> {
+        let chosen: std::collections::HashSet<_> = ids.iter().collect();
+        for source in view.groups().iter().flat_map(|g| g.sources()) {
+            if chosen.contains(&source.message_id) {
+                self.messages.push(
+                    json!({"id":source.message_id,"version":source.version,"digest":source.digest}),
+                );
+            }
+        }
+        if self.messages.len() != chosen.len() {
+            return Err(Error::invalid("Unknown conversation source."));
+        }
+        Ok(self)
+    }
+    pub fn with_memory(mut self, items: Vec<Value>) -> Self {
+        self.memory = items;
+        self
+    }
+    pub fn record(
+        self,
+        db: &Connection,
+        req: &Call,
+        lease: &Lease,
+        actor: &str,
+        attempt: &str,
+        binding: &Binding,
+    ) -> Result<()> {
+        let profile = binding.model().ok_or_else(Error::unavailable)?;
+        let model = binding.model_ref().ok_or_else(Error::unavailable)?;
+        let epoch = lease.configuration["context_epoch"]
+            .as_u64()
+            .ok_or_else(Error::unavailable)?;
+        let v: i64 = db.query_row(
+            "UPDATE zeek_sessions SET context_revision=context_revision+1
+            WHERE id=? AND active_run_id=? AND deleted_at IS NULL RETURNING context_revision",
+            [&lease.session_id, &lease.run_id],
+            |r| r.get(0),
+        )?;
+        let id = new_id("context");
+        let raw = self
+            .system
+            .saturating_add(self.tools)
+            .saturating_add(self.history);
+        let mut context = json!({"id":id,"version":v,"session_id":lease.session_id,"context_epoch":epoch,
+          "created_at":req.now,"updated_at":req.now,"invocation_id":actor,"attempt_id":attempt,
+          "model_ref":model,"context_window_tokens":profile.context_window_tokens,
+          "reasoning_effort":profile.reasoning_effort,"max_output_tokens":profile.max_output_tokens,
+          "max_input_tokens":profile.input_capacity(profile.max_output_tokens),
+          "kind":"observed","estimated_input_tokens":raw,"input_digest":self.digest,"diagnostics":[],
+          "usage":{"estimated":true,"source":"local_estimate","input_tokens":raw},
+          "message_ids":self.messages.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"message_sources":self.messages,
+          "memory_ids":self.memory.iter().map(|s|&s["id"]).collect::<Vec<_>>(),"memory_sources":self.memory,
+          "skill_names":[]});
+        if db
+            .prepare_cached("SELECT 1 FROM zeek_invocations WHERE id=? AND parent_id IS NULL")?
+            .exists([actor])?
+        {
+            context["skill_names"] = json!(
+                lease.configuration["selected_skills"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s["name"].as_str())
+                    .collect::<Vec<_>>()
+            );
+        }
+        db.execute("INSERT INTO zeek_contexts(id,version,session_id,invocation_id,attempt_id,context_epoch,snapshot_json)
+            VALUES(?,?,?,?,?,?,?)",params![id,v,lease.session_id,actor,attempt,epoch,context.to_string()])?;
+        db.execute("INSERT INTO zeek_context_costs(context_id,system_tokens,tool_tokens,conversation_tokens,window_kind)
+            VALUES(?,?,?,?,?)",params![id,self.system,self.tools,self.history,
+            serde_json::to_value(profile.context_window_kind)?.as_str()])?;
+        Ok(())
+    }
+}

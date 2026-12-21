@@ -372,3 +372,119 @@ pub(super) fn patch(conn: &Connection, req: &Call) -> Result<Reply> {
     configuration(conn, req, "workspace", &resource)?;
     versioned(resource)
 }
+
+pub(super) fn reassociate(db: &Connection, req: &Call) -> Result<Reply> {
+    let id = parameter(req, "workspace_id")?;
+    let old = current(db, "workspace", id)?;
+    let version = checked_version(req, &old)?;
+    let owners = super::retirement::members(db, id)?;
+    super::retirement::location_idle(db, id)?;
+    super::lifecycle::require_idle(db, &owners, Some(id), None)?;
+
+    let root = nonempty(&req.prepared, "path")?;
+    let identity = &req.prepared["identity"];
+    if directory_status(root, identity) != "available" {
+        return Err(conflict(
+            "The selected directory changed before registration.",
+        ));
+    }
+    let vc = nonempty(&req.prepared, "vcs")?;
+    let previous: String = db.query_row(
+        "SELECT root_identity FROM zeek_workspaces WHERE id=?",
+        [id],
+        |r| r.get(0),
+    )?;
+    let prior: Value = serde_json::from_str(&previous)?;
+    let changed = identity != &prior || old["root_path"] != root;
+    if changed && db.prepare_cached(
+        "SELECT 1 FROM zeek_workspaces WHERE id<>?1 AND deleted_at IS NULL AND (canonical_root=?2 COLLATE NOCASE
+           OR (json_extract(root_identity,'$.device') IS json_extract(?3,'$.device')
+            AND json_extract(root_identity,'$.inode') IS json_extract(?3,'$.inode')))"
+    )?.exists(params![id,root,identity.to_string()])?{
+        return Err(conflict("The selected directory already belongs to another workspace."));
+    }
+    if db.execute(
+        "UPDATE zeek_workspaces SET canonical_root=?1,root_identity=?2,vcs_kind=?3,updated_at=?4,
+           location_epoch=location_epoch+?5,version=version+1,configuration_version=configuration_version+(1-?5),
+           profile_modified_at=iif(?5 AND (aliases<>'[]' OR description<>''),?4,profile_modified_at),
+           aliases=iif(?5,'[]',aliases),description=iif(?5,'',description)
+         WHERE id=?6 AND version=?7 AND deleted_at IS NULL",
+        params![root,identity.to_string(),vc,req.now,changed,id,version]
+    )?!=1{return Err(conflict("The workspace changed before reassociation."));}
+    if changed {
+        index_aliases(db, id, &[])?;
+        super::retirement::revoke(db, req, &owners, Some(id))?;
+        crate::configuration::relocate_workspace(db, req, id, &prior)?;
+    }
+    let records=db.prepare_cached(
+        "SELECT id,working_copy_id FROM zeek_sessions WHERE workspace_id=? AND deleted_at IS NULL ORDER BY id"
+    )?.query_map([id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (session, copy) in records {
+        if let Some(copy) = copy {
+            relocate_copy(db, req, id, &session, &copy, identity != &prior)?;
+        }
+        db.execute(
+            "UPDATE zeek_sessions SET version=version+1,permission_revision=permission_revision+?,updated_at=?
+                WHERE id=? AND deleted_at IS NULL",params![changed,req.now,session]
+        )?;
+        configuration(db, req, "session", &current(db, "session", &session)?)?;
+    }
+    db.execute(
+        "UPDATE zeek_catalog_safety SET invalidation=invalidation+1",
+        [],
+    )?;
+    let resource = current(db, "workspace", id)?;
+    configuration(db, req, "workspace", &resource)?;
+    versioned(resource)
+}
+
+fn relocate_copy(
+    db: &Connection,
+    req: &Call,
+    workspace: &str,
+    session: &str,
+    id: &str,
+    different: bool,
+) -> Result<()> {
+    let (raw,version):(String,i64)=db.prepare_cached(
+        "SELECT snapshot_json,version FROM zeek_working_copies WHERE id=? AND session_id=? AND workspace_id=?
+           AND capture_job_id IS NULL"
+    )?.query_row([id,session,workspace],|r|Ok((r.get(0)?,r.get(1)?))).optional()?.ok_or_else(Error::unavailable)?;
+    let mut copy: Value = serde_json::from_str(&raw)?;
+    copy["version"] = json!(version.checked_add(1).ok_or_else(Error::unavailable)?);
+    copy["updated_at"] = json!(req.now);
+    copy["root_path"] = req.prepared["path"].clone();
+    copy["kind"] = json!(if req.prepared["vcs"] == "git" {
+        "worktree"
+    } else {
+        "snapshot"
+    });
+    if different || copy["status"] != "ready" {
+        let job = crate::execution::enqueue_job(
+            db,
+            req,
+            "working_copy",
+            json!({
+                "workspace_id":workspace,"session_id":session,"working_copy_id":id
+            }),
+            "restart",
+            None,
+        )?;
+        if different {
+            // A snapshot bound to another physical directory remains historical.
+            let base = json!(new_id("snapshot"));
+            copy["base_snapshot_id"] = base.clone();
+            copy["initial_snapshot_id"] = base;
+            copy["captured_at"] = Value::Null;
+            copy["base_head"] = Value::Null;
+        }
+        copy["job_id"] = job["job_id"].clone();
+        copy["status"] = json!("preparing");
+        copy["diagnostics"] = json!([]);
+    }
+    if db.execute("UPDATE zeek_working_copies SET updated_at=?,version=version+1,status=?,job_id=?,snapshot_json=?
+             WHERE id=? AND version=?",params![req.now,nonempty(&copy,"status")?,nonempty(&copy,"job_id")?,
+                 copy.to_string(),id,version])?!=1{return Err(conflict("The working copy changed."));}
+    Ok(())
+}

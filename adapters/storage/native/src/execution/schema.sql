@@ -253,6 +253,14 @@ CREATE TABLE zeek_contexts(
 ) STRICT;
 CREATE INDEX ix_zeek_context_session ON zeek_contexts(session_id,context_epoch,ordinal);
 CREATE INDEX ix_zeek_context_invocation ON zeek_contexts(invocation_id,ordinal);
+CREATE INDEX ix_zeek_context_revision ON zeek_contexts(session_id,version);
+CREATE TABLE zeek_context_costs(
+    context_id TEXT PRIMARY KEY REFERENCES zeek_contexts(id) ON DELETE CASCADE,
+    system_tokens INTEGER NOT NULL CHECK(system_tokens>=0),
+    tool_tokens INTEGER NOT NULL CHECK(tool_tokens>=0),
+    conversation_tokens INTEGER NOT NULL CHECK(conversation_tokens>=0),
+    window_kind TEXT NOT NULL CHECK(window_kind IN ('input','shared'))
+) STRICT;
 CREATE TABLE zeek_context_summaries(
     artifact_id TEXT PRIMARY KEY REFERENCES zeek_artifacts(id),
     session_id TEXT NOT NULL REFERENCES zeek_sessions(id),

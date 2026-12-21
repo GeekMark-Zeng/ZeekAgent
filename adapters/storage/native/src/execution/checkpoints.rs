@@ -130,12 +130,86 @@ pub fn checkpoint(db: &Connection, lease: &Lease) -> Result<Option<Value>> {
 }
 
 pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value) -> Result<Value> {
-    let mut run = Run::leased(db, req, lease)?;
+    let run = Run::leased(db, req, lease)?;
     if run.status != Status::Running || state["format"] != RUNTIME {
         return Err(conflict(
             "Only the current runtime can save this checkpoint.",
         ));
     }
+    publish(db, req, run, state)
+}
+
+fn workflow(db: &Connection, id: &str) -> Result<Run> {
+    let run = Run::load(db, id)?;
+    if !run.config["workflow"].is_object()
+        || !run.snapshot["workflow_version_id"]
+            .as_str()
+            .is_some_and(|v| !v.is_empty())
+        || run.snapshot["graph_version"] != "zeek-native-v1"
+    {
+        return Err(Error::missing());
+    }
+    Ok(run)
+}
+
+pub fn read_debug_checkpoint(
+    db: &Connection,
+    run_id: &str,
+    checkpoint_id: Option<&str>,
+) -> Result<Value> {
+    let run = workflow(db, run_id)?;
+    match checkpoint_id {
+        Some(id) => by_id(db, &run, id),
+        None => confirmed(db, &run),
+    }
+}
+
+/// Only the internal workflow debugger can offer a validated state edit.
+/// Append a new child record. Never mutate or detach the existing chain.
+pub fn replace_debug_checkpoint(
+    db: &Connection,
+    req: &Call,
+    run_id: &str,
+    generation: i64,
+    expected_ref: &Value,
+    state: Value,
+) -> Result<Value> {
+    super::transaction(db, req)?;
+    let run = workflow(db, run_id)?;
+    run.check_generation(generation)?;
+    if !run.enabled
+        || run.status != Status::Paused
+        || !run.slot
+        || run.worker.is_some()
+        || &run.snapshot["checkpoint_ref"] != expected_ref
+        || state["format"] != RUNTIME
+        || db
+            .prepare_cached("SELECT 1 FROM zeek_run_continuations WHERE run_id=?")?
+            .exists([run_id])?
+    {
+        return Err(conflict(
+            "The workflow is no longer paused at this checkpoint.",
+        ));
+    }
+    let saved = confirmed(db, &run)?;
+    crate::effects::ensure_settled(db, Some(run_id), None)?;
+    super::recovery::require_boundary(db, &run, &saved)?;
+    let facts = run.facts(db)?;
+    if saved["epoch"] != req.epoch
+        || saved["permission_revision"] != super::permission_revision(db, &run.session)?
+        || saved["pending_input_ids"] != run.snapshot["pending_input_ids"]
+        || facts.pending_approval
+        || facts.pending_question
+        || facts.active_children
+    {
+        return Err(conflict(
+            "Resolve the pending state before editing this checkpoint.",
+        ));
+    }
+    publish(db, req, run, state)
+}
+
+fn publish(db: &Connection, req: &Call, mut run: Run, state: Value) -> Result<Value> {
     let previous = read(db, &run, false)?;
     let revision = super::change_record::pin(db, &run)?;
     let verification = crate::verification::checkpoint(db, &run.id)?;

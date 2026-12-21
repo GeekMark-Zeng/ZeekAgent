@@ -60,3 +60,15 @@ CREATE TABLE zeek_verification_steps(
     CHECK((claim_token IS NULL)=(reply_json IS NOT NULL)),
     CHECK((reply_json IS NULL)=(reply_digest IS NULL))
 ) STRICT;
+
+-- A user command updates the live revision without editing a frozen turn,
+-- its model route, or the checkpoint digest.
+CREATE TABLE zeek_policy_commands(
+    run_id TEXT NOT NULL REFERENCES zeek_runs(id),
+    generation INTEGER NOT NULL CHECK(generation>0),
+    development_id TEXT NOT NULL REFERENCES zeek_developments(id),
+    execution_epoch INTEGER NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision>0),
+    snapshot_json TEXT NOT NULL CHECK(json_type(snapshot_json)='object'),
+    PRIMARY KEY(run_id,generation,revision)
+) STRICT;

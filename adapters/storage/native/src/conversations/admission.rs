@@ -140,8 +140,34 @@ fn configuration(
     workspace: Option<&str>,
 ) -> Result<Value> {
     let agent = crate::configuration::bind_agent(conn, workspace, "zeekagent")?;
-    let (selected_skills, templates) =
-        crate::configuration::attach(conn, workspace, &agent, &req.body["input"])?;
+    let bindings = crate::configuration::attach(conn, workspace, &agent, &req.body["input"])?;
+    if req.operation == "runWorkflowTurn" && req.prepared["workflow"]["primary_model"].is_null() {
+        // Branches, explicit approval and directly bound tools can run without
+        // a provider. Keep all workspace, identity and permission ceilings.
+        let global = settings::read(conn)?;
+        let level: zeekagent_security::PermissionLevel = serde_json::from_value(json!(
+            sessions::permission(session.get("permission_level"))?
+        ))?;
+        let level = level.min(serde_json::from_value(
+            agent["definition"]["permission"].clone(),
+        )?);
+        let mode = nonempty(session, "execution_mode")?;
+        if !matches!(mode, "trusted_local" | "isolated") {
+            return Err(invalid("Invalid execution mode."));
+        }
+        return Ok(json!({
+           "format":"zeek.native-run/1","model_ref":null,"model_scope":null,"model_revision":null,
+           "model_source_id":null,"model_binding_digest":null,"agent_binding":agent,
+           "workspace_id":workspace,"permission_level":level,"execution_mode":mode,
+           "selected_skills":bindings.selected,"available_skills":bindings.available,
+           "template_bindings":bindings.templates,"settings_revision":global["version"],
+           "context_epoch":session["context_epoch"].as_u64().unwrap_or(0),"limits":global["limits"],
+           "working_copies":global["working_copies"],"context":global["context"],"pipeline":global["pipeline"],
+           "memory":global["memory"],"search":global["search"],
+           "available_harness_modes":global["available_harness_modes"],
+           "harness":{"mode":"standard","version":1,"source":"user"}
+        }));
+    }
     let requested = req
         .body
         .get("model_ref")
@@ -211,9 +237,13 @@ fn configuration(
     }
     // Freeze the binding's identity and version. The credential contents are
     // resolved by the authorized model transport at execution time.
+    let extraction =
+        crate::memory::extraction::target(conn, workspace, &global["memory"], &selected)?;
     Ok(json!({
         "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
-        "agent_binding":agent,"selected_skills":selected_skills,"template_bindings":templates,
+        "extraction_target":extraction,
+        "agent_binding":agent,"selected_skills":bindings.selected,"available_skills":bindings.available,
+        "template_bindings":bindings.templates,
         "memory":global["memory"],"search":global["search"],
         "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
         "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
@@ -266,7 +296,7 @@ fn admission_request<'a>(conn: &Connection, req: &'a Call) -> Result<(Option<&'a
     }
 }
 
-pub(super) fn prepare(conn: &Connection, req: &Call) -> Result<Value> {
+pub(crate) fn prepare(conn: &Connection, req: &Call) -> Result<Value> {
     let (session_id, session) = admission_request(conn, req)?;
     let data = input(&req.body, session_id.is_none())?;
     let workspace = session["workspace_id"].as_str();
@@ -375,21 +405,25 @@ fn enqueue_run(
     turn: &str,
     run: &str,
     config: &Value,
+    retry_of: Option<&str>,
 ) -> Result<Value> {
     let thread = new_id("thread");
     let config_id = new_id("config");
     let checksum = digest(config)?;
     let graph = "zeek-native-v1";
-    let snapshot = json!({
+    let mut snapshot = json!({
         "id":run,"version":1,"created_at":req.now,"updated_at":req.now,"session_id":session,
-        "turn_id":turn,"thread_id":thread,"status":"queued","generation":1,"workflow_version_id":null,
+        "turn_id":turn,"thread_id":thread,"status":"queued","generation":1,"workflow_version_id":config["workflow"]["version_id"],
         "development_id":config["development_id"],"config_digest":checksum,"graph_version":graph,
         "harness_mode":config["harness"]["mode"],"harness_mode_source":config["harness"]["source"],
         "elapsed_ms":0,"checkpoint_ref":null,"checkpoint_sync":"unverified",
-        "pending_input_ids":[],"pending_approval_ids":[],"origin_run_id":null,"retry_of_run_id":null,
+        "pending_input_ids":[],"pending_approval_ids":[],"origin_run_id":null,"retry_of_run_id":retry_of,
         "usage":{"estimated":false,"source":"unavailable","input_tokens":null,
             "output_tokens":null,"total_tokens":null,"cost_amount":null,"currency":null},"phases":[]
     });
+    if let Some(limit) = config.get("execution_limit") {
+        snapshot["execution_limit"] = limit.clone();
+    }
     conn.execute(
         "INSERT INTO zeek_config_snapshots(id,digest,snapshot_json,created_at) VALUES(?,?,?,?)",
         params![config_id, checksum, config.to_string(), req.now],
@@ -418,6 +452,35 @@ fn enqueue_run(
 }
 
 pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
+    admit_turn(conn, req, None, None)
+}
+
+/// Only the coordinator can construct a validated assignment. Public calls
+/// cannot supply a mandate through either the request or its prepared data.
+pub(crate) fn admit_managed(
+    conn: &Connection,
+    req: &Call,
+    assignment: &crate::hyper::Assignment,
+) -> Result<Reply> {
+    admit_turn(conn, req, Some(assignment), None)
+}
+
+pub(crate) fn retry(
+    conn: &Connection,
+    req: &Call,
+    turn: &str,
+    source: &str,
+    managed: Option<&crate::hyper::Assignment>,
+) -> Result<Reply> {
+    admit_turn(conn, req, managed, Some((turn, source)))
+}
+
+fn admit_turn(
+    conn: &Connection,
+    req: &Call,
+    managed: Option<&crate::hyper::Assignment>,
+    retry_of: Option<(&str, &str)>,
+) -> Result<Reply> {
     let (existing, seed) = admission_request(conn, req)?;
     let workspace = seed["workspace_id"].as_str();
     let data = input(&req.body, existing.is_none())?;
@@ -456,7 +519,9 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
     };
     let id = nonempty(&session, "id")?;
     let run = new_id("run");
-    let turn = new_id("turn");
+    let turn = retry_of
+        .map(|(id, _)| id.to_owned())
+        .unwrap_or_else(|| new_id("turn"));
     let assignment = development::route(conn, req, id, &run, &frozen, &text)?;
     if assignment.harness["mode"] == "sim"
         && frozen["template_bindings"]
@@ -474,8 +539,31 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
     frozen["verification_policy"] = assignment.policy;
     frozen["working_copy_id"] = session["working_copy_id"].clone();
     frozen["workspace_identity"] = req.prepared["workspace"]["identity"].clone();
-    record_turn(conn, req, id, &turn, &run, &data)?;
-    let mut accepted = enqueue_run(conn, req, id, &turn, &run, &frozen)?;
+    if let Some(grant) = managed {
+        grant.bind(conn, id, &mut frozen)?;
+    }
+    if req.operation == "runWorkflowTurn" {
+        frozen["workflow"] = req.prepared["workflow"].clone();
+        frozen["task_scope_required"] = json!(false);
+    }
+    if let Some((_, previous)) = retry_of {
+        if conn.execute("UPDATE zeek_turns SET effective_run_id=?1,status='queued',version=version+1,updated_at=?2
+               WHERE id=?3 AND session_id=?4 AND status IN ('completed','cancelled','failed')
+                 AND EXISTS(SELECT 1 FROM zeek_runs WHERE id=?5 AND turn_id=?3 AND session_id=?4
+                      AND status IN ('succeeded','failed','cancelled'))",
+           params![run,req.now,turn,id,previous])?!=1{return Err(conflict("The original turn cannot be retried."));}
+    } else {
+        record_turn(conn, req, id, &turn, &run, &data)?;
+    }
+    let mut accepted = enqueue_run(
+        conn,
+        req,
+        id,
+        &turn,
+        &run,
+        &frozen,
+        retry_of.map(|(_, id)| id),
+    )?;
     if assignment.selected {
         accepted["harness_selection_applied"] = json!(true);
     }
@@ -483,6 +571,9 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
         return Ok(Reply::json(202, accepted)
             .version(1)
             .location(format!("/api/v1/runs/{run}")));
+    }
+    if managed.is_some() {
+        return Ok(Reply::json(201, json!({"session":session,"run":accepted})));
     }
     let title_job = crate::execution::enqueue_job(
         conn,
@@ -500,4 +591,54 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
     )
     .version(1)
     .location(format!("/api/v1/sessions/{id}")))
+}
+
+fn workflow_turn(req: &Call, binding: &Value) -> Result<Call> {
+    let mut call = Call::new("runWorkflowTurn");
+    call.epoch = req.epoch.clone();
+    call.now = req.now.clone();
+    call.path.insert(
+        "session_id".into(),
+        nonempty(&req.body, "session_id")?.to_string(),
+    );
+    call.body = json!({"input":{"content_blocks":[{"type":"text","text":format!(
+        "Run workflow {} with input {}",nonempty(binding,"name")?,binding["input"])}]},
+        "development_action":"new","harness_mode":"standard",
+        "busy_action":req.body.get("busy_action").cloned().unwrap_or_else(||json!("queue")),
+        "model_ref":binding["primary_model"]["model_ref"]});
+    call.prepared = json!({"workflow":binding});
+    Ok(call)
+}
+
+/// Internal workflow admission shares normal session availability, snapshot
+/// identity, generation, live permission and development ownership checks.
+pub(crate) fn prepare_workflow(db: &Connection, req: &Call, binding: &Value) -> Result<Value> {
+    let turn = workflow_turn(req, binding)?;
+    let mut prepared = prepare(db, &turn)?;
+    prepared["workflow"] = binding.clone();
+    Ok(prepared)
+}
+
+pub(crate) fn admit_workflow(db: &Connection, req: &Call) -> Result<Reply> {
+    let mut turn = workflow_turn(req, &req.prepared["workflow"])?;
+    turn.prepared = req.prepared.clone();
+    admit(db, &turn)
+}
+
+pub(crate) fn admit_workflow_retry(
+    db: &Connection,
+    req: &Call,
+    turn_id: &str,
+    source_id: &str,
+) -> Result<Reply> {
+    let mut turn = workflow_turn(req, &req.prepared["workflow"])?;
+    turn.prepared = req.prepared.clone();
+    let dev: String = db.query_row(
+        "SELECT development_id FROM zeek_development_executions WHERE run_id=?",
+        [source_id],
+        |r| r.get(0),
+    )?;
+    turn.body["development_action"] = json!("continue");
+    turn.body["development_id"] = json!(dev);
+    retry(db, &turn, turn_id, source_id, None)
 }

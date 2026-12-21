@@ -36,7 +36,7 @@ fn expired(req: &Call, item: &Value) -> bool {
     !matches!((date(raw),date(&req.now)),(Ok(expires),Ok(now)) if expires>now)
 }
 
-pub(super) fn active(db: &Connection, req: &Call, id: &str) -> Result<bool> {
+pub(crate) fn active(db: &Connection, req: &Call, id: &str) -> Result<bool> {
     let mut seen = HashSet::new();
     let mut next = Some(id.to_string());
     while let Some(current_id) = next {

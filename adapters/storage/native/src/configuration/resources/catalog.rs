@@ -241,23 +241,72 @@ pub(super) fn page(
     kind: &str,
     workspace: Option<&str>,
 ) -> Result<Reply> {
-    let mut entries = load(db, kind, workspace)?;
     let scope = json!({"operation":req.operation,"owner":workspace}).to_string();
-    let cursor = req
-        .query
-        .get("cursor")
-        .map(|s| unseal(db, &scope, s))
-        .transpose()?;
-    let pin = req
-        .query
-        .get("snapshot_cursor")
-        .map(|s| unseal(db, &scope, s))
-        .transpose()?;
+    let current = current(db)?;
+    window(db, req, &scope, current, |cut| {
+        snapshot(db, kind, workspace, current, cut)
+    })
+}
+
+pub(super) fn current(db: &Connection) -> Result<i64> {
     let current: i64 = db.query_row(
         "SELECT ifnull(max(ordinal),0) FROM zeek_resource_versions",
         [],
         |r| r.get(0),
     )?;
+    Ok(current)
+}
+
+pub(super) fn snapshot(
+    db: &Connection,
+    kind: &str,
+    workspace: Option<&str>,
+    current: i64,
+    cut: i64,
+) -> Result<Vec<Value>> {
+    let mut entries = load(db, kind, workspace)?;
+    if cut != current {
+        let mut old = db.prepare_cached(
+            "SELECT snapshot_json,deleted,blocked FROM zeek_resource_versions
+             WHERE id=? AND ordinal<=? ORDER BY ordinal DESC LIMIT 1",
+        )?;
+        let mut frozen = Entries::new();
+        for (id, mut row) in entries {
+            let prior: Option<(String, bool, bool)> = old
+                .query_row(params![id, cut], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .optional()?;
+            if let Some((raw, deleted, blocked)) = prior {
+                row.value = serde_json::from_str(&raw)?;
+                if kind == "mcp" {
+                    row.name = field(&row.value, "name")?.to_owned();
+                }
+                row.deleted = deleted;
+                row.blocked = blocked;
+                frozen.insert(id, row);
+            }
+        }
+        entries = frozen;
+    }
+    Ok(effective(entries.values()))
+}
+
+pub(super) fn window(
+    db: &Connection,
+    req: &Call,
+    scope: &str,
+    current: i64,
+    load: impl FnOnce(i64) -> Result<Vec<Value>>,
+) -> Result<Reply> {
+    let cursor = req
+        .query
+        .get("cursor")
+        .map(|s| unseal(db, scope, s))
+        .transpose()?;
+    let pin = req
+        .query
+        .get("snapshot_cursor")
+        .map(|s| unseal(db, scope, s))
+        .transpose()?;
     if cursor.as_ref().is_some_and(|v| !v["offset"].is_u64())
         || pin.as_ref().is_some_and(|v| v.get("offset").is_some())
         || matches!((&cursor,&pin),(Some(a),Some(b)) if a["cut"]!=b["cut"])
@@ -281,29 +330,7 @@ pub(super) fn page(
         .as_ref()
         .and_then(|v| v["offset"].as_u64())
         .unwrap_or(0) as usize;
-    if cut != current {
-        let mut old = db.prepare_cached(
-            "SELECT snapshot_json,deleted,blocked FROM zeek_resource_versions
-             WHERE id=? AND ordinal<=? ORDER BY ordinal DESC LIMIT 1",
-        )?;
-        let mut frozen = Entries::new();
-        for (id, mut row) in entries {
-            let prior: Option<(String, bool, bool)> = old
-                .query_row(params![id, cut], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-                .optional()?;
-            if let Some((raw, deleted, blocked)) = prior {
-                row.value = serde_json::from_str(&raw)?;
-                if kind == "mcp" {
-                    row.name = field(&row.value, "name")?.to_owned();
-                }
-                row.deleted = deleted;
-                row.blocked = blocked;
-                frozen.insert(id, row);
-            }
-        }
-        entries = frozen;
-    }
-    let results = effective(entries.values());
+    let results = load(cut)?;
     let limit = req
         .query
         .get("limit")
@@ -322,11 +349,11 @@ pub(super) fn page(
             "The resource snapshot expired.",
         ));
     }
-    let end = results.len().min(offset + limit);
+    let end = results.len().min(offset.saturating_add(limit));
     let next = (end < results.len())
-        .then(|| seal(db, &scope, &json!({"cut":cut,"offset":end})))
+        .then(|| seal(db, scope, &json!({"cut":cut,"offset":end})))
         .transpose()?;
-    let snapshot = seal(db, &scope, &json!({"cut":cut}))?;
+    let snapshot = seal(db, scope, &json!({"cut":cut}))?;
     Ok(Reply::json(
         200,
         json!({"items":&results[offset..end],"snapshot_cursor":snapshot,"next_cursor":next}),

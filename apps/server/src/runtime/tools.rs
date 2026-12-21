@@ -53,6 +53,9 @@ impl Runs {
                         &owner.configuration,
                     )?),
                     browser,
+                    coordinator:workspace && owner.run["execution_limit"].is_object(),
+                    skills:owner.configuration["available_skills"].as_array().is_some_and(|s|!s.is_empty()),
+                    memory:permission>=zeekagent_security::PermissionLevel::WorkspaceFull,
                     review: workspace,
                     delegate: cfg!(windows) && owner.configuration["agent_binding"]["definition"]["delegation"]["enabled"]==true,
                     validation: command,
@@ -62,7 +65,7 @@ impl Runs {
                     can_write: workspace
                         && permission >= zeekagent_security::PermissionLevel::WorkspaceFull,
                     artifact: true,
-                    ..Access::default()
+
                 })
             })
             .await
@@ -136,6 +139,40 @@ impl Runs {
                     }
                     Err(e) => Observation::error(&name, &e.to_string()),
                 },
+                "report_to_coordinator" | "remember_memory" | "use_skill" => {
+                    let owner = frame.owner.clone();
+                    let actor = frame.invocation.clone();
+                    let key = frame.cursor.tool_key();
+                    let tag = name.clone();
+                    let req = call(&self.store, "resolveSessionTool");
+                    let result = self
+                        .store
+                        .write(move |db| {
+                            execution::validate_lease(db, &req, &owner)?;
+                            match tag.as_str() {
+                                "report_to_coordinator" => zeekagent_storage::hyper::submit_report(
+                                    db, &req, &owner, &actor, &key, &arguments,
+                                ),
+                                "remember_memory" => zeekagent_storage::memory::remember(
+                                    db, &req, &owner, &actor, &key, &arguments,
+                                ),
+                                "use_skill" => zeekagent_storage::configuration::use_skill(
+                                    db,
+                                    &owner,
+                                    arguments["name"].as_str().ok_or_else(invalid)?,
+                                ),
+                                _ => Err(invalid()),
+                            }
+                        })
+                        .await;
+                    match result {
+                        Ok(data) => Observation::success(&name, data),
+                        Err(error) if (400..500).contains(&error.status) => {
+                            Observation::error(&name, &error.message)
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
                 "manage_context" => match view.view.manage(arguments, single) {
                     Ok(result) => {
                         frame.cursor.context = view.view.state().clone();
@@ -221,7 +258,10 @@ impl Runs {
                 "submit_verification" => {
                     Observation::error(&name, "Submit a verification report in a separate turn.")
                 }
-                "read_artifact" => self.artifact(&frame.owner, &arguments).await?,
+                "read_artifact" => {
+                    self.artifact(&frame.owner, &frame.invocation, &arguments)
+                        .await?
+                }
                 #[cfg(windows)]
                 dynamic if dynamic.starts_with("mcp_tool_") => {
                     return self
@@ -242,44 +282,31 @@ impl Runs {
         self.observe(frame, proposal, result).await
     }
 
-    pub(super) async fn artifact(&self, owner: &Arc<Lease>, args: &Value) -> Result<Observation> {
+    pub(super) async fn artifact(
+        &self,
+        owner: &Arc<Lease>,
+        invocation: &str,
+        args: &Value,
+    ) -> Result<Observation> {
         use base64::{Engine, engine::general_purpose::STANDARD};
-        use zeekagent_storage::artifacts;
-        let artifact = args["artifact_id"].as_str().ok_or_else(invalid)?.to_owned();
-        let requested = artifact.clone();
-        let lease = owner.clone();
-        let check = call(&self.store, "readArtifact");
-        let visible=self.store.read(move|db|{
-            execution::validate_lease(db,&check,&lease)?;
-            let item=artifacts::get(db,&requested)?;
-            if item["status"]!="ready" {return Err(Error::missing());}
-            let origin=&item["origin"];
-            let input=db.prepare_cached("SELECT 1 FROM zeek_turns t WHERE t.id=?1 AND t.session_id=?2 AND
-              (EXISTS(SELECT 1 FROM json_each(t.input_json,'$.attachments') WHERE value=?3) OR
-               EXISTS(SELECT 1 FROM json_each(t.input_json,'$.content_blocks') WHERE json_extract(value,'$.artifact_id')=?3))")?
-              .exists(rusqlite::params![lease.turn_id,lease.session_id,requested])?;
-            let current=origin["session_id"]==lease.session_id && origin["run_id"]==lease.run_id
-                && origin["generation"]==lease.generation && origin.get("file_state").is_none()
-                && origin.get("snapshot_id").is_none() && origin["purpose"]=="evidence"
-                && origin["operation_id"].is_string();
-            let released=current && db.prepare_cached(
-                "SELECT 1 FROM zeek_operations o, json_tree(o.snapshot_json,'$.result') j
-                 WHERE o.id=? AND o.run_id=? AND o.generation=? AND o.status IN ('failed','succeeded')
-                 AND j.type='text' AND j.value=?"
-            )?.exists(rusqlite::params![origin["operation_id"].as_str(),lease.run_id,lease.generation,requested])?;
-            if !input&&!released{return Err(Error::missing());}
-            Ok(item)
-        }).await;
-        let Ok(original) = visible else {
-            return Ok(Observation::error(
-                "read_artifact",
-                "The artifact is unavailable in this turn.",
-            ));
+        let artifact = args["artifact_id"].as_str().ok_or_else(invalid)?;
+        let (meta, bytes) = match zeekagent_storage::delegations::read_artifact(
+            &self.store,
+            owner,
+            invocation,
+            artifact,
+        )
+        .await
+        {
+            Ok(result) => result,
+            Err(e) if matches!(e.status, 403 | 404) => {
+                return Ok(Observation::error(
+                    "read_artifact",
+                    "The artifact is unavailable in this assignment.",
+                ));
+            }
+            Err(e) => return Err(e),
         };
-        let (meta, bytes) = artifacts::download(&self.store, artifact.clone()).await?;
-        if meta != original {
-            return Err(invalid());
-        }
         let offset = args["offset"].as_u64().unwrap_or(0) as usize;
         if offset > bytes.len() {
             return Ok(Observation::error(
