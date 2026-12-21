@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_READ, FILE_TRAVERSE, GetFileInformationByHandle,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE, GetFileInformationByHandle,
 };
 
 use crate::{Error, Result};
@@ -189,10 +189,12 @@ impl Pins {
     pub fn pin_directory(&mut self, path: &Path) -> Result<Identity> {
         // Attribute-only handles do not participate in delete sharing. Include
         // traversal so a concurrent rename cannot exchange a checked ancestor.
+        // Renaming a child into this directory needs FILE_ADD_FILE. Share
+        // directory writes only, never deletion of the pinned directory.
         let file = OpenOptions::new()
             .access_mode(FILE_READ_ATTRIBUTES | FILE_TRAVERSE)
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
-            .share_mode(FILE_SHARE_READ)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
             .open(path)?;
         let result = identity(&file, true)?;
         self.0.push(file);
