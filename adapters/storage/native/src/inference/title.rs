@@ -173,7 +173,7 @@ pub(super) async fn execute(
         Err(e) => Err(e),
     };
     let sources_valid = reply.is_err()
-        || crate::configuration::refresh(&store, inv.workspace_id.as_deref())
+        || crate::configuration::refresh_resources(&store, inv.workspace_id.as_deref(), None)
             .await
             .is_ok();
     store.write(move|db|{
@@ -187,6 +187,7 @@ pub(super) async fn execute(
                 let candidate=title(&out.response.text,!matches!(request.output, OutputFormat::Text));
                 if matches!(out.response.completion,zeekagent_model_api::Completion::Completed{ref tool_calls} if tool_calls.is_empty())
                     && sources_valid && gate::authorized_at_delivery(db,&inv,&model,Purpose::Inference)?
+                    && crate::configuration::verify_selection(db,&job.payload["configuration"]).is_ok()
                     && binding(db,&job).is_ok() && verify(db,&job).is_ok() && let Some(result)=candidate{
                     return execution::complete_title(db,&req,&job,&result,Some(usage(&out.response.usage)));
                 }

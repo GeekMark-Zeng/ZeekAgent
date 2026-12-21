@@ -76,6 +76,18 @@ CREATE TABLE zeek_processes(
 ) STRICT;
 CREATE INDEX ix_zeek_live_processes ON zeek_processes(run_id,status,operation_id);
 CREATE INDEX ix_zeek_live_job_processes ON zeek_processes(job_id,status,operation_id);
+CREATE TABLE zeek_launches(
+    process_id TEXT PRIMARY KEY REFERENCES zeek_processes(id),
+    identity_json TEXT NOT NULL CHECK(json_valid(identity_json)),
+    receipt_json TEXT CHECK(json_valid(receipt_json))
+) STRICT;
+CREATE TABLE zeek_browser_checkpoints(
+    ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
+    process_id TEXT NOT NULL REFERENCES zeek_launches(process_id),
+    state TEXT NOT NULL,
+    payload TEXT NOT NULL CHECK(json_valid(payload))
+) STRICT;
+CREATE INDEX ix_browser_checkpoint_owner ON zeek_browser_checkpoints(process_id,ordinal);
 
 CREATE TABLE zeek_approvals(
     id TEXT PRIMARY KEY,

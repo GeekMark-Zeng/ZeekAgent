@@ -265,26 +265,40 @@ pub fn prepare(
 }
 
 /// Freeze the assignment on the original texts, never on a model summary.
-pub fn required_for_run(db:&Connection,req:&Call,lease:&Lease)->Result<Requirements> {
-    execution::validate_lease(db,req,lease)?;
-    let changed=execution::recorded_changes(db,&lease.run_id)?;
-    let keys=changed["files"].as_array().ok_or_else(conflict)?.iter()
-        .map(|v|field(v,"path").map(String::from)).collect::<Result<BTreeSet<_>>>()?;
-    let executable=keys.iter().any(|path| ![".md",".rst",".txt"].iter()
-        .any(|suffix|path.to_ascii_lowercase().ends_with(suffix)));
+pub fn required_for_run(db: &Connection, req: &Call, lease: &Lease) -> Result<Requirements> {
+    execution::validate_lease(db, req, lease)?;
+    let changed = execution::recorded_changes(db, &lease.run_id)?;
+    let keys = changed["files"]
+        .as_array()
+        .ok_or_else(conflict)?
+        .iter()
+        .map(|v| field(v, "path").map(String::from))
+        .collect::<Result<BTreeSet<_>>>()?;
+    let executable = keys.iter().any(|path| {
+        ![".md", ".rst", ".txt"]
+            .iter()
+            .any(|suffix| path.to_ascii_lowercase().ends_with(suffix))
+    });
     let process=db.prepare_cached(
         "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND input_revision=?
          AND process_id IS NOT NULL LIMIT 1"
     )?.exists(params![lease.run_id,lease.generation,input_revision(db,&lease.run_id)?])?;
-    let needs=executable || process || original_messages(db,lease)?.iter()
-        .any(|(_,text)| Requirements::requests_execution(text));
-    let mut selected=requirements(db,req,lease,needs)?;
+    let needs = executable
+        || process
+        || original_messages(db, lease)?
+            .iter()
+            .any(|(_, text)| Requirements::requests_execution(text));
+    let mut selected = requirements(db, req, lease, needs)?;
     selected.select_entry(&keys);
-    if let Some(current)=super::current(db,&lease.run_id)? {
-        let prior:Requirements=serde_json::from_value(current["requirements"].clone())?;
-        if prior.original!=selected.original || prior.owner!=selected.owner {return Err(conflict())}
-        if !prior.requires_process && executable {return Err(conflict())}
-        return Ok(prior)
+    if let Some(current) = super::current(db, &lease.run_id)? {
+        let prior: Requirements = serde_json::from_value(current["requirements"].clone())?;
+        if prior.original != selected.original || prior.owner != selected.owner {
+            return Err(conflict());
+        }
+        if !prior.requires_process && executable {
+            return Err(conflict());
+        }
+        return Ok(prior);
     }
     Ok(selected)
 }

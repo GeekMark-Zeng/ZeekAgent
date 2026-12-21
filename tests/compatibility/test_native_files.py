@@ -14,6 +14,7 @@ from tests.compatibility.native_service import (
     provider,
     resource,
 )
+from tests.compatibility.test_native_acceptance import reviewer
 from tests.compatibility.test_native_runtime import FINAL, messages, response, route, run_path
 
 pytestmark = pytest.mark.skipif(
@@ -32,6 +33,8 @@ def test_create_and_edit_from_empty_workspace_preserves_checkpoint_diff(tmp_path
     received = []
 
     def develop(request):
+        if reviewer(request):
+            return response(tool="report_missing_evidence", reason="No tests executed.")
         results = _tool_messages(request)
         received.append(results)
         step = len(results)
@@ -139,6 +142,8 @@ def test_stale_digest_conflict_never_replaces_the_intervening_edit(tmp_path):
     replies = []
 
     def develop(request):
+        if reviewer(request):
+            return response(tool="report_missing_evidence", reason="The input was edited.")
         results = _tool_messages(request)
         replies.append(results)
         if not results:

@@ -185,18 +185,23 @@ pub struct Materialized {
 }
 
 impl Materialized {
-    pub fn checked_prior(&self,db:&rusqlite::Connection)->Result<Option<super::Decision>>{
-        let Some(doc)=super::current(db,&self.plan.scope.run_id)? else{return Ok(None)};
-        let snapshot=&self.plan.snapshot;
-        if doc["attempt"]["scope"]!=json!(self.plan.scope) || doc["parent"]!=json!(self.plan.developer) ||
-           doc["snapshot_digest"]!=snapshot.manifest.digest() || doc["environment_digest"]!=snapshot.environment_digest
-           || doc["attempt"]["capture_digest"]!=snapshot.capture_digest
-           || doc["attempt"]["policy_digest"]!=snapshot.policy_digest {
-            return Ok(None)
+    pub fn checked_prior(&self, db: &rusqlite::Connection) -> Result<Option<super::Decision>> {
+        let Some(doc) = super::current(db, &self.plan.scope.run_id)? else {
+            return Ok(None);
+        };
+        let snapshot = &self.plan.snapshot;
+        if doc["attempt"]["scope"] != json!(self.plan.scope)
+            || doc["parent"] != json!(self.plan.developer)
+            || doc["snapshot_digest"] != snapshot.manifest.digest()
+            || doc["environment_digest"] != snapshot.environment_digest
+            || doc["attempt"]["capture_digest"] != snapshot.capture_digest
+            || doc["attempt"]["policy_digest"] != snapshot.policy_digest
+        {
+            return Ok(None);
         }
-        let decision:super::Decision=serde_json::from_value(doc["decision"].clone())?;
-        if decision.next==super::Next::Complete {
-            super::require_pass(db,&self.plan.scope.run_id,field(&doc,"version")?)?;
+        let decision: super::Decision = serde_json::from_value(doc["decision"].clone())?;
+        if decision.next == super::Next::Complete {
+            super::require_pass(db, &self.plan.scope.run_id, field(&doc, "version")?)?;
         }
         Ok(Some(decision))
     }
@@ -289,13 +294,17 @@ impl FrozenReview {
         self.resolve(store.directory())
     }
 
-    pub async fn inspect(self,store:&Store)->Result<Materialized>{
-        if self.epoch!=store.epoch(){return Err(conflict())}
-        let path=store.directory().to_owned();
-        tokio::task::spawn_blocking(move || self.resolve(&path)).await.map_err(|_|Error::unavailable())?
+    pub async fn inspect(self, store: &Store) -> Result<Materialized> {
+        if self.epoch != store.epoch() {
+            return Err(conflict());
+        }
+        let path = store.directory().to_owned();
+        tokio::task::spawn_blocking(move || self.resolve(&path))
+            .await
+            .map_err(|_| Error::unavailable())?
     }
 
-    fn resolve(self,dir:&Path)->Result<Materialized>{
+    fn resolve(self, dir: &Path) -> Result<Materialized> {
         let request = self.request;
         let current = manifest(dir, &self.metadata["manifest"])?;
         let mut requirements = request.requirements.clone();

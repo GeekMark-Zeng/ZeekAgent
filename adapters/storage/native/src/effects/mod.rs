@@ -7,6 +7,7 @@ mod approvals;
 mod catalog;
 mod files;
 mod ledger;
+pub mod processes;
 pub use admission::{Admission, Admitted, Dispatch, admit, authority};
 pub use catalog::{approval_page, handle};
 pub use files::{FileIntent, file_result, save_file_intent};
@@ -30,6 +31,7 @@ pub const OPERATIONS: &[&str] = &[
     "getGrant",
     "getOperation",
     "getProcess",
+    "stopProcess",
     "decideApproval",
     "revokeGrant",
 ];

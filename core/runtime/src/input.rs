@@ -19,6 +19,7 @@ pub struct Access {
     pub review: bool,
     pub delegate: bool,
     pub extension_tools: zeekagent_tools::Extensions,
+    pub allowed_tools: Option<BTreeSet<String>>,
 }
 
 impl Access {
@@ -56,11 +57,21 @@ impl Access {
             (self.artifact, "read_artifact"),
             (self.coordinator, "report_to_coordinator"),
             (self.review, "submit_verification"),
-            (!self.single && self.delegate, "delegate"),
         ] {
             if enabled {
                 available.insert(name.into());
             }
+        }
+        if !self.single && self.delegate {
+            available.extend(
+                zeekagent_tools::COORDINATION
+                    .iter()
+                    .copied()
+                    .map(String::from),
+            );
+        }
+        if let Some(allowed) = &self.allowed_tools {
+            available.retain(|name| allowed.contains(name));
         }
         if self.single {
             zeekagent_minimal::surface(available, &cursor.loaded)

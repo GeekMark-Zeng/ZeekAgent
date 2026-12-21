@@ -8,4 +8,5 @@ publish.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 zeekagent-model-api.workspace = true
+zeekagent-verification.workspace = true
 jsonschema = { version = "0.37", default-features = false }

@@ -3,6 +3,7 @@
 mod document;
 mod files;
 mod journal;
+mod resources;
 mod validation;
 mod yaml;
 
@@ -11,12 +12,38 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const SCHEMA: &str = include_str!("schema.sql");
+pub(crate) use files::{Change, Scope};
+pub(crate) use resources::attach;
+pub use resources::{
+    allowed_tools, bind_agent, bind_template, refresh_resources, selected_skills, skills,
+    verify_selection,
+};
+pub(crate) use yaml::{encode as encode_yaml, parse as decode_yaml};
+pub const SCHEMA: &str = concat!(
+    include_str!("schema.sql"),
+    "\n",
+    include_str!("resources/schema.sql")
+);
+pub(crate) fn initialize(db: &Connection) -> Result<()> {
+    db.execute_batch(SCHEMA)?;
+    resources::initialize(db)
+}
 pub const OPERATIONS: &[&str] = &[
     "getServiceSettings",
     "patchServiceSettings",
     "getWorkspaceConfiguration",
     "patchWorkspaceConfiguration",
+    "listAgents",
+    "getAgent",
+    "createAgent",
+    "patchAgent",
+    "deleteAgent",
+    "listSkills",
+    "getSkill",
+    "createSkill",
+    "patchSkill",
+    "deleteSkill",
+    "validateSkill",
 ];
 
 fn invalid(reason: &str) -> Error {
@@ -45,6 +72,9 @@ fn too_large() -> Error {
 }
 
 fn writable(name: &str) -> bool {
+    if resources::WRITES.contains(&name) {
+        return true;
+    }
     matches!(
         name,
         "patchServiceSettings"
@@ -88,6 +118,9 @@ pub(crate) async fn refresh_provider_sources(store: &Store, ids: BTreeSet<String
 }
 
 fn apply(db: &Connection, req: &Call, revisions: &[document::Revision]) -> Result<Reply> {
+    if resources::WRITES.contains(&req.operation.as_str()) {
+        return resources::publish(db, req);
+    }
     let settings = OPERATIONS.contains(&req.operation.as_str());
     let reply = if settings {
         document::check_version(db, req)?;
@@ -138,6 +171,9 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
     }
     req.epoch = store.epoch().to_owned();
     req.prepared = json!({"running_settings":req.prepared["running_settings"]});
+    if req.operation.contains("Agent") || req.operation.contains("Skill") {
+        return resources::dispatch(store, req, key).await;
+    }
     let id = req.parameter("workspace_id").map(str::to_owned);
     if req.operation.contains("Workspace") != id.is_some() {
         return Err(invalid("Missing or unexpected workspace."));

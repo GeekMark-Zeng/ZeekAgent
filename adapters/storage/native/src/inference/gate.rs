@@ -174,9 +174,17 @@ impl Authority for Gate {
 
     async fn admit(&self, a: &Access<'_>, revision: u64) -> GateResult<()> {
         self.validate(a)?;
-        crate::configuration::refresh(&self.store, a.invocation.workspace_id.as_deref())
-            .await
-            .map_err(refused)?;
+        let workspace = a.invocation.workspace_id.as_deref();
+        match &self.scope {
+            Scope::Run { .. } => {
+                crate::configuration::refresh_resources(&self.store, workspace, None).await
+            }
+            Scope::Job(job) if job.kind == "session_title" => {
+                crate::configuration::refresh_resources(&self.store, workspace, None).await
+            }
+            _ => crate::configuration::refresh(&self.store, workspace).await,
+        }
+        .map_err(refused)?;
         let scope = self.scope.clone();
         let binding = a.binding.clone();
         let root = self.binding.clone();
@@ -191,6 +199,12 @@ impl Authority for Gate {
             let mut req=Call::new("admitModelAccess");
             req.epoch=epoch;
             scope.verify(db,&req)?;
+            match &scope {
+                Scope::Run{lease,..}=>crate::configuration::verify_selection(db,&lease.configuration)?,
+                Scope::Job(job) if job.kind=="session_title"=>
+                    crate::configuration::verify_selection(db,&job.payload["configuration"])?,
+                _=>()
+            }
             if root.fingerprint()!=binding.fingerprint(){
                 let model=root.model_ref().ok_or_else(conflict)?;
                 if providers::load_binding(db,inv.workspace_id.as_deref(),&model)?.fingerprint()!=root.fingerprint(){

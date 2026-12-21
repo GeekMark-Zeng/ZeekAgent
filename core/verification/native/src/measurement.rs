@@ -18,6 +18,10 @@ pub struct Measurement {
     pub new_process_started: bool,
 }
 
+pub fn named_measurement(request: &Value) -> bool {
+    selectors(request).is_some()
+}
+
 fn selectors(request: &Value) -> Option<Vec<&str>> {
     static MEASURE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)(?:^|_)(?:bench(?:mark)?s?|throughput|load_test|performance)(?:_|$)")

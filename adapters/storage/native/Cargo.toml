@@ -34,6 +34,7 @@ zeekagent-credentials.workspace = true
 zeekagent-models.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-security.workspace = true
+zeekagent-tools.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = "0.1"

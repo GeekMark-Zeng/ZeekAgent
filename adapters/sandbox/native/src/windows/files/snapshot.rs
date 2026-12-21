@@ -148,6 +148,44 @@ pub struct PreparedSnapshot {
 }
 
 impl Files {
+    /// Determine whether a named input is a leaf or a directory using only
+    /// pinned, authorized metadata. A partial subtree grant never becomes
+    /// a full directory grant. Root denotes the caller's existing scope.
+    pub fn input_targets(&self, paths: &[String]) -> Result<Option<Vec<PathTarget>>> {
+        if paths.is_empty() || paths.len() > 256 {
+            return Err(Error::FileScope);
+        }
+        if paths.iter().any(|s| s == ".") {
+            return if paths.len() == 1 {
+                Ok(None)
+            } else {
+                Err(Error::FileScope)
+            };
+        }
+        let mut targets = Vec::with_capacity(paths.len());
+        for path in paths {
+            if !self.scope.readable(path) {
+                return Err(Error::FileScope);
+            }
+            let target = if Guard::open(&self.root, &self.denied, path, true, OpenAs::Metadata)
+                .is_ok()
+            {
+                PathTarget::subtree(path)?
+            } else {
+                let item = Guard::open(&self.root, &self.denied, path, false, OpenAs::Metadata)?;
+                if item.existing().is_none() {
+                    return Err(Error::FileScope);
+                }
+                PathTarget::file(path)?
+            };
+            if !self.scope.allows_input(&target) {
+                return Err(Error::FileScope);
+            }
+            targets.push(target);
+        }
+        Ok(Some(targets))
+    }
+
     pub fn prepare_snapshot(&self, settings: CaptureSettings) -> Result<PreparedSnapshot> {
         self.prepare_inputs("run_validation", settings)
     }

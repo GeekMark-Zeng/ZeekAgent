@@ -190,6 +190,36 @@ fn resume(
     ))
 }
 
+/// Isolated reviewer and child exchanges have no main-session messages.
+/// Rehydrate only signatures owned by the matching ordered calls of this actor.
+pub fn actor_continuations(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    invocation: &str,
+    turns: &[Vec<ToolCall>],
+) -> Result<Vec<Continuation>> {
+    execution::validate_lease(db, req, lease)?;
+    let binding = run::run_binding(db, lease)?;
+    let mut stmt=db.prepare_cached("SELECT t.id, c.attempt_id IS NOT NULL
+        FROM zeek_attempts t JOIN zeek_invocations i ON i.id=t.invocation_id AND i.run_id=t.run_id
+        LEFT JOIN zeek_provider_continuations c ON c.attempt_id=t.id
+        WHERE t.run_id=? AND i.id=? AND i.generation=? AND i.status='running' AND i.parent_id IS NOT NULL
+          AND t.status='succeeded' AND t.kind='model' ORDER BY t.ordinal")?;
+    let mut rows = stmt.query(params![lease.run_id, invocation, lease.generation])?;
+    let mut output = Vec::new();
+    let mut index = 0;
+    while let Some(row) = rows.next()? {
+        if row.get::<_, bool>(1)? {
+            let calls = turns.get(index).ok_or_else(conflict)?;
+            let id: String = row.get(0)?;
+            output.push(resume(db, lease, &binding, &id, calls)?.ok_or_else(conflict)?);
+        }
+        index += 1;
+    }
+    Ok(output)
+}
+
 fn editable(name: &str) -> bool {
     matches!(
         name,

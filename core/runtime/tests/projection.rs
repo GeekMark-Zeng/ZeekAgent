@@ -335,3 +335,44 @@ fn unavailable_tool_capability_still_allows_conversation() {
     assert!(input.request.tools.is_empty());
     assert_eq!(input.source_ids, ["m"]);
 }
+
+#[test]
+fn standard_workspace_exposes_only_the_authorized_task_controls() {
+    let mut access = editable();
+    access.single = false;
+    access.delegate = true;
+    access.allowed_tools =
+        Some(["start_agent_task".to_owned(), "wait_agent_tasks".to_owned()].into());
+    assert_eq!(
+        tools(&access, &cursor()),
+        ["start_agent_task", "wait_agent_tasks"]
+    );
+}
+
+#[test]
+fn an_extension_cannot_expose_development_delegation_in_single_mode() {
+    let mut access = editable();
+    assert!(
+        access
+            .extension_tools
+            .add(extension("start_agent_task"))
+            .is_err()
+    );
+}
+
+#[test]
+fn read_scope_is_not_a_free_form_path_string_in_the_task_contract() {
+    let mut access = editable();
+    access.single = false;
+    access.delegate = true;
+    let surface = access.tools(&cursor());
+    let proposal = call(
+        "start_agent_task",
+        json!({"title":"Review","task":"Inspect the source","purpose":"analysis",
+        "acceptance_criteria":["Quote the rule"],"read_paths":["policy.md"]}),
+    );
+    assert!(matches!(
+        surface.resolve(&proposal),
+        Err(Invalid::Arguments)
+    ));
+}

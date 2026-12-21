@@ -238,6 +238,7 @@ pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
         "getGrant" => response(current(db, "grant", parameter(req, "grant_id")?)?),
         "getOperation" => response(current(db, "operation", parameter(req, "operation_id")?)?),
         "getProcess" => response(current(db, "process", parameter(req, "process_id")?)?),
+        "stopProcess" => super::processes::stop(db, req),
         _ => Err(Error::missing()),
     }
 }

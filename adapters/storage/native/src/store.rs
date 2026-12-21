@@ -189,7 +189,7 @@ fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<Stri
         db.execute_batch(crate::inference::SCHEMA)?;
         db.execute_batch(crate::verification::SCHEMA)?;
         settings::initialize(db, origins)?;
-        db.execute_batch(crate::configuration::SCHEMA)?;
+        crate::configuration::initialize(db)?;
     }
     if db.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? != "ok"
         || db.prepare("PRAGMA foreign_key_check")?.exists([])?

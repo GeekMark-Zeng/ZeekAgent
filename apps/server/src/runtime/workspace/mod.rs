@@ -1,6 +1,13 @@
 //! All native file and command work goes through one dispatch path. The
 //! database writer holds no filesystem handles and never waits for a child.
+mod browser;
 mod files;
+mod inputs;
+mod process;
+mod review_host;
+#[cfg(test)]
+mod tests;
+pub(super) use inputs::Programs;
 
 use super::{tools::Observation, *};
 use effects::{Admission, Dispatch, Owner};
@@ -24,23 +31,41 @@ struct Target {
     config: execution::CopyTarget,
 }
 
+#[derive(Clone)]
 struct Live {
     handle: Handle,
     store: Arc<Store>,
     owner: Arc<Lease>,
     operation: String,
+    process: String,
 }
 
 struct Prepared {
-    plan: native::Prepared,
+    plan: Engine,
     request: Request,
     context: Value,
     target: Value,
     revision: u64,
 }
 
+enum Engine {
+    Native(native::Prepared),
+    Browser(Box<zeekagent_browser::Prepared>),
+}
+
+impl Engine {
+    fn action(&self) -> &native::ProposedAction {
+        match self {
+            Self::Native(plan) => plan.action(),
+            Self::Browser(item) => item.action(),
+        }
+    }
+}
+
 enum ResultKind {
     Body(Value),
+    Process(Box<process::Finished>),
+    Recorded(effects::Outcome, Value),
     Changed,
     Error(String),
     Unknown,
@@ -148,27 +173,13 @@ impl Runs {
     ) -> Result<Progress> {
         let target = job.target(&self.store).await?;
         let name = request.name.clone();
-        let context = json!({"mode":job.owner.configuration["execution_mode"],
-            "working_copy_id":job.owner.working_copy_id});
-        let path = request.arguments["path"].as_str().unwrap_or(".").to_owned();
-        let executor = Executor::new(None);
-        let plan = tokio::task::spawn_blocking(move || {
-            let input = files::translate(&request, &path)?;
-            let plan = executor.prepare(&target.tree, input)?;
-            let location = json!({"path":path,"workspace_id":target.tree.workspace_id});
-            Ok::<_, native::Error>(Prepared {
-                plan,
-                request,
-                context,
-                target: location,
-                revision: target.config.permission_revision,
-            })
-        })
-        .await
-        .map_err(|_| Error::unavailable())?;
-        let plan = match plan {
-            Ok(plan) => plan,
-            Err(error) => return Ok(Progress::Skip(Observation::error(&name, &reason(&error)))),
+        let plan = match self.prepare_local(&job, target, request, cancel).await {
+            Ok(Ok(item)) => item,
+            Ok(Err(reply)) => return Ok(Progress::Skip(reply)),
+            Err(e) if matches!(e.status, 400 | 403 | 404 | 422) => {
+                return Ok(Progress::Skip(Observation::error(&name, &e.message)));
+            }
+            Err(e) => return Err(e),
         };
         let req = call(&self.store, "admitWorkspaceAction");
         let args = files::normalized(&plan.request);
@@ -234,17 +245,66 @@ impl Runs {
             store: self.store.clone(),
             owner,
             operation: operation.clone(),
+            process: zeekagent_storage::new_id("process"),
+        };
+        let attempt = permit.attempt_id.clone();
+        let result = match plan {
+            Engine::Browser(active) => self.browser_task(live, *active, permit, cancel).await,
+            Engine::Native(item) => self.native_task(live, item, permit, cancel, &name).await,
+        };
+        Ok(Progress::Finished(Receipt {
+            result: result.unwrap_or(ResultKind::Unknown),
+            name,
+            operation,
+            attempt,
+        }))
+    }
+
+    async fn native_task(
+        &self,
+        live: Live,
+        plan: native::Prepared,
+        permit: effects::Admitted,
+        cancel: &Cancellation,
+        name: &str,
+    ) -> Result<ResultKind> {
+        let shell = name == "run_shell";
+        let before = if shell {
+            let captured = self
+                .capture(
+                    live.owner.clone(),
+                    inputs::Stage::Before(live.operation.clone()),
+                    None,
+                    false,
+                    cancel,
+                )
+                .await;
+            match captured {
+                Ok(saved) => Some(saved.id),
+                Err(_) => {
+                    return Ok(ResultKind::Error(
+                        "The working copy could not be captured before launch.".into(),
+                    ));
+                }
+            }
+        } else {
+            None
         };
         let stopper = StopToken::default();
         if cancel.cancelled() {
             stopper.cancel();
         }
         let signal = stopper.clone();
+        let active = live.clone();
+        let started = std::time::Instant::now();
         let mut work =
-            tokio::task::spawn_blocking(move || plan.execute(permit.grant, &signal, &live));
+            tokio::task::spawn_blocking(move || plan.execute(permit.grant, &signal, &active));
         let output = tokio::select! {
             result=&mut work=>result,
-            _=cancel.wait()=>{stopper.cancel();work.await}
+            _=cancel.wait()=>{stopper.cancel();work.await},
+            _=self.watch_process(live.owner.clone(),live.operation.clone()),if shell||name=="run_validation"=>{
+                stopper.cancel();work.await
+            }
         };
         let result = match output {
             Err(_) | Ok(Err(native::Error::Unknown(_) | native::Error::FileRecoveryRequired)) => {
@@ -272,17 +332,46 @@ impl Runs {
                 }
             }
             Ok(Ok(native::Outcome::Search(data))) => ResultKind::Body(serde_json::to_value(data)?),
-            Ok(Ok(native::Outcome::Changed(file))) if file.operation_id == operation => {
+            Ok(Ok(native::Outcome::Changed(file))) if file.operation_id == live.operation => {
                 ResultKind::Changed
+            }
+            Ok(Ok(native::Outcome::Process(data))) => {
+                let current = live.clone();
+                let finished = tokio::task::spawn_blocking(move || {
+                    current.output(&permit.operation, data, started)
+                })
+                .await
+                .map_err(|_| invalid())??;
+                if let Some(initial) = before {
+                    let req = call(&self.store, "commitWorkspaceExit");
+                    let owner = live.owner.clone();
+                    let op = live.operation.clone();
+                    let (state, mut result) = self
+                        .store
+                        .write(move |db| {
+                            let admitted = effects::authority(db, &req, &owner, &op).is_ok();
+                            finished.persist(db, &req, &owner, &op, admitted)
+                        })
+                        .await?;
+                    let after = self
+                        .capture(
+                            live.owner,
+                            inputs::Stage::After(live.operation),
+                            None,
+                            false,
+                            cancel,
+                        )
+                        .await?;
+                    result["before_snapshot_id"] = json!(initial);
+                    result["after_snapshot_id"] = json!(after.id);
+                    ResultKind::Recorded(state, result)
+                } else {
+                    ResultKind::Process(Box::new(finished))
+                }
             }
             Ok(Ok(_)) => ResultKind::Unknown,
         };
-        Ok(Progress::Finished(Receipt {
-            result,
-            name,
-            operation,
-            attempt: permit.attempt_id,
-        }))
+        Ok(result)
     }
 }
 
@@ -291,7 +380,27 @@ impl Receipt {
         let run = Owner::Run(owner);
         let op = &self.operation;
         let allowed = effects::authority(db, req, owner, op).is_ok();
+        if matches!(&self.result, ResultKind::Unknown | ResultKind::Error(_))
+            && matches!(
+                self.name.as_str(),
+                "run_validation" | "run_browser" | "run_shell"
+            )
+        {
+            effects::processes::interrupted(
+                db,
+                req,
+                owner,
+                op,
+                matches!(self.result, ResultKind::Unknown),
+            )?;
+        }
         let (state, mut result) = match self.result {
+            ResultKind::Process(data) => data.persist(db, req, owner, op, allowed)?,
+            ResultKind::Recorded(state, value) if allowed => (state, value),
+            ResultKind::Recorded(_, mut value) => {
+                process::withhold(&mut value)?;
+                (effects::Outcome::Failed, value)
+            }
             ResultKind::Unknown => (effects::Outcome::Unknown, json!({"reconcile":true})),
             ResultKind::Error(message) => (effects::Outcome::Failed, json!({"error":message})),
             ResultKind::Body(value) if allowed => (effects::Outcome::Succeeded, value),
@@ -325,6 +434,12 @@ impl Receipt {
                 },
             )?;
             return Ok(None);
+        }
+        if allowed
+            && matches!(self.name.as_str(), "run_browser" | "run_validation")
+            && result["process_id"].is_string()
+        {
+            verification::bind_process(db, req, owner, &record)?;
         }
         if allowed && self.name == "read_file" && result["text"].is_string() {
             verification::bind_read(db, req, owner, &record)?;
@@ -360,7 +475,7 @@ impl Journal for Live {
             .map_err(io::Error::other)
     }
 
-    fn launching(&self, _: &native::LaunchRecord) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
+    fn launching(&self, record: &native::LaunchRecord) -> io::Result<()> {
+        self.record_launch(record)
     }
 }

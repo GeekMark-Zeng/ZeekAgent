@@ -1,0 +1,412 @@
+//! The private process handle belongs to the sandbox. Keep the public
+//! resource, actual OS receipt and bounded output under one operation.
+use super::*;
+use native::{Access as CommandAccess, CommandRequest, Execution, Termination};
+use std::time::{Duration, Instant};
+use zeekagent_storage::{artifacts::PreparedOutput, effects::processes};
+use zeekagent_verification::{LaunchBinding, digest};
+
+const STREAM: usize = 16 * 1024 * 1024;
+
+pub(super) struct Finished {
+    pub(super) result: Value,
+    pub(super) receipt: Value,
+    pub(super) outputs: Vec<(PreparedOutput, Value)>,
+}
+
+// Keep only the lifecycle facts needed for reconciliation. Future fields
+// are private unless explicitly added to this projection.
+pub(super) fn withhold(value: &mut Value) -> Result<()> {
+    let result = value.as_object_mut().ok_or_else(invalid)?;
+    result.retain(|key, _| {
+        matches!(
+            key.as_str(),
+            "exit_code"
+                | "termination"
+                | "process_id"
+                | "elapsed_ms"
+                | "owned_processes"
+                | "new_process_started"
+                | "before_snapshot_id"
+                | "after_snapshot_id"
+        )
+    });
+    value["error"] = json!("The command ended after its execution authority changed.");
+    Ok(())
+}
+
+impl Finished {
+    pub(super) fn persist(
+        mut self,
+        db: &Connection,
+        req: &Call,
+        owner: &Lease,
+        id: &str,
+        allowed: bool,
+    ) -> Result<(effects::Outcome, Value)> {
+        let item = &mut self.result;
+        if allowed {
+            for (object, origin) in self.outputs {
+                artifacts::attach(db, req, Owner::Run(owner), &object, origin)?;
+            }
+        } else {
+            withhold(item)?;
+        }
+        processes::exit(db, req, owner, id, item, self.receipt)?;
+        let state = if allowed && item["exit_code"] == 0 && item["termination"] == "completed" {
+            effects::Outcome::Succeeded
+        } else {
+            effects::Outcome::Failed
+        };
+        Ok((state, self.result))
+    }
+}
+
+fn command(req: &Request, access: CommandAccess) -> native::Result<CommandRequest> {
+    let bad = || native::Error::Invalid("Invalid program or arguments.");
+    let args = &req.arguments;
+    Ok(CommandRequest {
+        program: args["program"].as_str().ok_or_else(bad)?.into(),
+        arguments: serde_json::from_value(args["argv"].clone()).map_err(|_| bad())?,
+        cwd: args["cwd"].as_str().unwrap_or(".").into(),
+        access,
+        timeout: Duration::from_secs(args["timeout_seconds"].as_u64().ok_or_else(bad)?),
+        output_limit: STREAM,
+    })
+}
+
+fn message(item: native::Error) -> Error {
+    Error::new(422, "invalid_request", &reason(&item))
+}
+
+impl Runs {
+    pub(super) async fn prepare_local(
+        &self,
+        job: &Job,
+        target: Target,
+        mut request: Request,
+        stop: &Cancellation,
+    ) -> Result<std::result::Result<Prepared, Observation>> {
+        let mut context = json!({"mode":job.owner.configuration["execution_mode"],"working_copy_id":job.owner.working_copy_id,
+            "capture_digest":inputs::capture_digest(&target),"policy_digest":inputs::policy_digest(&target,&job.owner),
+            "environment_digest":self.programs().await?.digest});
+        let mut location = json!({"workspace_id":target.config.workspace_id});
+        let revision = target.config.permission_revision;
+        let name = request.name.clone();
+        let process = matches!(
+            name.as_str(),
+            "run_shell" | "run_validation" | "run_browser"
+        );
+        let mut closed = None;
+        if process {
+            let timeout = job.owner.configuration["limits"]["tool_timeout_seconds"]
+                .as_u64()
+                .filter(|v| *v > 0)
+                .ok_or_else(invalid)?;
+            let max = if name == "run_browser" {
+                timeout.min(600)
+            } else {
+                timeout
+            };
+            let selected = request.arguments["timeout_seconds"].as_u64().unwrap_or(max);
+            if selected > max {
+                return Ok(Err(Observation::error(
+                    &name,
+                    "The deadline exceeds the configured tool timeout.",
+                )));
+            }
+            request.arguments["timeout_seconds"] = json!(selected);
+            if name == "run_shell" {
+                if job.read_only
+                    || request.arguments.get("write_paths").is_some()
+                    || request.arguments.get("input_paths").is_some()
+                {
+                    return Ok(Err(Observation::error(
+                        &name,
+                        "Use an isolated validation for declared files. A workspace command requires an unscoped write grant.",
+                    )));
+                }
+            } else {
+                let paths: Vec<String> =
+                    serde_json::from_value(request.arguments["input_paths"].clone())?;
+                let capture = self
+                    .capture(
+                        job.owner.clone(),
+                        inputs::Stage::Current,
+                        Some(paths.clone()),
+                        name == "run_browser",
+                        stop,
+                    )
+                    .await?;
+                if capture.scope.capture_digest != context["capture_digest"]
+                    || capture.scope.policy_digest != context["policy_digest"]
+                {
+                    return Err(invalid());
+                }
+                let capture_key = digest(&json!([
+                    "closed-capture/1",
+                    capture.scope.capture_digest,
+                    paths
+                ]));
+                context["snapshot_id"] = json!(capture.id);
+                context["manifest_digest"] = json!(capture.files.digest());
+                context["capture_digest"] = json!(capture_key);
+                if name == "run_validation" {
+                    let remeasure = request
+                        .arguments
+                        .as_object_mut()
+                        .ok_or_else(invalid)?
+                        .remove("remeasure_process_id");
+                    if !job.read_only
+                        && let Some(reused) = self
+                            .reuse(
+                                job,
+                                &request,
+                                &paths,
+                                &capture,
+                                remeasure.as_ref().and_then(Value::as_str),
+                                stop,
+                            )
+                            .await?
+                    {
+                        return Ok(Err(Observation::success(&name, reused)));
+                    }
+                }
+                closed = Some(capture.files);
+            }
+            location["program"] = request.arguments["program"].clone();
+        }
+        let executor = Executor::new(self.programs().await?.sandbox.clone());
+        let browser = self.browser.clone();
+        let task = tokio::task::spawn_blocking(move || {
+            let raw = match name.as_str() {
+                "run_validation" => native::Request::Validate {
+                    inputs: closed.ok_or_else(invalid)?,
+                    command: command(&request, CommandAccess::ReadOnly).map_err(message)?,
+                },
+                "run_shell" => native::Request::Workspace(
+                    command(&request, CommandAccess::WorkspaceWrite).map_err(message)?,
+                ),
+                "run_browser" => {
+                    let scenario = zeekagent_browser::Scenario::parse(request.arguments.clone())
+                        .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
+                    location["entry_path"] = json!(scenario.entry_path());
+                    let active = browser
+                        .prepare(closed.ok_or_else(invalid)?, scenario, STREAM)
+                        .map_err(|e| Error::new(422, "invalid_request", &e.to_string()))?;
+                    return Ok(Prepared {
+                        plan: Engine::Browser(Box::new(active)),
+                        request,
+                        context,
+                        target: location,
+                        revision,
+                    });
+                }
+                _ => {
+                    let path = request.arguments["path"].as_str().unwrap_or(".");
+                    location["path"] = json!(path);
+                    files::translate(&request, path).map_err(message)?
+                }
+            };
+            let plan = executor.prepare(&target.tree, raw).map_err(message)?;
+            Ok::<_, Error>(Prepared {
+                plan: Engine::Native(plan),
+                request,
+                context,
+                target: location,
+                revision,
+            })
+        })
+        .await
+        .map_err(|_| Error::unavailable())??;
+        Ok(Ok(task))
+    }
+
+    /// Only a durable, current, closed measurement may replace a new execution.
+    async fn reuse(
+        &self,
+        job: &Job,
+        request: &Request,
+        paths: &[String],
+        capture: &inputs::Capture,
+        remeasure: Option<&str>,
+        cancel: &Cancellation,
+    ) -> Result<Option<Value>> {
+        if !zeekagent_verification::named_measurement(&request.arguments) {
+            return Ok(None);
+        }
+        let owner = job.owner.clone();
+        let has_prior=self.store.read(move|db|Ok(db.prepare_cached(
+            "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND process_id IS NOT NULL LIMIT 1"
+        )?.exists(rusqlite::params![owner.run_id,owner.generation])?)).await?;
+        if !has_prior {
+            return Ok(None);
+        }
+        let scope = self
+            .capture(
+                job.owner.clone(),
+                inputs::Stage::Current,
+                None,
+                false,
+                cancel,
+            )
+            .await?
+            .scope;
+        let req = call(&self.store, "considerMeasurement");
+        let owner = job.owner.clone();
+        let actor = job.invocation.clone();
+        let frozen = self
+            .store
+            .read(move |db| {
+                let requirements = verification::required_for_run(db, &req, &owner)?;
+                verification::prepare(
+                    db,
+                    &req,
+                    &owner,
+                    &verification::ReviewRequest {
+                        invocation_id: actor,
+                        requirements,
+                        snapshot_id: scope.snapshot_id,
+                        environment_digest: scope.environment_digest,
+                        capture_digest: scope.capture_digest,
+                        policy_digest: scope.policy_digest,
+                        readable: scope.readable,
+                    },
+                )
+            })
+            .await?;
+        let view = frozen.inspect(&self.store).await?;
+        let Some(m) = view.measurement(&request.arguments, paths, remeasure) else {
+            return Ok(None);
+        };
+        if m.validation_snapshot_digest != capture.files.digest() {
+            return Ok(None);
+        }
+        let id = m.process_id.clone();
+        let owner = job.owner.clone();
+        let checked = call(&self.store, "reuseMeasurement");
+        let mut result=self.store.read(move|db|{
+            execution::validate_lease(db,&checked,&owner)?;
+            let raw:String=db.prepare_cached("SELECT o.snapshot_json FROM zeek_processes p JOIN zeek_operations o
+                ON p.operation_id=o.id JOIN zeek_verification_evidence v ON v.operation_id=o.id AND v.process_id=p.id
+                WHERE p.id=? AND o.run_id=? AND o.generation=? AND o.status='succeeded' AND p.status='exited'
+                AND v.permission_revision=? AND v.input_revision=(
+                    SELECT count(*) FROM zeek_run_inputs i WHERE i.run_id=o.run_id AND i.status='applied'
+                )")?.query_row(rusqlite::params![id,owner.run_id,owner.generation,execution::permission_revision(db,&owner.session_id)?],
+                    |row|row.get(0))?;
+            Ok(serde_json::from_str::<Value>(&raw)?["result"].take())
+        }).await?;
+        result["reused_measurement"] = json!(true);
+        result["new_process_started"] = json!(false);
+        Ok(Some(result))
+    }
+
+    pub(super) async fn watch_process(&self, owner: Arc<Lease>, op: String) {
+        let mut signals = self.changes.clone();
+        loop {
+            signals.borrow_and_update();
+            let id = op.clone();
+            let lease = owner.clone();
+            let check = call(&self.store, "processControl");
+            if self
+                .store
+                .read(move |db| {
+                    effects::authority(db, &check, &lease, &id)?;
+                    processes::stopping(db, &lease, &id)
+                })
+                .await
+                .unwrap_or(true)
+            {
+                return;
+            }
+            if signals.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
+impl Live {
+    pub(super) fn record_launch(&self, record: &native::LaunchRecord) -> io::Result<()> {
+        let owner = self.owner.clone();
+        let op = self.operation.clone();
+        let pid = self.process.clone();
+        let req = call(&self.store, "registerProcess");
+        let data = serde_json::to_value(record).map_err(io::Error::other)?;
+        self.handle
+            .block_on(
+                self.store
+                    .write(move |db| processes::launch(db, &req, &owner, &op, &pid, &data)),
+            )
+            .map_err(io::Error::other)
+    }
+
+    pub(super) fn output(
+        &self,
+        op: &Value,
+        executed: Execution,
+        started: Instant,
+    ) -> Result<Finished> {
+        let raw = &executed.receipt;
+        let launch = &raw.launch;
+        let context = &op["execution_context"];
+        if launch.operation_id != self.operation
+            || launch.session_id != self.owner.session_id
+            || launch.run_id != self.owner.run_id
+            || launch.run_generation != self.owner.generation as u64
+            || raw.owned_processes == 0
+        {
+            return Err(invalid());
+        }
+        let mut receipt = serde_json::to_value(raw)?;
+        let complete = raw.termination == Termination::Completed;
+        let streams = [("stdout", &executed.stdout), ("stderr", &executed.stderr)];
+        let mut outputs = Vec::new();
+        let mut result = json!({"process_id":self.process,"termination":receipt["termination"],"exit_code":raw.exit_code,
+            "elapsed_ms":started.elapsed().as_millis().max(1) as u64,"new_process_started":true,
+            "owned_processes":raw.owned_processes,"manifest_digest":launch.input_digest,
+            "before_snapshot_id":context["snapshot_id"],"after_snapshot_id":context["snapshot_id"]});
+        for (which, bytes) in streams {
+            let part = artifacts::prepare_output(
+                &self.store,
+                Owner::Run(&self.owner),
+                &self.operation,
+                &format!("{which}.txt"),
+                "application/octet-stream",
+                bytes,
+                STREAM as u64,
+            )?;
+            result[format!("{which}_artifact_id")] = json!(part.id());
+            result[format!("{which}_digest")] = json!(part.digest());
+            result[format!("{which}_truncated")] = json!(!complete);
+            let prefix = String::from_utf8_lossy(&bytes[..bytes.len().min(16 * 1024)]);
+            result[which] = json!(prefix);
+            result[format!("{which}_preview_truncated")] = json!(bytes.len() > 16 * 1024);
+            outputs.push((
+                part,
+                json!({"process_id":self.process,"stream":which,"complete":complete}),
+            ));
+        }
+        if complete {
+            let binding = LaunchBinding {
+                run_id: &self.owner.run_id,
+                generation: self.owner.generation as u64,
+                invocation_id: op["invocation_id"].as_str().ok_or_else(invalid)?,
+                process_id: &self.process,
+                operation_id: &self.operation,
+                command_digest: op["action_digest"].as_str().ok_or_else(invalid)?,
+            };
+            result["launch_refs"] = json!(binding.references(&executed.stderr, &executed.launches));
+        } else {
+            result["error"] = json!(
+                "The command did not complete normally. Inspect its termination and bounded streams."
+            );
+        }
+        receipt["elapsed_ms"] = result["elapsed_ms"].clone();
+        Ok(Finished {
+            result,
+            receipt,
+            outputs,
+        })
+    }
+}

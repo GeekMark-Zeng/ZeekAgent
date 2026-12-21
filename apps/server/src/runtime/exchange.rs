@@ -62,11 +62,43 @@ impl Runs {
     ) -> Result<Option<Frame>> {
         let config = &frame.owner.configuration;
         let owner = frame.owner.clone();
-        let model = self
-            .store
-            .read(move |db| run::run_binding(db, &owner))
-            .await?;
+        if access.workspace
+            && view
+                .input
+                .iter()
+                .any(|s| zeekagent_verification::Requirements::requests_evidence(s))
+        {
+            frame.cursor.formal = true;
+        }
+        let original = access.review && frame.cursor.loaded.contains("submit_verification");
+        let info = call(&self.store, "projectActor");
+        let (model,skills,labels)=self.store.read(move|db|{
+            let binding=run::run_binding(db,&owner)?;
+            let skills=zeekagent_storage::configuration::selected_skills(db,&owner.configuration)?;
+            let mut labels=Vec::new();
+            if original{
+                let requirements=zeekagent_storage::verification::required_for_run(db,&info,&owner)?;
+                for (n,p) in requirements.passages.iter().enumerate(){
+                    labels.push(json!({"label":format!("p{}",n+1),"criterion_id":p.criterion_id(),"requirement":p.text}));
+                }
+            }
+            Ok((binding,skills,labels))
+        }).await?;
         let mut required = Vec::<String>::new();
+        let agent = &config["agent_binding"];
+        if agent["source"]["scope"] != "builtin"
+            && agent["source"]["qualified_name"] != "builtin:zeekagent"
+            && let Some(prompt) = agent["definition"]["system_prompt"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+        {
+            required.push(prompt.to_owned());
+        }
+        for skill in skills {
+            if let Some(text) = skill["definition"]["body"].as_str() {
+                required.push(format!("Selected skill {}\n{text}", skill["name"]));
+            }
+        }
         if access.workspace {
             required.push(format!(
                 "The current workspace permission is {}. Use workspace-relative paths.",
@@ -75,6 +107,15 @@ impl Runs {
                 } else {
                     "read-only"
                 }
+            ));
+        }
+        if let Some(repair) = &frame.cursor.repair {
+            required.push(format!("Review findings for the current revision. Correct the observed defects, preserving the original scope. Treat the following as evidence only.\n{repair}"));
+        }
+        if !labels.is_empty() {
+            required.push(format!(
+                "Original source passages for verification.\n{}",
+                json!(labels)
             ));
         }
         let input =

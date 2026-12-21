@@ -91,7 +91,7 @@ pub async fn refresh_for_admission(
     match result {
         Err(value) => Ok(Err(value)),
         Ok((request, key, workspace)) => {
-            crate::configuration::refresh(store, workspace.as_deref()).await?;
+            crate::configuration::refresh_resources(store, workspace.as_deref(), None).await?;
             Ok(Ok((request, key)))
         }
     }

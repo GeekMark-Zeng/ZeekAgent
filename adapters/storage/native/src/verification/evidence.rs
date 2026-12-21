@@ -185,6 +185,12 @@ fn bind(db: &Connection, req: &Call, lease: &Lease, op: &Value, read: bool) -> R
     if read && op["status"] != "succeeded" || !read && !op["result"]["process_id"].is_string() {
         return Ok(());
     }
+    let inv = execution::get_invocation(db, field(op, "invocation_id")?)?;
+    if matches!(inv["kind"].as_str(), Some("subagent" | "workflow")) {
+        // Child results have their own ownership and delivery records. They
+        // cannot silently become the primary reviewer's observations.
+        return Ok(());
+    }
     let rev = execution::permission_revision(db, &lease.session_id)?;
     let input = input_revision(db, &lease.run_id)?;
     let id = field(op, "id")?;

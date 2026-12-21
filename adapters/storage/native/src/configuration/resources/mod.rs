@@ -1,0 +1,321 @@
+//! Versioned, layered Agent and skill publications. Declarations never grant
+//! credentials, task permissions or exemptions from current tool authorization.
+mod agents;
+mod catalog;
+mod mutations;
+mod selection;
+mod skills;
+
+pub(crate) use selection::attach;
+pub use selection::{allowed_tools, selected_skills, verify_selection};
+
+use super::{
+    Change, Scope, conflict, files, forbidden, invalid, journal, too_large, validation, yaml,
+};
+use crate::{Call, Error, Reply, RequestKey, Result, Store, conversations::digest, utc_now};
+use catalog::{Entries, Entry};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
+
+pub(super) const WRITES: &[&str] = &[
+    "createAgent",
+    "patchAgent",
+    "deleteAgent",
+    "createSkill",
+    "patchSkill",
+    "deleteSkill",
+];
+
+fn field<'a>(value: &'a Value, name: &str) -> Result<&'a str> {
+    value[name]
+        .as_str()
+        .filter(|v| !v.trim().is_empty())
+        .ok_or_else(|| invalid("Missing resource information."))
+}
+
+fn diagnostic(code: &str, severity: &str, message: &str, details: Value) -> Value {
+    json!({"code":code,"severity":severity,"message":message,"path":null,"details":details})
+}
+
+fn managed(owner: Option<&str>) -> &'static str {
+    if owner.is_some() {
+        "workspace_zeek"
+    } else {
+        "user_zeek"
+    }
+}
+
+fn public_path(path: &Path) -> Result<String> {
+    let raw = path.to_str().ok_or_else(forbidden)?;
+    #[cfg(windows)]
+    let raw = raw.strip_prefix(r"\\?\").unwrap_or(raw);
+    Ok(raw.to_string())
+}
+
+struct Source<'a> {
+    scope: Option<&'a Scope>,
+    layer: &'a str,
+    path: Option<String>,
+    digest: String,
+}
+
+impl Source<'_> {
+    fn owner(&self) -> Option<&str> {
+        self.scope.and_then(|s| s.id.as_deref())
+    }
+    fn entry(self, kind: &str, id: &str, definition: Value) -> Result<Entry> {
+        let owner = self.owner();
+        let name = field(&definition, "name")?.to_owned();
+        let path = match (self.scope, &self.path) {
+            (Some(scope), Some(path)) => Some(public_path(&scope.root.join(path))?),
+            (None, None) => None,
+            _ => return Err(conflict()),
+        };
+        let qualified = if self.layer == "builtin" {
+            format!("builtin:{name}")
+        } else if let Some(ws) = owner {
+            format!("workspace:{ws}:{name}")
+        } else {
+            format!("user:{name}")
+        };
+        let value = json!({"id":id,"definition":definition,"enabled":true,"diagnostics":[],
+            "source":{"scope":self.layer,"scope_id":owner,"qualified_name":qualified,"path":path,
+                "writable":self.layer==managed(owner),"digest":self.digest}});
+        Ok(Entry {
+            kind: kind.into(),
+            owner: owner.unwrap_or_default().into(),
+            layer: self.layer.into(),
+            name,
+            relative_path: self.path,
+            enabled: None,
+            blocked: false,
+            deleted: false,
+            value,
+        })
+    }
+}
+
+fn builtin(kind: &str) -> Result<Entries> {
+    let mut result = Entries::new();
+    if kind == "agent" {
+        let main = agents::builtin()?;
+        result.insert(main.id().to_owned(), main);
+    } else {
+        skills::builtin(&mut result)?
+    }
+    Ok(result)
+}
+
+pub(super) fn initialize(db: &Connection) -> Result<()> {
+    let req = Call::new("initBuiltinResources");
+    for kind in ["agent", "skill"] {
+        for mut entry in builtin(kind)?.into_values() {
+            entry.prepare(None, &req.now)?;
+            entry.publish(db, &req)?;
+        }
+    }
+    Ok(())
+}
+
+fn delta(material: Entries, old: &Entries) -> Result<Vec<Entry>> {
+    let now = utc_now();
+    let mut changes = vec![];
+    for previous in old
+        .values()
+        .filter(|p| !p.deleted && !material.contains_key(p.id()) && p.layer != "plugin")
+    {
+        let mut item = previous.clone();
+        item.deleted = true;
+        item.prepare(Some(previous), &now)?;
+        changes.push(item);
+    }
+    for (id, mut item) in material {
+        if item.prepare(old.get(&id), &now)? {
+            changes.push(item);
+        }
+    }
+    Ok(changes)
+}
+
+fn discover(
+    scopes: &mut [Scope],
+    home: Option<PathBuf>,
+    kind: &str,
+    prior: Entries,
+) -> Result<Vec<Entry>> {
+    let mut catalog = builtin(kind)?;
+    let mut budget = 16 * 1024 * 1024usize;
+    if kind == "skill"
+        && let Some(root) = home
+    {
+        let mut common = Scope {
+            id: None,
+            root,
+            identity: Value::Null,
+            location_epoch: 0,
+        };
+        common.pin_identity()?;
+        skills::scan(&common, "user_common", &mut catalog, &mut budget)?;
+    }
+    for scope in scopes {
+        if scope.id.is_none() {
+            scope.pin_identity()?;
+        }
+        if kind == "agent" {
+            agents::scan(scope, &prior, &mut catalog)?;
+        } else {
+            if scope.id.is_some() {
+                skills::scan(scope, "workspace_common", &mut catalog, &mut budget)?;
+            }
+            skills::scan(
+                scope,
+                managed(scope.id.as_deref()),
+                &mut catalog,
+                &mut budget,
+            )?;
+        }
+    }
+    delta(catalog, &prior)
+}
+
+/// The optional home is supplied only by trusted host assembly. The default
+/// never traverses a machine account outside the isolated service profile.
+async fn refresh(
+    store: &Store,
+    workspace: Option<&str>,
+    home: Option<&Path>,
+    kind: &'static str,
+) -> Result<()> {
+    let owner = workspace.map(str::to_owned);
+    let root = store.directory().to_owned();
+    let user_home = home.map(Path::to_owned);
+    let (mut scopes, old) = store
+        .read(move |db| {
+            let mut scopes = vec![Scope::load(db, &root, None, false)?];
+            if let Some(id) = owner.as_deref() {
+                scopes.push(Scope::load(db, &root, Some(id), false)?);
+            }
+            Ok((scopes, catalog::load(db, kind, owner.as_deref())?))
+        })
+        .await?;
+    let (scopes, changes) = tokio::task::spawn_blocking(move || {
+        let home = if user_home.is_some() {
+            user_home
+        } else if scopes[0].directory("home")? {
+            Some(scopes[0].root.join("home"))
+        } else {
+            None
+        };
+        let changes = discover(&mut scopes, home, kind, old)?;
+        Ok::<_, Error>((scopes, changes))
+    })
+    .await
+    .map_err(|_| Error::unavailable())??;
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let root = store.directory().to_owned();
+    let mut req = Call::new("refreshConfigurationResources");
+    req.epoch = store.epoch().into();
+    store
+        .write(move |db| {
+            for scope in scopes {
+                super::unlocked(db, scope.key())?;
+                scope.verify(db, &root, false)?;
+            }
+            for item in changes {
+                item.publish(db, &req)?;
+            }
+            Ok(())
+        })
+        .await
+}
+
+pub async fn refresh_resources(
+    store: &Store,
+    workspace_id: Option<&str>,
+    user_home: Option<&Path>,
+) -> Result<()> {
+    super::refresh(store, workspace_id).await?;
+    refresh(store, workspace_id, user_home, "agent").await?;
+    refresh(store, workspace_id, user_home, "skill").await
+}
+
+pub fn bind_agent(db: &Connection, workspace: Option<&str>, reference: &str) -> Result<Value> {
+    agents::bind(&catalog::load(db, "agent", workspace)?, reference, "main")
+}
+
+pub fn bind_template(db: &Connection, workspace: Option<&str>, reference: &str) -> Result<Value> {
+    agents::bind(&catalog::load(db, "agent", workspace)?, reference, "sub")
+}
+
+pub fn skills(db: &Connection, workspace: Option<&str>) -> Result<Vec<Value>> {
+    Ok(
+        catalog::effective(catalog::load(db, "skill", workspace)?.values())
+            .into_iter()
+            .filter(|item| item["enabled"] == true)
+            .collect(),
+    )
+}
+
+pub(super) fn publish(db: &Connection, req: &Call) -> Result<Reply> {
+    mutations::publish(db, req)
+}
+
+pub(super) async fn dispatch(store: &Store, req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if req.operation == "validateSkill" {
+        return skills::validate(&req);
+    }
+    let agent = req.operation.contains("Agent");
+    let kind = if agent { "agent" } else { "skill" };
+    let id = req
+        .parameter(if agent { "agent_id" } else { "skill_id" })
+        .map(str::to_owned);
+    let (key, replayed) = super::replay(store, key).await?;
+    if let Some(reply) = replayed {
+        return Ok(reply);
+    }
+    let list = req.operation.starts_with("list");
+    let create = req.operation.starts_with("create");
+    let owner = if list {
+        req.query.get("workspace_id").cloned()
+    } else if create {
+        let scope = &req.body["write_scope"];
+        match scope["scope"].as_str() {
+            Some("user") if scope["workspace_id"].is_null() => None,
+            Some("workspace") => Some(field(scope, "workspace_id")?.to_owned()),
+            _ => return Err(invalid("Select a write scope.")),
+        }
+    } else {
+        let lookup = id.clone().ok_or_else(Error::missing)?;
+        store
+            .read(move |db| catalog::owner(db, kind, &lookup))
+            .await?
+    };
+    if !list || !req.query.contains_key("cursor") && !req.query.contains_key("snapshot_cursor") {
+        refresh(store, owner.as_deref(), None, kind).await?;
+    }
+    if list {
+        return store
+            .read(move |db| catalog::page(db, &req, kind, owner.as_deref()))
+            .await;
+    }
+    if req.operation.starts_with("get") {
+        return store
+            .read(move |db| {
+                let id = id.ok_or_else(Error::missing)?;
+                let item = catalog::load(db, kind, owner.as_deref())?
+                    .remove(&id)
+                    .filter(|row| row.exists())
+                    .ok_or_else(Error::missing)?;
+                let version = item.version();
+                Ok(Reply::json(200, item.value).version(version))
+            })
+            .await;
+    }
+    mutations::write(store, req, key, kind, id, owner).await
+}

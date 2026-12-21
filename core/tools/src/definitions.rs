@@ -21,7 +21,7 @@ pub(super) fn catalog() -> Vec<Entry> {
         "type":"object","properties":{"old_text":{"type":"string","minLength":1},
         "new_text":text,"replace_all":flag},"additionalProperties":false,"required":["old_text","new_text"]
     });
-    vec![
+    let mut entries = vec![
         Entry::new(
             "read_file",
             "Read UTF-8 from one-based lines. Use base64 with byte offsets for binary files.",
@@ -63,7 +63,11 @@ pub(super) fn catalog() -> Vec<Entry> {
         Entry::new(
             "run_validation",
             "Validate a declared set of frozen inputs. Offline, write only in scratch.",
-            command,
+            {
+                let mut validation = command;
+                validation["remeasure_process_id"] = path.clone();
+                validation
+            },
             &["program", "argv", "input_paths"],
         ),
         Entry::new(
@@ -71,6 +75,23 @@ pub(super) fn catalog() -> Vec<Entry> {
             "Run an authorized program with explicit arguments in this workspace.",
             shell,
             &["program", "argv"],
+        ),
+        Entry::new(
+            "run_browser",
+            "Test a frozen site in an isolated paired browser. Use relative input_paths and a named entry_path. \
+             Supply ordered calls with each tool name, arguments and an optional requirement. Set the viewport with browser_resize.",
+            json!({
+                "entry_path":path,"input_paths":{"type":"array","items":path,"minItems":1,"maxItems":256,"uniqueItems":true},
+                "calls":{"type":"array","maxItems":128,"items":{
+                    "type":"object","required":["tool"],"additionalProperties":false,
+                    "properties":{"tool":query,"arguments":{"type":"object"},
+                    "requirement":{"type":"string","maxLength":256}}
+                }},
+                "entry_mode":{"type":"string","enum":["preview","http","file"]},
+                "engine":{"type":"string","enum":["chromium"]},
+                "timeout_seconds":{"type":"integer","minimum":1,"maximum":600}
+            }),
+            &["entry_path", "input_paths", "calls"],
         ),
         Entry::new(
             "search_files",
@@ -106,5 +127,19 @@ pub(super) fn catalog() -> Vec<Entry> {
                 "summary":{"type":"string","maxLength":1200},"offset":{"type":"integer","minimum":0,"maximum":100000}}),
             &["action"],
         ),
-    ]
+    ];
+    entries.extend(super::tasks::catalog());
+    let mut submission = zeekagent_verification::submission_schema(false);
+    let inspection = zeekagent_verification::submission_schema(true);
+    let required = submission["required"].take();
+    submission.as_object_mut().unwrap().remove("required");
+    submission["properties"]["observations"] = inspection["properties"]["observations"].clone();
+    submission["oneOf"] = json!([
+        {"required":required,"not":{"required":["observations"]}},
+        {"required":["observations"],"maxProperties":1}
+    ]);
+    entries.push(Entry::from_schema("submit_verification",
+        "Submit a verification report by itself. For inspection, send only observations with criterion_id, finding and exact quotes from your reads. Otherwise reference observed process assertions and original passage labels.",
+        submission));
+    entries
 }

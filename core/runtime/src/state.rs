@@ -34,6 +34,10 @@ pub struct Cursor {
     pub delivery: Option<String>,
     pub edited: bool,
     pub observed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<String>,
     // A repeated failure cannot silently be reinterpreted as success.
     last_failure: Option<String>,
     repeated: u8,
@@ -85,6 +89,8 @@ impl Cursor {
             delivery: None,
             edited: false,
             observed: false,
+            repair: None,
+            reviewed: None,
             last_failure: None,
             repeated: 0,
         })
@@ -234,6 +240,8 @@ impl Cursor {
             return Err(Error::Invalid);
         }
         self.delivery = None;
+        self.reviewed = None;
+        self.repair = None;
         self.step = Step::Model;
         self.last_failure = None;
         self.repeated = 0;

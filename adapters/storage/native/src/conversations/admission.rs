@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::{
     NewMessage, append_message, conflict, current, development, digest, fields, invalid, nonempty,
-    parameter, require_session, sessions, unavailable, workspaces,
+    parameter, require_session, sessions, workspaces,
 };
 use crate::{Call, Error, Reply, Result, artifacts, emit, new_id, settings};
 
@@ -139,9 +139,15 @@ fn configuration(
     session: &Value,
     workspace: Option<&str>,
 ) -> Result<Value> {
-    let requested = req.body["model_ref"]
+    let agent = crate::configuration::bind_agent(conn, workspace, "zeekagent")?;
+    let (selected_skills, templates) =
+        crate::configuration::attach(conn, workspace, &agent, &req.body["input"])?;
+    let requested = req
+        .body
+        .get("model_ref")
+        .unwrap_or(&session["model_ref"])
         .as_str()
-        .or_else(|| session["model_ref"].as_str());
+        .or_else(|| agent["definition"]["model_ref"].as_str());
     let model = settings::resolve_model(conn, workspace, requested)?;
     let (scope, revision, binding): (String, i64, String) = conn.query_row(
         "SELECT scope,version,binding_json FROM zeek_model_bindings
@@ -175,7 +181,12 @@ fn configuration(
         .map(|(_, raw)| serde_json::from_str(&raw))
         .transpose()?
         .unwrap_or(Value::Null);
-    let global = settings::read(conn)?;
+    let mut global = settings::read(conn)?;
+    for key in ["memory", "search", "context"] {
+        if let Some(override_value) = ws.get(key) {
+            settings::merge(&mut global[key], override_value);
+        }
+    }
     let (mode, source) = if let Some(v) = req.body["harness_mode"].as_str() {
         (v, "draft")
     } else if let Some(v) = ws["harness_mode"].as_str() {
@@ -188,7 +199,12 @@ fn configuration(
     if !matches!(mode, "sim" | "standard") {
         return Err(invalid("Unknown harness mode."));
     }
-    let level = sessions::permission(session.get("permission_level"))?;
+    let level: zeekagent_security::PermissionLevel = serde_json::from_value(json!(
+        sessions::permission(session.get("permission_level"))?
+    ))?;
+    let level = level.min(serde_json::from_value(
+        agent["definition"]["permission"].clone(),
+    )?);
     let execution = nonempty(session, "execution_mode")?;
     if !matches!(execution, "trusted_local" | "isolated") {
         return Err(invalid("Invalid execution mode."));
@@ -197,6 +213,8 @@ fn configuration(
     // resolved by the authorized model transport at execution time.
     Ok(json!({
         "format":"zeek.native-run/1", "model_ref":model,"model_scope":scope,
+        "agent_binding":agent,"selected_skills":selected_skills,"template_bindings":templates,
+        "memory":global["memory"],"search":global["search"],
         "model_revision":revision,"model_source_id":provider.id,"model_binding_digest":fingerprint,
         "workspace_id":workspace,"workspace_revision":local_version,"settings_revision":global["version"],
         "permission_level":level,"execution_mode":execution,"reasoning_effort":session["reasoning_effort"],
@@ -440,13 +458,15 @@ pub(super) fn admit(conn: &Connection, req: &Call) -> Result<Reply> {
     let run = new_id("run");
     let turn = new_id("turn");
     let assignment = development::route(conn, req, id, &run, &frozen, &text)?;
-    if ["selected_skill_ids", "mentioned_agents"]
-        .iter()
-        .any(|key| data[key].as_array().is_some_and(|v| !v.is_empty()))
+    if assignment.harness["mode"] == "sim"
+        && frozen["template_bindings"]
+            .as_array()
+            .is_some_and(|v| !v.is_empty())
     {
-        return Err(unavailable(
-            "Explicit skills and specialists require a verified execution binding.",
-        ));
+        return Err(
+            Error::new(403, "permission_denied", "Sim uses one development agent.")
+                .details(json!({"reason":"sim_single_agent"})),
+        );
     }
     frozen["development_id"] = json!(assignment.id);
     frozen["development_epoch"] = json!(assignment.epoch);

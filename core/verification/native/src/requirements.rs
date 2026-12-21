@@ -107,6 +107,21 @@ static RESTART: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 impl Requirements {
+    /// A named inspection or explicit evidence request is substantive even
+    /// when the action itself has no side effects. Runtime observations can
+    /// add requirements and never remove one inferred here.
+    pub fn requests_evidence(text: &str) -> bool {
+        static REVIEW: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(concat!(
+            r"(?i)\b(?:verify|audit|inspect|validate|acceptance|review|check|test|implement|develop|create|edit|fix|rewrite)\b|",
+            r"\b(?:read|summarize|compare|explain)\b[^\n]+\.[a-z0-9]{1,12}\b|",
+            r"\u9a8c\u6536|\u9a8c\u8bc1|\u5ba1\u67e5|\u68c0\u67e5|\u6838\u5bf9|",
+            r"\u4fee\u6539|\u5b9e\u73b0|\u5f00\u53d1|\u65b0\u5efa|\u4fee\u590d"
+        )).unwrap()
+        });
+        REVIEW.is_match(text) || Self::requests_execution(text)
+    }
+
     pub fn for_turn(
         input_id: &str,
         text: &str,
@@ -262,49 +277,74 @@ impl Requirements {
     }
 }
 
-static EXECUTION:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+static EXECUTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
     r"(?i)\b(?:implement|develop|execute|build|test|run|exercise|replay|benchmark|deploy)\b|",
     r"\u4ece\u96f6|\u5b9e\u73b0|\u5f00\u53d1|\u8fd0\u884c|\u5b9e\u6d4b|\u8dd1\u4e00|\u6d4b\u8bd5|",
     r"\u56de\u653e|\u57fa\u51c6|\u9a8c\u8bc1\u884c\u4e3a"
-)).unwrap());
+)).unwrap()
+});
 
-static INSPECTION:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+static INSPECTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
     r"(?i)read.only|do not (?:run|execute|change|modify)|without (?:running|executing|changing)|",
     r"\u53ea\u8bfb|\u4ec5\u9605\u8bfb|\u4e0d\u4fee\u6539|\u4e0d\u6267\u884c|\u65e0\u9700\u8fd0\u884c"
-)).unwrap());
+)).unwrap()
+});
 
 impl Requirements {
     /// A new execution is never authorized by this flag. Code edits and
     /// observed executions are separate, authoritative reasons for checking.
-    pub fn requests_execution(text:&str)->bool {
-        if !EXECUTION.is_match(text) {return false}
-        if !INSPECTION.is_match(text){return true}
+    pub fn requests_execution(text: &str) -> bool {
+        if !EXECUTION.is_match(text) {
+            return false;
+        }
+        if !INSPECTION.is_match(text) {
+            return true;
+        }
         // Read-only execution can still be an explicit request.
-        static EXPLICIT:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+        static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(concat!(
             r"(?i)\b(?:run|execute|replay) (?:a |the |all )?(?:tests?|checks?|benchmark|browser)\b|",
             r"\u5b9e\u9645\u8fd0\u884c|\u771f\u5b9e\u6d4f\u89c8\u5668|\u5b9e\u6d4b"
-        )).unwrap());
+        )).unwrap()
+        });
         EXPLICIT.is_match(text)
     }
 
-    pub fn select_entry(&mut self,changed:&BTreeSet<String>) {
-        if !self.requires_process || self.cli_entry.is_some(){return}
-        static CLI:LazyLock<Regex>=LazyLock::new(||Regex::new(
-            r"(?i)\bcli\b|command[ -]line|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165"
-        ).unwrap());
-        if !self.original.values().any(|s|CLI.is_match(s)){return}
-        let candidates=changed.iter().filter(|p|{
-            let name=p.rsplit('/').next().unwrap_or_default();
-            name.ends_with(".py") && !name.starts_with("test_") && !name.ends_with("_test.py")
-                && name!="__init__.py" && !p.contains("/tests/")
-        }).collect::<Vec<_>>();
-        let selected:Vec<_>=candidates.iter().filter(|path|{
-            let name=path.rsplit('/').next().unwrap_or_default();
-            self.original.values().any(|s|s.contains(name))
-        }).copied().collect();
-        self.cli_entry=match (selected.as_slice(),candidates.as_slice()) {
-            ([key],_)|(_,[key])=>Some((*key).clone()),
-            _=>None,
+    pub fn select_entry(&mut self, changed: &BTreeSet<String>) {
+        if !self.requires_process || self.cli_entry.is_some() {
+            return;
+        }
+        static CLI: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"(?i)\bcli\b|command[ -]line|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165")
+                .unwrap()
+        });
+        if !self.original.values().any(|s| CLI.is_match(s)) {
+            return;
+        }
+        let candidates = changed
+            .iter()
+            .filter(|p| {
+                let name = p.rsplit('/').next().unwrap_or_default();
+                name.ends_with(".py")
+                    && !name.starts_with("test_")
+                    && !name.ends_with("_test.py")
+                    && name != "__init__.py"
+                    && !p.contains("/tests/")
+            })
+            .collect::<Vec<_>>();
+        let selected: Vec<_> = candidates
+            .iter()
+            .filter(|path| {
+                let name = path.rsplit('/').next().unwrap_or_default();
+                self.original.values().any(|s| s.contains(name))
+            })
+            .copied()
+            .collect();
+        self.cli_entry = match (selected.as_slice(), candidates.as_slice()) {
+            ([key], _) | (_, [key]) => Some((*key).clone()),
+            _ => None,
         };
     }
 }

@@ -1,5 +1,6 @@
 use super::*;
 use execution::InvocationSpec;
+use zeekagent_storage::verification::{self, Decision, Next};
 
 pub fn save(db: &Connection, req: &Call, frame: &Frame) -> Result<()> {
     execution::save_checkpoint(
@@ -129,6 +130,12 @@ pub async fn open(store: &Store, owner: Arc<Lease>) -> Result<Frame> {
 }
 
 pub fn boundary(db: &Connection, req: &Call, frame: &mut Frame) -> Result<bool> {
+    if db
+        .prepare_cached("SELECT 1 FROM zeek_run_inputs WHERE run_id=? AND status='pending'")?
+        .exists([&frame.owner.run_id])?
+    {
+        verification::supersede(db, req, &frame.owner, &frame.invocation)?;
+    }
     let input = execution::boundary(db, req, &frame.owner, true)?;
     let applied = !input.applied.is_empty();
     if applied {
@@ -138,36 +145,139 @@ pub fn boundary(db: &Connection, req: &Call, frame: &mut Frame) -> Result<bool> 
     Ok(applied)
 }
 
-pub async fn deliver(store: &Store, mut frame: Frame) -> Result<Option<Frame>> {
+struct Delivery {
+    verdict: &'static str,
+    source: String,
+    details: Value,
+    reason: Option<&'static str>,
+}
+
+fn verdict(
+    db: &Connection,
+    req: &Call,
+    frame: &mut Frame,
+    checked: Option<Decision>,
+) -> Result<Option<Delivery>> {
+    let lease = &frame.owner;
+    let Some(checked) = checked else {
+        if frame.cursor.step() == Step::Review || mandatory(db, lease)? {
+            return Ok(Some(Delivery {
+                verdict: "blocked",
+                source: frame.invocation.clone(),
+                details: json!({"required":true}),
+                reason: Some("Independent verification requires an available isolated workspace."),
+            }));
+        }
+        return Ok(Some(Delivery {
+            verdict: "not_required",
+            source: frame.invocation.clone(),
+            details: json!({"required":false}),
+            reason: None,
+        }));
+    };
+    let (version, decision) =
+        verification::latest_decision(db, &lease.run_id)?.ok_or_else(invalid)?;
+    let details = verification::checkpoint(db, &lease.run_id)?;
+    let report = &details["reports"]["acceptance"]["report"];
+    if checked != decision || report["version"] != version {
+        return Err(invalid());
+    }
+    if decision.next == Next::RepairProduct
+        && frame.cursor.reviewed.as_deref() != Some(version.as_str())
+        && verification::admit_repair(db, req, lease, &frame.invocation)?
+    {
+        frame.cursor.input_changed().map_err(|_| invalid())?;
+        frame.cursor.formal = true;
+        frame.cursor.reviewed = Some(version);
+        let items=report["acceptance_items"].as_array().into_iter().flatten()
+            .filter(|item|item["status"]!="passed")
+            .map(|item|json!({"requirement":item["requirement"],"issues":item["issues"],"evidence":item["evidence"]}))
+            .collect::<Vec<_>>();
+        frame.cursor.repair = Some(json!({"issues":report["issues"],"items":items}));
+        return Ok(None);
+    }
+    let (verdict, reason) = match (decision.next, report["status"].as_str()) {
+        (Next::Complete, Some("passed")) => ("verified", None),
+        (Next::Preserve | Next::RepairProduct, Some("failed")) => {
+            ("failed", Some("Verification found unresolved defects."))
+        }
+        (Next::Preserve | Next::RepairProduct, Some("blocked")) => (
+            "blocked",
+            Some("Verification did not establish all requirements."),
+        ),
+        _ => return Err(invalid()),
+    };
+    frame.cursor.reviewed = Some(version.clone());
+    frame.cursor.repair = None;
+    Ok(Some(Delivery {
+        verdict,
+        source: version,
+        details,
+        reason,
+    }))
+}
+
+pub async fn deliver(
+    engine: &Runs,
+    mut frame: Frame,
+    stop: &Cancellation,
+) -> Result<Option<Frame>> {
+    let store = &engine.store;
+    // Execute verification outside the writer. Publication checks the actor,
+    // input revision, generation and evidence again in the final transaction.
+    #[cfg(windows)]
+    let checked = if frame.cursor.step() == Step::Review && frame.owner.workspace_id.is_some() {
+        crate::review::review(
+            engine,
+            store,
+            frame.owner.clone(),
+            &frame.invocation,
+            stop,
+            None,
+        )
+        .await
+        .map(Some)
+    } else {
+        Ok(None)
+    };
+    #[cfg(not(windows))]
+    let checked: Result<Option<Decision>> = Ok(None);
+    if stop.cancelled() {
+        return Err(invalid());
+    }
     let req = call(store, "completeRun");
     store
         .write(move |db| {
-            if boundary(db, &req, &mut frame)? {
+            if checked
+                .as_ref()
+                .err()
+                .is_none_or(|e| e.code == "dependency_conflict")
+                && boundary(db, &req, &mut frame)?
+            {
                 save(db, &req, &frame)?;
                 return Ok(Some(frame));
             }
+            let Some(result) = verdict(db, &req, &mut frame, checked?)? else {
+                save(db, &req, &frame)?;
+                return Ok(Some(frame));
+            };
             let owner = &frame.owner;
             let id = frame.cursor.delivery.as_deref().ok_or_else(invalid)?;
-            if frame.cursor.step() == Step::Review || mandatory(db, owner)? {
-                // No provider output, including a self-reported pass, is authority
-                // to manufacture an independent acceptance record.
-                execution::apply(
-                    db,
-                    &req,
-                    owner,
-                    Action::Pause {
-                        reason: "Independent verification is required before delivery.".into(),
-                    },
-                )?;
-                return Ok(None);
-            }
+            let passed = result.reason.is_none();
+            let status = if !passed {
+                PhaseState::Failed
+            } else if result.verdict == "verified" {
+                PhaseState::Completed
+            } else {
+                PhaseState::Skipped
+            };
             execution::record_disposition(
                 db,
                 &req,
                 owner,
-                "not_required",
-                &frame.invocation,
-                json!({"final_message_id":id,"source":"conversation"}),
+                result.verdict,
+                &result.source,
+                json!({"final_message_id":id,"source":result.verdict,"reason":result.reason}),
             )?;
             phase(
                 db,
@@ -177,29 +287,25 @@ pub async fn deliver(store: &Store, mut frame: Frame) -> Result<Option<Frame>> {
                 PhaseState::Completed,
                 json!({}),
             )?;
-            phase(
-                db,
-                &req,
-                owner,
-                Phase::Verify,
-                PhaseState::Skipped,
-                json!({"required":false}),
-            )?;
+            phase(db, &req, owner, Phase::Verify, status, result.details)?;
             phase(
                 db,
                 &req,
                 owner,
                 Phase::Response,
                 PhaseState::Completed,
-                json!({"delivery":{"final_message_id":id}}),
+                json!({"delivery":{"final_message_id":id},"verification":result.verdict}),
             )?;
+            if frame.cursor.reviewed.is_some() {
+                save(db, &req, &frame)?;
+            }
             execution::finish_invocation(
                 db,
                 &req,
                 owner,
                 &frame.invocation,
-                "succeeded",
-                None,
+                if passed { "succeeded" } else { "failed" },
+                result.reason,
                 None,
             )?;
             execution::apply(
@@ -207,8 +313,12 @@ pub async fn deliver(store: &Store, mut frame: Frame) -> Result<Option<Frame>> {
                 &req,
                 owner,
                 Action::Finish {
-                    outcome: Outcome::Succeeded,
-                    reason: None,
+                    outcome: if passed {
+                        Outcome::Succeeded
+                    } else {
+                        Outcome::Failed
+                    },
+                    reason: result.reason.map(String::from),
                 },
             )?;
             Ok(None)

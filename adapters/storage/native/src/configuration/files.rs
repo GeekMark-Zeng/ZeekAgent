@@ -35,7 +35,7 @@ impl Scope {
         self.id.as_deref().unwrap_or_default()
     }
 
-    pub(super) fn load(
+    pub(crate) fn load(
         db: &Connection,
         profile: &Path,
         id: Option<&str>,
@@ -132,7 +132,10 @@ impl Scope {
         let mut pins = self.pin_root()?;
         let mut parts = path.split('/').peekable();
         let mut current = self.root.clone();
-        if self.id.is_some() && !path.starts_with(".zeek/") {
+        if self.id.is_some()
+            && !path.starts_with(".zeek/")
+            && (create || !path.starts_with(".agents/skills/"))
+        {
             return Err(forbidden());
         }
         while let Some(component) = parts.next() {
@@ -161,6 +164,84 @@ impl Scope {
             return Ok(None);
         };
         read_file(&file)
+    }
+
+    pub fn list(&self, path: &str) -> Result<Vec<String>> {
+        let sentinel = format!("{path}/.index");
+        let Some((file, _pins)) = self.parent(&sentinel, false)? else {
+            return Ok(vec![]);
+        };
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(file.parent().ok_or_else(forbidden)?).map_err(|_| forbidden())? {
+            if entries.len() >= 10000 {
+                return Err(too_large());
+            }
+            let name = entry
+                .map_err(|_| forbidden())?
+                .file_name()
+                .into_string()
+                .map_err(|_| forbidden())?;
+            normal(&name)?;
+            entries.push(name);
+        }
+        entries.sort();
+        Ok(entries)
+    }
+
+    pub fn directory(&self, path: &str) -> Result<bool> {
+        let Some((file, _pins)) = self.parent(path, false)? else {
+            return Ok(false);
+        };
+        let meta = match fs::symlink_metadata(file) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            _ => return Err(forbidden()),
+        };
+        if allowed(&meta, true) {
+            return Ok(true);
+        }
+        if allowed(&meta, false) {
+            return Ok(false);
+        }
+        Err(forbidden())
+    }
+
+    pub fn assets(&self, dir: &str, remaining: &mut usize) -> Result<Vec<String>> {
+        let mut pending = vec![(String::new(), 0usize)];
+        let mut names = Vec::new();
+        while let Some((relative, depth)) = pending.pop() {
+            let folder = if relative.is_empty() {
+                dir.to_owned()
+            } else {
+                format!("{dir}/{relative}")
+            };
+            for name in self.list(&folder)? {
+                if name == ".git" {
+                    continue;
+                }
+                *remaining = remaining.checked_sub(1).ok_or_else(too_large)?;
+                let entry = if relative.is_empty() {
+                    name
+                } else {
+                    format!("{relative}/{name}")
+                };
+                let target = format!("{dir}/{entry}");
+                if self.directory(&target)? {
+                    if depth >= 16 {
+                        return Err(too_large());
+                    }
+                    pending.push((entry, depth + 1));
+                } else {
+                    let (path, _pins) = self.parent(&target, false)?.ok_or_else(conflict)?;
+                    open_regular(&path)?.ok_or_else(conflict)?;
+                    if entry != "SKILL.md" {
+                        names.push(entry);
+                    }
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
     }
 }
 
@@ -232,7 +313,7 @@ fn pin(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn read_file(path: &Path) -> Result<Option<Vec<u8>>> {
+fn open_regular(path: &Path) -> Result<Option<File>> {
     if !plain(path, false)? {
         return Ok(None);
     }
@@ -268,6 +349,14 @@ fn read_file(path: &Path) -> Result<Option<Vec<u8>>> {
             return Err(forbidden());
         }
     }
+    Ok(Some(file))
+}
+
+fn read_file(path: &Path) -> Result<Option<Vec<u8>>> {
+    let Some(file) = open_regular(path)? else {
+        return Ok(None);
+    };
+    let meta = file.metadata().map_err(|_| forbidden())?;
     if meta.len() > LIMIT as u64 {
         return Err(too_large());
     }
@@ -283,11 +372,21 @@ fn read_file(path: &Path) -> Result<Option<Vec<u8>>> {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Change {
+pub(crate) struct Change {
     pub scope: Scope,
     pub path: String,
     pub before: Option<String>,
     pub after: Option<String>,
+    #[serde(default)]
+    archive: Option<Archive>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    destination: String,
+    identity: Value,
+    assets: Vec<String>,
 }
 
 impl Change {
@@ -308,15 +407,97 @@ impl Change {
             path,
             before: before.map(text).transpose()?,
             after: after.map(text).transpose()?,
+            archive: None,
         })
     }
 
+    pub fn archive_skill(mut self, assets: Vec<String>) -> Result<Self> {
+        let directory = self.path.strip_suffix("/SKILL.md").ok_or_else(conflict)?;
+        if !directory.starts_with(&self.scope.file("skills/"))
+            || self.after.is_some()
+            || self.before.is_none()
+        {
+            return Err(conflict());
+        }
+        let (path, _pins) = self.scope.parent(directory, false)?.ok_or_else(conflict)?;
+        let _directory = pin(&path)?;
+        if self.scope.assets(directory, &mut 10000)? != assets {
+            return Err(conflict());
+        }
+        let identity = workspaces::identity(&path).map_err(|_| forbidden())?;
+        self.archive = Some(Archive {
+            destination: self
+                .scope
+                .file(&format!("skills/.trash/{}", crate::new_id("archive"))),
+            identity,
+            assets,
+        });
+        Ok(self)
+    }
+
+    fn archived(&self, archive: &Archive, after: bool) -> Result<bool> {
+        let directory = self.path.strip_suffix("/SKILL.md").ok_or_else(conflict)?;
+        let (present, absent) = if after {
+            (archive.destination.as_str(), directory)
+        } else {
+            (directory, archive.destination.as_str())
+        };
+        if !self.scope.directory(present)? || self.scope.directory(absent)? {
+            return Ok(false);
+        }
+        let (path, _pins) = self.scope.parent(present, false)?.ok_or_else(conflict)?;
+        let _directory = pin(&path)?;
+        Ok(
+            workspaces::identity(&path).map_err(|_| forbidden())? == archive.identity
+                && self.scope.read(&format!("{present}/SKILL.md"))?.as_deref()
+                    == self.before.as_deref().map(str::as_bytes)
+                && self.scope.assets(present, &mut 10000)? == archive.assets,
+        )
+    }
+
+    fn move_skill(&self, archive: &Archive, forward: bool) -> Result<()> {
+        if self.archived(archive, forward)? {
+            return Ok(());
+        }
+        if !self.archived(archive, !forward)? {
+            return Err(conflict());
+        }
+        let directory = self.path.strip_suffix("/SKILL.md").ok_or_else(conflict)?;
+        let (from, to) = if forward {
+            (directory, archive.destination.as_str())
+        } else {
+            (archive.destination.as_str(), directory)
+        };
+        let (src, _in) = self.scope.parent(from, false)?.ok_or_else(conflict)?;
+        let (dst, _out) = self.scope.parent(to, true)?.ok_or_else(conflict)?;
+        if dst.try_exists().map_err(|_| forbidden())?
+            || !plain(&src, true)?
+            || workspaces::identity(&src).map_err(|_| forbidden())? != archive.identity
+        {
+            return Err(conflict());
+        }
+        fs::rename(&src, &dst).map_err(|_| conflict())?;
+        if !self.archived(archive, forward)? {
+            return Err(conflict());
+        }
+        Ok(())
+    }
+
     pub fn matches(&self, after: bool) -> Result<bool> {
+        if let Some(archive) = &self.archive {
+            return self.archived(archive, after);
+        }
         let expected = if after { &self.after } else { &self.before };
         Ok(self.scope.read(&self.path)?.as_deref() == expected.as_deref().map(str::as_bytes))
     }
 
     pub fn apply(&self, forward: bool) -> Result<()> {
+        if self.scope.id.is_some() && !self.path.starts_with(".zeek/") {
+            return Err(forbidden());
+        }
+        if let Some(archive) = &self.archive {
+            return self.move_skill(archive, forward);
+        }
         let (base, target) = if forward {
             (&self.before, &self.after)
         } else {

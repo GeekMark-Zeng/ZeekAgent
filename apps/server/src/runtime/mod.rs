@@ -31,6 +31,8 @@ pub(crate) struct Runs {
     limits: Limits,
     changes: watch::Receiver<u64>,
     browser: BrowserHost,
+    #[cfg(windows)]
+    programs: tokio::sync::OnceCell<workspace::Programs>,
 }
 
 struct Frame {
@@ -69,6 +71,8 @@ impl Runs {
             limits,
             changes,
             browser,
+            #[cfg(windows)]
+            programs: Default::default(),
         })
     }
 
@@ -103,7 +107,7 @@ impl Runs {
                 return Err(invalid());
             }
             if matches!(frame.cursor.step(), Step::Review | Step::Complete) {
-                match journal::deliver(&self.store, frame).await? {
+                match journal::deliver(self, frame, stop).await? {
                     Some(next) => {
                         frame = next;
                         continue;

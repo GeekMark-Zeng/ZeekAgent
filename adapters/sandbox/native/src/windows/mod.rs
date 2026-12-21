@@ -48,6 +48,25 @@ struct Backend {
 pub struct Sandbox(Arc<Backend>);
 
 impl Sandbox {
+    /// Reusing an observation requires the same verified executable images,
+    /// startup policy and Windows installation. Only the digest leaves this adapter.
+    pub fn fingerprint(&self) -> Result<String> {
+        let encoded = serde_json::to_vec(&(
+            "workspace-command-v2",
+            policy::MXC_SHA256,
+            policy::NODE_STARTUP,
+            &self.0.windows,
+            &self.0.programs,
+            std::env::consts::ARCH,
+        ))
+        .map_err(io::Error::other)?;
+        Ok(format!("sha256:{}", hex::encode(Sha256::digest(encoded))))
+    }
+
+    pub fn programs(&self) -> impl Iterator<Item = &str> {
+        self.0.programs.keys().map(String::as_str)
+    }
+
     /// Resolve only bundled host resources and independently registered toolchain bindings.
     /// The model never chooses a broker or grants an installation directory.
     pub fn probe(binary: &Path, tools: impl IntoIterator<Item = Toolchain>) -> Result<Self> {

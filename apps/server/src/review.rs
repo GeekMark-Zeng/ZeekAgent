@@ -1,0 +1,267 @@
+//! Orchestrate an isolated verification invocation. The host owns provider
+//! accounting, cancellation and the restricted file/command/browser adapters.
+use crate::workers::call;
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, future::Future, sync::Arc};
+use verification::{Materialized, ReviewRequest};
+use zeekagent_model_api::{Completion, Content, Message, Parameter, ToolDefinition};
+use zeekagent_model_api::{ModelRequest, ModelResponse, ToolCall};
+use zeekagent_models::client::Cancellation;
+use zeekagent_storage::{
+    Error, Result, Store,
+    execution::{self, Lease},
+    verification::{self, Decision, Next},
+};
+use zeekagent_tools::{Mode, Surface};
+use zeekagent_verification::{digest, parse_submission, submission_schema};
+mod journal;
+mod prompt;
+#[cfg(test)]
+pub(crate) mod tests;
+
+pub(crate) struct Scope {
+    pub snapshot_id: String,
+    pub environment_digest: String,
+    pub policy_digest: String,
+    pub capture_digest: String,
+    pub readable: BTreeSet<String>,
+}
+
+pub(crate) trait ReviewHost: Send + Sync {
+    fn tools(&self, _lease: &Lease) -> BTreeSet<String> {
+        [
+            "read_file",
+            "list_directory",
+            "search_files",
+            "search_content",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+    fn snapshot(&self, lease: Arc<Lease>) -> impl Future<Output = Result<Scope>> + Send;
+    fn generate(
+        &self,
+        lease: Arc<Lease>,
+        invocation: &str,
+        request: &ModelRequest,
+        key: &str,
+        cancel: &Cancellation,
+    ) -> impl Future<Output = Result<ModelResponse>> + Send;
+    fn inspect(
+        &self,
+        lease: Arc<Lease>,
+        invocation: &str,
+        tool: &ToolCall,
+        key: &str,
+        cancel: &Cancellation,
+    ) -> impl Future<Output = Result<Value>> + Send;
+}
+
+fn invalid() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "The verification workflow is no longer current.",
+    )
+}
+
+async fn resolve(
+    host: &impl ReviewHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    actor: &str,
+) -> Result<Materialized> {
+    let scope = host.snapshot(lease.clone()).await?;
+    let req = call(store, "prepareReview");
+    let actor = actor.to_owned();
+    let selected = store
+        .write(move |db| {
+            let requirements = verification::required_for_run(db, &req, &lease)?;
+            verification::prepare(
+                db,
+                &req,
+                &lease,
+                &ReviewRequest {
+                    invocation_id: actor,
+                    snapshot_id: scope.snapshot_id,
+                    environment_digest: scope.environment_digest,
+                    policy_digest: scope.policy_digest,
+                    capture_digest: scope.capture_digest,
+                    readable: scope.readable,
+                    requirements,
+                },
+            )
+        })
+        .await?;
+    selected.inspect(store).await
+}
+
+fn context(view: &Materialized) -> String {
+    let plan = view.plan();
+    digest(&json!([
+        plan.scope,
+        plan.strategy,
+        plan.observer,
+        plan.owner,
+        plan.snapshot.manifest.digest(),
+        plan.snapshot.policy_digest,
+        plan.snapshot.environment_digest,
+        plan.snapshot.capture_digest,
+        plan.readable,
+        plan.passages,
+        plan.criteria,
+        plan.coverage,
+        plan.changed_paths
+    ]))
+}
+
+async fn conclude(
+    store: &Store,
+    lease: Arc<Lease>,
+    view: Materialized,
+    proposal: Value,
+    finish: bool,
+) -> Result<Decision> {
+    let id = view.plan().observer.invocation_id.clone();
+    let result = tokio::task::spawn_blocking(move || view.evaluate(proposal))
+        .await
+        .map_err(|_| invalid())??;
+    let req = call(store, "recordReview");
+    store.write(move |db|{
+        let decision=verification::record(db,&req,&lease,&result)?;
+        if finish{
+            let report=result.assessment();
+            let details=json!({"version":report.version,"status":report.status,"issues":report.reasons()});
+            execution::finish_invocation(db,&req,&lease,&id,"succeeded",None,Some(details))?;
+        }
+        Ok(decision)
+    }).await
+}
+
+async fn ask(
+    host: &impl ReviewHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    actor: &str,
+    view: &Materialized,
+    cancel: &Cancellation,
+) -> Result<Value> {
+    let tools = prompt::allowed(host, &lease, view);
+    let mut request = prompt::request(&tools, view);
+    let mut journal = journal::Journal::new(store, lease, actor.into(), context(view), cancel);
+    loop {
+        let calls = match journal.generate(host, &request).await? {
+            journal::Answer::Terminal(value) => return Ok(value),
+            journal::Answer::Calls { calls } => calls,
+        };
+        if calls
+            .iter()
+            .any(|c| matches!(c.name.as_str(), prompt::SUBMIT | prompt::BLOCKED))
+        {
+            return Ok(if calls.len() == 1 {
+                prompt::report(&calls[0])
+                    .unwrap_or_else(|_| prompt::block("The verification result was incomplete."))
+            } else {
+                prompt::block("A report cannot cite a tool call that has not yet executed.")
+            });
+        }
+        request.messages.push(Message::Assistant {
+            text: String::new(),
+            calls: calls.clone(),
+        });
+        for call in calls {
+            let Some(reply) = journal.inspect(host, &tools, &call).await? else {
+                return Ok(prompt::block("The same check produced no new evidence."));
+            };
+            request.messages.push(reply);
+        }
+    }
+}
+
+async fn independent(
+    host: &impl ReviewHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    parent: &str,
+    cancel: &Cancellation,
+) -> Result<Decision> {
+    let req = call(store, "admitReview");
+    let owner = lease.clone();
+    let source = parent.to_owned();
+    let admission = store
+        .write(move |db| verification::review_admission(db, &req, &owner, &source))
+        .await?;
+    let actor = admission.snapshot["id"].as_str().ok_or_else(invalid)?;
+    if admission.snapshot["status"] != "running" {
+        return Err(invalid());
+    }
+    let review = resolve(host, store, lease.clone(), actor).await?;
+    let expected = context(&review);
+    let submitted = ask(host, store, lease.clone(), actor, &review, cancel).await?;
+    drop(review);
+    if cancel.cancelled() {
+        return Err(invalid());
+    }
+    // A second real snapshot also fences path, generation, authority, inputs,
+    // model policy and execution environment changed during the review.
+    let current = resolve(host, store, lease.clone(), actor).await?;
+    if context(&current) != expected {
+        return Err(invalid());
+    }
+    match conclude(store, lease.clone(), current, submitted, true).await {
+        Err(e) if e.status == 422 => {
+            let fresh = resolve(host, store, lease.clone(), actor).await?;
+            if context(&fresh) != expected {
+                return Err(invalid());
+            }
+            conclude(store, lease, fresh, prompt::block(&e.message), true).await
+        }
+        other => other,
+    }
+}
+
+pub(crate) async fn review(
+    host: &impl ReviewHost,
+    store: &Store,
+    lease: Arc<Lease>,
+    parent: &str,
+    cancel: &Cancellation,
+    report: Option<Value>,
+) -> Result<Decision> {
+    if cancel.cancelled() {
+        return Err(invalid());
+    }
+    let initial = resolve(host, store, lease.clone(), parent).await?;
+    let mut decision = if let Some(report) = report {
+        conclude(store, lease.clone(), initial, report, false).await?
+    } else {
+        let (view, existing) = store
+            .read(move |db| {
+                let prior = initial.checked_prior(db)?;
+                Ok((initial, prior))
+            })
+            .await?;
+        if let Some(previous) = existing {
+            previous
+        } else {
+            let pending =
+                prompt::block("A structured decision is still required for this assignment.");
+            conclude(store, lease.clone(), view, pending, false).await?
+        }
+    };
+    while matches!(
+        decision.next,
+        Next::IndependentReview
+            | Next::FinalReadOnlyReview
+            | Next::CollectReferences
+            | Next::CorrectHarness
+            | Next::CheckMissing
+    ) {
+        if cancel.cancelled() {
+            return Err(invalid());
+        }
+        decision = independent(host, store, lease.clone(), parent, cancel).await?;
+    }
+    Ok(decision)
+}

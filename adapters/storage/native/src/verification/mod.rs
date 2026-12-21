@@ -12,11 +12,11 @@ mod prepare;
 mod record;
 mod resolve;
 mod steps;
-pub use steps::{Reservation, Resume, reserve_step,settle_step};
 pub use evidence::{bind_process, bind_read};
-pub use prepare::{FrozenReview, ReviewRequest, prepare, requirements,required_for_run};
+pub use prepare::{FrozenReview, ReviewRequest, prepare, required_for_run, requirements};
 pub use record::{admit_repair, latest_decision, markdown, record, require_pass, review_admission};
 pub use resolve::{Evaluated, Materialized};
+pub use steps::{Reservation, Resume, reserve_step, settle_step, supersede};
 
 fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
     v[key]

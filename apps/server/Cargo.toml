@@ -12,14 +12,19 @@ zeroize = "1"
 serde_json.workspace = true
 tokio.workspace = true
 zeekagent-api.workspace = true
+zeekagent-browser.workspace = true
 zeekagent-storage.workspace = true
 zeekagent-scheduler.workspace = true
 zeekagent-runtime.workspace = true
 zeekagent-tools.workspace = true
+zeekagent-context.workspace = true
 zeekagent-processes.workspace = true
 zeekagent-models.workspace = true
 zeekagent-model-api.workspace = true
 zeekagent-security.workspace = true
+zeekagent-verification.workspace = true
+serde.workspace = true
+sha2.workspace = true
 rusqlite.workspace = true
 
 [dev-dependencies]

@@ -124,9 +124,13 @@ impl Prepared {
         };
         Pending {
             sources_valid: response.is_err()
-                || crate::configuration::refresh(&store, self.invocation.workspace_id.as_deref())
-                    .await
-                    .is_ok(),
+                || crate::configuration::refresh_resources(
+                    &store,
+                    self.invocation.workspace_id.as_deref(),
+                    None,
+                )
+                .await
+                .is_ok(),
             call: self,
             received,
             response,
@@ -199,6 +203,7 @@ impl Pending {
                 )?;
                 let error = if !self.sources_valid
                     || execution::validate_lease(db, req, lease).is_err()
+                    || crate::configuration::verify_selection(db, &lease.configuration).is_err()
                     || !gate::authorized_at_delivery(
                         db,
                         inv,

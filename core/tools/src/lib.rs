@@ -3,9 +3,11 @@
 #![forbid(unsafe_code)]
 
 mod definitions;
+mod tasks;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
+pub use tasks::COORDINATION;
 use zeekagent_model_api::{Parameter, ToolCall, ToolDefinition};
 
 #[derive(thiserror::Error, Debug, Eq, PartialEq)]
@@ -29,6 +31,10 @@ pub struct Entry {
 impl Entry {
     fn new(name: &str, description: &str, properties: Value, required: &[&str]) -> Self {
         let parameters = json!({"type":"object","properties":properties,"required":required,"additionalProperties":false});
+        Self::from_schema(name, description, parameters)
+    }
+
+    fn from_schema(name: &str, description: &str, parameters: Value) -> Self {
         let validator = jsonschema::options()
             .with_draft(jsonschema::Draft::Draft202012)
             .build(&parameters)
@@ -195,7 +201,10 @@ impl Surface {
         available.retain(|name| {
             CATALOG.contains_key(name)
                 && !(mode == Mode::Single
-                    && matches!(name.as_str(), "delegate" | "spawn_agent" | "wait_agent"))
+                    && (matches!(
+                        name.as_str(),
+                        "delegate" | "spawn_agent" | "wait_agent" | "report_agent_blocked"
+                    ) || COORDINATION.contains(&name.as_str())))
         });
         let selected = available.intersection(&selected).cloned().collect();
         Self {

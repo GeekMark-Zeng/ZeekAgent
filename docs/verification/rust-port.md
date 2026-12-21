@@ -62,3 +62,34 @@ The [HTTP comparison](../../tests/compatibility/test_native_http.py) passed 11 c
 | Search | 39.22 / 51.25 ms | 4.30 / 6.78 ms | 55.74 / 40.94 ms |
 
 Each first-page sample has 24 serial observations. Complete pagination covers ten pages. These isolated reads exclude Studio painting and concurrent workers. They cannot substitute for the 24-execution workload. Use `cargo build --locked -p zeekagent-server -p zeekagent`, then run the HTTP comparison with pytest. Use `zeekagent-server --surface` to inspect registered operations. Keep external models disabled.
+
+## C · Model protocols and credentials
+
+The [adapter inventory](../../adapters/models/native/compatibility.csv) tracks 86 protocol combinations across 83 integrations. At `e1e56ec`, 131 offline checks exercised controlled requests, stream fragments, tool arguments, failures and usage across 84 combinations. Kinetica, Contextual and RunPod have dedicated request or response handling. Apple Foundation and SpendGuard remain outside Windows coverage. Cloud identities and live providers require separate verification. A controlled response cannot establish live account connectivity.
+
+Provider edits are revisioned. Credentials are scoped by instance and data directory. The Windows vault passed eight isolation and two OS checks. Workers recheck live authority before acting. Revocation after a response preserves usage while preventing the proposed action. If a transport interruption leaves the outcome uncertain, the operation stays protected against replay.
+
+## D · Controlled execution
+
+| Boundary | Windows checks |
+| --- | --- |
+| Files and commands | `6890c7e` resolves a file replacement conflict with the broker's own parent handle. `9f23c12` blocks tool reads and command writes to protected `.zeek` content while retaining normal file writes. Tests cover directory swaps, hard links, revocation and process tree cleanup. |
+| Browser | 24 contract and lease checks, four private HTTP checks and three real Electron worker checks. The host requires service pairing. Cancellation and crash handling check the actual process tree and retain unresolved steps. |
+| Effects | Record ownership before writes or process launch. Keep each receipt, output artifact and file change bound to its run. Hold affected resources until missing receipts can be reconciled. |
+
+## E · Single-agent execution
+
+The native scheduler claims work by session with a separate model concurrency limit. Stored messages are independent of the bounded model view. Only completed proposals with valid arguments can run. On restart, the persisted cursor identifies unfinished steps and the host rechecks model, skill and tool permissions. Uploads with identical names stay isolated by session.
+
+At `a240865`, 30 process-level checks covered sessions, working copies, files, model jobs and restarts. Fixes cover independent title accounting, continuation after an answer and historical diffs bound to the correct working copy. Further configuration checks comprise eight resource tests, four selection and revocation tests, six session admission cases and one HTTP regression.
+
+## F · Evidence and independent review
+
+- The [read-only Goal case](../../tests/compatibility/test_native_acceptance.py) runs in an independent service process. Developer and reviewer each read the source. The service locates the citation at `policy.md:2` using the observed bytes. The decision and metering for four controlled requests survive restart. Skipping the reviewer's read or quoting text absent from the file blocks delivery.
+- The [named benchmark](../../tests/compatibility/test_native_process.py) runs in Windows isolation. With unchanged inputs and environment, a timeout-only change that still admits the measured duration returns the original process ID. No second process starts. Missing exceptional-path checks still block verification.
+- A historical sample supplied 19 manifests, seven executions, 14 outputs and five file revisions. Evidence coverage was 17/17, 16/17 and 17/19 for the respective versions. The earlier unresolved 11/19 decision remained unresolved. Removing launch evidence reduced the first group to 11/17. Diagnostic coverage does not rewrite the original verdict.
+- The [browser replay](../../tests/compatibility/test_native_verification_browser.py) used an isolated Electron host with two sealed P4 builds on desktop and narrow screens, including touch and recovery, plus LumenBoard labels and horizontal overflow. This exercises the browser and evaluator independently of live model development.
+
+Build with `cargo build --locked -p zeekagent-server` and set `ZEEK_NATIVE_HTTP=1` for the [compatibility tests](../../tests/compatibility). Set `ZEEK_NATIVE_WINDOWS=1` separately for real Windows commands on a host that supports the isolation backend. Tests use separate directories without reading daily provider credentials.
+
+Steering during review previously forced recovery. The superseded review now closes and the same task receives both requirements for a fresh independent read. A confirmed model truncation leaves evidence blocked. An uncertain request still requires reconciliation. A separate regression withdraws permission between command exit and settlement. Exit status and change snapshots remain recorded while output, launch references and future sensitive fields stay hidden from the model.

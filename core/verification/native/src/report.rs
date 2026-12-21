@@ -297,7 +297,7 @@ pub fn citation_patch(
 
 /// Return a provider-neutral proposal schema. Runtime validation remains
 /// authoritative even for providers that do not implement JSON Schema.
-pub fn submission_schema(inspection:bool)->Value{
+pub fn submission_schema(inspection: bool) -> Value {
     if inspection {
         return json!({
             "type":"object","additionalProperties":false,"required":["observations"],
@@ -315,21 +315,22 @@ pub fn submission_schema(inspection:bool)->Value{
                     }}
                 }
             }}}
-        })
+        });
     }
-    let mut schema:Value=serde_json::from_str(include_str!(
+    let mut schema: Value = serde_json::from_str(include_str!(
         "../../../../contracts/schemas/verification-report.schema.json"
-    )).expect("pinned verification schema");
-    let obj=schema.as_object_mut().unwrap();
+    ))
+    .expect("pinned verification schema");
+    let obj = schema.as_object_mut().unwrap();
     obj.remove("$schema");
     obj.remove("title");
     obj.remove("description");
-    schema["$defs"]["AcceptanceEvidence"]["properties"]["source_passage_ids"]=json!({
+    schema["$defs"]["AcceptanceEvidence"]["properties"]["source_passage_ids"] = json!({
         "type":"array","items":{"type":"string","pattern":"^p[1-9][0-9]*$"},
         "uniqueItems":true,"maxItems":256,
         "description":"Original passage labels such as p1. One observation can support several passages."
     });
-    schema["properties"]["source_bindings"]=json!({
+    schema["properties"]["source_bindings"] = json!({
         "type":"array","maxItems":256,
         "items":{"type":"array","maxItems":64,"uniqueItems":true,
             "items":{"type":"integer","minimum":0,"maximum":63}},
@@ -338,8 +339,10 @@ pub fn submission_schema(inspection:bool)->Value{
     schema
 }
 
-pub fn parse_submission(text:&str)->Result<Value>{
-    let value=zeekagent_domain::strict_json(text).map_err(|_|Error::Report)?;
-    if !value.is_object(){return Err(Error::Report)}
+pub fn parse_submission(text: &str) -> Result<Value> {
+    let value = zeekagent_domain::strict_json(text).map_err(|_| Error::Report)?;
+    if !value.is_object() {
+        return Err(Error::Report);
+    }
     Ok(value)
 }

@@ -31,6 +31,15 @@ impl Runs {
         let req = call(&self.store, "checkToolAccess");
         let browser =
             zeekagent_tools::registered("run_browser") && self.browser.available().is_ok();
+        #[cfg(windows)]
+        let command = if owner.workspace_id.is_some() {
+            self.programs().await?;
+            self.executable()
+        } else {
+            false
+        };
+        #[cfg(not(windows))]
+        let command = false;
         self.store
             .read(move |db| {
                 let permission = execution::effective_permission(db, &req, &owner)?;
@@ -38,7 +47,14 @@ impl Runs {
                     && owner.workspace_id.is_some()
                     && owner.working_copy_id.is_some();
                 Ok(Access {
+                    allowed_tools: Some(zeekagent_storage::configuration::allowed_tools(
+                        db,
+                        &owner.configuration,
+                    )?),
                     browser,
+                    review: workspace,
+                    validation: command,
+                    command,
                     single: owner.configuration["harness"]["mode"] == "sim",
                     workspace,
                     can_write: workspace
@@ -113,10 +129,60 @@ impl Runs {
                     return Ok(None);
                 }
                 "ask_user" => Observation::error(&name, "Ask a question in its own model turn."),
-                "read_artifact" => self.artifact(&frame, &arguments).await?,
+                #[cfg(windows)]
+                "submit_verification" if single => {
+                    match crate::review::review(
+                        self,
+                        &self.store,
+                        frame.owner.clone(),
+                        &frame.invocation,
+                        stop,
+                        Some(arguments),
+                    )
+                    .await
+                    {
+                        Ok(decision) => {
+                            let owner = frame.owner.clone();
+                            let report = self
+                                .store
+                                .read(move |db| {
+                                    zeekagent_storage::verification::checkpoint(db, &owner.run_id)
+                                })
+                                .await?;
+                            Observation::success(
+                                &name,
+                                json!({"action":decision.next,"result":report["reports"]["acceptance"]["report"]}),
+                            )
+                        }
+                        Err(error) if error.status == 422 => {
+                            Observation::error(&name, &error.message)
+                        }
+                        Err(error) if error.code == "dependency_conflict" => {
+                            let run = frame.owner.run_id.clone();
+                            if !self
+                                .store
+                                .read(move |db| {
+                                    Ok(db.prepare_cached(
+                                "SELECT 1 FROM zeek_run_inputs WHERE run_id=? AND status='pending'"
+                            )?.exists([run])?)
+                                })
+                                .await?
+                            {
+                                return Err(error);
+                            }
+                            Observation::error(&name, "A later user input superseded this review.")
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
+                "submit_verification" => {
+                    Observation::error(&name, "Submit a verification report in a separate turn.")
+                }
+                "read_artifact" => self.artifact(&frame.owner, &arguments).await?,
                 #[cfg(windows)]
                 "list_directory" | "read_file" | "search_files" | "search_content"
-                | "write_file" | "edit_file" | "delete_file" => {
+                | "write_file" | "edit_file" | "delete_file" | "run_validation" | "run_shell"
+                | "run_browser" => {
                     return self
                         .workspace(frame, proposal, Request { name, arguments }, stop)
                         .await;
@@ -127,12 +193,12 @@ impl Runs {
         self.observe(frame, proposal, result).await
     }
 
-    async fn artifact(&self, frame: &Frame, args: &Value) -> Result<Observation> {
+    pub(super) async fn artifact(&self, owner: &Arc<Lease>, args: &Value) -> Result<Observation> {
         use base64::{Engine, engine::general_purpose::STANDARD};
         use zeekagent_storage::artifacts;
         let artifact = args["artifact_id"].as_str().ok_or_else(invalid)?.to_owned();
         let requested = artifact.clone();
-        let lease = frame.owner.clone();
+        let lease = owner.clone();
         let check = call(&self.store, "readArtifact");
         let visible=self.store.read(move|db|{
             execution::validate_lease(db,&check,&lease)?;
@@ -147,7 +213,12 @@ impl Runs {
                 && origin["generation"]==lease.generation && origin.get("file_state").is_none()
                 && origin.get("snapshot_id").is_none() && origin["purpose"]=="evidence"
                 && origin["operation_id"].is_string();
-            if !input&&!current{return Err(Error::missing());}
+            let released=current && db.prepare_cached(
+                "SELECT 1 FROM zeek_operations o, json_tree(o.snapshot_json,'$.result') j
+                 WHERE o.id=? AND o.run_id=? AND o.generation=? AND o.status IN ('failed','succeeded')
+                 AND j.type='text' AND j.value=?"
+            )?.exists(rusqlite::params![origin["operation_id"].as_str(),lease.run_id,lease.generation,requested])?;
+            if !input&&!released{return Err(Error::missing());}
             Ok(item)
         }).await;
         let Ok(original) = visible else {
@@ -234,6 +305,13 @@ pub(super) fn publish(
 ) -> Result<Option<Frame>> {
     let hash = effects::digest(&result.value)?;
     let is_answer = frame.cursor.step() == Step::AwaitAnswer;
+    if matches!(
+        result.name.as_str(),
+        "read_file" | "search_content" | "search_files"
+    ) && !result.failed
+    {
+        frame.cursor.observed = true;
+    }
     let transition = frame
         .cursor
         .settled(proposal, &result.name, result.failed, &hash)

@@ -145,7 +145,7 @@ impl Input<'_> {
     }
 }
 
-pub(super) fn parse(bytes: &[u8]) -> Result<Value> {
+pub(crate) fn parse(bytes: &[u8]) -> Result<Value> {
     if bytes.len() > super::files::LIMIT {
         return Err(too_large());
     }
@@ -191,7 +191,7 @@ fn as_yaml(value: &Value) -> Yaml {
     }
 }
 
-pub(super) fn encode(value: &Value) -> Result<Vec<u8>> {
+pub(crate) fn encode(value: &Value) -> Result<Vec<u8>> {
     let mut output = String::new();
     YamlEmitter::new(&mut output)
         .dump(&as_yaml(value))
