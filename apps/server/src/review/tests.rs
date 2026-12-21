@@ -15,7 +15,7 @@ const DATA: &str = "Rule\nUse a signed manifest.\n";
 const PROMPT: &str = "Read policy.md and identify the required manifest.";
 
 pub(crate) struct Host {
-    pub(crate) store: Store,
+    pub(crate) store: Arc<Store>,
     requests: AtomicUsize,
     tools: AtomicUsize,
     project: std::path::PathBuf,
@@ -234,7 +234,7 @@ pub(crate) async fn workspace_mode(
          "input":{"content_blocks":[{"type":"text","text":PROMPT}]}
     })).await.unwrap();
     let host = Host {
-        store,
+        store: Arc::new(store),
         requests: AtomicUsize::new(0),
         tools: AtomicUsize::new(0),
         project,
@@ -261,7 +261,11 @@ pub(crate) async fn workspace_mode(
         .await
         .unwrap();
     let result = check(&host, owner, &parent).await;
-    host.store.shutdown().await.unwrap();
+    Arc::into_inner(host.store)
+        .expect("no leaked worker handles")
+        .shutdown()
+        .await
+        .unwrap();
     result.unwrap();
 }
 

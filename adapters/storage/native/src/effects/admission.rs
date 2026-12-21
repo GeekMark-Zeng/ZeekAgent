@@ -103,6 +103,8 @@ pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) ->
         WHERE o.id=?1 AND o.run_id=?2 AND o.generation=?3 AND o.status='running'
           AND o.claim_token=?4 AND i.run_id=o.run_id AND i.generation=o.generation AND i.status='running'
           AND t.status='running' AND t.kind='tool' AND t.run_id=o.run_id
+          AND NOT EXISTS (SELECT 1 FROM zeek_processes stopped
+              WHERE stopped.operation_id=o.id AND stopped.status IN ('stopping','recovery_required'))
           AND json_extract(o.snapshot_json,'$.permission_epoch')=p.permission_revision
           AND json_extract(o.snapshot_json,'$.normalized_action.request_digest')=p.native_digest
           AND (p.approval_id IS NULL OR EXISTS(SELECT 1 FROM zeek_approvals a
