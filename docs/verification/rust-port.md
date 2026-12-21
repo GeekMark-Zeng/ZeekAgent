@@ -120,3 +120,15 @@ A single isolated build passed 85 runtime, protocol and policy tests and 264 sto
 | Workflows and tools | Branches, types, approval and recovery are checked against the frozen version. A generated workflow remains a draft. Negative tests cover revocations, another assignment’s private results, invented file references and duplicate approvals. |
 
 These checks used local scripted responses, real SQLite and independent service processes. External model quality, cross-workspace handoffs and desktop cutover have separate acceptance criteria.
+
+## B / F / G · Dispatch and browser evidence under contention
+
+[The paired candidate workload](../../tests/benchmarks/test_native_saturation.py) reuses the original barriers, deadlines, projects, Chromium work and acceptance checks. Only the loopback protocol translates the current scope decision and model message layout. These are development measurements on one Windows host. The release comparison requires three alternating pairs.
+
+| Candidate round | Verified | Elapsed | Writer wait P95 | Claim P95 | Peak service / sampled tree |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial replay | 26/28 | Business timeout | — | — | — |
+| Verified browser binding | 28/28 | 6.68 s | 141.20 ms | 423.58 ms | 102.29 / 1691.84 MiB |
+| Fair priority for ready work | 28/28 | 5.84 s | 135.82 ms | 49.39 ms | 100.38 / 1690.73 MiB |
+
+The first two browser results lacked a link from the assertion to its original passage. [The verifier](../../core/verification/native/tests/verifier/browser_claims.rs) only infers a missing scenario when one issued requirement, one authenticated successful assertion and the source agree. Both successful runs reached 24 active runs and 10 model slots, received 142 local requests and closed two separate goals. The four slowest items had waited at three queue boundaries for up to 458 ms combined. [One bounded writer](../../adapters/storage/native/src/writer.rs) now prioritizes cancellation and revocation, then readiness, with capped bursts and FIFO within each class. Every transition still checks current authority inside its own transaction.

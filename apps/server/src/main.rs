@@ -41,6 +41,9 @@ struct Options {
     /// Print the registered operation inventory without opening a profile.
     #[arg(long)]
     surface: bool,
+    /// Enable aggregate timing samples over a paired test supervisor pipe.
+    #[arg(long, hide = true, requires = "nonce")]
+    measure: bool,
 }
 
 fn pair() -> Result<BrowserHost> {
@@ -72,16 +75,23 @@ fn pair() -> Result<BrowserHost> {
     }
 }
 
-fn control() -> Result<tokio::sync::oneshot::Receiver<()>> {
+fn control(
+    metrics: Option<std::sync::Arc<zeekagent_storage::WriteSample>>,
+) -> Result<tokio::sync::oneshot::Receiver<()>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .name("zeekagent-control".into())
         .spawn(move || {
             // EOF, malformed commands and an explicit shutdown all close admission.
-            let _ = std::io::stdin()
-                .lock()
-                .take(256)
-                .read_until(b'\n', &mut Vec::new());
+            let mut stdin=std::io::stdin().lock();
+            loop{
+                let mut cmd=Vec::new();
+                let n=(&mut stdin).take(256).read_until(b'\n',&mut cmd);
+                if !matches!(n,Ok(1..=255))||!matches!(cmd.as_slice(),b"sample\n"|b"sample\r\n"){break;}
+                let Some(counters)=&metrics else{break};
+                let value=json!({"writes":counters.take(),"memory":zeekagent_diagnostics::resident_allocations()});
+                if announce("STUDIO_CORE_SAMPLE",value).is_err(){break;}
+            }
             let _ = tx.send(());
         })
         .map_err(|_| Error::unavailable())?;
@@ -120,9 +130,9 @@ async fn start(options: Options) -> Result<()> {
         {
             return Err(Error::invalid("Invalid managed startup."));
         }
-        (pair()?, Some(control()?))
+        (pair()?, true)
     } else {
-        (BrowserHost::new(None), None)
+        (BrowserHost::new(None), false)
     };
     let server = Server::bind_paired(
         SocketAddr::new(ip, options.port),
@@ -134,6 +144,15 @@ async fn start(options: Options) -> Result<()> {
     )
     .await?;
     let workers = workers::open(server.resources()).await?;
+    let managed = if managed {
+        Some(control(
+            options
+                .measure
+                .then(|| server.resources().store.observe_writes()),
+        )?)
+    } else {
+        None
+    };
     announce(
         "STUDIO_CORE_READY",
         json!({

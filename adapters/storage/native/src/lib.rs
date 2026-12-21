@@ -57,13 +57,15 @@ pub fn visible_job(db: &rusqlite::Connection, id: &str) -> Result<()> {
     }
     Ok(())
 }
+mod measurements;
 mod store;
 mod writer;
+pub use measurements::WriteSample;
 
 pub use cursor::{seal, unseal};
 pub use error::{Error, Result};
 pub use events::emit;
 pub use rusqlite;
 pub use store::{RequestKey, Store};
-pub use writer::{CommitSignal, Committed, DatabaseError, Timings, Writer};
+pub use writer::{CommitSignal, Committed, DatabaseError, Priority, Timings, Writer};
 pub use zeekagent_domain::{Call, Reply, new_id, utc_now};

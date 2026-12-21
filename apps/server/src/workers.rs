@@ -54,9 +54,15 @@ impl Queue for Jobs {
         {
             return Ok(Vec::new());
         }
-        let req = call(&self.store, "claimModelJob");
+        let mut req = call(&self.store, "claimModelJob");
+        let priority = if kinds.contains(&"working_copy") {
+            zeekagent_storage::Priority::Ready
+        } else {
+            zeekagent_storage::Priority::Normal
+        };
         self.store
-            .write(move |db| {
+            .schedule(priority, move |db| {
+                req.now = zeekagent_storage::utc_now();
                 let mut tasks = Vec::new();
                 for _ in 0..free {
                     let Some(lease) = execution::claim_job(db, &req, kinds[0], kinds)? else {

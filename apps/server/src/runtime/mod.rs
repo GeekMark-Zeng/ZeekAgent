@@ -194,9 +194,10 @@ impl Queue for Runs {
         {
             return Ok(Vec::new());
         }
-        let req = call(&self.store, "claimRun");
+        let mut req = call(&self.store, "claimRun");
         self.store
-            .write(move |db| {
+            .schedule(zeekagent_storage::Priority::Ready, move |db| {
+                req.now = zeekagent_storage::utc_now();
                 let mut rows = Vec::new();
                 for _ in 0..free {
                     let Some(owner) = execution::claim(db, &req, "runtime", limits)? else {

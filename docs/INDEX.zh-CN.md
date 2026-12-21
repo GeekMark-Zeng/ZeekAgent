@@ -91,5 +91,5 @@ reviewed: 2026-12-22
 |---|---|---|---|
 | [如何选择验证范围](verification/README.zh-CN.md) | 现行 | 2026-12-20 | c4ef5d794ed9 |
 | [会议室预约系统实测](verification/results.zh-CN.md) | 现行 | 2026-12-20 | d4026976b382 |
-| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | b09e0ef5587b |
+| [CoreService 原生实现的验证记录](verification/rust-port.zh-CN.md) | 现行 | 2026-12-22 | dbe92ee6b6c3 |
 | [Windows 稳定性验证](verification/stability.zh-CN.md) | 现行 | 2026-12-20 | 422e09a6803f |

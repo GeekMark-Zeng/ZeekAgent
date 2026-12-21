@@ -191,3 +191,61 @@ async fn worker_failure_reports_an_uncertain_outcome_and_stops_admission() {
     ));
     assert_eq!(count(&s.reader), 0);
 }
+
+#[tokio::test]
+async fn control_precedes_dispatch_without_starving_accepted_work() {
+    use zeekagent_storage::Priority::{Control, Normal, Ready};
+    let dir = tempfile::tempdir().unwrap();
+    let writer = Arc::new(
+        Writer::open(dir.path().join("queue.db"), 16, Duration::ZERO)
+            .await
+            .unwrap(),
+    );
+    let (entered, waiting) = oneshot::channel();
+    let (release, gate) = oneshot::channel();
+    let first = writer.clone();
+    let started = tokio::spawn(async move {
+        first
+            .write(move |db| {
+                entered.send(()).unwrap();
+                gate.blocking_recv().unwrap();
+                db.execute_batch("CREATE TABLE test(n INTEGER)")
+            })
+            .await
+            .unwrap()
+    });
+    waiting.await.unwrap();
+    let mut jobs = vec![];
+    for (index, priority) in [Normal, Ready, Ready, Ready, Ready, Control, Control, Normal]
+        .into_iter()
+        .enumerate()
+    {
+        let operation = writer.scheduled::<_, DatabaseError, _>(priority, move |db| {
+            db.execute("INSERT INTO test(n) VALUES(?)", [index])?;
+            Ok(())
+        });
+        let mut operation = Box::pin(operation);
+        std::future::poll_fn(|cx| {
+            assert!(operation.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        jobs.push(operation);
+    }
+    release.send(()).unwrap();
+    started.await.unwrap();
+    for job in jobs {
+        job.await.unwrap();
+    }
+    let order = writer
+        .write(|db| {
+            db.prepare("SELECT n FROM test ORDER BY rowid")?
+                .query_map([], |r| r.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()
+        })
+        .await
+        .unwrap()
+        .value;
+    assert_eq!(order, [5, 6, 1, 2, 3, 0, 4, 7]);
+    Arc::into_inner(writer).unwrap().shutdown().await.unwrap()
+}

@@ -266,6 +266,10 @@ impl Store {
         self.writer.subscribe()
     }
 
+    pub fn observe_writes(&self) -> Arc<crate::WriteSample> {
+        self.writer.samples()
+    }
+
     pub async fn read<R: Send + 'static>(
         &self,
         op: impl FnOnce(&Connection) -> Result<R> + Send + 'static,
@@ -336,9 +340,17 @@ impl Store {
         &self,
         op: impl FnOnce(&Transaction<'_>) -> Result<R> + Send + 'static,
     ) -> Result<R> {
+        self.schedule(crate::Priority::Normal, op).await
+    }
+
+    pub async fn schedule<R: Send + 'static>(
+        &self,
+        priority: crate::Priority,
+        op: impl FnOnce(&Transaction<'_>) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
         let epoch = self.view.epoch.clone();
         self.writer
-            .transact(move |tx| {
+            .scheduled(priority, move |tx| {
                 verify_epoch(tx, &epoch)?;
                 op(tx)
             })
@@ -372,7 +384,31 @@ impl Store {
             Ok(pending) => pending,
             Err(result) => return Ok(result),
         };
-        self.write(move |tx| {
+        let priority = match call.operation.as_str() {
+            "cancelRun"
+            | "cancelJob"
+            | "stopProcess"
+            | "stopSession"
+            | "revokeGrant"
+            | "resolveOperation"
+            | "pauseHyperTask"
+            | "pauseHyperObjective"
+            | "stopHyperTask"
+            | "stopHyperObjective"
+            | "detachHyperTask"
+            | "updateHyperAgent"
+            | "updateHyperWorkspacePolicy"
+            | "updateHyperTaskExecutionSettings"
+            | "patchSession"
+            | "deleteSession"
+            | "deleteWorkspace"
+            | "deleteHyperConversation" => crate::Priority::Control,
+            "createSessionFromMessage" | "createTurn" | "submitRunInput" | "decideApproval" => {
+                crate::Priority::Ready
+            }
+            _ => crate::Priority::Normal,
+        };
+        self.schedule(priority, move |tx| {
             if let Some(result) = key.saved(tx)? {
                 return Ok(result);
             }

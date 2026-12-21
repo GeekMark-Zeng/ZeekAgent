@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { queryObjects } from "node:v8";
 import { BrowserHost } from "../../../apps/desktop/browser/host";
-import { installedBrowserWorker } from "../../../apps/desktop/browser/worker-process";
+import { installedBrowserWorker, nativeBrowserWorker } from "../../../apps/desktop/browser/worker-process";
 import { DiagnosticLog } from "../../../apps/desktop/main/diagnostics";
 import { ownedPreviewCommands } from "./owned-preview-commands";
 import { CoreClient } from "../../../apps/desktop/transport/http";
@@ -57,7 +57,9 @@ void app
       studioView: studio,
     });
     const bundled = resolve("desktop-resources/core-runtime");
-    const worker = process.argv.includes("--isolated-pages") ? {
+    const worker = process.env.ZEEK_TEST_NATIVE_BROWSER
+      ? nativeBrowserWorker(process.env.ZEEK_TEST_NATIVE_BROWSER)
+      : process.argv.includes("--isolated-pages") ? {
       ...installedBrowserWorker(bundled), supervisor: __filename.replace(/\.cjs$/, ".supervisor.py"),
     } : undefined;
     const diagnostic = worker ? new DiagnosticLog(join(root, "worker-diagnostic.jsonl")) : undefined;
@@ -93,6 +95,9 @@ void app
       await readFile(join(root, "endpoint.json"), "utf8"),
     );
     await host.attach(new CoreClient(`http://127.0.0.1:${port}`), secret);
+    if (process.env.ZEEK_TEST_NATIVE_BROWSER) {
+      await writeFile(join(root, "browser-ready"), "");
+    }
     let shown = false;
     let inspecting = false;
     let inspectionEnded = false;

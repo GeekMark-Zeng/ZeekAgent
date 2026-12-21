@@ -12,6 +12,7 @@ zeroize = "1"
 serde_json.workspace = true
 tokio.workspace = true
 zeekagent-api.workspace = true
+zeekagent-diagnostics.workspace = true
 zeekagent-browser.workspace = true
 zeekagent-storage.workspace = true
 zeekagent-scheduler.workspace = true

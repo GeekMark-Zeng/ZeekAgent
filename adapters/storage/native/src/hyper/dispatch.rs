@@ -276,9 +276,12 @@ async fn dispatch(store: &Store, ticket: Arc<Ticket>) -> Result<()> {
     configuration::refresh_resources(store, Some(&ticket.workspace), None).await?;
     let epoch = store.epoch().to_string();
     let spec = ticket.clone();
-    let (req, assignment) = store.read(move |db| grant(db, &spec, &epoch)).await?;
+    let (mut req, assignment) = store.read(move |db| grant(db, &spec, &epoch)).await?;
     store
-        .write(move |db| admit(db, &ticket, req, assignment))
+        .schedule(crate::Priority::Ready, move |db| {
+            req.now = crate::utc_now();
+            admit(db, &ticket, req, assignment)
+        })
         .await
 }
 

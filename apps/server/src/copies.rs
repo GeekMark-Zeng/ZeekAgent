@@ -125,7 +125,7 @@ pub async fn execute(
         value=&mut task=>value
     }
     .map_err(|_| Error::outstanding())?;
-    let req = call(&store, "finishWorkingCopy");
+    let mut req = call(&store, "finishWorkingCopy");
     if *shutdown.borrow() {
         // Only the startup owner may restart the capture. It is a read-only
         // job and pending immutable bytes have no public references.
@@ -135,7 +135,10 @@ pub async fn execute(
         Ok(prepared) => {
             let worker = lease.clone();
             store
-                .write(move |db| execution::complete_copy(db, &req, &worker, &prepared))
+                .schedule(zeekagent_storage::Priority::Ready, move |db| {
+                    req.now = zeekagent_storage::utc_now();
+                    execution::complete_copy(db, &req, &worker, &prepared)
+                })
                 .await
         }
         Err(e) => Err(e),

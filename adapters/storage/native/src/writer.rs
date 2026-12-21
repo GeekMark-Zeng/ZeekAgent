@@ -1,10 +1,12 @@
 use std::{
+    collections::VecDeque,
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
+use std::sync::{Arc, OnceLock};
 use thiserror::Error;
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -45,6 +47,67 @@ pub struct Committed<R> {
 
 type Job = Box<dyn FnOnce(&mut Connection, &watch::Sender<u64>) + Send>;
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Priority {
+    Control,
+    Ready,
+    Normal,
+}
+
+struct Queued {
+    priority: Priority,
+    job: Job,
+    space: tokio::sync::OwnedSemaphorePermit,
+}
+
+/// Preserve acceptance order within each class. Process at most three
+/// dispatches in front of ordinary work. Control changes go first and have a
+/// separate bounded burst so a busy controller cannot starve other callers.
+#[derive(Default)]
+struct Pending {
+    normal: VecDeque<Queued>,
+    controls: VecDeque<Queued>,
+    ready: VecDeque<Queued>,
+    controls_in_row: u8,
+    ready_in_row: u8,
+}
+
+impl Pending {
+    fn push(&mut self, entry: Queued) {
+        match entry.priority {
+            Priority::Normal => self.normal.push_back(entry),
+            Priority::Ready => self.ready.push_back(entry),
+            Priority::Control => self.controls.push_back(entry),
+        }
+    }
+
+    fn next(&mut self, receiver: &mut mpsc::Receiver<Queued>) -> Option<Job> {
+        if self.controls.is_empty() && self.ready.is_empty() && self.normal.is_empty() {
+            self.push(receiver.blocking_recv()?);
+        }
+        while let Ok(request) = receiver.try_recv() {
+            self.push(request);
+        }
+        let item = if !self.controls.is_empty()
+            && (self.controls_in_row < 4 || self.ready.is_empty() && self.normal.is_empty())
+        {
+            self.controls_in_row = self.controls_in_row.saturating_add(1);
+            self.controls.pop_front()
+        } else {
+            self.controls_in_row = 0;
+            if !self.ready.is_empty() && (self.ready_in_row < 3 || self.normal.is_empty()) {
+                self.ready_in_row = self.ready_in_row.saturating_add(1);
+                self.ready.pop_front()
+            } else {
+                self.ready_in_row = 0;
+                self.normal.pop_front()
+            }
+        }?;
+        drop(item.space);
+        Some(item.job)
+    }
+}
+
 /// Never leak a watch borrow to a consumer. Retaining one across an await
 /// would block the sole writer just after commit, before publishing its result.
 pub struct CommitSignal(watch::Receiver<u64>);
@@ -67,7 +130,9 @@ impl CommitSignal {
 /// until shutdown returns. Queue entries are trusted synchronous operations
 /// from storage adapters. A queued write outlives its caller's cancellation.
 pub struct Writer {
-    queue: mpsc::Sender<Job>,
+    measurements: OnceLock<Arc<crate::measurements::WriteSample>>,
+    queue: mpsc::Sender<Queued>,
+    capacity: Arc<tokio::sync::Semaphore>,
     changed: watch::Receiver<u64>,
     worker: thread::JoinHandle<Result<(), DatabaseError>>,
 }
@@ -113,7 +178,7 @@ impl Writer {
         {
             return Err(DatabaseError::Unsupported);
         }
-        let (queue, mut pending) = mpsc::channel::<Job>(capacity);
+        let (queue, mut incoming) = mpsc::channel::<Queued>(capacity);
         let (signals, changed) = watch::channel(0);
         let (started, ready) = oneshot::channel();
         let worker = thread::Builder::new()
@@ -128,7 +193,8 @@ impl Writer {
                     }
                 };
                 if started.send(Ok(())).is_ok() {
-                    while let Some(job) = pending.blocking_recv() {
+                    let mut pending = Pending::default();
+                    while let Some(job) = pending.next(&mut incoming) {
                         job(&mut db, &signals);
                         if !db.is_autocommit() {
                             return Err(DatabaseError::UnknownOutcome);
@@ -140,6 +206,8 @@ impl Writer {
         ready.await.map_err(|_| DatabaseError::Closed)??;
         Ok(Self {
             queue,
+            capacity: Arc::new(tokio::sync::Semaphore::new(capacity)),
+            measurements: Default::default(),
             changed,
             worker,
         })
@@ -153,23 +221,56 @@ impl Writer {
         CommitSignal(current)
     }
 
+    pub(crate) fn samples(&self) -> Arc<crate::measurements::WriteSample> {
+        self.measurements.get_or_init(Default::default).clone()
+    }
+
     pub async fn transact<R, E, F>(&self, operation: F) -> Result<Committed<R>, E>
     where
         R: Send + 'static,
         E: From<DatabaseError> + Send + 'static,
         F: FnOnce(&Transaction<'_>) -> Result<R, E> + Send + 'static,
     {
+        self.scheduled(Priority::Normal, operation).await
+    }
+
+    pub async fn scheduled<R, E, F>(
+        &self,
+        priority: Priority,
+        operation: F,
+    ) -> Result<Committed<R>, E>
+    where
+        R: Send + 'static,
+        E: From<DatabaseError> + Send + 'static,
+        F: FnOnce(&Transaction<'_>) -> Result<R, E> + Send + 'static,
+    {
         let entered = Instant::now();
+        // Retain a permit while in either the channel or a local deque.
+        // A closed consumer drops all permits and response handles.
+        let space = self
+            .capacity
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| DatabaseError::Closed)?;
+        let samples = self.measurements.get().cloned();
         let (reply, result) = oneshot::channel();
         let request: Job = Box::new(move |db, signals| {
             let outcome = run(db, entered, operation);
+            if let (Some(observer), Ok(entry)) = (samples, &outcome) {
+                observer.push(&entry.timings);
+            }
             if outcome.is_ok() {
                 signals.send_modify(|n| *n = n.wrapping_add(1));
             }
             let _ = reply.send(outcome);
         });
         self.queue
-            .send(request)
+            .send(Queued {
+                priority,
+                job: request,
+                space,
+            })
             .await
             .map_err(|_| DatabaseError::Closed)?;
         result.await.map_err(|_| DatabaseError::UnknownOutcome)?
