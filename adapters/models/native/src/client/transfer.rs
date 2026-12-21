@@ -138,6 +138,24 @@ fn headers(access: &Access<'_>, material: &Material) -> Result<HeaderMap> {
     Ok(headers)
 }
 
+fn backoff(response: &reqwest::Response) -> Option<std::time::Duration> {
+    use std::time::{Duration, SystemTime};
+    let wait = if let Some(value) = response.headers().get("retry-after") {
+        let value = value.to_str().ok()?.trim();
+        if let Ok(sec) = value.parse::<u64>() {
+            Duration::from_secs(sec)
+        } else {
+            httpdate::parse_http_date(value)
+                .ok()?
+                .duration_since(SystemTime::now())
+                .unwrap_or_default()
+        }
+    } else {
+        Duration::from_secs(1)
+    };
+    (wait <= Duration::from_secs(30)).then(|| wait.max(Duration::from_millis(250)))
+}
+
 fn http_error(response: &reqwest::Response, request_id: Option<String>) -> RequestError {
     let status = response.status();
     let outcome = if status.is_client_error() && status.as_u16() != 408 {
@@ -154,6 +172,7 @@ fn http_error(response: &reqwest::Response, request_id: Option<String>) -> Reque
         },
         status: Some(status.as_u16()),
         provider_request_id: request_id,
+        retry_after: None,
     }
 }
 
@@ -299,7 +318,15 @@ impl<A: Authority> Client<A> {
         };
         let request_id = id(&response);
         if !response.status().is_success() {
-            return Err(http_error(&response, request_id));
+            let mut error = http_error(&response, request_id);
+            if response.status().as_u16() == 429
+                && access.ordinal == 0
+                && access.purpose == Purpose::Inference
+                && method == "POST"
+            {
+                error.retry_after = backoff(&response);
+            }
+            return Err(error);
         }
         let receipt = Receipt {
             operation_id: invocation.operation_id.clone(),
@@ -334,6 +361,7 @@ impl Receipt {
             reason,
             status: Some(self.http_status),
             provider_request_id: self.provider_request_id.clone(),
+            retry_after: None,
         }
     }
 }

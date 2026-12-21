@@ -234,6 +234,14 @@ fn failure(
         return Err(Error::outstanding());
     }
     let uncertain = reason == Outcome::Unknown;
+    if reason == Outcome::Rejected {
+        // A definitive negative receipt is not a missing receipt. Keep its
+        // exact request identity, without synthesizing text or measured use.
+        db.execute("UPDATE zeek_model_requests SET receipt_json=json_object(
+            'disposition','rejected','request_digest',request_digest,'ordinal',ordinal,
+            'operation_id',operation_id,'provider_id',provider_id,'provider_version',provider_version)
+            WHERE operation_id=? AND receipt_json IS NULL",[&inv.operation_id])?;
+    }
     effects::settle(
         db,
         req,

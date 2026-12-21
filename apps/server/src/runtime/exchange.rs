@@ -154,49 +154,85 @@ impl Runs {
                     return Ok(None);
                 }
             };
-        let slot = self
-            .models
-            .acquire()
-            .await
-            .map_err(|_| Error::unavailable())?;
-        if stop.cancelled() {
-            return Err(invalid());
-        }
-        let owner = frame.owner.clone();
-        let actor = frame.invocation.clone();
-        let key = frame.cursor.model_key();
-        let req = call(&self.store, "prepareGeneration");
-        let observed = zeekagent_storage::context::Capture::new(&input.request)?
-            .sources(&view.view, &input.source_ids)?
-            .with_memory(recall.references);
-        let prepared = self
-            .store
-            .write(move |db| {
-                let task = run::prepare_run(db, &req, owner.clone(), &actor, &key)?;
-                observed.record(db, &req, &owner, &actor, task.attempt_id(), task.model())?;
-                Ok(task)
-            })
-            .await?;
-        let attempt = prepared.attempt_id().to_string();
-        let (tx, rx) = mpsc::channel(64);
-        let worker = async {
-            let pending = prepared
-                .generate(
-                    self.store.clone(),
-                    &input.request,
-                    &view.continuations(&input.source_ids),
-                    Some(&tx),
-                    stop,
-                )
-                .await;
-            drop(tx);
-            pending
+        let mut delayed = false;
+        let (pending, stream, attempt) = loop {
+            let slot = self
+                .models
+                .acquire()
+                .await
+                .map_err(|_| Error::unavailable())?;
+            if stop.cancelled() {
+                return Err(invalid());
+            }
+            let owner = frame.owner.clone();
+            let actor = frame.invocation.clone();
+            let mut key = frame.cursor.model_key();
+            if delayed {
+                key.push_str("/after-429")
+            }
+            let req = call(&self.store, "prepareGeneration");
+            let observed = zeekagent_storage::context::Capture::new(&input.request)?
+                .sources(&view.view, &input.source_ids)?
+                .with_memory(recall.references.clone());
+            let prepared = self
+                .store
+                .write(move |db| {
+                    let task = run::prepare_run(db, &req, owner.clone(), &actor, &key)?;
+                    observed.record(db, &req, &owner, &actor, task.attempt_id(), task.model())?;
+                    Ok(task)
+                })
+                .await?;
+            let attempt = prepared.attempt_id().to_string();
+            let (tx, rx) = mpsc::channel(64);
+            let worker = async {
+                let pending = prepared
+                    .generate(
+                        self.store.clone(),
+                        &input.request,
+                        &view.continuations(&input.source_ids),
+                        Some(&tx),
+                        stop,
+                    )
+                    .await;
+                drop(tx);
+                pending
+            };
+            let (pending, stream) = tokio::join!(
+                worker,
+                project_stream(&self.store, frame.owner.clone(), &attempt, rx)
+            );
+            drop(slot);
+            if !delayed
+                && !stop.cancelled()
+                && stream.is_ok()
+                && let Some(delay) = pending.retry_delay()
+            {
+                let req = call(&self.store, "recordRateLimit");
+                self.store
+                    .write(move |db| {
+                        if !matches!(
+                            pending.settle(db, &req)?,
+                            Reply::Failed {
+                                uncertain: false,
+                                ..
+                            }
+                        ) {
+                            return Err(invalid());
+                        }
+                        Ok(())
+                    })
+                    .await?;
+                // Neither a model slot nor a write transaction is held here.
+                // Re-admit the exact input through the normal grant and source checks.
+                tokio::select! {
+                    _=stop.wait()=>return Err(invalid()),
+                    _=tokio::time::sleep(delay)=>{}
+                }
+                delayed = true;
+                continue;
+            }
+            break (pending, stream, attempt);
         };
-        let (pending, stream) = tokio::join!(
-            worker,
-            project_stream(&self.store, frame.owner.clone(), &attempt, rx)
-        );
-        drop(slot);
         let req = call(&self.store, "completeGeneration");
         self.store
             .write(move |db| {

@@ -237,6 +237,8 @@ pub struct RequestError {
     pub reason: Failure,
     pub status: Option<u16>,
     pub provider_request_id: Option<String>,
+    /// Only an explicitly rejected first inference POST can be rescheduled.
+    pub retry_after: Option<std::time::Duration>,
 }
 
 impl std::fmt::Debug for RequestError {
@@ -268,6 +270,7 @@ impl RequestError {
             reason,
             status: None,
             provider_request_id: None,
+            retry_after: None,
         }
     }
 }

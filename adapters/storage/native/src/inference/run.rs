@@ -179,6 +179,13 @@ fn error_detail(e: &RequestError) -> Value {
 }
 
 impl Pending {
+    pub fn retry_delay(&self) -> Option<std::time::Duration> {
+        let err = self.response.as_ref().err()?;
+        if err.outcome != Outcome::Rejected || err.status != Some(429) {
+            return None;
+        }
+        err.retry_after
+    }
     pub fn attempt_id(&self) -> &str {
         self.call.attempt_id()
     }

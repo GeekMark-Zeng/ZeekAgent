@@ -71,7 +71,7 @@ def local_model(respond):
             if value is None:
                 self.close_connection = True
                 return
-            code, content, mime = (
+            code, content, mime, *rest = (
                 value
                 if isinstance(value, tuple)
                 else (200, json.dumps(value).encode(), "application/json")
@@ -79,6 +79,9 @@ def local_model(respond):
             self.send_response(code)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(content)))
+            if rest:
+                for name, header in rest[0].items():
+                    self.send_header(name, header)
             self.end_headers()
             try:
                 self.wfile.write(content)
