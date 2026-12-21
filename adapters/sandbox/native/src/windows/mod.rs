@@ -1,0 +1,292 @@
+mod job;
+mod observe;
+mod paths;
+mod policy;
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use zeekagent_security::{Authority, AuthorizedAction, Denial, Effect, ProposedAction, Targets};
+
+use crate::{
+    Access, CommandRequest, Error, Execution, ExecutionReceipt, LaunchRecord, Result, StopToken,
+    Toolchain,
+};
+use paths::{Pins, Target};
+
+#[derive(Serialize)]
+struct Image {
+    binary: Target,
+    sha256: [u8; 32],
+    installation: Option<Target>,
+}
+
+struct Backend {
+    broker: Target,
+    windows: Target,
+    programs: BTreeMap<String, Image>,
+    _pins: Pins,
+}
+
+/// A trusted, verified process container. Keep this object shared over the service lifetime.
+#[derive(Clone)]
+pub struct Sandbox(Arc<Backend>);
+
+impl Sandbox {
+    /// Resolve only bundled host resources and independently registered toolchain bindings.
+    /// The model never chooses a broker or grants an installation directory.
+    pub fn probe(binary: &Path, tools: impl IntoIterator<Item = Toolchain>) -> Result<Self> {
+        let mut pins = Pins::default();
+        let (broker, digest) = pins.executable(binary)?;
+        if hex::encode(digest) != policy::MXC_SHA256 {
+            return Err(Error::Unsupported);
+        }
+        let windows = policy::windows_directory(&mut pins)?;
+        let mut programs = BTreeMap::new();
+        for tool in tools {
+            if tool.name.is_empty() || programs.contains_key(&tool.name) {
+                return Err(Error::Invalid("Duplicate or missing toolchain identity."));
+            }
+            let (binary, sha256) = pins.executable(&tool.executable)?;
+            let installation = tool.installation.map(|p| pins.directory(&p)).transpose()?;
+            if installation
+                .as_ref()
+                .is_some_and(|p| !binary.path.starts_with(&p.path))
+            {
+                return Err(Error::Invalid(
+                    "Executable outside the trusted toolchain directory.",
+                ));
+            }
+            programs.insert(
+                tool.name,
+                Image {
+                    binary,
+                    sha256,
+                    installation,
+                },
+            );
+        }
+        let backend = Backend {
+            broker,
+            windows,
+            programs,
+            _pins: pins,
+        };
+        policy::probe(&backend)?;
+        Ok(Self(Arc::new(backend)))
+    }
+
+    pub fn workspace(&self, id: &str, root: &Path, denied: &[PathBuf]) -> Result<Workspace> {
+        if id.trim().is_empty() {
+            return Err(Error::Invalid("A workspace identity is required."));
+        }
+        let mut pins = Pins::default();
+        let root = pins.directory(root)?;
+        let denied = denied
+            .iter()
+            .map(|p| pins.directory(p))
+            .collect::<Result<Vec<_>>>()?;
+        if denied.iter().any(|p| root.path.starts_with(&p.path))
+            || overlaps(&root.path, &self.0.windows.path)
+            || self.0.broker.path.starts_with(&root.path)
+        {
+            return Err(Error::Invalid(
+                "The workspace overlaps a protected location.",
+            ));
+        }
+        Ok(Workspace {
+            backend: self.0.clone(),
+            id: id.to_owned(),
+            root,
+            denied,
+        })
+    }
+}
+
+fn overlaps(first: &Path, second: &Path) -> bool {
+    first.starts_with(second) || second.starts_with(first)
+}
+
+#[derive(Clone)]
+pub struct Workspace {
+    backend: Arc<Backend>,
+    id: String,
+    root: Target,
+    denied: Vec<Target>,
+}
+
+#[derive(Eq, PartialEq, Serialize)]
+struct Scope {
+    workspace: Target,
+    cwd: Target,
+    denied: Vec<Target>,
+}
+
+impl Workspace {
+    fn capture(&self, request: &CommandRequest, pins: &mut Pins) -> Result<Scope> {
+        let workspace = pins.directory(&self.root.path)?;
+        let cwd = pins.directory(&paths::inside(&workspace.path, &request.cwd)?)?;
+        let denied = self
+            .denied
+            .iter()
+            .map(|p| pins.directory(&p.path))
+            .collect::<Result<Vec<_>>>()?;
+        if workspace != self.root || denied != self.denied || !cwd.path.starts_with(&workspace.path)
+        {
+            return Err(Error::Denied(Denial::Changed));
+        }
+        let image = self
+            .backend
+            .programs
+            .get(&request.program)
+            .ok_or(Error::Invalid("Unregistered program."))?;
+        if denied.iter().any(|p| {
+            cwd.path.starts_with(&p.path)
+                || image.binary.path.starts_with(&p.path)
+                || image
+                    .installation
+                    .as_ref()
+                    .is_some_and(|t| overlaps(&t.path, &p.path))
+                || overlaps(&self.backend.windows.path, &p.path)
+        }) || image
+            .installation
+            .as_ref()
+            .is_some_and(|t| overlaps(&t.path, &workspace.path))
+        {
+            return Err(Error::Invalid(
+                "The execution boundary overlaps a protected source.",
+            ));
+        }
+        Ok(Scope {
+            workspace,
+            cwd,
+            denied,
+        })
+    }
+
+    /// The caller supplies the real worktree or its authorized snapshot. Discovery and
+    /// input closure must take place before registering this directory with the adapter.
+    pub fn prepare(&self, request: CommandRequest) -> Result<PreparedCommand> {
+        if !(1..=u32::MAX as u128 - 5000).contains(&request.timeout.as_millis())
+            || request.output_limit == 0
+        {
+            return Err(Error::Invalid("Invalid command timeout or output limit."));
+        }
+        let scope = self.capture(&request, &mut Pins::default())?;
+        let image = &self.backend.programs[&request.program];
+        let line = policy::command(&image.binary.path, &request.arguments)?;
+        let fixed = serde_json::to_vec(&(
+            "workspace-command-v1",
+            policy::MXC_SHA256,
+            policy::NODE_STARTUP,
+            &self.backend.windows,
+            &self.id,
+            &scope,
+            &request.program,
+            image,
+            &request.arguments,
+            request.access,
+            request.timeout,
+            request.output_limit,
+        ))
+        .map_err(io::Error::other)?;
+        let read_only = request.access == Access::ReadOnly;
+        let proposed = ProposedAction {
+            workspace_id: self.id.clone(),
+            tool: if read_only {
+                "run_validation"
+            } else {
+                "run_shell"
+            }
+            .into(),
+            effect: Effect::WorkspaceCommand { read_only },
+            targets: Targets::AllInside,
+            high_risk: false,
+            fingerprint: Sha256::digest(fixed).into(),
+        };
+        Ok(PreparedCommand {
+            workspace: self.clone(),
+            scope,
+            line,
+            request,
+            proposed,
+        })
+    }
+}
+
+/// A prepared command is immutable and grants no permission by itself.
+pub struct PreparedCommand {
+    workspace: Workspace,
+    scope: Scope,
+    line: String,
+    request: CommandRequest,
+    proposed: ProposedAction,
+}
+
+impl PreparedCommand {
+    pub fn action(&self) -> &ProposedAction {
+        &self.proposed
+    }
+
+    /// Execute on a blocking worker. The owner must durably reserve the operation first.
+    /// `register` persists the suspended broker's identity. Failure prevents user execution.
+    /// `live` must consult the authoritative lease again after registration.
+    pub fn run(
+        self,
+        grant: AuthorizedAction,
+        stop: &StopToken,
+        register: impl FnOnce(&LaunchRecord) -> io::Result<()>,
+        live: impl FnOnce() -> io::Result<Authority>,
+    ) -> Result<Execution> {
+        if stop.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        grant.check_proposal(&self.proposed)?;
+        let mut pins = Pins::default();
+        if self.workspace.capture(&self.request, &mut pins)? != self.scope {
+            return Err(Error::Denied(Denial::Changed));
+        }
+        let backend = &self.workspace.backend;
+        let image = &backend.programs[&self.request.program];
+        let file =
+            policy::PolicyFile::create(backend, image, &self.scope, &self.request, &self.line)?;
+        let process = policy::launch(backend, &file.filename)?;
+        let binding = grant.binding();
+        let launch = LaunchRecord {
+            workspace_id: binding.workspace_id.clone(),
+            session_id: binding.session_id.clone(),
+            run_id: binding.run_id.clone(),
+            operation_id: binding.operation_id.clone(),
+            database_generation: binding.database_generation,
+            run_generation: binding.run_generation,
+            permission_revision: binding.permission_revision,
+            action_fingerprint: self.proposed.fingerprint,
+            process: process.identity.clone(),
+        };
+        register(&launch)?;
+        grant.consume(&live()?, &self.proposed)?;
+        if stop.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let result = observe::resume(
+            process,
+            self.request.timeout,
+            self.request.output_limit,
+            stop,
+        )?;
+        Ok(Execution {
+            receipt: ExecutionReceipt {
+                launch,
+                termination: result.termination,
+                exit_code: result.exit_code,
+                owned_processes: result.owned_processes,
+            },
+            stdout: result.stdout,
+            stderr: result.stderr,
+        })
+    }
+}
