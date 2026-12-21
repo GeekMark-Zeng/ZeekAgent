@@ -7,6 +7,9 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+mod scope;
+pub use scope::{FileEffect, FileScope, PathTarget, WriteAllowance};
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PermissionLevel {
@@ -192,8 +195,8 @@ impl AuthorizedAction {
     }
 
     /// Recheck both the originally approved lifetime and the live lease. Renewal of a lease
-    /// extends no existing grant. This must precede the effect, even after durable registration.
-    pub fn consume(self, current: &Authority, resolved: &ProposedAction) -> Result<(), Denial> {
+    /// extends no existing grant. Use this before preparing a private before-image.
+    pub fn verify(&self, current: &Authority, resolved: &ProposedAction) -> Result<(), Denial> {
         self.check_proposal(resolved)?;
         if current.expires_at <= SystemTime::now() {
             return Err(Denial::Expired);
@@ -205,6 +208,11 @@ impl AuthorizedAction {
             return Err(Denial::Changed);
         }
         current.check_limits(resolved)
+    }
+
+    /// Consume once at the last execution boundary, even after durable registration.
+    pub fn consume(self, current: &Authority, resolved: &ProposedAction) -> Result<(), Denial> {
+        self.verify(current, resolved)
     }
 }
 

@@ -1,3 +1,6 @@
+mod atomic;
+mod files;
+mod guard;
 mod job;
 mod observe;
 mod paths;
@@ -16,7 +19,14 @@ use crate::{
     Access, CommandRequest, Error, Execution, ExecutionReceipt, LaunchRecord, Result, StopToken,
     Toolchain,
 };
+pub use paths::WorkspaceIdentity;
 use paths::{Pins, Target};
+
+pub use files::{
+    CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
+    ManifestEntry, Mutation, PreparedMutation, PreparedRead, PreparedSearch, PreparedSnapshot,
+    SearchQuery, SearchResult, SnapshotManifest,
+};
 
 #[derive(Serialize)]
 struct Image {
@@ -127,6 +137,14 @@ struct Scope {
 }
 
 impl Workspace {
+    /// Check the originally admitted identity before binding the workspace to an existing run.
+    pub fn require_identity(self, expected: WorkspaceIdentity) -> Result<Self> {
+        if self.root.identity.directory_id() != expected {
+            return Err(Error::FileConflict);
+        }
+        Ok(self)
+    }
+
     fn capture(&self, request: &CommandRequest, pins: &mut Pins) -> Result<Scope> {
         let workspace = pins.directory(&self.root.path)?;
         let cwd = pins.directory(&paths::inside(&workspace.path, &request.cwd)?)?;
@@ -209,6 +227,7 @@ impl Workspace {
             fingerprint: Sha256::digest(fixed).into(),
         };
         Ok(PreparedCommand {
+            snapshot: None,
             workspace: self.clone(),
             scope,
             line,
@@ -220,6 +239,7 @@ impl Workspace {
 
 /// A prepared command is immutable and grants no permission by itself.
 pub struct PreparedCommand {
+    snapshot: Option<FrozenInputs>,
     workspace: Workspace,
     scope: Scope,
     line: String,
@@ -246,6 +266,9 @@ impl PreparedCommand {
             return Err(Error::Cancelled);
         }
         grant.check_proposal(&self.proposed)?;
+        if let Some(snapshot) = &self.snapshot {
+            snapshot.check_owner(grant.binding(), &self.proposed.tool)?;
+        }
         let mut pins = Pins::default();
         if self.workspace.capture(&self.request, &mut pins)? != self.scope {
             return Err(Error::Denied(Denial::Changed));
@@ -265,9 +288,13 @@ impl PreparedCommand {
             run_generation: binding.run_generation,
             permission_revision: binding.permission_revision,
             action_fingerprint: self.proposed.fingerprint,
+            input_digest: self.snapshot.as_ref().map(|s| s.digest().to_owned()),
             process: process.identity.clone(),
         };
         register(&launch)?;
+        if let Some(snapshot) = &self.snapshot {
+            snapshot.verify(stop)?;
+        }
         grant.consume(&live()?, &self.proposed)?;
         if stop.is_cancelled() {
             return Err(Error::Cancelled);
@@ -278,6 +305,11 @@ impl PreparedCommand {
             self.request.output_limit,
             stop,
         )?;
+        if let Some(snapshot) = &self.snapshot {
+            snapshot
+                .verify(&StopToken::default())
+                .map_err(|_| Error::Unknown(launch.process.clone()))?;
+        }
         Ok(Execution {
             receipt: ExecutionReceipt {
                 launch,

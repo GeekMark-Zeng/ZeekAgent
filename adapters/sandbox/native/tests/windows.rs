@@ -493,3 +493,95 @@ fn an_unverified_executor_is_never_launched() {
         Err(Error::Unsupported)
     ));
 }
+
+#[test]
+fn a_real_validation_uses_only_the_frozen_declared_inputs() {
+    use zeekagent_sandbox::CaptureSettings;
+    use zeekagent_security::{FileScope, PathTarget};
+    let f = fixture();
+    let original = f.root.join("source.txt");
+    fs::write(&original, b"version one").unwrap();
+    fs::write(f.root.join("private.txt"), b"not declared").unwrap();
+    let request = f
+        .workspace
+        .files(FileScope::default())
+        .prepare_snapshot(CaptureSettings {
+            inputs: Some(vec![PathTarget::file("source.txt").unwrap()]),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut live = authority();
+    live.automatic = PermissionLevel::WorkspaceReadonly;
+    let Decision::Allow(grant) = live.decide(request.action()) else {
+        panic!("Expected validation access")
+    };
+    let frozen = request
+        .capture(grant, &StopToken::default(), || Ok(live.clone()))
+        .unwrap();
+    assert_eq!(frozen.manifest().files.len(), 1);
+    let digest = frozen.digest().to_owned();
+    fs::write(&original, b"version two").unwrap();
+    let mut request = node(
+        r#"
+        const fs=require('node:fs');
+        if(fs.readFileSync('source.txt','utf8')!=='version one') process.exit(1);
+        if(fs.existsSync('private.txt')) process.exit(2);
+        try { fs.readFileSync(process.argv[1]); process.exit(3); }
+        catch(e) { if(!['EACCES','EPERM'].includes(e.code)) throw e; }
+        try { fs.writeFileSync('source.txt','changed'); process.exit(4); }
+        catch(e) { if(!['EACCES','EPERM'].includes(e.code)) throw e; }
+    "#,
+    );
+    request
+        .arguments
+        .push(original.to_str().unwrap().to_owned());
+    request.access = Access::ReadOnly;
+    let prepared = frozen.prepare_validation(sandbox(), request).unwrap();
+    drop(frozen);
+    live.binding.operation_id = "validation".into();
+    let grant = allow(&prepared, &live);
+    let result = prepared
+        .run(grant, &StopToken::default(), |_| Ok(()), || Ok(live))
+        .unwrap();
+    assert!(
+        result.receipt.success(),
+        "{:?} {}",
+        result.receipt,
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(result.receipt.launch.input_digest, Some(digest));
+    assert_eq!(fs::read(&original).unwrap(), b"version two");
+}
+
+#[test]
+fn validation_cannot_reuse_a_previous_runs_snapshot() {
+    let f = fixture();
+    fs::write(f.root.join("source.txt"), b"one").unwrap();
+    let source = f
+        .workspace
+        .files(Default::default())
+        .prepare_snapshot(Default::default())
+        .unwrap();
+    let mut live = authority();
+    let Decision::Allow(grant) = live.decide(source.action()) else {
+        panic!("Expected validation access")
+    };
+    let frozen = source
+        .capture(grant, &StopToken::default(), || Ok(live.clone()))
+        .unwrap();
+    let mut request = node(r#"process.exit(0)"#);
+    request.access = Access::ReadOnly;
+    let prepared = frozen.prepare_validation(sandbox(), request).unwrap();
+    live.binding.run_id = "other-run".into();
+    let grant = allow(&prepared, &live);
+    let result = prepared.run(
+        grant,
+        &StopToken::default(),
+        |_| Err(io::Error::other("registered")),
+        || Ok(live),
+    );
+    assert!(matches!(
+        result,
+        Err(Error::Denied(zeekagent_security::Denial::Changed))
+    ));
+}

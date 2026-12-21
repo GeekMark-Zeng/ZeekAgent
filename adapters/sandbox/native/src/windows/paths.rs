@@ -8,7 +8,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf, Prefix};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
@@ -23,6 +23,23 @@ pub(super) struct Identity {
     volume: u32,
     index: u64,
     created: u64,
+}
+
+/// Persisted workspace identity shared with the current-26 directory catalogue.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspaceIdentity {
+    pub device: u64,
+    pub inode: u64,
+}
+
+impl Identity {
+    pub fn directory_id(&self) -> WorkspaceIdentity {
+        WorkspaceIdentity {
+            device: self.volume as u64,
+            inode: self.index,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize)]
@@ -115,12 +132,17 @@ pub(super) fn inside(root: &Path, relative: &Path) -> Result<PathBuf> {
     absolute(&root.join(relative))
 }
 
-pub(super) fn identity(file: &File, directory: bool) -> Result<Identity> {
+fn information(file: &File) -> Result<BY_HANDLE_FILE_INFORMATION> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the borrowed, opened handle stays valid and the output is the declared Win32 type.
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
         return Err(io::Error::last_os_error().into());
     }
+    Ok(info)
+}
+
+pub(super) fn identity(file: &File, directory: bool) -> Result<Identity> {
+    let info = information(file)?;
     if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
         || (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0) != directory
     {
@@ -138,25 +160,41 @@ pub(super) fn identity(file: &File, directory: bool) -> Result<Identity> {
     })
 }
 
+pub(super) fn unique_file(file: &File) -> Result<Identity> {
+    let id = identity(file, false)?;
+    if information(file)?.nNumberOfLinks != 1 {
+        return Err(Error::Invalid(
+            "Shared files cannot be treated as private workspace input.",
+        ));
+    }
+    Ok(id)
+}
+
 impl Pins {
     pub fn directory(&mut self, path: &Path) -> Result<Target> {
         let path = absolute(path)?;
         let mut chain: Vec<_> = path.ancestors().filter(|p| p.parent().is_some()).collect();
         let mut leaf = None;
         while let Some(directory) = chain.pop() {
-            let file = OpenOptions::new()
-                .access_mode(FILE_READ_ATTRIBUTES)
-                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
-                .share_mode(FILE_SHARE_READ)
-                .open(directory)?;
-            leaf = Some(identity(&file, true)?);
-            self.0.push(file);
+            leaf = Some(self.pin_directory(directory)?);
         }
         let canonical = absolute(&path.canonicalize()?)?;
         Ok(Target {
             path: canonical,
             identity: leaf.ok_or(Error::Invalid("Missing directory."))?,
         })
+    }
+
+    /// Called only after all ancestors have already been opened and pinned.
+    pub fn pin_directory(&mut self, path: &Path) -> Result<Identity> {
+        let file = OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)?;
+        let result = identity(&file, true)?;
+        self.0.push(file);
+        Ok(result)
     }
 
     pub fn executable(&mut self, path: &Path) -> Result<(Target, [u8; 32])> {

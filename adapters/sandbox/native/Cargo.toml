@@ -5,6 +5,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
+ignore = "0.4"
+regex = "1"
 zeekagent-security = { path = "../../../core/security/native" }
 serde.workspace = true
 serde_json.workspace = true
@@ -16,6 +19,7 @@ uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
+    "Wdk_Storage_FileSystem",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",

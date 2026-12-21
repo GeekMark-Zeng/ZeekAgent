@@ -11,10 +11,18 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use zeekagent_security::Denial;
 
+mod text;
+pub use text::{MAX_FILE_BYTES, TextEdit, TextPage};
+
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::{PreparedCommand, Sandbox, Workspace};
+pub use windows::{
+    CaptureSettings, Change, ContentHit, DirectoryEntry, FileRead, FileResult, Files, FrozenInputs,
+    ManifestEntry, Mutation, PreparedCommand, PreparedMutation, PreparedRead, PreparedSearch,
+    PreparedSnapshot, Sandbox, SearchQuery, SearchResult, SnapshotManifest, Workspace,
+    WorkspaceIdentity,
+};
 
 /// Registered by the trusted host. An executable alone gives no read access to sibling files.
 pub struct Toolchain {
@@ -72,6 +80,8 @@ pub struct LaunchRecord {
     pub run_generation: u64,
     pub permission_revision: u64,
     pub action_fingerprint: [u8; 32],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_digest: Option<String>,
     pub process: ProcessIdentity,
 }
 
@@ -130,6 +140,16 @@ pub enum Error {
     Unsupported,
     #[error("The tool was stopped before execution.")]
     Cancelled,
+    #[error("The requested target is outside the admitted file scope.")]
+    FileScope,
+    #[error("The file or a parent directory differs from the approved version.")]
+    FileConflict,
+    #[error("Edit {index} matched {matches} locations.")]
+    EditConflict { index: usize, matches: usize },
+    #[error("The file or result exceeds the permitted limit.")]
+    FileLimit,
+    #[error("The operation may have changed files and requires reconciliation.")]
+    FileRecoveryRequired,
     #[error("Authorization rejected: {0}")]
     Denied(#[from] Denial),
     #[error("The operation outcome is unknown and requires reconciliation for {0:?}.")]
