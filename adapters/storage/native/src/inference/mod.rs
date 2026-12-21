@@ -4,6 +4,7 @@ pub mod context;
 mod coordination;
 pub use coordination::{COORDINATION_JOBS, coordinate};
 mod gate;
+pub(crate) use gate::routes;
 mod jobs;
 pub(crate) mod memory;
 pub mod run;
@@ -54,6 +55,30 @@ pub fn usage(raw: &Usage) -> Value {
         }
     }
     value
+}
+
+pub(crate) fn aggregate_usage(values: &[Usage]) -> Value {
+    if values.is_empty() {
+        return json!({"estimated":false,"source":"unavailable"});
+    }
+    let mut result = json!({"estimated":false,"source":"unavailable"});
+    for name in [
+        "input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "cache_read_tokens",
+        "cache_creation_tokens",
+        "reasoning_tokens",
+    ] {
+        let sum = values
+            .iter()
+            .try_fold(0u64, |count, v| count.checked_add(usage(v)[name].as_u64()?));
+        if let Some(value) = sum {
+            result[name] = json!(value);
+            result["source"] = json!("provider");
+        }
+    }
+    result
 }
 
 #[derive(Clone)]

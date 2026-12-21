@@ -192,6 +192,7 @@ impl Runs {
             let req = call(&self.store, "prepareGeneration");
             let observed = zeekagent_storage::context::Capture::new(&input.request)?
                 .sources(&view.view, &input.source_ids)?
+                .with_summaries(view)
                 .with_memory(recall.references.clone());
             let prepared = self
                 .store

@@ -249,6 +249,7 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
                 | "deleteWorkspace"
                 | "patchServiceSettings"
                 | "cancelJob"
+                | "compressContext"
                 | "stopProcess"
                 | "revokeGrant"
                 | "stopHyperTask"
@@ -300,6 +301,9 @@ async fn invoke(
     }
     if zeekagent_storage::workflows::OPERATIONS.contains(&call.operation.as_str()) {
         return zeekagent_storage::workflows::dispatch(&app.store, call, key).await;
+    }
+    if zeekagent_storage::context::PROJECTED.contains(&call.operation.as_str()) {
+        return zeekagent_storage::context::dispatch(&app.store, call, key).await;
     }
     if zeekagent_storage::memory::OPERATIONS.contains(&call.operation.as_str()) {
         return zeekagent_storage::memory::dispatch(&app.store, call, key).await;

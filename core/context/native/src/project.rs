@@ -107,8 +107,8 @@ impl View {
                 output.messages.push(summary_record(group, summary));
                 output.omitted.push(group.key.clone());
             } else {
+                output.messages.extend(group.messages.iter().cloned());
                 for source in &group.items {
-                    output.messages.push(source.message.clone());
                     output.source_ids.push(source.message_id.clone());
                 }
             }

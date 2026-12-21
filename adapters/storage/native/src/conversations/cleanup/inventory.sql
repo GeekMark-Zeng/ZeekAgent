@@ -1,6 +1,9 @@
 INSERT INTO zeek_reclamation_members
     SELECT job_id,'session',session_id FROM zeek_reclamations WHERE job_id=?1;
 INSERT INTO zeek_reclamation_members
+    SELECT ?1,'compression_preview',id FROM zeek_context_previews
+       WHERE session_id IN (SELECT id FROM own WHERE kind='session');
+INSERT INTO zeek_reclamation_members
     SELECT ?1,'run',id FROM zeek_runs WHERE session_id IN (SELECT id FROM own WHERE kind='session');
 INSERT INTO zeek_reclamation_members
     SELECT ?1,'turn',id FROM zeek_turns WHERE session_id IN (SELECT id FROM own WHERE kind='session');

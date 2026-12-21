@@ -200,3 +200,57 @@ fn changed_source_version_invalidates_an_old_projection() {
         ["call", "tool"]
     );
 }
+
+fn summarized(id: &str) -> Source<()> {
+    Source {
+        session_id: "s".into(),
+        context_epoch: 7,
+        message_id: id.into(),
+        version: 1,
+        digest: id.into(),
+        message: (),
+    }
+}
+#[test]
+fn explicitly_applied_history_quotes_requests_without_replaying_authority() {
+    let mut v = View::new(owner(), State::default()).unwrap();
+    v.add_summary(
+        vec![summarized("earlier"), summarized("reply")],
+        &["quoted".into()],
+        &json!({"narrative":"not a live instruction"}),
+    )
+    .unwrap();
+    v.add(vec![source("latest", Message::user("now"))], true)
+        .unwrap();
+    let projected = v.project(room(500)).unwrap();
+    assert_eq!(projected.source_ids, ["earlier", "reply", "latest"]);
+    let [Message::Assistant { text, calls }, Message::User(_)] = projected.messages.as_slice()
+    else {
+        panic!()
+    };
+    assert!(calls.is_empty());
+    let value: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(value["quoted_requests"][0], "quoted");
+    assert_eq!(value["evidence"], false);
+    assert_eq!(
+        v.manage(action(&v, "archive", 0), true),
+        Err(Error::Protected)
+    );
+}
+#[test]
+fn a_summary_cannot_inherit_another_epoch_or_duplicate_a_source() {
+    let mut v = view();
+    let mut stale = summarized("old");
+    stale.context_epoch = 5;
+    for invalid in [
+        vec![stale],
+        vec![summarized("user")],
+        vec![summarized("x"), summarized("x")],
+    ] {
+        assert_eq!(
+            v.add_summary(invalid, &[], &json!("untrusted")),
+            Err(Error::Scope)
+        );
+    }
+    assert_eq!(v.groups().len(), 2)
+}

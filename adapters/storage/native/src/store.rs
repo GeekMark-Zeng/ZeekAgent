@@ -193,6 +193,7 @@ pub(crate) fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> 
         db.execute_batch(artifacts::SCHEMA)?;
         db.execute_batch(crate::conversations::SCHEMA)?;
         db.execute_batch(crate::execution::SCHEMA)?;
+        db.execute_batch(crate::context::SCHEMA)?;
         db.execute_batch(crate::history::SCHEMA)?;
         db.execute_batch(crate::providers::SCHEMA)?;
         db.execute_batch(crate::effects::SCHEMA)?;

@@ -4,14 +4,58 @@ use crate::{Call, Error, Reply, Result, conversations, emit, new_id};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 mod capture;
+mod generation;
+mod manual;
+mod provider;
+mod selection;
+mod sources;
+pub(crate) mod summaries;
+mod window;
 pub use capture::Capture;
 
+pub(crate) const SCHEMA: &str = include_str!("schema.sql");
+pub const PROJECTED: &[&str] = &["getSessionContextWindow", "compressContext"];
+
 pub const OPERATIONS: &[&str] = &[
+    "getSessionContextWindow",
+    "compressContext",
     "clearContext",
     "getSessionContext",
     "getInvocationContext",
     "listSessionContexts",
 ];
+
+fn changed() -> Error {
+    Error::new(
+        412,
+        "version_conflict",
+        "The selected context or one of its sources changed.",
+    )
+}
+
+pub async fn dispatch(
+    store: &crate::Store,
+    req: Call,
+    key: Option<crate::RequestKey>,
+) -> Result<Reply> {
+    let session = req
+        .parameter("session_id")
+        .ok_or_else(Error::missing)?
+        .to_string();
+    match req.operation.as_str() {
+        "getSessionContextWindow" => window::read(store, session).await,
+        "compressContext" => {
+            manual::execute(
+                store,
+                req,
+                key.ok_or_else(|| Error::invalid("An Idempotency-Key is required."))?,
+                session,
+            )
+            .await
+        }
+        _ => Err(Error::missing()),
+    }
+}
 
 fn observed(db: &Connection, session: &str) -> Result<Value> {
     conversations::require_session(db, session, false)?;

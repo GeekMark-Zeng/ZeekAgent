@@ -106,16 +106,18 @@ pub(super) fn authorized_at_delivery(
     Ok(true)
 }
 
+pub(crate) fn routes(binding: &Binding, ordinal: u32) -> impl Iterator<Item = &Binding> {
+    let routed = binding.definition().route().protocol == zeekagent_models::Protocol::KalibrRouter;
+    let leaf = routed && (128..=131).contains(&(ordinal & 255));
+    (!routed || ordinal <= 3)
+        .then_some(binding)
+        .into_iter()
+        .chain(binding.dependencies().values().filter(move |_| leaf))
+}
+
 impl Gate {
     fn routes(&self, ordinal: u32) -> impl Iterator<Item = &Binding> {
-        let routed =
-            self.binding.definition().route().protocol == zeekagent_models::Protocol::KalibrRouter;
-        let leaf = routed && (128..=131).contains(&(ordinal & 255));
-        let policy = !routed || ordinal <= 3;
-        policy
-            .then_some(&self.binding)
-            .into_iter()
-            .chain(self.binding.dependencies().values().filter(move |_| leaf))
+        routes(&self.binding, ordinal)
     }
 
     fn validate(&self, a: &Access<'_>) -> GateResult<()> {
@@ -206,7 +208,10 @@ impl Authority for Gate {
             scope.verify(db,&req)?;
             scope.handoff_route(db,&root)?;
             match &scope {
-                Scope::Run{lease,..}=>crate::configuration::verify_selection(db,&lease.configuration)?,
+                Scope::Run{lease,attempt_id,..}=>{
+                    crate::configuration::verify_selection(db,&lease.configuration)?;
+                    crate::context::summaries::before_request(db,lease,attempt_id)?;
+                }
                 Scope::Job(job) if matches!(job.kind.as_str(),"session_title"|"memory_extraction"|"workflow_conversion")=>
                     crate::configuration::verify_selection(db,&job.payload["configuration"])?,
                 _=>()

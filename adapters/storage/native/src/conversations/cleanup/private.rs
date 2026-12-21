@@ -47,6 +47,7 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("task_constraints", "session_id", "session"),
     ("contexts", "session_id", "session"),
     ("context_summaries", "session_id", "session"),
+    ("context_previews", "session_id", "session"),
     ("history_handoffs", "run_id", "run"),
     ("history_answers", "run_id", "run"),
     ("history_runs", "run_id", "run"),

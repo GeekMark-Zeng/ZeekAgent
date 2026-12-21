@@ -260,29 +260,7 @@ async fn exchange(
     Ok((reply.vectors, reply.usage))
 }
 
-pub(super) fn usage(values: &[Usage]) -> Value {
-    if values.is_empty() {
-        return json!({"estimated":false,"source":"unavailable"});
-    }
-    let mut result = json!({"estimated":false,"source":"unavailable"});
-    for name in [
-        "input_tokens",
-        "output_tokens",
-        "total_tokens",
-        "cache_read_tokens",
-        "cache_creation_tokens",
-        "reasoning_tokens",
-    ] {
-        let sum = values.iter().try_fold(0u64, |count, v| {
-            count.checked_add(inference::usage(v)[name].as_u64()?)
-        });
-        if let Some(value) = sum {
-            result[name] = json!(value);
-            result["source"] = json!("provider");
-        }
-    }
-    result
-}
+pub(super) use crate::inference::aggregate_usage as usage;
 
 pub(super) async fn search(store: &Arc<Store>, req: Call) -> Result<Reply> {
     validate_api("MemorySearch", &req.body)?;

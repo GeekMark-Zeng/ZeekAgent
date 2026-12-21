@@ -8,6 +8,7 @@ use zeekagent_models::{Binding, Content, Message, ModelRequest, Parameter};
 /// A durable context contains references and a digest, never another copy
 /// of the provider request, generated answers or opaque continuations.
 pub struct Capture {
+    summary_digest: Option<String>,
     messages: Vec<Value>,
     memory: Vec<Value>,
     digest: String,
@@ -109,6 +110,7 @@ impl Capture {
             tools = tools.saturating_add((size as u64).div_ceil(3) + 12);
         }
         Ok(Self {
+            summary_digest: None,
             messages: Vec::new(),
             memory: Vec::new(),
             digest: format!("sha256:{:x}", hash.finalize()),
@@ -130,6 +132,10 @@ impl Capture {
             return Err(Error::invalid("Unknown conversation source."));
         }
         Ok(self)
+    }
+    pub fn with_summaries(mut self, view: &crate::inference::context::WorkingView) -> Self {
+        self.summary_digest = view.summary_digest.clone();
+        self
     }
     pub fn with_memory(mut self, items: Vec<Value>) -> Self {
         self.memory = items;
@@ -183,8 +189,19 @@ impl Capture {
                     .collect::<Vec<_>>()
             );
         }
+        if let Some(expected) = &self.summary_digest {
+            summaries::validate(db, &lease.session_id, epoch, expected)?;
+            context["diagnostics"] = json!([{"code":"context_summary_reused","severity":"info",
+                "message":"Verified historical summaries were included as quoted conversation history."}]);
+        }
         db.execute("INSERT INTO zeek_contexts(id,version,session_id,invocation_id,attempt_id,context_epoch,snapshot_json)
             VALUES(?,?,?,?,?,?,?)",params![id,v,lease.session_id,actor,attempt,epoch,context.to_string()])?;
+        if let Some(expected) = self.summary_digest {
+            db.execute(
+                "INSERT INTO zeek_context_reuse(context_id,digest) VALUES(?,?)",
+                params![id, expected],
+            )?;
+        }
         db.execute("INSERT INTO zeek_context_costs(context_id,system_tokens,tool_tokens,conversation_tokens,window_kind)
             VALUES(?,?,?,?,?)",params![id,self.system,self.tools,self.history,
             serde_json::to_value(profile.context_window_kind)?.as_str()])?;

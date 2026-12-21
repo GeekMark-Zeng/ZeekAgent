@@ -40,15 +40,15 @@ pub struct Owner {
 }
 
 /// Issued by the history adapter, never deserialized from a tool argument.
-pub struct Source {
+pub struct Source<T = Message> {
     pub session_id: String,
     pub context_epoch: u64,
     pub message_id: String,
     pub version: u64,
     pub digest: String,
-    pub message: Message,
+    pub message: T,
 }
-impl Source {
+impl<T> Source<T> {
     fn matches(&self, owner: &Owner) -> bool {
         self.session_id == owner.session_id
             && self.context_epoch == owner.context_epoch
@@ -59,7 +59,8 @@ impl Source {
 }
 pub struct Group {
     key: String,
-    items: Vec<Source>,
+    items: Vec<Source<()>>,
+    messages: Vec<Message>,
     editable: bool,
     category: &'static str,
     tokens: u64,
@@ -69,7 +70,7 @@ impl Group {
     pub fn key(&self) -> &str {
         &self.key
     }
-    pub fn sources(&self) -> &[Source] {
+    pub fn sources(&self) -> &[Source<()>] {
         &self.items
     }
     pub fn estimate(&self) -> u64 {
@@ -213,13 +214,90 @@ impl View {
         if self.groups.iter().any(|g| g.key == key) {
             return Err(Error::Incomplete);
         }
+        let (items, messages) = items
+            .into_iter()
+            .map(|source| {
+                let Source {
+                    session_id,
+                    context_epoch,
+                    message_id,
+                    version,
+                    digest,
+                    message,
+                } = source;
+                (
+                    Source {
+                        session_id,
+                        context_epoch,
+                        message_id,
+                        version,
+                        digest,
+                        message: (),
+                    },
+                    message,
+                )
+            })
+            .unzip();
         self.groups.push(Group {
             key,
             items,
+            messages,
             editable,
             category,
             names,
             tokens,
+        });
+        Ok(())
+    }
+
+    /// An explicitly applied summary is historical assistant text, never a
+    /// live user instruction, system rule, permission or executable tool call.
+    /// Preserve provenance without having to load the original image bytes.
+    pub fn add_summary(
+        &mut self,
+        items: Vec<Source<()>>,
+        requests: &[String],
+        summary: &Value,
+    ) -> Result<()> {
+        let existing = self
+            .groups
+            .iter()
+            .flat_map(|group| group.sources())
+            .map(|s| s.message_id.as_str());
+        let mut ids = existing.collect::<BTreeSet<_>>();
+        if items.is_empty() || summary.is_null() {
+            return Err(Error::Incomplete);
+        }
+        if items
+            .iter()
+            .any(|s| !s.matches(&self.owner) || !ids.insert(&s.message_id))
+        {
+            return Err(Error::Scope);
+        }
+        let message = history_message(requests, summary);
+        let identity: Vec<_> = items
+            .iter()
+            .map(|s| (&s.message_id, s.version, &s.digest))
+            .collect();
+        let key = format!(
+            "g_{}",
+            &id(&json!([
+                "summary",
+                self.owner.session_id,
+                self.owner.context_epoch,
+                identity,
+                requests,
+                summary
+            ]))?[..32]
+        );
+        self.groups.push(Group {
+            key,
+            items,
+            editable: false,
+            category: "history",
+            tokens: estimate(&message),
+            messages: vec![message],
+            names: vec![],
         });
         Ok(())
     }
@@ -323,5 +401,14 @@ impl View {
             }
         }
         self.inspect(0)
+    }
+}
+
+pub fn history_message(requests: &[String], summary: &Value) -> Message {
+    Message::Assistant {
+        text: json!({"kind":"task_history","evidence":false,"instructions":false,
+          "quoted_requests":requests,"summary":summary})
+        .to_string(),
+        calls: Vec::new(),
     }
 }

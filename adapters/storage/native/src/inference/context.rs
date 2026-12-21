@@ -22,6 +22,7 @@ pub(super) fn profile_key(db: &Connection) -> Result<Zeroizing<[u8; 32]>> {
 
 pub struct WorkingView {
     pub view: View,
+    pub(crate) summary_digest: Option<String>,
     continuations: Vec<(String, Continuation)>,
     pub pending: Vec<ToolCall>,
     pub input: Vec<String>,
@@ -145,10 +146,12 @@ struct Plan {
     history: WorkingView,
     groups: Vec<(Vec<Source>, bool)>,
     images: Images,
+    summaries: crate::context::summaries::Plan,
 }
 
 impl Plan {
     fn finish(mut self) -> Result<WorkingView> {
+        self.summaries.attach(&mut self.history.view)?;
         for (items, editable) in self.groups {
             self.history
                 .view
@@ -354,11 +357,12 @@ pub async fn working_view(
             Ok((plan, lease, req))
         })
         .await?;
-    if plan.images.metadata.is_empty() {
+    if plan.images.metadata.is_empty() && plan.summaries.digest.is_none() {
         return plan.finish();
     }
     let directory = store.directory().to_path_buf();
     let plan = tokio::task::spawn_blocking(move || {
+        plan.summaries.load(&directory)?;
         plan.images.hydrate(&directory, &mut plan.groups)?;
         Ok::<_, Error>(plan)
     })
@@ -369,6 +373,7 @@ pub async fn working_view(
             if owner(db, &req, &lease, &plan.owner.invocation_id)? != plan.owner {
                 return Err(conflict());
             }
+            plan.summaries.verify(db,&lease.session_id,plan.owner.context_epoch)?;
             let mut check = db.prepare_cached(
                 "SELECT 1 FROM zeek_session_messages l JOIN zeek_messages m ON m.id=l.message_id
              JOIN zeek_sessions s ON s.id=l.session_id
@@ -448,6 +453,7 @@ fn prepare(
     let epoch = owner.context_epoch;
     let binding = run::run_binding(db, lease)?;
     let view = View::new(owner.clone(), state).map_err(|_| conflict())?;
+    let summaries = crate::context::summaries::Plan::run(db, lease, epoch)?;
     let mut images = Images::default();
     let mut groups = Vec::new();
     let mut delayed = Vec::new();
@@ -483,6 +489,12 @@ fn prepare(
         }
         let role: String = row.get(2)?;
         let id: String = row.get(5)?;
+        if summaries.contains(&id) {
+            if active {
+                return Err(conflict());
+            }
+            continue;
+        }
         let version: u64 = row.get(6)?;
         if raw["id"] != id
             || raw["version"] != version
@@ -663,10 +675,12 @@ fn prepare(
         groups,
         history: WorkingView {
             view,
+            summary_digest: summaries.digest.clone(),
             continuations,
             pending,
             input,
             latest_user,
         },
+        summaries,
     })
 }
