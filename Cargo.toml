@@ -13,6 +13,7 @@ members = [
     "apps/server",
     "apps/supervisor",
     "core/context/native",
+    "core/coordination/native",
     "core/domain/native",
     "core/kernel/native",
     "core/models",
@@ -66,3 +67,4 @@ zeekagent-models = { path = "adapters/models/native" }
 zeekagent-model-api = { path = "core/models" }
 zeekagent-storage = { path = "adapters/storage/native" }
 zeekagent-api = { path = "adapters/api/native" }
+zeekagent-coordination = { path = "core/coordination/native" }

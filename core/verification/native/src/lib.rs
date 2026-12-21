@@ -23,4 +23,4 @@ pub use decision::{Attempt, Decision, Next, ReviewHistory, decide_review};
 pub use inspection::{Citation, SourceQuote, locate_quote};
 pub use measurement::{Measurement, named_measurement, reuse_measurement};
 pub use report::{SourceBinding, citation_patch, parse_submission, submission_schema};
-pub use requirements::Requirements;
+pub use requirements::{Requirements, portions, substantive};

@@ -3318,6 +3318,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeekagent-coordination"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "zeekagent-domain",
+ "zeekagent-verification",
+]
+
+[[package]]
 name = "zeekagent-credentials"
 version = "0.1.0"
 dependencies = [

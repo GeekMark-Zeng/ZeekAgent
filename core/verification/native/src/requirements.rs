@@ -30,12 +30,12 @@ static CONNECTIVE: LazyLock<Regex> = LazyLock::new(|| {
 )).unwrap()
 });
 
-fn substantive(text: &str) -> bool {
+pub fn substantive(text: &str) -> bool {
     let inner = text.trim_matches(|c: char| !c.is_alphanumeric());
     !inner.is_empty() && !CONNECTIVE.is_match(inner)
 }
 
-fn portions(text: &str) -> Result<Vec<(usize, usize, String)>> {
+pub fn portions(text: &str) -> Result<Vec<(usize, usize, String)>> {
     if text.is_empty() || text.len() > 1024 * 1024 || text.contains('\0') {
         return Err(Error::Plan);
     }
