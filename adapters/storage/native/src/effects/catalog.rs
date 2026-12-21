@@ -227,6 +227,8 @@ fn unknown(db: &Connection, req: &Call) -> Result<Reply> {
 
 pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     match req.operation.as_str() {
+        "decideApproval" => super::approvals::decide(db, req),
+        "revokeGrant" => super::approvals::revoke(db, req),
         "listRunUnknownOperations" | "getRunUnknownOperation" => unknown(db, req),
         "listRunOperations" | "listJobOperations" => page(db, req, "operation"),
         "listApprovals" => approval_page(db, req),

@@ -20,6 +20,24 @@ fn reference(run: &Run, id: &str) -> Value {
 }
 
 pub(super) fn read(db: &Connection, run: &Run, full: bool) -> Result<Option<Value>> {
+    walk(db, run, full, None)
+}
+
+pub(super) fn by_id(db: &Connection, run: &Run, id: &str) -> Result<Value> {
+    if !db
+        .prepare_cached("SELECT 1 FROM zeek_run_checkpoints WHERE run_id=? AND checkpoint_id=?")?
+        .exists([&run.id, id])?
+    {
+        return Err(Error::new(
+            410,
+            "checkpoint_expired",
+            "The checkpoint is no longer retained.",
+        ));
+    }
+    walk(db, run, true, Some(id))?.ok_or_else(Error::missing)
+}
+
+fn walk(db: &Connection, run: &Run, full: bool, target: Option<&str>) -> Result<Option<Value>> {
     let mut next = run.snapshot["checkpoint_ref"].clone();
     if next.is_null() {
         if run.snapshot["checkpoint_sync"] != "unverified"
@@ -89,7 +107,7 @@ pub(super) fn read(db: &Connection, run: &Run, full: bool) -> Result<Option<Valu
         {
             return Err(broken());
         }
-        if head.is_none() {
+        if head.is_none() && target.is_none_or(|id| record["reference"]["checkpoint_id"] == id) {
             record["digest"] = json!(hash);
             head = Some(record);
         }
@@ -116,9 +134,18 @@ pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value)
         ));
     }
     let previous = read(db, &run, false)?;
+    let revision = super::change_record::pin(db, &run)?;
+    let verification = crate::verification::checkpoint(db, &run.id)?;
+    let journal = super::recovery::watermark(db, &run)?;
+    let authority = super::permission_revision(db, &run.session)?;
     if let Some(latest) = &previous
         && latest["generation"] == run.generation
         && latest["state"] == state
+        && latest["verification"] == verification
+        && latest["journal_digest"] == journal
+        && latest["permission_revision"] == authority
+        && latest["epoch"] == req.epoch
+        && latest["changes_revision"].as_str() == revision.as_deref()
         && latest["pending_input_ids"] == run.snapshot["pending_input_ids"]
         && latest["pending_approval_ids"] == run.snapshot["pending_approval_ids"]
     {
@@ -140,10 +167,12 @@ pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value)
     let mut record = json!({
         "format":FORMAT,"reference":reference,"parent":parent,"step":step,"run_id":run.id,
         "session_id":run.session,"turn_id":run.turn,"generation":run.generation,"created_at":req.now,
+        "changes_revision":revision,"journal_digest":journal,"permission_revision":authority,"epoch":req.epoch,
         "pending_input_ids":run.snapshot["pending_input_ids"],
         "pending_approval_ids":run.snapshot["pending_approval_ids"]
     });
     record["state"] = state;
+    record["verification"] = verification;
     let hash = digest(&record)?;
     db.execute(
         "INSERT INTO zeek_run_checkpoints(checkpoint_id,run_id,generation,thread_id,parent_id,config_digest,
@@ -151,6 +180,7 @@ pub fn save_checkpoint(db: &Connection, req: &Call, lease: &Lease, state: Value)
         params![id,run.id,run.generation,run.thread,run.snapshot["checkpoint_ref"]["checkpoint_id"].as_str(),
              field(&run.snapshot,"config_digest")?,hash,req.now,record.to_string()]
     )?;
+    super::history::publish(db, &run, &record)?;
     run.snapshot["checkpoint_ref"] = reference.clone();
     run.snapshot["checkpoint_sync"] = json!("confirmed");
     run.save(db, req)?;

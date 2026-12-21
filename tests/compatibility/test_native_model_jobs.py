@@ -125,10 +125,11 @@ def test_whole_provider_probe_respects_shorter_service_limit(tmp_path):
     with local_model(delayed) as (endpoint, _):
         with native_client(directory) as client:
             model = provider(client, endpoint)
+            settings = client.get(API + "/service/settings").raise_for_status()
             client.patch(
                 API + "/service/settings",
                 json={"limits": {"tool_timeout_seconds": 1}},
-                headers={"If-Match": '"1"', "Idempotency-Key": "change-limit"},
+                headers={"If-Match": settings.headers["ETag"], "Idempotency-Key": "change-limit"},
             ).raise_for_status()
         with native_client(directory) as client:
             job = post(client, f"/providers/{model['id']}/tests", {}, status=202)
@@ -150,7 +151,9 @@ def test_probe_preserves_each_wire_receipt_even_when_the_last_document_is_invali
         job = post(client, f"/providers/{model['id']}/tests", {}, status=202)
         done = wait_job(client, job)
         assert done["status"] == "failed", done
-    with closing(sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(
+        sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)
+    ) as db:
         rows = db.execute(
             "SELECT ordinal,request_digest,receipt_json FROM zeek_model_requests ORDER BY ordinal"
         ).fetchall()
@@ -181,17 +184,28 @@ def test_router_and_selected_model_each_retain_their_own_admission(tmp_path):
             "integration_id": "chatkalibr",
             "sdk_runtime_ref": "sdk_" + "a" * 64,
             "model_profiles": model["definition"]["model_profiles"],
-            "kalibr": {"tenant_id": "tenant-a", "goal": "fixed", "paths": {"one": "controlled/fixture"}},
+            "kalibr": {
+                "tenant_id": "tenant-a",
+                "goal": "fixed",
+                "paths": {"one": "controlled/fixture"},
+            },
         }
-        root = post(client, "/providers", {"definition": definition, "enabled": True, "write_scope": {"scope": "user"}})
+        root = post(
+            client,
+            "/providers",
+            {"definition": definition, "enabled": True, "write_scope": {"scope": "user"}},
+        )
         job = post(client, f"/providers/{root['id']}/tests", {}, status=202)
         done = wait_job(client, job)
         assert done["status"] == "succeeded", done
         assert done["result"]["valid"]
         assert len(calls) == len(decisions) == 2
         assert all("messages" not in body for _, _, body in decisions)
-    with closing(sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(
+        sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)
+    ) as db:
         rows = db.execute(
-            "SELECT provider_id,ordinal FROM zeek_model_requests WHERE receipt_json IS NOT NULL ORDER BY rowid"
+            "SELECT provider_id,ordinal FROM zeek_model_requests "
+            "WHERE receipt_json IS NOT NULL ORDER BY rowid"
         ).fetchall()
         assert rows == [(root["id"], 0), (model["id"], 128), (root["id"], 1), (model["id"], 129)]

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use zeekagent_security::PermissionLevel;
 #[path = "captures.rs"]
 mod captures;
-pub use captures::{CaptureStage, capture_target, complete_capture};
+pub use captures::{CaptureStage, capture_target, complete_capture, verify_current_capture};
 
 use super::{JobLease, complete_job, conflict, field, validate_job_lease};
 use crate::{
@@ -57,7 +57,7 @@ pub fn copy_target(db: &Connection, req: &Call, lease: &JobLease) -> Result<Copy
     let copy_id = field(&lease.payload, "working_copy_id")?;
     let mut q=db.prepare_cached(
         "SELECT w.id,s.id,c.id,json_extract(c.snapshot_json,'$.base_snapshot_id'),
-            w.canonical_root,w.root_identity,s.permission_level,s.version,c.version,w.version,s.execution_mode
+            w.canonical_root,w.root_identity,s.permission_level,s.permission_revision,c.version,w.version,s.execution_mode
          FROM zeek_working_copies c JOIN zeek_workspaces w ON w.id=c.workspace_id
          JOIN zeek_sessions s ON s.id=c.session_id AND s.workspace_id=w.id AND s.working_copy_id=c.id
          JOIN zeek_workspace_job_owners x ON x.job_id=c.job_id AND x.workspace_id=w.id
@@ -122,7 +122,7 @@ pub struct PreparedCopy {
     changes: Vec<String>,
 }
 
-fn path_key(path: &str) -> Result<String> {
+pub(super) fn path_key(path: &str) -> Result<String> {
     if path.is_empty()
         || path.contains(['\\', ':', '\0'])
         || path.split('/').any(|part| {

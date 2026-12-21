@@ -80,6 +80,8 @@ impl Reservation {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct NewCredential {
     pub id: String,
     pub kind: Kind,

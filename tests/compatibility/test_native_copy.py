@@ -12,7 +12,8 @@ from tests.api.contracts import assert_design_schema
 from tests.compatibility.native_service import begin, local_model, native_client, provider, resource
 
 pytestmark = pytest.mark.skipif(
-    os.environ.get("ZEEK_NATIVE_HTTP") != "1" or os.name != "nt", reason="Build the native Windows service first."
+    os.environ.get("ZEEK_NATIVE_HTTP") != "1" or os.name != "nt",
+    reason="Build the native Windows service first.",
 )
 
 
@@ -20,11 +21,13 @@ def test_baseline_excludes_service_state_and_preserves_exact_bytes_across_restar
     project = tmp_path / "project"
     private = project / ".zeek"
     private.mkdir(parents=True)
-    (private / "config.yaml").write_text("internal", encoding="utf8")
+    (private / "config.yaml").write_text("settings: {}\n# internal\n", encoding="utf8")
     (project / ".env").write_text("private", encoding="utf8")
     (project / "readme.md").write_bytes(b"first\r\n")
     directory = tmp_path / "data"
-    answer = {"choices": [{"message": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}]}
+    answer = {
+        "choices": [{"message": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}]
+    }
     with local_model(lambda *_: answer) as (endpoint, _):
         with native_client(directory) as client:
             provider(client, endpoint)
@@ -39,8 +42,12 @@ def test_baseline_excludes_service_state_and_preserves_exact_bytes_across_restar
         (project / "readme.md").write_text("second", encoding="utf8")
         with native_client(directory) as client:
             assert resource(client, path)["base_snapshot_id"] == baseline["base_snapshot_id"]
-    with closing(sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)) as db:
-        raw = db.execute("SELECT snapshot_json FROM zeek_snapshots WHERE id=?", (baseline["base_snapshot_id"],)).fetchone()
+    with closing(
+        sqlite3.connect((directory / "native.sqlite3").as_uri() + "?mode=ro", uri=True)
+    ) as db:
+        raw = db.execute(
+            "SELECT snapshot_json FROM zeek_snapshots WHERE id=?", (baseline["base_snapshot_id"],)
+        ).fetchone()
         assert raw
         metadata = json.loads(raw[0])
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

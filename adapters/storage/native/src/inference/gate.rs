@@ -174,6 +174,9 @@ impl Authority for Gate {
 
     async fn admit(&self, a: &Access<'_>, revision: u64) -> GateResult<()> {
         self.validate(a)?;
+        crate::configuration::refresh(&self.store, a.invocation.workspace_id.as_deref())
+            .await
+            .map_err(refused)?;
         let scope = self.scope.clone();
         let binding = a.binding.clone();
         let root = self.binding.clone();

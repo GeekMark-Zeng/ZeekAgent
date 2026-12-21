@@ -1,25 +1,35 @@
 //! Execution journals share the store's single transaction owner. No I/O
 //! other than SQLite is performed while a worker claims or settles work.
 mod approvals;
+mod change_record;
+mod changes;
 mod checkpoints;
+mod comparison;
 mod control;
 mod copies;
+mod git;
+mod history;
 mod inputs;
 mod job_control;
 mod job_workers;
 mod jobs;
 mod journal;
 mod queue;
+mod recovery;
 mod runs;
 mod streams;
 mod usage;
 
+pub use change_record::{notify_changes, recorded_changes};
+pub use changes::{CHANGE_READS, read_changes};
 pub use checkpoints::{checkpoint, save_checkpoint};
+pub(crate) use comparison::ChangeDocuments;
 pub use control::{apply, recover, recover_worker, resume_approved};
 pub use copies::{
     CaptureStage, CopyReceiver, CopyTarget, PreparedCopy, capture_target, complete_capture,
-    complete_copy, copy_target, prepare_copy,
+    complete_copy, copy_target, prepare_copy, verify_current_capture,
 };
+pub use git::{GIT_READS, GitRunner, read_git};
 pub use inputs::{Boundary, boundary};
 pub use job_control::{recover_jobs, resume_approved_job, wait_job_approval};
 pub use job_workers::{claim_job, complete_job, complete_title, job_ready, validate_job_lease};
@@ -41,6 +51,13 @@ use serde_json::Value;
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 pub const OPERATIONS: &[&str] = &[
+    "getWorkspaceGitChanges",
+    "getWorkspaceGitDiff",
+    "listCheckpoints",
+    "getCheckpointDetails",
+    "getRunChanges",
+    "getSessionFileChanges",
+    "getRunChangeDiff",
     "resumeJob",
     "submitRunInput",
     "cancelRun",
@@ -54,6 +71,8 @@ pub const OPERATIONS: &[&str] = &[
 
 pub fn handle(db: &Connection, req: &Call) -> Result<crate::Reply> {
     match req.operation.as_str() {
+        "listCheckpoints" => history::list(db, req),
+        "getCheckpointDetails" => history::details(db, req),
         "resumeJob" => job_control::resume(db, req),
         "submitRunInput" => inputs::submit(db, req),
         "cancelRun" => control::cancel(db, req),
@@ -75,6 +94,13 @@ pub fn handle(db: &Connection, req: &Call) -> Result<crate::Reply> {
 
 fn conflict(reason: &str) -> Error {
     Error::new(409, "dependency_conflict", reason)
+}
+
+pub fn permission_revision(db: &Connection, session_id: &str) -> Result<u64> {
+    crate::conversations::require_session(db, session_id, true)?;
+    Ok(db.prepare_cached(
+        "SELECT permission_revision FROM zeek_sessions WHERE id=? AND archived_at IS NULL AND deleted_at IS NULL"
+    )?.query_row([session_id],|r|r.get(0))?)
 }
 
 fn transaction(db: &Connection, req: &Call) -> Result<()> {

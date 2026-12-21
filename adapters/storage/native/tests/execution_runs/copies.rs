@@ -11,7 +11,7 @@ fn digest(data: &[u8]) -> String {
     format!("sha256:{}", hex::encode(Sha256::digest(data)))
 }
 
-async fn register(svc: &Fixture<'_>, name: &str) -> Result<Value> {
+pub(super) async fn register(svc: &Fixture<'_>, name: &str) -> Result<Value> {
     let path = svc.projects.join(name);
     std::fs::create_dir(&path).unwrap();
     let mut req = svc.command("createWorkspace");
@@ -21,7 +21,7 @@ async fn register(svc: &Fixture<'_>, name: &str) -> Result<Value> {
     Ok(result)
 }
 
-async fn capture(svc: &Fixture<'_>) -> Result<(JobLease, CopyTarget)> {
+pub(super) async fn capture(svc: &Fixture<'_>) -> Result<(JobLease, CopyTarget)> {
     svc.write(|db, req| {
         let lease = claim_job(db, req, "copy", &["working_copy"])?.ok_or_else(Error::missing)?;
         let target = copy_target(db, req, &lease)?;
@@ -30,13 +30,13 @@ async fn capture(svc: &Fixture<'_>) -> Result<(JobLease, CopyTarget)> {
     .await
 }
 
-async fn empty(svc: &Fixture<'_>, target: CopyTarget) -> Result<PreparedCopy> {
+pub(super) async fn empty(svc: &Fixture<'_>, target: CopyTarget) -> Result<PreparedCopy> {
     let manifest = json!({"schema_version":1,"directories":[],"files":[]});
     let hash = digest(&serde_json::to_vec(&manifest)?);
     prepare_copy(svc.store, target, manifest, &hash)?.finish()
 }
 
-async fn close(svc: &Fixture<'_>, job: JobLease, copy: PreparedCopy) -> Result<Value> {
+pub(super) async fn close(svc: &Fixture<'_>, job: JobLease, copy: PreparedCopy) -> Result<Value> {
     svc.write(move |db, req| complete_copy(db, req, &job, &copy))
         .await
 }
@@ -228,14 +228,14 @@ async fn control_directories_are_never_exposed_as_project_outputs() {
     .await
 }
 
-async fn activate(svc: &Fixture<'_>) -> Result<Lease> {
+pub(super) async fn activate(svc: &Fixture<'_>) -> Result<Lease> {
     register(svc, "project").await?;
     let (job, target) = capture(svc).await?;
     close(svc, job, empty(svc, target).await?).await?;
     svc.lease().await
 }
 
-async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Result<String> {
+pub(super) async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Result<String> {
     use zeekagent_storage::effects::{self, Owner, Plan};
     let own = lease.clone();
     let name = key.to_owned();
@@ -264,7 +264,7 @@ async fn begin_op(svc: &Fixture<'_>, lease: &Lease, key: &str) -> Result<String>
     .await
 }
 
-async fn point(
+pub(super) async fn point(
     svc: &Fixture<'_>,
     lease: &Lease,
     id: &str,
@@ -344,4 +344,95 @@ async fn an_operation_can_only_compare_its_own_before_and_after_objects() {
         Ok(())
     })
     .await
+}
+
+#[tokio::test]
+async fn publishing_a_title_during_a_command_preserves_the_capture_authority() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let op = begin_op(svc, &lease, "edit").await?;
+        point(svc, &lease, &op, false, b"before\n").await?;
+        svc.write(|db, req| {
+            let title = claim_job(db, req, "title", &["session_title"])?.unwrap();
+            execution::complete_title(db, req, &title, "Generated", None)?;
+            Ok(())
+        })
+        .await?;
+        let after = point(svc, &lease, &op, true, b"after\n").await?;
+        assert_eq!(after["changed_count"], 1);
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn temporary_permission_changes_invalidate_captures_even_after_restore() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let op = begin_op(svc, &lease, "edit").await?;
+        point(svc, &lease, &op, false, b"before\n").await?;
+        let id = lease.session_id.clone();
+        svc.write(move |db, req| {
+            for level in ["workspace_readonly", "workspace_full"] {
+                let mut edit = Call::new("patchSession");
+                edit.epoch = req.epoch.clone();
+                edit.path.insert("session_id".into(), id.clone());
+                edit.version = Some(db.query_row(
+                    "SELECT version FROM zeek_sessions WHERE id=?",
+                    [&id],
+                    |r| r.get(0),
+                )?);
+                edit.body = json!({"permission_level":level});
+                conversations::handle(db, &edit)?;
+            }
+            Ok(())
+        })
+        .await?;
+        assert!(point(svc, &lease, &op, true, b"after\n").await.is_err());
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_current_verification_capture_requires_the_same_lease_and_retention_pin() {
+    use execution::{CaptureStage, capture_target, complete_capture, verify_current_capture};
+    use zeekagent_storage::effects::Owner;
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let first = lease.clone();
+        let target = svc
+            .write(move |db, req| {
+                capture_target(db, req, Owner::Run(&first), CaptureStage::Current)
+            })
+            .await?;
+        let prepared = empty(svc, target).await?;
+        let own = lease.clone();
+        let id = svc
+            .write(move |db, req| {
+                let capture = complete_capture(db, req, Owner::Run(&own), &prepared)?;
+                let id = capture["snapshot_id"].as_str().unwrap();
+                verify_current_capture(db, req, Owner::Run(&own), id)?;
+                Ok(id.to_owned())
+            })
+            .await?;
+        let op = begin_op(svc, &lease, "other").await?;
+        let prior = point(svc, &lease, &op, false, b"before").await?;
+        svc.write(move |db, req| {
+            assert!(
+                verify_current_capture(
+                    db,
+                    req,
+                    Owner::Run(&lease),
+                    prior["snapshot_id"].as_str().unwrap()
+                )
+                .is_err()
+            );
+            db.execute("DELETE FROM zeek_retention_pins WHERE target_id=?", [&id])?;
+            assert!(verify_current_capture(db, req, Owner::Run(&lease), &id).is_err());
+            Ok(())
+        })
+        .await
+    })
+    .await;
 }

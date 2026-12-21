@@ -149,7 +149,7 @@ async fn applied_steering_events_name_the_generation_that_received_the_input() {
 #[tokio::test]
 async fn preserved_generation_does_not_preserve_an_obsolete_verification_decision() {
     setup(async |svc| {
-        svc.start("Steer", None, true).await?;
+        svc.start("Hello", None, false).await?;
         let lease = svc.lease().await?;
         let actor = lease.clone();
         svc.write(move |db, req| {
@@ -157,13 +157,13 @@ async fn preserved_generation_does_not_preserve_an_obsolete_verification_decisio
                 db,
                 req,
                 &actor,
-                "verified",
-                "review-1",
-                json!({"criteria":["one"]}),
+                "not_required",
+                "intent-1",
+                json!({"kind":"conversation"}),
             )
         })
         .await?;
-        svc.post(steer(svc, &lease.run, "New scope"), "first")
+        svc.post(steer(svc, &lease.run, "How are you?"), "first")
             .await?;
         let consumed = consume(svc, &lease, true).await?;
         assert_eq!(consumed.lease.generation, lease.generation);
@@ -180,9 +180,9 @@ async fn preserved_generation_does_not_preserve_an_obsolete_verification_decisio
                 db,
                 req,
                 &actor,
-                "verified",
-                "review-2",
-                json!({"criteria":["one","two"]}),
+                "not_required",
+                "intent-2",
+                json!({"kind":"conversation"}),
             )
         })
         .await?;
@@ -290,4 +290,97 @@ async fn cancelling_a_ready_approval_withdraws_the_unused_grant() {
         Ok(())
     })
     .await
+}
+
+async fn upload(svc: &Fixture<'_>) -> Result<()> {
+    svc.write(|db, _| {
+        for (id, media) in [("file", "text/plain"), ("image", "image/png")] {
+            let item = json!({"id":id,"media_type":media,"status":"ready",
+              "origin":{"kind":"upload","purpose":"message","session_id":null}});
+            db.execute(
+                "INSERT INTO zeek_artifacts(id,snapshot_json) VALUES(?,?)",
+                params![id, item.to_string()],
+            )?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn attached_inputs_select_each_artifact_once_and_keep_explicit_image_detail() {
+    setup(async |svc| {
+        upload(svc).await?;
+        let mut start = svc.command("createSessionFromMessage");
+        start.body = json!({"workspace_id":null,"execution_mode":"trusted_local","input":{
+            "content_blocks":[{"type":"image","artifact_id":"image","detail":"high"}],
+            "attachments":["image","file"]}});
+        let run = svc.post(start, "first").await?.body;
+        let messages = snapshot(svc, run["run"]["run_id"].as_str().unwrap()).await?;
+        let blocks = messages["messages"][0]["content_blocks"]
+            .as_array()
+            .unwrap();
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0]["type"], "image");
+        assert_eq!(blocks[0]["data"]["detail"], "high");
+        assert_eq!(blocks[1]["type"], "artifact");
+        assert_eq!(blocks[1]["artifact_id"], "file");
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn applied_inputs_include_their_authorized_attachment() {
+    setup(async |svc| {
+        upload(svc).await?;
+        svc.start("Start", None, false).await?;
+        let lease = svc.lease().await?;
+        let mut change = steer(svc, &lease.run, "Read it");
+        change.body["input"]["attachments"] = json!(["file"]);
+        let input = svc.post(change, "next").await?.body;
+        consume(svc, &lease, false).await?;
+        let snapshot = snapshot(svc, &lease.run_id).await?;
+        let message = &snapshot["messages"][1];
+        assert_eq!(message["source_ids"][0], input["id"]);
+        assert_eq!(message["content_blocks"][1]["artifact_id"], "file");
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn cancelling_approval_closes_the_waiting_invocation_without_starting_an_effect() {
+    setup(async |svc| {
+        svc.start("Approval", None, false).await?;
+        let lease = svc.lease().await?;
+        let own = lease.clone();
+        let id = svc
+            .write(move |db, req| {
+                let spec = execution::InvocationSpec::main("main", "fixture/model");
+                let result = execution::begin_invocation(db, req, &own, &spec)?;
+                Ok(result.snapshot["id"].as_str().unwrap().to_owned())
+            })
+            .await?;
+        let wait = wait_for_decision(svc, &lease).await?;
+        let reply = svc
+            .post(svc.command_for(&wait, "cancelRun", json!({})), "stop")
+            .await?;
+        assert_eq!(reply.body["status"], "cancelled");
+        svc.store
+            .read(move |db| {
+                assert_eq!(execution::get_invocation(db, &id)?["status"], "cancelled");
+                assert_eq!(
+                    db.query_row(
+                        "SELECT status FROM zeek_operations WHERE run_id=?",
+                        [lease.run_id],
+                        |r| r.get::<_, String>(0)
+                    )?,
+                    "not_started"
+                );
+                Ok(())
+            })
+            .await
+    })
+    .await;
 }

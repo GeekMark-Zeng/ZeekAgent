@@ -200,6 +200,10 @@ pub async fn execute_job(
             (work.await,true)
         }
     };
+    let sources_valid = reply.is_err()
+        || crate::configuration::refresh(&store, inv.workspace_id.as_deref())
+            .await
+            .is_ok();
     store
         .write(move |db| {
             let mut req = Call::new("settleModelJob");
@@ -215,7 +219,7 @@ pub async fn execute_job(
                         effects::Outcome::Succeeded,
                         json!({"exchanges":out.receipts.len()}),
                     )?;
-                    if providers::load_job_binding(db, &lease.payload).is_err()
+                    if !sources_valid || providers::load_job_binding(db, &lease.payload).is_err()
                         || !gate::authorized_at_delivery(db,&inv,&binding,purpose)? {
                         return finish_failure(
                             db,

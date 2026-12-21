@@ -2,6 +2,7 @@ mod atomic;
 mod files;
 mod guard;
 mod job;
+mod launch;
 mod observe;
 mod paths;
 mod policy;
@@ -299,11 +300,20 @@ impl PreparedCommand {
         if stop.is_cancelled() {
             return Err(Error::Cancelled);
         }
+        let validation = self.snapshot.as_ref().and_then(|_| {
+            launch::Monitor::attach(
+                &process,
+                &self.scope.workspace.path,
+                &image.binary.path,
+                &self.request.arguments,
+            )
+        });
         let result = observe::resume(
             process,
             self.request.timeout,
             self.request.output_limit,
             stop,
+            validation,
         )?;
         if let Some(snapshot) = &self.snapshot {
             snapshot
@@ -319,6 +329,7 @@ impl PreparedCommand {
             },
             stdout: result.stdout,
             stderr: result.stderr,
+            launches: result.launches,
         })
     }
 }

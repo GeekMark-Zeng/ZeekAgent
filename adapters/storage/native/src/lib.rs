@@ -2,16 +2,18 @@
 #![forbid(unsafe_code)]
 
 pub mod artifacts;
+pub mod configuration;
 pub mod conversations;
 mod cursor;
 pub mod effects;
 mod error;
 pub mod events;
-pub mod inference;
 pub mod execution;
+pub mod inference;
 mod profile;
 pub mod providers;
 pub mod settings;
+pub mod verification;
 
 pub fn visible_run(db: &rusqlite::Connection, id: &str) -> Result<()> {
     use rusqlite::OptionalExtension;

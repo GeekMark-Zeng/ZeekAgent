@@ -159,6 +159,23 @@ async fn profile_access(store: &Store, reference: String) -> Result<()> {
 }
 
 #[tokio::test]
+async fn revoking_a_source_file_invalidates_access_without_opening_the_configuration_page() {
+    isolated(async |store, _| {
+        provider(store, None, "live", "create").await?;
+        std::fs::write(store.directory().join("config.yaml"), "providers: {}\n").unwrap();
+        assert!(profile_access(store, "live/model".into()).await.is_err());
+        assert!(
+            store
+                .read(|db| providers::load_binding(db, None, "live/model"))
+                .await
+                .is_err()
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
 async fn only_an_explicit_named_cloud_profile_is_eligible_and_no_credential_is_recorded() {
     isolated(async |store,root|{
         let path=root.join("credentials");

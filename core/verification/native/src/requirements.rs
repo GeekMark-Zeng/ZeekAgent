@@ -1,0 +1,310 @@
+//! Establish ownership and the original text before a reviewer sees any test
+//! expectations. Intent may add criteria, never replace an original passage.
+use crate::{Coverage, Criterion, Error, Kind, Passage, Result, Strategy, Viewport, digest, token};
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Requirements {
+    pub owner: String,
+    pub original: BTreeMap<String, String>,
+    pub passages: Vec<Passage>,
+    pub criteria: Vec<Criterion>,
+    pub coverage: Vec<Coverage>,
+    pub requires_independent: bool,
+    pub requires_process: bool,
+    pub automatic: bool,
+    pub max_repairs: u8,
+    pub cli_entry: Option<String>,
+    pub post_recovery_write: BTreeSet<String>,
+}
+
+static CONNECTIVE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+    r"(?i)^(?:and|or|also|then|and then|but|as well as|plus|with|",
+    r"\u5e76(?:\u4e14)?|\u548c|\u4ee5\u53ca|\u4e0e|\u6216(?:\u8005)?|\u7136\u540e|\u540c\u65f6|\u8fd8\u6709)$"
+)).unwrap()
+});
+
+fn substantive(text: &str) -> bool {
+    let inner = text.trim_matches(|c: char| !c.is_alphanumeric());
+    !inner.is_empty() && !CONNECTIVE.is_match(inner)
+}
+
+fn portions(text: &str) -> Result<Vec<(usize, usize, String)>> {
+    if text.is_empty() || text.len() > 1024 * 1024 || text.contains('\0') {
+        return Err(Error::Plan);
+    }
+    let mut result = Vec::new();
+    let mut offset = 0;
+    let mut span = String::new();
+    let mut iter = text.chars().peekable();
+    let mut code = false;
+    let mut count = 0;
+    while let Some(c) = iter.next() {
+        span.push(c);
+        count += 1;
+        if c == '`' {
+            code = !code
+        }
+        if !code
+            && (matches!(
+                c,
+                '\n' | '\r' | '\u{3002}' | '\u{ff1b}' | '\u{ff01}' | '\u{ff1f}' | ';'
+            ) || matches!(c, '.' | '?' | '!') && iter.peek().is_some_and(|c| c.is_whitespace()))
+            || count >= 1800 && c.is_whitespace()
+            || count == 1950
+            || iter.peek().is_none()
+        {
+            let inner = span.trim();
+            if substantive(inner) {
+                let start = offset + span.chars().take_while(|c| c.is_whitespace()).count();
+                result.push((start, start + inner.chars().count(), inner.to_owned()));
+                if result.len() > 256 {
+                    return Err(Error::Limit);
+                }
+            }
+            span.clear();
+            offset += count;
+            count = 0;
+        }
+    }
+    if result.is_empty() {
+        return Err(Error::Plan);
+    }
+    Ok(result)
+}
+
+static DATA: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+    r"(?i)\b(?:database|sqlite|ledgers?|transactions?|idempoten(?:t|cy)|concurren(?:t|cy)|balances?|",
+    r"data integrity|inventory|import and export|referential integrity)\b|",
+    r"\u6570\u636e\u5e93|\u8d26\u672c|\u4e8b\u52a1|\u5e42\u7b49|\u6570\u636e\u5b8c\u6574|\u5e76\u53d1|",
+    r"\u5e93\u5b58|\u4f59\u989d|\u91d1\u989d"
+)).unwrap()
+});
+static RISK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+    r"(?i)\b(?:security|authorization|migration|isolation|permissions?|credentials?|authentication|",
+    r"recovery|payments?|deployments?|sandbox)\b|\u6743\u9650|\u5b89\u5168|\u6062\u590d|\u8fc1\u79fb|",
+    r"\u9694\u79bb|\u6c99\u7bb1|\u652f\u4ed8|\u8ba4\u8bc1"
+)).unwrap()
+});
+static DOC: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+    r"(?i)^\s*(?:(?:update|write|edit|add|include|document)\s+(?:a |the )?)?(?:readme\b|documentation\b)|",
+    r"^(?:\u8865\u5145|\u63d0\u4f9b|\u7f16\u5199)?(?:readme\b|\u6587\u6863)"
+)).unwrap()
+});
+static RESTART: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+    r"(?i)restart|after reopening|survive reload|\u91cd\u542f|\u5237\u65b0\u540e|\u91cd\u65b0\u6253\u5f00"
+).unwrap()
+});
+
+impl Requirements {
+    pub fn for_turn(
+        input_id: &str,
+        text: &str,
+        owner: &str,
+        requires_process: bool,
+    ) -> Result<Self> {
+        if !token(owner) {
+            return Err(Error::Plan);
+        }
+        let mut policy = Self {
+            owner: owner.to_owned(),
+            automatic: true,
+            max_repairs: 2,
+            ..Default::default()
+        };
+        policy.extend_turn(input_id, text, requires_process)?;
+        Ok(policy)
+    }
+
+    pub fn extend_turn(
+        &mut self,
+        input_id: &str,
+        text: &str,
+        requires_process: bool,
+    ) -> Result<()> {
+        if !token(input_id) || self.original.contains_key(input_id) {
+            return Err(Error::Plan);
+        }
+        let rows = portions(text)?;
+        if rows.len() + self.passages.len() > 256 {
+            return Err(Error::Limit);
+        }
+        self.original.insert(input_id.into(), text.into());
+        self.requires_process |= requires_process;
+        self.requires_independent |=
+            requires_process && (DATA.is_match(text) || RISK.is_match(text));
+        for (start, end, body) in rows {
+            self.passages.push(Passage {
+                input_id: input_id.into(),
+                start,
+                end,
+                owner: self.owner.clone(),
+                requires_execution: requires_process && !DOC.is_match(&body),
+                work_item_id: None,
+                text: body,
+            });
+        }
+        Ok(())
+    }
+
+    /// Merge service decisions with the original text. Reapplying this method
+    /// on recovery is idempotent. Existing stronger obligations always win.
+    pub fn protect(&mut self, strategy: Strategy, rendered: bool) -> Result<()> {
+        if self.passages.is_empty() || !self.complete_originals() {
+            return Err(Error::Plan);
+        }
+        self.requires_independent |= strategy == Strategy::Goal;
+        if !self.requires_process {
+            return Ok(());
+        }
+        let data = self.original.values().any(|s| DATA.is_match(s));
+        for p in &self.passages {
+            if !p.requires_execution {
+                continue;
+            }
+            let persistent = RESTART.is_match(&p.text);
+            if persistent
+                && !self
+                    .criteria
+                    .iter()
+                    .any(|c| c.requirement == p.text && c.persistent)
+            {
+                self.criteria.push(Criterion {
+                    id: p.criterion_id(),
+                    requirement: p.text.clone(),
+                    kind: Kind::Behavior,
+                    viewport: Viewport::Any,
+                    persistent: true,
+                });
+            }
+        }
+        if data && !self.criteria.iter().any(|c| c.kind == Kind::DataSemantics) {
+            let text = concat!(
+                "Reject semantically invalid values of correct primitive types and accept ",
+                "valid boundaries through the real input path. Cover applicable calendar validity, ",
+                "numeric ranges and exact aggregates; parsing alone is not semantic validity."
+            );
+            let id = digest(&json!({"requirement":text,"kind":"data_semantics",
+                "viewports":[],"persistent":false,"viewport":"any"}));
+            self.criteria.push(Criterion {
+                id: format!("criterion:{}", &id[7..]),
+                requirement: text.into(),
+                kind: Kind::DataSemantics,
+                viewport: Viewport::Any,
+                persistent: false,
+            });
+        }
+        if data {
+            self.require("input_types","Check wrong input types and accepted boundary values, including types retained by the next action.",false,false);
+            self.require("entity_identity","Distinguish entity collisions from repeated references. Verify that IDs remain unambiguous during creation, import and update. If inapplicable, inspect the original source.",false,true);
+            self.require("relationship_integrity","Verify identity, totals and multiplicity for repeated, shared or dangling links. Check persistence and the next dependent action or cite the absence of such relationships.",false,true);
+            self.require("accepted_transition","Exercise a valid boundary through the actual entry, perform a dependent action and check resulting totals and saved state.",rendered,false);
+            self.require("failure_recovery","Check that a failed change does not partially commit or falsely succeed. Perform the next valid operation, reopen persisted data and check consistency.",false,false);
+            if strategy == Strategy::Goal {
+                self.require("independent_composition","Independently derive a high-risk combination from the public contract before reading the tests. Calculate the expected result independently and cite a distinct assertion.",rendered,false);
+            }
+        }
+        let backup = self.criteria.iter().any(|c| c.kind == Kind::BackupRestore);
+        if rendered && (backup || data && self.criteria.iter().any(|c| c.persistent)) {
+            self.require("saved_backup_recovery","Export populated data, corrupt the stored JSON, reload and prove unreadable bytes are protected. Import the exact backup and verify recovery immediately and after reopening.",true,!backup);
+        }
+        if self.criteria.len() > 40 {
+            return Err(Error::Limit);
+        }
+        Ok(())
+    }
+
+    fn require(&mut self, id: &str, requirement: &str, browser: bool, inspection: bool) {
+        if let Some(prior) = self.coverage.iter_mut().find(|v| v.id == id) {
+            prior.browser_required |= browser;
+            prior.inspection_allowed &= inspection;
+        } else {
+            self.coverage.push(Coverage {
+                id: id.into(),
+                requirement: requirement.into(),
+                browser_required: browser,
+                inspection_allowed: inspection,
+            });
+        }
+    }
+
+    pub fn complete_originals(&self) -> bool {
+        self.original.iter().all(|(input, text)| {
+            let mut spans = self
+                .passages
+                .iter()
+                .filter(|p| p.input_id == *input)
+                .collect::<Vec<_>>();
+            spans.sort_by_key(|p| p.start);
+            let mut end = 0;
+            let characters = text.chars().collect::<Vec<_>>();
+            for p in spans {
+                if !p.valid(&self.original, &self.owner)
+                    || p.start < end
+                    || substantive(&characters[end..p.start].iter().collect::<String>())
+                {
+                    return false;
+                }
+                end = p.end;
+            }
+            !substantive(&characters[end..].iter().collect::<String>())
+        })
+    }
+}
+
+static EXECUTION:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+    r"(?i)\b(?:implement|develop|execute|build|test|run|exercise|replay|benchmark|deploy)\b|",
+    r"\u4ece\u96f6|\u5b9e\u73b0|\u5f00\u53d1|\u8fd0\u884c|\u5b9e\u6d4b|\u8dd1\u4e00|\u6d4b\u8bd5|",
+    r"\u56de\u653e|\u57fa\u51c6|\u9a8c\u8bc1\u884c\u4e3a"
+)).unwrap());
+
+static INSPECTION:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+    r"(?i)read.only|do not (?:run|execute|change|modify)|without (?:running|executing|changing)|",
+    r"\u53ea\u8bfb|\u4ec5\u9605\u8bfb|\u4e0d\u4fee\u6539|\u4e0d\u6267\u884c|\u65e0\u9700\u8fd0\u884c"
+)).unwrap());
+
+impl Requirements {
+    /// A new execution is never authorized by this flag. Code edits and
+    /// observed executions are separate, authoritative reasons for checking.
+    pub fn requests_execution(text:&str)->bool {
+        if !EXECUTION.is_match(text) {return false}
+        if !INSPECTION.is_match(text){return true}
+        // Read-only execution can still be an explicit request.
+        static EXPLICIT:LazyLock<Regex>=LazyLock::new(||Regex::new(concat!(
+            r"(?i)\b(?:run|execute|replay) (?:a |the |all )?(?:tests?|checks?|benchmark|browser)\b|",
+            r"\u5b9e\u9645\u8fd0\u884c|\u771f\u5b9e\u6d4f\u89c8\u5668|\u5b9e\u6d4b"
+        )).unwrap());
+        EXPLICIT.is_match(text)
+    }
+
+    pub fn select_entry(&mut self,changed:&BTreeSet<String>) {
+        if !self.requires_process || self.cli_entry.is_some(){return}
+        static CLI:LazyLock<Regex>=LazyLock::new(||Regex::new(
+            r"(?i)\bcli\b|command[ -]line|\u547d\u4ee4\u884c|\u6807\u51c6\u8f93\u5165"
+        ).unwrap());
+        if !self.original.values().any(|s|CLI.is_match(s)){return}
+        let candidates=changed.iter().filter(|p|{
+            let name=p.rsplit('/').next().unwrap_or_default();
+            name.ends_with(".py") && !name.starts_with("test_") && !name.ends_with("_test.py")
+                && name!="__init__.py" && !p.contains("/tests/")
+        }).collect::<Vec<_>>();
+        let selected:Vec<_>=candidates.iter().filter(|path|{
+            let name=path.rsplit('/').next().unwrap_or_default();
+            self.original.values().any(|s|s.contains(name))
+        }).copied().collect();
+        self.cli_entry=match (selected.as_slice(),candidates.as_slice()) {
+            ([key],_)|(_,[key])=>Some((*key).clone()),
+            _=>None,
+        };
+    }
+}

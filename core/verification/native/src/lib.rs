@@ -1,0 +1,26 @@
+//! Pure evidence and decision rules. No model, process, filesystem or database access.
+#![forbid(unsafe_code)]
+
+mod assessment;
+mod browser;
+mod cli;
+mod command;
+mod contract;
+mod decision;
+mod inspection;
+mod markdown;
+mod measurement;
+mod receipts;
+mod report;
+mod requirements;
+pub use assessment::{
+    Assessment, CoverageReview, Issue, Item, Status, Witness, assess, replay_coverage,
+};
+pub use browser::BrowserProof;
+pub use command::{LaunchBinding, NamedTest, TestIndex, launch_reference, passing_unittests};
+pub use contract::*;
+pub use decision::{Attempt, Decision, Next, ReviewHistory, decide_review};
+pub use inspection::{Citation, SourceQuote, locate_quote};
+pub use measurement::{Measurement, reuse_measurement};
+pub use report::{SourceBinding, citation_patch, parse_submission, submission_schema};
+pub use requirements::Requirements;

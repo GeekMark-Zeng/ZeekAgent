@@ -22,6 +22,7 @@ pub struct Prepared {
 
 pub struct Pending {
     call: Prepared,
+    sources_valid: bool,
     received: gate::Received,
     response: std::result::Result<Exchange, RequestError>,
 }
@@ -106,7 +107,7 @@ impl Prepared {
     ) -> Pending {
         let received = gate::Received::default();
         let gate = gate::Gate {
-            store,
+            store: store.clone(),
             scope: self.scope.clone(),
             binding: self.binding.clone(),
             invocation: self.invocation.clone(),
@@ -122,6 +123,10 @@ impl Prepared {
             Err(e) => Err(e),
         };
         Pending {
+            sources_valid: response.is_err()
+                || crate::configuration::refresh(&store, self.invocation.workspace_id.as_deref())
+                    .await
+                    .is_ok(),
             call: self,
             received,
             response,
@@ -192,9 +197,14 @@ impl Pending {
                     json!({"completed":complete,"response_digest":exchange.receipt.response_digest,
                         "actual_model_ref":exchange.actual_model_ref}),
                 )?;
-                let error = if execution::validate_lease(db, req, lease).is_err()
-                    || !gate::authorized_at_delivery(db,inv,&self.call.binding,Purpose::Inference)?
-                {
+                let error = if !self.sources_valid
+                    || execution::validate_lease(db, req, lease).is_err()
+                    || !gate::authorized_at_delivery(
+                        db,
+                        inv,
+                        &self.call.binding,
+                        Purpose::Inference,
+                    )? {
                     failed(
                         "The execution authority changed during the request.",
                         "permission_denied",

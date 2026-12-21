@@ -61,6 +61,12 @@ static CATALOG: LazyLock<BTreeMap<String, Entry>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Public definitions in this build. Availability for a particular turn
+/// still depends on the installed executor, owner and current authority.
+pub fn registered(name: &str) -> bool {
+    CATALOG.contains_key(name)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Single,

@@ -297,21 +297,6 @@ fn record_turn(
          SELECT ?1,1,?2,?2,?3,coalesce(max(ordinal),0)+1,'queued',?4,?5 FROM zeek_turns WHERE session_id=?3",
         params![turn,req.now,session,data.to_string(),run]
     )?;
-    let mut blocks = Vec::new();
-    for source in data["content_blocks"]
-        .as_array()
-        .ok_or_else(Error::unavailable)?
-    {
-        let details = if source["type"] == "image" {
-            json!({"detail":source["detail"]})
-        } else {
-            Value::Null
-        };
-        blocks.push(json!({
-            "type":source["type"],"block_id":new_id("block"),"text":source["text"],
-            "artifact_id":source["artifact_id"],"tool_call_id":null,"tool_name":null,"data":details
-        }));
-    }
     append_message(
         conn,
         req,
@@ -323,11 +308,46 @@ fn record_turn(
             role: "user",
             agent_name: None,
             status: "completed",
-            blocks,
+            blocks: message_blocks(data)?,
             source_ids: Vec::new(),
         },
     )?;
     Ok(())
+}
+
+/// Preserve the explicit image representation when the same file also
+/// appears in the attachment list. The caller validates access first.
+pub(crate) fn message_blocks(data: &Value) -> Result<Vec<Value>> {
+    let mut blocks = Vec::new();
+    let mut referenced = HashSet::new();
+    for source in data["content_blocks"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+    {
+        let details = if source["type"] == "image" {
+            referenced.insert(nonempty(source, "artifact_id")?);
+            json!({"detail":source["detail"]})
+        } else {
+            Value::Null
+        };
+        blocks.push(json!({
+            "type":source["type"],"block_id":new_id("block"),"text":source["text"],
+            "artifact_id":source["artifact_id"],"tool_call_id":null,"tool_name":null,"data":details
+        }));
+    }
+    for file in data["attachments"]
+        .as_array()
+        .ok_or_else(Error::unavailable)?
+    {
+        let id = file.as_str().ok_or_else(Error::unavailable)?;
+        if referenced.insert(id) {
+            blocks.push(
+                json!({"type":"artifact","block_id":new_id("block"),"text":null,
+               "artifact_id":id,"tool_call_id":null,"tool_name":null,"data":null}),
+            );
+        }
+    }
+    Ok(blocks)
 }
 
 fn enqueue_run(

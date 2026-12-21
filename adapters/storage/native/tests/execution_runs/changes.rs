@@ -1,0 +1,495 @@
+use super::copies::{activate, begin_op, point};
+use super::*;
+use zeekagent_storage::{
+    effects::{self, Owner},
+    execution::{AttemptSpec, InvocationSpec, Phase, PhaseState},
+};
+
+async fn change(
+    svc: &Fixture<'_>,
+    lease: &Lease,
+    key: &str,
+    before: &[u8],
+    after: &[u8],
+) -> Result<()> {
+    let id = begin_op(svc, lease, key).await?;
+    point(svc, lease, &id, false, before).await?;
+    point(svc, lease, &id, true, after).await?;
+    let lease = lease.clone();
+    svc.write(move |db, req| {
+        let result = effects::settle(
+            db,
+            req,
+            Owner::Run(&lease),
+            &id,
+            effects::Outcome::Succeeded,
+            json!({"code":0}),
+        )?;
+        execution::notify_changes(db, req, &result)
+    })
+    .await
+}
+
+async fn query(
+    svc: &Fixture<'_>,
+    lease: &Lease,
+    op: &str,
+    pairs: &[(&str, &str)],
+) -> Result<Value> {
+    let mut req = svc.command(op);
+    match op {
+        "getSessionFileChanges" | "listCheckpoints" | "getCheckpointDetails" => {
+            req.path
+                .insert("session_id".into(), lease.session_id.clone());
+        }
+        _ => {
+            req.path.insert("run_id".into(), lease.run_id.clone());
+        }
+    }
+    if op == "getRunChangeDiff" {
+        req.query.insert("path".into(), "note.txt".into());
+    }
+    for (k, v) in pairs {
+        if *k == "checkpoint_id" && op == "getCheckpointDetails" {
+            req.path.insert(k.to_string(), v.to_string());
+        } else {
+            req.query.insert(k.to_string(), v.to_string());
+        }
+    }
+    if execution::CHANGE_READS.contains(&op) {
+        Ok(execution::read_changes(svc.store, req).await?.body)
+    } else {
+        svc.store
+            .read(move |db| Ok(execution::handle(db, &req)?.body))
+            .await
+    }
+}
+
+async fn diff(svc: &Fixture<'_>, lease: &Lease, params: &[(&str, &str)]) -> Result<Value> {
+    query(svc, lease, "getRunChangeDiff", params).await
+}
+
+#[tokio::test]
+async fn partial_run_change_is_immutable_and_only_notifies_once() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        assert!(
+            query(svc, &lease, "getSessionFileChanges", &[])
+                .await?
+                .is_null()
+        );
+        change(svc, &lease, "op", b"one\n", b"two\nthree\n").await?;
+        std::fs::write(svc.projects.join("project").join("note.txt"), b"outside\n").unwrap();
+        let list = query(svc, &lease, "getSessionFileChanges", &[]).await?;
+        assert_eq!(list["status"], "running");
+        assert_eq!(list["files"][0]["path"], "note.txt");
+        assert_eq!(list["files"][0]["added_lines"], 2);
+        assert_eq!(list["files"][0]["deleted_lines"], 1);
+        let rerun = query(svc, &lease, "getRunChanges", &[]).await?;
+        assert_eq!(list, rerun);
+        let item = diff(
+            svc,
+            &lease,
+            &[("revision", list["revision"].as_str().unwrap())],
+        )
+        .await?;
+        assert!(
+            item["diff"]
+                .as_str()
+                .unwrap()
+                .contains("-one\n+two\n+three\n")
+        );
+        let total = svc
+            .store
+            .read(|db| {
+                Ok(db.query_row(
+                    "SELECT count(*) FROM zeek_events WHERE type='files.changed'",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )?)
+            })
+            .await?;
+        assert_eq!(total, 1);
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn frozen_checkpoint_paths_and_diff_never_follow_a_later_revision() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        svc.checkpoint(&lease, "context").await?;
+        change(svc, &lease, "first", b"old\n", b"saved\n").await?;
+        let cp = svc.checkpoint(&lease, "review").await?;
+        let cid = cp["reference"]["checkpoint_id"].as_str().unwrap();
+        let history = query(svc, &lease, "listCheckpoints", &[("limit", "1")]).await?;
+        let latest = &history["items"][0];
+        assert_eq!(latest["checkpoint_ref"], cp["reference"]);
+        assert_eq!(latest["task_excerpt"], "project");
+        assert_eq!(latest["position"], "verification");
+        assert_eq!(latest["protected_by"], json!([lease.run_id]));
+        assert_eq!(latest["changed_path_count"], 1);
+        assert!(!latest.to_string().contains("generated_text"));
+        change(svc, &lease, "later", b"saved\n", b"later\n").await?;
+        svc.checkpoint(&lease, "complete").await?;
+        let cursor = history["next_cursor"].as_str().unwrap();
+        let next = query(svc, &lease, "listCheckpoints", &[("cursor", cursor)]).await?;
+        assert_eq!(next["items"][0]["position"], "context");
+        let detail = query(
+            svc,
+            &lease,
+            "getCheckpointDetails",
+            &[
+                ("checkpoint_id", cid),
+                ("run_id", &lease.run_id),
+                ("section", "paths"),
+            ],
+        )
+        .await?;
+        assert_eq!(detail["total"], 1);
+        assert_eq!(detail["paths"], json!(["note.txt"]));
+        let saved = diff(svc, &lease, &[("checkpoint_id", cid)]).await?;
+        assert!(saved["diff"].as_str().unwrap().contains("+saved\n"));
+        assert!(
+            diff(svc, &lease, &[]).await?["diff"]
+                .as_str()
+                .unwrap()
+                .contains("+later\n")
+        );
+        assert_eq!(
+            diff(
+                svc,
+                &lease,
+                &[("checkpoint_id", cid), ("delivery_message_id", "wrong")]
+            )
+            .await
+            .unwrap_err()
+            .status,
+            422
+        );
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn diff_pages_align_segments_and_are_bound_to_source_and_session() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let edge = "same\n".repeat(150);
+        let old = format!("{edge}{}{edge}", "old\n".repeat(80));
+        let new = format!("{edge}{}{edge}", "new\n".repeat(70));
+        change(svc, &lease, "patch", old.as_bytes(), new.as_bytes()).await?;
+        let preview = diff(svc, &lease, &[("view", "diff")]).await?;
+        let page = &preview["page"];
+        assert_eq!(page["change_spans"], json!([[4, 80, 70, 80, 70]]));
+        assert_eq!(page["rows"].as_array().unwrap().len(), 64);
+        let token = page["document_id"].as_str().unwrap();
+        let counterpart = diff(
+            svc,
+            &lease,
+            &[("view", "diff"), ("document_id", token), ("offset", "84")],
+        )
+        .await?;
+        assert_eq!(counterpart["page"]["rows"][0]["content"], "new");
+        let full = diff(svc, &lease, &[("view", "full"), ("document_id", token)]).await?;
+        assert_eq!(full["page"]["change_spans"], json!([[150, 80, 70, 80, 70]]));
+        assert_eq!(
+            diff(
+                svc,
+                &lease,
+                &[
+                    ("view", "before"),
+                    ("document_id", token),
+                    ("path", "other")
+                ]
+            )
+            .await
+            .unwrap_err()
+            .status,
+            409
+        );
+        svc.write(|db, _| {
+            db.execute("UPDATE zeek_sessions SET deleted_at='retired'", [])?;
+            Ok(())
+        })
+        .await?;
+        assert_eq!(
+            diff(svc, &lease, &[("view", "before"), ("document_id", token)])
+                .await
+                .unwrap_err()
+                .status,
+            404
+        );
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn recorded_pages_split_long_unicode_lines_without_losing_the_last_character() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let lines = (0..140).map(|_| "\n").collect::<String>();
+        let long = format!("{}final", "\u{1f37c}".repeat(6201));
+        let new = format!("{lines}{long}");
+        change(svc, &lease, "patch", b"", new.as_bytes()).await?;
+        let first = diff(svc, &lease, &[("view", "after")]).await?;
+        let key = first["page"]["document_id"].as_str().unwrap();
+        let result = diff(
+            svc,
+            &lease,
+            &[("view", "after"), ("document_id", key), ("offset", "139")],
+        )
+        .await?;
+        let rows = result["page"]["rows"].as_array().unwrap();
+        assert_eq!(rows[0]["number"], 140);
+        assert_eq!(rows[0]["content"], "");
+        assert_eq!(rows[1]["number"], 141);
+        assert_eq!(rows[2]["continuation"], true);
+        assert_eq!(
+            rows[1..]
+                .iter()
+                .map(|r| r["content"].as_str().unwrap())
+                .collect::<String>(),
+            long
+        );
+        assert_eq!(rows.last().unwrap()["no_newline"], true);
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_unattributed_midstream_write_is_never_attributed_to_the_agent() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        change(svc, &lease, "one", b"first", b"second").await?;
+        let tag = query(svc, &lease, "getRunChanges", &[]).await?["revision"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        change(svc, &lease, "two", b"different", b"final").await?;
+        assert_eq!(
+            query(svc, &lease, "getRunChanges", &[("revision", &tag)])
+                .await
+                .unwrap_err()
+                .status,
+            409
+        );
+        let changes = query(svc, &lease, "getRunChanges", &[]).await?;
+        assert_eq!(changes["files"][0]["continuous"], false);
+        let preview = diff(svc, &lease, &[]).await?;
+        assert_eq!(preview["omitted_reason"], "intervening_changes");
+        assert_eq!(preview["diff"], "");
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_delivery_keeps_its_exact_message_and_files_across_later_writes() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        change(svc, &lease, "one", b"before", b"delivered").await?;
+        let own = lease.clone();
+        let id = svc
+            .write(move |db, req| {
+                let i = execution::begin_invocation(
+                    db,
+                    req,
+                    &own,
+                    &InvocationSpec::main("main", "fixture/model"),
+                )?
+                .snapshot;
+                let a = execution::begin_attempt(
+                    db,
+                    req,
+                    &own,
+                    &AttemptSpec::model(i["id"].as_str().unwrap(), "send", "fixture/model"),
+                )?
+                .snapshot;
+                let id = a["id"].as_str().unwrap();
+                let m = execution::complete_assistant(db, req, &own, id, "Result", "", &[])?;
+                execution::finish_attempt(db, req, &own, id, "succeeded", None, None)?;
+                execution::apply(
+                    db,
+                    req,
+                    &own,
+                    Action::Phase {
+                        phase: Phase::Response,
+                        iteration: 1,
+                        status: PhaseState::Completed,
+                        details: json!({"delivery":{"final_message_id":m["id"]}}),
+                        reason: None,
+                    },
+                )?;
+                Ok(m["id"].as_str().unwrap().to_owned())
+            })
+            .await?;
+        change(svc, &lease, "two", b"delivered", b"later").await?;
+        let saved = diff(svc, &lease, &[("delivery_message_id", &id)]).await?;
+        assert!(saved["diff"].as_str().unwrap().contains("+delivered"));
+        assert!(!saved["diff"].as_str().unwrap().contains("+later"));
+        assert_eq!(
+            diff(svc, &lease, &[("delivery_message_id", "other")])
+                .await
+                .unwrap_err()
+                .status,
+            404
+        );
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_native_file_write_uses_only_the_bound_receipt_artifacts() {
+    use zeekagent_storage::{artifacts, effects::Plan};
+    setup(async|svc|{
+        let lease=activate(svc).await?;
+        let own=lease.clone();
+        let op=svc.write(move|db,req|{
+            let op=effects::register(db,req,Owner::Run(&own),Plan{
+                key:"write",invocation:None,action:json!({"tool":"write_file","arguments":{"path":"note.txt"}}),
+                target:json!({"workspace_id":own.workspace_id,"path":"note.txt"}),
+                context:json!({"working_copy_id":own.working_copy_id,"mode":"trusted_local"}),permission_epoch:1
+            })?;
+            let id=op["id"].as_str().unwrap();
+            db.execute("UPDATE zeek_operations SET status='running',version=2,claim_token=?1,
+                  snapshot_json=json_set(snapshot_json,'$.version',2,'$.status','running') WHERE id=?2",
+                   [&own.token,id])?;
+            Ok(id.to_owned())
+        }).await?;
+        let own=lease.clone();
+        let bytes=b"\xff\xfea\x00\n\x00";
+        let art=artifacts::prepare_output(svc.store,Owner::Run(&lease),&op,"note.txt",
+            "application/octet-stream",bytes,100)?;
+        let id=art.id().to_owned();
+        svc.write(move|db,req|{
+            artifacts::attach(db,req,Owner::Run(&own),&art,json!({"file_state":"after","path":"note.txt"}))?;
+            effects::settle(db,req,Owner::Run(&own),&op,effects::Outcome::Succeeded,
+                json!({"operation_id":op,"path":"note.txt","status":"created","before_digest":null,
+                    "digest":art.digest(),"before_artifact_id":null,"after_artifact_id":art.id()}))?;
+            Ok(())
+        }).await?;
+        let file=diff(svc,&lease,&[]).await?;
+        assert_eq!(file["after_artifact_id"],id);
+        assert_eq!(file["added_lines"],1);
+        assert!(file["diff"].as_str().unwrap().contains("+a\n"));
+        Ok(())
+    }).await;
+}
+
+#[tokio::test]
+async fn binary_outputs_return_a_reason_without_treating_them_as_text() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        change(svc, &lease, "binary", b"old\n", b"\x00\xffprivate").await?;
+        let reply = diff(svc, &lease, &[("view", "full")]).await?;
+        assert_eq!(reply["omitted_reason"], "binary");
+        assert_eq!(reply["binary"], true);
+        assert!(!reply.to_string().contains("private"));
+        Ok(())
+    })
+    .await;
+}
+
+type GitOutput = std::result::Result<(Value, Option<[Vec<u8>; 2]>), u16>;
+
+fn local_git(
+    _root: &Path,
+    _identity: &Value,
+    denied: &[std::path::PathBuf],
+    target: Option<(&str, &str)>,
+) -> GitOutput {
+    assert_eq!(denied.len(), 2);
+    let mut data = json!({"state":"ready","branch":"main","head":null,"revision":format!("sha256:{}","a".repeat(64)),
+        "files":[{"path":"a","area":"untracked","status":"??"},{"path":"b","area":"untracked","status":"??"}]});
+    let bytes = target.map(|(path, area)| {
+        assert_eq!(area, "untracked");
+        data["selection"] = json!({"path":path,"diff":"","binary":false,"truncated":false});
+        [vec![], b"recorded\n".to_vec()]
+    });
+    Ok((data, bytes))
+}
+
+#[tokio::test]
+async fn git_inventory_has_version_bound_pages() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let key = lease.workspace_id.unwrap();
+        let request = |tag: &str| {
+            let mut req = svc.command("getWorkspaceGitChanges");
+            req.path.insert("workspace_id".into(), key.clone());
+            req.query.insert("limit".into(), "1".into());
+            if !tag.is_empty() {
+                req.query.insert("revision".into(), tag.into());
+            }
+            req
+        };
+        let data = execution::read_git(svc.store, request(""), local_git)
+            .await?
+            .body;
+        assert_eq!(data["total"], 2);
+        assert_eq!(data["next_offset"], 1);
+        assert_eq!(data["files"].as_array().unwrap().len(), 1);
+        let stale = request(&format!("sha256:{}", "0".repeat(64)));
+        assert_eq!(
+            execution::read_git(svc.store, stale, local_git)
+                .await
+                .unwrap_err()
+                .status,
+            409
+        );
+        Ok(())
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn git_document_pages_preserve_saved_bytes_but_reject_registration_changes() {
+    setup(async |svc| {
+        let lease = activate(svc).await?;
+        let key = lease.workspace_id.unwrap();
+        let request = |token: &str| {
+            let mut req = svc.command("getWorkspaceGitDiff");
+            req.path.insert("workspace_id".into(), key.clone());
+            req.query.insert("view".into(), "after".into());
+            req.query.insert("path".into(), "a".into());
+            req.query.insert("area".into(), "untracked".into());
+            if !token.is_empty() {
+                req.query.insert("document_id".into(), token.into());
+            }
+            req
+        };
+        let data = execution::read_git(svc.store, request(""), local_git)
+            .await?
+            .body;
+        let id = data["page"]["document_id"].as_str().unwrap();
+        let page = execution::read_git(svc.store, request(id), |_, _, _, _| {
+            panic!("must not reopen Git")
+        })
+        .await?
+        .body;
+        assert_eq!(page["page"]["rows"][0]["content"], "recorded");
+        svc.write(|db, _| {
+            db.execute(
+                "UPDATE zeek_workspaces SET location_epoch=location_epoch+1",
+                [],
+            )?;
+            Ok(())
+        })
+        .await?;
+        assert_eq!(
+            execution::read_git(svc.store, request(id), local_git)
+                .await
+                .unwrap_err()
+                .status,
+            409
+        );
+        Ok(())
+    })
+    .await;
+}

@@ -4,6 +4,7 @@ use std::io::{self, PipeReader, Read};
 use std::time::{Duration, Instant};
 
 use super::job::{Process, available};
+use super::launch::Monitor;
 use crate::{Error, Result, StopToken, Termination};
 
 pub(super) struct Captured {
@@ -12,6 +13,7 @@ pub(super) struct Captured {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub owned_processes: u32,
+    pub launches: Vec<(String, usize, usize)>,
 }
 
 enum Flow {
@@ -44,6 +46,7 @@ fn capture(
     timeout: Duration,
     mut remaining: usize,
     stop: &StopToken,
+    mut monitor: Option<Monitor>,
 ) -> io::Result<Captured> {
     let started = Instant::now();
     let mut stdout = Vec::new();
@@ -55,6 +58,9 @@ fn capture(
         if started.elapsed() >= timeout {
             break Termination::Timeout;
         }
+        if let Some(active) = &mut monitor {
+            active.poll(process, stderr.len(), 0);
+        }
         let out = drain(&mut process.stdout, &mut stdout, &mut remaining)?;
         let err = drain(&mut process.stderr, &mut stderr, &mut remaining)?;
         if matches!(out, Flow::Full) || matches!(err, Flow::Full) {
@@ -63,6 +69,15 @@ fn capture(
         let idle = matches!((out, err), (Flow::Quiet, Flow::Quiet));
         let left = timeout.saturating_sub(started.elapsed()).as_millis();
         let wait_ms = if idle { left.min(10) as u32 } else { 0 };
+        let wait_ms = if let Some(active) = &mut monitor {
+            if active.poll(process, stderr.len(), wait_ms) {
+                0
+            } else {
+                wait_ms
+            }
+        } else {
+            wait_ms
+        };
         if process.exited(wait_ms)? {
             break Termination::Completed;
         }
@@ -74,6 +89,9 @@ fn capture(
     }
     let cleanup = Instant::now();
     let total = loop {
+        if let Some(active) = &mut monitor {
+            active.poll(process, stderr.len(), 0);
+        }
         let (active, total) = process.counts()?;
         if active == 0 && process.exited(0)? {
             break total;
@@ -97,12 +115,18 @@ fn capture(
             break;
         }
     }
+    let exit_code = process.exit_code()?;
+    let launches = monitor
+        .filter(|_| reason == Termination::Completed && exit_code == 0)
+        .map(Monitor::finish)
+        .unwrap_or_default();
     Ok(Captured {
         termination: reason,
-        exit_code: process.exit_code()?,
+        exit_code,
         stdout,
         stderr,
         owned_processes: total,
+        launches,
     })
 }
 
@@ -112,9 +136,10 @@ pub(super) fn resume(
     timeout: Duration,
     output_limit: usize,
     stop: &StopToken,
+    monitor: Option<Monitor>,
 ) -> Result<Captured> {
     process
         .resume()
-        .and_then(|()| capture(&mut process, timeout, output_limit, stop))
+        .and_then(|()| capture(&mut process, timeout, output_limit, stop, monitor))
         .map_err(|_| Error::Unknown(process.identity.clone()))
 }

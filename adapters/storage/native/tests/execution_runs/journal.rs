@@ -208,3 +208,167 @@ async fn attempt_page_freezes_the_version_before_settlement() {
     })
     .await
 }
+
+async fn completed_batch(svc: &Fixture<'_>) -> Result<(Lease, String, String)> {
+    svc.start("Batch", None, false).await?;
+    let lease = svc.lease().await?;
+    let own = lease.clone();
+    let (invocation, attempt) = svc
+        .write(move |db, req| {
+            let id = start(db, req, &own)?;
+            let reg = begin_attempt(
+                db,
+                req,
+                &own,
+                &AttemptSpec::model(&id, "exchange-A", "fixture/model"),
+            )?;
+            let attempt = identity(&reg.snapshot).to_owned();
+            finish_attempt(db, req, &own, &attempt, "succeeded", Some(usage(16)), None)?;
+            Ok((id, attempt))
+        })
+        .await?;
+    svc.checkpoint(&lease, "finished-exchange").await?;
+    Ok((lease, invocation, attempt))
+}
+
+#[tokio::test]
+async fn cancelling_a_paused_job_settles_its_idle_invocation() {
+    setup(async |svc| {
+        let (lease, id, attempt) = completed_batch(svc).await?;
+        let paused = svc
+            .apply(
+                &lease,
+                Action::Pause {
+                    reason: "Check details".into(),
+                },
+            )
+            .await?;
+        let reply = svc
+            .post(svc.command_for(&paused, "cancelRun", json!({})), "stop")
+            .await?;
+        assert_eq!(reply.body["status"], "cancelled");
+        svc.store
+            .read(move |db| {
+                assert_eq!(get_invocation(db, &id)?["status"], "cancelled");
+                assert_eq!(get_attempt(db, &attempt)?["status"], "succeeded");
+                assert_eq!(count(db, &lease.run_id)?, 1);
+                Ok(())
+            })
+            .await
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn cancelling_an_unanswered_request_releases_the_idle_owner() {
+    setup(async |svc| {
+        let (lease, id, _) = completed_batch(svc).await?;
+        let waiting = svc
+            .apply(
+                &lease,
+                Action::Ask {
+                    prompt: "Continue?".into(),
+                    input_schema: json!({"type":"object"}),
+                    reason: "Decision".into(),
+                },
+            )
+            .await?;
+        let reply = svc
+            .post(svc.command_for(&waiting, "cancelRun", json!({})), "stop")
+            .await?;
+        assert_eq!(reply.body["status"], "cancelled");
+        svc.store
+            .read(move |db| {
+                assert_eq!(get_invocation(db, &id)?["status"], "cancelled");
+                assert_eq!(
+                    db.query_row(
+                        "SELECT status FROM zeek_run_questions WHERE run_id=?",
+                        [lease.run_id],
+                        |r| r.get::<_, String>(0)
+                    )?,
+                    "cancelled"
+                );
+                Ok(())
+            })
+            .await
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_clean_checkpoint_rejoins_the_original_invocation_without_resending_the_exchange() {
+    setup(async |svc| {
+        let (lease, id, attempt) = completed_batch(svc).await?;
+        svc.write(execution::recover).await?;
+        assert!(svc.take(1).await?.is_none());
+        let paused = svc.get_run(&lease.run_id).await?;
+        assert_eq!(paused["status"], "paused");
+        svc.post(
+            svc.command_for(
+                &paused,
+                "resumeRun",
+                json!({"action":"continue",
+            "checkpoint_ref":paused["checkpoint_ref"]}),
+            ),
+            "explicit",
+        )
+        .await?;
+        let next = svc.lease().await?;
+        assert_ne!(next.token, lease.token);
+        assert_eq!(next.generation, lease.generation);
+        svc.write(move |db, req| {
+            let main = begin_invocation(
+                db,
+                req,
+                &next,
+                &InvocationSpec::main("main", "fixture/model"),
+            )?;
+            assert!(!main.created);
+            assert_eq!(main.snapshot["id"], id);
+            let old = begin_attempt(
+                db,
+                req,
+                &next,
+                &AttemptSpec::model(&id, "exchange-A", "fixture/model"),
+            )?;
+            assert!(!old.created);
+            assert_eq!(old.snapshot["id"], attempt);
+            assert_eq!(old.snapshot["status"], "succeeded");
+            assert_eq!(count(db, &next.run_id)?, 1);
+            Ok(())
+        })
+        .await
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_request_started_after_the_checkpoint_is_not_a_clean_continuation() {
+    setup(async |svc| {
+        let (lease, id, _) = completed_batch(svc).await?;
+        let own = lease.clone();
+        svc.write(move |db, req| {
+            begin_attempt(
+                db,
+                req,
+                &own,
+                &AttemptSpec::model(&id, "exchange-B", "fixture/model"),
+            )?;
+            Ok(())
+        })
+        .await?;
+        svc.write(execution::recover).await?;
+        assert!(svc.take(1).await?.is_none());
+        let run = svc.get_run(&lease.run_id).await?;
+        assert_eq!(run["status"], "recovery_required");
+        let resume = svc.command_for(
+            &run,
+            "resumeRun",
+            json!({"action":"continue","checkpoint_ref":run["checkpoint_ref"]}),
+        );
+        assert_eq!(svc.post(resume, "resume").await.unwrap_err().status, 409);
+        assert!(svc.take(1).await?.is_none());
+        Ok(())
+    })
+    .await;
+}

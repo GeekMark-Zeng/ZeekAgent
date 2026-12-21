@@ -222,7 +222,10 @@ pub(super) fn mutate(db: &Connection, req: &Call) -> Result<Reply> {
         fields(&req.body, &["definition", "enabled", "write_scope"])?;
         let owner = write_scope(&req.body)?;
         let root = root(db, owner, req)?;
-        let entry = json!({"id":new_id("source"),"definition":req.body["definition"],
+        let source_id = req.prepared["provider_source_id"]
+            .as_str()
+            .map_or_else(|| new_id("source"), str::to_owned);
+        let entry = json!({"id":source_id,"definition":req.body["definition"],
             "enabled":optional_enabled(&req.body)?.unwrap_or(false)});
         (
             Provider {

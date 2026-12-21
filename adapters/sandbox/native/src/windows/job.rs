@@ -129,6 +129,10 @@ pub(super) struct Process {
 }
 
 impl Process {
+    pub(super) fn job(&self) -> &OwnedHandle {
+        &self.job.0
+    }
+
     pub(super) fn suspended(
         binary: &Path,
         command_line: &str,

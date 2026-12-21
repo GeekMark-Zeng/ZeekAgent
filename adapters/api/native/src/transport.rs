@@ -186,7 +186,33 @@ async fn dispatch(app: Arc<App>, request: Request, id: &str) -> Result<Response>
     let identity = key
         .map(|v| RequestKey::new(method.as_str(), &path, &v, &call))
         .transpose()?;
-    response(invoke(app, call, identity, method != Method::GET).await?)
+    let write = method != Method::GET;
+    // Completion is independent of a disconnected caller. Wake active
+    // owners only after commit, and never once per streamed text fragment.
+    if write
+        && (matches!(
+            call.operation.as_str(),
+            "cancelRun"
+                | "patchSession"
+                | "patchWorkspace"
+                | "deleteSession"
+                | "deleteWorkspace"
+                | "patchServiceSettings"
+                | "cancelJob"
+                | "stopProcess"
+        ) || zeekagent_storage::providers::OPERATIONS.contains(&call.operation.as_str()))
+    {
+        let reply = tokio::spawn(async move {
+            let reply = invoke(app.clone(), call, identity, true).await?;
+            app.controls
+                .send_modify(|revision| *revision = revision.wrapping_add(1));
+            Ok::<_, Error>(reply)
+        })
+        .await
+        .map_err(|_| Error::unavailable())??;
+        return response(reply);
+    }
+    response(invoke(app, call, identity, write).await?)
 }
 
 async fn invoke(
@@ -195,6 +221,23 @@ async fn invoke(
     key: Option<RequestKey>,
     write: bool,
 ) -> Result<Reply> {
+    if !write && zeekagent_storage::execution::CHANGE_READS.contains(&call.operation.as_str()) {
+        return zeekagent_storage::execution::read_changes(&app.store, call).await;
+    }
+    #[cfg(windows)]
+    if !write && zeekagent_storage::execution::GIT_READS.contains(&call.operation.as_str()) {
+        return zeekagent_storage::execution::read_git(
+            &app.store,
+            call,
+            zeekagent_processes::git::read,
+        )
+        .await;
+    }
+    if zeekagent_storage::configuration::OPERATIONS.contains(&call.operation.as_str()) {
+        call.prepared =
+            json!({"running_settings":app.running,"service_limits":app.running["limits"]});
+        return zeekagent_storage::configuration::dispatch(&app.store, call, key).await;
+    }
     if zeekagent_storage::providers::OPERATIONS.contains(&call.operation.as_str()) {
         call.prepared = json!({"service_limits":app.running["limits"]});
         return zeekagent_storage::providers::dispatch(&app.store, call, key).await;
@@ -202,6 +245,19 @@ async fn invoke(
     let service = Arc::clone(&app);
     let profile = app.store.directory().to_owned();
     if let Some(key) = key {
+        let (call, key) = if matches!(
+            call.operation.as_str(),
+            "createSessionFromMessage" | "createTurn"
+        ) {
+            match zeekagent_storage::conversations::refresh_for_admission(&app.store, call, key)
+                .await?
+            {
+                Ok(pending) => pending,
+                Err(reply) => return Ok(reply),
+            }
+        } else {
+            (call, key)
+        };
         app.store
             .mutate(
                 call,

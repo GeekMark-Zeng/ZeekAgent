@@ -10,12 +10,12 @@ use super::{
     catalog::{Provider, identity, path, root},
     changed, conflict,
     credentials::NewCredential,
-    digest, expected, field, fields, invalid, load_binding, publish,
+    digest, expected, field, fields, invalid, load_binding,
     references::{References, Target},
     secrets::Credential,
     workspace, write_scope,
 };
-use crate::{Call, Error, Reply, RequestKey, Result, Store, conversations};
+use crate::{Call, Error, Reply, Result, Store, conversations};
 
 const CREDENTIALS: [&str; 2] = ["/credential_ref", "/embedding_profile/credential_ref"];
 
@@ -234,28 +234,7 @@ impl Plan {
             let authorized = provider.snapshot["enabled"] == true;
             provider.write(db, req, false, authorized)?;
         }
-        for (owner, (version, mut body)) in self.references.settings {
-            let next = version.checked_add(1).ok_or_else(changed)?;
-            if owner.is_none() {
-                body["version"] = json!(next);
-                body["updated_at"] = json!(req.now);
-            }
-            let rows = if let Some(ws) = &owner {
-                db.execute("UPDATE zeek_workspace_settings SET version=?,body=? WHERE workspace_id=? AND version=?",
-                    params![next,body.to_string(),ws,version])?
-            } else {
-                db.execute(
-                    "UPDATE zeek_settings SET version=?,body=? WHERE id=1 AND version=?",
-                    params![next, body.to_string(), version],
-                )?
-            };
-            if rows != 1 {
-                return Err(changed());
-            }
-            let resource =
-                json!({"id":owner.as_deref().unwrap_or("settings-service"),"version":next});
-            publish(db, req, "settings", &resource, &digest(&body))?;
-        }
+        // References in settings are projected from the same confirmed file batch.
         for change in self.references.sessions {
             let mut patch = Call::new("patchSession");
             patch
@@ -295,20 +274,13 @@ pub(super) fn preview(db: &Connection, req: &Call) -> Result<Reply> {
     Ok(Reply::json(200, Plan::build(db, req)?.preview))
 }
 
-pub(super) async fn migrate(store: &Store, req: Call, key: RequestKey) -> Result<Reply> {
-    let checked = store
+pub(crate) async fn stage_migration(store: &Store, req: Call) -> Result<Call> {
+    let (mut req, owner, credentials) = store
         .read(move |db| {
-            if let Some(replay) = key.saved(db)? {
-                return Ok(Err(replay));
-            }
             let plan = Plan::authorized(db, &req)?;
-            Ok(Ok((req, key, plan.destination.owner, plan.copies)))
+            Ok((req, plan.destination.owner, plan.copies))
         })
         .await?;
-    let (req, key, owner, credentials) = match checked {
-        Ok(value) => value,
-        Err(replay) => return Ok(replay),
-    };
     let copies = tokio::task::spawn_blocking(move || {
         credentials
             .into_iter()
@@ -317,12 +289,52 @@ pub(super) async fn migrate(store: &Store, req: Call, key: RequestKey) -> Result
     })
     .await
     .map_err(|_| Error::unavailable())??;
-    store
-        .mutate(
-            req,
-            key,
-            |_, _| Ok(()),
-            move |db, call| Plan::authorized(db, call)?.commit(db, call, copies),
-        )
-        .await
+    // The only credential material here is already bound ciphertext. The entire
+    // write intent is protected again before it is stored for crash recovery.
+    req.prepared["copies"] = serde_json::to_value(copies)?;
+    Ok(req)
+}
+
+pub(super) fn commit(db: &Connection, req: &Call) -> Result<Reply> {
+    let plan = Plan::authorized(db, req)?;
+    plan.commit(
+        db,
+        req,
+        serde_json::from_value(req.prepared["copies"].clone())?,
+    )
+}
+
+pub(crate) fn rewrites(db: &Connection, req: &Call) -> Result<BTreeMap<String, Value>> {
+    let mut changes = BTreeMap::new();
+    for (owner, (_, body)) in Plan::authorized(db, req)?.references.settings {
+        let previous = if let Some(ws) = owner.as_deref() {
+            let raw: String = db.query_row(
+                "SELECT body FROM zeek_workspace_settings WHERE workspace_id=?",
+                [ws],
+                |r| r.get(0),
+            )?;
+            serde_json::from_str(&raw)?
+        } else {
+            crate::settings::read(db)?
+        };
+        let mut patch = json!({});
+        for (key, name) in [
+            ("default_model_ref", None),
+            ("model_ref", None),
+            ("pipeline", Some("intent_model_ref")),
+            ("context", Some("summary_model_ref")),
+            ("memory", Some("extraction_model_ref")),
+            ("memory", Some("embedding_provider_ref")),
+        ] {
+            if let Some(field) = name {
+                if previous[key][field] != body[key][field] {
+                    patch[key][field] = body[key][field].clone();
+                }
+            } else if previous[key] != body[key] {
+                patch[key] = body[key].clone();
+            }
+        }
+        changes.insert(owner.unwrap_or_default(), patch);
+    }
+    Ok(changes)
 }

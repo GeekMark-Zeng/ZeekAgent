@@ -1,0 +1,290 @@
+//! Capture the authoritative row identities and authorization scope in one
+//! short transaction. Immutable object bytes are verified by FrozenReview.
+use super::{
+    Requirements, conflict, digest,
+    evidence::{self, Trusted},
+    field, input_revision,
+};
+use crate::{
+    Call, Error, Result, effects,
+    execution::{self, Lease},
+};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use zeekagent_security::PermissionLevel;
+use zeekagent_verification::{Actor, Role, RunScope, Strategy};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewRequest {
+    pub invocation_id: String,
+    pub snapshot_id: String,
+    pub environment_digest: String,
+    pub policy_digest: String,
+    pub capture_digest: String,
+    pub readable: BTreeSet<String>,
+    pub requirements: Requirements,
+}
+
+pub struct FrozenReview {
+    pub(super) epoch: String,
+    pub(super) key: String,
+    pub(super) input_revision: u64,
+    pub(super) request: ReviewRequest,
+    pub(super) developer: Actor,
+    pub(super) observer: Actor,
+    pub(super) scope: RunScope,
+    pub(super) strategy: Strategy,
+    pub(super) metadata: Value,
+    pub(super) changes: Value,
+    pub(super) evidence: Vec<Trusted>,
+    pub(super) failures: BTreeSet<String>,
+}
+
+pub(super) fn original_messages(db: &Connection, lease: &Lease) -> Result<Vec<(String, String)>> {
+    let mut query=db.prepare_cached(
+        "SELECT id,content_json,content_digest FROM zeek_messages WHERE owner_session_id=? AND turn_id=?
+         AND role IN ('user','coordinator') AND status='completed' ORDER BY created_at,rowid"
+    )?;
+    let mut originals = Vec::new();
+    for row in query.query_map(params![lease.session_id, lease.turn_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
+    })? {
+        let (id, raw, hash) = row?;
+        let blocks: Value = serde_json::from_str(&raw)?;
+        if digest(&blocks) != hash {
+            return Err(conflict());
+        }
+        let text = blocks
+            .as_array()
+            .ok_or_else(conflict)?
+            .iter()
+            .filter(|b| b["type"] == "text")
+            .filter_map(|b| b["text"].as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !text.trim().is_empty() {
+            originals.push((id, text))
+        }
+    }
+    if originals.is_empty() {
+        return Err(conflict());
+    }
+    Ok(originals)
+}
+
+/// Derive the immutable source passages from this turn, including applied
+/// user follow-ups. The model has no way to supply replacement input ids.
+pub fn requirements(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    requires_process: bool,
+) -> Result<Requirements> {
+    execution::validate_lease(db, req, lease)?;
+    let originals = original_messages(db, lease)?;
+    let mut policy = Requirements::default();
+    for (id, text) in originals {
+        if policy.original.is_empty() {
+            policy = Requirements::for_turn(
+                &id,
+                &text,
+                lease.workspace_id.as_deref().ok_or_else(conflict)?,
+                requires_process,
+            )
+            .map_err(|_| conflict())?;
+        } else {
+            policy
+                .extend_turn(&id, &text, requires_process)
+                .map_err(|_| conflict())?;
+        }
+    }
+    Ok(policy)
+}
+
+fn strategy(db: &Connection, lease: &Lease) -> Result<(Strategy, u64)> {
+    let policy = &lease.configuration["verification_policy"];
+    let version = policy["revision"]
+        .as_u64()
+        .filter(|&rev| rev > 0)
+        .ok_or_else(conflict)?;
+    if let Some(id) = lease.configuration["development_id"].as_str() {
+        let raw: String = db
+            .prepare_cached(
+                "SELECT snapshot_json FROM zeek_developments WHERE id=? AND session_id=?",
+            )?
+            .query_row(params![id, lease.session_id], |r| r.get(0))
+            .optional()?
+            .ok_or_else(conflict)?;
+        let current: Value = serde_json::from_str(&raw)?;
+        if current["verification_policy"] != *policy
+            || current["execution_epoch"] != lease.configuration["development_epoch"]
+            || current["id"] != id
+            || current["session_id"] != lease.session_id
+        {
+            return Err(conflict());
+        }
+    }
+    Ok((serde_json::from_value(policy["strategy"].clone())?, version))
+}
+
+pub(super) fn scope(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+) -> Result<(RunScope, Strategy, u64)> {
+    execution::validate_lease(db, req, lease)?;
+    effects::ensure_settled(db, Some(&lease.run_id), None)?;
+    if db
+        .prepare_cached("SELECT 1 FROM zeek_run_inputs WHERE run_id=? AND status='pending'")?
+        .exists([&lease.run_id])?
+    {
+        return Err(conflict());
+    }
+    let (strategy, policy_revision) = strategy(db, lease)?;
+    let scope = RunScope {
+        workspace_id: lease.workspace_id.clone().ok_or_else(conflict)?,
+        working_copy_id: lease.working_copy_id.clone().ok_or_else(conflict)?,
+        session_id: lease.session_id.clone(),
+        run_id: lease.run_id.clone(),
+        generation: lease.generation.try_into().map_err(|_| conflict())?,
+        development_id: lease.configuration["development_id"]
+            .as_str()
+            .map(String::from),
+        permission_revision: execution::permission_revision(db, &lease.session_id)?,
+        policy_revision,
+    };
+    Ok((scope, strategy, input_revision(db, &lease.run_id)?))
+}
+
+fn validation_actor(
+    db: &Connection,
+    lease: &Lease,
+    id: &str,
+    read_only: bool,
+) -> Result<(Actor, Actor)> {
+    let observer = evidence::actor(db, lease, id, read_only)?;
+    let current = execution::get_invocation(db, id)?;
+    if current["status"] != "running" {
+        return Err(conflict());
+    }
+    let developer = if observer.role == Role::Developer {
+        observer.clone()
+    } else {
+        let parent = field(&current, "parent_id")?;
+        let developer = evidence::actor(db, lease, parent, read_only)?;
+        if developer.role != Role::Developer || !observer.independent_of(&developer) {
+            return Err(conflict());
+        }
+        developer
+    };
+    Ok((developer, observer))
+}
+
+pub fn prepare(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    request: &ReviewRequest,
+) -> Result<FrozenReview> {
+    let (scope, strategy, input) = scope(db, req, lease)?;
+    let only =
+        execution::effective_permission(db, req, lease)? == PermissionLevel::WorkspaceReadonly;
+    let (developer, observer) = validation_actor(db, lease, &request.invocation_id, only)?;
+    execution::verify_current_capture(db, req, effects::Owner::Run(lease), &request.snapshot_id)?;
+    let raw: String = db
+        .prepare_cached("SELECT snapshot_json FROM zeek_snapshots WHERE id=? AND workspace_id=?")?
+        .query_row(params![request.snapshot_id, scope.workspace_id], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .ok_or_else(conflict)?;
+    let metadata: Value = serde_json::from_str(&raw)?;
+    let originals: BTreeMap<_, _> = original_messages(db, lease)?.into_iter().collect();
+    if request.requirements.owner != scope.workspace_id
+        || request.requirements.original != originals
+        || request.requirements.passages.is_empty()
+        || !request.requirements.complete_originals()
+    {
+        return Err(conflict());
+    }
+    let changes = execution::recorded_changes(db, &scope.run_id)?;
+    if changes["active_operations"] != 0 || changes["unknown_operations"] != 0 {
+        return Err(Error::outstanding());
+    }
+    let records = evidence::load(db, lease, input, scope.permission_revision, only)?;
+    let mut failures = BTreeSet::new();
+    if let Some(last) = super::current(db, &lease.run_id)? {
+        if last["status"] == "failed"
+            && last["harness_only"] == false
+            && last["snapshot_digest"] == metadata["manifest"]["digest"]
+        {
+            failures.insert(field(&last, "version")?.to_owned());
+        }
+        if last["requirement_key"] != digest(&json!(request.requirements)) {
+            return Err(conflict());
+        }
+    }
+    let keys = records
+        .iter()
+        .map(|p| (&p.hash, p.sequence))
+        .collect::<Vec<_>>();
+    let key = digest(&json!([
+        "admission/1",
+        req.epoch,
+        lease.token,
+        scope,
+        input,
+        developer,
+        observer,
+        request,
+        keys,
+        changes["revision"],
+        metadata["manifest"]
+    ]));
+    Ok(FrozenReview {
+        epoch: req.epoch.clone(),
+        key,
+        input_revision: input,
+        request: request.clone(),
+        developer,
+        observer,
+        scope,
+        strategy,
+        metadata,
+        changes,
+        evidence: records,
+        failures,
+    })
+}
+
+/// Freeze the assignment on the original texts, never on a model summary.
+pub fn required_for_run(db:&Connection,req:&Call,lease:&Lease)->Result<Requirements> {
+    execution::validate_lease(db,req,lease)?;
+    let changed=execution::recorded_changes(db,&lease.run_id)?;
+    let keys=changed["files"].as_array().ok_or_else(conflict)?.iter()
+        .map(|v|field(v,"path").map(String::from)).collect::<Result<BTreeSet<_>>>()?;
+    let executable=keys.iter().any(|path| ![".md",".rst",".txt"].iter()
+        .any(|suffix|path.to_ascii_lowercase().ends_with(suffix)));
+    let process=db.prepare_cached(
+        "SELECT 1 FROM zeek_verification_evidence WHERE run_id=? AND generation=? AND input_revision=?
+         AND process_id IS NOT NULL LIMIT 1"
+    )?.exists(params![lease.run_id,lease.generation,input_revision(db,&lease.run_id)?])?;
+    let needs=executable || process || original_messages(db,lease)?.iter()
+        .any(|(_,text)| Requirements::requests_execution(text));
+    let mut selected=requirements(db,req,lease,needs)?;
+    selected.select_entry(&keys);
+    if let Some(current)=super::current(db,&lease.run_id)? {
+        let prior:Requirements=serde_json::from_value(current["requirements"].clone())?;
+        if prior.original!=selected.original || prior.owner!=selected.owner {return Err(conflict())}
+        if !prior.requires_process && executable {return Err(conflict())}
+        return Ok(prior)
+    }
+    Ok(selected)
+}

@@ -1,9 +1,8 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use zeekagent_domain::default_limits;
 
-use crate::{Call, Error, Reply, Result, emit, utc_now};
+use crate::{Error, Reply, Result, utc_now};
 
 const SCHEMA: &str = r#"
 CREATE TABLE zeek_settings(
@@ -103,7 +102,7 @@ pub fn resolve_model(
     Ok(choice.into())
 }
 
-fn merge(value: &mut Value, patch: &Value) {
+pub(crate) fn merge(value: &mut Value, patch: &Value) {
     if let (Some(destination), Some(fields)) = (value.as_object_mut(), patch.as_object()) {
         for (name, field) in fields {
             merge(destination.entry(name).or_insert(Value::Null), field);
@@ -113,56 +112,15 @@ fn merge(value: &mut Value, patch: &Value) {
     }
 }
 
-pub fn handle(conn: &Connection, req: &Call, running: &Value) -> Result<Reply> {
-    let mut current = read(conn)?;
-    let mut version = current["version"].as_i64().ok_or_else(Error::unavailable)?;
-    if req.operation == "patchServiceSettings" {
-        if req.version != Some(version) {
-            return Err(
-                Error::new(412, "version_conflict", "The resource version changed.")
-                    .details(json!({"expected_version":req.version,"current_version":version})),
-            );
-        }
-        let patch = req
-            .body
-            .as_object()
-            .filter(|p| !p.is_empty())
-            .ok_or_else(|| Error::new(422, "invalid_request", "An update is required."))?;
-        if patch
-            .iter()
-            .any(|(key, v)| v.is_null() && key != "default_model_ref")
-        {
-            return Err(Error::new(
-                422,
-                "invalid_request",
-                "Unexpected null setting.",
-            ));
-        }
-        let mut next = current.clone();
-        merge(&mut next, &req.body);
-        if let Some(origins) = next["allowed_origins"].as_array_mut() {
-            let mut seen = std::collections::HashSet::new();
-            origins.retain(|s| seen.insert(s.clone()));
-        }
-        if next != current {
-            version += 1;
-            next["version"] = json!(version);
-            next["updated_at"] = json!(req.now);
-            conn.execute(
-                "UPDATE zeek_settings SET version=?,body=? WHERE id=1",
-                params![version, next.to_string()],
-            )?;
-            emit(
-                conn,
-                req,
-                "configuration.changed",
-                json!({"resource_kind":"settings","resource_id":"settings-service","version":version,
-                    "config_digest":format!("sha256:{}",hex::encode(Sha256::digest(serde_json::to_vec(&next)?)))
-                }),
-                json!({}),
-            )?;
-        }
-        current = next;
+pub(crate) fn response(conn: &Connection, running: &Value) -> Result<Reply> {
+    let current = read(conn)?;
+    let version = current["version"].as_i64().ok_or_else(Error::unavailable)?;
+    decorate(current, version, running)
+}
+
+fn decorate(mut current: Value, version: i64, running: &Value) -> Result<Reply> {
+    if !running.is_object() {
+        return Ok(Reply::json(200, current).version(version));
     }
     let changed: Vec<_> = [
         "limits",

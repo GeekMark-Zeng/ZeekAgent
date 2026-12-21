@@ -1,0 +1,230 @@
+use super::*;
+use execution::{Delta, append_deltas};
+use inference::run::{self, Reply};
+use tokio::sync::mpsc;
+use zeekagent_model_api::ModelEvent;
+
+async fn project_stream(
+    store: &Store,
+    owner: Arc<Lease>,
+    attempt: &str,
+    mut input: mpsc::Receiver<ModelEvent>,
+) -> Result<()> {
+    let mut next = 0u64;
+    let mut batch = Vec::new();
+    while input.recv_many(&mut batch, 128).await > 0 {
+        let mut fragments: Vec<Delta> = Vec::new();
+        for event in batch.drain(..) {
+            let (kind, text) = match event {
+                ModelEvent::TextDelta(v) => ("text", v),
+                ModelEvent::ReasoningSummaryDelta(v) => ("reasoning", v),
+                _ => continue,
+            };
+            if text.is_empty() {
+                continue;
+            }
+            if let Some(prev) = fragments.last_mut()
+                && prev.kind == kind
+            {
+                prev.text.push_str(&text);
+                continue;
+            }
+            fragments.push(Delta {
+                attempt_id: attempt.into(),
+                event_key: format!("model/{next}"),
+                block_id: format!("{attempt}_{kind}"),
+                kind: kind.into(),
+                text,
+            });
+            next = next.checked_add(1).ok_or_else(invalid)?;
+        }
+        if !fragments.is_empty() {
+            let req = call(store, "projectModelStream");
+            let live = owner.clone();
+            store
+                .write(move |db| {
+                    execution::validate_lease(db, &req, &live)?;
+                    append_deltas(db, &req, &live, &fragments).map(|_| ())
+                })
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+impl Runs {
+    pub(super) async fn generate(
+        &self,
+        mut frame: Frame,
+        view: &WorkingView,
+        access: &Access,
+        stop: &Cancellation,
+    ) -> Result<Option<Frame>> {
+        let config = &frame.owner.configuration;
+        let owner = frame.owner.clone();
+        let model = self
+            .store
+            .read(move |db| run::run_binding(db, &owner))
+            .await?;
+        let mut required = Vec::<String>::new();
+        if access.workspace {
+            required.push(format!(
+                "The current workspace permission is {}. Use workspace-relative paths.",
+                if access.can_write {
+                    "read/write"
+                } else {
+                    "read-only"
+                }
+            ));
+        }
+        let input =
+            match Input::build(
+                access,
+                &frame.cursor,
+                &view.view,
+                model.model().ok_or_else(invalid)?,
+                &required,
+                config["context"]["automatic_compression"] == true,
+            ) {
+                Ok(value) => value,
+                Err(_) => {
+                    let req = call(&self.store, "contextLimit");
+                    self.store
+                        .write(move |db| {
+                            execution::apply(db,&req,&frame.owner, Action::Pause{
+                        reason:"The protected input cannot fit this model's context window.".into()
+                    }).map(|_|())
+                        })
+                        .await?;
+                    return Ok(None);
+                }
+            };
+        let slot = self
+            .models
+            .acquire()
+            .await
+            .map_err(|_| Error::unavailable())?;
+        if stop.cancelled() {
+            return Err(invalid());
+        }
+        let owner = frame.owner.clone();
+        let actor = frame.invocation.clone();
+        let key = frame.cursor.model_key();
+        let req = call(&self.store, "prepareGeneration");
+        let prepared = self
+            .store
+            .write(move |db| run::prepare_run(db, &req, owner, &actor, &key))
+            .await?;
+        let attempt = prepared.attempt_id().to_string();
+        let (tx, rx) = mpsc::channel(64);
+        let worker = async {
+            let pending = prepared
+                .generate(
+                    self.store.clone(),
+                    &input.request,
+                    &view.continuations(&input.source_ids),
+                    Some(&tx),
+                    stop,
+                )
+                .await;
+            drop(tx);
+            pending
+        };
+        let (pending, stream) = tokio::join!(
+            worker,
+            project_stream(&self.store, frame.owner.clone(), &attempt, rx)
+        );
+        drop(slot);
+        let req = call(&self.store, "completeGeneration");
+        self.store
+            .write(move |db| {
+                let response = pending.settle(db, &req)?;
+                let owner = &frame.owner;
+                let (reason, unknown) = match response {
+                    Reply::Failed {
+                        diagnostic,
+                        uncertain,
+                    } => (
+                        diagnostic["message"]
+                            .as_str()
+                            .unwrap_or("The model request failed.")
+                            .to_owned(),
+                        uncertain,
+                    ),
+                    Reply::Completed(result) => {
+                        if stream.is_ok()
+                            && (!result.tool_calls().is_empty() || !result.text.trim().is_empty())
+                        {
+                            // Never lose the admitted receipt because a malformed terminal
+                            // message disagreed with preview deltas already published.
+                            db.execute_batch("SAVEPOINT assistant_output")?;
+                            let message = execution::complete_assistant(
+                                db,
+                                &req,
+                                owner,
+                                &attempt,
+                                &result.text,
+                                &result.reasoning_summary,
+                                result.tool_calls(),
+                            );
+                            if let Ok(ref value) = message
+                                && frame.cursor.accepted(&result, id(value)?).is_ok()
+                            {
+                                db.execute_batch("RELEASE assistant_output")?;
+                                if frame.cursor.calls_remaining() == 0 {
+                                    journal::boundary(db, &req, &mut frame)?;
+                                }
+                                journal::save(db, &req, &frame)?;
+                                return Ok(Some(frame));
+                            }
+                            db.execute_batch(
+                                "ROLLBACK TO assistant_output; RELEASE assistant_output",
+                            )?;
+                        }
+                        (
+                            "The completed model response did not match the projected output."
+                                .to_string(),
+                            false,
+                        )
+                    }
+                };
+                let cancelled = journal::cancelling(db, owner)?;
+                if journal::has_stream(db, &attempt)? {
+                    execution::finish_message(
+                        db,
+                        &req,
+                        owner,
+                        &attempt,
+                        if cancelled { "superseded" } else { "failed" },
+                    )?;
+                }
+                let (status, outcome) = if unknown {
+                    ("recovery_required", Outcome::RecoveryRequired)
+                } else if cancelled {
+                    ("cancelled", Outcome::Cancelled)
+                } else {
+                    ("failed", Outcome::Failed)
+                };
+                execution::finish_invocation(
+                    db,
+                    &req,
+                    owner,
+                    &frame.invocation,
+                    status,
+                    Some(&reason),
+                    None,
+                )?;
+                execution::apply(
+                    db,
+                    &req,
+                    owner,
+                    Action::Finish {
+                        outcome,
+                        reason: Some(reason),
+                    },
+                )?;
+                Ok(None)
+            })
+            .await
+    }
+}

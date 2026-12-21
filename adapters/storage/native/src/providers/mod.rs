@@ -2,6 +2,7 @@
 mod access;
 mod catalog;
 mod credentials;
+mod files;
 mod jobs;
 mod migration;
 mod profile;
@@ -15,7 +16,9 @@ use sha2::{Digest, Sha256};
 use crate::{Call, Error, Reply, RequestKey, Result, Store};
 
 pub use access::{load_binding, resolve_credential, verify_access};
+pub(crate) use files::{exported, synchronize};
 pub use jobs::{load_job_binding, publish_discovery};
+pub(crate) use migration::{rewrites, stage_migration};
 
 pub const SCHEMA: &str = include_str!("schema.sql");
 
@@ -51,6 +54,7 @@ pub fn handle(db: &Connection, req: &Call) -> Result<Reply> {
     }
     match req.operation.as_str() {
         "createProvider" | "patchProvider" | "deleteProvider" => catalog::mutate(db, req),
+        "migrateProviderScope" => migration::commit(db, req),
         "deleteCredential" => credentials::revoke(db, req),
         "testProvider" | "discoverProviderModels" => jobs::enqueue(db, req),
         "previewProviderScopeMigration" => migration::preview(db, req),
@@ -66,18 +70,40 @@ pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> 
     req.prepared = json!({"profile_root":store.directory().to_string_lossy(),
         "service_limits":req.prepared["service_limits"]});
     match req.operation.as_str() {
-        "createCredential" => credentials::create(store, req, key.ok_or_else(key_required)?).await,
-        "getCredential" => credentials::get(store, req).await,
-        "migrateProviderScope" => {
-            migration::migrate(store, req, key.ok_or_else(key_required)?).await
+        "createCredential" => {
+            return credentials::create(store, req, key.ok_or_else(key_required)?).await;
         }
-        "createProvider" | "testProvider" | "discoverProviderModels" => {
+        "getCredential" => return credentials::get(store, req).await,
+        "deleteCredential" => return store.write(move |db| handle(db, &req)).await,
+        "getProviderIntegration" | "listProviderIntegrations" => {
+            return store.read(move |db| handle(db, &req)).await;
+        }
+        _ => (),
+    }
+    let (key, saved) = crate::configuration::replay(store, key).await?;
+    if let Some(reply) = saved {
+        return Ok(reply);
+    }
+    let (req, ids) = crate::configuration::provider_sources(store, req).await?;
+    if matches!(
+        req.operation.as_str(),
+        "createProvider" | "migrateProviderScope"
+    ) && key.is_none()
+    {
+        return Err(key_required());
+    }
+    if matches!(
+        req.operation.as_str(),
+        "createProvider" | "patchProvider" | "deleteProvider" | "migrateProviderScope"
+    ) {
+        return crate::configuration::provider_write(store, req, key, ids).await;
+    }
+    crate::configuration::refresh_provider_sources(store, ids).await?;
+    match req.operation.as_str() {
+        "testProvider" | "discoverProviderModels" => {
             store
                 .mutate(req, key.ok_or_else(key_required)?, prepare, handle)
                 .await
-        }
-        "patchProvider" | "deleteProvider" | "deleteCredential" => {
-            store.write(move |db| handle(db, &req)).await
         }
         _ => store.read(move |db| handle(db, &req)).await,
     }

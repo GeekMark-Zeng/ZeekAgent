@@ -1,0 +1,248 @@
+//! Resolve a prepared adapter request to a single-use grant under a live run lease.
+use super::{Owner, Plan, approvals, conflict, database_generation, register, start};
+use crate::{
+    Call, Error, Result,
+    execution::{self, AttemptSpec, Lease},
+};
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
+use std::time::{Duration, SystemTime};
+use zeekagent_security::{
+    Authority, AuthorizedAction, Binding, Decision, Effect, HardLimit, PermissionLevel,
+    ProposedAction,
+};
+
+/// Only an adapter with a concrete, prepared operation may supply this.
+pub struct Dispatch<'a> {
+    pub key: &'a str,
+    pub invocation: &'a str,
+    pub proposal: &'a ProposedAction,
+    pub arguments: Value,
+    pub target: Value,
+    pub context: Value,
+    pub permission_revision: u64,
+    pub read_only: bool,
+    pub reusable: bool,
+}
+
+pub struct Admitted {
+    pub grant: AuthorizedAction,
+    pub operation: Value,
+    pub attempt_id: String,
+}
+
+pub enum Admission {
+    Granted(Box<Admitted>),
+    Waiting(String),
+    Denied(String),
+}
+
+fn changed() -> Error {
+    conflict("The current execution no longer authorizes the prepared action.")
+}
+
+fn issue(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    id: &str,
+    revision: u64,
+    read_only: bool,
+) -> Result<Authority> {
+    let workspace = lease.workspace_id.as_deref().ok_or_else(changed)?;
+    let automatic = execution::effective_permission(db, req, lease)?;
+    if execution::permission_revision(db, &lease.session_id)? != revision {
+        return Err(changed());
+    }
+    let mut limits = vec![HardLimit {
+        source: "run".into(),
+        permission: automatic,
+        allowed_tools: None,
+    }];
+    if let Some(limit) = lease.run.get("execution_limit").filter(|v| !v.is_null()) {
+        limits.push(HardLimit {
+            source: "mandate".into(),
+            permission: serde_json::from_value(limit["permission_level"].clone())?,
+            allowed_tools: None,
+        });
+    }
+    if read_only {
+        limits.push(HardLimit {
+            source: "read_only_actor".into(),
+            permission: PermissionLevel::WorkspaceReadonly,
+            allowed_tools: None,
+        });
+    }
+    Ok(Authority {
+        binding: Binding {
+            session_id: lease.session_id.clone(),
+            run_id: lease.run_id.clone(),
+            operation_id: id.into(),
+            workspace_id: workspace.into(),
+            lease_token: lease.token.clone(),
+            permission_revision: revision,
+            database_generation: database_generation(&req.epoch)?,
+            run_generation: lease.generation.try_into().map_err(|_| changed())?,
+        },
+        automatic,
+        limits,
+        expires_at: SystemTime::now()
+            .checked_add(Duration::from_secs(60))
+            .ok_or_else(changed)?,
+    })
+}
+
+/// A successful admission cannot outlive a revocation or a lease handoff.
+/// Call inside a fresh read or write transaction immediately before each effect.
+pub fn authority(db: &Connection, req: &Call, lease: &Lease, operation: &str) -> Result<Authority> {
+    let (revision,read_only,grant_id):(u64,bool,Option<String>)=db.prepare_cached(
+        "SELECT p.permission_revision,p.read_only,p.grant_id FROM zeek_effect_permits p
+        JOIN zeek_operations o ON o.id=p.operation_id
+        JOIN zeek_invocations i ON p.invocation_id=i.id
+        JOIN zeek_attempts t ON t.id=p.attempt_id AND t.invocation_id=i.id
+        WHERE o.id=?1 AND o.run_id=?2 AND o.generation=?3 AND o.status='running'
+          AND o.claim_token=?4 AND i.run_id=o.run_id AND i.generation=o.generation AND i.status='running'
+          AND t.status='running' AND t.kind='tool' AND t.run_id=o.run_id
+          AND json_extract(o.snapshot_json,'$.permission_epoch')=p.permission_revision
+          AND json_extract(o.snapshot_json,'$.normalized_action.request_digest')=p.native_digest
+          AND (p.approval_id IS NULL OR EXISTS(SELECT 1 FROM zeek_approvals a
+               WHERE a.id=p.approval_id AND a.operation_id=o.id AND a.run_id=o.run_id
+               AND a.status='approved' AND a.request_version=o.version-1
+               AND json_extract(a.snapshot_json,'$.action_digest')=json_extract(o.snapshot_json,'$.action_digest')))"
+    )?.query_row(params![operation,lease.run_id,lease.generation,lease.token],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))
+        .map_err(|_|changed())?;
+    if let Some(id) = grant_id
+        && !approvals::active(db, req, &id)?
+    {
+        return Err(changed());
+    }
+    issue(db, req, lease, operation, revision, read_only)
+}
+
+pub fn admit(
+    db: &Connection,
+    req: &Call,
+    lease: &Lease,
+    dispatch: Dispatch<'_>,
+) -> Result<Admission> {
+    let owner = Owner::Run(lease);
+    owner.validate(db, req, false)?;
+    let p = dispatch.proposal;
+    let workspace = lease.workspace_id.as_deref().ok_or_else(changed)?;
+    if workspace != p.workspace_id
+        || dispatch.context["working_copy_id"] != json!(lease.working_copy_id)
+        || dispatch.context["mode"] != lease.configuration["execution_mode"]
+        || dispatch.target["workspace_id"] != workspace
+        || !dispatch.arguments.is_object()
+    {
+        return Err(changed());
+    }
+    let actor = execution::get_invocation(db, dispatch.invocation)?;
+    if actor["run_id"] != lease.run_id || actor["status"] != "running" {
+        return Err(changed());
+    }
+    let read_only = dispatch.read_only || actor["kind"] == "command_check";
+    let native = format!("sha256:{}", hex::encode(p.fingerprint));
+    let tool = match p.tool.as_str() {
+        "run_shell" | "run_validation" => "run_command",
+        v => v,
+    };
+    let action = json!({"tool":tool,"adapter":p.tool,"request_digest":native,
+        "arguments":dispatch.arguments,"high_risk":p.high_risk,"read_only_actor":read_only});
+    let op = register(
+        db,
+        req,
+        owner,
+        Plan {
+            key: dispatch.key,
+            invocation: Some(dispatch.invocation),
+            action,
+            target: dispatch.target,
+            context: dispatch.context,
+            permission_epoch: dispatch.permission_revision,
+        },
+    )?;
+    let op_id = op["id"].as_str().ok_or_else(changed)?;
+    if op["status"] != "not_started" {
+        return Err(Error::outstanding());
+    }
+    let auth = issue(
+        db,
+        req,
+        lease,
+        op_id,
+        dispatch.permission_revision,
+        read_only,
+    )?;
+    let mut approval = None;
+    let mut grant_id = None;
+    let grant = match auth.decide(p) {
+        Decision::Allow(g) => g,
+        Decision::Deny(_) => {
+            return Ok(Admission::Denied(
+                "The current authority forbids this operation.".into(),
+            ));
+        }
+        Decision::Ask(challenge) => {
+            match approvals::authorization(db, req, lease, &op, p.high_risk, dispatch.reusable)? {
+                approvals::Authorization::Pending(id) => return Ok(Admission::Waiting(id)),
+                approvals::Authorization::Denied => {
+                    return Ok(Admission::Denied("The action was not approved.".into()));
+                }
+                approvals::Authorization::Once(id) => approval = Some(id),
+                approvals::Authorization::Grant(id) => grant_id = Some(id),
+            }
+            challenge
+                .approve_once(&auth.binding, p.fingerprint)
+                .map_err(|_| changed())?
+        }
+    };
+    if matches!(
+        p.effect,
+        Effect::FileWrite | Effect::FileDelete | Effect::WorkspaceCommand { read_only: false }
+    ) {
+        let path = if matches!(p.effect, Effect::WorkspaceCommand { .. }) {
+            "*"
+        } else {
+            op["target"]["path"].as_str().ok_or_else(changed)?
+        };
+        if !super::files::reserve(db, lease, path, op_id)? {
+            return Ok(Admission::Denied(
+                "A different development still owns the write target.".into(),
+            ));
+        }
+    }
+    let registration = execution::begin_attempt(
+        db,
+        req,
+        lease,
+        &AttemptSpec::tool(dispatch.invocation, dispatch.key),
+    )?;
+    if !registration.created {
+        return Err(Error::outstanding());
+    }
+    let attempt = registration.snapshot["id"]
+        .as_str()
+        .ok_or_else(changed)?
+        .to_owned();
+    let operation = start(db, req, owner, &op)?;
+    db.execute(
+        "INSERT INTO zeek_effect_permits(operation_id,invocation_id,attempt_id,native_digest,
+        permission_revision,read_only,grant_id,approval_id) VALUES(?,?,?,?,?,?,?,?)",
+        params![
+            op_id,
+            dispatch.invocation,
+            attempt,
+            native,
+            dispatch.permission_revision,
+            read_only,
+            grant_id,
+            approval
+        ],
+    )?;
+    Ok(Admission::Granted(Box::new(Admitted {
+        grant,
+        operation,
+        attempt_id: attempt,
+    })))
+}

@@ -3,6 +3,7 @@
 
 #[cfg(windows)]
 mod copies;
+mod runtime;
 mod workers;
 
 use std::{

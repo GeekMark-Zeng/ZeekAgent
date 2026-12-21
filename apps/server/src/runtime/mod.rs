@@ -1,0 +1,190 @@
+//! Composition root for one active run. Only the scheduler takes a worker lease.
+//! The continuation is a persisted cursor, not a retained async stack.
+mod exchange;
+mod journal;
+mod tools;
+#[cfg(windows)]
+mod workspace;
+
+use crate::workers::{Signals, call};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tokio::sync::{Semaphore, watch};
+use zeekagent_api::BrowserHost;
+use zeekagent_model_api::ToolCall;
+use zeekagent_models::client::Cancellation;
+use zeekagent_runtime::{Access, Cursor, Input, Intent, Step, Transition};
+use zeekagent_scheduler::Queue;
+use zeekagent_storage::{
+    Call, Error, Result, Store, effects,
+    execution::{self, Action, Lease, Limits, Outcome, Phase, PhaseState},
+    inference::{
+        self,
+        context::{self, WorkingView},
+    },
+};
+
+pub(crate) struct Runs {
+    store: Arc<Store>,
+    models: Arc<Semaphore>,
+    limits: Limits,
+    changes: watch::Receiver<u64>,
+    browser: BrowserHost,
+}
+
+struct Frame {
+    owner: Arc<Lease>,
+    invocation: String,
+    cursor: Cursor,
+}
+
+fn invalid() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "The persisted execution no longer matches the current run.",
+    )
+}
+
+fn id(item: &Value) -> Result<&str> {
+    item["id"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .ok_or_else(invalid)
+}
+
+impl Runs {
+    pub fn new(
+        store: Arc<Store>,
+        models: Arc<Semaphore>,
+        runs: usize,
+        changes: watch::Receiver<u64>,
+        browser: BrowserHost,
+    ) -> Result<Self> {
+        let limits = Limits::new(u32::try_from(runs).map_err(|_| invalid())?);
+        Ok(Self {
+            store,
+            models,
+            limits,
+            changes,
+            browser,
+        })
+    }
+
+    async fn denied(&self, owner: Arc<Lease>) -> bool {
+        let req = call(&self.store, "readExecutionAuthority");
+        self.store
+            .read(move |db| execution::validate_lease(db, &req, &owner))
+            .await
+            .is_err()
+    }
+
+    async fn monitor(&self, owner: Arc<Lease>, mut shutdown: watch::Receiver<bool>) {
+        let mut changes = self.changes.clone();
+        changes.borrow_and_update();
+        if self.denied(owner.clone()).await {
+            return;
+        }
+        loop {
+            tokio::select! {
+                _=async{let _=shutdown.wait_for(|s|*s).await;}=>return,
+                signal=changes.changed()=>{
+                    if signal.is_err()||self.denied(owner.clone()).await{return;}
+                }
+            }
+        }
+    }
+
+    async fn run(&self, owner: Arc<Lease>, stop: &Cancellation) -> Result<()> {
+        let mut frame = journal::open(&self.store, owner).await?;
+        loop {
+            if stop.cancelled() {
+                return Err(invalid());
+            }
+            if matches!(frame.cursor.step(), Step::Review | Step::Complete) {
+                match journal::deliver(&self.store, frame).await? {
+                    Some(next) => {
+                        frame = next;
+                        continue;
+                    }
+                    None => return Ok(()),
+                }
+            }
+            let mut view = context::working_view(
+                &self.store,
+                frame.owner.clone(),
+                &frame.invocation,
+                frame.cursor.context.clone(),
+            )
+            .await?;
+            if frame.cursor.calls_remaining() != view.pending.len() {
+                return Err(invalid());
+            }
+            let access = self.access(&frame).await?;
+            let next = if frame.cursor.step() == Step::Model {
+                self.generate(frame, &view, &access, stop).await?
+            } else {
+                let tool = view.pending.first().ok_or_else(invalid)?.clone();
+                frame.cursor.verify(&tool).map_err(|_| invalid())?;
+                self.execute_tool(frame, &mut view, &access, tool, stop)
+                    .await?
+            };
+            let Some(current) = next else { return Ok(()) };
+            frame = current;
+        }
+    }
+}
+
+impl Queue for Runs {
+    type Work = Lease;
+    type Error = Error;
+    type Cursor = Signals;
+    fn capacity(&self) -> usize {
+        self.limits.concurrent_runs as usize
+    }
+    fn subscribe(&self) -> Signals {
+        Signals(self.store.subscribe())
+    }
+    async fn claim(&self, free: usize) -> Result<Vec<Lease>> {
+        let limits = self.limits;
+        if !self
+            .store
+            .read(move |db| execution::has_ready(db, limits))
+            .await?
+        {
+            return Ok(Vec::new());
+        }
+        let req = call(&self.store, "claimRun");
+        self.store
+            .write(move |db| {
+                let mut rows = Vec::new();
+                for _ in 0..free {
+                    let Some(owner) = execution::claim(db, &req, "runtime", limits)? else {
+                        break;
+                    };
+                    rows.push(owner);
+                }
+                Ok(rows)
+            })
+            .await
+    }
+    async fn execute(&self, lease: Lease, stop: watch::Receiver<bool>) -> Result<()> {
+        let owner = Arc::new(lease);
+        let cancel = Cancellation::new();
+        let task = self.run(owner.clone(), &cancel);
+        tokio::pin!(task);
+        let result = tokio::select! {
+            biased;
+            _=self.monitor(owner.clone(),stop)=>{cancel.cancel();task.await},
+            result=&mut task=>result
+        };
+        if let Err(error) = result {
+            // Reconcile only this lease. A request failure must not take down
+            // unrelated runs or release an uncertain external effect.
+            eprintln!("Run interrupted ({})", error.code);
+            journal::interrupt(&self.store, owner).await?;
+        }
+        Ok(())
+    }
+}

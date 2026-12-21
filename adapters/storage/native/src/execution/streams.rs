@@ -508,3 +508,13 @@ pub fn complete_assistant(
     finished(db, req, &run, &attempt, &existing.message)?;
     Ok(existing.message.take())
 }
+
+pub(super) fn orphan(db: &Connection, req: &Call, run: &Run, attempt: &Value) -> Result<()> {
+    if let Some(mut stream) = load(db, run, attempt)?
+        && stream.message["status"] == "streaming"
+    {
+        update(db, req, &mut stream.message, "failed")?;
+        finished(db, req, run, attempt, &stream.message)?;
+    }
+    Ok(())
+}

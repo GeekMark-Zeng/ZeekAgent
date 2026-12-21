@@ -109,7 +109,13 @@ pub(super) fn launch(backend: &Backend, arg: &str) -> Result<Process> {
 
 pub(super) fn probe(backend: &Backend) -> Result<()> {
     let probe = launch(backend, "--probe")?;
-    let output = observe::resume(probe, Duration::from_secs(5), 32768, &StopToken::default())?;
+    let output = observe::resume(
+        probe,
+        Duration::from_secs(5),
+        32768,
+        &StopToken::default(),
+        None,
+    )?;
     let value: Value = serde_json::from_slice(&output.stdout).map_err(|_| Error::Unsupported)?;
     let facts = &value["probes"];
     if output.exit_code != 0

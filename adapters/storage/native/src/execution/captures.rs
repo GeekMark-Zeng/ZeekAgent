@@ -115,7 +115,7 @@ pub fn capture_target(
         Owner::Job(_) => return Err(mismatch()),
     };
     let mut q=db.prepare_cached(
-        "SELECT w.id,s.id,c.id,w.canonical_root,w.root_identity,s.permission_level,s.version,c.version,w.version,
+        "SELECT w.id,s.id,c.id,w.canonical_root,w.root_identity,s.permission_level,s.permission_revision,c.version,w.version,
              s.execution_mode
          FROM zeek_working_copies c JOIN zeek_workspaces w ON w.id=c.workspace_id
          JOIN zeek_sessions s ON s.id=c.session_id AND s.workspace_id=w.id AND s.working_copy_id=c.id
@@ -323,7 +323,40 @@ pub fn complete_capture(
         [id],
         |r| r.get(0),
     )?;
+    if changed > 0
+        && let Some(id) = target.operation_id.as_deref()
+    {
+        super::super::notify_changes(db, req, &effects::get(db, id)?)?;
+    }
     Ok(
         json!({"snapshot_id":id,"manifest":meta["manifest"],"changed_count":changed,"stage":target.stage}),
     )
+}
+
+/// Bind a current-state verification to an immutable capture of the
+/// active lease. Verification separately authenticates the manifest bytes.
+pub fn verify_current_capture(
+    db: &Connection,
+    req: &Call,
+    owner: Owner<'_>,
+    snapshot_id: &str,
+) -> Result<()> {
+    let Owner::Run(lease) = owner else {
+        return Err(mismatch());
+    };
+    let target = capture_target(db, req, owner, CaptureStage::Current)?;
+    let raw:Option<String>=db.prepare_cached(
+        "SELECT s.snapshot_json FROM zeek_capture_links c JOIN zeek_snapshots s ON s.id=c.snapshot_id
+          JOIN zeek_retention_pins p ON p.target_id=c.snapshot_id AND p.target_kind='snapshot'
+            AND p.owner_kind='run' AND p.owner_id=c.run_id
+         WHERE c.snapshot_id=?1 AND c.run_id=?2 AND c.generation=?3 AND c.working_copy_id=?4
+           AND c.stage='current' AND c.job_id IS NULL AND c.operation_id IS NULL
+           AND c.owner_digest=?5 AND s.workspace_id=?6"
+    )?.query_row(params![snapshot_id,lease.run_id,lease.generation,target.working_copy_id,
+        key(&target)?,target.workspace_id],|r|r.get(0)).optional()?;
+    let meta: Value = serde_json::from_str(&raw.ok_or_else(mismatch)?)?;
+    if meta["root_identity"] != target.root_identity || !meta["manifest"]["digest"].is_string() {
+        return Err(mismatch());
+    }
+    Ok(())
 }

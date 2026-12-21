@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.contracts import assert_design_schema
 from tests.compatibility.native_service import API, BIN, SUFFIX, native_client
+from tests.compatibility.native_service import provider as register_provider
 from zeekagent.config import AppSettings
 from zeekagent.service.bootstrap import create_app
 
@@ -60,6 +61,17 @@ def test_settings_identity_and_effective_defaults_match(pair):
 
     legacy, native = pair
     assert settings(legacy) == settings(native)
+
+
+def test_settings_revision_after_provider_creation_matches_the_legacy_contract(pair):
+    def revision(client):
+        first = client.get(API + "/service/settings").raise_for_status()
+        register_provider(client, "http://127.0.0.1:47842/v1")
+        second = client.get(API + "/service/settings").raise_for_status()
+        return first.headers["etag"], second.headers["etag"]
+
+    legacy, native = pair
+    assert revision(legacy) == revision(native)
 
 
 def test_workspace_registration_replays_even_after_the_directory_disappears(pair, tmp_path):

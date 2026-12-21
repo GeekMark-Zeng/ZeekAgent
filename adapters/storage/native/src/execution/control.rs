@@ -20,6 +20,7 @@ pub(super) fn accepted(run: &Run) -> Reply {
 }
 
 fn phase(db: &Connection, req: &Call, run: &mut Run, mut summary: Value) -> Result<()> {
+    super::change_record::delivery(db, run, &mut summary)?;
     let phases = run.snapshot["phases"]
         .as_array_mut()
         .ok_or_else(Error::unavailable)?;
@@ -110,6 +111,18 @@ pub fn resume_approved(db: &Connection, req: &Call, run_id: &str) -> Result<()> 
 
 fn terminal(db: &Connection, req: &Call, run: &mut Run, goal: Status) -> Result<()> {
     effects::ensure_settled(db, Some(&run.id), None)?;
+    if goal == Status::Succeeded {
+        let (decision,source):(String,String)=db.prepare_cached(
+            "SELECT decision,source_id FROM zeek_run_dispositions WHERE run_id=?1 AND generation=?2
+              AND config_digest=?3 AND decision IN ('verified','not_required') AND
+              input_revision=(SELECT count(*) FROM zeek_run_inputs WHERE run_id=?1 AND status='applied')"
+        )?.query_row(rusqlite::params![run.id,run.generation,run.snapshot["config_digest"].as_str()],
+             |r|Ok((r.get(0)?,r.get(1)?)))?;
+        queue::confirm_disposition(db, run, &decision, &source)?;
+    }
+    if goal == Status::Cancelled {
+        super::recovery::close_idle(db, req, run, "cancelled")?;
+    }
     if db.prepare_cached(
         "SELECT 1 FROM zeek_attempts WHERE run_id=?1 AND status='running'
          UNION ALL SELECT 1 FROM zeek_invocations WHERE run_id=?1 AND status NOT IN ('succeeded','failed','cancelled')
@@ -249,6 +262,9 @@ fn interrupt(db: &Connection, req: &Call, run: &mut Run, reason: &str) -> Result
 
 pub fn recover_worker(db: &Connection, req: &Call, lease: &Lease) -> Result<Value> {
     let mut run = Run::leased(db, req, lease)?;
+    if super::recovery::reconcile(db, req, &mut run)? {
+        return Ok(run.snapshot);
+    }
     interrupt(
         db,
         req,
@@ -270,6 +286,10 @@ pub fn recover(db: &Connection, req: &Call) -> Result<Vec<Value>> {
     let mut interrupted = Vec::with_capacity(ids.len());
     for id in ids {
         let mut run = Run::load(db, &id)?;
+        if super::recovery::reconcile(db, req, &mut run)? {
+            interrupted.push(run.snapshot);
+            continue;
+        }
         if run.status == Status::Cancelling
             && !run.slot
             && run.worker.is_none()

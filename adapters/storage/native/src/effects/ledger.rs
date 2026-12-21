@@ -257,6 +257,9 @@ pub(super) fn update(
         "UPDATE zeek_operations SET version=version+1,updated_at=?,status=?,claim_token=?,snapshot_json=?
          WHERE id=? AND version=?"
     )?.execute(params![req.now,status,token,row.to_string(),row["id"].as_str(),version])?!=1{return Err(lost());}
+    if matches!(status, "succeeded" | "failed" | "unknown") {
+        crate::execution::notify_changes(db, req, &row)?;
+    }
     Ok(row)
 }
 

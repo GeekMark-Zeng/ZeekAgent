@@ -20,6 +20,7 @@ members = [
     "core/scheduler",
     "core/security/native",
     "core/tools",
+    "core/verification/native",
     "harnesses/minimal/native",
     "harnesses/standard/native",
 ]
@@ -37,7 +38,7 @@ futures-util = "0.3"
 hex = "0.4"
 hmac = "0.12"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "gzip"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -59,6 +60,7 @@ zeekagent-browser = { path = "adapters/browser/native" }
 zeekagent-sandbox = { path = "adapters/sandbox/native" }
 zeekagent-processes = { path = "adapters/processes/native" }
 zeekagent-security = { path = "core/security/native" }
+zeekagent-verification = { path = "core/verification/native" }
 zeekagent-credentials = { path = "adapters/credentials/native" }
 zeekagent-models = { path = "adapters/models/native" }
 zeekagent-model-api = { path = "core/models" }

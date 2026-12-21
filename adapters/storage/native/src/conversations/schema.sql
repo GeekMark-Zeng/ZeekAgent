@@ -38,6 +38,7 @@ CREATE TABLE zeek_sessions(
     model_ref TEXT,
     reasoning_effort TEXT,
     permission_level TEXT NOT NULL CHECK(permission_level IN ('workspace_readonly','workspace_full','full')),
+    permission_revision INTEGER NOT NULL DEFAULT 1 CHECK(permission_revision>0),
     execution_mode TEXT NOT NULL CHECK(execution_mode IN ('trusted_local','isolated')),
     parent_session_id TEXT REFERENCES zeek_sessions(id),
     working_copy_id TEXT,
@@ -52,6 +53,17 @@ CREATE TABLE zeek_sessions(
 CREATE INDEX ix_zeek_live_workspace_sessions ON zeek_sessions(workspace_id,id)
     WHERE deleted_at IS NULL AND archived_at IS NULL;
 CREATE INDEX ix_session_parent ON zeek_sessions(parent_session_id);
+
+-- Keep in-flight reads bound to authority changes, including temporary
+-- revocations. A generated title and run progress do not alter authority.
+CREATE TRIGGER zeek_session_authority AFTER UPDATE OF permission_level,workspace_id,working_copy_id,
+    execution_mode,archived_at,deleted_at ON zeek_sessions
+WHEN OLD.permission_level<>NEW.permission_level OR OLD.workspace_id IS NOT NEW.workspace_id
+    OR OLD.working_copy_id IS NOT NEW.working_copy_id OR OLD.execution_mode<>NEW.execution_mode
+    OR (OLD.archived_at IS NULL)<>(NEW.archived_at IS NULL) OR OLD.deleted_at IS NOT NEW.deleted_at
+BEGIN
+    UPDATE zeek_sessions SET permission_revision=OLD.permission_revision+1 WHERE id=NEW.id;
+END;
 
 CREATE TABLE zeek_turns(
     id TEXT PRIMARY KEY,

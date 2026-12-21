@@ -245,21 +245,7 @@ fn settle(
 fn materialize(db: &Connection, req: &Call, run: &Run, item: &Value) -> Result<()> {
     let data = &item["input"];
     admission::check_references(db, data, Some(&run.session))?;
-    let mut blocks = Vec::new();
-    for block in data["content_blocks"]
-        .as_array()
-        .ok_or_else(Error::unavailable)?
-    {
-        let extra = if block["type"] == "image" {
-            json!({"detail":block["detail"]})
-        } else {
-            Value::Null
-        };
-        blocks.push(json!({
-            "type":block["type"],"block_id":new_id("block"),"text":block["text"],"artifact_id":block["artifact_id"],
-            "tool_call_id":null,"tool_name":null,"data":extra
-        }));
-    }
+    let mut blocks = admission::message_blocks(data)?;
     if let Some(question) = item["question_id"].as_str() {
         let (prompt,spec):(String,String)=db.query_row(
             "SELECT prompt,input_schema FROM zeek_run_questions WHERE run_id=? AND id=? AND input_id=?",

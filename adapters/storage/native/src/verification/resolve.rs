@@ -1,0 +1,449 @@
+//! No database access here. Every read is addressed by a captured digest,
+//! bounded before allocation and checked again by the immutable object store.
+use super::{Assessment, FrozenReview, ReviewRequest, conflict, digest, evidence::Trusted, field};
+use crate::{Error, Result, Store, artifacts::load_blob};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use zeekagent_verification::{
+    self as verify, ExecutionOutput, Facts, FileVersion, Manifest, Measurement, Plan,
+    ProcessReceipt, ReadReceipt, Snapshot,
+};
+
+const OBJECT_LIMIT: u64 = 64 * 1024 * 1024;
+const STREAM_LIMIT: u64 = 16 * 1024 * 1024;
+
+fn load(dir: &Path, meta: &Value, limit: u64) -> Result<Vec<u8>> {
+    load_blob(
+        dir,
+        field(meta, "digest")?,
+        meta["byte_length"].as_u64().ok_or_else(conflict)?,
+        limit,
+    )
+}
+
+fn json(bytes: &[u8]) -> Result<Value> {
+    let s = std::str::from_utf8(bytes).map_err(|_| conflict())?;
+    zeekagent_domain::strict_json(s).map_err(|_| conflict())
+}
+
+fn manifest(dir: &Path, referee: &Value) -> Result<Manifest> {
+    let bytes = load(dir, referee, OBJECT_LIMIT)?;
+    let input: Value = json(&bytes)?;
+    if input["schema_version"] != 1 {
+        return Err(conflict());
+    }
+    let mut result = Manifest {
+        directories: serde_json::from_value(input["directories"].clone())?,
+        ..Default::default()
+    };
+    for file in input["files"].as_array().ok_or_else(conflict)? {
+        let path = field(file, "path")?;
+        let version = FileVersion {
+            digest: field(file, "digest")?.into(),
+            byte_length: file["byte_length"].as_u64().ok_or_else(conflict)?,
+            executable: file["executable"].as_bool().ok_or_else(conflict)?,
+        };
+        if result.files.insert(path.into(), version).is_some() {
+            return Err(conflict());
+        }
+    }
+    if result.digest() != referee["digest"] {
+        return Err(conflict());
+    }
+    Ok(result)
+}
+
+fn stream(dir: &Path, record: &Trusted, kind: &str) -> Result<(String, String, bool)> {
+    let result = &record.operation["result"];
+    let id = field(result, &format!("{kind}_artifact_id"))?;
+    let meta = record.artifacts.get(id).ok_or_else(conflict)?;
+    let bytes = load(dir, meta, STREAM_LIMIT)?;
+    if meta["origin"].get("stream").is_some_and(|s| s != kind) {
+        return Err(conflict());
+    }
+    let complete = result[format!("{kind}_truncated")] == false
+        && meta["origin"].get("complete").is_none_or(|v| *v == true);
+    Ok((
+        String::from_utf8(bytes).map_err(|_| conflict())?,
+        field(meta, "digest")?.into(),
+        complete,
+    ))
+}
+
+fn receipt_output(dir: &Path, record: &Trusted, success: bool) -> Result<ExecutionOutput> {
+    let op = &record.operation;
+    let result = &op["result"];
+    if !success {
+        return Ok(ExecutionOutput::Command {
+            stdout: String::new(),
+            stderr: String::new(),
+            stdout_digest: String::new(),
+            stderr_digest: String::new(),
+            complete: false,
+            launch_refs: Default::default(),
+        });
+    }
+    if op["normalized_action"]["tool"] == "run_browser" {
+        let id = field(result, "report_artifact_id")?;
+        let bytes = load(
+            dir,
+            record.artifacts.get(id).ok_or_else(conflict)?,
+            STREAM_LIMIT,
+        )?;
+        let report = json(&bytes)?;
+        let mut artifact_digests = BTreeMap::new();
+        for (key, meta) in &record.artifacts {
+            if key != id {
+                load(dir, meta, OBJECT_LIMIT)?;
+                artifact_digests.insert(key.clone(), field(meta, "digest")?.to_owned());
+            }
+        }
+        Ok(ExecutionOutput::Browser {
+            report_digest: digest(&report),
+            report,
+            artifact_digests,
+        })
+    } else {
+        let (stdout, stdout_digest, out) = stream(dir, record, "stdout")?;
+        let (stderr, stderr_digest, err) = stream(dir, record, "stderr")?;
+        let launch_refs = match result.get("launch_refs") {
+            Some(refs) => serde_json::from_value(refs.clone())?,
+            None => BTreeSet::new(),
+        };
+        Ok(ExecutionOutput::Command {
+            stdout,
+            stdout_digest,
+            stderr,
+            stderr_digest,
+            complete: out && err,
+            launch_refs,
+        })
+    }
+}
+
+fn process(dir: &Path, proof: &Trusted, plan: &Plan) -> Result<ProcessReceipt> {
+    let op = &proof.operation;
+    let action = &op["normalized_action"];
+    let args = &action["arguments"];
+    let context = &op["execution_context"];
+    let result = &op["result"];
+    let completed = matches!(op["status"].as_str(), Some("succeeded" | "failed"));
+    let success = op["status"] == "succeeded"
+        && result["exit_code"] == 0
+        && result["termination"] == "completed";
+    Ok(ProcessReceipt {
+        scope: plan.scope.clone(),
+        actor: proof.actor.clone(),
+        sequence: proof.sequence,
+        operation_id: field(op, "id")?.into(),
+        process_id: field(result, "process_id")?.into(),
+        command_digest: field(op, "action_digest")?.into(),
+        arguments: args.clone(),
+        input_paths: serde_json::from_value(args["input_paths"].clone())?,
+        before_snapshot_id: field(result, "before_snapshot_id")?.into(),
+        after_snapshot_id: field(result, "after_snapshot_id")?.into(),
+        input_digest: field(result, "manifest_digest")?.into(),
+        capture_digest: field(context, "capture_digest")?.into(),
+        policy_digest: field(context, "policy_digest")?.into(),
+        environment_digest: field(context, "environment_digest")?.into(),
+        elapsed_ms: result["elapsed_ms"].as_u64(),
+        exit_code: if success {
+            Some(0)
+        } else {
+            result["exit_code"]
+                .as_i64()
+                .filter(|&v| v != 0)
+                .and_then(|v| v.try_into().ok())
+        },
+        completed,
+        reconciled: false,
+        output: receipt_output(dir, proof, success)?,
+    })
+}
+
+pub struct Evaluated {
+    pub(super) request: ReviewRequest,
+    pub(super) admission: String,
+    pub(super) revision: u64,
+    pub(super) plan: Plan,
+    pub(super) assessment: Assessment,
+}
+
+impl Evaluated {
+    pub fn assessment(&self) -> &Assessment {
+        &self.assessment
+    }
+}
+
+pub struct Materialized {
+    request: ReviewRequest,
+    key: String,
+    revision: u64,
+    plan: Plan,
+    facts: Facts,
+}
+
+impl Materialized {
+    pub fn checked_prior(&self,db:&rusqlite::Connection)->Result<Option<super::Decision>>{
+        let Some(doc)=super::current(db,&self.plan.scope.run_id)? else{return Ok(None)};
+        let snapshot=&self.plan.snapshot;
+        if doc["attempt"]["scope"]!=json!(self.plan.scope) || doc["parent"]!=json!(self.plan.developer) ||
+           doc["snapshot_digest"]!=snapshot.manifest.digest() || doc["environment_digest"]!=snapshot.environment_digest
+           || doc["attempt"]["capture_digest"]!=snapshot.capture_digest
+           || doc["attempt"]["policy_digest"]!=snapshot.policy_digest {
+            return Ok(None)
+        }
+        let decision:super::Decision=serde_json::from_value(doc["decision"].clone())?;
+        if decision.next==super::Next::Complete {
+            super::require_pass(db,&self.plan.scope.run_id,field(&doc,"version")?)?;
+        }
+        Ok(Some(decision))
+    }
+
+    pub fn plan(&self) -> &Plan {
+        &self.plan
+    }
+
+    /// Current ids and observed checks only. Contents of unapproved files,
+    /// command lines and output streams are deliberately omitted.
+    pub fn available(&self) -> Value {
+        let mut entries = Vec::new();
+        for process in &self.facts.processes {
+            if !process.successful()
+                || !self.facts.authorized.contains(&process.operation_id)
+                || self.plan.snapshot.environment_digest != process.environment_digest
+                || self.plan.snapshot.policy_digest != process.policy_digest
+                || self.facts.current_views.get(&process.operation_id)
+                    != Some(&process.capture_digest)
+            {
+                continue;
+            }
+            let Some(snapshot) = self.plan.snapshot.manifest.project(&process.input_paths) else {
+                continue;
+            };
+            if snapshot.digest() != process.input_digest
+                || snapshot
+                    .files
+                    .keys()
+                    .any(|k| !self.plan.readable.contains(k))
+            {
+                continue;
+            }
+            let methods = verify::TestIndex::observe(
+                process,
+                &snapshot,
+                &self.facts,
+                self.plan.cli_entry.as_deref(),
+            );
+            let browser = verify::BrowserProof::observe(process);
+            let indices = (0..128)
+                .filter(|&i| browser.as_ref().is_some_and(|proof| proof.assertion(i)))
+                .collect::<Vec<_>>();
+            entries.push(
+                json!({"process_id":process.process_id,"inputs":process.input_paths,
+                          "tests":methods.passed(),"browser_steps":indices}),
+            );
+        }
+        json!(entries)
+    }
+
+    pub fn measurement(
+        &self,
+        args: &Value,
+        inputs: &[String],
+        remeasure: Option<&str>,
+    ) -> Option<Measurement> {
+        verify::reuse_measurement(
+            &self.plan,
+            &self.facts,
+            args,
+            inputs,
+            &self.plan.snapshot.environment_digest,
+            remeasure,
+        )
+    }
+
+    pub fn evaluate(self, report: Value) -> Result<Evaluated> {
+        let assessment = verify::assess(&self.plan, &self.facts, report)
+            .map_err(|why| Error::new(422, "invalid_request", &why.to_string()))?;
+        Ok(Evaluated {
+            request: self.request,
+            admission: self.key,
+            revision: self.revision,
+            plan: self.plan,
+            assessment,
+        })
+    }
+}
+
+impl FrozenReview {
+    pub fn evaluate(self, store: &Store, report: Value) -> Result<Evaluated> {
+        self.materialize(store)?.evaluate(report)
+    }
+
+    pub fn materialize(self, store: &Store) -> Result<Materialized> {
+        if self.epoch != store.epoch() {
+            return Err(conflict());
+        }
+        self.resolve(store.directory())
+    }
+
+    pub async fn inspect(self,store:&Store)->Result<Materialized>{
+        if self.epoch!=store.epoch(){return Err(conflict())}
+        let path=store.directory().to_owned();
+        tokio::task::spawn_blocking(move || self.resolve(&path)).await.map_err(|_|Error::unavailable())?
+    }
+
+    fn resolve(self,dir:&Path)->Result<Materialized>{
+        let request = self.request;
+        let current = manifest(dir, &self.metadata["manifest"])?;
+        let mut requirements = request.requirements.clone();
+        let rendered = current.files.keys().any(|key| {
+            request.readable.contains(key)
+                && [".html", ".htm", ".jsx", ".tsx", ".vue"]
+                    .iter()
+                    .any(|suffix| key.to_ascii_lowercase().ends_with(suffix))
+        });
+        requirements
+            .protect(self.strategy, rendered)
+            .map_err(|_| conflict())?;
+        let mut changed_paths = BTreeSet::new();
+        for entry in self.changes["files"].as_array().ok_or_else(conflict)? {
+            let key = field(entry, "path")?;
+            if entry["continuous"] != true
+                || entry["after_hash"] != json!(current.files.get(key).map(|v| &v.digest))
+            {
+                return Err(conflict());
+            }
+            changed_paths.insert(key.into());
+        }
+        let plan = Plan {
+            scope: self.scope,
+            developer: self.developer,
+            observer: self.observer,
+            owner: requirements.owner.clone(),
+            strategy: self.strategy,
+            requires_independent: requirements.requires_independent,
+            requires_process: requirements.requires_process,
+            isolated: true,
+            automatic: requirements.automatic,
+            max_repairs: requirements.max_repairs,
+            snapshot: Snapshot {
+                snapshot_id: request.snapshot_id.clone(),
+                manifest: current,
+                environment_digest: request.environment_digest.clone(),
+                policy_digest: request.policy_digest.clone(),
+                capture_digest: request.capture_digest.clone(),
+            },
+            readable: request.readable.clone(),
+            changed_paths,
+            original: requirements.original,
+            passages: requirements.passages,
+            criteria: requirements.criteria,
+            coverage: requirements.coverage,
+            cli_entry: requirements.cli_entry,
+            post_recovery_write: requirements.post_recovery_write,
+        };
+        plan.validate().map_err(|_| conflict())?;
+        let mut facts = Facts {
+            unresolved_failures: self.failures,
+            ..Default::default()
+        };
+        let mut selected = BTreeSet::new();
+        for proof in &self.evidence {
+            let op = &proof.operation;
+            let id = field(op, "id")?;
+            let action = &op["normalized_action"];
+            let context = &op["execution_context"];
+            let result = &op["result"];
+            if action["tool"] == "read_file" {
+                let key = field(result, "path")?;
+                if proof.actor != plan.observer
+                    || !plan.readable.contains(key)
+                    || context["capture_digest"] != plan.snapshot.capture_digest
+                {
+                    continue;
+                }
+                if let Some(artifact) = result["artifact_id"].as_str() {
+                    load(
+                        dir,
+                        proof.artifacts.get(artifact).ok_or_else(conflict)?,
+                        OBJECT_LIMIT,
+                    )?;
+                }
+                selected.insert(key.to_owned());
+                facts.reads.push(ReadReceipt {
+                    scope: plan.scope.clone(),
+                    actor: proof.actor.clone(),
+                    operation_id: id.into(),
+                    path: key.into(),
+                    // Resolve the journal page against this immutable copy. Pages::collect
+                    // independently checks the original hash, contents and physical lines.
+                    snapshot_id: plan.snapshot.snapshot_id.clone(),
+                    capture_digest: field(context, "capture_digest")?.to_owned(),
+                    digest: field(result, "digest")?.to_owned(),
+                    start_line: result["start_line"]
+                        .as_u64()
+                        .and_then(|n| n.try_into().ok())
+                        .ok_or_else(conflict)?,
+                    text: result["text"].as_str().ok_or_else(conflict)?.into(),
+                    paired_success: true,
+                });
+            } else {
+                if action["arguments"]["input_paths"]
+                    .as_array()
+                    .is_none_or(|v| v.is_empty())
+                {
+                    // Workspace shell runs cannot become validation evidence.
+                    continue;
+                }
+                let process = process(dir, proof, &plan)?;
+                let expected = digest(&json!([
+                    "closed-capture/1",
+                    request.capture_digest,
+                    process.input_paths
+                ]));
+                if let Some(closed) = plan.snapshot.manifest.project(&process.input_paths) {
+                    for script in closed.files.keys() {
+                        if [".py", ".js", ".mjs", ".cjs"]
+                            .iter()
+                            .any(|s| script.ends_with(s))
+                            && plan.readable.contains(script)
+                        {
+                            selected.insert(script.clone());
+                        }
+                    }
+                }
+                if process.actor == plan.developer || process.actor.independent_of(&plan.developer)
+                {
+                    facts.reusable.insert(process.process_id.clone());
+                }
+                facts.current_views.insert(id.into(), expected);
+                facts
+                    .action_digests
+                    .insert(id.into(), process.action_digest());
+                facts.processes.push(process);
+            }
+            facts.authorized.insert(id.into());
+        }
+        for path in selected {
+            let Some(file) = plan.snapshot.manifest.files.get(&path) else {
+                continue;
+            };
+            let payload = load_blob(dir, &file.digest, file.byte_length, OBJECT_LIMIT)?;
+            if let Ok(source) = String::from_utf8(payload)
+                && !source.contains('\0')
+            {
+                facts.sources.insert(path, source);
+            }
+        }
+        Ok(Materialized {
+            request,
+            key: self.key,
+            revision: self.input_revision,
+            plan,
+            facts,
+        })
+    }
+}

@@ -189,7 +189,11 @@ async fn launch(
         .stdout(Stdio::null())
         .kill_on_drop(true);
     if worker {
-        let bin = repo.join("target/debug");
+        let bin = repo.join(if cfg!(debug_assertions) {
+            "target/debug"
+        } else {
+            "target/release"
+        });
         assert!(
             bin.join("zeekagent-browser-worker.exe").is_file(),
             "Build the native worker first."
@@ -468,4 +472,129 @@ async fn owned_browser_worker() {
 #[ignore = "Build the native worker first. Requires a Windows desktop and installed Electron"]
 async fn lost_studio_owner_reaps_the_browser_tree_and_records_unknown() {
     exercise(true, true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "Only run from test_native_verification_browser.py with isolated copies of the sealed fixtures."]
+async fn sealed_browser_replay() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let base = repo.join(".dev/studio-client/tmp/verification-replay");
+    let dir = PathBuf::from(
+        std::env::var_os("ZEEK_ARCHIVE_REPLAY").expect("Missing archived input fixture"),
+    );
+    assert!(
+        dir.is_absolute()
+            && dir.canonicalize().unwrap().parent() == Some(base.canonicalize().unwrap().as_path())
+    );
+    let scenarios: Vec<Value> =
+        serde_json::from_slice(&fs::read(dir.join("scenarios.json")).unwrap()).unwrap();
+    assert!((1..=16).contains(&scenarios.len()));
+    for part in ["service", "profile"] {
+        fs::create_dir(dir.join(part)).unwrap();
+    }
+    let key = pairing();
+    let host = BrowserHost::new(Some(key));
+    let server = Server::bind_paired(
+        "127.0.0.1:0".parse().unwrap(),
+        dir.join("service"),
+        vec![],
+        host.clone(),
+    )
+    .await
+    .unwrap();
+    let port = server.address().port();
+    let (end, lifetime) = oneshot::channel();
+    let task = tokio::spawn(server.serve(async move {
+        let _ = lifetime.await;
+    }));
+    let mut child = launch(repo, &dir, port, &key, true).await;
+    let run = async {
+        timeout(Duration::from_secs(15), async {
+            while host.available().is_err() {
+                if let Some(code) = child.try_wait().unwrap() {
+                    return Err(format!("Studio exited: {code}"));
+                }
+                sleep(Duration::from_millis(25)).await;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|_| "Browser pairing timed out")??;
+        for (index, raw) in scenarios.iter().enumerate() {
+            let directory = dir.join(format!("sample-{index}"));
+            let source = directory.join("input");
+            let folder = directory.join("artifacts");
+            assert!(
+                directory.canonicalize().unwrap().parent()
+                    == Some(dir.canonicalize().unwrap().as_path())
+            );
+            fs::create_dir(&folder).unwrap();
+            let mut auth = authority();
+            auth.binding.session_id = new_id("session");
+            auth.binding.run_id = new_id("run");
+            auth.binding.workspace_id = new_id("workspace");
+            let files =
+                Files::open(&auth.binding.workspace_id, &source, &[], Default::default()).unwrap();
+            let scenario = Scenario::parse(raw.clone())
+                .map_err(|_| format!("Case {index} did not meet the SDK contract"))?;
+            let paths = scenario
+                .input_paths()
+                .iter()
+                .map(|key| PathTarget::file(key).unwrap())
+                .collect();
+            let source = files
+                .prepare_browser_snapshot(CaptureSettings {
+                    inputs: Some(paths),
+                    ..Default::default()
+                })
+                .unwrap();
+            let Decision::Allow(grant) = auth.decide(source.action()) else {
+                panic!("No read permission")
+            };
+            let frozen = source
+                .capture(grant, &StopToken::default(), || Ok(auth.clone()))
+                .unwrap();
+            let prepared = host.prepare(frozen, scenario, 4 * 1024 * 1024).unwrap();
+            let Decision::Allow(grant) = auth.decide(prepared.action()) else {
+                panic!("No browser permission")
+            };
+            let journal = Arc::new(Journal {
+                folder,
+                authority: auth,
+            });
+            let (_stop, signal) = watch::channel(false);
+            let outcome = prepared
+                .run(grant, journal, signal)
+                .await
+                .map_err(|error| format!("Case {index}: {error}"))?;
+            if !outcome.passed {
+                let count = outcome.report["completed_calls"]
+                    .as_u64()
+                    .unwrap_or_default();
+                return Err(format!("Case {index}: failed at call {count}"));
+            }
+        }
+        Ok::<(), String>(())
+    }
+    .await;
+    fs::write(dir.join("done"), b"").unwrap();
+    let exit = timeout(Duration::from_secs(10), child.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    end.send(()).unwrap();
+    timeout(Duration::from_secs(4), task)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    run.unwrap();
+    assert!(exit.success(), "Studio fixture did not retire its worker");
+    assert!(fs::read_dir(dir.join("scratch")).unwrap().next().is_none());
 }

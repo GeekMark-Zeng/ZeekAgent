@@ -62,6 +62,41 @@ pub fn prepare(conn: &Connection, req: &mut Call) -> Result<()> {
     Ok(())
 }
 
+/// Resolve workspace inheritance even when Studio has never visited the
+/// settings page. A replay must still succeed after the directory is moved.
+pub async fn refresh_for_admission(
+    store: &crate::Store,
+    req: Call,
+    key: crate::RequestKey,
+) -> Result<std::result::Result<(Call, crate::RequestKey), Reply>> {
+    let result = store
+        .read(move |db| {
+            if let Some(reply) = key.saved(db)? {
+                return Ok(Err(reply));
+            }
+            let workspace = match req.operation.as_str() {
+                "createSessionFromMessage" => req.body["workspace_id"].as_str().map(str::to_owned),
+                "createTurn" => {
+                    let id = parameter(&req, "session_id")?;
+                    require_session(db, id, true)?;
+                    current(db, "session", id)?["workspace_id"]
+                        .as_str()
+                        .map(str::to_owned)
+                }
+                _ => return Err(Error::invalid("Expected a session or turn admission.")),
+            };
+            Ok(Ok((req, key, workspace)))
+        })
+        .await?;
+    match result {
+        Err(value) => Ok(Err(value)),
+        Ok((request, key, workspace)) => {
+            crate::configuration::refresh(store, workspace.as_deref()).await?;
+            Ok(Ok((request, key)))
+        }
+    }
+}
+
 pub fn handle(conn: &Connection, req: &Call) -> Result<Reply> {
     require_transaction(conn)?;
     match req.operation.as_str() {

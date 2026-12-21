@@ -42,6 +42,10 @@ fn resolve(
     selected: Option<&str>,
     allow_wrapper: bool,
 ) -> Result<Binding> {
+    crate::configuration::unlocked(db, "")?;
+    if let Some(owner) = owner {
+        crate::configuration::unlocked(db, owner)?;
+    }
     let mut query = db.prepare_cached(
         "SELECT id,version,workspace_id,entry_json,activation_digest,snapshot_json
          FROM zeek_providers
@@ -253,6 +257,7 @@ pub async fn resolve_credential(store: &Store, access: &Access<'_>) -> Result<Ma
         ));
     }
     let owner = access.invocation.workspace_id.clone();
+    crate::configuration::refresh(store, owner.as_deref()).await?;
     let record = store
         .read(move |db| authorized(db, &binding, owner.as_deref(), purpose))
         .await?;

@@ -172,6 +172,10 @@ pub(super) async fn execute(
         Ok(client) => client.generate(&inv, &request, &[], None, &cancel).await,
         Err(e) => Err(e),
     };
+    let sources_valid = reply.is_err()
+        || crate::configuration::refresh(&store, inv.workspace_id.as_deref())
+            .await
+            .is_ok();
     store.write(move|db|{
         let mut req=Call::new("publishConversationTitle");
         req.epoch=job.epoch.clone();
@@ -182,7 +186,7 @@ pub(super) async fn execute(
                     json!({"response_digest":out.receipt.response_digest}))?;
                 let candidate=title(&out.response.text,!matches!(request.output, OutputFormat::Text));
                 if matches!(out.response.completion,zeekagent_model_api::Completion::Completed{ref tool_calls} if tool_calls.is_empty())
-                    && gate::authorized_at_delivery(db,&inv,&model,Purpose::Inference)?
+                    && sources_valid && gate::authorized_at_delivery(db,&inv,&model,Purpose::Inference)?
                     && binding(db,&job).is_ok() && verify(db,&job).is_ok() && let Some(result)=candidate{
                     return execution::complete_title(db,&req,&job,&result,Some(usage(&out.response.usage)));
                 }

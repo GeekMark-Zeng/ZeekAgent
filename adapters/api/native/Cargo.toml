@@ -12,6 +12,7 @@ url.workspace = true
 zeekagent-domain.workspace = true
 zeekagent-storage.workspace = true
 zeekagent-browser.workspace = true
+zeekagent-processes.workspace = true
 async-stream = "0.3"
 matchit = "0.8"
 percent-encoding = "2"

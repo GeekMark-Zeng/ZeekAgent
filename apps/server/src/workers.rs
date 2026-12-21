@@ -2,7 +2,7 @@
 //! admitted before startup recovery completes.
 use std::sync::Arc;
 
-use tokio::sync::watch;
+use tokio::sync::{Semaphore, watch};
 use zeekagent_api::Resources;
 use zeekagent_models::client::Cancellation;
 use zeekagent_scheduler::{Changes, Fault, Queue, drive};
@@ -14,11 +14,12 @@ use zeekagent_storage::{
 
 struct Jobs {
     store: Arc<Store>,
+    models: Arc<Semaphore>,
     capacity: usize,
     kinds: &'static [&'static str],
 }
 
-struct Signals(CommitSignal);
+pub(crate) struct Signals(pub(crate) CommitSignal);
 
 impl Changes for Signals {
     type Error = Error;
@@ -72,6 +73,14 @@ impl Queue for Jobs {
             return super::copies::execute(self.store.clone(), lease, stop).await;
         }
         let cancel = Cancellation::new();
+        let _slot = self
+            .models
+            .acquire()
+            .await
+            .map_err(|_| Error::unavailable())?;
+        if *stop.borrow() {
+            cancel.cancel();
+        }
         let work = inference::execute_job(self.store.clone(), lease, cancel.clone());
         tokio::pin!(work);
         let result = tokio::select! {
@@ -97,7 +106,8 @@ pub async fn open(
         store,
         settings,
         shutdown,
-        ..
+        controls,
+        browser,
     } = resources;
     let req = call(&store, "recoverService");
     store
@@ -112,7 +122,21 @@ pub async fn open(
         .as_u64()
         .and_then(|n| usize::try_from(n).ok())
         .ok_or_else(Error::unavailable)?;
+    let models = Arc::new(Semaphore::new(capacity));
+    let run_capacity = settings["limits"]["concurrent_runs"]
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n > 0)
+        .ok_or_else(Error::unavailable)?;
+    let runs = super::runtime::Runs::new(
+        store.clone(),
+        models.clone(),
+        run_capacity,
+        controls,
+        browser,
+    )?;
     let mut queues = vec![Arc::new(Jobs {
+        models: models.clone(),
         store: store.clone(),
         capacity,
         kinds: PROVIDER_JOBS,
@@ -120,15 +144,14 @@ pub async fn open(
     #[cfg(windows)]
     queues.push(Arc::new(Jobs {
         store: store.clone(),
-        capacity: settings["limits"]["concurrent_runs"]
-            .as_u64()
-            .and_then(|v| v.try_into().ok())
-            .ok_or_else(Error::unavailable)?,
+        models,
+        capacity: run_capacity,
         kinds: &["working_copy"],
     }));
     Ok(async move {
         let (stopping, _) = watch::channel(*shutdown.borrow());
         let mut services = tokio::task::JoinSet::new();
+        services.spawn(drive(Arc::new(runs), stopping.subscribe()));
         for q in queues {
             services.spawn(drive(q, stopping.subscribe()));
         }

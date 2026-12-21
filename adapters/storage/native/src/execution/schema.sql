@@ -222,3 +222,21 @@ CREATE TABLE zeek_capture_changes(
     file_json TEXT NOT NULL CHECK(json_type(file_json)='object'),
     PRIMARY KEY(snapshot_id,path)
 ) STRICT;
+
+
+-- Keep notification identity independent of the SSE retention window.
+CREATE TABLE zeek_file_notifications(
+    operation_id TEXT NOT NULL REFERENCES zeek_operations(id),
+    status TEXT NOT NULL CHECK(status IN ('succeeded','unknown','failed')),
+    PRIMARY KEY(operation_id,status)
+) STRICT;
+
+CREATE TABLE zeek_change_revisions(
+    revision TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES zeek_runs(id),
+    record_json TEXT NOT NULL CHECK(json_type(record_json)='object')
+) STRICT;
+CREATE INDEX ix_change_revisions_run ON zeek_change_revisions(run_id);
+CREATE INDEX ix_file_snapshots_digest ON zeek_artifacts(
+    json_extract(snapshot_json,'$.origin.snapshot_id'),json_extract(snapshot_json,'$.digest')
+) WHERE json_extract(snapshot_json,'$.origin.snapshot_id') IS NOT NULL;

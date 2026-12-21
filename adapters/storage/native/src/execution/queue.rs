@@ -83,6 +83,9 @@ pub fn has_ready(db: &Connection, limits: Limits) -> Result<bool> {
 
 pub(super) fn schedule(db: &Connection, req: &Call, run: &Run, kind: &str) -> Result<()> {
     let current = checkpoints::confirmed(db, run)?;
+    if kind == "explicit" {
+        super::recovery::require_boundary(db, run, &current)?;
+    }
     let data = json!({
         "run_id":run.id,"generation":run.generation,"session_id":run.session,
         "config_digest":run.snapshot["config_digest"],"reference":current["reference"],
@@ -108,6 +111,9 @@ fn take_continuation(db: &Connection, req: &Call, run: &Run) -> Result<()> {
     )?;
     let data: Value = serde_json::from_str(&raw)?;
     let current = checkpoints::confirmed(db, run)?;
+    if data["kind"] == "explicit" {
+        super::recovery::require_boundary(db, run, &current)?;
+    }
     let valid = matches!(
         (run.status, data["kind"].as_str()),
         (Status::WaitingInput, Some("answer"))
@@ -180,6 +186,26 @@ pub fn claim(db: &Connection, req: &Call, worker: &str, limits: Limits) -> Resul
     Ok(Some(run.lease(req, worker)?))
 }
 
+pub(super) fn confirm_disposition(
+    db: &Connection,
+    run: &Run,
+    decision: &str,
+    source_id: &str,
+) -> Result<()> {
+    if decision == "verified" {
+        crate::verification::require_pass(db, &run.id, source_id)?;
+    }
+    if decision=="not_required" &&
+       (run.config["verification_policy"]["strategy"]!="standard"
+        || !run.snapshot["execution_limit"].is_null()
+        || db.prepare_cached(
+            "SELECT 1 FROM zeek_developments WHERE id=? AND json_array_length(snapshot_json,'$.acceptance_criteria')>0"
+        )?.exists([field(&run.config,"development_id")?])?) {
+        return Err(conflict("Explicit verification requirements cannot be waived."));
+    }
+    Ok(())
+}
+
 /// A decision is a final judgment bound to this generation and configuration.
 /// The verifier owns its evidence and source. A successful worker can never
 /// promote a missing, blocked or failed decision to a verified delivery.
@@ -212,14 +238,7 @@ pub fn record_disposition(
         ));
     }
     crate::effects::ensure_settled(db, Some(&run.id), None)?;
-    if decision=="not_required" &&
-       (run.config["verification_policy"]["strategy"]!="standard"
-        || !run.snapshot["execution_limit"].is_null()
-        || db.prepare_cached(
-            "SELECT 1 FROM zeek_developments WHERE id=? AND json_array_length(snapshot_json,'$.acceptance_criteria')>0"
-        )?.exists([field(&run.config,"development_id")?])?) {
-        return Err(conflict("Explicit verification requirements cannot be waived."));
-    }
+    confirm_disposition(db, &run, decision, source_id)?;
     let written=db.execute(
         "INSERT INTO zeek_run_dispositions(run_id,generation,config_digest,decision,source_id,details_json,
           created_at,input_revision)

@@ -2,8 +2,12 @@
 //! durable projections as the candidate service. Endpoints are offline.
 #[path = "execution_runs/artifacts.rs"]
 mod artifacts;
+#[path = "execution_runs/changes.rs"]
+mod changes;
 #[path = "execution_runs/copies.rs"]
 mod copies;
+#[path = "execution_runs/permissions.rs"]
+mod permissions;
 #[path = "execution_runs/inputs.rs"]
 mod inputs;
 #[path = "execution_runs/journal.rs"]
@@ -258,20 +262,15 @@ async fn terminal_success_requires_a_verification_source_and_decision() {
                 execution::record_disposition(db, req, &run, "not_required", "intent", json!({}))
                     .is_err()
             );
-            execution::record_disposition(
-                db,
-                req,
-                &run,
-                "verified",
-                "fixture:case-1",
-                json!({"checks":["case-1"]}),
-            )
+            // A prior decision survived but its assessment is no longer current.
+            db.execute(
+                "INSERT INTO zeek_run_dispositions(run_id,generation,config_digest,input_revision,decision,
+                    source_id,details_json,created_at) VALUES(?1,?2,?3,0,'verified','superseded','{}',?4)",
+                zeekagent_storage::rusqlite::params![run.run_id,run.generation,run.run["config_digest"].as_str(),req.now]
+            )?;
+            Ok(())
         })
         .await?;
-        assert_eq!(
-            svc.apply(&lease, finish(Outcome::Succeeded)).await?["status"],
-            "succeeded"
-        );
         assert!(svc.apply(&lease, finish(Outcome::Succeeded)).await.is_err());
         Ok(())
     })

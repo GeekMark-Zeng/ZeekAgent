@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
 clap.workspace = true
 hex.workspace = true
 zeroize = "1"
@@ -13,8 +14,13 @@ tokio.workspace = true
 zeekagent-api.workspace = true
 zeekagent-storage.workspace = true
 zeekagent-scheduler.workspace = true
+zeekagent-runtime.workspace = true
+zeekagent-tools.workspace = true
 zeekagent-processes.workspace = true
 zeekagent-models.workspace = true
+zeekagent-model-api.workspace = true
+zeekagent-security.workspace = true
+rusqlite.workspace = true
 
 [dev-dependencies]
 reqwest.workspace = true

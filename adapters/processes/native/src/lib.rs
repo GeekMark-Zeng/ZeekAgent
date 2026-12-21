@@ -13,6 +13,8 @@ pub use zeekagent_security::{
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
+pub mod git;
+#[cfg(windows)]
 pub use windows::*;
 #[cfg(windows)]
 pub use zeekagent_sandbox::{

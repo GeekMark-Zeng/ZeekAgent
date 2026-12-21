@@ -13,3 +13,6 @@ thiserror.workspace = true
 hex.workspace = true
 zeekagent-security.workspace = true
 zeekagent-sandbox.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"

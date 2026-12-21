@@ -585,3 +585,103 @@ fn validation_cannot_reuse_a_previous_runs_snapshot() {
         Err(Error::Denied(zeekagent_security::Denial::Changed))
     ));
 }
+
+fn observed_validation(body: &str) -> Execution {
+    let config =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../.venv/pyvenv.cfg"))
+            .expect("A repository Python installation is required.");
+    let installed = PathBuf::from(
+        config
+            .lines()
+            .find_map(|line| line.strip_prefix("home = "))
+            .unwrap(),
+    );
+    let sandbox = Sandbox::probe(
+        &broker(),
+        [Toolchain {
+            name: "python".into(),
+            executable: installed.join("python.exe"),
+            installation: Some(installed),
+        }],
+    )
+    .unwrap();
+    let base = tempfile::tempdir().unwrap();
+    let root = base.path().join("source with spaces");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("book.py"), "print('saved')\n").unwrap();
+    let fixture = format!(
+        "import unittest, subprocess, sys\nfrom pathlib import Path\nclass Store(unittest.TestCase):\n    def test_save(self):\n        {}\n",
+        body.replace('\n', "\n        ")
+    );
+    fs::write(root.join("test_store.py"), fixture).unwrap();
+    let workspace = sandbox.workspace("workspace", &root, &[]).unwrap();
+    let requested = workspace
+        .files(Default::default())
+        .prepare_snapshot(Default::default())
+        .unwrap();
+    let mut live = authority();
+    live.automatic = PermissionLevel::WorkspaceReadonly;
+    let Decision::Allow(grant) = live.decide(requested.action()) else {
+        panic!("Expected read permission")
+    };
+    let frozen = requested
+        .capture(grant, &StopToken::default(), || Ok(live.clone()))
+        .unwrap();
+    let prepared = frozen
+        .prepare_validation(
+            &sandbox,
+            CommandRequest {
+                program: "python".into(),
+                arguments: ["-B", "-m", "unittest", "-v", "test_store"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+                cwd: ".".into(),
+                access: Access::ReadOnly,
+                timeout: Duration::from_secs(15),
+                output_limit: 32768,
+            },
+        )
+        .unwrap();
+    live.binding.operation_id = "validation".into();
+    let grant = allow(&prepared, &live);
+    let observed = prepared
+        .run(grant, &StopToken::default(), |_| Ok(()), || Ok(live))
+        .unwrap();
+    assert!(
+        observed.receipt.success(),
+        "Synthetic validation failed: {}",
+        String::from_utf8_lossy(&observed.stderr)
+    );
+    observed
+}
+
+#[test]
+fn validation_records_native_restart_inside_the_passing_method() {
+    let result = observed_validation(
+        "script = str(Path(__file__).with_name('book.py'))\nfor _ in range(2):\n    data = subprocess.check_output([sys.executable, '-B', script])\n    self.assertEqual(data.strip(), b'saved')",
+    );
+    let stderr = std::str::from_utf8(&result.stderr).unwrap();
+    let left = stderr.find(" ... ok").unwrap();
+    assert_eq!(result.launches.len(), 2);
+    for (path, start, end) in &result.launches {
+        assert_eq!(path, "book.py");
+        assert!(left <= *start && start <= end && *end <= left + 5);
+    }
+}
+
+#[test]
+fn validation_rejects_a_command_printed_by_the_test() {
+    let result = observed_validation(
+        "print([sys.executable, str(Path(__file__).with_name('book.py'))])\nself.assertTrue(True)",
+    );
+    assert!(result.launches.is_empty());
+}
+
+#[test]
+fn validation_rejects_a_python_grandchild_of_the_test_runner() {
+    let result = observed_validation(
+        "script = str(Path(__file__).with_name('book.py'))\nsubprocess.check_call([sys.executable, '-c', 'import sys, subprocess; subprocess.check_call([sys.executable, sys.argv[1]])', script])\nself.assertTrue(True)",
+    );
+    assert!(result.launches.is_empty());
+}

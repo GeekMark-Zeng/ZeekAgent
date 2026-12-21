@@ -20,6 +20,32 @@ CREATE TABLE zeek_operations(
 ) STRICT;
 CREATE INDEX ix_zeek_run_effects ON zeek_operations(run_id,status,created_at,id);
 CREATE INDEX ix_zeek_job_effects ON zeek_operations(job_id,status,created_at,id);
+CREATE TABLE zeek_file_intents(
+    operation_id TEXT PRIMARY KEY REFERENCES zeek_operations(id),
+    path TEXT NOT NULL CHECK(length(path)>0),
+    before_digest TEXT,
+    after_digest TEXT,
+    before_artifact_id TEXT REFERENCES zeek_artifacts(id),
+    after_artifact_id TEXT REFERENCES zeek_artifacts(id),
+    recovery_json TEXT NOT NULL CHECK(json_valid(recovery_json)),
+    CHECK((before_digest IS NULL)=(before_artifact_id IS NULL)),
+    CHECK((after_digest IS NULL)=(after_artifact_id IS NULL)),
+    CHECK(before_digest IS NOT NULL OR after_digest IS NOT NULL)
+) STRICT;
+CREATE TABLE zeek_write_owners(
+    workspace_id TEXT NOT NULL REFERENCES zeek_workspaces(id),
+    path_key TEXT NOT NULL,
+    development_id TEXT NOT NULL REFERENCES zeek_developments(id),
+    operation_id TEXT NOT NULL REFERENCES zeek_operations(id),
+    PRIMARY KEY(workspace_id,path_key)
+) STRICT;
+CREATE INDEX ix_write_owners_development ON zeek_write_owners(development_id);
+CREATE TRIGGER release_completed_write_owners AFTER UPDATE OF status ON zeek_developments
+WHEN NEW.status IN ('completed','cancelled') BEGIN
+    DELETE FROM zeek_write_owners WHERE development_id=NEW.id AND NOT EXISTS(
+        SELECT 1 FROM zeek_operations WHERE id=operation_id AND status IN ('running','unknown')
+    );
+END;
 CREATE TABLE zeek_operation_resolutions(
     id TEXT PRIMARY KEY,
     operation_id TEXT NOT NULL REFERENCES zeek_operations(id),
@@ -76,3 +102,13 @@ CREATE TABLE zeek_grants(
     snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json))
 ) STRICT;
 CREATE INDEX ix_grant_scope ON zeek_grants(scope,scope_id,fingerprint);
+CREATE TABLE zeek_effect_permits(
+    operation_id TEXT PRIMARY KEY REFERENCES zeek_operations(id),
+    invocation_id TEXT NOT NULL REFERENCES zeek_invocations(id),
+    attempt_id TEXT NOT NULL UNIQUE REFERENCES zeek_attempts(id),
+    native_digest TEXT NOT NULL,
+    permission_revision INTEGER NOT NULL,
+    read_only INTEGER NOT NULL CHECK(read_only IN(0,1)),
+    grant_id TEXT REFERENCES zeek_grants(id),
+    approval_id TEXT UNIQUE REFERENCES zeek_approvals(id)
+) STRICT;

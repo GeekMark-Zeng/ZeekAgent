@@ -31,8 +31,6 @@ use zeekagent_storage::{conversations, effects, execution, providers};
 const BASE_ROUTES: &[&str] = &[
     "getHealth",
     "getCapabilities",
-    "getServiceSettings",
-    "patchServiceSettings",
     "streamEvents",
     "getRun",
     "getJob",
@@ -41,9 +39,10 @@ const BASE_ROUTES: &[&str] = &[
     "getArtifactContent",
 ];
 
-fn registered() -> [&'static [&'static str]; 5] {
+fn registered() -> [&'static [&'static str]; 6] {
     [
         BASE_ROUTES,
+        zeekagent_storage::configuration::OPERATIONS,
         conversations::OPERATIONS,
         providers::OPERATIONS,
         effects::OPERATIONS,
@@ -71,6 +70,7 @@ pub struct Resources {
     pub browser: BrowserHost,
     pub settings: Value,
     pub shutdown: watch::Receiver<bool>,
+    pub controls: watch::Receiver<u64>,
 }
 
 struct App {
@@ -81,6 +81,7 @@ struct App {
     browser: BrowserHost,
     running: Value,
     stop: watch::Sender<bool>,
+    controls: watch::Sender<u64>,
     // Dropped after the store reference, including on detached HTTP connection tasks.
     _release: tokio::sync::oneshot::Sender<()>,
 }
@@ -109,6 +110,7 @@ impl Server {
             .await
             .map_err(|_| Error::unavailable())??;
         let store = Store::open_with_origins(data, origins.clone()).await?;
+        zeekagent_storage::configuration::startup(&store).await?;
         let running = store.read(settings::read).await?;
         let origins = if origins.is_empty() {
             serde_json::from_value::<Vec<String>>(running["allowed_origins"].clone())?
@@ -128,6 +130,7 @@ impl Server {
             catalog,
             running,
             stop,
+            controls: watch::channel(0).0,
             _release: release,
         });
         Ok(Self {
@@ -148,6 +151,7 @@ impl Server {
             browser: self.app.browser.clone(),
             settings: self.app.running.clone(),
             shutdown: self.app.stop.subscribe(),
+            controls: self.app.controls.subscribe(),
         }
     }
 
@@ -278,9 +282,6 @@ impl App {
                         "message":"Only the listed operations are implemented in this release."}]
                 }),
             )),
-            "getServiceSettings" | "patchServiceSettings" => {
-                settings::handle(db, call, &self.running)
-            }
             "getRun" | "getJob" => snapshot(db, call),
             "getArtifact" => {
                 let row = artifacts::get(

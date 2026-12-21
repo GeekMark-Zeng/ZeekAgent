@@ -103,7 +103,7 @@ impl Cancellation {
         *self.state.borrow()
     }
 
-    pub(crate) async fn wait(&self) {
+    pub async fn wait(&self) {
         let mut receiver = self.state.subscribe();
         let _ = receiver.wait_for(|value| *value).await;
     }

@@ -1,0 +1,248 @@
+//! Configuration publication binds immutable provider and settings snapshots to
+//! their actual source files. Only an already authorized request may write them.
+mod document;
+mod files;
+mod journal;
+mod validation;
+mod yaml;
+
+use crate::{Call, Error, Reply, RequestKey, Result, Store, providers, settings};
+use rusqlite::{Connection, OptionalExtension};
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const SCHEMA: &str = include_str!("schema.sql");
+pub const OPERATIONS: &[&str] = &[
+    "getServiceSettings",
+    "patchServiceSettings",
+    "getWorkspaceConfiguration",
+    "patchWorkspaceConfiguration",
+];
+
+fn invalid(reason: &str) -> Error {
+    Error::new(422, "invalid_request", reason)
+}
+fn forbidden() -> Error {
+    Error::new(
+        403,
+        "permission_denied",
+        "The managed source is unavailable or outside the authorized scope.",
+    )
+}
+fn conflict() -> Error {
+    Error::new(
+        409,
+        "dependency_conflict",
+        "The configuration changed. Read its current version before saving.",
+    )
+}
+fn too_large() -> Error {
+    Error::new(
+        413,
+        "payload_too_large",
+        "The managed resource exceeds the safe document size.",
+    )
+}
+
+fn writable(name: &str) -> bool {
+    matches!(
+        name,
+        "patchServiceSettings"
+            | "patchWorkspaceConfiguration"
+            | "createProvider"
+            | "patchProvider"
+            | "deleteProvider"
+            | "migrateProviderScope"
+    )
+}
+
+pub(crate) fn unlocked(db: &Connection, scope: &str) -> Result<()> {
+    if db
+        .prepare_cached("SELECT 1 FROM zeek_configuration_claims WHERE scope=?")?
+        .exists([scope])?
+    {
+        return Err(conflict().retryable());
+    }
+    Ok(())
+}
+
+fn scopes(id: Option<&str>) -> BTreeSet<String> {
+    std::iter::once(String::new())
+        .chain(id.map(str::to_owned))
+        .collect()
+}
+
+pub async fn startup(store: &Store) -> Result<()> {
+    journal::recover(store).await?;
+    refresh(store, None).await
+}
+
+pub async fn refresh(store: &Store, workspace_id: Option<&str>) -> Result<()> {
+    document::refresh(store, scopes(workspace_id), false)
+        .await
+        .map(|_| ())
+}
+
+pub(crate) async fn refresh_provider_sources(store: &Store, ids: BTreeSet<String>) -> Result<()> {
+    document::refresh(store, ids, false).await.map(|_| ())
+}
+
+fn apply(db: &Connection, req: &Call, revisions: &[document::Revision]) -> Result<Reply> {
+    let settings = OPERATIONS.contains(&req.operation.as_str());
+    let reply = if settings {
+        document::check_version(db, req)?;
+        None
+    } else {
+        Some(providers::handle(db, req)?)
+    };
+    if revisions.is_empty() {
+        return Err(conflict());
+    }
+    for revision in revisions {
+        if !settings
+            && providers::exported(db, revision.scope.id.as_deref())? != revision.doc["providers"]
+        {
+            return Err(conflict());
+        }
+        document::publish(db, req, revision, false)?;
+    }
+    if let Some(reply) = reply {
+        Ok(reply)
+    } else {
+        document::read(db, req)
+    }
+}
+
+pub(super) async fn replay(
+    store: &Store,
+    key: Option<RequestKey>,
+) -> Result<(Option<RequestKey>, Option<Reply>)> {
+    if let Some(key) = key {
+        store
+            .read(move |db| {
+                let saved = key.saved(db)?;
+                Ok((Some(key), saved))
+            })
+            .await
+    } else {
+        Ok((None, None))
+    }
+}
+
+pub async fn dispatch(store: &Store, mut req: Call, key: Option<RequestKey>) -> Result<Reply> {
+    if !req.epoch.is_empty() && req.epoch != store.epoch() {
+        return Err(conflict());
+    }
+    if !OPERATIONS.contains(&req.operation.as_str()) {
+        return Err(Error::missing());
+    }
+    req.epoch = store.epoch().to_owned();
+    req.prepared = json!({"running_settings":req.prepared["running_settings"]});
+    let id = req.parameter("workspace_id").map(str::to_owned);
+    if req.operation.contains("Workspace") != id.is_some() {
+        return Err(invalid("Missing or unexpected workspace."));
+    }
+    let (key, saved) = replay(store, key).await?;
+    if let Some(reply) = saved {
+        return Ok(reply);
+    }
+    if writable(&req.operation) {
+        let key = key.ok_or_else(|| Error::invalid("An Idempotency-Key is required."))?;
+        let mut sources = document::refresh(store, scopes(id.as_deref()), true).await?;
+        let source = sources
+            .remove(id.as_deref().unwrap_or_default())
+            .ok_or_else(conflict)?;
+        let req = store
+            .read(move |db| {
+                document::check_version(db, &req)?;
+                Ok(req)
+            })
+            .await?;
+        let (req, change) = tokio::task::spawn_blocking(move || {
+            let change = document::patch(&req, source)?;
+            Ok::<_, Error>((req, change))
+        })
+        .await
+        .map_err(|_| Error::unavailable())??;
+        journal::commit(store, req, Some(key), vec![change]).await
+    } else {
+        refresh(store, id.as_deref()).await?;
+        store.read(move |db| document::read(db, &req)).await
+    }
+}
+
+pub(crate) async fn provider_sources(store: &Store, req: Call) -> Result<(Call, BTreeSet<String>)> {
+    store.read(move|db|{
+        let mut ids=scopes(req.query.get("workspace_id").map(String::as_str));
+        if let Some(target)=req.body["write_scope"]["workspace_id"].as_str(){ids.insert(target.to_owned());}
+        if let Some(id)=req.parameter("provider_id"){
+            let owner:Option<String>=db.query_row("SELECT workspace_id FROM zeek_providers WHERE id=?",
+                [id],|r|r.get(0)).optional()?.flatten();
+            ids.extend(owner);
+        }
+        if matches!(req.operation.as_str(),"previewProviderScopeMigration"|"migrateProviderScope"){
+            let mut stmt=db.prepare_cached("SELECT id FROM zeek_workspaces WHERE deleted_at IS NULL AND archived_at IS NULL")?;
+            ids.extend(stmt.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+        }
+        Ok((req,ids))
+    }).await
+}
+
+pub(crate) async fn provider_write(
+    store: &Store,
+    mut req: Call,
+    key: Option<RequestKey>,
+    ids: BTreeSet<String>,
+) -> Result<Reply> {
+    let sources = document::refresh(store, ids, true).await?;
+    if req.operation == "createProvider" {
+        req.prepared["provider_source_id"] = json!(crate::new_id("source"))
+    }
+    if req.operation == "migrateProviderScope" {
+        req = providers::stage_migration(store, req).await?;
+    }
+    let (req, prepared) = store
+        .write(move |db| {
+            let mut rewritten = if req.operation == "migrateProviderScope" {
+                providers::rewrites(db, &req)?
+            } else {
+                BTreeMap::new()
+            };
+            db.execute_batch("SAVEPOINT configuration_preview")?;
+            let preview = (|| {
+                let mut result = vec![];
+                let response = providers::handle(db, &req)?;
+                for (name, source) in sources {
+                    let owner = source.scope.id.as_deref();
+                    let projected = providers::exported(db, owner)?;
+                    let mut doc = source.doc.clone();
+                    doc["providers"] = projected;
+                    if let Some(patch) = rewritten.remove(&name) {
+                        settings::merge(&mut doc["settings"], &patch);
+                    }
+                    if doc != source.doc
+                        || response.body["source"]["scope_id"].as_str() == owner
+                            && response.status != 204
+                    {
+                        result.push((source, doc));
+                    }
+                }
+                if !rewritten.is_empty() {
+                    return Err(conflict());
+                }
+                Ok(result)
+            })();
+            db.execute_batch("ROLLBACK TO configuration_preview; RELEASE configuration_preview")?;
+            Ok((req, preview?))
+        })
+        .await?;
+    let writes = tokio::task::spawn_blocking(move || {
+        prepared
+            .into_iter()
+            .map(|(source, value)| source.write(&value))
+            .collect::<Result<Vec<_>>>()
+    })
+    .await
+    .map_err(|_| Error::unavailable())??;
+    journal::commit(store, req, key, writes).await
+}

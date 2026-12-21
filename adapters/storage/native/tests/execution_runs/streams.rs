@@ -295,3 +295,53 @@ async fn completed_provider_output_can_be_a_tool_only_response() {
     })
     .await
 }
+
+#[tokio::test]
+async fn cold_start_seals_only_the_orphaned_output_and_cannot_replay_it() {
+    setup(async |svc| {
+        svc.start("Start", None, false).await?;
+        let lease = svc.lease().await?;
+        svc.checkpoint(&lease, "dispatch").await?;
+        let own = lease.clone();
+        let (attempt, invocation, message) = svc
+            .write(move |db, req| {
+                let id = open(db, req, &own)?;
+                let m = append_delta(db, req, &own, &chunk(&id, "part", "Pending"))?;
+                Ok((
+                    id,
+                    m["invocation_id"].as_str().unwrap().to_owned(),
+                    m["id"].as_str().unwrap().to_owned(),
+                ))
+            })
+            .await?;
+        svc.write(execution::recover).await?;
+        assert!(svc.write(execution::recover).await?.is_empty());
+        let run = svc.get_run(&lease.run_id).await?;
+        assert_eq!(run["status"], "recovery_required");
+        assert!(run["usage"]["total_tokens"].is_null());
+        svc.store
+            .read(move |db| {
+                assert_eq!(execution::get_attempt(db, &attempt)?["status"], "failed");
+                assert_eq!(
+                    execution::get_invocation(db, &invocation)?["status"],
+                    "failed"
+                );
+                let mut req = Call::new("getMessage");
+                req.path.insert("message_id".into(), message);
+                let saved = conversations::handle(db, &req)?.body;
+                assert_eq!(saved["status"], "failed");
+                assert_eq!(saved["content_blocks"][0]["text"], "Pending");
+                assert_eq!(
+                    db.query_row(
+                        "SELECT count(*) FROM zeek_usage_records WHERE attempt_id=?",
+                        [attempt],
+                        |r| r.get::<_, i64>(0)
+                    )?,
+                    1
+                );
+                Ok(())
+            })
+            .await
+    })
+    .await;
+}

@@ -44,6 +44,7 @@ pub struct Store {
     writer: Writer,
     readers: Arc<Readers>,
     epoch: String,
+    pub(crate) documents: Arc<crate::execution::ChangeDocuments>,
 }
 
 pub struct RequestKey {
@@ -102,7 +103,25 @@ impl RequestKey {
         Ok(Some(outcome))
     }
 
-    fn save(&self, conn: &Connection, result: &Reply) -> Result<()> {
+    /// Only included inside an authenticated, scope-bound recovery envelope.
+    pub(crate) fn recovery_parts(&self) -> [String; 4] {
+        [
+            self.method.clone(),
+            self.path.clone(),
+            self.value.clone(),
+            self.digest.clone(),
+        ]
+    }
+
+    pub(crate) fn restore(parts: &[String; 4], call: &Call) -> Result<Self> {
+        let result = Self::new(&parts[0], &parts[1], &parts[2], call)?;
+        if result.digest != parts[3] {
+            return Err(Error::unavailable());
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn save(&self, conn: &Connection, result: &Reply) -> Result<()> {
         conn.prepare_cached(
             "INSERT INTO zeek_idempotency(method,normalized_path,key,request_hash,response_json,created_at)
              VALUES(?,?,?,?,?,?)"
@@ -168,7 +187,9 @@ fn initialize(db: &Connection, fresh: bool, origins: Vec<String>) -> Result<Stri
         db.execute_batch(crate::providers::SCHEMA)?;
         db.execute_batch(crate::effects::SCHEMA)?;
         db.execute_batch(crate::inference::SCHEMA)?;
+        db.execute_batch(crate::verification::SCHEMA)?;
         settings::initialize(db, origins)?;
+        db.execute_batch(crate::configuration::SCHEMA)?;
     }
     if db.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? != "ok"
         || db.prepare("PRAGMA foreign_key_check")?.exists([])?
@@ -210,6 +231,7 @@ impl Store {
         Ok(Self {
             epoch,
             writer,
+            documents: Arc::default(),
             readers: Arc::new(Readers {
                 pool: Mutex::new(Vec::new()),
                 permits: Arc::new(Semaphore::new(READERS)),

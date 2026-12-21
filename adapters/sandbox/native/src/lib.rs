@@ -130,6 +130,9 @@ pub struct Execution {
     pub receipt: ExecutionReceipt,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// Completed native Python children of a verified read-only unittest
+    /// runner. Only the relative script and stderr byte interval survive.
+    pub launches: Vec<(String, usize, usize)>,
 }
 
 #[derive(Debug, Error)]

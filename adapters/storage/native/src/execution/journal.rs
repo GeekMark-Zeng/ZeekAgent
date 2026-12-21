@@ -362,7 +362,23 @@ pub fn finish_attempt(
     error: Option<Value>,
 ) -> Result<Value> {
     let mut run = Run::leased(db, req, lease)?;
-    let mut row = attempt(db, &run, id)?;
+    finish_owned(db, req, &mut run, id, status, usage, error)
+}
+
+pub(super) fn lose_attempt(db: &Connection, req: &Call, run: &mut Run, id: &str) -> Result<Value> {
+    finish_owned(db, req, run, id, "failed", None, None)
+}
+
+fn finish_owned(
+    db: &Connection,
+    req: &Call,
+    run: &mut Run,
+    id: &str,
+    status: &str,
+    usage: Option<Value>,
+    error: Option<Value>,
+) -> Result<Value> {
+    let mut row = attempt(db, run, id)?;
     let diagnostic = error.unwrap_or(Value::Null);
     if !matches!(status, "succeeded" | "failed" | "cancelled")
         || !diagnostic.is_null() && (!diagnostic.is_object() || status == "succeeded")
@@ -394,7 +410,7 @@ pub fn finish_attempt(
     {
         return Err(mismatch());
     }
-    let own = invocation(db, &run, field(&row, "invocation_id")?)?;
+    let own = invocation(db, run, field(&row, "invocation_id")?)?;
     let version = row["version"].as_i64().ok_or_else(mismatch)?;
     row["status"] = json!(status);
     row["version"] = json!(version.checked_add(1).ok_or_else(mismatch)?);
@@ -409,9 +425,9 @@ pub fn finish_attempt(
         return Err(mismatch());
     }
     if measured {
-        usage::record(db, req, &mut run, &own, &row, actual)?;
+        usage::record(db, req, run, &own, &row, actual)?;
     }
-    event(db, req, &run, &row, false)?;
+    event(db, req, run, &row, false)?;
     Ok(row)
 }
 

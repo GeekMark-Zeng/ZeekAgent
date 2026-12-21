@@ -2,9 +2,14 @@
 //! A worker never gets a second permit on replay of a started operation.
 use crate::{Error, Result};
 use rusqlite::Connection;
+mod admission;
+mod approvals;
 mod catalog;
+mod files;
 mod ledger;
+pub use admission::{Admission, Admitted, Dispatch, admit, authority};
 pub use catalog::{approval_page, handle};
+pub use files::{FileIntent, file_result, save_file_intent};
 pub(crate) use ledger::start;
 pub use ledger::{Outcome, Owner, Plan, digest, get, recover, register, registered, settle};
 
@@ -25,6 +30,8 @@ pub const OPERATIONS: &[&str] = &[
     "getGrant",
     "getOperation",
     "getProcess",
+    "decideApproval",
+    "revokeGrant",
 ];
 
 /// The full opaque epoch is still checked by storage at every boundary.
