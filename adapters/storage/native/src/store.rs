@@ -422,7 +422,8 @@ impl Store {
 
     pub async fn shutdown(self) -> Result<()> {
         self.mcp.shutdown();
-        self.writer.shutdown().await?;
+        // The final SQLite connection must be writable for the normal close checkpoint.
+        // Drain all currently leased snapshots and stop any late clone reopening the pool.
         let _all = self
             .view
             .readers
@@ -431,12 +432,14 @@ impl Store {
             .acquire_many_owned(READERS as u32)
             .await
             .map_err(|_| Error::unavailable())?;
+        self.view.readers.permits.close();
         self.view
             .readers
             .pool
             .lock()
             .map_err(|_| Error::unavailable())?
             .clear();
+        self.writer.shutdown().await?;
         Ok(())
     }
 }
