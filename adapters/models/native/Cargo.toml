@@ -5,9 +5,28 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+aws-sigv4 = { version = "1", default-features = false, features = ["sign-http", "http1"] }
+aws-credential-types = "1"
+aws-smithy-eventstream = "0.60"
+aws-smithy-types = "1"
+bytes = "1"
+ring = "0.17"
+httpdate = "1"
+pkcs8 = { version = "0.10.2", features = ["std", "pem", "encryption"] }
+base64.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+time.workspace = true
+tokio.workspace = true
+url.workspace = true
+zeroize = "1"
 zeekagent-domain.workspace = true
 zeekagent-model-api = { path = "../../../core/models" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+rsa = { version = "0.9", features = ["pem"] }
+rand = "0.8"

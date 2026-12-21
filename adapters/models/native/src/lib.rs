@@ -2,17 +2,31 @@
 
 #![forbid(unsafe_code)]
 
+mod binding;
+pub mod catalog;
+pub mod client;
 mod json;
+pub mod payload;
 mod responses;
+mod special;
 mod sse;
+mod streams;
 
+pub use binding::{Binding, ConfigError, EmbeddingProfile, ProviderDefinition, ProviderSource};
 pub use responses::ResponsesDecoder;
 pub use sse::StreamLimits;
-pub use zeekagent_model_api::{Completion, ModelEvent, ModelResponse, ToolCall, Usage};
+pub use streams::StreamDecoder;
+pub use zeekagent_model_api::{
+    CapabilitySource, Completion, Content, Message, ModelEvent, ModelProfile, ModelRequest,
+    ModelResponse, OutputFormat, Parameter, Protocol, ToolCall, ToolChoice, ToolDefinition, Usage,
+    WindowKind,
+};
 
 /// Stable diagnostics. Do not include provider payloads, tool arguments, cookies or credentials.
 #[derive(Debug, thiserror::Error, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
+    #[error("this provider protocol requires a specialized decoder")]
+    Unsupported,
     #[error("model stream exceeded its configured byte or event limit")]
     Limit,
     #[error("invalid model event encoding")]

@@ -21,6 +21,15 @@ pub struct ResponsesDecoder {
 }
 
 impl ResponsesDecoder {
+    pub(crate) fn document(response: &Value) -> Result<ModelResponse, DecodeError> {
+        let status = string(response, "status")?;
+        let mut state = Responses::default();
+        state.terminal(&format!("response.{status}"), response, &mut Vec::new())?;
+        state
+            .terminal
+            .map(|(_, response)| response)
+            .ok_or(DecodeError::Interrupted)
+    }
     pub fn new(limits: StreamLimits) -> Self {
         Self {
             sse: Sse::new(limits),
